@@ -359,6 +359,8 @@ function goChanSendType (expr: string, fnMasked: string, signature: string, ownC
     if ((commaOk !== null) && !param && !shortDecl && !closureParam) { return { 'type': commaOk[1] }; }
     const h145Tuple = h145g01SendTupleType (name, fnMasked);
     if ((h145Tuple !== undefined) && !param && !closureParam) { return { 'type': h145Tuple }; }
+    const h145TupleType = (shortDecl && !param && !closureParam && (decls.length === 0)) ? h145g02TupleParamsSendType (fnMasked, name) : undefined;
+    if (h145TupleType !== undefined) { return { 'type': h145TupleType }; }
     if (shortDecl || closureParam || (decls.length + (param ? 1 : 0) !== 1)) { return { 'reason': 'local-untyped' }; }
     const type = (param ? param[1] : decls[0].substring (5 + name.length)).trim ();
     if ((type === 'any') || (type === 'interface{}') || /^\.\.\./.test (type)) { return { 'reason': 'local-any' }; }
@@ -976,6 +978,7 @@ function goChan3Table (): Map<string, string> {
         }
         for (const [ method, type ] of goChan3DeclaredVenueTypes ()) { if (!table.has (method) && !carriers.has (method)) { table.set (method, type); } }
         for (const [ method, type ] of Object.entries (h145g01ExtraAsync ())) { if (!table.has (method) && !carriers.has (method)) { table.set (method, type); } }
+        h145g02AddChan3TableEntries (table, carriers);
         GO_CHAN3_TABLE = table;
     }
     return GO_CHAN3_TABLE;
@@ -1020,7 +1023,10 @@ function goChan3SetTableForTest (table: Map<string, string> | undefined, resolve
 let GO_CHAN3_RESOLVED: Set<string> | undefined = undefined;
 
 function goChan3Resolved (): Set<string> {
-    if (GO_CHAN3_RESOLVED === undefined) { GO_CHAN3_RESOLVED = new Set ([ ...goChan3File ().resolved, ...h145g01ExtraResolved () ]); }
+    if (GO_CHAN3_RESOLVED === undefined) {
+        GO_CHAN3_RESOLVED = new Set ([ ...goChan3File ().resolved, ...h145g01ExtraResolved () ]);
+        h145g02AddChan3ResolvedEntries (GO_CHAN3_RESOLVED);
+    }
     return GO_CHAN3_RESOLVED;
 }
 
@@ -2387,7 +2393,7 @@ function goChan3StructPass (content: string, table: Map<string, string>): string
 function goChan3Pass (content: string, table: Map<string, string> = goChan3Table ()): string {
     GO_CHAN_BASE_EPOCH++;
     const shadow = goChan3Shadow (table);
-    return goChan3WatchMultipleMapReads (goChan3StructRowNilReads (goChan3StructRowReads (goChan3StructRowRecv (goChan3StructListPass (goChan3StructPass (goChan3LowerAbsent (goChan3PassMarked (content, shadow), shadow), table), table)))));
+    return goChan3WatchMultipleMapReads (goChan3StructRowNilReads (goChan3StructRowReads (goChan3StructRowRecv (goChan3StructListPass (goChan3StructPass (goChan3LowerAbsent (goChan3PassMarked (h145g02PreChan3WatchMap (content), shadow), shadow), table), table)))));
 }
 
 // a struct receive boxed to a map / list only to pick one row back into the same struct (`TFromMap(SafeMapTyped(box, k))`):
@@ -9920,6 +9926,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h144g04TypedIndexedAndContainerLocals (content) : content;
     content = path.endsWith ('.go') ? h144g06TypedRValueNilLocals (h144g06TypedStructBoxLocals (content)) : content;
     content = path.endsWith ('.go') ? h145g01TypedChanRecvLocals (content) : content;
+    content = path.endsWith ('.go') ? h145g02WrapLongLines (h145g02TypedRValuePass (content)) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -13014,6 +13021,7 @@ async function runMain () {
             [ 'h144g02 go blobs: ', h144g02GoBlobPassSelfTest, true ],
             [ 'h144g04 typed indexed & container locals: ', h144g04TypedIndexedAndContainerLocalsSelfTest, true ],
             [ 'h145g01 typed channel-return locals: ', h145g01TypedChanRecvLocalsSelfTest, true ],
+            [ 'h145g02 r*.Value locals & long400: ', h145g02SelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -23494,3 +23502,429 @@ function h145g01TypedChanRecvLocalsSelfTest (ok: SelfTestOk): void {
     const untypedWatchFn = 'package ccxtpro\n\nfunc (this *Cex) createOrderWsBody() {\n\tr2 := <-this.Watch(url, hash)\n\tif r2.Err != nil {\n\t\tpanic(r2.Err)\n\t}\n\tresponse := r2.Value\n\t_ = this.ParseOrder(response, market)\n}\n';
     ok (h145g01TypedChanRecvLocals (untypedWatchFn) === untypedWatchFn, 'createOrderWs without HandleWsPost stays Watch');
 }
+
+// ---- H145-G02: Go r*.Value local typing & long400 multi-line formatting ----
+function h145g02AddChan3TableEntries (table: Map<string, string>, carriers: Map<string, string>): void {
+    const entries: Record<string, string> = {
+        'Paradex.UnsubscribeChannels': 'bool',
+        'Paradex.SendUnsubscribe': 'bool',
+        'Paradex.UnsubscribeChannelAt': 'bool',
+        'Interactivebrokers.IbkrUnsubscribe': 'bool',
+        'Interactivebrokers.IbkrUnWatchMarketData': 'bool',
+        'Interactivebrokers.IbkrConnect': 'string',
+        'Interactivebrokers.IbkrWatchMarketData': 'map[string]any',
+        'Interactivebrokers.FetchCoinbaseDerivativesSymbols': '[]any',
+        'Bullish.UnsubscribePrivate': 'bool',
+        'Blofin.UnsubscribeMultipleWrapper': 'bool',
+        'Hitbtc.UnSubscribePublic': 'bool',
+        'Phemex.UnSubscribePublic': 'bool',
+        'Gate.UnSubscribeTickersAndBidsAsks': 'bool',
+        'Backpack.PrepareWsStockParams': 'map[string]any',
+        'Backpack.FetchStockIndicativeQuote': 'map[string]any',
+        'Polymarket.LoadProxyCredentials': 'map[string]any',
+    };
+    for (const [ method, type ] of Object.entries (entries)) {
+        if (!table.has (method) && !carriers.has (method)) { table.set (method, type); }
+    }
+}
+
+function h145g02AddChan3ResolvedEntries (resolved: Set<string>): void {
+    const methods: string[] = [
+        'Paradex.SendUnsubscribe',
+        'Bullish.UnsubscribePrivate',
+        'Blofin.UnsubscribeMultipleWrapper',
+        'Hitbtc.UnSubscribePublic',
+        'Phemex.UnSubscribePublic',
+    ];
+    for (const method of methods) { resolved.add (method); }
+}
+
+// Second slot of `v, params := this.Handle*AndParams*(...)` is always map[string]any.
+function h145g02TupleParamsSendType (fnMasked: string, name: string): string | undefined {
+    const binds = fnMasked.match (new RegExp ('\\n\\t+\\w+, ' + name + ' := this\\.Handle(?:Option|Param|MarketType|SubType|MarginMode)\\w*AndParams\\w*\\(', 'g')) || [];
+    if (binds.length !== 1) { return undefined; }
+    const writes = fnMasked.match (new RegExp ('(?<![\\w.])' + name + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+    return (writes.length === 1) ? 'map[string]any' : undefined;
+}
+
+// Before goChan3Pass: in a tabled map[string]any core whose sole send is `x` bound by `x := r.Value` from WatchMultiple, use WatchMultipleMap directly.
+function h145g02PreChan3WatchMap (content: string): string {
+    if (content.indexOf ('ibkrWatchMarketDataBody') < 0) { return content; }
+    const rx = /^(\t+)(r\d*) := <-this\.WatchMultiple\(([^\n]+)\)\n\1if \2\.Err != nil \{\n\1\tpanic\(\2\.Err\)\n\1\}\n\1(\w+) := \2\.Value\n\n\1ch <- ccxt\.AsyncResult\[any\]\{Value: \4\}\n\1return nil$/gm;
+    return content.replace (rx, '$1$2 := <-this.WatchMultipleMap($3)\n$1if $2.Err != nil {\n$1\tpanic($2.Err)\n$1}\n$1var $4 map[string]any = $2.Value\n\n$1ch <- ccxt.AsyncResult[any]{Value: $4}\n$1return nil');
+}
+
+function h145g02DeadRecvHolders (content: string): string {
+    if (content.indexOf ('Recv, _ := ') < 0) { return content; }
+    const masked = goMaskGoCode (content);
+    const re = /\n(\t+)(\w+Recv), _ := (r\d*)\.Value, \3\.Value != nil\n\1var (\w+) ([^=\n]+) = \2(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const [ ind, holder, r, dst, type ] = [ m[1], m[2], m[3], m[4], m[5].trim () ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const uses = fn.match (new RegExp ('(?<![\\w.])' + holder + '\\b', 'g')) || [];
+        if (uses.length !== 2) { continue; }
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + dst + ' ' + type + ' = ' + r + '.Value' });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g02AlreadyTypedRecvLocals (content: string): string {
+    if (!/\n\t+\w+ := r\d*\.Value\n/.test (content)) { return content; }
+    const masked = goMaskGoCode (content);
+    const table = goChan3Table ();
+    const q = goChanQual (content);
+    const re = /\n(\t+)(\w+) := (r\d*)\.Value(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const [ ind, name, r ] = [ m[1], m[2], m[3] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const binds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-[^\\n]*', 'g')) || [];
+        const writes = fn.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+        if ((binds.length !== 1) || (writes.length !== 1)) { continue; }
+        let type: string | undefined = undefined;
+        if (/:= <-this\.Watch(?:Multiple)?Map\(/.test (binds[0])) { type = 'map[string]any'; }
+        else if (/:= <-this\.Watch(?:Multiple)?List\(/.test (binds[0])) { type = '[]any'; }
+        else {
+            const am = /:= <-this\.(?:\w+\.)?(\w+)Async\(/.exec (binds[0]);
+            if (am !== null) {
+                const recv = goChan3EnclosingReceiver (masked, m.index + 1);
+                const raw = goChan3LookupRaw (table, recv, am[1]);
+                if (raw === 'bool?') { type = 'bool'; }
+                else if (raw === 'LighterSigner') { type = q + 'LighterSigner'; }
+            }
+        }
+        if (type === undefined) { continue; }
+        const start = m.index + 1 + ind.length;
+        edits.push ({ start, 'end': start + name.length + 4 + r.length + 6, 'text': 'var ' + name + ' ' + type + ' = ' + r + '.Value' });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g02NilFoldRValueLocals (content: string): string {
+    if (content.startsWith ('package base\n') || !/\n\t+var \w+ any = nil\n\t+if r\d*\.Value != nil \{\n/.test (content)) { return content; }
+    const masked = goMaskGoCode (content);
+    const table = goChan3Table ();
+    const mapSafe = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Omit|Extend|DeepExtend|HandleStockParams|WsVenueMarketId|(?:Un)?Watch\w*Async)\($/;
+    const listSafe = /^this\.(?:ArraysConcat|Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|IsEmpty|ToArray)\($/;
+    const adjRe = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = \3\.Value\n\1\}(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = adjRe.exec (masked); m !== null; m = adjRe.exec (masked)) {
+        const [ ind, name, r ] = [ m[1], m[2], m[3] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const binds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-this\\.(\\w+)Async\\(', 'g')) || [];
+        const rWrites = fn.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+        if ((binds.length !== 1) || (rWrites.length !== 1)) { continue; }
+        const recv = goChan3EnclosingReceiver (masked, m.index + 1);
+        const am = /<-this\.(\w+)Async\($/.exec (binds[0]);
+        const raw = (am !== null) ? goChan3LookupRaw (table, recv, am[1]) : undefined;
+        if ((raw !== 'map[string]any') && (raw !== '[]any')) { continue; }
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            if (/^\s*[!=]=\s*nil\b/.test (after)) { continue; }
+            const call = h144g06EnclosingCall (before);
+            if ((raw === 'map[string]any') && (call !== undefined) && mapSafe.test (call.callee) && /^[,)]/.test (after.trimStart ())) { continue; }
+            if ((raw === '[]any') && (call !== undefined) && listSafe.test (call.callee) && /^[,)\}]/.test (after.trimStart ())) { continue; }
+            if ((raw === '[]any') && /\bthis\.ArraysConcat\(\[\]any\{[^\n{}]*$/.test (before) && /^[,}]/.test (after.trimStart ())) { continue; }
+            if ((raw === 'map[string]any') && /\n(\t+)\w+\[\*(\w+)\] = $/.test (before) && /^\s*\n/.test (after)) { continue; }
+            safe = false;
+        }
+        if (!safe || !seen) { continue; }
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' ' + raw + ' = ' + r + '.Value' });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g02WatchListSwitchFold (content: string): string {
+    if ((content.indexOf ('<-this.Watch') < 0) || (content.indexOf ('.(type) {') < 0)) { return content; }
+    const masked = goMaskGoCode (content);
+    const q = goChanQual (content);
+    const recvRe = /\n(\t+)(r\d*) := <-this\.(Watch|WatchMultiple)\(([^\n]+)\)\n\1if \2\.Err != nil \{\n\1\tpanic\(\2\.Err\)\n\1\}\n\1(\w+) := \2\.Value(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = recvRe.exec (masked); m !== null; m = recvRe.exec (masked)) {
+        const [ ind, r, fnName, , local ] = [ m[1], m[2], m[3], m[4], m[5] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const fnRaw = content.substring (fs0, fe0);
+        const rUses = fn.match (new RegExp ('(?<![\\w.])' + r + '\\.Value\\b', 'g')) || [];
+        const rBinds = fn.match (new RegExp ('\\n\\t+' + r + ' := ', 'g')) || [];
+        if ((rUses.length !== 1) || (rBinds.length !== 1)) { continue; }
+        const offset = m.index - fs0;
+        const rest = fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + local + '\\b|var ' + local + '\\b|' + local + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const qEsc = q.replace ('.', '\\.');
+        const swRe = new RegExp ('\\n(\\t+)var (resolved\\d*) \\[\\]any\\n\\1switch \\2Box := ' + local + '\\.\\(type\\) \\{\\n\\1case \\[\\]any:\\n\\1\\t\\2 = \\2Box\\n\\1case ' + qEsc + 'IArrayCache:\\n\\1\\t\\2 = \\2Box\\.ToArray\\(\\)\\n\\1case nil:\\n\\1default:\\n\\1\\tpanic\\(' + qEsc + 'ExchangeError\\([^\\n]+\\)\\)\\n\\1\\}\\n\\1(ch <- [^\\n]+\\b\\2\\b[^\\n]*)(?=\\n)');
+        const sw = swRe.exec (fn);
+        if (sw === null) { continue; }
+        const [ swInd, resVar ] = [ sw[1], sw[2] ];
+        // resVar must appear only inside the switch block + the immediately following send line
+        const resAll = fn.match (new RegExp ('(?<![\\w.])' + resVar + '\\b', 'g')) || [];
+        if (resAll.length !== 4) { continue; }
+        // Any other use of local outside the switch must be a list-safe call (e.g. FilterBy*)
+        const afterDecl = fn.substring (offset + m[0].length, sw.index) + fn.substring (sw.index + sw[0].length);
+        const otherUses = [ ...afterDecl.matchAll (new RegExp ('(?<![\\w.])' + local + '\\b', 'g')) ];
+        const othersOk = otherUses.every ((u) => {
+            const before = afterDecl.substring (Math.max (0, u.index! - 80), u.index!);
+            const after = afterDecl.substring (u.index! + local.length, u.index! + local.length + 4);
+            const call = h144g06EnclosingCall (before);
+            return (call !== undefined) && /^this\.FilterBy\w*\($/.test (call.callee) && /^[,)]/.test (after.trimStart ());
+        });
+        if (!othersOk) { continue; }
+        const callAt = m.index + 1 + ind.length + r.length + ' := <-this.'.length + fnName.length;
+        const localLineStart = m.index + m[0].length - (local.length + 4 + r.length + 6);
+        const sendRaw = fnRaw.substring (sw.index, sw.index + sw[0].length);
+        const lastNl = sendRaw.lastIndexOf ('\n');
+        const sendLine = sendRaw.substring (lastNl + 1).replace (new RegExp ('\\b' + resVar + '\\b', 'g'), local);
+        edits.push ({ 'start': callAt, 'end': callAt, 'text': 'List' });
+        edits.push ({ 'start': localLineStart, 'end': m.index + m[0].length, 'text': 'var ' + local + ' []any = ' + r + '.Value' });
+        edits.push ({ 'start': fs0 + sw.index, 'end': fs0 + sw.index + sw[0].length, 'text': '\n' + sendLine });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g02WatchMapLocals (content: string): string {
+    if (content.indexOf ('<-this.Watch') < 0) { return content; }
+    const masked = goMaskGoCode (content);
+    const q = goChanQual (content);
+    const mapCalls = new RegExp ('^(?:this\\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\\w*|Extend|DeepExtend|FilterByArrayTickers)|' + q.replace ('.', '\\.') + '(?:TickerFromMap|BalancesFromMap))\\($');
+    const recvRe = /\n(\t+)(r\d*) := <-this\.(Watch|WatchMultiple)\(([^\n]+)\)\n\1if \2\.Err != nil \{\n\1\tpanic\(\2\.Err\)\n\1\}\n\1(\w+) := \2\.Value(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = recvRe.exec (masked); m !== null; m = recvRe.exec (masked)) {
+        const [ ind, r, fnName, , local ] = [ m[1], m[2], m[3], m[4], m[5] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const rUses = fn.match (new RegExp ('(?<![\\w.])' + r + '\\.Value\\b', 'g')) || [];
+        const rBinds = fn.match (new RegExp ('\\n\\t+' + r + ' := ', 'g')) || [];
+        if ((rUses.length !== 1) || (rBinds.length !== 1)) { continue; }
+        const offset = m.index - fs0;
+        const rest = fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + local + '\\b|var ' + local + '\\b|' + local + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + local + '\\b', 'g');
+        let ok = true;
+        let seen = false;
+        let hasStrongMapUse = false;
+        for (let u = useRe.exec (rest); ok && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
+            const after = rest.substring (u.index + local.length, u.index + local.length + 12);
+            if (/^\./.test (after)) { ok = false; break; }
+            const call = h144g06EnclosingCall (before);
+            if ((call !== undefined) && mapCalls.test (call.callee) && /^[,)]/.test (after.trimStart ())) {
+                if (/^(?:this\.(?:Extend|DeepExtend|FilterByArrayTickers|SafeString)|(?:ccxt\.)?(?:TickerFromMap|BalancesFromMap))\($/.test (call.callee)) { hasStrongMapUse = true; }
+                continue;
+            }
+            if (/\n\t+\w+\[\*?\w+\] = $/.test (before) && /^\s*\n/.test (after)) {
+                hasStrongMapUse = true;
+                continue;
+            }
+            ok = false;
+        }
+        if (!ok || !seen || !hasStrongMapUse) { continue; }
+        const callAt = m.index + 1 + ind.length + r.length + ' := <-this.'.length + fnName.length;
+        const localLineStart = m.index + m[0].length - (local.length + 4 + r.length + 6);
+        edits.push ({ 'start': callAt, 'end': callAt, 'text': 'Map' });
+        edits.push ({ 'start': localLineStart, 'end': m.index + m[0].length, 'text': 'var ' + local + ' map[string]any = ' + r + '.Value' });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g02TypedRValuePass (content: string): string {
+    content = h145g02DeadRecvHolders (content);
+    content = h145g02AlreadyTypedRecvLocals (content);
+    content = h145g02NilFoldRValueLocals (content);
+    content = h145g02WatchListSwitchFold (content);
+    content = h145g02WatchMapLocals (content);
+    return content;
+}
+
+function h145g02SplitTopLevel (src: string, masked: string, sep: string): string[] {
+    const parts: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < src.length; i++) {
+        const c = masked[i];
+        if ((c === '(') || (c === '[') || (c === '{')) { depth++; }
+        else if ((c === ')') || (c === ']') || (c === '}')) { depth--; }
+        else if ((depth === 0) && masked.startsWith (sep, i)) {
+            parts.push (src.substring (start, i).trim ());
+            i += sep.length - 1;
+            start = i + 1;
+        }
+    }
+    parts.push (src.substring (start).trim ());
+    return parts;
+}
+
+function h145g02WrapSliceLiteral (line: string): string {
+    const ind = (/^(\t*)/.exec (line) as RegExpExecArray)[1];
+    const masked = goMaskGoCode (line, false);
+    const re = /\[\]any\{/g;
+    let best: { open: number, close: number, parts: string[] } | null = null;
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const open = m.index + 5;
+        const close = goChanClose (masked, open);
+        if (close < 0) { continue; }
+        const span = close - m.index;
+        if (span < 120) { continue; }
+        const inner = line.substring (open + 1, close - 1);
+        const innerMask = masked.substring (open + 1, close - 1);
+        const parts = h145g02SplitTopLevel (inner, innerMask, ',').filter ((p) => p.length > 0);
+        if (parts.length < 2) { continue; }
+        if ((best === null) || (span > (best.close - best.open + 5))) {
+            best = { open, close, parts };
+        }
+    }
+    if (best === null) { return line; }
+    let prefix = line.substring (0, best.open + 1);
+    // When a keyed map entry becomes multi-line, strip alignment padding before []any{ so gofmt stays clean.
+    if (/^\t+"[^"]+":\s+\[\]any\{$/.test (prefix)) {
+        prefix = prefix.replace (/(:)\s+(\[\]any\{)$/, '$1 $2');
+    }
+    const suffix = line.substring (best.close - 1);
+    return prefix + '\n' + best.parts.map ((p) => ind + '\t' + p + ',').join ('\n') + '\n' + ind + suffix;
+}
+
+function h145g02WrapOrCondition (line: string): string {
+    const m = /^(\t*(?:\} else if|if) )(.+)( \{)$/.exec (line);
+    if (m === null) { return line; }
+    const ind = (/^(\t*)/.exec (line) as RegExpExecArray)[1];
+    const body = m[2];
+    const parts = h145g02SplitTopLevel (body, goMaskGoCode (body, false), ' || ');
+    if (parts.length < 3) { return line; }
+    const out: string[] = [];
+    let cur = m[1] + parts[0];
+    for (let i = 1; i < parts.length; i++) {
+        const next = parts[i];
+        if ((cur.length + 4 + next.length) > 260) {
+            out.push (cur + ' ||');
+            cur = ind + '\t' + next;
+        } else {
+            cur += ' || ' + next;
+        }
+    }
+    out.push (cur + m[3]);
+    return out.join ('\n');
+}
+
+function h145g02WrapStringLiteral (line: string): string {
+    const ind = (/^(\t*)/.exec (line) as RegExpExecArray)[1];
+    // Scan for the longest double-quoted Go string literal (> 280 chars).
+    let bestStart = -1;
+    let bestEnd = -1;
+    for (let i = 0; i < line.length; i++) {
+        if (line[i] !== '"') { continue; }
+        let j = i + 1;
+        while (j < line.length) {
+            if (line[j] === '\\') { j += 2; continue; }
+            if (line[j] === '"') { break; }
+            j++;
+        }
+        if ((j < line.length) && ((j - i + 1) > 280) && ((j - i) > (bestEnd - bestStart))) {
+            bestStart = i;
+            bestEnd = j;
+        }
+        i = j;
+    }
+    if (bestStart < 0) { return line; }
+    const raw = line.substring (bestStart + 1, bestEnd);
+    // Collect safe split indices (after space or comma, outside escape sequences).
+    const chunks: string[] = [];
+    let segStart = 0;
+    while ((raw.length - segStart) > 240) {
+        let lastSpace = -1;
+        let lastComma = -1;
+        let k = segStart;
+        const limit = Math.min (raw.length - 1, segStart + 240);
+        while (k < limit) {
+            if (raw[k] === '\\') { k += 2; continue; }
+            if (raw[k] === ' ') { lastSpace = k + 1; }
+            else if (raw[k] === ',') { lastComma = k + 1; }
+            k++;
+        }
+        const cut = (lastSpace > segStart + 40) ? lastSpace : ((lastComma > segStart + 40) ? lastComma : k);
+        if (cut <= segStart) { break; }
+        chunks.push (raw.substring (segStart, cut));
+        segStart = cut;
+    }
+    chunks.push (raw.substring (segStart));
+    if (chunks.length < 2) { return line; }
+    const joined = chunks.map ((c) => '"' + c + '"').join (' +\n' + ind + '\t');
+    return line.substring (0, bestStart) + joined + line.substring (bestEnd + 1);
+}
+
+function h145g02WrapLongLines (content: string): string {
+    if (content.startsWith ('package base\n')) { return content; }
+    const live = goTextCodeLineStarts (content);
+    const lines = content.split ('\n');
+    let changed = false;
+    const out: string[] = [];
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const s = line.trimStart ();
+        if (!live[i] || (line.length <= 400) || s.startsWith ('//') || s.startsWith ('*') || s.startsWith ('/*')) {
+            out.push (line);
+            continue;
+        }
+        let block = [ line ];
+        for (let round = 0; round < 3; round++) {
+            let grew = false;
+            const next: string[] = [];
+            for (const sub of block) {
+                if (sub.length <= 400) { next.push (sub); continue; }
+                let w = h145g02WrapSliceLiteral (sub);
+                if (w === sub) { w = h145g02WrapOrCondition (sub); }
+                if (w === sub) { w = h145g02WrapStringLiteral (sub); }
+                if (w !== sub) { grew = true; next.push (...w.split ('\n')); } else { next.push (sub); }
+            }
+            block = next;
+            if (!grew) { break; }
+        }
+        if ((block.length > 1) || (block[0] !== line)) { changed = true; }
+        out.push (...block);
+    }
+    return changed ? out.join ('\n') : content;
+}
+
+function h145g02SelfTest (ok: SelfTestOk): void {
+    // 1. Dead xRecv holder fold (positive & negative)
+    const deadPos = 'package ccxt\n\nfunc (this *X) f() any {\n\tr1 := <-this.IsUnifiedEnabledAsync()\n\tunifiedEnabledRecv, _ := r1.Value, r1.Value != nil\n\tvar unifiedEnabled []any = unifiedEnabledRecv\n\treturn unifiedEnabled\n}\n';
+    const deadOut = h145g02DeadRecvHolders (deadPos);
+    ok (deadOut.includes ('\tvar unifiedEnabled []any = r1.Value\n') && !deadOut.includes ('Recv'), 'dead recv holder fold: ' + deadOut);
+    const deadNeg = deadPos.replace ('return unifiedEnabled', 'return []any{unifiedEnabled, unifiedEnabledRecv}');
+    ok (h145g02DeadRecvHolders (deadNeg) === deadNeg, 'used recv holder untouched');
+    // 2. WatchList switch fold (positive & negative)
+    const swPos = 'package ccxtpro\n\nimport ccxt "github.com/ccxt/ccxt/go/v4"\n\nfunc (this *X) f(ch chan ccxt.AsyncResult[[]ccxt.Position]) any {\n\tr1 := <-this.WatchMultiple(url, hashes)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tnewPositions := r1.Value\n\tif this.NewUpdates {\n\t\tvar resolved []any\n\t\tswitch resolvedBox := newPositions.(type) {\n\t\tcase []any:\n\t\t\tresolved = resolvedBox\n\t\tcase ccxt.IArrayCache:\n\t\t\tresolved = resolvedBox.ToArray()\n\t\tcase nil:\n\t\tdefault:\n\t\t\tpanic(ccxt.ExchangeError("resolved value is not []any"))\n\t\t}\n\t\tch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}\n\t\treturn nil\n\t}\n\treturn nil\n}\n';
+    const swOut = h145g02WatchListSwitchFold (swPos);
+    ok (swOut.includes ('this.WatchMultipleList(') && swOut.includes ('var newPositions []any = r1.Value') && !swOut.includes ('switch resolvedBox') && swOut.includes ('ccxt.PositionsFromList(newPositions)'), 'watch list switch fold: ' + swOut);
+    const swNeg = swPos.replace ('return nil\n}', 'newPositions = nil\n\treturn nil\n}');
+    ok (h145g02WatchListSwitchFold (swNeg) === swNeg, 'reassigned watch list untouched');
+    // 3. WatchMap locals (positive & negative)
+    const mapPos = 'package ccxtpro\n\nimport ccxt "github.com/ccxt/ccxt/go/v4"\n\nfunc (this *X) f() any {\n\tr1 := <-this.WatchMultiple(url, hashes)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tnewTicker := r1.Value\n\tvar result map[string]any = map[string]any{}\n\tvar sym *string = this.SafeString(newTicker, "symbol")\n\tresult[*sym] = newTicker\n\treturn result\n}\n';
+    const mapOut = h145g02WatchMapLocals (mapPos);
+    ok (mapOut.includes ('this.WatchMultipleMap(') && mapOut.includes ('var newTicker map[string]any = r1.Value'), 'watch map local: ' + mapOut);
+    const mapNeg = mapPos.replace ('result[*sym] = newTicker', 'if _, ok := newTicker.(map[string]any); ok { result["a"] = newTicker }');
+    ok (h145g02WatchMapLocals (mapNeg) === mapNeg, 'type-asserted watch local untouched');
+    // 4. Long400 wrapping (slice literal, || condition, string literal, idempotent)
+    const longSlice = 'package ccxt\n\nfunc f() {\n\tvar m map[string]any = map[string]any{\n\t\t"doc":      []any{' + Array.from ({ 'length': 10 }, (_, i) => '"https://docs.example.com/path/segment/' + i + '/documentation"').join (', ') + '},\n\t}\n}\n';
+    const wsOut = h145g02WrapLongLines (longSlice);
+    ok (wsOut.split ('\n').every ((l) => l.length <= 400) && wsOut.includes ('\t\t"doc": []any{\n\t\t\t"https://docs.example.com/path/segment/0/documentation",\n'), 'long slice wrap: ' + wsOut);
+    ok (h145g02WrapLongLines (wsOut) === wsOut, 'long slice wrap idempotent');
+    const longOr = 'package ccxt\n\nfunc f(apiName string) {\n\tif ' + Array.from ({ 'length': 20 }, (_, i) => '(apiName == "sectionName' + i + '")').join (' || ') + ' {\n\t}\n}\n';
+    const woOut = h145g02WrapLongLines (longOr);
+    ok (woOut.split ('\n').every ((l) => l.length <= 400) && woOut.includes (' ||\n\t\t(apiName =='), 'long || wrap: ' + woOut);
+    const longStr = 'package ccxt\n\nfunc f() {\n\tpanic(InvalidOrder(this.Id + " ' + 'word '.repeat (90) + 'end"))\n}\n';
+    const wstrOut = h145g02WrapLongLines (longStr);
+    ok (wstrOut.split ('\n').every ((l) => l.length <= 400) && wstrOut.includes ('" +\n\t\t"'), 'long string wrap: ' + wstrOut);
+}
+
