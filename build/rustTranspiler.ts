@@ -15231,8 +15231,15 @@ function h144r04PlanRhsEdits(
         }
         if (k === 'OptI64' || k === 'OptF64' || k === 'OptBool') return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: ident }]);
     }
-    // ident.map(Value::from).unwrap_or(Value::Null) / ident.map_or(Value::Null, Value::Arr|Dict)
-    const mm = /^([A-Za-z_]\w*)\.(?:map\(Value::from\)\.unwrap_or\(Value::Null\)|map_or\(Value::Null, Value::(from|Arr|Dict)\))$/.exec(raw);
+    // Any EXPR.map_or(Value::Null, Value::Dict|Arr|Int|Float|Bool) is already Option<T>
+    const mapTag = /\.map_or\(Value::Null, Value::(Dict|Arr|Int|Float|Bool)\)$/.exec(raw);
+    if (mapTag !== null) {
+        const tailLen = mapTag[0].length;
+        const k: H144R04Kind = mapTag[1] === 'Dict' ? 'OptDict' : mapTag[1] === 'Arr' ? 'OptList' : mapTag[1] === 'Int' ? 'OptI64' : mapTag[1] === 'Float' ? 'OptF64' : 'OptBool';
+        return acceptExact(k, [{ start: rhsEnd - tailLen, end: rhsEnd, text: '' }]);
+    }
+    // ident.map(Value::from).unwrap_or(Value::Null) / ident.map_or(Value::Null, Value::from)
+    const mm = /^([A-Za-z_]\w*)\.(?:map\(Value::from\)\.unwrap_or\(Value::Null\)|map_or\(Value::Null, Value::from\))$/.exec(raw);
     if (mm !== null) {
         const ident = mm[1];
         const k = h144r04LookupIdentKind(fnSig, beforeBody, ident);
@@ -15243,8 +15250,27 @@ function h144r04PlanRhsEdits(
             return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: ident }]);
         }
     }
+    // Bare concrete local/param ident (non-moving copy/Arc::clone, safe for `(if ...)` arms and reassignments)
+    if (/^[A-Za-z_]\w*$/.test(raw) && raw !== 'self') {
+        const k = h144r04LookupIdentKind(fnSig, beforeBody, raw);
+        if (k === 'Dict') return wrapOpt('Dict', 'OptDict', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${raw})` }]);
+        if (k === 'List') return wrapOpt('List', 'OptList', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${raw})` }]);
+        if (k === 'OptDict') return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${raw}.as_ref().map(std::sync::Arc::clone)` }]);
+        if (k === 'OptList') return acceptExact('OptList', [{ start: rhsStart, end: rhsEnd, text: `${raw}.as_ref().map(std::sync::Arc::clone)` }]);
+        if (k === 'OptRefDict') {
+            if (wantKind === 'OptDict') return { kind: 'OptDict', edits: [{ start: rhsStart, end: rhsEnd, text: `${raw}.map(std::sync::Arc::clone)` }] };
+            return acceptExact('OptRefDict', []);
+        }
+        if (k === 'String') return wrapOpt('String', 'OptString', [{ start: rhsStart, end: rhsEnd, text: `${raw}.to_string()` }]);
+        if (k === 'OptString') return acceptExact('OptString', [{ start: rhsStart, end: rhsEnd, text: `${raw}.as_deref().map(str::to_owned)` }]);
+        if (k === 'i64' || k === 'f64' || k === 'bool') {
+            const optK = k === 'i64' ? 'OptI64' : (k === 'f64' ? 'OptF64' : 'OptBool');
+            return wrapOpt(k, optK, []);
+        }
+        if (k === 'OptI64' || k === 'OptF64' || k === 'OptBool') return acceptExact(k, []);
+    }
     // self.* typed-twin calls
-    const sm = /^self\.(safe_dict_k|safe_dict|safe_list_k|safe_list|safe_string_k|safe_string|safe_string2|safe_bool_k|safe_integer_k|safe_number_k|extend|deep_extend|omit|array_concat)\(/.exec(raw);
+    const sm = /^self\.(safe_dict_k|safe_dict2|safe_dict|safe_list_k|safe_list2|safe_list|safe_string_lower_k|safe_string_upper_k|safe_string_lower|safe_string_upper|safe_string_k|safe_string2|safe_string|safe_bool_k|safe_integer_k|safe_integer|safe_timestamp_k|safe_number_k|safe_number|parse_number|extend|deep_extend|omit|array_concat)\(/.exec(raw);
     if (sm !== null) {
         const fnName = sm[1];
         const open = rhsStart + sm[0].length - 1;
@@ -15283,15 +15309,32 @@ function h144r04PlanRhsEdits(
                             { start: args[1][1], end: close, text: '' },
                         ]);
                     }
-                    if (inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(')) {
+                    const dkDef = inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(') ? 'Dict' : h144r04IsDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody);
+                    if (dkDef !== undefined) {
                         const sliceOpen = content.indexOf('&[', args[2][0]);
                         const sliceClose = content.lastIndexOf(']', args[2][1]);
-                        return wrapOpt('Dict', 'OptDict', [
-                            { start: fnPos, end: fnPos + 11, text: 'safe_dict_k_or' },
-                            { start: sliceOpen, end: sliceOpen + 2, text: '' },
-                            { start: sliceClose, end: sliceClose + 1, text: '' },
-                        ]);
+                        const isNonOpt = dkDef === 'Dict';
+                        const defEdit = inner.endsWith('.clone()')
+                            ? [{ start: sliceOpen, end: sliceClose + 1, text: `Value::from(&${inner.slice(0, -8)})` }]
+                            : [{ start: sliceOpen, end: sliceOpen + 2, text: '' }, { start: sliceClose, end: sliceClose + 1, text: '' }];
+                        if (isNonOpt) return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 11, text: 'safe_dict_k_or' }, ...defEdit]);
+                        return acceptExact('OptDict', [{ start: fnPos, end: fnPos + 11, text: 'safe_dict_k_or_o' }, ...defEdit]);
                     }
+                }
+            }
+            if (fnName === 'safe_dict2' && args.length === 4) {
+                const def = argRaw(3);
+                if (def === '&[]') {
+                    return acceptExact('OptDict', [
+                        { start: fnPos, end: fnPos + 10, text: 'safe_dict2_o' },
+                        { start: args[2][1], end: close, text: '' },
+                    ]);
+                }
+                if (def.startsWith('&[') && def.endsWith(']') && h144r04IsEmptyMapLiteral(def.slice(2, -1))) {
+                    return wrapOpt('Dict', 'OptDict', [
+                        { start: fnPos, end: fnPos + 10, text: 'safe_dict2_t' },
+                        { start: args[2][1], end: close, text: '' },
+                    ]);
                 }
             }
             if (fnName === 'safe_dict' && args.length === 3) {
@@ -15310,14 +15353,16 @@ function h144r04PlanRhsEdits(
                             { start: args[2][0], end: args[2][1], text: ' &Value::Null' },
                         ]);
                     }
-                    if (inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(')) {
+                    const dkDef = inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(') ? 'Dict' : h144r04IsDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody);
+                    if (dkDef !== undefined) {
                         const sliceOpen = content.indexOf('&[', args[2][0]);
                         const sliceClose = content.lastIndexOf(']', args[2][1]);
-                        return wrapOpt('Dict', 'OptDict', [
-                            { start: fnPos, end: fnPos + 9, text: 'safe_dict_or' },
-                            { start: sliceOpen, end: sliceOpen + 2, text: '' },
-                            { start: sliceClose, end: sliceClose + 1, text: '' },
-                        ]);
+                        const isNonOpt = dkDef === 'Dict';
+                        const defEdit = inner.endsWith('.clone()')
+                            ? [{ start: sliceOpen, end: sliceClose + 1, text: `Value::from(&${inner.slice(0, -8)})` }]
+                            : [{ start: sliceOpen, end: sliceOpen + 2, text: '' }, { start: sliceClose, end: sliceClose + 1, text: '' }];
+                        if (isNonOpt) return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 9, text: 'safe_dict_or' }, ...defEdit]);
+                        return acceptExact('OptDict', [{ start: fnPos, end: fnPos + 9, text: 'safe_dict_or_o' }, ...defEdit]);
                     }
                 }
             }
@@ -15348,6 +15393,21 @@ function h144r04PlanRhsEdits(
                     }
                 }
             }
+            if (fnName === 'safe_list2' && args.length === 4) {
+                const def = argRaw(3);
+                if (def === '&[]') {
+                    return acceptExact('OptList', [
+                        { start: fnPos, end: fnPos + 10, text: 'safe_list2_o' },
+                        { start: args[2][1], end: close, text: '' },
+                    ]);
+                }
+                if (def === '&[Value::from(vec![])]') {
+                    return wrapOpt('List', 'OptList', [
+                        { start: fnPos, end: fnPos + 10, text: 'safe_list2_t' },
+                        { start: args[2][1], end: close, text: '' },
+                    ]);
+                }
+            }
             if (fnName === 'safe_list' && args.length === 3) {
                 const def = argRaw(2);
                 if (def === '&[]') {
@@ -15363,16 +15423,16 @@ function h144r04PlanRhsEdits(
                     ]);
                 }
             }
-            if ((fnName === 'safe_string_k' || fnName === 'safe_string' || fnName === 'safe_string2')) {
+            if (fnName === 'safe_string_k' || fnName === 'safe_string' || fnName === 'safe_string2' || fnName === 'safe_string_lower_k' || fnName === 'safe_string_upper_k' || fnName === 'safe_string_lower' || fnName === 'safe_string_upper') {
                 const optIdx = fnName === 'safe_string2' ? 3 : 2;
+                const isOptScalar = fnName === 'safe_string_k' || fnName === 'safe_string' || fnName === 'safe_string2';
                 if (args.length === optIdx + 1) {
                     const def = argRaw(optIdx);
                     const defM = masked.slice(args[optIdx][0], args[optIdx][1]).trim();
                     if (def === '&[]') {
                         return acceptExact('OptString', [{ start: fnPos, end: fnPos + fnName.length, text: `${fnName}_opt` }]);
                     }
-                    const strLit = /^&\[Value::Str\(("[^"]*")\.into\(\)\)\]$/.exec(defM);
-                    if (strLit !== null) {
+                    if (isOptScalar && (/^&\[Value::Str\(("[^"]*")\.into\(\)\)\]$/.test(defM) || /^&\[Value::from\([A-Za-z_]\w*(?:\.as_(?:str|deref)\(\))?\)\]$/.test(defM))) {
                         const sliceOpen = content.indexOf('&[', args[optIdx][0]);
                         if (sliceOpen >= 0) {
                             return acceptExact('OptString', [
@@ -15386,7 +15446,7 @@ function h144r04PlanRhsEdits(
             if (fnName === 'safe_bool_k' && args.length === 3 && argRaw(2) === '&[]') {
                 return acceptExact('OptBool', [{ start: fnPos, end: fnPos + 11, text: 'safe_bool_k_opt' }]);
             }
-            if (fnName === 'safe_integer_k' && args.length === 3) {
+            if ((fnName === 'safe_integer_k' || fnName === 'safe_integer' || fnName === 'safe_timestamp_k') && args.length === 3) {
                 const def = argRaw(2);
                 if (def === '&[]') {
                     return acceptExact('OptI64', [{ start: rhsEnd, end: rhsEnd, text: '.as_i64()' }]);
@@ -15396,7 +15456,7 @@ function h144r04PlanRhsEdits(
                     return wrapOpt('i64', 'OptI64', [{ start: rhsEnd, end: rhsEnd, text: `.as_i64().unwrap_or(${im[1]})` }]);
                 }
             }
-            if (fnName === 'safe_number_k' && args.length === 3 && argRaw(2) === '&[]') {
+            if (((fnName === 'safe_number_k' || fnName === 'safe_number') && args.length === 3 && argRaw(2) === '&[]') || (fnName === 'parse_number' && args.length === 2 && argRaw(1) === '&[]')) {
                 return acceptExact('OptF64', [{ start: rhsEnd, end: rhsEnd, text: '.as_f64()' }]);
             }
         }
@@ -15955,6 +16015,12 @@ function h144r04SelfTest(): string[] {
     const safeDict = hdr + '    fn f(&self, obj: &crate::value::Dict) -> Value {\n        let sub: Value = self.safe_dict_k(obj, "sub", &[]);\n        if (sub == Value::Null) { return Value::Null; }\n        return sub;\n    }\n';
     const sdOut = h144r04TypeConcreteLocals(safeDict);
     ok(sdOut.includes('let sub: Option<crate::value::Dict> = self.safe_dict_k_o(obj, "sub");') && sdOut.includes('sub.is_none()'), 'safe_dict_k typed as Option<Dict>');
+    const mapOr = hdr + '    fn f(&self, m: &crate::value::Dict) -> Value {\n        let row: Value = self.parse_market(m).map_or(Value::Null, Value::Dict);\n        if (row == Value::Null) { return Value::Null; }\n        return row;\n    }\n';
+    const mapOrOut = h144r04TypeConcreteLocals(mapOr);
+    ok(mapOrOut.includes('let row: Option<crate::value::Dict> = self.parse_market(m);') && mapOrOut.includes('row.is_none()'), 'map_or(Null, Dict) unboxed to Option<Dict>');
+    const ifArm = hdr + '    fn f(&self, cond: bool, d: crate::value::Dict) -> Value {\n        let res: Value = (if cond { Value::Null } else { Value::Dict(d) });\n        return res;\n    }\n';
+    const ifOut = h144r04TypeConcreteLocals(ifArm);
+    ok(ifOut.includes('let res: Option<crate::value::Dict> = (if cond { None } else { Some(d) });'), 'if-expr typed as Option<Dict>');
     const nullMix = hdr + '    fn f(&self) {\n        let mut x: Value = Value::Null;\n        x = Value::Int(1);\n        x = Value::Str("a".into());\n    }\n';
     ok(h144r04TypeConcreteLocals(nullMix) === nullMix, 'mixed Value::Null kept untyped');
     return problems;
