@@ -19443,6 +19443,8 @@ function h142C02ExprType (csharp, node, seen = new Map ()) {
         }
     }
     if (u.kind === ts.SyntaxKind.Identifier) {
+        const rec = declaredLocalOfUse (csharp, u, u.text)?.type;
+        if (rec !== undefined && rec !== 'object' && rec !== 'var') { return rec; }
         const decl = h141C02ResolveDecl (csharp, u);
         if (decl?.kind === ts.SyntaxKind.Parameter) {
             const pt = h142C02TestParamType (decl);
@@ -19579,8 +19581,8 @@ export function installH142C02TestTyping (transpiler) {
         const printed = upstreamDecl (node, identation);
         const decl = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
         if (decl !== undefined && typeof printed === 'string' && h141C02IsTestFile (csharp, decl)) {
-            if (/^\s*List<object>\s+\w+\s*=\s*new List<bool\?>\(await Task\.WhenAll\(/.test (printed)) {
-                const out = printed.replace (/^(\s*)List<object>\b/, '$1List<bool?>');
+            if (printed.includes ('= new List<bool?>(await Task.WhenAll(')) {
+                const out = printed.replace (/\bList<object>(\s+\w+\s*=\s*new List<bool\?>\(await Task\.WhenAll\()/, 'List<bool?>$1');
                 recordDeclaredLocalLine (csharp, node, out);
                 return out;
             }
@@ -19746,7 +19748,7 @@ export function installH142C02TestTyping (transpiler) {
                 const v = nextKeyVar (arg);
                 return `(${recvText} != null && ${keyText} is string ${v} && ${recvText}.ContainsKey(${v}) ? ${recvText}[${v}] : null)`;
             }
-            if (recvType !== undefined && H141C02_LIST_TYPES.has (recvType)) {
+            if (recvType !== undefined && (H141C02_LIST_TYPES.has (recvType) || recvType === 'List<bool?>')) {
                 if (arg?.kind === ts.SyntaxKind.NumericLiteral && /^[0-9]+$/.test (arg.text)) {
                     const idx = Number (arg.text);
                     return `(${recvText} != null && ${idx} < ${recvText}.Count ? ${recvText}[${idx}] : null)`;
