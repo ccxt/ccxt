@@ -14148,13 +14148,14 @@ function h143r06ReduceClones(content: string): string {
     const dictSelfFields = 'balance|tickers|currencies|options|fees|urls|has|httpExceptions|userAgents|networkAliases';
     const mutFns = new Set<string>();
     for (const fm of content.matchAll(/\bfn ([A-Za-z_]\w*)(?:<[^(]*>)?\(\s*&mut self\b/g)) mutFns.add(fm[1]);
-    const credAsStrRe = new RegExp(`\\((self\\.(?:${credFields}))\\.clone\\(\\)\\)\\.as_str\\(\\)`, 'g');
+    const credAsStrRe = new RegExp(`(?<![A-Za-z0-9_])\\((self\\.(?:${credFields}))\\.clone\\(\\)\\)\\.as_str\\(\\)`, 'g');
     const credAmpRe = new RegExp(`(?<!&mut )&(self\\.(?:${credFields}))\\.clone\\(\\)`, 'g');
     const credEmptyRe = new RegExp(`\\bself\\.is_empty_string\\((self\\.(?:${credFields}))\\.clone\\(\\)\\)`, 'g');
     content = content.split('\n').map(line => {
         if (line.trimStart().startsWith('//') || !line.includes('.clone()')) return line;
         let l = line
             .replace(/\bself\.eth_get_address_from_private_key\(self\.privateKey\.clone\(\),/g, 'self.eth_get_address_from_private_key(&self.privateKey,')
+            .replace(/\bself\.value_is_defined\((self\.[A-Za-z_]\w*)\.clone\(\)\)/g, 'self.value_is_defined(&$1)')
             .replace(credEmptyRe, 'self.is_empty_string(&$1)')
             .replace(credAmpRe, '&$1');
         if (l.includes('.clone()).as_str()')) {
