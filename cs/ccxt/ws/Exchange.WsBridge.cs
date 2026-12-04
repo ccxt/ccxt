@@ -133,7 +133,7 @@ public partial class BaseExchange
         this.CleanupClients(client, error);
     }
 
-    public void CleanupClients(WebSocketClient client, object error = null)
+    private protected void CleanupClients(WebSocketClient client, object error = null)
     {
         // detach the client that errored, by reference: a reconnect may have
         // installed a healthy replacement under the same url in the meantime.
@@ -163,7 +163,7 @@ public partial class BaseExchange
     }
 
     // hands a parsed frame to the handler that takes its shape: text, json array, raw bytes or json object
-    public void routeMessage(WebSocketClient client, object messageContent)
+    private void routeMessage(WebSocketClient client, object messageContent)
     {
         if (messageContent is string textContent)
         {
@@ -189,33 +189,11 @@ public partial class BaseExchange
         return null;
     }
 
-    public string getWsProxy(List<object> proxies)
-    {
-
-        if (proxies == null)
-        {
-            return null;
-        }
-        if (proxies[0] != null)
-        {
-            return proxies[0].ToString();
-        }
-        if (proxies[1] != null)
-        {
-            return proxies[1].ToString();
-        }
-        if (proxies[2] != null)
-        {
-            return proxies[2].ToString();
-        }
-        return null;
-    }
-
     public WebSocketClient client(object url2)
     {
         var url = url2.ToString();
         var result = this.checkWsProxySettings() as List<object>;
-        var proxy = this.getWsProxy(result);
+        string proxy = (result != null) ? (result[0] ?? result[1] ?? result[2])?.ToString() : null;
         return this.clients.GetOrAdd(url, (url) =>
         {
             IDictionary<string, object> ws = this.safeDict(this.options, "ws", new Dictionary<string, object>() { });

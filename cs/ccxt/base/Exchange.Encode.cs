@@ -54,7 +54,7 @@ public partial class BaseExchange
     }
 
     public string stringToBase64(object pt) => StringToBase64(pt);
-    public static string StringToBase64(object pt)
+    private static string StringToBase64(object pt)
     {
         var plainText = (string)pt;
         var plainTextBytes = System.Text.Encoding.UTF8.GetBytes(plainText);
@@ -69,9 +69,7 @@ public partial class BaseExchange
         return base64EncodedBytes;
     }
 
-    public byte[] base58ToBinary(object pt) => Base58ToBinary(pt);
-
-    public static byte[] Base58ToBinary(object pt)
+    public byte[] base58ToBinary(object pt)
     {
         return Base58.Decode(pt as string);
     }
@@ -187,19 +185,12 @@ public partial class BaseExchange
         return Convert.ToBase64String(buff);
     }
 
-    public byte[] stringToBinary(string buff) => StringToBinary(buff);
-
-    public static byte[] StringToBinary(string buff)
+    public byte[] stringToBinary(string buff)
     {
         return Encoding.UTF8.GetBytes(buff);
     }
 
     public string binaryToString(object buff)
-    {
-        return BinaryToString(buff);
-    }
-
-    public static string BinaryToString(object buff)
     {
         return Encoding.UTF8.GetString(buff as byte[]);
     }
@@ -356,7 +347,7 @@ public partial class BaseExchange
     public static string Base64urlEncode(object s)
     {
         char[] padding = { '=' };
-        string str = (s is string) ? Exchange.StringToBase64(s as string) : Exchange.BinaryToBase64(s as byte[]);
+        string str = (s is string) ? StringToBase64(s as string) : Exchange.BinaryToBase64(s as byte[]);
         string returnValue = str.TrimEnd(padding).Replace('+', '-').Replace('/', '_');
         return returnValue;
     }

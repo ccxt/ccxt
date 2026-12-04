@@ -144,25 +144,7 @@ public partial class BaseExchange
             }
         }
 
-        public static object onOwner(Func<object> work)
-        {
-            return ask(work);
-        }
 
-        private sealed class Handoff<T>
-        {
-            private readonly BlockingCollection<T> queue = new BlockingCollection<T>();
-
-            public void post(T item)
-            {
-                this.queue.Add(item);
-            }
-
-            public IEnumerable<T> consume()
-            {
-                return this.queue.GetConsumingEnumerable();
-            }
-        }
 
         // public face of the settle dictionaries: every member runs under the settle lock. the js object
         // shape is kept whole (generic and non-generic) so the generated tiers read it.
@@ -852,11 +834,11 @@ public partial class BaseExchange
 
         //  one sender thread drains every client's frames in post order, so a socket never
         //  has two SendAsync calls in flight and callers only await their own reply
-        private static readonly Handoff<SendOp> sendQueue = new Handoff<SendOp>();
+        private static readonly BlockingCollection<SendOp> sendQueue = new BlockingCollection<SendOp>();
 
         private static void sendLoop()
         {
-            foreach (var op in sendQueue.consume())
+            foreach (var op in sendQueue.GetConsumingEnumerable())
             {
                 try
                 {
@@ -895,7 +877,7 @@ public partial class BaseExchange
         protected static Task sendAsyncWrapper(ClientWebSocket webSocket, ArraySegment<byte> ArraySegment, WebSocketMessageType WebSocketMessageType, bool endOnMessage, CancellationToken CancellationToken)
         {
             var op = new SendOp(webSocket, ArraySegment, WebSocketMessageType, endOnMessage, CancellationToken);
-            sendQueue.post(op);
+            sendQueue.Add(op);
             return op.reply.Task;
         }
 
