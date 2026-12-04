@@ -23262,7 +23262,6 @@ function h145C04IdentType (csharp, id, localMap) {
                 if (mName === 'ibkrGatewayBaseUrl' && rel === 'ts/src/interactivebrokers.ts' && pName === 'gatewayUrl') { return 'string'; }
                 if (mName === 'createOrderRequest' && rel === 'ts/src/gate.ts' && pName === 'price') { return 'double?'; }
                 if (mName === 'buildClobOrderBody' && rel === 'ts/src/prediction/polymarket.ts' && pName === 'price') { return 'double?'; }
-                if (mName === 'fetchOHLCV' && rel === 'ts/src/coinbaseinternational.ts' && pName === 'limit') { return 'Int64?'; }
             }
         }
     }
