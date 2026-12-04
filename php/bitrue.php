@@ -2571,8 +2571,8 @@ class bitrue extends Exchange {
             $data = $this->safe_list($response, 'data', array());
         } elseif ($this->safe_bool($market, 'spot', false)) {
             $request['symbol'] = $market['id'];
-            $response = $this->spotV2PrivateGetMyTrades($this->extend($request, $params));
-            $data = $response;
+            $spotResponse = $this->spotV2PrivateGetMyTrades($this->extend($request, $params));
+            $data = $spotResponse;
         } else {
             throw new NotSupported($this->id . ' fetchMyTrades only support spot & swap markets');
         }

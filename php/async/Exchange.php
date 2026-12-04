@@ -2502,7 +2502,7 @@ class BaseExchange extends \ccxt\BaseExchange {
             // parse trades if they haven't already been parsed
             $tradesAreParsed = (($firstTrade !== null) && (is_array($firstTrade) && array_key_exists('info' ?? '', $firstTrade)) && (is_array($firstTrade) && array_key_exists('id' ?? '', $firstTrade)));
             if (!$tradesAreParsed) {
-                $trades = $this->parse_trades($this->safe_value($orderDict, 'trades', array()), $market);
+                $trades = $this->parse_trades($this->safe_list($orderDict, 'trades', array()), $market);
             } else {
                 $trades = $this->safe_list($orderDict, 'trades', array());
             }
@@ -3667,8 +3667,8 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     public function parse_order_book(?array $orderbook, ?string $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
-        $bids = $this->parse_order_book_bids_asks($this->safe_value($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
-        $asks = $this->parse_order_book_bids_asks($this->safe_value($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $bids = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $asks = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
         return array(
             'symbol' => $symbol,
             'bids' => $this->sort_by($bids, 0, true),
@@ -3680,8 +3680,8 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     public function parse_order_book_l3(?array $orderbook, ?string $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
-        $bids = $this->parse_order_book_bids_asks_l3($this->safe_value($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
-        $asks = $this->parse_order_book_bids_asks_l3($this->safe_value($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $bids = $this->parse_order_book_bids_asks_l3($this->safe_list($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $asks = $this->parse_order_book_bids_asks_l3($this->safe_list($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
         return array(
             'symbol' => $symbol,
             'bids' => $this->sort_by($bids, 0, true),
@@ -5745,10 +5745,9 @@ class BaseExchange extends \ccxt\BaseExchange {
         $result = array();
         for ($i = 0; $i < count($addresses); $i++) {
             $address = $this->extend($this->parse_deposit_address($this->safe_dict($addresses, $i, array())), $params);
-            $result[] = $address;
-        }
-        if ($codes !== null) {
-            $result = $this->to_array($this->filter_by_array($result, 'currency', $codes, false));
+            if (($codes === null) || ($this->in_array($this->safe_string($address, 'currency'), $codes))) {
+                $result[] = $address;
+            }
         }
         if ($indexed) {
             $result = $this->to_array($this->filter_by_array($result, 'currency', null, $indexed));

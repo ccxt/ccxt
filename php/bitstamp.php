@@ -1620,7 +1620,7 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetAllWithdrawalFees
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|null} $codes list of unified $currency $codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
          */
@@ -1639,37 +1639,46 @@ class bitstamp extends Exchange {
         //     ]
         //
         $responseByCurrencyId = $this->group_by($response, 'currency');
-        return $this->parse_deposit_withdraw_fees($responseByCurrencyId, $codes);
-    }
-
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
-        $result = $this->deposit_withdraw_fee($fee);
-        $code = $this->safe_string($currency, 'code');
-        $feeEntries = $this->to_array($fee);
-        $networks = array();
-        for ($j = 0; $j < count($feeEntries); $j++) {
-            $networkEntry = $this->safe_dict($feeEntries, $j);
-            $networkCode = $this->network_id_to_code($this->safe_string($networkEntry, 'network'), $code);
-            $withdrawFee = $this->safe_number($networkEntry, 'fee');
-            $result['withdraw'] = array(
-                'fee' => $withdrawFee,
-                'percentage' => null,
-            );
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'withdraw' => array(
+        $keys = is_array($responseByCurrencyId) ? array_keys($responseByCurrencyId) : array();
+        $depositWithdrawFees = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
+            $currency = $this->safe_currency($currencyId);
+            $code = $this->safe_string($currency, 'code');
+            if (($codes === null) || ($this->in_array($code, $codes))) {
+                $feeEntries = $this->safe_list($responseByCurrencyId, $currencyId, array());
+                $feeEntriesLength = count($feeEntries);
+                $networks = array();
+                $withdrawFee = null;
+                for ($j = 0; $j < $feeEntriesLength; $j++) {
+                    $networkEntry = $this->safe_dict($feeEntries, $j);
+                    $networkCode = $this->network_id_to_code($this->safe_string($networkEntry, 'network'), $code);
+                    $withdrawFee = $this->safe_number($networkEntry, 'fee');
+                    if ($networkCode !== null) {
+                        $networks[$networkCode] = array(
+                            'withdraw' => array(
+                                'fee' => $withdrawFee,
+                                'percentage' => null,
+                            ),
+                            'deposit' => array(
+                                'fee' => null,
+                                'percentage' => null,
+                            ),
+                        );
+                    }
+                }
+                $result = $this->deposit_withdraw_fee($feeEntries);
+                if ($feeEntriesLength > 0) {
+                    $result['withdraw'] = array(
                         'fee' => $withdrawFee,
                         'percentage' => null,
-                    ),
-                    'deposit' => array(
-                        'fee' => null,
-                        'percentage' => null,
-                    ),
-                );
+                    );
+                }
+                $result['networks'] = $networks;
+                $depositWithdrawFees[$code] = $result;
             }
         }
-        $result['networks'] = $networks;
-        return $result;
+        return $depositWithdrawFees;
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {

@@ -8915,7 +8915,7 @@ class bitget extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_value($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         if ($uta === true) {
             $fills = $this->safe_list($data, 'list', array());
             return $this->parse_trades($fills, $market, $since, $limit);
@@ -8926,7 +8926,7 @@ class bitget extends Exchange {
             $fills = $this->safe_list($data, 'fills', array());
             return $this->parse_trades($fills, $market, $since, $limit);
         }
-        return $this->parse_trades($data, $market, $since, $limit);
+        return $this->parse_trades($this->safe_list($response, 'data', array()), $market, $since, $limit);
     }
 
     public function fetch_position(string $symbol, $params = array()): array {

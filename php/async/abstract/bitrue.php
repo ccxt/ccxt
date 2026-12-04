@@ -152,7 +152,7 @@ abstract class bitrue extends \ccxt\async\Exchange {
         return $this->request('order', array('spot', 'v1', 'private'), 'DELETE', $params, array("cost" => 5));
     }
     /**
-     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     * @return \React\Promise\PromiseInterface<list<mixed>>
      */
     public function spot_v2_private_get_mytrades($params = array()) {
         return $this->request('myTrades', array('spot', 'v2', 'private'), 'GET', $params, array("cost" => 1.2));
@@ -560,7 +560,7 @@ abstract class bitrue extends \ccxt\async\Exchange {
         return $this->request('order', array('spot', 'v1', 'private'), 'DELETE', $params, array("cost" => 5));
     }
     /**
-     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     * @return \React\Promise\PromiseInterface<list<mixed>>
      */
     public function spotV2PrivateGetMyTrades($params = array()) {
         return $this->request('myTrades', array('spot', 'v2', 'private'), 'GET', $params, array("cost" => 1.2));
