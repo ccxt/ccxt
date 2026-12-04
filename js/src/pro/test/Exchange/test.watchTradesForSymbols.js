@@ -32,7 +32,7 @@ async function testWatchTradesForSymbols(exchange, skippedProperties, symbols) {
         if ((success) && (response !== undefined)) {
             assert(Array.isArray(response), logText + 'must return an array. ' + exchange.json(response));
             for (let i = 0; i < response.length; i++) {
-                const trade = response[i];
+                const trade = exchange.safeDict(response, i, {});
                 const symbol = trade['symbol'];
                 assert(symbol !== undefined, logText + 'returned a trade without a symbol ' + exchange.json(trade));
                 testTrade(exchange, skippedProperties, method, trade, symbol, now, true);

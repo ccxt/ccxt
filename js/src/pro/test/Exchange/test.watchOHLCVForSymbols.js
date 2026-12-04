@@ -51,7 +51,7 @@ async function testWatchOHLCVForSymbols(exchange, skippedProperties, symbol) {
             const ohlcvs = symbolObj[chosenTimeframeKey];
             assert(Array.isArray(ohlcvs), 'Response.symbol.timeframe should be an array. ' + assertionMessage);
             for (let i = 0; i < ohlcvs.length; i++) {
-                testOHLCV(exchange, skippedProperties, method, ohlcvs[i], symbol, now);
+                testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, []), symbol, now);
             }
             if ((now - startTime) > maxIdleTime) {
                 idle = true;

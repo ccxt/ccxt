@@ -477,7 +477,7 @@ async function fetchOrder(exchange, symbol, orderId, skippedProperties) {
                 const orders = exchange.safeList({ 'orders': ordersRaw }, 'orders', []);
                 let found = false;
                 for (let j = 0; j < orders.length; j++) {
-                    const currentOrder = exchange.safeValue(orders, j);
+                    const currentOrder = exchange.safeDict(orders, j);
                     if (exchange.safeString(currentOrder, 'id') === originalId) {
                         fetchedOrder = currentOrder;
                         found = true;

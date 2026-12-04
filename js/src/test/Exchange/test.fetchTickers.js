@@ -34,13 +34,13 @@ async function fetchTickersHelperTest(exchange, skippedProperties, argSymbols, a
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
     for (let i = 0; i < values.length; i++) {
         // todo: symbol check here
-        const ticker = values[i];
+        const ticker = exchange.safeDict(values, i, {});
         try {
             testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
         }
         catch (ex) {
             let ohlcv = undefined;
-            const tickerSymbol = ticker['symbol'];
+            const tickerSymbol = exchange.safeString(ticker, 'symbol');
             if ((tickerSymbol !== undefined) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)) {
                 ohlcv = await exchange.fetchOHLCV(tickerSymbol, '1d', undefined, 5);
             }

@@ -40,7 +40,7 @@ function helperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, ti
     assert(Array.isArray(ohlcvs), exchange.id + ' ' + method + ' must return an array, returned ' + logText);
     const now = exchange.milliseconds();
     for (let i = 0; i < ohlcvs.length; i++) {
-        testOHLCV(exchange, skippedProperties, method, ohlcvs[i], symbol, now);
+        testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, []), symbol, now);
     }
     const durationMs = exchange.parseTimeframe(timeframe) * 1000;
     const barsLength = ohlcvs.length;

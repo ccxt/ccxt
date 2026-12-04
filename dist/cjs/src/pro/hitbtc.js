@@ -504,7 +504,7 @@ class hitbtc extends hitbtc$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const marketIds = Object.keys(data);
-        const result = [];
+        const result = {};
         const topic = 'tickers';
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
@@ -512,7 +512,7 @@ class hitbtc extends hitbtc$1["default"] {
             const symbol = this.safeSymbol(marketId, market);
             const ticker = this.parseWsTicker(this.safeDict(data, marketId, {}), market);
             this.tickers[symbol] = ticker;
-            result.push(ticker);
+            result[symbol] = ticker;
             const messageHash = topic + '::' + symbol;
             client.resolve(ticker, messageHash);
         }
@@ -633,7 +633,7 @@ class hitbtc extends hitbtc$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const marketIds = Object.keys(data);
-        const result = [];
+        const result = {};
         const topic = 'bidask';
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
@@ -641,7 +641,7 @@ class hitbtc extends hitbtc$1["default"] {
             const symbol = this.safeSymbol(marketId, market);
             const ticker = this.parseWsBidAsk(this.safeDict(data, marketId, {}), market);
             this.bidsasks[symbol] = ticker;
-            result.push(ticker);
+            result[symbol] = ticker;
             const messageHash = topic + '::' + symbol;
             client.resolve(ticker, messageHash);
         }

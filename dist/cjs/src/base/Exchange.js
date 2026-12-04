@@ -6117,7 +6117,7 @@ class BaseExchange {
         return results;
     }
     getSymbolsForMarketType(marketType = undefined, subType = undefined, symbolWithActiveStatus = true, symbolWithUnknownStatus = true) {
-        let filteredMarkets = this.markets;
+        let filteredMarkets = this.toArray(this.markets);
         if (marketType !== undefined) {
             filteredMarkets = this.filterBy(filteredMarkets, 'type', marketType);
         }
@@ -6125,15 +6125,18 @@ class BaseExchange {
             this.checkRequiredArgument('getSymbolsForMarketType', subType, 'subType', ['linear', 'inverse', 'quanto']);
             filteredMarkets = this.filterBy(filteredMarkets, 'subType', subType);
         }
-        const activeStatuses = [];
-        if (symbolWithActiveStatus) {
-            activeStatuses.push(true);
+        const results = [];
+        for (let i = 0; i < filteredMarkets.length; i++) {
+            const market = this.safeDict(filteredMarkets, i, {});
+            const active = this.safeBool(market, 'active');
+            if ((symbolWithActiveStatus && (active === true)) || (symbolWithUnknownStatus && (active === undefined))) {
+                const symbol = this.safeString(market, 'symbol');
+                if (symbol !== undefined) {
+                    results.push(symbol);
+                }
+            }
         }
-        if (symbolWithUnknownStatus) {
-            activeStatuses.push(undefined);
-        }
-        filteredMarkets = this.filterByArray(filteredMarkets, 'active', activeStatuses, false);
-        return this.getListFromObjectValues(filteredMarkets, 'symbol');
+        return results;
     }
     filterByArray(objects, key, values = undefined, indexed = true) {
         const objectsValue = this.toArray(objects);
