@@ -563,305 +563,2688 @@
                 }
             }
         ],
-        "fetchTrades": [
+        "fetchTime": [
             {
-                "description": "public spot trades",
-                "method": "fetchTrades",
-                "input": [
-                    "BTC/USDT",
-                    null,
-                    1
-                ],
+                "description": "server time",
+                "method": "fetchTime",
+                "input": [],
                 "httpResponse": {
-                    "result": "true",
-                    "data": [
-                        {
-                            "date_ms": "1710327656856",
-                            "amount": "0.0347",
-                            "price": "73238.2",
-                            "type": "sell",
-                            "tid": "448d76dfada24311899d7f8ee925c7f3"
-                        }
-                    ],
-                    "error_code": "0",
-                    "ts": "1710327657210"
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "serverTime": "1796381122937"
+                    },
+                    "extras": null
                 },
-                "parsedResponse": [
-                    {
-                        "timestamp": 1710327656856,
-                        "datetime": "2024-03-13T11:00:56.856Z",
-                        "symbol": "BTC/USDT",
-                        "id": "448d76dfada24311899d7f8ee925c7f3",
-                        "order": null,
-                        "type": "limit",
-                        "takerOrMaker": "taker",
-                        "side": "sell",
-                        "price": 73238.2,
-                        "amount": 0.0347,
-                        "cost": 2541.36554,
-                        "fee": {"cost": null, "currency": null },
-                        "info": {
-                            "date_ms": "1710327656856",
-                            "amount": "0.0347",
-                            "price": "73238.2",
-                            "type": "sell",
-                            "tid": "448d76dfada24311899d7f8ee925c7f3"
-                        },
-                        "fees": []
-                    }
-                ]
+                "parsedResponse": 1796381122937
             }
         ],
         "fetchTicker": [
             {
-                "description": "public spot ticker",
+                "description": "spot ticker",
                 "method": "fetchTicker",
                 "input": [
                     "BTC/USDT"
                 ],
                 "httpResponse": {
-                    "result": "true",
-                    "data": [
-                        {
-                            "symbol": "btc_usdt",
-                            "ticker": {
-                                "high": "73640.51",
-                                "vol": "12127.5132",
-                                "low": "68677.55",
-                                "change": "1.77",
-                                "turnover": "869993132.77",
-                                "latest": "73380.29"
-                            },
-                            "timestamp": "1710328237047"
-                        }
-                    ],
-                    "error_code": "0",
-                    "ts": "1710328244598"
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "symbol": "btc_usdt",
+                                "indexPrice": "",
+                                "markPrice": "",
+                                "fundingRate": "",
+                                "lastPrice": "51602.17",
+                                "highestPrice24": "55040.10",
+                                "lowestPrice24": "50126.98",
+                                "volume24": "10948.6458",
+                                "turnover24": "572228564.7200",
+                                "openPrice24": "53048.88",
+                                "openInterest": "",
+                                "bid1Price": "",
+                                "bid1Size": "",
+                                "ask1Price": "",
+                                "ask1Size": "",
+                                "ts": "1796381121645",
+                                "fundingRateInterval": 0,
+                                "nextFundingRateTime": "0",
+                                "price24hPcnt": "-0.0273"
+                            }
+                        ]
+                    },
+                    "extras": null
                 },
                 "parsedResponse": {
                     "symbol": "BTC/USDT",
-                    "timestamp": 1710328237047,
-                    "datetime": "2024-03-13T11:10:37.047Z",
-                    "high": 73640.51,
-                    "low": 68677.55,
+                    "timestamp": 1796381121645,
+                    "datetime": "2026-12-04T10:45:21.645Z",
+                    "high": 55040.1,
+                    "low": 50126.98,
                     "bid": null,
                     "bidVolume": null,
                     "ask": null,
                     "askVolume": null,
-                    "vwap": 71737.14168952625,
-                    "open": 72104.04834430579,
-                    "close": 73380.29,
-                    "last": 73380.29,
+                    "vwap": 52264.78006257176,
+                    "open": 53048.88,
+                    "close": 51602.17,
+                    "last": 51602.17,
                     "previousClose": null,
-                    "change": 1276.2416556942123,
-                    "percentage": 1.77,
-                    "average": 72742.16,
-                    "baseVolume": 12127.5132,
-                    "quoteVolume": 869993132.77,
-                    "markPrice":  null,
+                    "change": -1446.71,
+                    "percentage": -2.73,
+                    "average": 52325.52,
+                    "baseVolume": 10948.6458,
+                    "quoteVolume": 572228564.72,
+                    "markPrice": null,
                     "indexPrice": null,
                     "info": {
                         "symbol": "btc_usdt",
-                        "ticker": {
-                            "high": "73640.51",
-                            "vol": "12127.5132",
-                            "low": "68677.55",
-                            "change": "1.77",
-                            "turnover": "869993132.77",
-                            "latest": "73380.29"
-                        },
-                        "timestamp": "1710328237047"
+                        "indexPrice": "",
+                        "markPrice": "",
+                        "fundingRate": "",
+                        "lastPrice": "51602.17",
+                        "highestPrice24": "55040.10",
+                        "lowestPrice24": "50126.98",
+                        "volume24": "10948.6458",
+                        "turnover24": "572228564.7200",
+                        "openPrice24": "53048.88",
+                        "openInterest": "",
+                        "bid1Price": "",
+                        "bid1Size": "",
+                        "ask1Price": "",
+                        "ask1Size": "",
+                        "ts": "1796381121645",
+                        "fundingRateInterval": 0,
+                        "nextFundingRateTime": "0",
+                        "price24hPcnt": "-0.0273"
+                    }
+                }
+            },
+            {
+                "description": "swap ticker",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "indexPrice": "51597.3",
+                                "markPrice": "51574.0",
+                                "fundingRate": "0.00005535",
+                                "lastPrice": "51557.8",
+                                "highestPrice24": "55027.3",
+                                "lowestPrice24": "50080.0",
+                                "volume24": "8597.9949",
+                                "turnover24": "450933900.8226",
+                                "openPrice24": "52929.7",
+                                "openInterest": "2362.0734",
+                                "bid1Price": "51560.3",
+                                "bid1Size": "10.1465",
+                                "ask1Price": "51560.4",
+                                "ask1Size": "6.8435",
+                                "ts": "1796381123704",
+                                "fundingRateInterval": 8,
+                                "nextFundingRateTime": "1796400000000",
+                                "price24hPcnt": "-0.02591929"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDT:USDT",
+                    "timestamp": 1796381123704,
+                    "datetime": "2026-12-04T10:45:23.704Z",
+                    "high": 55027.3,
+                    "low": 50080,
+                    "bid": 51560.3,
+                    "bidVolume": 10.1465,
+                    "ask": 51560.4,
+                    "askVolume": 6.8435,
+                    "vwap": 52446.40245397214,
+                    "open": 52929.7,
+                    "close": 51557.8,
+                    "last": 51557.8,
+                    "previousClose": null,
+                    "change": -1371.9,
+                    "percentage": -2.591929,
+                    "average": 52243.7,
+                    "baseVolume": 8597.9949,
+                    "quoteVolume": 450933900.8226,
+                    "markPrice": 51574,
+                    "indexPrice": 51597.3,
+                    "info": {
+                        "symbol": "BTCUSDT",
+                        "indexPrice": "51597.3",
+                        "markPrice": "51574.0",
+                        "fundingRate": "0.00005535",
+                        "lastPrice": "51557.8",
+                        "highestPrice24": "55027.3",
+                        "lowestPrice24": "50080.0",
+                        "volume24": "8597.9949",
+                        "turnover24": "450933900.8226",
+                        "openPrice24": "52929.7",
+                        "openInterest": "2362.0734",
+                        "bid1Price": "51560.3",
+                        "bid1Size": "10.1465",
+                        "ask1Price": "51560.4",
+                        "ask1Size": "6.8435",
+                        "ts": "1796381123704",
+                        "fundingRateInterval": 8,
+                        "nextFundingRateTime": "1796400000000",
+                        "price24hPcnt": "-0.02591929"
                     }
                 }
             }
         ],
         "fetchTickers": [
             {
-                "description": "public swap tickers include a seconds-based timestamp",
+                "description": "spot tickers",
                 "method": "fetchTickers",
+                "input": [],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "category": "spot",
+                        "type": "PERPETUAL",
+                        "list": [
+                            {
+                                "s": "btc_usdt",
+                                "t": "1796381122836",
+                                "c": "51593.31",
+                                "o": "53048.88",
+                                "h": "55040.10",
+                                "l": "50126.98",
+                                "v": "10948.9699",
+                                "u": "572245288.4800",
+                                "p": "-0.0274",
+                                "b": "",
+                                "bs": "",
+                                "a": "",
+                                "as": "",
+                                "i": "",
+                                "m": "",
+                                "f": "",
+                                "fi": 0,
+                                "n": "0",
+                                "oi": ""
+                            },
+                            {
+                                "s": "eth_usdt",
+                                "t": "1796381122463",
+                                "c": "1576.04",
+                                "o": "1529.54",
+                                "h": "1664.37",
+                                "l": "1479.92",
+                                "v": "93936.1818",
+                                "u": "147596296.8300",
+                                "p": "0.0304",
+                                "b": "",
+                                "bs": "",
+                                "a": "",
+                                "as": "",
+                                "i": "",
+                                "m": "",
+                                "f": "",
+                                "fi": 0,
+                                "n": "0",
+                                "oi": ""
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "BTC/USDT": {
+                        "symbol": "BTC/USDT",
+                        "timestamp": 1796381122836,
+                        "datetime": "2026-12-04T10:45:22.836Z",
+                        "high": 55040.1,
+                        "low": 50126.98,
+                        "bid": null,
+                        "bidVolume": null,
+                        "ask": null,
+                        "askVolume": null,
+                        "vwap": 52264.760402711494,
+                        "open": 53048.88,
+                        "close": 51593.31,
+                        "last": 51593.31,
+                        "previousClose": null,
+                        "change": -1455.57,
+                        "percentage": -2.74,
+                        "average": 52321.09,
+                        "baseVolume": 10948.9699,
+                        "quoteVolume": 572245288.48,
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "info": {
+                            "s": "btc_usdt",
+                            "t": "1796381122836",
+                            "c": "51593.31",
+                            "o": "53048.88",
+                            "h": "55040.10",
+                            "l": "50126.98",
+                            "v": "10948.9699",
+                            "u": "572245288.4800",
+                            "p": "-0.0274",
+                            "b": "",
+                            "bs": "",
+                            "a": "",
+                            "as": "",
+                            "i": "",
+                            "m": "",
+                            "f": "",
+                            "fi": 0,
+                            "n": "0",
+                            "oi": ""
+                        }
+                    },
+                    "ETH/USDT": {
+                        "symbol": "ETH/USDT",
+                        "timestamp": 1796381122463,
+                        "datetime": "2026-12-04T10:45:22.463Z",
+                        "high": 1664.37,
+                        "low": 1479.92,
+                        "bid": null,
+                        "bidVolume": null,
+                        "ask": null,
+                        "askVolume": null,
+                        "vwap": 1571.2401121885923,
+                        "open": 1529.54,
+                        "close": 1576.04,
+                        "last": 1576.04,
+                        "previousClose": null,
+                        "change": 46.5,
+                        "percentage": 3.04,
+                        "average": 1552.79,
+                        "baseVolume": 93936.1818,
+                        "quoteVolume": 147596296.83,
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "info": {
+                            "s": "eth_usdt",
+                            "t": "1796381122463",
+                            "c": "1576.04",
+                            "o": "1529.54",
+                            "h": "1664.37",
+                            "l": "1479.92",
+                            "v": "93936.1818",
+                            "u": "147596296.8300",
+                            "p": "0.0304",
+                            "b": "",
+                            "bs": "",
+                            "a": "",
+                            "as": "",
+                            "i": "",
+                            "m": "",
+                            "f": "",
+                            "fi": 0,
+                            "n": "0",
+                            "oi": ""
+                        }
+                    }
+                }
+            },
+            {
+                "description": "swap tickers",
+                "method": "fetchTickers",
+                "input": [
+                    null,
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "category": "linear",
+                        "type": "PERPETUAL",
+                        "list": [
+                            {
+                                "s": "BTCUSDT",
+                                "t": "1796381124794",
+                                "c": "51572.9",
+                                "o": "52929.7",
+                                "h": "55027.3",
+                                "l": "50080.0",
+                                "v": "8597.9853",
+                                "u": "450933406.0065",
+                                "p": "-0.025634",
+                                "b": "51572.8",
+                                "bs": "35.2852",
+                                "a": "51572.9",
+                                "as": "7.9097",
+                                "i": "51593.0",
+                                "m": "51572.9",
+                                "f": "0.00005535",
+                                "fi": 8,
+                                "n": "1796400000000",
+                                "oi": "2362.0734"
+                            },
+                            {
+                                "s": "ETHUSDT",
+                                "t": "1796381124652",
+                                "c": "1575.40",
+                                "o": "1526.76",
+                                "h": "1664.28",
+                                "l": "1478.93",
+                                "v": "76425.460",
+                                "u": "120179949.725",
+                                "p": "0.03185831",
+                                "b": "1575.35",
+                                "bs": "49.826",
+                                "a": "1575.36",
+                                "as": "380.364",
+                                "i": "1575.83",
+                                "m": "1575.40",
+                                "f": "0.00002621",
+                                "fi": 8,
+                                "n": "1796400000000",
+                                "oi": "65119.454"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "BTC/USDT:USDT": {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796381124794,
+                        "datetime": "2026-12-04T10:45:24.794Z",
+                        "high": 55027.3,
+                        "low": 50080,
+                        "bid": 51572.8,
+                        "bidVolume": 35.2852,
+                        "ask": 51572.9,
+                        "askVolume": 7.9097,
+                        "vwap": 52446.40346227389,
+                        "open": 52929.7,
+                        "close": 51572.9,
+                        "last": 51572.9,
+                        "previousClose": null,
+                        "change": -1356.8,
+                        "percentage": -2.5634,
+                        "average": 52251.3,
+                        "baseVolume": 8597.9853,
+                        "quoteVolume": 450933406.0065,
+                        "markPrice": 51572.9,
+                        "indexPrice": 51593,
+                        "info": {
+                            "s": "BTCUSDT",
+                            "t": "1796381124794",
+                            "c": "51572.9",
+                            "o": "52929.7",
+                            "h": "55027.3",
+                            "l": "50080.0",
+                            "v": "8597.9853",
+                            "u": "450933406.0065",
+                            "p": "-0.025634",
+                            "b": "51572.8",
+                            "bs": "35.2852",
+                            "a": "51572.9",
+                            "as": "7.9097",
+                            "i": "51593.0",
+                            "m": "51572.9",
+                            "f": "0.00005535",
+                            "fi": 8,
+                            "n": "1796400000000",
+                            "oi": "2362.0734"
+                        }
+                    },
+                    "ETH/USDT:USDT": {
+                        "symbol": "ETH/USDT:USDT",
+                        "timestamp": 1796381124652,
+                        "datetime": "2026-12-04T10:45:24.652Z",
+                        "high": 1664.28,
+                        "low": 1478.93,
+                        "bid": 1575.35,
+                        "bidVolume": 49.826,
+                        "ask": 1575.36,
+                        "askVolume": 380.364,
+                        "vwap": 1572.5119577297933,
+                        "open": 1526.76,
+                        "close": 1575.4,
+                        "last": 1575.4,
+                        "previousClose": null,
+                        "change": 48.64,
+                        "percentage": 3.185831,
+                        "average": 1551.08,
+                        "baseVolume": 76425.46,
+                        "quoteVolume": 120179949.725,
+                        "markPrice": 1575.4,
+                        "indexPrice": 1575.83,
+                        "info": {
+                            "s": "ETHUSDT",
+                            "t": "1796381124652",
+                            "c": "1575.40",
+                            "o": "1526.76",
+                            "h": "1664.28",
+                            "l": "1478.93",
+                            "v": "76425.460",
+                            "u": "120179949.725",
+                            "p": "0.03185831",
+                            "b": "1575.35",
+                            "bs": "49.826",
+                            "a": "1575.36",
+                            "as": "380.364",
+                            "i": "1575.83",
+                            "m": "1575.40",
+                            "f": "0.00002621",
+                            "fi": 8,
+                            "n": "1796400000000",
+                            "oi": "65119.454"
+                        }
+                    }
+                }
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "spot order book",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USDT",
+                    3
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "symbol": "btc_usdt",
+                        "snapshotTime": "1796381125724",
+                        "bids": [
+                            {
+                                "price": "51590.01",
+                                "quantity": "0.02111"
+                            },
+                            {
+                                "price": "51590",
+                                "quantity": "0.00058"
+                            },
+                            {
+                                "price": "51589.71",
+                                "quantity": "0.00024"
+                            }
+                        ],
+                        "asks": [
+                            {
+                                "price": "51590.02",
+                                "quantity": "1.52228"
+                            },
+                            {
+                                "price": "51590.03",
+                                "quantity": "0.00059"
+                            },
+                            {
+                                "price": "51590.62",
+                                "quantity": "0.74184"
+                            }
+                        ],
+                        "lastPrice": "51593.71"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDT",
+                    "bids": [
+                        [
+                            51590.01,
+                            0.02111
+                        ],
+                        [
+                            51590,
+                            0.00058
+                        ],
+                        [
+                            51589.71,
+                            0.00024
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            51590.02,
+                            1.52228
+                        ],
+                        [
+                            51590.03,
+                            0.00059
+                        ],
+                        [
+                            51590.62,
+                            0.74184
+                        ]
+                    ],
+                    "timestamp": 1796381125724,
+                    "datetime": "2026-12-04T10:45:25.724Z",
+                    "nonce": null
+                }
+            },
+            {
+                "description": "swap order book",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USDT:USDT",
+                    3
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "symbol": "BTCUSDT",
+                        "snapshotTime": "1796381126446",
+                        "bids": [
+                            {
+                                "price": "51565.6",
+                                "quantity": "5.541"
+                            },
+                            {
+                                "price": "51565.5",
+                                "quantity": "0.7094"
+                            },
+                            {
+                                "price": "51565.4",
+                                "quantity": "0.5826"
+                            }
+                        ],
+                        "asks": [
+                            {
+                                "price": "51565.7",
+                                "quantity": "10.2923"
+                            },
+                            {
+                                "price": "51565.8",
+                                "quantity": "3.5311"
+                            },
+                            {
+                                "price": "51565.9",
+                                "quantity": "0.5845"
+                            }
+                        ],
+                        "lastPrice": "51570"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDT:USDT",
+                    "bids": [
+                        [
+                            51565.6,
+                            5.541
+                        ],
+                        [
+                            51565.5,
+                            0.7094
+                        ],
+                        [
+                            51565.4,
+                            0.5826
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            51565.7,
+                            10.2923
+                        ],
+                        [
+                            51565.8,
+                            3.5311
+                        ],
+                        [
+                            51565.9,
+                            0.5845
+                        ]
+                    ],
+                    "timestamp": 1796381126446,
+                    "datetime": "2026-12-04T10:45:26.446Z",
+                    "nonce": null
+                }
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "spot trades",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "execId": "",
+                                "price": "51589.64",
+                                "size": "0.00295",
+                                "side": "SELL",
+                                "ts": "1796381127156",
+                                "isBuyerMaker": false
+                            },
+                            {
+                                "execId": "",
+                                "price": "51590.57",
+                                "size": "2.2E-4",
+                                "side": "SELL",
+                                "ts": "1796381126353",
+                                "isBuyerMaker": false
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "id": null,
+                        "info": {
+                            "execId": "",
+                            "price": "51590.57",
+                            "size": "2.2E-4",
+                            "side": "SELL",
+                            "ts": "1796381126353",
+                            "isBuyerMaker": false
+                        },
+                        "timestamp": 1796381126353,
+                        "datetime": "2026-12-04T10:45:26.353Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 51590.57,
+                        "amount": 0.00022,
+                        "cost": 11.3499254,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": null,
+                        "info": {
+                            "execId": "",
+                            "price": "51589.64",
+                            "size": "0.00295",
+                            "side": "SELL",
+                            "ts": "1796381127156",
+                            "isBuyerMaker": false
+                        },
+                        "timestamp": 1796381127156,
+                        "datetime": "2026-12-04T10:45:27.156Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 51589.64,
+                        "amount": 0.00295,
+                        "cost": 152.189438,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "swap trades",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "execId": "6340847c-b438-4401-9c46-c9d1128d7c03.0",
+                                "price": "51569.9",
+                                "size": "0.0003",
+                                "side": "SELL",
+                                "ts": "1796381128102",
+                                "isBuyerMaker": false
+                            },
+                            {
+                                "execId": "330ff01e-3ba5-4eee-8831-4074821ed634.0",
+                                "price": "51570",
+                                "size": "0.0003",
+                                "side": "BUY",
+                                "ts": "1796381127903",
+                                "isBuyerMaker": false
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "id": "330ff01e-3ba5-4eee-8831-4074821ed634.0",
+                        "info": {
+                            "execId": "330ff01e-3ba5-4eee-8831-4074821ed634.0",
+                            "price": "51570",
+                            "size": "0.0003",
+                            "side": "BUY",
+                            "ts": "1796381127903",
+                            "isBuyerMaker": false
+                        },
+                        "timestamp": 1796381127903,
+                        "datetime": "2026-12-04T10:45:27.903Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 51570,
+                        "amount": 0.0003,
+                        "cost": 15.471,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "6340847c-b438-4401-9c46-c9d1128d7c03.0",
+                        "info": {
+                            "execId": "6340847c-b438-4401-9c46-c9d1128d7c03.0",
+                            "price": "51569.9",
+                            "size": "0.0003",
+                            "side": "SELL",
+                            "ts": "1796381128102",
+                            "isBuyerMaker": false
+                        },
+                        "timestamp": 1796381128102,
+                        "datetime": "2026-12-04T10:45:28.102Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 51569.9,
+                        "amount": 0.0003,
+                        "cost": 15.47097,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "spot candles",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1h",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "timestamp": "1796374800000",
+                                "open": "51184.60000000000000000000",
+                                "high": "51254.21000000000000000000",
+                                "low": "50442.17000000000000000000",
+                                "close": "50495.55000000000000000000",
+                                "qty": "487.4223000000000000",
+                                "amount": "24806515.3220101000000000"
+                            },
+                            {
+                                "timestamp": "1796378400000",
+                                "open": "50495.55000000000000000000",
+                                "high": "51872.40000000000000000000",
+                                "low": "50389.11000000000000000000",
+                                "close": "51588.89000000000000000000",
+                                "qty": "416.4790500000000000",
+                                "amount": "21302934.6491015000000000"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    [
+                        1796374800000,
+                        51184.6,
+                        51254.21,
+                        50442.17,
+                        50495.55,
+                        487.4223
+                    ],
+                    [
+                        1796378400000,
+                        50495.55,
+                        51872.4,
+                        50389.11,
+                        51588.89,
+                        416.47905
+                    ]
+                ]
+            },
+            {
+                "description": "swap candles",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "timestamp": "1796374800000",
+                                "open": "51159.8",
+                                "high": "51253.2",
+                                "low": "50397.8",
+                                "close": "50474.8",
+                                "qty": "382.6804",
+                                "amount": "19491324.7435"
+                            },
+                            {
+                                "timestamp": "1796378400000",
+                                "open": "50474.8",
+                                "high": "51878.4",
+                                "low": "50358.0",
+                                "close": "51567.0",
+                                "qty": "429.8868",
+                                "amount": "21956465.27795"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    [
+                        1796374800000,
+                        51159.8,
+                        51253.2,
+                        50397.8,
+                        50474.8,
+                        382.6804
+                    ],
+                    [
+                        1796378400000,
+                        50474.8,
+                        51878.4,
+                        50358,
+                        51567,
+                        429.8868
+                    ]
+                ]
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "funding rate",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "indexPrice": "51590.9",
+                                "markPrice": "51569.4",
+                                "fundingRate": "0.00005535",
+                                "lastPrice": "51563.8",
+                                "highestPrice24": "55027.3",
+                                "lowestPrice24": "50080.0",
+                                "volume24": "8598.0239",
+                                "turnover24": "450935396.4187",
+                                "openPrice24": "52929.7",
+                                "openInterest": "2362.1050",
+                                "bid1Price": "51569.4",
+                                "bid1Size": "12.8541",
+                                "ask1Price": "51569.5",
+                                "ask1Size": "8.7868",
+                                "ts": "1796381129767",
+                                "fundingRateInterval": 8,
+                                "nextFundingRateTime": "1796400000000",
+                                "price24hPcnt": "-0.02580593"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "BTCUSDT",
+                        "indexPrice": "51590.9",
+                        "markPrice": "51569.4",
+                        "fundingRate": "0.00005535",
+                        "lastPrice": "51563.8",
+                        "highestPrice24": "55027.3",
+                        "lowestPrice24": "50080.0",
+                        "volume24": "8598.0239",
+                        "turnover24": "450935396.4187",
+                        "openPrice24": "52929.7",
+                        "openInterest": "2362.1050",
+                        "bid1Price": "51569.4",
+                        "bid1Size": "12.8541",
+                        "ask1Price": "51569.5",
+                        "ask1Size": "8.7868",
+                        "ts": "1796381129767",
+                        "fundingRateInterval": 8,
+                        "nextFundingRateTime": "1796400000000",
+                        "price24hPcnt": "-0.02580593"
+                    },
+                    "symbol": "BTC/USDT:USDT",
+                    "markPrice": 51569.4,
+                    "indexPrice": 51590.9,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "timestamp": 1796381129767,
+                    "datetime": "2026-12-04T10:45:29.767Z",
+                    "fundingRate": 0.00005535,
+                    "fundingTimestamp": 1796400000000,
+                    "fundingDatetime": "2026-12-04T16:00:00.000Z",
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "8h"
+                }
+            }
+        ],
+        "fetchFundingRates": [
+            {
+                "description": "funding rates",
+                "method": "fetchFundingRates",
+                "input": [
+                    [
+                        "BTC/USDT:USDT",
+                        "ETH/USDT:USDT"
+                    ]
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "category": "linear",
+                        "type": "PERPETUAL",
+                        "list": [
+                            {
+                                "s": "BTCUSDT",
+                                "t": "1796381129767",
+                                "c": "51554.5",
+                                "o": "52929.7",
+                                "h": "55027.3",
+                                "l": "50080.0",
+                                "v": "8598.0244",
+                                "u": "450935422.1969",
+                                "p": "-0.02598163",
+                                "b": "51569.4",
+                                "bs": "12.8541",
+                                "a": "51569.5",
+                                "as": "8.7868",
+                                "i": "51592.4",
+                                "m": "51569.4",
+                                "f": "0.00005535",
+                                "fi": 8,
+                                "n": "1796400000000",
+                                "oi": "2362.1050"
+                            },
+                            {
+                                "s": "ETHUSDT",
+                                "t": "1796381129416",
+                                "c": "1575.12",
+                                "o": "1526.76",
+                                "h": "1664.28",
+                                "l": "1478.93",
+                                "v": "76425.815",
+                                "u": "120180508.938",
+                                "p": "0.03167492",
+                                "b": "1575.25",
+                                "bs": "515.419",
+                                "a": "1575.26",
+                                "as": "23.851",
+                                "i": "1575.83",
+                                "m": "1575.25",
+                                "f": "0.00002621",
+                                "fi": 8,
+                                "n": "1796400000000",
+                                "oi": "65119.454"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "BTC/USDT:USDT": {
+                        "info": {
+                            "s": "BTCUSDT",
+                            "t": "1796381129767",
+                            "c": "51554.5",
+                            "o": "52929.7",
+                            "h": "55027.3",
+                            "l": "50080.0",
+                            "v": "8598.0244",
+                            "u": "450935422.1969",
+                            "p": "-0.02598163",
+                            "b": "51569.4",
+                            "bs": "12.8541",
+                            "a": "51569.5",
+                            "as": "8.7868",
+                            "i": "51592.4",
+                            "m": "51569.4",
+                            "f": "0.00005535",
+                            "fi": 8,
+                            "n": "1796400000000",
+                            "oi": "2362.1050"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "markPrice": 51569.4,
+                        "indexPrice": 51592.4,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1796381129767,
+                        "datetime": "2026-12-04T10:45:29.767Z",
+                        "fundingRate": 0.00005535,
+                        "fundingTimestamp": 1796400000000,
+                        "fundingDatetime": "2026-12-04T16:00:00.000Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    },
+                    "ETH/USDT:USDT": {
+                        "info": {
+                            "s": "ETHUSDT",
+                            "t": "1796381129416",
+                            "c": "1575.12",
+                            "o": "1526.76",
+                            "h": "1664.28",
+                            "l": "1478.93",
+                            "v": "76425.815",
+                            "u": "120180508.938",
+                            "p": "0.03167492",
+                            "b": "1575.25",
+                            "bs": "515.419",
+                            "a": "1575.26",
+                            "as": "23.851",
+                            "i": "1575.83",
+                            "m": "1575.25",
+                            "f": "0.00002621",
+                            "fi": 8,
+                            "n": "1796400000000",
+                            "oi": "65119.454"
+                        },
+                        "symbol": "ETH/USDT:USDT",
+                        "markPrice": 1575.25,
+                        "indexPrice": 1575.83,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1796381129416,
+                        "datetime": "2026-12-04T10:45:29.416Z",
+                        "fundingRate": 0.00002621,
+                        "fundingTimestamp": 1796400000000,
+                        "fundingDatetime": "2026-12-04T16:00:00.000Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    }
+                }
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "funding rate history",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "symbol": "BTCUSDT",
+                        "startTimeMs": "1788605131263",
+                        "endTimeMs": "1796381131263",
+                        "pageIndex": 1,
+                        "size": 2,
+                        "total": 106,
+                        "list": [
+                            {
+                                "id": "332249",
+                                "symbol": "BTCUSDT",
+                                "capitalRate": "0.0000117200",
+                                "fdRtTime": "1796371200000"
+                            },
+                            {
+                                "id": "329288",
+                                "symbol": "BTCUSDT",
+                                "capitalRate": "0.0000788200",
+                                "fdRtTime": "1796342400000"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": "329288",
+                            "symbol": "BTCUSDT",
+                            "capitalRate": "0.0000788200",
+                            "fdRtTime": "1796342400000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.00007882,
+                        "timestamp": 1796342400000,
+                        "datetime": "2026-12-04T00:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "id": "332249",
+                            "symbol": "BTCUSDT",
+                            "capitalRate": "0.0000117200",
+                            "fdRtTime": "1796371200000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.00001172,
+                        "timestamp": 1796371200000,
+                        "datetime": "2026-12-04T08:00:00.000Z"
+                    }
+                ]
+            }
+        ],
+        "fetchMarketLeverageTiers": [
+            {
+                "description": "leverage tiers (riskLimitValue shortened to stay within float precision)",
+                "method": "fetchMarketLeverageTiers",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "id": "1",
+                                "symbol": "BTCUSDT",
+                                "riskLimitValue": "50000000",
+                                "maintenanceMargin": "0.0025",
+                                "initialMargin": "0.005",
+                                "maxLeverage": "200",
+                                "mmDeduction": "0"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "tier": 1,
+                        "symbol": "BTC/USDT:USDT",
+                        "currency": "USDT",
+                        "minNotional": 0,
+                        "maxNotional": 50000000,
+                        "maintenanceMarginRate": 0.0025,
+                        "maxLeverage": 200,
+                        "info": {
+                            "id": "1",
+                            "symbol": "BTCUSDT",
+                            "riskLimitValue": "50000000",
+                            "maintenanceMargin": "0.0025",
+                            "initialMargin": "0.005",
+                            "maxLeverage": "200",
+                            "mmDeduction": "0"
+                        }
+                    }
+                ]
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "balance (documented example)",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "isMarginMode": true,
+                        "accountId": 123456,
+                        "currencyWalletList": [
+                            {
+                                "currency": "USDT",
+                                "equity": "1000",
+                                "walletBalance": "1000",
+                                "marginBalance": "1000",
+                                "availableBalance": "900",
+                                "assetFrozenAmount": "100"
+                            }
+                        ],
+                        "accountMode": "CROSS"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "code": 200,
+                        "message": "Success",
+                        "data": {
+                            "isMarginMode": true,
+                            "accountId": 123456,
+                            "currencyWalletList": [
+                                {
+                                    "currency": "USDT",
+                                    "equity": "1000",
+                                    "walletBalance": "1000",
+                                    "marginBalance": "1000",
+                                    "availableBalance": "900",
+                                    "assetFrozenAmount": "100"
+                                }
+                            ],
+                            "accountMode": "CROSS"
+                        },
+                        "extras": null
+                    },
+                    "timestamp": null,
+                    "datetime": null,
+                    "USDT": {
+                        "free": 900,
+                        "used": 100,
+                        "total": 1000
+                    },
+                    "free": {
+                        "USDT": 900
+                    },
+                    "used": {
+                        "USDT": 100
+                    },
+                    "total": {
+                        "USDT": 1000
+                    }
+                }
+            }
+        ],
+        "fetchTradingFee": [
+            {
+                "description": "trading fee (documented example)",
+                "method": "fetchTradingFee",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "category": "linear",
+                                "symbol": "BTCUSDT",
+                                "makerFeeRate": "0.0002",
+                                "takerFeeRate": "0.00055",
+                                "forceCloseRate": "0.0006"
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "category": "linear",
+                        "symbol": "BTCUSDT",
+                        "makerFeeRate": "0.0002",
+                        "takerFeeRate": "0.00055",
+                        "forceCloseRate": "0.0006"
+                    },
+                    "symbol": "BTC/USDT:USDT",
+                    "maker": 0.0002,
+                    "taker": 0.00055,
+                    "percentage": true,
+                    "tierBased": null
+                }
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "create order (documented example)",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    60000
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "orderId": "example_order_id",
+                        "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000002"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "orderId": "example_order_id",
+                        "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000002"
+                    },
+                    "id": "example_order_id",
+                    "clientOrderId": "b320fe1a-478c-4d2e-a219-000000000002",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "symbol": "BTC/USDT:USDT",
+                    "type": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "side": null,
+                    "price": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": null,
+                    "cost": null,
+                    "average": null,
+                    "filled": null,
+                    "remaining": null,
+                    "status": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "stopPrice": null
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel order (documented example)",
+                "method": "cancelOrder",
+                "input": [
+                    "example_order_id",
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "orderId": "example_order_id",
+                        "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000003"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "orderId": "example_order_id",
+                        "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000003"
+                    },
+                    "id": "example_order_id",
+                    "clientOrderId": "b320fe1a-478c-4d2e-a219-000000000003",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "symbol": "BTC/USDT:USDT",
+                    "type": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "side": null,
+                    "price": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": null,
+                    "cost": null,
+                    "average": null,
+                    "filled": null,
+                    "remaining": null,
+                    "status": null,
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "stopPrice": null
+                }
+            }
+        ],
+        "cancelAllOrders": [
+            {
+                "description": "cancel all orders (documented example)",
+                "method": "cancelAllOrders",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "list": [
+                            {
+                                "orderId": "existing_order_id_1",
+                                "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000003"
+                            },
+                            {
+                                "orderId": "existing_order_id_2",
+                                "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000004"
+                            }
+                        ],
+                        "success": "1"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "orderId": "existing_order_id_1",
+                            "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000003"
+                        },
+                        "id": "existing_order_id_1",
+                        "clientOrderId": "b320fe1a-478c-4d2e-a219-000000000003",
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": null,
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "reduceOnly": null,
+                        "side": null,
+                        "price": null,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": null,
+                        "cost": null,
+                        "average": null,
+                        "filled": null,
+                        "remaining": null,
+                        "status": null,
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    },
+                    {
+                        "info": {
+                            "orderId": "existing_order_id_2",
+                            "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000004"
+                        },
+                        "id": "existing_order_id_2",
+                        "clientOrderId": "b320fe1a-478c-4d2e-a219-000000000004",
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": null,
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "reduceOnly": null,
+                        "side": null,
+                        "price": null,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": null,
+                        "cost": null,
+                        "average": null,
+                        "filled": null,
+                        "remaining": null,
+                        "status": null,
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "open orders (documented example)",
+                "method": "fetchOpenOrders",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "orders": [
+                            {
+                                "category": "linear",
+                                "orderId": "11111111-2222-4333-8444-555555555555",
+                                "orderStatus": "NEW",
+                                "side": "BUY",
+                                "symbol": "BTCUSDT",
+                                "orderType": "LIMIT",
+                                "stopOrderType": "",
+                                "price": "65000",
+                                "orderQty": "0.1",
+                                "timeInForce": "GTC",
+                                "orderLinkId": "example-limit-order-001",
+                                "leavesQty": "0.1",
+                                "averagePrice": "0",
+                                "orderPnl": "0",
+                                "createdTime": 1793160000000,
+                                "updatedTime": 1793160000000,
+                                "reduceOnly": false,
+                                "tpTriggerBy": "",
+                                "slTriggerBy": "",
+                                "takeProfit": "0",
+                                "stopLoss": "0",
+                                "triggerPrice": "0",
+                                "tpslMode": "",
+                                "tpOrderType": "",
+                                "slOrderType": "",
+                                "limitTakeProfit": "0",
+                                "limitStopLoss": "0",
+                                "executedAmount": "0",
+                                "leavesAmount": "6500",
+                                "quoteTokenName": "USDT",
+                                "amount": "",
+                                "positionIdx": 1,
+                                "businessOrderType": "LIMIT",
+                                "parentOrderId": "",
+                                "tpTriggerPrice": "",
+                                "slTriggerPrice": "",
+                                "orderAvgPrice": "0",
+                                "triggerTime": "",
+                                "tpSlExecMode": 0,
+                                "cumExecQty": "0"
+                            }
+                        ],
+                        "sumCount": 1,
+                        "cursor": ""
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "category": "linear",
+                            "orderId": "11111111-2222-4333-8444-555555555555",
+                            "orderStatus": "NEW",
+                            "side": "BUY",
+                            "symbol": "BTCUSDT",
+                            "orderType": "LIMIT",
+                            "stopOrderType": "",
+                            "price": "65000",
+                            "orderQty": "0.1",
+                            "timeInForce": "GTC",
+                            "orderLinkId": "example-limit-order-001",
+                            "leavesQty": "0.1",
+                            "averagePrice": "0",
+                            "orderPnl": "0",
+                            "createdTime": 1793160000000,
+                            "updatedTime": 1793160000000,
+                            "reduceOnly": false,
+                            "tpTriggerBy": "",
+                            "slTriggerBy": "",
+                            "takeProfit": "0",
+                            "stopLoss": "0",
+                            "triggerPrice": "0",
+                            "tpslMode": "",
+                            "tpOrderType": "",
+                            "slOrderType": "",
+                            "limitTakeProfit": "0",
+                            "limitStopLoss": "0",
+                            "executedAmount": "0",
+                            "leavesAmount": "6500",
+                            "quoteTokenName": "USDT",
+                            "amount": "",
+                            "positionIdx": 1,
+                            "businessOrderType": "LIMIT",
+                            "parentOrderId": "",
+                            "tpTriggerPrice": "",
+                            "slTriggerPrice": "",
+                            "orderAvgPrice": "0",
+                            "triggerTime": "",
+                            "tpSlExecMode": 0,
+                            "cumExecQty": "0"
+                        },
+                        "id": "11111111-2222-4333-8444-555555555555",
+                        "clientOrderId": "example-limit-order-001",
+                        "timestamp": 1793160000000,
+                        "datetime": "2026-10-28T04:00:00.000Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1793160000000,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 65000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.1,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.1,
+                        "status": "open",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "order detail (documented fields)",
+                "method": "fetchOrder",
+                "input": [
+                    "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "item": {
+                            "symbol": "BTCUSDT",
+                            "symbolId": 10013,
+                            "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                            "leverage": 10,
+                            "baseCoin": "BTC",
+                            "orderType": "LIMIT",
+                            "side": "SELL",
+                            "orderQty": "0.01",
+                            "orderStatus": "FILLED",
+                            "createdTime": 1793160000000,
+                            "updatedTime": 1793160060000,
+                            "cumExecQty": "0.01",
+                            "cumExecFee": "0.39",
+                            "executedAmount": "650",
+                            "orderValue": "650",
+                            "reduceOnly": 0,
+                            "accountMode": "CROSS",
+                            "amount": "",
+                            "avgPrice": "65000",
+                            "tpLimitPrice": "",
+                            "isLiquid": false,
+                            "tpTriggerPrice": "",
+                            "slTriggerPrice": "",
+                            "triggerPrice": "",
+                            "triggerTime": "",
+                            "category": "linear",
+                            "stopOrderType": 0,
+                            "slLimitPrice": "",
+                            "businessOrderType": "LIMIT",
+                            "orderPrice": "65000",
+                            "cumClosedPnl": "0",
+                            "action": "2",
+                            "settleCoin": "USDT",
+                            "isSolated": 0,
+                            "rejectReason": ""
+                        },
+                        "cursor": "",
+                        "sumCount": 0,
+                        "resultCode": 0,
+                        "resultMessage": ""
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "symbol": "BTCUSDT",
+                        "symbolId": 10013,
+                        "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                        "leverage": 10,
+                        "baseCoin": "BTC",
+                        "orderType": "LIMIT",
+                        "side": "SELL",
+                        "orderQty": "0.01",
+                        "orderStatus": "FILLED",
+                        "createdTime": 1793160000000,
+                        "updatedTime": 1793160060000,
+                        "cumExecQty": "0.01",
+                        "cumExecFee": "0.39",
+                        "executedAmount": "650",
+                        "orderValue": "650",
+                        "reduceOnly": 0,
+                        "accountMode": "CROSS",
+                        "amount": "",
+                        "avgPrice": "65000",
+                        "tpLimitPrice": "",
+                        "isLiquid": false,
+                        "tpTriggerPrice": "",
+                        "slTriggerPrice": "",
+                        "triggerPrice": "",
+                        "triggerTime": "",
+                        "category": "linear",
+                        "stopOrderType": 0,
+                        "slLimitPrice": "",
+                        "businessOrderType": "LIMIT",
+                        "orderPrice": "65000",
+                        "cumClosedPnl": "0",
+                        "action": "2",
+                        "settleCoin": "USDT",
+                        "isSolated": 0,
+                        "rejectReason": ""
+                    },
+                    "id": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                    "clientOrderId": null,
+                    "timestamp": 1793160000000,
+                    "datetime": "2026-10-28T04:00:00.000Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1793160060000,
+                    "symbol": "BTC/USDT:USDT",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": false,
+                    "side": "sell",
+                    "price": 65000,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "amount": 0.01,
+                    "cost": 650,
+                    "average": 65000,
+                    "filled": 0.01,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": {
+                        "cost": 0.39,
+                        "currency": "USDT"
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0.39,
+                            "currency": "USDT"
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            }
+        ],
+        "fetchCanceledAndClosedOrders": [
+            {
+                "description": "order history (documented fields)",
+                "method": "fetchCanceledAndClosedOrders",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "itemList": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "symbolId": 10013,
+                                "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                                "leverage": 10,
+                                "baseCoin": "BTC",
+                                "orderType": "LIMIT",
+                                "side": "SELL",
+                                "orderQty": "0.01",
+                                "orderStatus": "9",
+                                "createdTime": 1793160000000,
+                                "updatedTime": 1793160060000,
+                                "cumExecQty": "0.01",
+                                "cumExecFee": "0.39",
+                                "executedAmount": "650",
+                                "orderValue": "650",
+                                "reduceOnly": 0,
+                                "accountMode": "CROSS",
+                                "amount": "",
+                                "avgPrice": "65000",
+                                "tpLimitPrice": "",
+                                "isLiquid": false,
+                                "tpTriggerPrice": "",
+                                "slTriggerPrice": "",
+                                "triggerPrice": "",
+                                "triggerTime": "",
+                                "category": "linear",
+                                "stopOrderType": 0,
+                                "slLimitPrice": "",
+                                "businessOrderType": "LIMIT",
+                                "orderPrice": "65000",
+                                "cumClosedPnl": "0",
+                                "action": "2",
+                                "settleCoin": "USDT",
+                                "isSolated": 0,
+                                "rejectReason": ""
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "symbolId": 10013,
+                                "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc42",
+                                "leverage": 10,
+                                "baseCoin": "BTC",
+                                "orderType": "LIMIT",
+                                "side": "SELL",
+                                "orderQty": "0.01",
+                                "orderStatus": "7",
+                                "createdTime": 1793160000000,
+                                "updatedTime": 1793160060000,
+                                "cumExecQty": "0",
+                                "cumExecFee": "0",
+                                "executedAmount": "0",
+                                "orderValue": "650",
+                                "reduceOnly": 0,
+                                "accountMode": "CROSS",
+                                "amount": "",
+                                "avgPrice": "0",
+                                "tpLimitPrice": "",
+                                "isLiquid": false,
+                                "tpTriggerPrice": "",
+                                "slTriggerPrice": "",
+                                "triggerPrice": "",
+                                "triggerTime": "",
+                                "category": "linear",
+                                "stopOrderType": 0,
+                                "slLimitPrice": "",
+                                "businessOrderType": "LIMIT",
+                                "orderPrice": "65000",
+                                "cumClosedPnl": "0",
+                                "action": "2",
+                                "settleCoin": "USDT",
+                                "isSolated": 0,
+                                "rejectReason": ""
+                            }
+                        ],
+                        "cursor": "",
+                        "sumCount": 2,
+                        "resultCode": 0,
+                        "resultMessage": ""
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "symbolId": 10013,
+                            "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                            "leverage": 10,
+                            "baseCoin": "BTC",
+                            "orderType": "LIMIT",
+                            "side": "SELL",
+                            "orderQty": "0.01",
+                            "orderStatus": "9",
+                            "createdTime": 1793160000000,
+                            "updatedTime": 1793160060000,
+                            "cumExecQty": "0.01",
+                            "cumExecFee": "0.39",
+                            "executedAmount": "650",
+                            "orderValue": "650",
+                            "reduceOnly": 0,
+                            "accountMode": "CROSS",
+                            "amount": "",
+                            "avgPrice": "65000",
+                            "tpLimitPrice": "",
+                            "isLiquid": false,
+                            "tpTriggerPrice": "",
+                            "slTriggerPrice": "",
+                            "triggerPrice": "",
+                            "triggerTime": "",
+                            "category": "linear",
+                            "stopOrderType": 0,
+                            "slLimitPrice": "",
+                            "businessOrderType": "LIMIT",
+                            "orderPrice": "65000",
+                            "cumClosedPnl": "0",
+                            "action": "2",
+                            "settleCoin": "USDT",
+                            "isSolated": 0,
+                            "rejectReason": ""
+                        },
+                        "id": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                        "clientOrderId": null,
+                        "timestamp": 1793160000000,
+                        "datetime": "2026-10-28T04:00:00.000Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1793160060000,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "reduceOnly": false,
+                        "side": "sell",
+                        "price": 65000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.01,
+                        "cost": 650,
+                        "average": 65000,
+                        "filled": 0.01,
+                        "remaining": 0,
+                        "status": "closed",
+                        "fee": {
+                            "cost": 0.39,
+                            "currency": "USDT"
+                        },
+                        "trades": [],
+                        "fees": [
+                            {
+                                "cost": 0.39,
+                                "currency": "USDT"
+                            }
+                        ],
+                        "stopPrice": null
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "symbolId": 10013,
+                            "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc42",
+                            "leverage": 10,
+                            "baseCoin": "BTC",
+                            "orderType": "LIMIT",
+                            "side": "SELL",
+                            "orderQty": "0.01",
+                            "orderStatus": "7",
+                            "createdTime": 1793160000000,
+                            "updatedTime": 1793160060000,
+                            "cumExecQty": "0",
+                            "cumExecFee": "0",
+                            "executedAmount": "0",
+                            "orderValue": "650",
+                            "reduceOnly": 0,
+                            "accountMode": "CROSS",
+                            "amount": "",
+                            "avgPrice": "0",
+                            "tpLimitPrice": "",
+                            "isLiquid": false,
+                            "tpTriggerPrice": "",
+                            "slTriggerPrice": "",
+                            "triggerPrice": "",
+                            "triggerTime": "",
+                            "category": "linear",
+                            "stopOrderType": 0,
+                            "slLimitPrice": "",
+                            "businessOrderType": "LIMIT",
+                            "orderPrice": "65000",
+                            "cumClosedPnl": "0",
+                            "action": "2",
+                            "settleCoin": "USDT",
+                            "isSolated": 0,
+                            "rejectReason": ""
+                        },
+                        "id": "86f30462-0a11-490e-8b9a-5386daf9fc42",
+                        "clientOrderId": null,
+                        "timestamp": 1793160000000,
+                        "datetime": "2026-10-28T04:00:00.000Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1793160060000,
+                        "symbol": "BTC/USDT:USDT",
+                        "type": "limit",
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "reduceOnly": false,
+                        "side": "sell",
+                        "price": 65000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.01,
+                        "cost": 0,
+                        "average": null,
+                        "filled": 0,
+                        "remaining": 0.01,
+                        "status": "canceled",
+                        "fee": {
+                            "cost": 0,
+                            "currency": "USDT"
+                        },
+                        "trades": [],
+                        "fees": [
+                            {
+                                "cost": 0,
+                                "currency": "USDT"
+                            }
+                        ],
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "trade history (documented fields)",
+                "method": "fetchMyTrades",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "success",
+                    "data": {
+                        "list": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "symbolId": 10013,
+                                "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                                "side": "BUY",
+                                "execPrice": "65000",
+                                "execQty": "0.01",
+                                "execFee": "0.39",
+                                "execValue": "650",
+                                "execTime": "1793160060000",
+                                "execId": "bc068b15-d04e-4bcc-9dde-f47a2f64b57d",
+                                "settleCoin": "USDT",
+                                "action": "OPEN_LONG",
+                                "cumClosedPnl": "0",
+                                "leverage": 10,
+                                "avgEntryPrice": "65000",
+                                "markPrice": "0",
+                                "liquidityRole": "Taker",
+                                "orderType": "LIMIT"
+                            }
+                        ],
+                        "cursor": "",
+                        "sumCount": 1,
+                        "resultCode": 0,
+                        "resultMessage": ""
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "id": "bc068b15-d04e-4bcc-9dde-f47a2f64b57d",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "symbolId": 10013,
+                            "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                            "side": "BUY",
+                            "execPrice": "65000",
+                            "execQty": "0.01",
+                            "execFee": "0.39",
+                            "execValue": "650",
+                            "execTime": "1793160060000",
+                            "execId": "bc068b15-d04e-4bcc-9dde-f47a2f64b57d",
+                            "settleCoin": "USDT",
+                            "action": "OPEN_LONG",
+                            "cumClosedPnl": "0",
+                            "leverage": 10,
+                            "avgEntryPrice": "65000",
+                            "markPrice": "0",
+                            "liquidityRole": "Taker",
+                            "orderType": "LIMIT"
+                        },
+                        "timestamp": 1793160060000,
+                        "datetime": "2026-10-28T04:01:00.000Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+                        "type": "limit",
+                        "side": "buy",
+                        "takerOrMaker": "taker",
+                        "price": 65000,
+                        "amount": 0.01,
+                        "cost": 650,
+                        "fee": {
+                            "currency": "USDT",
+                            "cost": 0.39
+                        },
+                        "fees": [
+                            {
+                                "currency": "USDT",
+                                "cost": 0.39
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "positions (documented example)",
+                "method": "fetchPositions",
                 "input": [
                     [
                         "BTC/USDT:USDT"
                     ]
                 ],
                 "httpResponse": {
-                    "result": "true",
-                    "data": [
-                        {
-                            "lastTime": 1784884932,
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "perpetualPositions": [
+                            {
+                                "category": "linear",
+                                "symbol": "BTCUSDT",
+                                "side": "LONG",
+                                "isAvailable": true,
+                                "leverage": "10",
+                                "accountMode": "CROSS",
+                                "qty": "0.1",
+                                "positionStatus": "NORMAL",
+                                "adlRankIndicator": 1,
+                                "mmRate": "100",
+                                "updatedTime": 1793160000000,
+                                "positionBalance": "0",
+                                "tpslMode": "FULL",
+                                "tpTriggerBy": "",
+                                "slTriggerBy": "",
+                                "takeProfit": "0",
+                                "stopLoss": "0",
+                                "tpOrderNum": "0",
+                                "slOrderNum": "0",
+                                "markPrice": "66000",
+                                "liquidationPrice": "60000",
+                                "entryPrice": "65000",
+                                "value": "6600",
+                                "reduceOnly": false,
+                                "positionIm": "660",
+                                "positionMm": "66",
+                                "positionUpl": "100",
+                                "positionRpl": "0",
+                                "baseCoin": "BTC",
+                                "positionMode": 3
+                            }
+                        ],
+                        "sumCount": 1,
+                        "cursor": ""
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "category": "linear",
                             "symbol": "BTCUSDT",
-                            "highestPrice": "65779.1",
-                            "underlyingPrice": "64982.0",
-                            "lowestPrice": "64643.6",
-                            "openPrice": "65682.8",
-                            "positionFeeRate": "0.00004316",
-                            "volume": "8449.6214",
-                            "instrumentStatus": "2",
-                            "markedPrice": "64954.8",
-                            "turnover": "550188178.8443986",
-                            "positionFeeTime": 28800,
-                            "lastPrice": "64950.7",
-                            "nextFeeTime": 1784908800000,
-                            "fundingRate": "0.00004316"
-                        }
-                    ],
-                    "error_code": "0",
-                    "success": true
+                            "side": "LONG",
+                            "isAvailable": true,
+                            "leverage": "10",
+                            "accountMode": "CROSS",
+                            "qty": "0.1",
+                            "positionStatus": "NORMAL",
+                            "adlRankIndicator": 1,
+                            "mmRate": "100",
+                            "updatedTime": 1793160000000,
+                            "positionBalance": "0",
+                            "tpslMode": "FULL",
+                            "tpTriggerBy": "",
+                            "slTriggerBy": "",
+                            "takeProfit": "0",
+                            "stopLoss": "0",
+                            "tpOrderNum": "0",
+                            "slOrderNum": "0",
+                            "markPrice": "66000",
+                            "liquidationPrice": "60000",
+                            "entryPrice": "65000",
+                            "value": "6600",
+                            "reduceOnly": false,
+                            "positionIm": "660",
+                            "positionMm": "66",
+                            "positionUpl": "100",
+                            "positionRpl": "0",
+                            "baseCoin": "BTC",
+                            "positionMode": 3
+                        },
+                        "id": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1793160000000,
+                        "datetime": "2026-10-28T04:00:00.000Z",
+                        "lastUpdateTimestamp": 1793160000000,
+                        "hedged": true,
+                        "side": "long",
+                        "contracts": 0.1,
+                        "contractSize": 1,
+                        "entryPrice": 65000,
+                        "markPrice": 66000,
+                        "lastPrice": null,
+                        "notional": 6600,
+                        "leverage": 10,
+                        "collateral": null,
+                        "initialMargin": 660,
+                        "initialMarginPercentage": 0.1,
+                        "maintenanceMargin": 66,
+                        "maintenanceMarginPercentage": 0.01,
+                        "unrealizedPnl": 100,
+                        "realizedPnl": 0,
+                        "liquidationPrice": 60000,
+                        "marginMode": "cross",
+                        "marginRatio": null,
+                        "percentage": 15.15,
+                        "stopLossPrice": null,
+                        "takeProfitPrice": null,
+                        "positionMargin": null
+                    }
+                ]
+            }
+        ],
+        "fetchLeverage": [
+            {
+                "description": "leverage (documented example)",
+                "method": "fetchLeverage",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "perpetualPositions": [
+                            {
+                                "category": "linear",
+                                "symbol": "BTCUSDT",
+                                "side": "LONG",
+                                "isAvailable": true,
+                                "leverage": "10",
+                                "accountMode": "CROSS",
+                                "qty": "0.1",
+                                "positionStatus": "NORMAL",
+                                "adlRankIndicator": 1,
+                                "mmRate": "100",
+                                "updatedTime": 1793160000000,
+                                "positionBalance": "0",
+                                "tpslMode": "FULL",
+                                "tpTriggerBy": "",
+                                "slTriggerBy": "",
+                                "takeProfit": "0",
+                                "stopLoss": "0",
+                                "tpOrderNum": "0",
+                                "slOrderNum": "0",
+                                "markPrice": "66000",
+                                "liquidationPrice": "60000",
+                                "entryPrice": "65000",
+                                "value": "6600",
+                                "reduceOnly": false,
+                                "positionIm": "660",
+                                "positionMm": "66",
+                                "positionUpl": "100",
+                                "positionRpl": "0",
+                                "baseCoin": "BTC",
+                                "positionMode": 3
+                            }
+                        ],
+                        "sumCount": 1,
+                        "cursor": ""
+                    },
+                    "extras": null
                 },
                 "parsedResponse": {
-                    "BTC/USDT:USDT": {
-                        "symbol": "BTC/USDT:USDT",
-                        "timestamp": 1784884932000,
-                        "datetime": "2026-07-24T09:22:12.000Z",
-                        "high": 65779.1,
-                        "low": 64643.6,
-                        "bid": null,
-                        "bidVolume": null,
-                        "ask": null,
-                        "askVolume": null,
-                        "vwap": 65113.94449512242,
-                        "open": 65682.8,
-                        "close": 64950.7,
-                        "last": 64950.7,
-                        "previousClose": null,
-                        "change": -732.1,
-                        "percentage": -1.1145992558173523,
-                        "average": 65316.7,
-                        "baseVolume": 8449.6214,
-                        "quoteVolume": 550188178.8443986,
-                        "markPrice": null,
-                        "indexPrice": null,
-                        "info": {
-                            "lastTime": 1784884932,
-                            "symbol": "BTCUSDT",
-                            "highestPrice": "65779.1",
-                            "underlyingPrice": "64982.0",
-                            "lowestPrice": "64643.6",
-                            "openPrice": "65682.8",
-                            "positionFeeRate": "0.00004316",
-                            "volume": "8449.6214",
-                            "instrumentStatus": "2",
-                            "markedPrice": "64954.8",
-                            "turnover": "550188178.8443986",
-                            "positionFeeTime": 28800,
-                            "lastPrice": "64950.7",
-                            "nextFeeTime": 1784908800000,
-                            "fundingRate": "0.00004316"
-                        }
-                    }
+                    "info": {
+                        "category": "linear",
+                        "symbol": "BTCUSDT",
+                        "side": "LONG",
+                        "isAvailable": true,
+                        "leverage": "10",
+                        "accountMode": "CROSS",
+                        "qty": "0.1",
+                        "positionStatus": "NORMAL",
+                        "adlRankIndicator": 1,
+                        "mmRate": "100",
+                        "updatedTime": 1793160000000,
+                        "positionBalance": "0",
+                        "tpslMode": "FULL",
+                        "tpTriggerBy": "",
+                        "slTriggerBy": "",
+                        "takeProfit": "0",
+                        "stopLoss": "0",
+                        "tpOrderNum": "0",
+                        "slOrderNum": "0",
+                        "markPrice": "66000",
+                        "liquidationPrice": "60000",
+                        "entryPrice": "65000",
+                        "value": "6600",
+                        "reduceOnly": false,
+                        "positionIm": "660",
+                        "positionMm": "66",
+                        "positionUpl": "100",
+                        "positionRpl": "0",
+                        "baseCoin": "BTC",
+                        "positionMode": 3
+                    },
+                    "symbol": "BTC/USDT:USDT",
+                    "marginMode": "cross",
+                    "longLeverage": 10,
+                    "shortLeverage": 10
                 }
             }
         ],
-        "fetchOHLCV": [
+        "addMargin": [
             {
-                "description": "should return updated candle",
-                "disabled": true,
-                "method": "fetchOHLCV",
+                "description": "add margin (documented example)",
+                "method": "addMargin",
                 "input": [
-                  "BTC/USDT",
-                  "1h",
-                  null,
-                  5
+                    "BTC/USDT:USDT",
+                    100
                 ],
                 "httpResponse": {
-                  "msg": "Success",
-                  "result": "true",
-                  "data": [
-                    [
-                      1729144800,
-                      67344.21,
-                      67503.97,
-                      67125.2,
-                      67149.99,
-                      240.5828
-                    ],
-                    [
-                      1729148400,
-                      67149.99,
-                      67304.47,
-                      67088.99,
-                      67302.74,
-                      297.7536
-                    ],
-                    [
-                      1729152000,
-                      67302.74,
-                      67473.19,
-                      67195.47,
-                      67449.8,
-                      234.7698
-                    ],
-                    [
-                      1729155600,
-                      67449.8,
-                      67529.62,
-                      67185.9,
-                      67191.03,
-                      235.5836
-                    ],
-                    [
-                      1729159200,
-                      67191.03,
-                      67295.34,
-                      66820.52,
-                      67213.82,
-                      258.9329
-                    ],
-                    [
-                      1729162800,
-                      67213.82,
-                      67238.34,
-                      67209.83,
-                      67235.47,
-                      5.3682
-                    ]
-                  ],
-                  "error_code": "0",
-                  "ts": "1729162874772"
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "category": "linear",
+                        "symbol": "BTCUSDT",
+                        "positionIdx": 0,
+                        "size": "0.010",
+                        "positionValue": "600.00000000",
+                        "avgPrice": "60000.00000000",
+                        "liqPrice": "44100.0"
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "category": "linear",
+                        "symbol": "BTCUSDT",
+                        "positionIdx": 0,
+                        "size": "0.010",
+                        "positionValue": "600.00000000",
+                        "avgPrice": "60000.00000000",
+                        "liqPrice": "44100.0"
+                    },
+                    "symbol": "BTC/USDT:USDT",
+                    "type": "add",
+                    "marginMode": "isolated",
+                    "amount": 100,
+                    "total": null,
+                    "code": "USDT",
+                    "status": "ok",
+                    "timestamp": null,
+                    "datetime": null
+                }
+            }
+        ],
+        "transfer": [
+            {
+                "description": "transfer (documented example)",
+                "method": "transfer",
+                "input": [
+                    "USDT",
+                    10.5,
+                    "spot",
+                    "swap",
+                    {
+                        "clientOrderId": "my_transfer_001"
+                    }
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "message": "Success",
+                    "data": {
+                        "custom_order_id": "my_transfer_001",
+                        "transfer_id": "BIZ20260423195300001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "custom_order_id": "my_transfer_001",
+                        "transfer_id": "BIZ20260423195300001"
+                    },
+                    "id": "BIZ20260423195300001",
+                    "timestamp": null,
+                    "datetime": null,
+                    "currency": "USDT",
+                    "amount": 10.5,
+                    "fromAccount": "spot",
+                    "toAccount": "swap",
+                    "status": "ok"
+                }
+            }
+        ],
+        "fetchDepositAddress": [
+            {
+                "description": "deposit address (documented example)",
+                "method": "fetchDepositAddress",
+                "input": [
+                    "USDT",
+                    {
+                        "network": "TRC20"
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "message": "success",
+                    "data": {
+                        "coin": "usdt",
+                        "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                        "memo": ""
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "info": {
+                        "code": 0,
+                        "message": "success",
+                        "data": {
+                            "coin": "usdt",
+                            "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                            "memo": ""
+                        },
+                        "extras": null
+                    },
+                    "currency": "USDT",
+                    "network": "TRC20",
+                    "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                    "tag": null
+                }
+            }
+        ],
+        "fetchDeposits": [
+            {
+                "description": "deposits (documented example)",
+                "method": "fetchDeposits",
+                "input": [
+                    "USDT"
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "message": "success",
+                    "data": {
+                        "current_page": 1,
+                        "page_length": 10,
+                        "total": "1",
+                        "depositOrders": [
+                            {
+                                "insertTime": "1710000000000",
+                                "coin": "usdt",
+                                "amount": "10.5",
+                                "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                                "networkName": "trc20",
+                                "status": "2",
+                                "txId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                            }
+                        ]
+                    },
+                    "extras": null
                 },
                 "parsedResponse": [
-                  [
-                    1729148400000,
-                    67149.99,
-                    67304.47,
-                    67088.99,
-                    67302.74,
-                    297.7536
-                  ],
-                  [
-                    1729152000000,
-                    67302.74,
-                    67473.19,
-                    67195.47,
-                    67449.8,
-                    234.7698
-                  ],
-                  [
-                    1729155600000,
-                    67449.8,
-                    67529.62,
-                    67185.9,
-                    67191.03,
-                    235.5836
-                  ],
-                  [
-                    1729159200000,
-                    67191.03,
-                    67295.34,
-                    66820.52,
-                    67213.82,
-                    258.9329
-                  ],
-                  [
-                    1729162800000,
-                    67213.82,
-                    67238.34,
-                    67209.83,
-                    67235.47,
-                    5.3682
-                  ]
+                    {
+                        "info": {
+                            "insertTime": "1710000000000",
+                            "coin": "usdt",
+                            "amount": "10.5",
+                            "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                            "networkName": "trc20",
+                            "status": "2",
+                            "txId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                        },
+                        "id": null,
+                        "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "timestamp": 1710000000000,
+                        "datetime": "2024-03-09T16:00:00.000Z",
+                        "network": "TRC20",
+                        "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                        "addressTo": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "deposit",
+                        "amount": 10.5,
+                        "currency": "USDT",
+                        "status": "ok",
+                        "updated": null,
+                        "comment": null,
+                        "internal": null,
+                        "fee": null
+                    }
                 ]
-              }
+            }
+        ],
+        "fetchWithdrawals": [
+            {
+                "description": "withdrawals (documented example)",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "USDT"
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "message": "success",
+                    "data": {
+                        "current_page": 1,
+                        "page_length": 10,
+                        "total": "1",
+                        "withdraws": [
+                            {
+                                "id": "1001",
+                                "applyTime": "1710000000000",
+                                "coid": "usdt",
+                                "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                                "amount": "10.5",
+                                "status": "4",
+                                "fee": "1",
+                                "feeAssetCode": "usdt",
+                                "transferType": "withdrawal",
+                                "networkName": "trc20",
+                                "withdrawOrderId": "client-20261026-001",
+                                "txId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                "info": null
+                            }
+                        ]
+                    },
+                    "extras": null
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": "1001",
+                            "applyTime": "1710000000000",
+                            "coid": "usdt",
+                            "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                            "amount": "10.5",
+                            "status": "4",
+                            "fee": "1",
+                            "feeAssetCode": "usdt",
+                            "transferType": "withdrawal",
+                            "networkName": "trc20",
+                            "withdrawOrderId": "client-20261026-001",
+                            "txId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                            "info": null
+                        },
+                        "id": "1001",
+                        "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                        "timestamp": 1710000000000,
+                        "datetime": "2024-03-09T16:00:00.000Z",
+                        "network": "TRC20",
+                        "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                        "addressTo": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 10.5,
+                        "currency": "USDT",
+                        "status": "ok",
+                        "updated": null,
+                        "comment": null,
+                        "internal": null,
+                        "fee": {
+                            "cost": 1,
+                            "currency": "USDT"
+                        }
+                    }
+                ]
+            }
+        ],
+        "fetchDepositWithdrawFees": [
+            {
+                "description": "fees (documented example)",
+                "method": "fetchDepositWithdrawFees",
+                "input": [
+                    [
+                        "USDT"
+                    ]
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "message": "success",
+                    "data": {
+                        "details": {
+                            "usdt": {
+                                "withdrawStatus": true,
+                                "depositStatus": true,
+                                "stationDrawStatus": true,
+                                "minWithdrawAmount": "1",
+                                "withdrawFee": "1"
+                            }
+                        }
+                    },
+                    "extras": null
+                },
+                "parsedResponse": {
+                    "USDT": {
+                        "info": {
+                            "withdrawStatus": true,
+                            "depositStatus": true,
+                            "stationDrawStatus": true,
+                            "minWithdrawAmount": "1",
+                            "withdrawFee": "1"
+                        },
+                        "withdraw": {
+                            "fee": 1,
+                            "percentage": null
+                        },
+                        "deposit": {
+                            "fee": null,
+                            "percentage": null
+                        },
+                        "networks": {}
+                    }
+                }
+            }
         ]
     }
 }
