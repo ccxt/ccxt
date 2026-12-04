@@ -9906,6 +9906,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h141g02PromiseAllPass (path, content) : content;
     content = path.endsWith ('.go') ? h143g02OrderBookTestReceive (content) : content;
     content = path.endsWith ('.go') ? h143g06TypedStructBoxLocals (content) : content;
+    content = path.endsWith ('.go') ? h144g02GoBlobPass (content) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -12994,6 +12995,7 @@ async function runMain () {
             [ 'safe map typed zero: ', goSafeMapTypedZeroSelfTest, true ],
             [ 'h141g02 promiseAll typed: ', h141g02PromiseAllSelfTest, true ],
             [ 'orderbook test receive: ', h143g02OrderBookTestReceiveSelfTest, true ],
+            [ 'h144g02 go blobs: ', h144g02GoBlobPassSelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -22230,4 +22232,166 @@ function h143g06TypedStructBoxLocals (content: string): string {
         edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': replacement });
     }
     return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+// ---- H144-G02: Go func() any / string / *string blob elimination ----
+// Eliminates remaining nil-guarded slice, retStr *string, ParseToInt int/int64, *string|string, and *string map-entry IIFEs.
+function h144g02GoBlobPass (content: string): string {
+    if ((content.indexOf ('IT IS GENERATED AND WILL BE OVERWRITTEN') < 0) || !/func\(\) (?:any|string|\*string) \{\n/.test (content)) { return content; }
+    const indentOf = (s: string) => /^\t*/.exec (s)[0].length;
+    const mask = (s: string) => s.replace (/"(?:[^"\\\n]|\\.)*"|`[^`]*`/g, (q) => '"' + ' '.repeat (q.length - 2) + '"');
+    const pureCallee = /^(?:(?:ccxt\.)?(?:Add|ToString|IsEqual)|this\.(?:Safe(?:String|Integer|Number|Bool|Value|Dict|List)(?:2|N|Lower|Upper)*|Yyyymmdd)|strconv\.(?:FormatInt|Itoa)|(?:ccxt\.)?(?:StatusFromMap|MapTyped)|min|max|len)$/;
+    const freshName = (text: string, base: string, used: Set<string>): string => {
+        let name = base;
+        for (let n = 2; used.has (name) || new RegExp ('\\b' + name + '\\b').test (text); n++) { name = base + n; }
+        used.add (name);
+        return name;
+    };
+    const intArmType = (arm: string, fn: string): string | undefined => {
+        if (/^-?\d+$/.test (arm)) { return 'intlit'; }
+        const mm = /^(?:min|max)\(\*(\w+), -?\d+\)$/.exec (arm);
+        if (mm && (goTernaryAnyArmType (mm[1], fn) === '*int64')) { return 'int64'; }
+        return goTernaryAnyArmType (arm, fn);
+    };
+    return content.split (/(?=\nfunc )/).map ((fn) => {
+        const used = new Set<string> ();
+        // 1. Statement-level nil-guarded slice `var x string = func() string { if p == nil { return "" }; str := *p; return str[...] }()` (incl. max/min/len)
+        fn = fn.replace (/^(\t+)(?:var (\w+) string = |(\w+) := )func\(\) string \{\n\1\tif (\w+) == nil \{\n\1\t\treturn ""\n\1\t\}\n\1\tstr := \*\4\n\1\treturn (str\[[\w ():,+\-]*\])\n\1\}\(\)$/gm,
+            (m: string, ind: string, vName: string, dName: string, ptr: string, expr: string) => {
+                const lhs = vName ?? dName;
+                if ((lhs === ptr) || /\b(?!str\b|min\b|max\b|len\b)[A-Za-z_]\w*/.test (expr.slice (3))) { return m; }
+                return ind + 'var ' + lhs + ' string\n' + ind + 'if ' + ptr + ' != nil {\n' + ind + '\tstr := *' + ptr + '\n' + ind + '\t' + lhs + ' = ' + expr + '\n' + ind + '}';
+            });
+        // 2. Multi-line retStr *string ternary statement IIFE
+        fn = fn.replace (/^(\t+)var (\w+) \*string = func\(\) \*string \{\n\1\tif ([^\n]+) \{\n\1\t\treturn ([^\n]+)\n\1\t\}\n\1\t(retStr\w*) := ([^\n]+)\n\1\treturn &\5\n\1\}\(\)$/gm,
+            (m: string, ind: string, lhs: string, cond: string, armA: string, tmp: string, litB: string) => {
+                if (new RegExp ('\\b' + lhs + '\\b').test (cond + '\n' + armA + '\n' + litB) || /func\(|\}\(\)/.test (cond + armA + litB)) { return m; }
+                return ind + 'var ' + lhs + ' *string\n' + ind + 'if ' + cond + ' {\n' + ind + '\t' + lhs + ' = ' + armA + '\n' + ind + '} else {\n' + ind + '\t' + tmp + ' := ' + litB + '\n' + ind + '\t' + lhs + ' = &' + tmp + '\n' + ind + '}';
+            });
+        // 3. Return statement with nil-guarded slice after pure formatting call (e.g. this.Yyyymmdd)
+        fn = fn.replace (/^(\t+)return ([^\n]*?)func\(\) string \{\n\1\tif (\w+) == nil \{\n\1\t\treturn ""\n\1\t\}\n\1\tstr := \*\3\n\1\treturn (str\[[\w ():,+\-]*\])\n\1\}\(\)([^\n]*)$/gm,
+            (m: string, ind: string, prefix: string, ptr: string, expr: string, suffix: string) => {
+                if (/\b(?!str\b|min\b|max\b|len\b)[A-Za-z_]\w*/.test (expr.slice (3)) || new RegExp ('&' + ptr + '\\b').test (fn)) { return m; }
+                const pm = mask (prefix);
+                if (/&&|\|\||\.\(|<-|\bfunc\(/.test (pm)) { return m; }
+                const st: number[] = [];
+                let impure = false;
+                for (let q = 0; q < pm.length; q++) {
+                    if (pm[q] === '(') {
+                        const callee = /([\w.\]\[)]*)$/.exec (pm.slice (0, q))[1];
+                        st.push ((callee === '') ? 0 : (pureCallee.test (callee) ? 2 : 1));
+                    } else if (pm[q] === ')') { if (st.pop () === 1) { impure = true; } }
+                }
+                if (impure) { return m; }
+                const name = freshName (fn, ptr + 'Part', used);
+                return ind + 'var ' + name + ' string\n' + ind + 'if ' + ptr + ' != nil {\n' + ind + '\tstr := *' + ptr + '\n' + ind + '\t' + name + ' = ' + expr + '\n' + ind + '}\n' + ind + 'return ' + prefix + name + suffix;
+            });
+        // 4. `var x int64 = this.ParseToInt(func() any { if c { return a }; return b }())` with int/int64/intlit arms
+        fn = fn.replace (/^(\t+)var (\w+) int64 = this\.ParseToInt\(func\(\) any \{\n\1\tif ([^\n]+) \{\n\1\t\treturn ([^\n]+)\n\1\t\}\n\1\treturn ([^\n]+)\n\1\}\(\)\)$/gm,
+            (m: string, ind: string, lhs: string, cond: string, armA: string, armB: string) => {
+                const ta = intArmType (armA, fn);
+                const tb = intArmType (armB, fn);
+                const ok = (t: string | undefined) => (t === 'int64') || (t === 'int') || (t === 'intlit');
+                if (!ok (ta) || !ok (tb) || ((ta !== 'int64') && (tb !== 'int64')) || /func\(|\}\(\)/.test (cond + armA + armB)) { return m; }
+                const a64 = (ta === 'int64') ? armA : 'int64(' + armA + ')';
+                const b64 = (tb === 'int64') ? armB : 'int64(' + armB + ')';
+                const tmp = freshName (fn, 'branchValue', used);
+                return ind + 'var ' + tmp + ' int64\n' + ind + 'if ' + cond + ' {\n' + ind + '\t' + tmp + ' = ' + a64 + '\n' + ind + '} else {\n' + ind + '\t' + tmp + ' = ' + b64 + '\n' + ind + '}\n' + ind + 'var ' + lhs + ' int64 = this.ParseToInt(' + tmp + ')';
+            });
+        // 5. In-statement `func() (any|*string)` IIFE: (*string vs string under nil guard -> string) or (*string vs *string after pure calls)
+        if (!/func\(\) (?:any|\*string) \{\n/.test (fn)) { return fn; }
+        const lines = fn.split ('\n');
+        let changed = true;
+        const skip = new Set<number> ();
+        while (changed) {
+            changed = false;
+            for (let i = 0; i < lines.length; i++) {
+                const head = /^(.*)func\(\) (any|\*string) \{$/.exec (lines[i]);
+                if ((head === null) || skip.has (i) || (i + 5 >= lines.length)) { continue; }
+                const k = indentOf (lines[i]);
+                const t1 = '\t'.repeat (k + 1);
+                const t2 = '\t'.repeat (k + 2);
+                const c = new RegExp ('^' + t1 + 'if ([^\\n]+) \\{$').exec (lines[i + 1]);
+                const a = new RegExp ('^' + t2 + 'return ([^\\n]+)$').exec (lines[i + 2]);
+                const b = new RegExp ('^' + t1 + 'return ([^\\n]+)$').exec (lines[i + 4]);
+                const close = new RegExp ('^' + '\t'.repeat (k) + '\\}\\(\\)(.*)$').exec (lines[i + 5]);
+                if ((c === null) || (a === null) || (b === null) || (close === null) || (lines[i + 3] !== t1 + '}')
+                    || /func\(|\}\(\)/.test (c[1] + a[1] + b[1]) || c[1].endsWith ('{')) { skip.add (i); continue; }
+                let litType: string | undefined = undefined;
+                let armA = a[1];
+                let armB = b[1];
+                const curFn = lines.join ('\n');
+                const ta = goTernaryAnyArmType (armA, curFn);
+                const tb = goTernaryAnyArmType (armB, curFn);
+                const neNil = /^(\w+) != nil$/.exec (c[1]);
+                const eqNil = /^(\w+) == nil$/.exec (c[1]);
+                if ((head[2] === 'any') && (neNil !== null) && (armA === neNil[1]) && (ta === '*string') && (tb === 'string')) {
+                    litType = 'string';
+                    armA = '*' + armA;
+                } else if ((head[2] === 'any') && (eqNil !== null) && (armB === eqNil[1]) && (tb === '*string') && (ta === 'string')) {
+                    litType = 'string';
+                    armB = '*' + armB;
+                } else if ((head[2] === '*string') || ((ta === '*string') && (tb === '*string'))) {
+                    litType = '*string';
+                }
+                if (litType === undefined) { skip.add (i); continue; }
+                const stacks = goIifeLineStacks (lines.slice (0, i + 1), mask);
+                const own = stacks[i];
+                let blockDepth = -1;
+                for (let d = own.length - 1; d >= 0; d--) { if (own[d] === 'B') { blockDepth = d + 1; break; } }
+                let start = -1;
+                for (let L = i; L >= 0; L--) { if (stacks[L].length === blockDepth) { start = L; break; } }
+                if ((start < 0) || /^\t*(?:if |for |switch |\} else|case |default:|select )/.test (lines[start])) { skip.add (i); continue; }
+                const before = mask (lines.slice (start, i).join ('\n') + '\n' + head[1]);
+                const depthStack: number[] = [];
+                let callBefore = false;
+                for (let q = 0; q < before.length; q++) {
+                    const ch = before[q];
+                    if (ch === '(') {
+                        const callee = /([\w.\]\[)]*)$/.exec (before.slice (0, q))[1];
+                        depthStack.push ((callee === '') ? 0 : (pureCallee.test (callee) ? 2 : 1));
+                    } else if (ch === ')') { if (depthStack.pop () === 1) { callBefore = true; } }
+                }
+                if (callBefore || /\.\(|<-/.test (before.replace (/^(\t*)ch <- /, '$1'))) { skip.add (i); continue; }
+                const key = /"(\w+)": $/.exec (head[1]);
+                const base = ((key !== null) ? key[1].replace (/^\d/, '_$&') : 'branch') + 'Value';
+                const name = freshName (lines.join ('\n'), base, used);
+                const s = '\t'.repeat (indentOf (lines[start]));
+                const hoist = [ s + 'var ' + name + ' ' + litType, s + 'if ' + c[1] + ' {', s + '\t' + name + ' = ' + armA, s + '} else {', s + '\t' + name + ' = ' + armB, s + '}' ];
+                lines.splice (i, 6, head[1] + name + close[1]);
+                lines.splice (start, 0, ...hoist);
+                const shifted = new Set<number> ();
+                for (const x of skip) { shifted.add (x >= start ? x + hoist.length : x); }
+                skip.clear ();
+                for (const x of shifted) { skip.add (x); }
+                changed = true;
+                break;
+            }
+        }
+        return lines.join ('\n');
+    }).join ('');
+}
+
+function h144g02GoBlobPassSelfTest (ok: SelfTestOk): void {
+    const head = 'package ccxt\n\n// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:\n\n';
+    // 1. max() slice IIFE -> direct var/if
+    const s1 = head + 'func f(id *string) string {\n\tvar exp string = func() string {\n\t\tif id == nil {\n\t\t\treturn ""\n\t\t}\n\t\tstr := *id\n\t\treturn str[max(len(str)-9, 0):]\n\t}()\n\treturn exp\n}\n';
+    const o1 = h144g02GoBlobPass (s1);
+    ok (o1.includes ('\tvar exp string\n\tif id != nil {\n\t\tstr := *id\n\t\texp = str[max(len(str)-9, 0):]\n\t}\n') && !o1.includes ('func()'), 'max slice decl: ' + o1);
+    // 2. retStr *string IIFE -> var/if/else
+    const s2 = head + 'func (this *K) f(market map[string]any) *string {\n\tvar rawLabel *string = func() *string {\n\t\tif market != nil {\n\t\t\treturn this.SafeString(market, "label", "yes")\n\t\t}\n\t\tretStr := "yes"\n\t\treturn &retStr\n\t}()\n\treturn rawLabel\n}\n';
+    const o2 = h144g02GoBlobPass (s2);
+    ok (o2.includes ('\tvar rawLabel *string\n\tif market != nil {\n') && o2.includes ('\t\tretStr := "yes"\n\t\trawLabel = &retStr\n') && !o2.includes ('func()'), 'retStr *string: ' + o2);
+    // 3. Yyyymmdd + slice IIFE return
+    const s3 = head + 'func (this *K) f(ts int64, iso *string) string {\n\treturn this.Yyyymmdd(&ts, "") + "-" + func() string {\n\t\tif iso == nil {\n\t\t\treturn ""\n\t\t}\n\t\tstr := *iso\n\t\treturn str[11:min(19, len(str))]\n\t}()\n}\n';
+    const o3 = h144g02GoBlobPass (s3);
+    ok (o3.includes ('\tvar isoPart string\n') && o3.includes ('return this.Yyyymmdd(&ts, "") + "-" + isoPart') && !o3.includes ('func()'), 'yyyymmdd slice return: ' + o3);
+    // 4. ParseToInt with min(*limit, 2000) and int/int64 join
+    const s4 = head + 'func (this *K) f(limit *int64, asksLength int, lim int64) int64 {\n\tvar r1 int64 = this.ParseToInt(func() any {\n\t\tif limit == nil {\n\t\t\treturn 100\n\t\t}\n\t\treturn min(*limit, 2000)\n\t}())\n\tvar r2 int64 = this.ParseToInt(func() any {\n\t\tif int64(asksLength) > lim {\n\t\t\treturn asksLength\n\t\t}\n\t\treturn lim\n\t}())\n\treturn r1 + r2\n}\n';
+    const o4 = h144g02GoBlobPass (s4);
+    ok (!o4.includes ('func()') && o4.includes ('branchValue = int64(100)') && o4.includes ('branchValue2 = int64(asksLength)'), 'ParseToInt int64 join: ' + o4);
+    // 5. *string vs string under nil guard & *string after strconv.Itoa
+    const s5 = head + 'func (this *K) f(cacheTf *string, tf string, isMkt bool, mktPrice *string, price any, sideInt int) map[string]any {\n\tvar sub map[string]any = map[string]any{\n\t\t"side": strconv.Itoa(sideInt),\n\t\t"tf": []any{func() any {\n\t\t\tif cacheTf != nil {\n\t\t\t\treturn cacheTf\n\t\t\t}\n\t\t\treturn tf\n\t\t}()},\n\t\t"price": func() *string {\n\t\t\tif isMkt {\n\t\t\t\treturn mktPrice\n\t\t\t}\n\t\t\treturn this.NumberToString(price)\n\t\t}(),\n\t}\n\treturn sub\n}\n';
+    const o5 = h144g02GoBlobPass (s5);
+    ok (!o5.includes ('func()') && o5.includes ('var branchValue string') && o5.includes ('branchValue = *cacheTf') && o5.includes ('var priceValue *string'), '*string/string and strconv.Itoa hoist: ' + o5);
 }
