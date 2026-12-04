@@ -14,7 +14,6 @@ import java.util.stream.Stream;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.Helpers;
-import io.github.ccxt.base.Crypto;
 import io.github.ccxt.base.Functions;
 import io.github.ccxt.base.JsonHelper;
 
@@ -54,19 +53,6 @@ public class BaseTest {
 
     public static void Assert(Object condition2) {
         Assert(condition2, null);
-    }
-
-    // jwt
-    public String jwt(Object data, Object secret, Object alg, boolean isRsa) {
-        return Crypto.Jwt(data, secret, alg, isRsa, null);
-    }
-
-    public String jwt(Object data, Object secret) {
-        return Crypto.Jwt(data, secret, null, false, null);
-    }
-
-    public String jwt(Object data, Object secret, Object alg) {
-        return Crypto.Jwt(data, secret, alg, false, null);
     }
 
     // Equal methods
@@ -389,10 +375,6 @@ public class BaseTest {
             thread.setDaemon(true);
             return thread;
         });
-
-    public static Object jsonParse(Object jsonString) {
-        return JsonHelper.deserialize((String) jsonString);
-    }
 
     public static Object getExchangeProp(Object exchange, Object prop) {
         return getExchangeProp(exchange, prop, null);
