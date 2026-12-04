@@ -17898,7 +17898,6 @@ function h144r06SelfTest(): string[] {
     return problems;
 }
 // ---- H145-R04: concrete typing for remaining Value::*/safe_*/omit locals ----
-const H145R04_TARGET_RHS_RE = /^(?:Value::(?:Null$|from\(|Map\(|Int\(|Str\()|self\.(?:safe_value|safe_value_k|omit|convert_to_big_int|safe_dict|handle_option|safe_string_k|safe_number_k|parse_json_value|safe_list_k|safe_integer_k)\()/;
 type H145R04FileSigs = {
     rets: Map<string, H144R04Kind>,
     asyncRets: Map<string, H144R04Kind>,
@@ -19204,6 +19203,7 @@ function h145r04TypeValueAndSafeLocalsOnce(content: string): string {
         allEdits.push(...edits);
         claimed.push([s, e]);
     };
+    const targetRhsRe = /^(?:Value::(?:Null$|from\(|Map\(|Int\(|Str\()|self\.(?:safe_value|safe_value_k|omit|convert_to_big_int|safe_dict|handle_option|safe_string_k|safe_number_k|parse_json_value|safe_list_k|safe_integer_k)\()/;
     const declRe = /^([ \t]*)let (mut )?([A-Za-z_]\w*): Value = /gm;
     let m: RegExpExecArray | null;
     while ((m = declRe.exec(masked)) !== null) {
@@ -19219,7 +19219,7 @@ function h145r04TypeValueAndSafeLocalsOnce(content: string): string {
         if (semi < 0) continue;
         const stmtEnd = semi + 1;
         const rawRhs = content.slice(rhsStart, semi);
-        if (!H145R04_TARGET_RHS_RE.test(rawRhs)) continue;
+        if (!targetRhsRe.test(rawRhs)) continue;
         const fnInfo = findFn(m.index);
         if (fnInfo === undefined) continue;
         const [fnSig, fnBodyStart] = fnInfo;
