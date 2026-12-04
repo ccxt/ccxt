@@ -9905,6 +9905,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goLateNativeSafeMapTypedReads (path, goLateNativeSafeListTypedReads (path, goLateNativeSafeDictMapReads (path, h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content))))))) : content;
     content = path.endsWith ('.go') ? h141g02PromiseAllPass (path, content) : content;
     content = path.endsWith ('.go') ? h143g02OrderBookTestReceive (content) : content;
+    content = path.endsWith ('.go') ? h143g06TypedStructBoxLocals (content) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -9957,7 +9958,7 @@ function goTypedRecvLocals (content: string): string {
 const GO_NIL_FOLD_READERS = /^(?:this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|IsEmpty|ToArray|IndexBy)|(?:ccxt\.)?(?:SafeMapTyped|SafeListTyped\w*|GetValue|GetArrayLength)|this\.(?:ParseOpenInterests|ParseMarkets))\($/;
 // Readers that only hand their first argument to ToArray: a nil []any and the untyped nil both give a nil slice (a nil
 // map would give []any{}), so they are admitted for a []any fold only.
-const GO_NIL_FOLD_LIST_READERS = /^this\.(?:ParseLedger|ParseTransactions|ParseCurrencies|FilterBySymbolSinceLimit|FilterByArray)\($/;
+const GO_NIL_FOLD_LIST_READERS = /^this\.(?:ParseLedger|ParseTransactions|ParseCurrencies|ParseOrders|FilterBySymbolSinceLimit|FilterByArray)\($/;
 // Readers that touch their first argument only through GetArrayLength and in-loop element reads (0 for both nils).
 const GO_NIL_FOLD_LENGTH_READERS = /^this\.(?:FilterTransactionsByKind|FilterTransfersByType|SetEvents|CompleteRawTopicsAsync|BuildOHLCVC)\($/;
 // GetListFromObjectValues reads its first argument only through ToArray (nil for both nils).
@@ -22182,4 +22183,51 @@ function h143g02OrderBookTestReceiveSelfTest (ok: SelfTestOk): void {
     ok (h143g02OrderBookTestReceive (negPkg) === negPkg, 'non-test package untouched');
     const negOther = single.replace ('WatchOrderBookAsync', 'WatchBalanceAsync');
     ok (h143g02OrderBookTestReceive (negOther) === negOther, 'non-orderbook watch untouched');
+}
+
+// ---- H143-G06: Go typed map receives for nil-safe StructBox ToMap locals ----
+// Fold `var x any = nil; if !StructAbsent(r.Value) { x = StructBox(r.Value, TToMap) }` into
+// `var x map[string]any = StructResultMap(r.Value, TToMap)` when every use is nil-map-safe.
+function h143g06TypedStructBoxLocals (content: string): string {
+    if (content.startsWith ('package base\n') || !/StructBox\(/.test (content)) { return content; }
+    const safeCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Extend|ParsePrediction(?:Order|Orders|Ticker|Tickers|Trade|Trades|OpenInterest)|SafePredictionOrderBook)\(/;
+    const masked = goMaskGoCode (content);
+    const re = /\n(\t+)var (\w+) any = nil\n\1if !((?:ccxt\.)?)StructAbsent\((r\d*)\.Value\) \{\n\1\t\2 = \3StructBox\(\4\.Value, ((?:ccxt\.)?\w+ToMap)\)\n\1\}(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const [ ind, name, q, r, toMap ] = [ m[1], m[2], m[3], m[4], m[5] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seenUse = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seenUse = true;
+            const before = rest.substring (Math.max (0, u.index - 120), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            if (/^\s*[!=]=\s*nil\b/.test (after)) { continue; }
+            // Check enclosing call name up to the nearest unmatched '('.
+            let depth = 0;
+            let openAt = -1;
+            for (let k = before.length - 1; k >= 0; k--) {
+                const ch = before[k];
+                if (ch === ')' || ch === ']' || ch === '}') { depth += 1; } else if (ch === '(' || ch === '[' || ch === '{') {
+                    if (depth === 0) { if (ch === '(') { openAt = k; } break; }
+                    depth -= 1;
+                }
+            }
+            if (openAt < 0) { safe = false; break; }
+            const calleeStart = before.slice (0, openAt + 1).match (/((?:this\.|ccxt\.)?\w+\()$/);
+            if ((calleeStart === null) || !safeCalls.test (calleeStart[1]) || !/^[,)]/.test (after.trimStart ())) {
+                safe = false;
+            }
+        }
+        if (!safe || !seenUse) { continue; }
+        const replacement = '\n' + ind + 'var ' + name + ' map[string]any = ' + q + 'StructResultMap(' + r + '.Value, ' + toMap + ')';
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': replacement });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
 }

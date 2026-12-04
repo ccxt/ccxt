@@ -127,6 +127,11 @@ func (this *BaseExchange) HashString(request2 any, hash func() string, digest st
 	return hashDigestText(hashSignature(request2, hash), digest)
 }
 
+// HashBinary is Hash for a "binary" digest, which is always []byte
+func (this *BaseExchange) HashBinary(request2 any, hash func() string) []byte {
+	return hashSignature(request2, hash)
+}
+
 func Hash(request2 any, hash func() string, digest string) any {
 	if digest == "" {
 		digest = "hex"

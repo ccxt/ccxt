@@ -659,12 +659,13 @@ func (this *BaseExchange) callEndpoint(endpoint2 any, parameters any) <-chan Asy
 	return ch
 }
 
-func (this *BaseExchange) ConvertToBigInt(data any) any {
+func (this *BaseExchange) ConvertToBigInt(data any) *string {
 	bigValue := parseStarknetBigInt(data)
 	if bigValue == nil {
 		return nil
 	}
-	return bigValue.String()
+	s := bigValue.String()
+	return &s
 }
 
 // CreateSafeDictionary returns a plain dictionary: helpers read map[string]any
