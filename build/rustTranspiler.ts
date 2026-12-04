@@ -17898,10 +17898,11 @@ function h144r06SelfTest(): string[] {
     return problems;
 }
 // ---- H145-R05: scalar, field & identifier clone elimination ----
-const H145_R05_TARGET_LOCALS = new Set([
-    'method', 'symbol', 'amount', 'url', 'triggerPrice', 'code', 'quoteId',
-    'messageHash', 'timestamp', 'since', 'baseId', 'marketType', 'id',
-]);
+function h145r05IsTargetLocal(s: string): boolean {
+    return s === 'method' || s === 'symbol' || s === 'amount' || s === 'url' || s === 'triggerPrice'
+        || s === 'code' || s === 'quoteId' || s === 'messageHash' || s === 'timestamp'
+        || s === 'since' || s === 'baseId' || s === 'marketType' || s === 'id';
+}
 function h145r05FnBoundsAt(code: string, fnStarts: number[], pos: number): [number, number, number] | undefined {
     let lo = 0, hi = fnStarts.length;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
@@ -18449,7 +18450,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const optClone = /^([A-Za-z_]\w*)\.clone\(\)$/.exec(rhsM);
             if (optClone !== null) {
                 const s = optClone[1];
-                if (!H145_R05_TARGET_LOCALS.has(s)) return { ok: false, rep: '', hasTargetClone: false };
+                if (!h145r05IsTargetLocal(s)) return { ok: false, rep: '', hasTargetClone: false };
                 if (h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
                 sources.set(s, 'Option<String>');
                 return { ok: true, rep: `${s}.as_deref()`, hasTargetClone: true };
@@ -18465,7 +18466,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const strClone = /^Some\(([A-Za-z_]\w*)\.clone\(\)\)$/.exec(rhsM);
             if (strClone !== null) {
                 const s = strClone[1];
-                if (!H145_R05_TARGET_LOCALS.has(s)) return { ok: false, rep: '', hasTargetClone: false };
+                if (!h145r05IsTargetLocal(s)) return { ok: false, rep: '', hasTargetClone: false };
                 if (h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'String') return { ok: false, rep: '', hasTargetClone: false };
                 sources.set(s, 'String');
                 return { ok: true, rep: `Some(${s}.as_str())`, hasTargetClone: true };
@@ -18473,7 +18474,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const ternNoneL = /^\(if ([^\n;]+) \{ None \} else \{ ([A-Za-z_]\w*)\.clone\(\) \}\)$/.exec(rhsM);
             if (ternNoneL !== null && h145r05Balanced(ternNoneL[1])) {
                 const s = ternNoneL[2];
-                if (!H145_R05_TARGET_LOCALS.has(s) || h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
+                if (!h145r05IsTargetLocal(s) || h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
                 const condR = rhsR.slice(4, rhsR.indexOf(' { None }'));
                 sources.set(s, 'Option<String>');
                 return { ok: true, rep: `(if ${condR} { None } else { ${s}.as_deref() })`, hasTargetClone: true };
@@ -18481,7 +18482,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const ternNoneR = /^\(if ([^\n;]+) \{ ([A-Za-z_]\w*)\.clone\(\) \} else \{ None \}\)$/.exec(rhsM);
             if (ternNoneR !== null && h145r05Balanced(ternNoneR[1])) {
                 const s = ternNoneR[2];
-                if (!H145_R05_TARGET_LOCALS.has(s) || h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
+                if (!h145r05IsTargetLocal(s) || h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
                 const condR = rhsR.slice(4, rhsR.indexOf(` { ${s}.clone() }`));
                 sources.set(s, 'Option<String>');
                 return { ok: true, rep: `(if ${condR} { ${s}.as_deref() } else { None })`, hasTargetClone: true };
