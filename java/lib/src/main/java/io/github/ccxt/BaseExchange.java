@@ -28,7 +28,6 @@ import javax.crypto.spec.SecretKeySpec;
 import io.github.ccxt.base.Crypto;
 import io.github.ccxt.base.Encode;
 import io.github.ccxt.base.JsonHelper;
-import io.github.ccxt.base.NumberHelpers;
 import io.github.ccxt.base.SafeMethods;
 import io.github.ccxt.base.Time;
 import io.github.ccxt.base.Precise;
@@ -1428,16 +1427,379 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.decimalToPrecision(x, roundingMode, numPrecisionDigits, countMode, NO_PADDING);
     }
 
-    public String decimalToPrecision(Object x, Object roundingMode, Object numPrecisionDigits, Object countMode, Object paddingMode) {
-        return NumberHelpers.DecimalToPrecision(x, roundingMode, numPrecisionDigits, countMode, paddingMode);
+    public String decimalToPrecision(Object x, Object roundingMode2, Object numPrecisionDigits2, Object countmode2, Object paddingMode) {
+        int countMode = (countmode2 == null) ? DECIMAL_PLACES : numberToInt(countmode2);
+        int roundingMode = numberToInt(roundingMode2);
+        int padMode = (paddingMode == null) ? NO_PADDING : numberToInt(paddingMode);
+
+        double numPrecisionDigits = numberToDouble(numPrecisionDigits2);
+
+        if (countMode == TICK_SIZE) {
+            if (numPrecisionDigits <= 0) {
+                throw new IllegalArgumentException("TICK_SIZE cant be used with negative or zero numPrecisionDigits");
+            }
+        }
+
+        double parsedX = numberToDouble(x);
+        return decimalToPrecisionImpl(parsedX, x, roundingMode, numPrecisionDigits, countMode, padMode);
     }
 
-    public int precisionFromString(Object value) {
-        return NumberHelpers.PrecisionFromString(value);
+    private static String decimalToPrecisionImpl(double parsedX, Object rawX, int roundingMode, double numPrecisionDigits, int countMode, int padMode) {
+        if (numPrecisionDigits < 0) {
+            double toNearest = Math.pow(10, Math.abs((int) (-numPrecisionDigits)));
+            if (roundingMode == ROUND) {
+                String res = decimalToPrecisionImpl(parsedX / toNearest, null, ROUND, 0, DECIMAL_PLACES, padMode);
+                double r = Double.parseDouble(res);
+                return doubleToPlain(toNearest * r);
+            }
+            if (roundingMode == TRUNCATE) {
+                double v = parsedX - (parsedX % toNearest);
+                return doubleToPlain(v);
+            }
+        }
+
+        if (countMode == TICK_SIZE) {
+            int newNumPrecisionDigits = tickPrecision(numPrecisionDigits);
+            if (newNumPrecisionDigits < 0) {
+                String precisionDigitsString = decimalToPrecisionImpl(numPrecisionDigits, null, ROUND, 22, DECIMAL_PLACES, NO_PADDING);
+                newNumPrecisionDigits = precisionFromStringImpl(precisionDigitsString);
+            }
+
+            if (roundingMode == TRUNCATE) {
+                String xStr = doubleToPlain(parsedX);
+                String truncatedX = truncateToString(xStr, Math.max(0, newNumPrecisionDigits));
+                parsedX = Double.parseDouble(truncatedX);
+
+                double scale = Math.pow(10, newNumPrecisionDigits);
+                long xScaled = Math.round(parsedX * scale);
+                long tickScaled = Math.round(numPrecisionDigits * scale);
+                long ticks = (long) ((double) xScaled / (double) tickScaled);
+                parsedX = (ticks * (double) tickScaled) / scale;
+
+                if (padMode == NO_PADDING) {
+                    String result = String.format(Locale.ROOT, "%." + newNumPrecisionDigits + "f", parsedX);
+                    return stripTrailingZeros(result);
+                }
+                return decimalToPrecisionImpl(parsedX, null, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, padMode);
+            }
+
+            double missing = parsedX % numPrecisionDigits;
+            missing = Double.parseDouble(decimalToPrecisionImpl(missing, null, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
+            String fpError = decimalToPrecisionImpl(missing / numPrecisionDigits, null, ROUND, Math.max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
+            int fpErrorResult = precisionFromStringImpl(fpError);
+
+            if (fpErrorResult != 0) {
+                if (roundingMode == ROUND) {
+                    if (parsedX > 0) {
+                        if (missing >= numPrecisionDigits / 2) {
+                            parsedX = parsedX - missing + numPrecisionDigits;
+                        } else {
+                            parsedX = parsedX - missing;
+                        }
+                    } else {
+                        if (missing >= numPrecisionDigits / 2) {
+                            parsedX = parsedX - missing;
+                        } else {
+                            parsedX = parsedX - missing - numPrecisionDigits;
+                        }
+                    }
+                } else if (roundingMode == TRUNCATE) {
+                    parsedX = parsedX - missing;
+                }
+            }
+            return decimalToPrecisionImpl(parsedX, null, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, padMode);
+        }
+
+        String str = (rawX == null) ? doubleToPlain(parsedX) : numberToStringImpl(rawX);
+        if (str == null) return null;
+
+        boolean isNegative = str.charAt(0) == '-';
+        int strStart = isNegative ? 1 : 0;
+        int strEnd = str.length();
+
+        int strDot = str.indexOf('.');
+        boolean hasDot = (strDot >= 0);
+        if (!hasDot) strDot = strEnd;
+
+        final int MINUS = 45;
+        final int DOT = 46;
+        final int ZERO = 48;
+        final int ONE = ZERO + 1;
+        final int FIVE = ZERO + 5;
+        final int NINE = ZERO + 9;
+
+        int arraySize = (strEnd - strStart) + (hasDot ? 0 : 1);
+        byte[] chars = new byte[arraySize];
+        chars[0] = ZERO;
+
+        int afterDot = arraySize;
+        int digitsStart = -1;
+        int digitsEnd = -1;
+
+        for (int i = 1, j = strStart; j < strEnd; i++, j++) {
+            char value = str.charAt(j);
+            int c = (int) value;
+            if ((c >= ZERO) && (c <= NINE)) {
+                chars[i] = (byte) c;
+                if ((c != ZERO) && (digitsStart < 0)) {
+                    digitsStart = i;
+                }
+            } else if (c == DOT) {
+                afterDot = i--;
+            } else {
+                throw new IllegalArgumentException(str + ": invalid number (contains an illegal character '" + value + "')");
+            }
+        }
+        if (digitsStart < 0) digitsStart = 1;
+
+        int precisionStart = (countMode == DECIMAL_PLACES) ? afterDot : digitsStart;
+        int precisionEnd = precisionStart + (int) Math.round(numPrecisionDigits);
+
+        boolean allZeros = true;
+        boolean signNeeded = isNegative;
+
+        double cutoff = precisionStart + numPrecisionDigits;
+        int cut = Integer.MAX_VALUE;
+        if (cutoff <= 0) {
+            cut = 0;
+        } else if (cutoff <= arraySize) {
+            cut = (int) Math.ceil(cutoff);
+        }
+        int i = arraySize - 1;
+        int memo = 0;
+        int from = (cut < 1) ? 1 : cut;
+        if (from <= i) {
+            if ((roundingMode == ROUND) && (chars[from] >= FIVE)) memo = 1;
+            Arrays.fill(chars, from, arraySize, (byte) ZERO);
+            i = from - 1;
+        }
+        for (; i >= 0; i--) {
+            int c = chars[i];
+            if (i != 0) {
+                c += memo;
+                if (c > NINE) {
+                    c = ZERO;
+                    memo = 1;
+                } else {
+                    memo = 0;
+                }
+            } else if (memo != 0) {
+                c = ONE;
+            }
+            chars[i] = (byte) c;
+            if (c != ZERO) {
+                allZeros = false;
+                digitsStart = i;
+                digitsEnd = (digitsEnd < 0) ? (i + 1) : digitsEnd;
+            }
+        }
+
+        if (countMode == SIGNIFICANT_DIGITS) {
+            precisionStart = digitsStart;
+            precisionEnd = precisionStart + (int) Math.round(numPrecisionDigits);
+        }
+        if (allZeros) {
+            signNeeded = false;
+        }
+
+        int readStart = ((digitsStart >= afterDot) || allZeros) ? (afterDot - 1) : digitsStart;
+        int readEnd = (digitsEnd < afterDot) ? (afterDot) : digitsEnd;
+
+        int nSign = (signNeeded ? 1 : 0);
+        int nBeforeDot = (nSign + (afterDot - readStart));
+        int nAfterDot = Math.max(readEnd - afterDot, 0);
+        int actualLength = (readEnd - readStart);
+        int desiredLength = (padMode == NO_PADDING) ? (actualLength) : (precisionEnd - readStart);
+        int pad = Math.max(desiredLength - actualLength, 0);
+        int padStart = (nBeforeDot + 1 + nAfterDot);
+        int padEnd = (padStart + pad);
+        boolean isInteger = (nAfterDot + pad) == 0;
+
+        int outLen = (nBeforeDot + (isInteger ? 0 : 1) + nAfterDot + pad);
+        byte[] outArray = new byte[outLen];
+
+        if (signNeeded) outArray[0] = MINUS;
+        System.arraycopy(chars, readStart, outArray, nSign, nBeforeDot - nSign);
+        if (!isInteger) {
+            outArray[nBeforeDot] = DOT;
+            System.arraycopy(chars, afterDot, outArray, nBeforeDot + 1, nAfterDot);
+            Arrays.fill(outArray, padStart, padEnd, (byte) ZERO);
+        }
+        return new String(outArray, StandardCharsets.ISO_8859_1);
+    }
+
+    public int precisionFromString(Object value2) {
+        if (value2 == null) return 0;
+        String value = (value2 instanceof String) ? (String) value2 : String.valueOf(value2);
+        return precisionFromStringImpl(value);
+    }
+
+    private static int precisionFromStringImpl(String value) {
+        if (value == null) return 0;
+
+        int ePos = Math.max(value.indexOf('e'), value.indexOf('E'));
+        if (ePos >= 0) {
+            int start = ePos + 1;
+            int end = value.length();
+            while (start < end && value.charAt(start) <= ' ') start++;
+            while (end > start && value.charAt(end - 1) <= ' ') end--;
+            try {
+                int exponent = Integer.parseInt(value, start, end, 10);
+                return (-exponent);
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
+        }
+
+        int dot = value.indexOf('.');
+        if (dot < 0) return 0;
+        int i = value.length();
+        while (i > 0 && value.charAt(i - 1) == '0') i--;
+        if (i > 0 && value.charAt(i - 1) == '.') i--;
+        return (i > dot) ? (i - dot - 1) : 0;
+    }
+
+    private static String truncateToString(String numStr, int precision) {
+        if (numStr == null) return null;
+
+        if (precision > 0) {
+            int len = numStr.length();
+            for (int i = 0; i + precision + 2 < len; i++) {
+                int j = i;
+                while (j < len && numStr.charAt(j) == '-') j++;
+                int k = j;
+                while (k < len && numStr.charAt(k) >= '0' && numStr.charAt(k) <= '9') k++;
+                if (k == j || k >= len || numStr.charAt(k) != '.') continue;
+                int end = k + 1 + precision;
+                if (end >= len) continue;
+                int d = k + 1;
+                while (d <= end && numStr.charAt(d) >= '0' && numStr.charAt(d) <= '9') d++;
+                if (d > end) return numStr.substring(i, end);
+            }
+            return numStr;
+        }
+
+        int dot = numStr.indexOf('.');
+        if (dot >= 0) {
+            return numStr.substring(0, dot);
+        }
+        return numStr;
     }
 
     public String numberToString(Object number) {
-        return NumberHelpers.NumberToString(number);
+        return numberToStringImpl(number);
+    }
+
+    private static String numberToStringImpl(Object number) {
+        if (number == null) return null;
+        if (number instanceof String) return (String) number;
+        if (number instanceof Double) return doubleToPlain((Double) number);
+        if (number instanceof Integer || number instanceof Long) return String.valueOf(number);
+        if (number instanceof java.math.BigDecimal) {
+            return ((java.math.BigDecimal) number).stripTrailingZeros().toPlainString();
+        }
+        if (number instanceof Number) return doubleToPlain(((Number) number).doubleValue());
+        return String.valueOf(number);
+    }
+
+    private static String doubleToPlain(double v) {
+        if (v == 0.0) return "0";
+        long l = (long) v;
+        if ((double) l == v && l < 9007199254740992L && l > -9007199254740992L) return Long.toString(l);
+        if (Double.isNaN(v) || Double.isInfinite(v)) {
+            return java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();
+        }
+        String s = Double.toString(v);
+        int ePos = s.indexOf('E');
+        if (ePos < 0) {
+            int end = s.length();
+            while (s.charAt(end - 1) == '0') end--;
+            if (s.charAt(end - 1) == '.') end--;
+            return (end == s.length()) ? s : s.substring(0, end);
+        }
+        return expandSci(s, ePos);
+    }
+
+    private static String expandSci(String s, int ePos) {
+        int sign = (s.charAt(0) == '-') ? 1 : 0;
+        int i = ePos + 1;
+        boolean negExp = s.charAt(i) == '-';
+        if (negExp || s.charAt(i) == '+') i++;
+        int exp = 0;
+        int len = s.length();
+        while (i < len) exp = exp * 10 + (s.charAt(i++) - '0');
+        if (negExp) exp = -exp;
+        int digEnd = ePos;
+        while (s.charAt(digEnd - 1) == '0') digEnd--;
+        int nd = digEnd - sign - 1;
+        int pow = exp - nd + 1;
+        int outLen;
+        int intLen = nd + pow;
+        if (pow >= 0) {
+            outLen = sign + nd + pow;
+        } else if (intLen > 0) {
+            outLen = sign + nd + 1;
+        } else {
+            outLen = sign + 2 - pow;
+        }
+        char[] out = new char[outLen];
+        int k = 0;
+        if (sign == 1) out[k++] = '-';
+        if (pow < 0 && intLen <= 0) {
+            out[k++] = '0';
+            out[k++] = '.';
+            for (int z = -intLen; z > 0; z--) out[k++] = '0';
+        }
+        for (int j = 0; j < nd; j++) {
+            if (pow < 0 && intLen > 0 && j == intLen) out[k++] = '.';
+            out[k++] = (j == 0) ? s.charAt(sign) : s.charAt(sign + 1 + j);
+        }
+        for (int z = pow; z > 0; z--) out[k++] = '0';
+        return new String(out);
+    }
+
+    private static final double[] NUMBER_POW10 = {
+            1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+            1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22
+    };
+
+    private static int tickPrecision(double tick) {
+        if (tick > 1e-15 && tick < 1e15) {
+            for (int n = 0; n < 16; n++) {
+                double m = Math.rint(tick * NUMBER_POW10[n]);
+                if (Math.abs(m) < 1e15 && m / NUMBER_POW10[n] == tick) return n;
+            }
+        }
+        return -1;
+    }
+
+    private static int numberToInt(Object o) {
+        if (o instanceof Integer) return (Integer) o;
+        if (o instanceof Long) return ((Long) o).intValue();
+        if (o instanceof Double) return ((Double) o).intValue();
+        if (o instanceof Float) return ((Float) o).intValue();
+        if (o instanceof String) return Integer.parseInt(((String) o).trim());
+        if (o instanceof java.math.BigDecimal) return ((java.math.BigDecimal) o).intValue();
+        throw new IllegalArgumentException("Cannot convert to int: " + o);
+    }
+
+    private static double numberToDouble(Object o) {
+        if (o instanceof Double) return (Double) o;
+        if (o instanceof Float) return ((Float) o).doubleValue();
+        if (o instanceof Long) return ((Long) o).doubleValue();
+        if (o instanceof Integer) return ((Integer) o).doubleValue();
+        if (o instanceof String) return Double.parseDouble(((String) o).trim());
+        if (o instanceof java.math.BigDecimal) return ((java.math.BigDecimal) o).doubleValue();
+        throw new IllegalArgumentException("Cannot convert to double: " + o);
+    }
+
+    private static String stripTrailingZeros(String s) {
+        if (s == null) return null;
+        if (s.indexOf('.') < 0) return s;
+        int i = s.length();
+        while (i > 0 && s.charAt(i - 1) == '0') i--;
+        if (i > 0 && s.charAt(i - 1) == '.') i--;
+        return (i == s.length()) ? s : s.substring(0, i);
     }
 
     // =======================
