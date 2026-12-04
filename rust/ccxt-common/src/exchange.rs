@@ -870,7 +870,7 @@ impl Exchange {
         let props = if matches!(self.userConfig, Value::Null) {
             described.into()
         } else {
-            crate::runtime::deep_merge_dict(&described.into(), &self.userConfig)
+            merge_dict(described.into(), &self.userConfig)
         };
         let get = |k: &str| props.at(k).to_owned();
         let assign = |field: &mut Value, v: Value| {
@@ -1295,6 +1295,157 @@ impl Exchange {
     pub fn base16_to_binary(&self, s: Value, _optional_args: &[Value]) -> crate::value::Bytes {
         let str_val = match &s { Value::Str(s) => s.clone(), _ => return crate::value::Bytes::default() };
         crate::value::Bytes::of(&hex_decode(&*str_val).unwrap_or_default())
+    }
+
+    /// `totp(secret)` — RFC 6238 time-based one-time password (HMAC-SHA1, 30s step, 6 digits).
+    pub fn totp(&self, secret: &str) -> String {
+        let sec = secret.replace(' ', "");
+        let key = base32_decode(&sec);
+        let epoch = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let counter: u64 = epoch / 30;
+        let mut mac = match Hmac::<Sha1>::new_from_slice(&key) {
+            Ok(m) => m,
+            Err(_) => return String::new(),
+        };
+        mac.update(&counter.to_be_bytes());
+        let digest = mac.finalize().into_bytes();
+        let offset = (digest[19] & 0x0f) as usize;
+        let code = ((digest[offset] as u32 & 0x7f) << 24)
+            | ((digest[offset + 1] as u32) << 16)
+            | ((digest[offset + 2] as u32) << 8)
+            | (digest[offset + 3] as u32);
+        format!("{:06}", code % 1_000_000)
+    }
+
+    /// `rsa(message, key, hash)` — RSA PKCS#1 v1.5 signature (SHA-256), base64-encoded.
+    pub fn rsa(&self, message: &str, key: &str, _hash: &str) -> String {
+        use rsa::RsaPrivateKey;
+        use rsa::pkcs1::DecodeRsaPrivateKey;
+        use rsa::pkcs1v15::SigningKey;
+        use rsa::signature::{SignatureEncoding, Signer};
+        let pk = match RsaPrivateKey::from_pkcs1_pem(key.trim()) {
+            Ok(k) => k,
+            Err(_) => return String::new(),
+        };
+        let signing_key = SigningKey::<sha2::Sha256>::new(pk);
+        let sig = signing_key.sign(message.as_bytes());
+        B64.encode(sig.to_bytes())
+    }
+
+    /// `ecdsa(message, secret, curve, preHash)` — secp256k1 ECDSA signature returning `{r, s, v}`.
+    pub fn ecdsa(&self, message: &str, secret: &str, _curve: &str, pre_hash: Option<&str>) -> crate::value::Dict {
+        use k256::ecdsa::SigningKey;
+        let msg_s = message.trim_start_matches("0x");
+        let sk_s = secret.trim_start_matches("0x");
+        let sk_bytes = match hex_decode(sk_s) {
+            Some(b) => b,
+            None => return crate::value::Dict::default(),
+        };
+        let digest: Vec<u8> = match pre_hash {
+            Some(algo) => hash_raw(message.as_bytes(), algo),
+            None => match hex_decode(msg_s) {
+                Some(b) => b,
+                None => return crate::value::Dict::default(),
+            },
+        };
+        let sk = match SigningKey::from_slice(&sk_bytes) {
+            Ok(k) => k,
+            Err(_) => return crate::value::Dict::default(),
+        };
+        let (sig, recid) = match sk.sign_prehash_recoverable(&digest) {
+            Ok(x) => x,
+            Err(_) => return crate::value::Dict::default(),
+        };
+        let bytes = sig.to_bytes();
+        let mut m = HashMap::new();
+        m.insert("r".to_string(), Value::Str(hex_encode(&bytes[0..32]).into()));
+        m.insert("s".to_string(), Value::Str(hex_encode(&bytes[32..64]).into()));
+        m.insert("v".to_string(), Value::Int(recid.to_byte() as i64));
+        Arc::new(m)
+    }
+
+    /// `eddsa(request, secret, curve)` — Ed25519 signature, standard base64.
+    pub fn eddsa(
+        &self,
+        request: impl std::borrow::Borrow<crate::value::Bytes>,
+        secret: impl crate::value::EncodeOperand,
+        _curve: &str,
+    ) -> String {
+        use ed25519_dalek::{Signer, SigningKey};
+        let bad = |why: &str| -> ! {
+            panic!("{}", crate::exchange_errors::not_supported(
+                Value::Str(format!("eddsa: {why}").into())));
+        };
+        let msg: Vec<u8> = request.borrow().0.iter().filter_map(|v| v.as_i64().map(|n| n as u8)).collect();
+        let seed: [u8; 32] = secret.with_operand(|sec| match sec {
+            Value::Arr(_) => {
+                let b = value_to_bytes(sec);
+                if b.len() >= 32 { b[..32].try_into().unwrap() } else { bad("seed shorter than 32 bytes") }
+            }
+            Value::Str(sec_s) if sec_s.len() == 32 => sec_s.as_bytes().try_into().unwrap(),
+            Value::Str(sec_s) => {
+                let der = pem_to_der(sec_s);
+                if der.len() >= 48 {
+                    der[16..48].try_into().unwrap()
+                } else if der.len() >= 32 {
+                    der[der.len() - 32..].try_into().unwrap()
+                } else {
+                    bad("secret is not a 32-byte seed or a decodable PKCS#8 key");
+                }
+            }
+            _ => bad("secret must be a string or byte array"),
+        });
+        let sk = SigningKey::from_bytes(&seed);
+        let sig = sk.sign(&msg);
+        B64.encode(sig.to_bytes())
+    }
+
+    /// `jwt(request, secret, algorithm, is_rsa, opts)` — JSON Web Token (HS256/RS256).
+    pub fn jwt(
+        &self,
+        request: &HashMap<String, Value>,
+        secret: impl crate::value::EncodeOperand,
+        algorithm: &str,
+        is_rsa: bool,
+        _opts: Option<&HashMap<String, Value>>,
+    ) -> String {
+        let bits = match algorithm {
+            "sha512" => "512",
+            "sha384" => "384",
+            _ => "256",
+        };
+        let alg = format!("{}{}", if is_rsa { "RS" } else { "HS" }, bits);
+        let header = format!("{{\"alg\":\"{alg}\",\"typ\":\"JWT\"}}");
+        let mut obj = serde_json::Map::with_capacity(request.len());
+        for (k, v) in request.iter() {
+            obj.insert(k.to_owned(), serde_json::Value::from(v));
+        }
+        let payload = serde_json::to_string(&serde_json::Value::Object(obj)).unwrap_or_else(|_| "{}".to_string());
+        let token = format!(
+            "{}.{}",
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(header.as_bytes()),
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.as_bytes()),
+        );
+        let sig_std: String = secret.with_operand(|sec| {
+            let sbytes = value_to_bytes(sec);
+            if is_rsa {
+                self.rsa(&token, &String::from_utf8_lossy(&sbytes), algorithm)
+            } else {
+                match hmac_raw(token.as_bytes(), &sbytes, algorithm) {
+                    Some(raw) => B64.encode(&raw),
+                    None => String::new(),
+                }
+            }
+        });
+        let sig_url = sig_std
+            .replace('+', "-")
+            .replace('/', "_")
+            .trim_end_matches('=')
+            .to_string();
+        format!("{token}.{sig_url}")
     }
 
     // ── time ────────────────────────────────────────────────────────────────
@@ -2627,6 +2778,57 @@ pub(crate) fn digest_value(raw: &[u8], digest: &str) -> Value {
         "base64" => Value::Str(B64.encode(raw).into()),
         _        => Value::Str(hex_encode(raw).into()),
     }
+}
+
+/// Recursively merge `over` into `base` preserving key order (`over` leaves win).
+fn merge_dict(base: Value, over: &Value) -> Value {
+    match (base, over) {
+        (Value::Dict(mut b), Value::Dict(o)) => {
+            let out = Arc::make_mut(&mut b);
+            for (k, v) in o.iter() {
+                if let Some(slot) = out.get_mut(k) {
+                    let prev = std::mem::replace(slot, Value::Null);
+                    *slot = merge_dict(prev, v);
+                } else {
+                    out.insert(k.to_owned(), v.clone());
+                }
+            }
+            Value::Dict(b)
+        }
+        (_, over) => over.clone(),
+    }
+}
+
+/// RFC 4648 base32 decode (upper-case A-Z 2-7; padding and unknown chars skipped).
+fn base32_decode(s: &str) -> Vec<u8> {
+    const ALPHA: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    let mut out = Vec::new();
+    for c in s.bytes() {
+        let up = c.to_ascii_uppercase();
+        let val = match ALPHA.iter().position(|&x| x == up) {
+            Some(v) => v as u32,
+            None => continue,
+        };
+        buf = (buf << 5) | val;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    out
+}
+
+/// Strip PEM armor and base64-decode body to DER bytes.
+fn pem_to_der(pem: &str) -> Vec<u8> {
+    let body: String = pem
+        .lines()
+        .filter(|l| !l.starts_with("-----"))
+        .collect::<Vec<_>>()
+        .join("");
+    B64.decode(body.trim()).unwrap_or_default()
 }
 
 /// EIP-712 `encode` — produces the `\x19\x01 || domainSeparator ||
