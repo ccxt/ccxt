@@ -4334,6 +4334,60 @@
                     ]
                 ]
             }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "fetch funding rate",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "askPrice": "50615.40000",
+                    "bidPrice": "50590.80000",
+                    "fundingRateEstimation": {
+                        "estimatedFundingRate": "0.000062",
+                        "nextFundingTimestamp": 1796374800
+                    },
+                    "markPrice": "50574.25502",
+                    "spotPrice": "50571.42529",
+                    "symbol": "BTC/USDT-P",
+                    "timestampMs": 1796371529004,
+                    "tradePrice": "50401.00000"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "askPrice": "50615.40000",
+                        "bidPrice": "50590.80000",
+                        "fundingRateEstimation": {
+                            "estimatedFundingRate": "0.000062",
+                            "nextFundingTimestamp": 1796374800
+                        },
+                        "markPrice": "50574.25502",
+                        "spotPrice": "50571.42529",
+                        "symbol": "BTC/USDT-P",
+                        "timestampMs": 1796371529004,
+                        "tradePrice": "50401.00000"
+                    },
+                    "symbol": "BTC/USDT:USDT",
+                    "markPrice": 50574.25502,
+                    "indexPrice": 50571.42529,
+                    "interestRate": 0,
+                    "estimatedSettlePrice": null,
+                    "timestamp": 1796371529004,
+                    "datetime": "2026-12-04T08:05:29.004Z",
+                    "fundingRate": 0.000062,
+                    "fundingTimestamp": 1796374800000,
+                    "fundingDatetime": "2026-12-04T09:00:00.000Z",
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "1h"
+                }
+            }
         ]
   }
 }
