@@ -23363,7 +23363,7 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
             seen = true;
             const before = rest.substring (Math.max (0, u.index - 80), u.index);
             const after = rest.substring (u.index + name.length, u.index + name.length + 8);
-            if (/\n\t+"[^"]+":\s*$/.test (before) && /^,\s*\n/.test (after)) { continue; }
+            if (/\n\t+ +:\s*$/.test (before) && /^,\s*\n/.test (after)) { continue; }
             if (/\n\t+\w+\[[^\n\]]+\] = $/.test (before) && /^\s*\n/.test (after)) { continue; }
             safe = false;
         }
@@ -23371,19 +23371,39 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
         edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' float64 = 0' });
     }
 
-    // 7. Post-pass `var x any; if derefPtr := this.SafeNumber*(...); ...` with float64 arithmetic writes (`mid`, `price`, `remaining`).
-    const derefFloatRe = /\n(\t+)var (\w+) any\n\1if derefPtr := (this\.SafeNumber\d*\([^\n]+\)); derefPtr != nil \{\n\1\t\2 = \*derefPtr\n\1\}(?=\n)/g;
-    for (let m = derefFloatRe.exec (masked); m !== null; m = derefFloatRe.exec (masked)) {
+    // 7. Post-pass `var x any; if derefPtr := this.<Safe*>(...); ...` (`*float64`, `*int64`, `*bool`, `*string`).
+    const derefInitRe = /\n(\t+)var (\w+) any\n\1if derefPtr := ((?:this\.(?:Safe(?:Number|Integer|Bool|String)\d*|Parse8601)\([^\n]+\))); derefPtr != nil \{\n\1\t\2 = \*derefPtr\n\1\}(?=\n)/g;
+    const derefHandled = new Set<number> ();
+    for (let m = derefInitRe.exec (masked); m !== null; m = derefInitRe.exec (masked)) {
         const [ ind, name, initCall ] = [ m[1], m[2], m[3] ];
         const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
         const fn = masked.substring (fs0, fe0);
         if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
-        if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=|\\b' + name + 'Val\\d*\\b').test (fn)) { continue; }
+        let fam: '*float64' | '*int64' | '*bool' | '*string';
+        if (/^this\.SafeNumber/.test (initCall)) { fam = '*float64'; }
+        else if (/^this\.(?:SafeInteger|Parse8601)/.test (initCall)) { fam = '*int64'; }
+        else if (/^this\.SafeBool/.test (initCall)) { fam = '*bool'; }
+        else { fam = '*string'; }
+        const suffix = (fam === '*bool') ? 'Bool' : ((fam === '*string') ? 'Str' : 'Val');
+        if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=|\\b' + name + suffix + '\\d*\\b').test (fn)) { continue; }
         const offset = m.index - fs0;
         const afterDecl = fn.substring (offset + m[0].length);
         const writeRe = new RegExp ('\\n(\\t+)' + name + ' = ([^\\n]+)(?=\\n)', 'g');
         const writes = [ ...afterDecl.matchAll (writeRe) ];
-        if ((writes.length === 0) || !writes.every ((w) => isFloat64ArithRhs (fn, w[2].trim ()))) { continue; }
+        if (writes.length === 0) { continue; }
+        let okWrites = true;
+        const writeKinds: Array<'val' | 'int-lit' | 'num-lit'> = [];
+        for (const w of writes) {
+            const rhs = w[2].trim ();
+            if ((fam === '*float64') && isFloat64ArithRhs (fn, rhs)) { writeKinds.push ('val'); }
+            else if ((fam === '*float64') && /^-?[0-9]+(?:\.[0-9]+)?$/.test (rhs)) { writeKinds.push ('num-lit'); }
+            else if ((fam === '*int64') && /^-?[0-9]+$/.test (rhs)) { writeKinds.push ('int-lit'); }
+            else if ((fam === '*int64') && /^[A-Za-z_]\w*$/.test (rhs) && new RegExp ('(?:\\bvar ' + rhs + ' int64\\b|[ (,]' + rhs + ' int64\\b)').test (fn)) { writeKinds.push ('val'); }
+            else if ((fam === '*bool') && ((rhs === 'true') || (rhs === 'false'))) { writeKinds.push ('val'); }
+            else if ((fam === '*string') && /^([A-Za-z_]\w*)\[\d+\]$/.test (rhs) && new RegExp ('\\bvar ' + rhs.split ('[')[0] + ' \\[\\]string\\b').test (fn)) { writeKinds.push ('val'); }
+            else { okWrites = false; break; }
+        }
+        if (!okWrites) { continue; }
         const skipSpans: Array<[ number, number ]> = [ [ offset, offset + m[0].length ] ];
         for (const w of writes) {
             const ws = offset + m[0].length + w.index!;
@@ -23406,21 +23426,74 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
             const before = rest.substring (Math.max (0, u.index - 80), u.index);
             const after = rest.substring (u.index + name.length, u.index + name.length + 12);
             if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { continue; }
-            if (/\n\t+"[^"]+":\s*$/.test (before) && /^,\s*\n/.test (after)) { continue; }
+            if (/\n\t+ +:\s*$/.test (before) && /^,\s*\n/.test (after)) { continue; }
             if (/\n\t+\w+\[[^\n\]]+\] = $/.test (before) && /^\s*\n/.test (after)) { continue; }
             safe = false;
         }
         if (!safe || !seen) { continue; }
+        derefHandled.add (m.index);
         const initPrefixLen = 1 + ind.length + ('var ' + name + ' any\n' + ind + 'if derefPtr := ').length;
         const origInitCall = content.substring (m.index + initPrefixLen, m.index + initPrefixLen + initCall.length);
-        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' *float64 = ' + origInitCall });
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' ' + fam + ' = ' + origInitCall });
         for (let wi = 0; wi < writes.length; wi++) {
             const w = writes[wi];
             const ws = fs0 + offset + m[0].length + w.index!;
             const origRhs = content.substring (ws + 1 + w[1].length + (name + ' = ').length, ws + w[0].length).trim ();
-            const tmp = (wi === 0) ? (name + 'Val') : (name + 'Val' + (wi + 1));
-            edits.push ({ 'start': ws, 'end': ws + w[0].length, 'text': '\n' + w[1] + tmp + ' := ' + origRhs + '\n' + w[1] + name + ' = &' + tmp });
+            const tmp = (wi === 0) ? (name + suffix) : (name + suffix + (wi + 1));
+            const expr = (writeKinds[wi] === 'int-lit') ? ('int64(' + origRhs + ')') : ((writeKinds[wi] === 'num-lit') ? ('float64(' + origRhs + ')') : origRhs);
+            edits.push ({ 'start': ws, 'end': ws + w[0].length, 'text': '\n' + w[1] + tmp + ' := ' + expr + '\n' + w[1] + name + ' = &' + tmp });
         }
+    }
+
+    // 8. Post-pass paired `derefPtr` swap locals (`var a, b any; ... var tmp any = a; a = b; b = tmp`).
+    const swapPairRe = /\n(\t+)var (\w+) any\n\1if derefPtr := (this\.Safe(?:String|Number)\d*\([^\n]+\)); derefPtr != nil \{\n\1\t\2 = \*derefPtr\n\1\}\n\1var (\w+) any\n\1if derefPtr := (this\.Safe(?:String|Number)\d*\([^\n]+\)); derefPtr != nil \{\n\1\t\4 = \*derefPtr\n\1\}(?=\n)/g;
+    for (let m = swapPairRe.exec (masked); m !== null; m = swapPairRe.exec (masked)) {
+        if (derefHandled.has (m.index)) { continue; }
+        const [ ind, a, callA, b, callB ] = [ m[1], m[2], m[3], m[4], m[5] ];
+        const famA = callA.startsWith ('this.SafeString') ? '*string' : '*float64';
+        const famB = callB.startsWith ('this.SafeString') ? '*string' : '*float64';
+        if (famA !== famB) { continue; }
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        if (((fn.match (new RegExp ('\\bvar ' + a + '\\b', 'g')) || []).length !== 1) || ((fn.match (new RegExp ('\\bvar ' + b + '\\b', 'g')) || []).length !== 1)) { continue; }
+        if (new RegExp ('&(?:' + a + '|' + b + ')\\b').test (fn)) { continue; }
+        const offset = m.index - fs0;
+        const afterDecl = fn.substring (offset + m[0].length);
+        // Find swap block: `var tmp any = first; first = second; second = tmp` (either order a/b or b/a).
+        const swapRe = new RegExp ('\\n(\\t+)var (\\w+) any = (' + a + '|' + b + ')\\n\\1\\3 = (' + a + '|' + b + ')\\n\\1\\4 = \\2(?=\\n)');
+        const sm = swapRe.exec (afterDecl);
+        if ((sm === null) || (sm[3] === sm[4])) { continue; }
+        const [ sInd, tmp ] = [ sm[1], sm[2] ];
+        const swapStart = offset + m[0].length + sm.index;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length, swapStart) + fn.substring (swapStart + sm[0].length);
+        if (new RegExp ('(?<![\\w.])(?:' + a + '|' + b + '|' + tmp + ')\\s*[-+*/]?:?=(?!=)|\\b' + tmp + '\\b').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])(?:' + a + '|' + b + ')\\b', 'g');
+        let safe = true;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            const before = rest.substring (Math.max (0, u.index - 80), u.index);
+            const after = rest.substring (u.index + u[0].length, u.index + u[0].length + 12);
+            if (/\n\t+ +:\s*$/.test (before) && /^,\s*\n/.test (after)) { continue; }
+            const call = h144g06EnclosingCall (before);
+            if ((call !== undefined) && /^Precise\.String(?:Gt|Lt|Ge|Le|Eq)\($/.test (call.callee) && /^[,)]/.test (after.trimStart ())) { continue; }
+            safe = false;
+        }
+        if (!safe) { continue; }
+        const p1 = 1 + ind.length + ('var ' + a + ' any\n' + ind + 'if derefPtr := ').length;
+        const origCallA = content.substring (m.index + p1, m.index + p1 + callA.length);
+        const bHead = '\n' + ind + 'var ' + b + ' any\n' + ind + 'if derefPtr := ';
+        const p2 = m[0].indexOf (bHead) + bHead.length;
+        const origCallB = content.substring (m.index + p2, m.index + p2 + callB.length);
+        edits.push ({
+            'start': m.index,
+            'end': m.index + m[0].length,
+            'text': '\n' + ind + 'var ' + a + ' ' + famA + ' = ' + origCallA + '\n' + ind + 'var ' + b + ' ' + famB + ' = ' + origCallB,
+        });
+        const tmpDeclStart = fs0 + swapStart + 1 + sInd.length;
+        edits.push ({
+            'start': tmpDeclStart,
+            'end': tmpDeclStart + ('var ' + tmp + ' any = ' + sm[3]).length,
+            'text': 'var ' + tmp + ' ' + famA + ' = ' + sm[3],
+        });
     }
     return edits.length ? goChan3Splice (content, edits) : content;
 }

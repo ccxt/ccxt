@@ -4380,21 +4380,26 @@ function h145g04RewriteMapOmit (printed: string, name: string): string {
 }
 
 function h145g04RewritePtrBlock (go: any, node: any, name: string, family: '*bool' | '*int64' | '*float64' | '*string', printed: string, armKinds: Map<string, string>, lineKeys: WeakMap<any, Map<number, object>>, uniformKind?: string): string | undefined {
-    // Simplify `if derefPtr := <expr>; derefPtr != nil { name = *derefPtr } [else { name = nil }]`.
+    // Lower inline single-if IIFE ternary (`name = func() T { if c { return a } return b }()`) to if/else first.
     let work = printed.replace (
-        new RegExp ('(^|\\n)([ \\t]*)\\} else if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\} else \\{\\n\\2\\t' + name + ' = nil\\n\\2\\}(?=\\n|$)', 'g'),
-        '$1$2} else {\n$2\t' + name + ' = $3\n$2}',
+        new RegExp ('(^|\\n)([ \\t]*)' + name + ' = func\\(\\) (?:any|bool|int|int64|float64|string) \\{\\n\\2([ \\t]+)if ([^\\n]+) \\{\\n\\2\\3\\3return ([^\\n]+)\\n\\2\\3\\}\\n\\2\\3return ([^\\n]+)\\n\\2\\}\\(\\)(?=\\n|$)', 'g'),
+        '$1$2if $4 {\n$2$3' + name + ' = $5\n$2} else {\n$2$3' + name + ' = $6\n$2}',
+    );
+    // Simplify `if derefPtr := <expr>; derefPtr != nil { name = *derefPtr } [else { name = nil }]`.
+    work = work.replace (
+        new RegExp ('(^|\\n)([ \\t]*)\\} else if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2([ \\t]+)' + name + ' = \\*derefPtr\\n\\2\\} else \\{\\n\\2\\4' + name + ' = nil\\n\\2\\}(?=\\n|$)', 'g'),
+        '$1$2} else {\n$2$4' + name + ' = $3\n$2}',
     );
     work = work.replace (
-        new RegExp ('(^|\\n)([ \\t]*)\\} else if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\}(?=\\n|$)', 'g'),
-        '$1$2} else {\n$2\t' + name + ' = $3\n$2}',
+        new RegExp ('(^|\\n)([ \\t]*)\\} else if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2([ \\t]+)' + name + ' = \\*derefPtr\\n\\2\\}(?=\\n|$)', 'g'),
+        '$1$2} else {\n$2$4' + name + ' = $3\n$2}',
     );
     work = work.replace (
-        new RegExp ('(^|\\n)([ \\t]*)if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\} else \\{\\n\\2\\t' + name + ' = nil\\n\\2\\}(?=\\n|$)', 'g'),
+        new RegExp ('(^|\\n)([ \\t]*)if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2([ \\t]+)' + name + ' = \\*derefPtr\\n\\2\\} else \\{\\n\\2\\4' + name + ' = nil\\n\\2\\}(?=\\n|$)', 'g'),
         '$1$2' + name + ' = $3',
     );
     work = work.replace (
-        new RegExp ('(^|\\n)([ \\t]*)if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\}(?=\\n|$)', 'g'),
+        new RegExp ('(^|\\n)([ \\t]*)if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2([ \\t]+)' + name + ' = \\*derefPtr\\n\\2\\}(?=\\n|$)', 'g'),
         '$1$2' + name + ' = $3',
     );
     const lines = work.split ('\n');
@@ -4591,7 +4596,18 @@ export function installH145G04 (goTranspiler: any): void {
         const outerScope = this.goOutermostFunction?.(decl) ?? scope;
 
         const uninitM = new RegExp ('^((?:[ \\t]*\\/\\/[^\\n]*\\n)*)([ \\t]*)var ' + name + ' any\\n([\\s\\S]+)$').exec (printed);
-        if (uninitM === null) { return printed; }
+        if (uninitM === null) {
+            // Also lower `var <name> any = func() any { if c { return a } return b }()` for proven non-nil int64 ternaries (`pageSize`).
+            if (suppressForInt64 || isInt64TernaryDecl (this, decl)) {
+                const iifeM = new RegExp ('^((?:[ \\t]*\\/\\/[^\\n]*\\n)*)([ \\t]*)var ' + name + ' any = func\\(\\) (?:any|int|int64) \\{\\n\\2([ \\t]+)if ([^\\n]+) \\{\\n\\2\\3\\3return ([^\\n]+)\\n\\2\\3\\}\\n\\2\\3return ([^\\n]+)\\n\\2\\}\\(\\)$').exec (printed);
+                if (iifeM !== null) {
+                    declaredTypes.set (decl, 'int64');
+                    const [ , iLead, iInd, iStep, iCond, iTrue, iFalse ] = iifeM;
+                    return iLead + iInd + 'var ' + name + ' int64\n' + iInd + 'if ' + iCond + ' {\n' + iInd + iStep + name + ' = ' + iTrue + '\n' + iInd + '} else {\n' + iInd + iStep + name + ' = ' + iFalse + '\n' + iInd + '}';
+                }
+            }
+            return printed;
+        }
         const lead = uninitM[1];
         const indent = uninitM[2];
         const body = uninitM[3];
@@ -4862,25 +4878,27 @@ export function installH145G04 (goTranspiler: any): void {
 
         const ptrInfo = ptrWriteDecls.get (decl);
         if (ptrInfo !== undefined) {
-            const arms: any[] = [];
-            h145g04FlattenTernaryArms (expr.right, arms);
-            const armMap = new Map<string, string> ();
-            const kinds = new Set<string> ();
-            for (const a of arms) {
-                const k = h145g04ArmKind (this, a, ptrInfo.family, decl.name?.text ?? ptrInfo.name, declaredTypes);
-                if ((k === undefined) || (k === 'nil') || (k === 'self')) { continue; }
-                kinds.add (k);
-                const p = h145g04StripLineComment (this.printNode (a, 0) ?? '');
-                if ((p !== '') && !p.includes ('\n')) {
-                    const pInner = h145g04StripDerefScalar (p) ?? p;
-                    armMap.set (p, k);
-                    armMap.set (pInner, k);
-                    armMap.set (pInner.replace (/^\(([\s\S]*)\)$/, '$1').trim (), k);
+            return withSuppress (expr.left, () => {
+                const arms: any[] = [];
+                h145g04FlattenTernaryArms (expr.right, arms);
+                const armMap = new Map<string, string> ();
+                const kinds = new Set<string> ();
+                for (const a of arms) {
+                    const k = h145g04ArmKind (this, a, ptrInfo.family, decl.name?.text ?? ptrInfo.name, declaredTypes);
+                    if ((k === undefined) || (k === 'nil') || (k === 'self')) { continue; }
+                    kinds.add (k);
+                    const p = h145g04StripLineComment (this.printNode (a, 0) ?? '');
+                    if ((p !== '') && !p.includes ('\n')) {
+                        const pInner = h145g04StripDerefScalar (p) ?? p;
+                        armMap.set (p, k);
+                        armMap.set (pInner, k);
+                        armMap.set (pInner.replace (/^\(([\s\S]*)\)$/, '$1').trim (), k);
+                    }
                 }
-            }
-            const uniformKind = (kinds.size === 1) ? [ ...kinds ][0] : undefined;
-            const rewritten = h145g04RewritePtrBlock (this, node, ptrInfo.name, ptrInfo.family, printed, armMap, lineKeys, uniformKind);
-            return (rewritten !== undefined) ? rewritten : printed;
+                const uniformKind = (kinds.size === 1) ? [ ...kinds ][0] : undefined;
+                const rewritten = h145g04RewritePtrBlock (this, node, ptrInfo.name, ptrInfo.family, printed, armMap, lineKeys, uniformKind);
+                return (rewritten !== undefined) ? rewritten : printed;
+            });
         }
 
         return printed;
