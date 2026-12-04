@@ -578,6 +578,54 @@ public partial class BaseExchange
         };
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> SignHasDictOverride = new System.Collections.Concurrent.ConcurrentDictionary<Type, bool>();
+    private static readonly Type[] SignDictParamTypes = new Type[] { typeof(string), typeof(IList<object>), typeof(string), typeof(Dictionary<string, object>) };
+
+    private bool hasDictSignOverride()
+    {
+        Type cls = this.GetType();
+        if (SignHasDictOverride.TryGetValue(cls, out bool cached))
+        {
+            return cached;
+        }
+        System.Reflection.MethodInfo mi = cls.GetMethod("sign", SignDictParamTypes);
+        bool result = (mi != null) && (mi.DeclaringType != typeof(BaseExchange));
+        SignHasDictOverride[cls] = result;
+        return result;
+    }
+
+    private Dictionary<string, object> signEmpty()
+    {
+        return new Dictionary<string, object>() {
+            { "url", null },
+            { "method", null },
+            { "headers", null },
+            { "body", null },
+        };
+    }
+
+    // Dict-only subclasses override the Dictionary overload; list-capable subclasses override this object front directly.
+    public virtual Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    {
+        if (this.hasDictSignOverride())
+        {
+            if (parameters == null || parameters is Dictionary<string, object>)
+            {
+                return this.sign(path, api, method, (Dictionary<string, object>)parameters);
+            }
+            if (parameters is IDictionary<string, object> idict)
+            {
+                return this.sign(path, api, method, new Dictionary<string, object>(idict));
+            }
+        }
+        return this.signEmpty();
+    }
+
+    public virtual Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
+    {
+        return this.sign(path, api, method, (object)parameters);
+    }
+
     public Int64 seconds()
     {
         double res = (DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalSeconds);
