@@ -7243,7 +7243,7 @@ function csharpRegionEdits (content: string, trigger: RegExp, body: (r: { start:
 export function csharpObjectNumericLocalRetype (content: string): string {
     const compare = [ 'isLessThan', 'isGreaterThan', 'isLessThanOrEqual', 'isGreaterThanOrEqual', 'isEqual' ];
     const intKinds = [ 'int', 'Int64', 'Int64?' ];
-    return csharpRegionEdits (content, /(?<![\w.])(?:postFixIncrement|prefixUnaryNeg|multiply|divide)\(/, ({ start, end, lines, masked, set, region }) => {
+    return csharpRegionEdits (content, /(?<![\w.])(?:postFixIncrement|prefixUnaryNeg|multiply|divide|this\.sum)\(/, ({ start, end, lines, masked, set, region }) => {
         const nameRe = (name: string) => new RegExp ('(?<![\\w.])' + name + '(?![\\w])', 'g');
         // every occurrence of `name` after its declaration line: [line, column]
         const uses = (name: string, decl: number) => {
