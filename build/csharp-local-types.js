@@ -20904,6 +20904,18 @@ const H144C03_DICT_TYPES = new Set ([ 'IDictionary<string, object>', 'Dictionary
 function h144C03NormFile (node) {
     return String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
 }
+function h144C03IsBaseExchange (node) {
+    const file = h144C03NormFile (node);
+    if (file.endsWith ('ts/src/base/Exchange.ts')) { return true; }
+    let p = node;
+    while (p !== undefined) {
+        if (p.kind === ts.SyntaxKind.ClassDeclaration) {
+            return p.name?.text === 'Exchange' || p.name?.text === 'BaseExchange';
+        }
+        p = p.parent;
+    }
+    return false;
+}
 function h144C03NormalizeType (t) {
     if (t === 'IDictionary<string, object>?') { return 'IDictionary<string, object>'; }
     if (t === 'Dictionary<string, object>?') { return 'Dictionary<string, object>'; }
@@ -20915,10 +20927,10 @@ function h144C03ParamType (param) {
     const fnName = fn.name?.text;
     const idx = fn.parameters?.indexOf (param) ?? -1;
     const file = h144C03NormFile (param);
-    if ((fnName === 'handleNetworkCodeAndParams' || fnName === 'handleParamString2' || fnName === 'handleParamInteger' || fnName === 'handleParamInteger2') && idx === 0 && file.endsWith ('ts/src/base/Exchange.ts')) {
+    if ((fnName === 'handleNetworkCodeAndParams' || fnName === 'handleParamString2' || fnName === 'handleParamInteger' || fnName === 'handleParamInteger2') && idx === 0 && h144C03IsBaseExchange (param)) {
         return 'IDictionary<string, object>';
     }
-    if (fnName === 'selectNetworkKeyFromNetworks' && idx === 1 && file.endsWith ('ts/src/base/Exchange.ts')) {
+    if (fnName === 'selectNetworkKeyFromNetworks' && idx === 1 && h144C03IsBaseExchange (param)) {
         return 'string?';
     }
     if (fnName === 'createOrderRequest' && idx === 5 && file.endsWith ('ts/src/okx.ts')) {
@@ -21199,7 +21211,7 @@ function h144C03AnalyzeScopeInner (csharp, scope) {
     }
     const fnName = scope.name?.text;
     const isOkxOrderReq = fnName === 'createOrderRequest' && file.endsWith ('ts/src/okx.ts');
-    const isBaseParamHelper = (fnName === 'handleNetworkCodeAndParams' || fnName === 'selectNetworkKeyFromNetworks') && file.endsWith ('ts/src/base/Exchange.ts');
+    const isBaseParamHelper = (fnName === 'handleNetworkCodeAndParams' || fnName === 'selectNetworkKeyFromNetworks') && h144C03IsBaseExchange (scope);
     const candidates = [];
     const collect = (n) => {
         if (n !== scope && isFunctionScope (n)) { return; }
