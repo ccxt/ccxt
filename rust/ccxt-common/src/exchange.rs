@@ -334,11 +334,11 @@ pub struct Exchange {
     pub hostname:    Value,
 
     // credentials
-    pub apiKey:        Value,
-    pub secret:        Value,
+    pub apiKey:        Option<String>,
+    pub secret:        Option<String>,
     pub password:      Value,
     pub uid:           Value,
-    pub walletAddress: Value,
+    pub walletAddress: Option<String>,
     pub privateKey:    Value,
     pub twofa:         Value,
     pub token:         Value,
@@ -666,11 +666,11 @@ impl Exchange {
             pro:       Value::Bool(false),
             hostname:  Value::Null,
 
-            apiKey:        Value::Null,
-            secret:        Value::Null,
+            apiKey:        None,
+            secret:        None,
             password:      Value::Null,
             uid:           Value::Null,
-            walletAddress: Value::Null,
+            walletAddress: None,
             privateKey:    Value::Null,
             twofa:         Value::Null,
             token:         Value::Null,
@@ -938,11 +938,11 @@ impl Exchange {
         match cfg.at("fetchHistoryCacheSize") { &Value::Int(n) => self.fetchHistoryCacheSize = Value::Int(n), &Value::Float(x) => self.fetchHistoryCacheSize = Value::Float(x), _ => {} }
         let urls = cfg.at("urls");
         if let (Value::Dict(_), Value::Dict(m)) = (urls, deep_merge(&Value::Dict(self.urls.clone()), urls)) { self.urls = m; }
-        if let Some(v) = safe_string(cfg, "apiKey",        None) { self.apiKey        = Value::Str(v.into()); }
-        if let Some(v) = safe_string(cfg, "secret",        None) { self.secret        = Value::Str(v.into()); }
+        if let Some(v) = safe_string(cfg, "apiKey",        None) { self.apiKey        = Some(v); }
+        if let Some(v) = safe_string(cfg, "secret",        None) { self.secret        = Some(v); }
         if let Some(v) = safe_string(cfg, "password",      None) { self.password      = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "uid",           None) { self.uid           = Value::Str(v.into()); }
-        if let Some(v) = safe_string(cfg, "walletAddress", None) { self.walletAddress = Value::Str(v.into()); }
+        if let Some(v) = safe_string(cfg, "walletAddress", None) { self.walletAddress = Some(v); }
         if let Some(v) = safe_string(cfg, "privateKey",    None) { self.privateKey    = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "token",         None) { self.token         = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "login",         None) { self.login         = Value::Str(v.into()); }
@@ -1181,11 +1181,11 @@ impl Exchange {
     pub fn set_rate_limit_ms(&mut self, ms: i64) -> &mut Self { self.rateLimit = Value::Int(ms); self }
     /// HTTP request timeout in milliseconds.
     pub fn set_timeout_ms(&mut self, ms: i64) -> &mut Self { self.timeout = Value::Int(ms); self }
-    pub fn set_api_key(&mut self, v: &str) -> &mut Self { self.apiKey = Value::from(v); self }
-    pub fn set_secret(&mut self, v: &str) -> &mut Self { self.secret = Value::from(v); self }
+    pub fn set_api_key(&mut self, v: &str) -> &mut Self { self.apiKey = Some(v.to_string()); self }
+    pub fn set_secret(&mut self, v: &str) -> &mut Self { self.secret = Some(v.to_string()); self }
     pub fn set_password(&mut self, v: &str) -> &mut Self { self.password = Value::from(v); self }
     pub fn set_uid(&mut self, v: &str) -> &mut Self { self.uid = Value::from(v); self }
-    pub fn set_wallet_address(&mut self, v: &str) -> &mut Self { self.walletAddress = Value::from(v); self }
+    pub fn set_wallet_address(&mut self, v: &str) -> &mut Self { self.walletAddress = Some(v.to_string()); self }
     pub fn set_private_key(&mut self, v: &str) -> &mut Self { self.privateKey = Value::from(v); self }
     pub fn set_token(&mut self, v: &str) -> &mut Self { self.token = Value::from(v); self }
     /// REST proxies: set at most one (conflicting proxy settings are rejected per request).
@@ -1284,9 +1284,11 @@ impl Exchange {
         let bytes = value_to_bytes(&data.into());
         B64.encode(&bytes)
     }
-    pub fn base64_to_binary(&self, s: impl std::borrow::Borrow<Value>, _optional_args: &[Value]) -> crate::value::Bytes {
-        let str_val = match s.borrow() { Value::Str(s) => s, _ => return crate::value::Bytes::default() };
-        crate::value::Bytes::of(&B64.decode(&**str_val).unwrap_or_default())
+    pub fn base64_to_binary(&self, s: impl crate::value::ScalarArg, _optional_args: &[Value]) -> crate::value::Bytes {
+        match s.scalar() {
+            crate::value::ScalarRef::Str(str_val) => crate::value::Bytes::of(&B64.decode(str_val).unwrap_or_default()),
+            _ => crate::value::Bytes::default(),
+        }
     }
     pub fn binary_to_base16(&self, data: impl Into<Value>, _optional_args: &[Value]) -> String {
         let bytes = value_to_bytes(&data.into());
@@ -2129,7 +2131,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         }
         let mut headers = HashMap::new();
         if scope_lookup != "public" {
-            if let Value::Str(k) = &self.apiKey {
+            if let Some(k) = &self.apiKey {
                 headers.insert("X-MBX-APIKEY".to_string(), k.to_string());
             }
         }

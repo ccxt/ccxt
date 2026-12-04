@@ -493,10 +493,10 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
             fn write_field(ptr: *mut (), key: &str, value: Value) {
                 let core: &mut $core = unsafe { &mut *(ptr as *mut $core) };
                 match key {
-                    "walletAddress" => core.walletAddress = value,
+                    "walletAddress" => core.walletAddress = value.as_str().map(str::to_owned),
                     "privateKey"    => core.privateKey    = value,
-                    "apiKey"        => core.apiKey        = value,
-                    "secret"        => core.secret        = value,
+                    "apiKey"        => core.apiKey        = value.as_str().map(str::to_owned),
+                    "secret"        => core.secret        = value.as_str().map(str::to_owned),
                     "uid"           => core.uid           = value,
                     "password"      => core.password      = value,
                     "token"         => core.token         = value,
