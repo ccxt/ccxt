@@ -43,7 +43,7 @@ public partial class BaseExchange
 
     public virtual string decimalToPrecision(object x, object roundingMode2, object numPrecisionDigits2, object countmode2 = null, object paddingMode = null) => DecimalToPrecision(x, roundingMode2, numPrecisionDigits2, countmode2, paddingMode);
 
-    public static string DecimalToPrecision(object x, object roundingMode2, object numPrecisionDigits2, object countmode2 = null, object paddingMode = null)
+    private static string DecimalToPrecision(object x, object roundingMode2, object numPrecisionDigits2, object countmode2 = null, object paddingMode = null)
     {
         countmode2 = countmode2 ?? DECIMAL_PLACES;
         paddingMode = paddingMode ?? NO_PADDING;
@@ -310,7 +310,7 @@ public partial class BaseExchange
 
     public virtual int precisionFromString(object value2) => PrecisionFromString(value2);
 
-    public static int PrecisionFromString(object value2)
+    private static int PrecisionFromString(object value2)
     {
         if (value2 == null)
             return 0;
@@ -430,7 +430,7 @@ public partial class BaseExchange
 
     public virtual string numberToString(object number) => NumberToString(number);
 
-    public static string NumberToString(object number)
+    private static string NumberToString(object number)
 
     {
         if (number == null)

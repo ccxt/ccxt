@@ -1,8 +1,6 @@
 
 namespace ccxt.pro;
 
-using Newtonsoft.Json;
-
 
 using dict = IDictionary<string, object>;
 
@@ -78,7 +76,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
     // mutation step. Immutable, so a copy can be built from it on any thread.
     private BookRows published = BookRows.Empty;
 
-    internal object RunOwned(Func<object> work)
+    private object RunOwned(Func<object> work)
     {
         lock (this.bookLock)
         {
@@ -86,7 +84,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         }
     }
 
-    internal void RunOwnedVoid(Action work)
+    private protected void RunOwnedVoid(Action work)
     {
         lock (this.bookLock)
         {
@@ -526,13 +524,6 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         return copy;
     }
 
-
-    // Serialize the object safely
-    public string Serialize()
-    {
-        // Serialize the publication, not the live book: same snapshot the callers copy.
-        return JsonConvert.SerializeObject(this.Copy());
-    }
 
 }
 

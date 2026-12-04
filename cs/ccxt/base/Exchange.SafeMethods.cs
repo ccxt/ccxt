@@ -121,14 +121,13 @@ public partial class BaseExchange
         return defaultValue as string;
     }
 
-    public static string SafeString2(object obj, object key1, object key2, object defaultValue = null)
-    {
-        var result = SafeString (obj, key1);
-        return result != null ? result : SafeString (obj, key2, defaultValue);
-    }
     public string? safeString(object obj, object key, object defaultValue = null) => SafeString(obj, key, defaultValue);
 
-    public string? safeString2(object obj, object key1, object key2, object defaultValue = null) => SafeString2(obj, key1, key2, defaultValue);
+    public string? safeString2(object obj, object key1, object key2, object defaultValue = null)
+    {
+        var result = SafeString(obj, key1);
+        return result != null ? result : SafeString(obj, key2, defaultValue);
+    }
 
     public object safeValue2(object obj, object key1, object key2, object defaultValue = null) => safeValueN(obj, new List<object> { key1, key2 }, defaultValue);
 
@@ -242,7 +241,7 @@ public partial class BaseExchange
     }
 
     public Int64? safeIntegerN(object obj, List<object> keys, object defaultValue = null) => SafeIntegerN(obj, keys, defaultValue);
-    public static Int64? SafeIntegerN(object obj, List<object> keys, object defaultValue = null)
+    private static Int64? SafeIntegerN(object obj, List<object> keys, object defaultValue = null)
     {
         var result = SafeValueN(obj, keys, defaultValue);
         Int64? convertedDefaultValue = (defaultValue == null) ? null : Convert.ToInt64(defaultValue);
@@ -287,9 +286,7 @@ public partial class BaseExchange
         return parsedValue == null ? convertedDefaultValue : parsedValue;
     }
 
-    public string? safeStringN(object obj, object keys, object defaultValue = null) => SafeStringN(obj, keys, defaultValue);
-
-    public static string? SafeStringN(object obj, object keys, object defaultValue = null)
+    public string? safeStringN(object obj, object keys, object defaultValue = null)
     {
         var result = SafeValueN(obj, keys);
         if (result != null) {
@@ -319,7 +316,7 @@ public partial class BaseExchange
 
 
     public double? safeFloatN(object obj, object keys, object defaultValue = null) => SafeFloatN(obj, keys as List<object>, defaultValue);
-    public static double? SafeFloatN(object obj, List<object> keys, object defaultValue = null)
+    private static double? SafeFloatN(object obj, List<object> keys, object defaultValue = null)
     {
         defaultValue ??= null;
         double? convertedDefaultValue = (defaultValue == null) ? null : Convert.ToDouble(defaultValue, CultureInfo.InvariantCulture);
@@ -338,7 +335,7 @@ public partial class BaseExchange
         return parsedValue == null ? convertedDefaultValue : parsedValue;
     }
     public object safeValueN(object obj, object keys2, object defaultValue = null) => SafeValueN(obj, keys2, defaultValue);
-    public static object SafeValueN(object obj, object keys2, object defaultValue = null)
+    private static object SafeValueN(object obj, object keys2, object defaultValue = null)
     {
 
         var keys = (List<object>)keys2;

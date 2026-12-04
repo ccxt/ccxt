@@ -1,4 +1,3 @@
-using Newtonsoft.Json;
 using ccxt;
 namespace ccxt.pro;
 
@@ -346,11 +345,6 @@ public class ArrayCache : BaseCache
         this.publishCounts();
     }
 
-    public string SerializeToJson()
-    {
-        // serialize the publication, not the live list the owner is appending to
-        return JsonConvert.SerializeObject(this.Published);
-    }
 }
 
 
@@ -839,9 +833,5 @@ public class ArrayCache<T> : SlimConcurrentList<T>
         this.publishCounts();
     }
 
-    public string SerializeToJson()
-    {
-        return JsonConvert.SerializeObject(this.Published);
-    }
 }
 // }

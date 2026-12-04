@@ -31,7 +31,7 @@ class Helper
     // safeOrder() / safeTrade() always attach a `fees` list next to the single `fee`.
     // Return null when the key is absent so the field stays null rather than becoming
     // a spurious empty list.
-    public static List<Fee> GetFees(object data2)
+    internal static List<Fee> GetFees(object data2)
     {
         var data = (IDictionary<string, object>)data2;
         if (!data.ContainsKey("fees"))

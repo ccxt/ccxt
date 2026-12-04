@@ -25,7 +25,7 @@ public partial class BaseExchange
     public static string keccak() => "keccak";
     public static string secp256k1() => "secp256k1";
 
-    public static string p256() => "p256";
+    private static string p256() => "p256";
 
     public static string Hmac(object request2, object secret2, Delegate algorithm2 = null, string digest = "hex")
     {
@@ -192,7 +192,7 @@ public partial class BaseExchange
         }
         else if (algoType == "Ed")
         {
-            signature = Exchange.Base64ToBase64Url(Exchange.Eddsa(token, secret) as string);
+            signature = Exchange.Base64ToBase64Url(Eddsa(token, secret) as string);
         }
         else
         {
@@ -477,7 +477,7 @@ public partial class BaseExchange
 
     public string eddsa(object request, object secret, object alg = null) => Eddsa(request, secret, alg);
 
-    public static string Eddsa(object request, object secret, object alg = null)
+    private static string Eddsa(object request, object secret, object alg = null)
     {
         alg ??= "ed25519";
         byte[] msg;
