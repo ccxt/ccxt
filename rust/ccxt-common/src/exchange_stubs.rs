@@ -2103,8 +2103,8 @@ impl Exchange {
         Value::Bool(v.container_empty())
     }
 
-    pub fn value_is_defined(&self, v: Value) -> bool {
-        !matches!(v, Value::Null)
+    pub fn value_is_defined(&self, v: impl std::borrow::Borrow<Value>) -> bool {
+        !matches!(v.borrow(), Value::Null)
     }
 
     // ── extend / deep_extend / omit ─────────────────────────────────────────
@@ -3092,9 +3092,9 @@ impl Exchange {
     }
     /// `ethGetAddressFromPrivateKey(pk)` — derive the Ethereum address
     /// (keccak256 of the uncompressed secp256k1 public key, last 20 bytes).
-    pub fn eth_get_address_from_private_key(&self, pk: Value, _optional_args: &[Value]) -> String {
+    pub fn eth_get_address_from_private_key(&self, pk: impl std::borrow::Borrow<Value>, _optional_args: &[Value]) -> String {
         use k256::ecdsa::SigningKey;
-        let pk_s = match &pk {
+        let pk_s = match pk.borrow() {
             Value::Str(s) => s.trim_start_matches("0x").to_string(),
             _ => return String::new(),
         };

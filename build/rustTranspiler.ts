@@ -8159,6 +8159,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     // re-run: the moves above leave a defaulted list read handed straight to its list local
     rustTypedListReads,
     rustH105TypedDictReturns,
+    h143r06ReduceClones,
     splitLongRustLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
@@ -11551,8 +11552,10 @@ impl ${coreName} {
         let described = ${coreName}::describe(self);
         self.exchange.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -13937,4 +13940,283 @@ function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exc
         i++;
     }
     return out;
+}
+// ---- H143-R06: Rust redundant .clone() elimination ----
+const H143R06_CRED_FIELDS = 'apiKey|secret|password|uid|privateKey|walletAddress|accountId';
+const H143R06_DICT_SELF_FIELDS = 'balance|tickers|currencies|options|fees|urls|has|httpExceptions|userAgents|networkAliases';
+const H143R06_KEYREAD_SAFE = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
+function h143r06InFormatArg(body: string, idx: number): boolean {
+    let depth = 0;
+    for (let j = idx - 1; j >= 0; j--) {
+        const c = body[j];
+        if (c === ')' || c === ']' || c === '}') depth++;
+        else if (c === '(' || c === '[' || c === '{') {
+            if (depth > 0) { depth--; continue; }
+            return c === '(' && body.slice(Math.max(0, j - 7), j) === 'format!' && /,\s*$/.test(body.slice(j + 1, idx));
+        }
+    }
+    return false;
+}
+function h143r06ApplyDisjoint(content: string, edits: Array<[number, number, string]>): string {
+    if (edits.length === 0) return content;
+    edits.sort((a, b) => a[0] - b[0]);
+    const clean: Array<[number, number, string]> = [];
+    let last = -1;
+    for (const e of edits) { if (e[0] < last) continue; clean.push(e); last = e[1]; }
+    return applySpanEdits(content, clean);
+}
+function h143r06DeclType(code: string, fnStart: number, open: number, pos: number, name: string): string | undefined {
+    const body = code.slice(open + 1, pos);
+    const lets = [...body.matchAll(new RegExp(`\\blet (?:mut )?${name}\\b(?:\\s*:\\s*([^=;]+?))?\\s*=\\s*(get_arg\\(|__it\\.next\\(\\))?`, 'g'))];
+    if (lets.length > 0) {
+        const d = lets[lets.length - 1];
+        if (d[1] !== undefined) return d[1].trim();
+        if (d[2] !== undefined) return 'Value';
+        return undefined;
+    }
+    const param = new RegExp(`[(,]\\s*(?:mut )?${name}\\s*:\\s*([^,)]+)`).exec(code.slice(fnStart, open));
+    return param === null ? undefined : param[1].trim();
+}
+function h143r06AsyncStrParams(content: string): string {
+    if (!content.includes('let mut __it = __args.into_iter();')) return content;
+    const masked = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    const fnStarts = rustFnStarts(masked);
+    const edits: Array<[number, number, string]> = [];
+    for (let fi = 0; fi < fnStarts.length; fi++) {
+        const fnStart = fnStarts[fi];
+        const open = masked.indexOf('{', fnStart);
+        if (open < 0) continue;
+        const close = balancedCloseIndex(masked, open + 1);
+        const sig = masked.slice(fnStart, open);
+        if (!sig.includes('async fn ')) continue;
+        const headSlice = masked.slice(open + 1, close);
+        const callIdx = headSlice.indexOf('call_typed(async move {');
+        if (callIdx < 0) continue;
+        const prologue = masked.slice(open + 1, open + 1 + callIdx);
+        if (!prologue.includes('let mut __it = __args.into_iter();')) continue;
+        const argsM = /let __args: Vec<Value> = vec!\[([^\n]*)\];/.exec(prologue);
+        if (argsM === null) continue;
+        const argsOpen = open + 1 + (argsM.index as number) + 'let __args: Vec<Value> = vec!['.length;
+        const argsRaw = content.slice(argsOpen, argsOpen + argsM[1].length);
+        const argsElems = splitRustArgs(argsRaw);
+        const bodyStart = open + 1 + callIdx + 'call_typed(async move {'.length;
+        const bodyEnd = balancedCloseIndex(masked, bodyStart);
+        if (bodyEnd <= bodyStart || bodyEnd >= close) continue;
+        const body = masked.slice(bodyStart, bodyEnd);
+        for (const pm of sig.matchAll(/[(,]\s*([A-Za-z_]\w*): &str(?=[,)])/g)) {
+            const name = pm[1];
+            const popRe = new RegExp(`\\blet (?:mut )?${name} = __it\\.next\\(\\)\\.unwrap_or_default\\(\\);`);
+            const popM = popRe.exec(prologue);
+            if (popM === null) continue;
+            if (!new RegExp(`(?<![\\w.])${name}\\.clone\\(\\)`).test(body)) continue;
+            let argSlot = -1, argOff = 0;
+            for (let k = 0; k < argsElems.length; k++) {
+                if (argsElems[k].trim() === `Value::from(${name})`) { argSlot = k; break; }
+                argOff += argsElems[k].length + 1;
+            }
+            if (argSlot < 0) continue;
+            if (new RegExp(`\\b(?:let (?:mut )?|Some\\()${name}\\b|(?<!\\|)\\|(?:[^|\\n]*, *)?(?:mut )?${name}\\b[^|\\n]*\\|(?!\\|)`).test(body)) continue;
+            const useRe = new RegExp(`(?<![\\w.:$])${name}(?![\\w$])`, 'g');
+            const local: Array<[number, number, string]> = [];
+            let ok = true;
+            for (const u of body.matchAll(useRe)) {
+                const idx = u.index as number;
+                const at = bodyStart + idx;
+                const after = body.slice(idx + name.length);
+                const pre = body.slice(Math.max(0, idx - 40), idx);
+                const lineStart = body.lastIndexOf('\n', idx) + 1;
+                const lineEnd = body.indexOf('\n', idx);
+                if ((lineEnd < 0 ? body.length : lineEnd) - lineStart > 382) { ok = false; break; }
+                let r: RegExpExecArray | null;
+                if (pre.endsWith('&')) {
+                    if (pre.endsWith('&mut ')) { ok = false; break; }
+                    if (/self\.check_address\(&\[[^\n]*&$/.test(pre) && /^[,\])]/.test(after)) {
+                        local.push([at, at + name.length, `Value::from(${name})`]);
+                    } else if (/self\.(?:parse_to_numeric\(&$|safe_string(?:_k|2)?_opt\([^\n]*&$)/.test(pre) && /^[,\])]/.test(after)) {
+                        continue;
+                    } else { ok = false; break; }
+                } else if (/^\.clone\(\)(?=[,);\].])/.test(after)) {
+                    local.push([at, at + name.length + 8, `Value::from(${name})`]);
+                } else if ((r = /^\.as_str\(\)\.unwrap_or_default\(\)/.exec(after)) !== null) {
+                    local.push([at, at + name.length + r[0].length, name]);
+                } else if ((r = /^\.as_str\(\) ([=!]=) Some\(("(?:[^"\\\n]|\\.)*")\)/.exec(content.slice(at + name.length))) !== null) {
+                    local.push([at, at + name.length + r[0].length, `${name} ${r[1]} ${r[2]}`]);
+                } else if (/^\.as_str\(\)/.test(after)) {
+                    local.push([at, at + name.length + 9, `Some(${name})`]);
+                } else if (/^\.len\(\)/.test(after)) {
+                    local.push([at, at + name.length + 6, `${name}.chars().count()`]);
+                } else if (/^\.to_string\(\)/.test(after)) {
+                    continue;
+                } else if ((r = /^ ([=!])= Value::Null(?![\w:(])/.exec(after)) !== null) {
+                    local.push([at, at + name.length + r[0].length, r[1] === '=' ? 'false' : 'true']);
+                } else if (h143r06InFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
+                    continue;
+                } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
+                    local.push([at, at + name.length, `Value::from(${name})`]);
+                } else {
+                    ok = false; break;
+                }
+            }
+            if (!ok || local.length === 0) continue;
+            const lead = argsElems[argSlot].length - argsElems[argSlot].trimStart().length;
+            const slotStart = argsOpen + argOff + lead;
+            edits.push([slotStart, slotStart + `Value::from(${name})`.length, 'Value::Null']);
+            const popAt = open + 1 + (popM.index as number);
+            edits.push([popAt, popAt + popM[0].length, 'let _ = __it.next();']);
+            edits.push(...local);
+        }
+    }
+    return h143r06ApplyDisjoint(content, edits);
+}
+function h143r06DeferDictInfoMove(content: string): string {
+    if (!content.includes('m.insert("info".to_string(), ')) return content;
+    const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    const fnStarts = rustFnStarts(code);
+    const edits: Array<[number, number, string]> = [];
+    let fi = -1;
+    for (const m of content.matchAll(/^([ \t]*)m\.insert\("info"\.to_string\(\), ([A-Za-z_]\w*)\.clone\(\)\);$/gm)) {
+        const pos = m.index as number, ind = m[1], name = m[2], rowEnd = pos + m[0].length;
+        if (name === 'self') continue;
+        while (fi + 1 < fnStarts.length && fnStarts[fi + 1] <= pos) fi++;
+        if (fi < 0) continue;
+        const open = code.indexOf('{', fnStarts[fi]);
+        if (open < 0 || open > pos) continue;
+        const fnClose = balancedCloseIndex(code, open + 1);
+        const litOpen = code.lastIndexOf('{', pos);
+        if (litOpen <= open) continue;
+        const litHead = code.slice(litOpen, pos);
+        if (!/^\{\s*let mut m = indexmap::IndexMap::new\(\);\s*(?:m\.insert\([^\n]*\);\s*)*$/.test(litHead)) continue;
+        const litClose = balancedCloseIndex(code, litOpen + 1);
+        if (litClose < rowEnd || litClose >= fnClose) continue;
+        const word = new RegExp(`(?<![\\w.])${name}\\b`, 'g');
+        if (word.test(code.slice(litClose, fnClose))) continue;
+        const beforeLit = code.slice(open + 1, litOpen);
+        const decl = [...beforeLit.matchAll(new RegExp(`\\blet (?:mut )?${name}\\b(?:\\s*:\\s*([^=;]+?))?\\s*=\\s*(get_arg\\(|__it\\.next\\(\\))?`, 'g'))].pop();
+        let declAt: number;
+        if (decl !== undefined) {
+            if (decl[1] === undefined ? decl[2] === undefined : /^&|\bimpl\b/.test(decl[1].trim())) continue;
+            declAt = (decl.index as number) + decl[0].length;
+        } else {
+            const param = new RegExp(`[(,]\\s*(?:mut )?${name}\\s*:\\s*([^,)]+)`).exec(code.slice(fnStarts[fi], open));
+            if (param === null || /^&|\bimpl\b|^\[/.test(param[1].trim())) continue;
+            declAt = 0;
+        }
+        const afterDecl = beforeLit.slice(declAt);
+        if (new RegExp(`\\bfor (?:mut )?${name}\\b|[(|,]\\s*(?:ref )?(?:mut )?${name}\\s*[)|,]`).test(afterDecl)) continue;
+        const stack: number[] = [];
+        for (let j = 0; j < afterDecl.length; j++) { if (afterDecl[j] === '{') stack.push(j); else if (afterDecl[j] === '}') stack.pop(); }
+        const heads = stack.map(o => afterDecl.slice(afterDecl.lastIndexOf('\n', o) + 1, o));
+        const stmtStart = Math.max(afterDecl.lastIndexOf(';'), afterDecl.lastIndexOf('{'), afterDecl.lastIndexOf('}'));
+        heads.push(afterDecl.slice(stmtStart + 1));
+        if (heads.some(h => /\b(?:loop|while|for)\b|\|/.test(h))) continue;
+        word.lastIndex = 0;
+        if (word.test(afterDecl.slice(stmtStart + 1))) continue;
+        const tailCode = code.slice(rowEnd, litClose);
+        if (/\breturn\b/.test(tailCode)) continue;
+        const endM = /\n([ \t]*)m\s*$/.exec(content.slice(rowEnd, litClose));
+        if (endM === null) continue;
+        if (content.slice(rowEnd, litClose).includes('m.insert("info".to_string(),')) continue;
+        const borrowEdits: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of tailCode.matchAll(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))) {
+            const uPos = rowEnd + (u.index as number);
+            const pre = code.slice(Math.max(rowEnd, uPos - 48), uPos);
+            const post = code.slice(uPos + name.length, uPos + name.length + 12);
+            if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
+            if (H143R06_KEYREAD_SAFE.test(pre)) {
+                if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
+                if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
+            }
+            ok = false; break;
+        }
+        if (!ok) continue;
+        const valAt = pos + ind.length + 'm.insert("info".to_string(), '.length;
+        edits.push([valAt, valAt + name.length + 8, 'Value::Null']);
+        edits.push(...borrowEdits);
+        const insertAt = rowEnd + (endM.index as number);
+        edits.push([insertAt, insertAt, `\n${ind}m.insert("info".to_string(), ${name});`]);
+    }
+    return h143r06ApplyDisjoint(content, edits);
+}
+function h143r06ReduceClones(content: string): string {
+    // 1. Borrow-accepting is_empty_string definition (paired with value_is_defined / ExchangeOps)
+    content = content.replace(
+        /fn is_empty_string\(&self, mut value: Value\) -> Value \{\n([ \t]*)return Value::Bool\(!self\.value_is_defined\(value\.clone\(\)\) \|\| \(value\.as_str\(\) == Some\(""\)\)\);/,
+        'fn is_empty_string(&self, value: impl std::borrow::Borrow<Value>) -> Value {\n$1let value = value.borrow();\n$1return Value::Bool(!self.value_is_defined(value) || (value.as_str() == Some("")));');
+    // 2. Idiomatic .keys().cloned().map(Value::from).collect() instead of |k| Value::Str(__k.clone().into())
+    content = content.replace(/\.keys\(\)\.map\(\|__k\| Value::Str\(__k\.clone\(\)\.into\(\)\)\)\.collect\(\)/g, '.keys().cloned().map(Value::from).collect()');
+    // 3. Credential field borrows (eth_get_address_from_private_key, is_empty_string, &self.X, (self.X.clone()).as_str())
+    const mutFns = new Set<string>();
+    for (const fm of content.matchAll(/\bfn ([A-Za-z_]\w*)(?:<[^(]*>)?\(\s*&mut self\b/g)) mutFns.add(fm[1]);
+    const credAsStrRe = new RegExp(`\\((self\\.(?:${H143R06_CRED_FIELDS}))\\.clone\\(\\)\\)\\.as_str\\(\\)`, 'g');
+    const credAmpRe = new RegExp(`(?<!&mut )&(self\\.(?:${H143R06_CRED_FIELDS}))\\.clone\\(\\)`, 'g');
+    const credEmptyRe = new RegExp(`\\bself\\.is_empty_string\\((self\\.(?:${H143R06_CRED_FIELDS}))\\.clone\\(\\)\\)`, 'g');
+    content = content.split('\n').map(line => {
+        if (line.trimStart().startsWith('//') || !line.includes('.clone()')) return line;
+        let l = line
+            .replace(/\bself\.eth_get_address_from_private_key\(self\.privateKey\.clone\(\),/g, 'self.eth_get_address_from_private_key(&self.privateKey,')
+            .replace(credEmptyRe, 'self.is_empty_string(&$1)')
+            .replace(credAmpRe, '&$1');
+        if (l.includes('.clone()).as_str()')) {
+            const callsMut = [...l.matchAll(/\bself\.(?:parent\.)?([A-Za-z_]\w*)\(/g)].some(c => mutFns.has(c[1]));
+            if (!callsMut) l = l.replace(credAsStrRe, '$1.as_str()');
+        }
+        return l;
+    }).join('\n');
+    // 4. Async wrapper &str parameter unboxing + deferred dict-literal "info" move
+    content = h143r06AsyncStrParams(content);
+    content = h143r06DeferDictInfoMove(content);
+    // 5. Borrow-box Option<String|Dict|List>, Value::Dict/Arr(X.clone()), and lend Dict/Value to Into<Value>/EncodeOperand/Borrow<Value>
+    if (!content.includes('.clone()')) return content;
+    const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    const fnStarts = rustFnStarts(code);
+    const edits: Array<[number, number, string]> = [];
+    const dictSelfRe = new RegExp(`Value::Dict\\((self\\.(?:${H143R06_DICT_SELF_FIELDS}))\\.clone\\(\\)\\)`, 'g');
+    for (const m of code.matchAll(dictSelfRe)) edits.push([m.index as number, (m.index as number) + m[0].length, `Value::from(&${m[1]})`]);
+    for (const m of code.matchAll(/Value::Arr\((self\.symbols)\.clone\(\)\)/g)) edits.push([m.index as number, (m.index as number) + m[0].length, `Value::from(&${m[1]})`]);
+    const fnBounds = (pos: number): [number, number] | undefined => {
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) return undefined;
+        const fs = fnStarts[lo - 1], open = code.indexOf('{', fs);
+        return open >= 0 && open < pos ? [fs, open] : undefined;
+    };
+    for (const m of code.matchAll(/(?<![\w.])([A-Za-z_]\w*)\.clone\(\)\.(?:map_or\(Value::Null, Value::(?:Dict|Arr)\)|map\(Value::from\)\.unwrap_or\(Value::Null\))/g)) {
+        const pos = m.index as number, name = m[1];
+        if (name === 'self') continue;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        if (ty === 'Option<String>' || ty === 'Option<crate::value::Dict>' || ty === 'Option<crate::value::List>') {
+            edits.push([pos, pos + m[0].length, `Value::from(&${name})`]);
+        }
+    }
+    for (const m of code.matchAll(/Value::(Dict|Arr)\(([A-Za-z_]\w*)\.clone\(\)\)/g)) {
+        const pos = m.index as number, kind = m[1], name = m[2];
+        if (name === 'self') continue;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        const target = kind === 'Dict' ? 'crate::value::Dict' : 'crate::value::List';
+        if (ty === target) edits.push([pos, pos + m[0].length, `Value::from(&${name})`]);
+        else if (ty === `&${target}`) edits.push([pos, pos + m[0].length, `Value::from(${name})`]);
+    }
+    const intoFirstRe = /\bself\.(?:parent\.)?(?:handle_option_(?:string|bool|integer)_and_params2?|handle_option_and_params|handle_param_string|get_sub_account_id)\(([A-Za-z_]\w*)\.clone\(\)(?=[,)])/g;
+    for (const m of code.matchAll(intoFirstRe)) {
+        const name = m[1], end = (m.index as number) + m[0].length, pos = end - name.length - 8;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        if (ty === 'crate::value::Dict' || ty === 'crate::value::List' || ty === 'Option<crate::value::Dict>' || ty === 'Option<crate::value::List>') {
+            edits.push([pos, end, `&${name}`]);
+        }
+    }
+    for (const m of code.matchAll(/\bself\.(?:urlencode|rawencode)\(([A-Za-z_]\w*)\.clone\(\)(?=,)/g)) {
+        const name = m[1], end = (m.index as number) + m[0].length, pos = end - name.length - 8;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        if (ty === 'Value' || ty === 'crate::value::Dict') edits.push([pos, end, `&${name}`]);
+    }
+    return h143r06ApplyDisjoint(content, edits);
 }
