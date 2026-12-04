@@ -163,7 +163,7 @@ class testMainClass {
                 $full_key = $exchange_id . '_' . $credential;
                 $credential_env_name = strtoupper($full_key); // example: KRAKEN_APIKEY
                 $env_vars = get_env_vars();
-                $credential_value = (is_array($env_vars) && array_key_exists($credential_env_name, $env_vars)) ? $env_vars[$credential_env_name] : null;
+                $credential_value = $exchange->safe_string_2($env_vars, 'CCXT_' . $credential_env_name, $credential_env_name);
                 if ($credential_value !== null && $credential_value !== '') {
                     set_exchange_prop($exchange, $credential, $credential_value);
                 }

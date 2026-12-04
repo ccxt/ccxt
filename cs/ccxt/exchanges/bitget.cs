@@ -7573,7 +7573,7 @@ public partial class bitget : Exchange
             IDictionary<string, object> feeResult = this.safeDict(feeDetail, 0, new Dictionary<string, object>() {});
             string? utaFee = this.safeString(feeResult, "fee");
             fee = new Dictionary<string, object>() {
-                { "cost", this.parseNumber(Precise.stringNeg(utaFee)) },
+                { "cost", this.parseNumber(utaFee) },
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("settle") ? marketResolved["settle"] : null) },
             };
         } else

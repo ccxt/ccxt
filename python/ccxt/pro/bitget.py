@@ -1962,8 +1962,8 @@ class bitget(ccxt.async_support.bitget):
         isSpot = (self.safe_string(order, 'posMode') is None)
         isMargin = (self.safe_string(order, 'loanType') is not None)
         category = self.safe_string_lower(order, 'category')
-        if category == 'spot':
-            isSpot = True
+        if category is not None:
+            isSpot = (category == 'spot') or (category == 'margin')
         if category == 'margin':
             isMargin = True
         marketId = self.safe_string_2(order, 'instId', 'symbol')
@@ -2033,6 +2033,11 @@ class bitget(ccxt.async_support.bitget):
                 if (priceAvgString is not None) and (totalFilled is not None):
                     cost = Precise.string_mul(totalFilled, priceAvgString)
         remaining = Precise.string_sub(totalAmount, totalFilled)
+        timeInForce = self.safe_string_upper_2(order, 'force', 'timeInForce')
+        postOnly = None
+        if timeInForce == 'POST_ONLY':
+            postOnly = True
+            timeInForce = 'PO'
         return self.safe_order({
             'info': order,
             'symbol': symbol,
@@ -2042,8 +2047,8 @@ class bitget(ccxt.async_support.bitget):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': self.safe_integer_2(order, 'uTime', 'updatedTime'),
             'type': type,
-            'timeInForce': self.safe_string_upper_2(order, 'force', 'timeInForce'),
-            'postOnly': None,
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
             'side': side,
             'price': price,
             'triggerPrice': triggerPrice,

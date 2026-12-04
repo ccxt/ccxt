@@ -2490,9 +2490,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         Boolean isSpot = (java.util.Objects.equals(this.safeString(order, "posMode"), null));
         Boolean isMargin = (!java.util.Objects.equals(this.safeString(order, "loanType"), null));
         String category = this.safeStringLower(order, "category");
-        if (java.util.Objects.equals(category, "spot"))
+        if (!java.util.Objects.equals(category, null))
         {
-            isSpot = true;
+            isSpot = (java.util.Objects.equals(category, "spot")) || (java.util.Objects.equals(category, "margin"));
         }
         if (java.util.Objects.equals(category, "margin"))
         {
@@ -2586,6 +2586,13 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
             }
         }
         remaining = Precise.stringSub(totalAmount, totalFilled);
+        String timeInForce = this.safeStringUpper2(order, "force", "timeInForce");
+        Boolean postOnly = null;
+        if (java.util.Objects.equals(timeInForce, "POST_ONLY"))
+        {
+            postOnly = true;
+            timeInForce = "PO";
+        }
         HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
         mapLiteral4.put("info", order);
         mapLiteral4.put("symbol", symbol);
@@ -2595,8 +2602,8 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         mapLiteral4.put("datetime", this.iso8601(timestamp));
         mapLiteral4.put("lastTradeTimestamp", this.safeInteger2(order, "uTime", "updatedTime"));
         mapLiteral4.put("type", type);
-        mapLiteral4.put("timeInForce", this.safeStringUpper2(order, "force", "timeInForce"));
-        mapLiteral4.put("postOnly", null);
+        mapLiteral4.put("timeInForce", timeInForce);
+        mapLiteral4.put("postOnly", postOnly);
         mapLiteral4.put("side", side);
         mapLiteral4.put("price", price);
         mapLiteral4.put("triggerPrice", triggerPrice);

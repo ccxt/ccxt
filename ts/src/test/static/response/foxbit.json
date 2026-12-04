@@ -2,6 +2,566 @@
     "exchange": "foxbit",
     "options": {},
     "methods": {
+        "fetchCanceledOrders": [
+            {
+                "description": "canceled orders, including the partially executed ones, from one request per state",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "httpResponseByUrl": {
+                    "state=CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890123",
+                                "sn": "OPXJI6CSIIRPWG",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "LIMIT",
+                                "state": "CANCELED",
+                                "price": "600000.0",
+                                "price_avg": "0.0",
+                                "quantity": "1",
+                                "quantity_executed": "0.0",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "0",
+                                "remark": null,
+                                "fee_paid": "0.0",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    },
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890123",
+                        "info": {
+                            "id": "1234567890123",
+                            "sn": "OPXJI6CSIIRPWG",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "LIMIT",
+                            "state": "CANCELED",
+                            "price": "600000.0",
+                            "price_avg": "0.0",
+                            "quantity": "1",
+                            "quantity_executed": "0.0",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "0",
+                            "remark": null,
+                            "fee_paid": "0.0",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "sell",
+                        "price": 600000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 0,
+                        "average": null,
+                        "amount": 1,
+                        "filled": 0,
+                        "remaining": 1,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BRL",
+                            "cost": 0
+                        },
+                        "fees": [
+                            {
+                                "currency": "BRL",
+                                "cost": 0
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    },
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "params.state fetches only the partially canceled orders",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL",
+                    null,
+                    null,
+                    {
+                        "state": "PARTIALLY_CANCELED"
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "limit keeps the latest canceled orders across both states",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL",
+                    null,
+                    2
+                ],
+                "httpResponseByUrl": {
+                    "state=CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890125",
+                                "sn": "OPXJI6CSIIRPWI",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "LIMIT",
+                                "state": "CANCELED",
+                                "price": "600000.0",
+                                "price_avg": "0.0",
+                                "quantity": "1",
+                                "quantity_executed": "0.0",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:05:00.000Z",
+                                "trades_count": "0",
+                                "remark": null,
+                                "fee_paid": "0.0",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            },
+                            {
+                                "id": "1234567890123",
+                                "sn": "OPXJI6CSIIRPWG",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "LIMIT",
+                                "state": "CANCELED",
+                                "price": "600000.0",
+                                "price_avg": "0.0",
+                                "quantity": "1",
+                                "quantity_executed": "0.0",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:01:00.000Z",
+                                "trades_count": "0",
+                                "remark": null,
+                                "fee_paid": "0.0",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    },
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:03:00.000Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:03:00.000Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621780000,
+                        "datetime": "2025-02-27T02:03:00.000Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    },
+                    {
+                        "id": "1234567890125",
+                        "info": {
+                            "id": "1234567890125",
+                            "sn": "OPXJI6CSIIRPWI",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "LIMIT",
+                            "state": "CANCELED",
+                            "price": "600000.0",
+                            "price_avg": "0.0",
+                            "quantity": "1",
+                            "quantity_executed": "0.0",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:05:00.000Z",
+                            "trades_count": "0",
+                            "remark": null,
+                            "fee_paid": "0.0",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621900000,
+                        "datetime": "2025-02-27T02:05:00.000Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "sell",
+                        "price": 600000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 0,
+                        "average": null,
+                        "amount": 1,
+                        "filled": 0,
+                        "remaining": 1,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BRL",
+                            "cost": 0
+                        },
+                        "fees": [
+                            {
+                                "currency": "BRL",
+                                "cost": 0
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
+        "fetchStatus": [
+            {
+                "description": "status in the current payload, on data",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "id": 14,
+                        "createdAt": "2023-05-17T18:37:05.934Z",
+                        "updatedAt": "2026-10-31T18:46:16.100Z",
+                        "publishedAt": "2026-10-31T18:46:16.124Z",
+                        "locale": "pt-BR",
+                        "documentId": "cmzs3dj03nnturhys0xfch9w",
+                        "alert": null,
+                        "status": "NORMAL"
+                    },
+                    "meta": {}
+                },
+                "parsedResponse": {
+                    "status": "ok",
+                    "updated": 1793472376100,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "data": {
+                            "id": 14,
+                            "createdAt": "2023-05-17T18:37:05.934Z",
+                            "updatedAt": "2026-10-31T18:46:16.100Z",
+                            "publishedAt": "2026-10-31T18:46:16.124Z",
+                            "locale": "pt-BR",
+                            "documentId": "cmzs3dj03nnturhys0xfch9w",
+                            "alert": null,
+                            "status": "NORMAL"
+                        },
+                        "meta": {}
+                    }
+                }
+            },
+            {
+                "description": "status in the previous payload, on data.attributes",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "id": 1,
+                        "attributes": {
+                            "status": "UNDER_MAINTENANCE",
+                            "createdAt": "2023-05-17T18:37:05.934Z",
+                            "updatedAt": "2024-04-17T02:33:50.945Z",
+                            "publishedAt": "2023-05-17T18:37:07.653Z",
+                            "locale": "pt-BR"
+                        }
+                    },
+                    "meta": {}
+                },
+                "parsedResponse": {
+                    "status": "maintenance",
+                    "updated": 1713321230945,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "data": {
+                            "id": 1,
+                            "attributes": {
+                                "status": "UNDER_MAINTENANCE",
+                                "createdAt": "2023-05-17T18:37:05.934Z",
+                                "updatedAt": "2024-04-17T02:33:50.945Z",
+                                "publishedAt": "2023-05-17T18:37:07.653Z",
+                                "locale": "pt-BR"
+                            }
+                        },
+                        "meta": {}
+                    }
+                }
+            }
+        ],
         "fetchCurrencies": [
             {
                 "description": "default",
@@ -1115,12 +1675,12 @@
                         "lastTradeTimestamp": null,
                         "status": "closed",
                         "symbol": "BTC/BRL",
-                        "type": "MARKET",
-                        "timeInForce": null,
+                        "type": "market",
+                        "timeInForce": "IOC",
                         "postOnly": false,
                         "reduceOnly": null,
                         "side": "sell",
-                        "price": null,
+                        "price": 591134,
                         "triggerPrice": null,
                         "takeProfitPrice": null,
                         "stopLossPrice": null,
@@ -1206,7 +1766,7 @@
                         "lastTradeTimestamp": null,
                         "status": "open",
                         "symbol": "BTC/BRL",
-                        "type": "LIMIT",
+                        "type": "limit",
                         "timeInForce": "GTC",
                         "postOnly": false,
                         "reduceOnly": null,
@@ -1215,7 +1775,7 @@
                         "triggerPrice": null,
                         "takeProfitPrice": null,
                         "stopLossPrice": null,
-                        "cost": 600000,
+                        "cost": 0,
                         "average": null,
                         "amount": 1,
                         "filled": 0,
@@ -1301,7 +1861,7 @@
                         "lastTradeTimestamp": null,
                         "status": "canceled",
                         "symbol": "BTC/BRL",
-                        "type": "LIMIT",
+                        "type": "limit",
                         "timeInForce": "GTC",
                         "postOnly": false,
                         "reduceOnly": null,
@@ -1310,7 +1870,7 @@
                         "triggerPrice": null,
                         "takeProfitPrice": null,
                         "stopLossPrice": null,
-                        "cost": 600000,
+                        "cost": 0,
                         "average": null,
                         "amount": 1,
                         "filled": 0,
@@ -1391,7 +1951,7 @@
                     "lastTradeTimestamp": null,
                     "status": "canceled",
                     "symbol": "BTC/BRL",
-                    "type": "LIMIT",
+                    "type": "limit",
                     "timeInForce": "GTC",
                     "postOnly": false,
                     "reduceOnly": null,
@@ -1400,7 +1960,7 @@
                     "triggerPrice": null,
                     "takeProfitPrice": null,
                     "stopLossPrice": null,
-                    "cost": 600000,
+                    "cost": 0,
                     "average": null,
                     "amount": 1,
                     "filled": 0,
@@ -1414,6 +1974,93 @@
                         {
                             "currency": "BRL",
                             "cost": 0
+                        }
+                    ],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null
+                }
+            },
+            {
+                "description": "Fetch a partially canceled order",
+                "method": "fetchOrder",
+                "input": [
+                    "1234567890124"
+                ],
+                "httpResponse": {
+                    "id": "1234567890124",
+                    "sn": "OPXJI6CSIIRPWH",
+                    "client_order_id": null,
+                    "market_symbol": "btcbrl",
+                    "side": "BUY",
+                    "type": "LIMIT",
+                    "state": "PARTIALLY_CANCELED",
+                    "price": "300000.0",
+                    "price_avg": "300000.0",
+                    "quantity": "0.0001",
+                    "quantity_executed": "0.0001",
+                    "instant_amount": null,
+                    "instant_amount_executed": null,
+                    "created_at": "2025-02-27T02:02:37.129Z",
+                    "trades_count": "1",
+                    "remark": null,
+                    "fee_paid": "0.0000005",
+                    "post_only": false,
+                    "time_in_force": "GTC",
+                    "cancellation_reason": "1"
+                },
+                "parsedResponse": {
+                    "id": "1234567890124",
+                    "info": {
+                        "id": "1234567890124",
+                        "sn": "OPXJI6CSIIRPWH",
+                        "client_order_id": null,
+                        "market_symbol": "btcbrl",
+                        "side": "BUY",
+                        "type": "LIMIT",
+                        "state": "PARTIALLY_CANCELED",
+                        "price": "300000.0",
+                        "price_avg": "300000.0",
+                        "quantity": "0.0001",
+                        "quantity_executed": "0.0001",
+                        "instant_amount": null,
+                        "instant_amount_executed": null,
+                        "created_at": "2025-02-27T02:02:37.129Z",
+                        "trades_count": "1",
+                        "remark": null,
+                        "fee_paid": "0.0000005",
+                        "post_only": false,
+                        "time_in_force": "GTC",
+                        "cancellation_reason": "1"
+                    },
+                    "clientOrderId": null,
+                    "timestamp": 1740621757129,
+                    "datetime": "2025-02-27T02:02:37.129Z",
+                    "lastTradeTimestamp": null,
+                    "status": "canceled",
+                    "symbol": "BTC/BRL",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 300000,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "cost": 30,
+                    "average": 300000,
+                    "amount": 0.0002,
+                    "filled": 0.0001,
+                    "remaining": 0.0001,
+                    "trades": [],
+                    "fee": {
+                        "currency": "BTC",
+                        "cost": 5e-07
+                    },
+                    "fees": [
+                        {
+                            "currency": "BTC",
+                            "cost": 5e-07
                         }
                     ],
                     "lastUpdateTimestamp": null,
@@ -1512,62 +2159,44 @@
                     null,
                     1
                 ],
-                "httpResponse": {
-                    "data": [
-                        {
-                            "sn": "DJD5TMJGK12345",
-                            "state": "ACCEPTED",
-                            "currency_symbol": "btc",
-                            "amount": "1",
-                            "fee": "0.0",
-                            "created_at": "2024-12-12T17:16:46.867Z",
-                            "details_crypto": {
-                                "transaction_id": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
-                                "receiving_address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                                "network_code": null
+                "httpResponseByUrl": {
+                    "withdrawals": {
+                        "data": [
+                            {
+                                "sn": "WTESTBTCDONE0001",
+                                "state": "DONE",
+                                "rejection_reason": null,
+                                "currency_symbol": "btc",
+                                "amount": "0.5",
+                                "fee": "0.0001",
+                                "created_at": "2024-12-10T11:00:00.000Z",
+                                "details_crypto": {
+                                    "transaction_id": "0000000000000000000000000000000000000000000000000000000000000003",
+                                    "destination_address": "bc1q00000000000000000000000000000000000000",
+                                    "network_code": "bitcoin"
+                                }
                             }
-                        }
-                    ]
+                        ]
+                    },
+                    "deposits": {
+                        "data": [
+                            {
+                                "sn": "DJD5TMJGK12345",
+                                "state": "ACCEPTED",
+                                "currency_symbol": "btc",
+                                "amount": "1",
+                                "fee": "0.0",
+                                "created_at": "2024-12-12T17:16:46.867Z",
+                                "details_crypto": {
+                                    "transaction_id": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
+                                    "receiving_address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
+                                    "network_code": null
+                                }
+                            }
+                        ]
+                    }
                 },
                 "parsedResponse": [
-                    {
-                        "info": {
-                            "sn": "DJD5TMJGK12345",
-                            "state": "ACCEPTED",
-                            "currency_symbol": "btc",
-                            "amount": "1",
-                            "fee": "0.0",
-                            "created_at": "2024-12-12T17:16:46.867Z",
-                            "details_crypto": {
-                                "transaction_id": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
-                                "receiving_address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                                "network_code": null
-                            }
-                        },
-                        "id": "DJD5TMJGK12345",
-                        "txid": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
-                        "timestamp": 1734023806867,
-                        "datetime": "2024-12-12T17:16:46.867Z",
-                        "network": null,
-                        "address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                        "addressTo": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                        "addressFrom": null,
-                        "tag": null,
-                        "tagTo": null,
-                        "tagFrom": null,
-                        "type": "deposit",
-                        "amount": 1,
-                        "currency": "BTC",
-                        "status": "ok",
-                        "updated": null,
-                        "fee": {
-                            "cost": 0,
-                            "currency": "BTC",
-                            "rate": 0
-                        },
-                        "comment": null,
-                        "internal": null
-                    },
                     {
                         "info": {
                             "sn": "DJD5TMJGK12345",
@@ -1696,7 +2325,7 @@
                         "tag": null,
                         "tagTo": null,
                         "tagFrom": null,
-                        "type": "withdrawal",
+                        "type": "deposit",
                         "amount": 1,
                         "currency": "BTC",
                         "status": "ok",
@@ -1704,6 +2333,126 @@
                         "fee": {
                             "cost": 0,
                             "currency": "BTC",
+                            "rate": 0
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Deposit charged back",
+                "method": "fetchDeposits",
+                "input": [
+                    "BRL",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "DTESTCHARGEBACK1",
+                            "state": "CHARGEDBACK",
+                            "currency_symbol": "brl",
+                            "amount": "150.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-05T14:20:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "DTESTCHARGEBACK1",
+                            "state": "CHARGEDBACK",
+                            "currency_symbol": "brl",
+                            "amount": "150.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-05T14:20:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        },
+                        "id": "DTESTCHARGEBACK1",
+                        "txid": null,
+                        "timestamp": 1791210000000,
+                        "datetime": "2026-10-05T14:20:00.000Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "deposit",
+                        "amount": 150,
+                        "currency": "BRL",
+                        "status": "failed",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0,
+                            "currency": "BRL",
+                            "rate": 0
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Deposit with a chargeback in progress",
+                "method": "fetchDeposits",
+                "input": [
+                    "BRL",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "DTESTCHARGEBACK2",
+                            "state": "MANUAL_CHARGEBACK_INITIATED",
+                            "currency_symbol": "brl",
+                            "amount": "80.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-08T13:10:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "DTESTCHARGEBACK2",
+                            "state": "MANUAL_CHARGEBACK_INITIATED",
+                            "currency_symbol": "brl",
+                            "amount": "80.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-08T13:10:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        },
+                        "id": "DTESTCHARGEBACK2",
+                        "txid": null,
+                        "timestamp": 1791465000000,
+                        "datetime": "2026-10-08T13:10:00.000Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "deposit",
+                        "amount": 80,
+                        "currency": "BRL",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0,
+                            "currency": "BRL",
                             "rate": 0
                         },
                         "comment": null,
@@ -1798,7 +2547,264 @@
                       }
                   }
                 ]
-              }
+              },
+            {
+                "description": "Crypto withdrawal awaiting the travel rule declaration",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "BTC",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTTRAVELRULE1",
+                            "state": "AWAITING_TRAVEL_RULE",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.01",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-06T09:30:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTTRAVELRULE1",
+                            "state": "AWAITING_TRAVEL_RULE",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.01",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-06T09:30:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTTRAVELRULE1",
+                        "txid": null,
+                        "timestamp": 1791279000000,
+                        "datetime": "2026-10-06T09:30:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.01,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.0101010101010101
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Crypto withdrawal with network and destination tag",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "XRP",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTXRPTAG00001",
+                            "state": "DONE",
+                            "rejection_reason": null,
+                            "currency_symbol": "xrp",
+                            "amount": "25.0",
+                            "fee": "0.25",
+                            "created_at": "2026-10-07T16:45:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": "0000000000000000000000000000000000000000000000000000000000000002",
+                                "destination_address": "r00000000000000000000000000000000",
+                                "destination_tag": "87569",
+                                "network_code": "ripple"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTXRPTAG00001",
+                            "state": "DONE",
+                            "rejection_reason": null,
+                            "currency_symbol": "xrp",
+                            "amount": "25.0",
+                            "fee": "0.25",
+                            "created_at": "2026-10-07T16:45:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": "0000000000000000000000000000000000000000000000000000000000000002",
+                                "destination_address": "r00000000000000000000000000000000",
+                                "destination_tag": "87569",
+                                "network_code": "ripple"
+                            }
+                        },
+                        "id": "WTESTXRPTAG00001",
+                        "txid": "0000000000000000000000000000000000000000000000000000000000000002",
+                        "timestamp": 1791391500000,
+                        "datetime": "2026-10-07T16:45:00.000Z",
+                        "network": "XRP",
+                        "address": "r00000000000000000000000000000000",
+                        "addressTo": "r00000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": "87569",
+                        "tagTo": "87569",
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 25,
+                        "currency": "XRP",
+                        "status": "ok",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.25,
+                            "currency": "XRP",
+                            "rate": 0.0101010101010101
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Crypto withdrawals awaiting the travel rule review and the confirmation",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "BTC"
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTCONFIRM0001",
+                            "state": "AWAITING_CONFIRMATION",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.02",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-09T08:15:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        {
+                            "sn": "WTESTTRREVIEW001",
+                            "state": "AWAITING_TRAVEL_RULE_REVIEW",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.03",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-08T21:40:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTTRREVIEW001",
+                            "state": "AWAITING_TRAVEL_RULE_REVIEW",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.03",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-08T21:40:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTTRREVIEW001",
+                        "txid": null,
+                        "timestamp": 1791495600000,
+                        "datetime": "2026-10-08T21:40:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.03,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.00334448160535117
+                        },
+                        "comment": null,
+                        "internal": null
+                    },
+                    {
+                        "info": {
+                            "sn": "WTESTCONFIRM0001",
+                            "state": "AWAITING_CONFIRMATION",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.02",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-09T08:15:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTCONFIRM0001",
+                        "txid": null,
+                        "timestamp": 1791533700000,
+                        "datetime": "2026-10-09T08:15:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.02,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.005025125628140703
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            }
         ],
         "fetchLedger": [
             {
@@ -1888,20 +2894,20 @@
                         "timestamp": 1734892939973,
                         "datetime": "2024-12-22T18:42:19.973Z",
                         "symbol": "BTC/BRL",
-                        "order": null,
+                        "order": "4971404189",
                         "type": null,
                         "side": "sell",
-                        "takerOrMaker": null,
+                        "takerOrMaker": "taker",
                         "price": 600000.000,
                         "amount": 1,
                         "cost": 600000.000,
                         "fee": {
-                            "currency": "brl",
+                            "currency": "BRL",
                             "cost": 3000
                         },
                         "fees": [
                             {
-                                "currency": "brl",
+                                "currency": "BRL",
                                 "cost": 3000
                             }
                         ],
@@ -1920,6 +2926,189 @@
                         }
                     }
                 ]
+            }
+        ],
+        "withdraw": [
+            {
+                "description": "Created crypto withdrawal, details in details_crypto",
+                "method": "withdraw",
+                "input": [
+                    "XRP",
+                    2,
+                    "r00000000000000000000000000000000",
+                    {
+                        "tag": "123456"
+                    }
+                ],
+                "httpResponse": {
+                    "sn": "WTESTCREATED0001",
+                    "state": "SUBMITTED",
+                    "currency_symbol": "xrp",
+                    "amount": "2",
+                    "fee": "0.25",
+                    "created_at": "2026-10-07T16:45:00.000Z",
+                    "details_crypto": {
+                        "transaction_id": null,
+                        "destination_address": "r00000000000000000000000000000000",
+                        "destination_tag": "123456",
+                        "network_code": "ripple"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "sn": "WTESTCREATED0001",
+                        "state": "SUBMITTED",
+                        "currency_symbol": "xrp",
+                        "amount": "2",
+                        "fee": "0.25",
+                        "created_at": "2026-10-07T16:45:00.000Z",
+                        "details_crypto": {
+                            "transaction_id": null,
+                            "destination_address": "r00000000000000000000000000000000",
+                            "destination_tag": "123456",
+                            "network_code": "ripple"
+                        }
+                    },
+                    "id": "WTESTCREATED0001",
+                    "txid": null,
+                    "timestamp": 1791391500000,
+                    "datetime": "2026-10-07T16:45:00.000Z",
+                    "network": "XRP",
+                    "address": "r00000000000000000000000000000000",
+                    "addressTo": "r00000000000000000000000000000000",
+                    "addressFrom": null,
+                    "tag": "123456",
+                    "tagTo": "123456",
+                    "tagFrom": null,
+                    "type": "withdrawal",
+                    "amount": 2,
+                    "currency": "XRP",
+                    "status": "pending",
+                    "updated": null,
+                    "fee": {
+                        "cost": 0.25,
+                        "currency": "XRP",
+                        "rate": 0.14285714285714285
+                    },
+                    "comment": null,
+                    "internal": null
+                }
+            },
+            {
+                "description": "Created crypto withdrawal, details at the root",
+                "method": "withdraw",
+                "input": [
+                    "XRP",
+                    2,
+                    "r00000000000000000000000000000000",
+                    {
+                        "tag": "123456"
+                    }
+                ],
+                "httpResponse": {
+                    "amount": "2",
+                    "currency_symbol": "xrp",
+                    "network_code": "ripple",
+                    "destination_address": "r00000000000000000000000000000000",
+                    "destination_tag": "123456"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "amount": "2",
+                        "currency_symbol": "xrp",
+                        "network_code": "ripple",
+                        "destination_address": "r00000000000000000000000000000000",
+                        "destination_tag": "123456"
+                    },
+                    "id": null,
+                    "txid": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "network": "XRP",
+                    "address": "r00000000000000000000000000000000",
+                    "addressTo": "r00000000000000000000000000000000",
+                    "addressFrom": null,
+                    "tag": "123456",
+                    "tagTo": "123456",
+                    "tagFrom": null,
+                    "type": "withdrawal",
+                    "amount": 2,
+                    "currency": "XRP",
+                    "status": null,
+                    "updated": null,
+                    "fee": {
+                        "cost": 0,
+                        "currency": "XRP",
+                        "rate": 0
+                    },
+                    "comment": null,
+                    "internal": null
+                }
+            },
+            {
+                "description": "Created withdrawal whose sn starts with D keeps the withdrawal type",
+                "method": "withdraw",
+                "input": [
+                    "XRP",
+                    2,
+                    "r00000000000000000000000000000000",
+                    {
+                        "tag": "123456"
+                    }
+                ],
+                "httpResponse": {
+                    "sn": "DX12345ABCDEFG",
+                    "state": "SUBMITTED",
+                    "currency_symbol": "xrp",
+                    "amount": "2",
+                    "fee": "0.25",
+                    "created_at": "2026-10-07T16:45:00.000Z",
+                    "details_crypto": {
+                        "transaction_id": null,
+                        "destination_address": "r00000000000000000000000000000000",
+                        "destination_tag": "123456",
+                        "network_code": "ripple"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "sn": "DX12345ABCDEFG",
+                        "state": "SUBMITTED",
+                        "currency_symbol": "xrp",
+                        "amount": "2",
+                        "fee": "0.25",
+                        "created_at": "2026-10-07T16:45:00.000Z",
+                        "details_crypto": {
+                            "transaction_id": null,
+                            "destination_address": "r00000000000000000000000000000000",
+                            "destination_tag": "123456",
+                            "network_code": "ripple"
+                        }
+                    },
+                    "id": "DX12345ABCDEFG",
+                    "txid": null,
+                    "timestamp": 1791391500000,
+                    "datetime": "2026-10-07T16:45:00.000Z",
+                    "network": "XRP",
+                    "address": "r00000000000000000000000000000000",
+                    "addressTo": "r00000000000000000000000000000000",
+                    "addressFrom": null,
+                    "tag": "123456",
+                    "tagTo": "123456",
+                    "tagFrom": null,
+                    "type": "withdrawal",
+                    "amount": 2,
+                    "currency": "XRP",
+                    "status": "pending",
+                    "updated": null,
+                    "fee": {
+                        "cost": 0.25,
+                        "currency": "XRP",
+                        "rate": 0.14285714285714285
+                    },
+                    "comment": null,
+                    "internal": null
+                }
             }
         ]
     }

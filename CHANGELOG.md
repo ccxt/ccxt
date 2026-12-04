@@ -1,3 +1,42 @@
+<a id="v4.5.96"></a>
+# [v4.5.96](https://github.com/ccxt/ccxt/releases/tag/v4.5.96) - 2026-12-04
+
+## What's Changed
+* feat(cli): prefer CCXT_-prefixed credential env vars by [@ttodua](https://github.com/ttodua) in [#31422](https://github.com/ccxt/ccxt/pull/31422)
+* fix(mercado): parseOrder fee currency is the base asset on buy orders by [@Amadeus-22](https://github.com/Amadeus-22) in [#31415](https://github.com/ccxt/ccxt/pull/31415)
+* chore: update example by [@carlosmiei](https://github.com/carlosmiei) in [#31426](https://github.com/ccxt/ccxt/pull/31426)
+* bitget error mapping by [@ndubel](https://github.com/ndubel) in [#31430](https://github.com/ccxt/ccxt/pull/31430)
+* fix(hyperliquid): outcome quote token and 0.00001 price tick by [@hyperodds](https://github.com/hyperodds) in [#31411](https://github.com/ccxt/ccxt/pull/31411)
+* chore(deps-dev): bump cross-spawn from 7.0.6 to 7.1.2 in /docs/website by [@dependabot](https://github.com/dependabot)[bot] in [#31427](https://github.com/ccxt/ccxt/pull/31427)
+* chore(deps): bump ws from 8.21.0 to 8.23.1 in /examples/ts/nextjs-page-router by [@dependabot](https://github.com/dependabot)[bot] in [#31434](https://github.com/ccxt/ccxt/pull/31434)
+* fix(cs): stop the throttler leaking one thread per exchange instance by [@carlosmiei](https://github.com/carlosmiei) in [#31433](https://github.com/ccxt/ccxt/pull/31433)
+* feat(hollaex): add fetchStatus by [@AresArtemius](https://github.com/AresArtemius) in [#31428](https://github.com/ccxt/ccxt/pull/31428)
+* chore(deps): bump minimatch, @typescript-eslint/eslint-plugin and @typescript-eslint/parser by [@dependabot](https://github.com/dependabot)[bot] in [#31435](https://github.com/ccxt/ccxt/pull/31435)
+* fix(biget): trading fees in UTA mode by [@carlosmiei](https://github.com/carlosmiei) in [#31436](https://github.com/ccxt/ccxt/pull/31436)
+* fix(export-exchanges): rm mexc by [@carlosmiei](https://github.com/carlosmiei) in [#31443](https://github.com/ccxt/ccxt/pull/31443)
+* fix(coinbaseinternational): use the same order / trade logic on both credential routes by [@ye-chuan](https://github.com/ye-chuan) in [#31417](https://github.com/ccxt/ccxt/pull/31417)
+* feat(base): add field in market type by [@ttodua](https://github.com/ttodua) in [#31431](https://github.com/ccxt/ccxt/pull/31431)
+* feat(mexc): add fetchFundingRates by [@olgln](https://github.com/olgln) in [#31442](https://github.com/ccxt/ccxt/pull/31442)
+* fix(bingx): forward the limit argument to the watchOrderBook cache by [@rayBastard](https://github.com/rayBastard) in [#31446](https://github.com/ccxt/ccxt/pull/31446)
+* fix(blofin): swap ticker baseVolume was in contracts by [@takinanton](https://github.com/takinanton) in [#31448](https://github.com/ccxt/ccxt/pull/31448)
+* feat(hollaex): add fetchConvertQuote by [@AresArtemius](https://github.com/AresArtemius) in [#31440](https://github.com/ccxt/ccxt/pull/31440)
+* feat(gate): add unWatchTicker, unWatchTickers and unWatchBidsAsks by [@olgln](https://github.com/olgln) in [#31441](https://github.com/ccxt/ccxt/pull/31441)
+* feat(hyperliquid): add support to expiresAfter by [@carlosmiei](https://github.com/carlosmiei) in [#31457](https://github.com/ccxt/ccxt/pull/31457)
+* test: credentials from env by [@ttodua](https://github.com/ttodua) in [#31451](https://github.com/ccxt/ccxt/pull/31451)
+* gate fetchSpotMarkets fix by [@ndubel](https://github.com/ndubel) in [#31460](https://github.com/ccxt/ccxt/pull/31460)
+* fix(foxbit): order status and cost, transactions, fetchStatus and private trades by [@matheus-alcuri-foxbit](https://github.com/matheus-alcuri-foxbit) in [#31461](https://github.com/ccxt/ccxt/pull/31461)
+* chore: try incremental build by [@carlosmiei](https://github.com/carlosmiei) in [#31466](https://github.com/ccxt/ccxt/pull/31466)
+* fix(bitget): UTA ws order market type, UTA order fee sign, ws postOnly by [@carlotestor](https://github.com/carlotestor) in [#31456](https://github.com/ccxt/ccxt/pull/31456)
+* fix(grvt): ticker volume counted only the buy side by [@takinanton](https://github.com/takinanton) in [#31464](https://github.com/ccxt/ccxt/pull/31464)
+
+## New Contributors
+* [@hyperodds](https://github.com/hyperodds) made their first contribution in [#31411](https://github.com/ccxt/ccxt/pull/31411)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.95...v4.5.96
+
+[Changes][v4.5.96]
+
+
 <a id="v4.5.95"></a>
 # [v4.5.95](https://github.com/ccxt/ccxt/releases/tag/v4.5.95) - 2026-11-30
 
@@ -14928,6 +14967,7 @@
 [Changes][4.3.22]
 
 
+[v4.5.96]: https://github.com/ccxt/ccxt/compare/v4.5.95...v4.5.96
 [v4.5.95]: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95
 [v4.5.94]: https://github.com/ccxt/ccxt/compare/v4.5.93...v4.5.94
 [v4.5.93]: https://github.com/ccxt/ccxt/compare/v4.5.92...v4.5.93

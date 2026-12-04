@@ -5682,7 +5682,7 @@ export default class bitget extends Exchange {
             const feeResult = this.safeDict(feeDetail, 0, {});
             const utaFee = this.safeString(feeResult, 'fee');
             fee = {
-                'cost': this.parseNumber(Precise.stringNeg(utaFee)),
+                'cost': this.parseNumber(utaFee),
                 'currency': marketResolved['settle'],
             };
         }

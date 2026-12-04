@@ -57,15 +57,15 @@ go get github.com/ccxt/ccxt/go/v4
 ### Java
 ```
 dependencies {
-    implementation("io.github.ccxt:ccxt:4.5.95") // use the latest release
+    implementation("io.github.ccxt:ccxt:4.5.96") // use the latest release
 }
 ```
 
 ### Rust
 ```toml
 [dependencies]
-ccxt = "4.5.95"       # REST
-ccxt-pro = "4.5.95"   # WebSocket (optional)
+ccxt = "4.5.96"       # REST
+ccxt-pro = "4.5.96"   # WebSocket (optional)
 tokio = { version = "1", features = ["full"] }
 ```
 

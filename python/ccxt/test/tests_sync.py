@@ -134,7 +134,7 @@ class testMainClass:
                 full_key = exchange_id + '_' + credential
                 credential_env_name = full_key.upper()  # example: KRAKEN_APIKEY
                 env_vars = get_env_vars()
-                credential_value = env_vars[credential_env_name] if (credential_env_name in env_vars) else None
+                credential_value = exchange.safe_string_2(env_vars, 'CCXT_' + credential_env_name, credential_env_name)
                 if credential_value is not None and credential_value != '':
                     set_exchange_prop(exchange, credential, credential_value)
 

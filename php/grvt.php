@@ -933,6 +933,8 @@ class grvt extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'instrument');
         $timestamp = $this->safe_integer_product($ticker, 'event_time', 0.000001);
+        $baseVolume = Precise::string_add($this->safe_string($ticker, 'buy_volume_24h_b'), $this->safe_string($ticker, 'sell_volume_24h_b'));
+        $quoteVolume = Precise::string_add($this->safe_string($ticker, 'buy_volume_24h_q'), $this->safe_string($ticker, 'sell_volume_24h_q'));
         return $this->safe_ticker(array(
             'info' => $ticker,
             'symbol' => $this->safe_symbol($marketId, $market),
@@ -948,8 +950,8 @@ class grvt extends Exchange {
             'askVolume' => $this->safe_string($ticker, 'best_ask_size'),
             'change' => null,
             'percentage' => null,
-            'baseVolume' => $this->safe_string($ticker, 'buy_volume_24h_b'),
-            'quoteVolume' => $this->safe_string($ticker, 'buy_volume_24h_q'),
+            'baseVolume' => $baseVolume,
+            'quoteVolume' => $quoteVolume,
             'markPrice' => $this->safe_string($ticker, 'mark_price'),
             'indexPrice' => $this->safe_string($ticker, 'index_price'),
             'vwap' => null,

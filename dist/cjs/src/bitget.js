@@ -5681,7 +5681,7 @@ class bitget extends bitget$1["default"] {
             const feeResult = this.safeDict(feeDetail, 0, {});
             const utaFee = this.safeString(feeResult, 'fee');
             fee = {
-                'cost': this.parseNumber(Precise["default"].stringNeg(utaFee)),
+                'cost': this.parseNumber(utaFee),
                 'currency': marketResolved['settle'],
             };
         }

@@ -931,6 +931,8 @@ class grvt extends grvt$1["default"] {
         //
         const marketId = this.safeString(ticker, 'instrument');
         const timestamp = this.safeIntegerProduct(ticker, 'event_time', 0.000001);
+        const baseVolume = Precise["default"].stringAdd(this.safeString(ticker, 'buy_volume_24h_b'), this.safeString(ticker, 'sell_volume_24h_b'));
+        const quoteVolume = Precise["default"].stringAdd(this.safeString(ticker, 'buy_volume_24h_q'), this.safeString(ticker, 'sell_volume_24h_q'));
         return this.safeTicker({
             'info': ticker,
             'symbol': this.safeSymbol(marketId, market),
@@ -946,8 +948,8 @@ class grvt extends grvt$1["default"] {
             'askVolume': this.safeString(ticker, 'best_ask_size'),
             'change': undefined,
             'percentage': undefined,
-            'baseVolume': this.safeString(ticker, 'buy_volume_24h_b'),
-            'quoteVolume': this.safeString(ticker, 'buy_volume_24h_q'),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'markPrice': this.safeString(ticker, 'mark_price'),
             'indexPrice': this.safeString(ticker, 'index_price'),
             'vwap': undefined,

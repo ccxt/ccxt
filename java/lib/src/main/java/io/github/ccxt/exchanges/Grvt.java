@@ -1276,6 +1276,8 @@ public class Grvt extends GrvtApi
         //
         String marketId = this.safeString(ticker, "instrument");
         Long timestamp = this.safeIntegerProduct(ticker, "event_time", 0.000001);
+        String baseVolume = Precise.stringAdd(this.safeString(ticker, "buy_volume_24h_b"), this.safeString(ticker, "sell_volume_24h_b"));
+        String quoteVolume = Precise.stringAdd(this.safeString(ticker, "buy_volume_24h_q"), this.safeString(ticker, "sell_volume_24h_q"));
         return this.safeTicker(new HashMap<String, Object>() {{
             put( "info", ticker );
             put( "symbol", Grvt.this.safeSymbol(marketId, market, null, null) );
@@ -1291,8 +1293,8 @@ public class Grvt extends GrvtApi
             put( "askVolume", Grvt.this.safeString(ticker, "best_ask_size") );
             put( "change", null );
             put( "percentage", null );
-            put( "baseVolume", Grvt.this.safeString(ticker, "buy_volume_24h_b") );
-            put( "quoteVolume", Grvt.this.safeString(ticker, "buy_volume_24h_q") );
+            put( "baseVolume", baseVolume );
+            put( "quoteVolume", quoteVolume );
             put( "markPrice", Grvt.this.safeString(ticker, "mark_price") );
             put( "indexPrice", Grvt.this.safeString(ticker, "index_price") );
             put( "vwap", null );

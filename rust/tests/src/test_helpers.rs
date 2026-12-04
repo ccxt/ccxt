@@ -541,6 +541,7 @@ fn with_base<F, R>(f: F) -> R where F: FnOnce(&mut BaseCore) -> R {
 pub trait ExchangeOps {
     fn safe_value(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Value;
     fn safe_string(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Value;
+    fn safe_string2(&self, obj: impl KeyRead, key1: Value, key2: Value, optional_args: &[Value]) -> Value;
     fn safe_bool_k_opt(&self, d: impl KeyRead, key: &str, optional_args: &[Value]) -> Option<bool>;
     fn safe_bool_opt(&self, d: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Option<bool>;
     fn safe_dict(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
@@ -614,6 +615,7 @@ pub trait ExchangeOps {
 impl ExchangeOps for Value {
     fn safe_value(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[Value]) -> Value { with_base(|e| e.safe_value(obj, key, o)) }
     fn safe_string(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[Value]) -> Value { with_base(|e| e.safe_string(obj, key, o)) }
+    fn safe_string2(&self, obj: impl KeyRead, key1: Value, key2: Value, o: &[Value]) -> Value { with_base(|e| e.safe_string2(obj, key1, key2, o)) }
     fn safe_bool_k_opt(&self, d: impl KeyRead, key: &str, o: &[Value]) -> Option<bool> { with_base(|e| e.safe_bool_k_opt(d, key, o)) }
     fn safe_bool_opt(&self, d: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[Value]) -> Option<bool> { with_base(|e| e.safe_bool_opt(d, key, o)) }
     fn safe_dict(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_dict(d, key, o)) }

@@ -5638,7 +5638,7 @@ class bitget extends Exchange {
             $feeResult = $this->safe_dict($feeDetail, 0, array());
             $utaFee = $this->safe_string($feeResult, 'fee');
             $fee = array(
-                'cost' => $this->parse_number(Precise::string_neg($utaFee)),
+                'cost' => $this->parse_number($utaFee),
                 'currency' => $marketResolved['settle'],
             );
         } else {

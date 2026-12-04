@@ -2352,6 +2352,7 @@ fetches information on multiple canceled orders made by the user
 [deepcoin](/exchanges/deepcoin.md#fetchcanceledorders)
 [derive](/exchanges/derive.md#fetchcanceledorders)
 [extended](/exchanges/extended.md#fetchcanceledorders)
+[foxbit](/exchanges/foxbit.md#fetchcanceledorders)
 [hibachi](/exchanges/hibachi.md#fetchcanceledorders)
 [htx](/exchanges/htx.md#fetchcanceledorders)
 [hyperliquid](/exchanges/hyperliquid.md#fetchcanceledorders)

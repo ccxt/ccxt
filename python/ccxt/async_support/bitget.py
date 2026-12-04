@@ -5451,7 +5451,7 @@ class bitget(Exchange, ImplicitAPI):
             feeResult = self.safe_dict(feeDetail, 0, {})
             utaFee = self.safe_string(feeResult, 'fee')
             fee = {
-                'cost': self.parse_number(Precise.string_neg(utaFee)),
+                'cost': self.parse_number(utaFee),
                 'currency': marketResolved['settle'],
             }
         else:

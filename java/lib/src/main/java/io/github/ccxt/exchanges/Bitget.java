@@ -7770,7 +7770,7 @@ public class Bitget extends BitgetApi
             Map<String, Object> feeResult = this.safeDict(feeDetail, 0, new HashMap<String, Object>() {{}});
             String utaFee = this.safeString(feeResult, "fee");
             fee = new HashMap<String, Object>() {{
-                put( "cost", Bitget.this.parseNumber(Precise.stringNeg(utaFee)) );
+                put( "cost", Bitget.this.parseNumber(utaFee) );
                 put( "currency", marketResolved.get("settle") );
             }};
         } else
