@@ -732,10 +732,6 @@ func SafeStringPtr(v any) *string {
 	return nil
 }
 
-func PanicOnError(msg interface{}) interface{} {
-	return ccxt.PanicOnError(msg)
-}
-
 func setDefaults(p interface{}) {
 	val := reflect.ValueOf(p).Elem()
 	typ := val.Type()

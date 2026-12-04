@@ -570,8 +570,8 @@ function goErrFunc (fn: string, q: string, stats?: GoErrStats): string {
         let rs = p;
         let re = opEnd;
         if ((masked[p - 1] === '(') && !/[\w\]]/.test (masked[p - 2] || '') && (masked[opEnd] === ')')) { rs = p - 1; re = opEnd + 1; }
-        const selM = /^\.(Raw|Value|Checked\(\))/.exec (masked.substring (re, re + 10));
-        const sel = ((selM !== null) && (selM[1] === 'Raw')) ? 'Raw' : 'Value';
+        const selM = /^\.(Raw|Value|Checked(?:Raw)?\(\))/.exec (masked.substring (re, re + 14));
+        const sel = ((selM !== null) && ((selM[1] === 'Raw') || (selM[1] === 'CheckedRaw()'))) ? 'Raw' : 'Value';
         if (selM !== null) { re += selM[0].length; }
         // an enclosing PanicOnError( ... )
         let ws = rs;
@@ -590,17 +590,26 @@ function goErrFunc (fn: string, q: string, stats?: GoErrStats): string {
         const own = /^\t*(\w+) := $/.exec (masked.substring (ls, p));
         if ((own !== null) && (rs === p) && (re === opEnd) && masked.startsWith ('\n' + indent + 'if ' + own[1] + '.Err != nil {', le)) { continue; }
         if (goErrUncheckedCallee (operand)) {
-            if (wrapped && /^\t*$/.test (prefix) && /^\s*$/.test (suffix)) { fn = fn.substring (0, ws) + '<-' + operand + fn.substring (we); }
+            if (wrapped && /^\t*$/.test (prefix) && /^\s*$/.test (suffix)) {
+                fn = fn.substring (0, ws) + '<-' + operand + fn.substring (we);
+            } else if (!wrapped && /^\s*$/.test (suffix)) {
+                const decl = /^\t*(?:var (\w+) [^=\n]+ = |([\w.]+) :?= )$/.exec (prefix);
+                const target = (decl === null) ? undefined : (decl[1] || decl[2]);
+                if (target !== undefined) {
+                    const next = new RegExp ('^\\n\\t*(?:ccxt\\.)?PanicOnError\\(' + target.replace (/\./g, '\\.') + '\\)([ \\t]*//[^\\n]*)?[ \\t]*(?=\\n)').exec (fn.substring (stmtEnd));
+                    if (next !== null) { fn = fn.substring (0, stmtEnd) + (next[1] || '').replace (/\s+$/, '') + fn.substring (stmtEnd + next[0].length); }
+                }
+            }
             continue;
         }
         // forward of another async result: `ch <- <-X`
         if (!wrapped && /^\t*\w+ <- $/.test (prefix) && (rs === p) && (re === opEnd) && /^\s*$/.test (suffix)) { continue; }
         const atStatement = goErrStatementStart (masked, ls) && (masked.substring (ls, ls + indent.length) === indent);
         if (!(atStatement && goErrSafePrefix (prefix))) {
-            // not hoistable: the runtime checks the struct in PanicOnError / Checked(), so the value is unchanged
+            // not hoistable: check the result struct directly via Checked() / CheckedRaw()
             const recvText = '(<-' + operand + ')';
             let text: string;
-            if (wrapped) { text = fn.substring (ws, rs) + recvText + ')'; } else if ((selM !== null) && (selM[1] !== 'Raw')) { text = recvText + '.Checked()'; } else if (selM !== null) { text = q + 'PanicOnError(' + recvText + ')'; } else {
+            if (wrapped) { text = recvText + ((sel === 'Raw') ? '.CheckedRaw()' : '.Checked()'); } else if ((selM !== null) && (sel !== 'Raw')) { text = recvText + '.Checked()'; } else if (selM !== null) { text = recvText + '.CheckedRaw()'; } else {
                 // a bare receive handed on as a value (a promiseAll element): the AsyncResult itself travels on
                 goErrBump (stats, 'handed-on');
                 continue;
@@ -622,11 +631,12 @@ function goErrFunc (fn: string, q: string, stats?: GoErrStats): string {
             rest = '';
             restEnd = Math.min (fn.length, lineEnd + 1);
         } else {
-            // `x := RECV` + `PanicOnError(x)`: the check is the hoisted one
-            const decl = /^\t*(?:var (\w+) [^=\n]+ = |(\w+) :?= )$/.exec (prefix);
+            // `x := RECV` + `PanicOnError(x)` (including dotted targets and UnWrapType): the check is the hoisted one
+            const decl = /^\t*(?:var (\w+) [^=\n]+ = |([\w.]+) :?= (?:(\(?UnWrapType\())?)$/.exec (prefix);
             const target = (decl === null) ? undefined : (decl[1] || decl[2]);
-            if ((target !== undefined) && !wrapped && /^\s*$/.test (suffix)) {
-                const next = new RegExp ('^\\n\\t*(?:ccxt\\.)?PanicOnError\\(' + target + '\\)([ \\t]*//[^\\n]*)?[ \\t]*(?=\\n)').exec (fn.substring (stmtEnd));
+            const validSuffix = (decl?.[3] !== undefined) ? /^\)\)?\s*$/.test (suffix) : /^\s*$/.test (suffix);
+            if ((target !== undefined) && !wrapped && validSuffix) {
+                const next = new RegExp ('^\\n\\t*(?:ccxt\\.)?PanicOnError\\(' + target.replace (/\./g, '\\.') + '\\)([ \\t]*//[^\\n]*)?[ \\t]*(?=\\n)').exec (fn.substring (stmtEnd));
                 if (next !== null) { restEnd = stmtEnd + next[0].length; rest += (next[1] || '').replace (/\s+$/, ''); }
             }
         }
@@ -721,10 +731,12 @@ function goErrSelfTest (): string[] {
     ok (out.includes ('\tr1 := <-this.Bar(this.Extend(a, map[string]any{\n\t\t"k": a,\n\t}))\n' + check ('\t', 'r1') + '\tvar m map[string]any = r1.Value\n'), 'multi-line Checked: ' + out);
     out = run ('\tif a != nil {\n\t\tPanicOnError((<-this.Sleep(1)))\n\t}\n\tx := this.F(this.K(), PanicOnError((<-this.G())))\n\ty := this.F(a, <-this.G())\n\tif PanicOnError((<-this.H())) == nil {\n\t}\n\tch <- <-this.K()\n');
     ok (out.includes ('\t\t<-this.Sleep(1)\n'), 'bool channel: ' + out);
-    ok (out.includes ('x := this.F(this.K(), PanicOnError((<-this.G())))') && out.includes ('if PanicOnError((<-this.H())) == nil'), 'order / header kept: ' + out);
+    ok (out.includes ('x := this.F(this.K(), (<-this.G()).Checked())') && out.includes ('if (<-this.H()).Checked() == nil'), 'order / header kept: ' + out);
     ok (out.includes ('\tch <- <-this.K()\n'), 'forward: ' + out);
     ok (out.includes ('\tr := <-this.G()\n' + check ('\t') + '\ty := this.F(a, r.Value)\n'), 'identifier operands hoist: ' + out);
     ok (goErrValuePass (out) === out, 'kept idempotent');
+    out = run ('\tthis.Accounts = (<-this.FetchAccountsAsync(a))\n\tPanicOnError(this.Accounts)\n\tresponse = (UnWrapType(<-exchange.WatchOrderBookAsync(a)))\n\tPanicOnError(response)\n\tthis.TestFiles = (<-GetTestFiles(a, true))\n\tPanicOnError(this.TestFiles)\n');
+    ok (!out.includes ('PanicOnError(') && out.includes ('this.Accounts = r.Value') && out.includes ('response = (UnWrapType(r1.Value))') && out.includes ('this.TestFiles = (<-GetTestFiles(a, true))'), 'dotted / UnWrapType / unchecked: ' + out);
     out = run ('\tPanicOnError((<-promiseAll([]any{this.L(), <-this.S()})))\n');
     ok (out.includes ('\tr := <-promiseAll([]any{this.L(), <-this.S()})\n'), 'nested receive: ' + out);
     out = run ('\tPanicOnError((<-this.G())) // note\n');
@@ -11524,9 +11536,12 @@ ${constStatements.join('\n')}
 
     // transpiles a base file with every virtual base method wrapped as a callInternal dispatch
     transpileVirtualBaseFile (file: string): any {
-        this.transpiler.goTranspiler.wrapCallMethods = Object.keys(VIRTUAL_BASE_METHODS);
+        const allVirtual = Object.keys(VIRTUAL_BASE_METHODS);
+        this.transpiler.goTranspiler.wrapCallMethods = allVirtual;
+        this.transpiler.goTranspiler.syncWrapCallMethods = allVirtual.filter (elem => !VIRTUAL_BASE_METHODS[elem]);
         const baseFile = this.transpiler.transpileGoByPath(file);
         this.transpiler.goTranspiler.wrapCallMethods = [];
+        this.transpiler.goTranspiler.syncWrapCallMethods = [];
         return baseFile;
     }
 
@@ -20090,7 +20105,7 @@ function goLateNativeSafeDictMapRewriteFunc (fn: string, pkgs: Set<string>, file
     const replacements = new Map<number, { end: number, out: string[] }> ();
     for (let k = 1; k < lines.length; k++) {
         // Nested `OrderToMap(this.DerivedExchange.ParseOrder(this.SafeDictMap(orders, i, map[string]any{}), market))` inside `if ordersList, isArr := orders.([]any); isArr`
-        const nestedM = /^(\t+)var (\w+) map\[string\]any = OrderToMap\(this\.DerivedExchange\.ParseOrder\(this\.SafeDictMap\((\w+), (\w+), map\[string\]any\{\}\), (\w+)\)\)$/.exec (lines[k]);
+        const nestedM = /^(\t+)var (\w+) map\[string\]any = OrderToMap\(this\.DerivedExchange\.ParseOrder\(this\.SafeDictMap\((\w+), (\w+), map\[string\]any\{\}\), (\w+)\)\)([ \t]*\/\/[^\n]*)?$/.exec (lines[k]);
         if (nestedM !== null) {
             const arr = h105g03GoEnclosingIsArr (lines, masked, k, nestedM[3]);
             if ((arr !== undefined) && lines[arr.ifLine].includes (arr.arrName + ', ')) {
@@ -20106,7 +20121,7 @@ function goLateNativeSafeDictMapRewriteFunc (fn: string, pkgs: Set<string>, file
                         ind + 'if ' + tmp + ' == nil {',
                         ind + '\t' + tmp + ' = map[string]any{}',
                         ind + '}',
-                        ind + 'var ' + nestedM[2] + ' map[string]any = OrderToMap(this.DerivedExchange.ParseOrder(' + tmp + ', ' + nestedM[5] + '))',
+                        ind + 'var ' + nestedM[2] + ' map[string]any = OrderToMap(this.DerivedExchange.ParseOrder(' + tmp + ', ' + nestedM[5] + '))' + (nestedM[6] || ''),
                     ],
                 });
                 continue;
