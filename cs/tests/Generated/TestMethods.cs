@@ -179,8 +179,8 @@ public partial class testMainClass
                 string fullKey = ((exchangeId + "_") + credential);
                 string credentialEnvName = fullKey.ToUpper(); // example: KRAKEN_APIKEY
                 Dictionary<string, object> envVars = getEnvVars();
-                object credentialValue = ((envVars != null && credentialEnvName != null && envVars.ContainsKey(credentialEnvName))) ? (envVars != null && credentialEnvName != null && envVars.ContainsKey(credentialEnvName) ? envVars[credentialEnvName] : null) : null;
-                if ((credentialValue != null) && !(credentialValue is ""))
+                string? credentialValue = exchange.safeString2(envVars, ("CCXT_" + credentialEnvName), credentialEnvName);
+                if ((credentialValue != null) && (credentialValue != ""))
                 {
                     setExchangeProp(exchange, credential, credentialValue);
                 }
@@ -1784,11 +1784,11 @@ public partial class testMainClass
         {
             return true;
         }
-        if ((value is System.Collections.IList hxList80736 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((value is System.Collections.IList hxList80743 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            for (int i = 0; i < hxList80736.Count; i++)
+            for (int i = 0; i < hxList80743.Count; i++)
             {
-                if (!this.isVacantValue(exchange, hxList80736[i]))
+                if (!this.isVacantValue(exchange, hxList80743[i]))
                 {
                     return false;
                 }
@@ -1921,16 +1921,16 @@ public partial class testMainClass
                 // top-level wrapper.
                 this.assertNewAndStoredOutputInner(exchange, skipKeys, newValue, storedValue, strictTypeCheck, key);
             }
-        } else if (((storedOutput != null)) && ((newOutput != null)) && (((storedOutput is IList<object>) || (storedOutput is not null && storedOutput.GetType().IsGenericType && storedOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && storedOutput is System.Collections.IList hxLen87229)
-            && ((((newOutput is IList<object>) || (newOutput is not null && newOutput.GetType().IsGenericType && newOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && newOutput is System.Collections.IList hxLen87263)))
+        } else if (((storedOutput != null)) && ((newOutput != null)) && (((storedOutput is IList<object>) || (storedOutput is not null && storedOutput.GetType().IsGenericType && storedOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && storedOutput is System.Collections.IList hxLen87236)
+            && ((((newOutput is IList<object>) || (newOutput is not null && newOutput.GetType().IsGenericType && newOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && newOutput is System.Collections.IList hxLen87270)))
         {
-            int storedArrayLength = hxLen87229.Count;
-            int newArrayLength = hxLen87263.Count;
+            int storedArrayLength = hxLen87236.Count;
+            int newArrayLength = hxLen87270.Count;
             this.assertStaticError((storedArrayLength == newArrayLength), "output length mismatch", storedOutput, newOutput);
-            for (int i = 0; i < hxLen87229.Count; i++)
+            for (int i = 0; i < hxLen87236.Count; i++)
             {
-                object storedItem = (i >= 0 && i < hxLen87229.Count ? hxLen87229[i] : null);
-                object newItem = (i >= 0 && i < hxLen87263.Count ? hxLen87263[i] : null);
+                object storedItem = (i >= 0 && i < hxLen87236.Count ? hxLen87236[i] : null);
+                object newItem = (i >= 0 && i < hxLen87270.Count ? hxLen87270[i] : null);
                 this.assertNewAndStoredOutputInner(exchange, skipKeys, newItem, storedItem, strictTypeCheck);
             }
         } else
@@ -2223,12 +2223,12 @@ public partial class testMainClass
     {
         if (((method is "fetchPosition")) || ((method is "fetchPositions")) || ((method is "fetchPositionsForSymbol")) || ((method is "fetchPositionsRisk")))
         {
-            if ((output is System.Collections.IList hxList103014 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((output is System.Collections.IList hxList103021 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                int outputLength = hxList103014.Count;
+                int outputLength = hxList103021.Count;
                 for (int i = 0; i < outputLength; i++)
                 {
-                    this.assertStaticIsolatedPosition(exchange, (i < hxList103014.Count ? hxList103014[i] : null));
+                    this.assertStaticIsolatedPosition(exchange, (i < hxList103021.Count ? hxList103021[i] : null));
                 }
             } else if (exchange.isDictionary(output))
             {

@@ -9501,9 +9501,9 @@ public partial class bitget : Exchange
         //         }
         //     }
         //
-        if ((!(uta is true)) && ((response is string hxStr417652)))
+        if ((!(uta is true)) && ((response is string hxStr417632)))
         {
-            response = JsonHelper.Deserialize(hxStr417652);
+            response = JsonHelper.Deserialize(hxStr417632);
         }
         IDictionary<string, object> data = this.safeDict(response, "data");
         if (((data != null)))
@@ -10408,9 +10408,9 @@ public partial class bitget : Exchange
             List<object> entrustedList = this.safeList(data, "entrustedList");
             return this.parseOrders(entrustedList, market, sinceResolved, limit);
         }
-        if ((response is string hxStr459146))
+        if ((response is string hxStr459126))
         {
-            response = JsonHelper.Deserialize(hxStr459146);
+            response = JsonHelper.Deserialize(hxStr459126);
         }
         List<object> orders = this.safeList(response, "data", new List<object>() {});
         return this.parseOrders(orders, market, sinceResolved, limit);

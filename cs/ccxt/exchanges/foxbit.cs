@@ -977,13 +977,50 @@ public partial class foxbit : Exchange
         return await this.FetchOrdersByStatus("FILLED", symbol, since, limit, parameters);
     }
 
+    /**
+     * @method
+     * @name foxbit#fetchCanceledOrders
+     * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+     * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+     * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     public async override Task<List<ccxt.Order>> FetchCanceledOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.FetchOrdersByStatus("CANCELED", symbol, since, limit, parameters);
+        string? state = this.safeString(parameters, "state");
+        if ((state != null))
+        {
+            if ((state != "CANCELED") && (state != "PARTIALLY_CANCELED"))
+            {
+                throw new BadRequest ((this.id + " fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED")) ;
+            }
+            return await this.FetchOrdersByStatus(state, symbol, since, limit, this.omit(parameters, "state"));
+        }
+        if ((this.safeString(parameters, "page") != null))
+        {
+            throw new BadRequest ((this.id + " fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both")) ;
+        }
+        List<object> canceled = ccxt.BaseExchange.FromOrderList(await this.FetchOrdersByStatus("CANCELED", symbol, since, limit, parameters));
+        List<object> partiallyCanceled = ccxt.BaseExchange.FromOrderList(await this.FetchOrdersByStatus("PARTIALLY_CANCELED", symbol, since, limit, parameters));
+        List<object> orders = this.sortBy(this.arrayConcat(canceled, partiallyCanceled), "timestamp");
+        Int64? pageLimit = limit;
+        if ((pageLimit == null))
+        {
+            pageLimit = 10;
+        } else if (pageLimit > 100)
+        {
+            pageLimit = 100;
+        }
+        return ccxt.BaseExchange.ToOrderList(this.filterBySinceLimit(orders, since, pageLimit, "timestamp", true));
     }
 
-    public async virtual Task<List<ccxt.Order>> FetchOrdersByStatus(string status, string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<ccxt.Order>> FetchOrdersByStatus(string? status, string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1315,8 +1352,7 @@ public partial class foxbit : Exchange
         //     "instant_amount_executed": "290.0",
         //     "created_at": "2021-02-15T22:06:32.999Z",
         //     "trades_count": "2",
-        //     "remark": "A remarkable note for the order.",
-        //     "funds_received": "290.0"
+        //     "remark": "A remarkable note for the order."
         // }
         return this.parseOrder(response);
     }
@@ -1379,8 +1415,7 @@ public partial class foxbit : Exchange
         //         "instant_amount_executed": "290.0",
         //         "created_at": "2021-02-15T22:06:32.999Z",
         //         "trades_count": "2",
-        //         "remark": "A remarkable note for the order.",
-        //         "funds_received": "290.0"
+        //         "remark": "A remarkable note for the order."
         //         }
         //     ]
         // }
@@ -1541,7 +1576,7 @@ public partial class foxbit : Exchange
         //     ]
         // }
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit));
+        return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit, new Dictionary<string, object>() {             { "type", "deposit" },         }));
     }
 
     /**
@@ -1613,7 +1648,7 @@ public partial class foxbit : Exchange
         //     ]
         // }
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit));
+        return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit, new Dictionary<string, object>() {             { "type", "withdrawal" },         }));
     }
 
     /**
@@ -1623,19 +1658,31 @@ public partial class foxbit : Exchange
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
      * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawal structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+     * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+     * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public async override Task<List<ccxt.Transaction>> FetchTransactions(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
+        if ((this.safeString(parameters, "page") != null))
+        {
+            throw new BadRequest ((this.id + " fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals")) ;
+        }
         List<ccxt.Transaction> withdrawals = await this.FetchWithdrawals(code, since, limit, parameters);
         List<ccxt.Transaction> deposits = await this.FetchDeposits(code, since, limit, parameters);
         List<ccxt.Transaction> allTransactions = this.arrayConcat(withdrawals, deposits);
         List<ccxt.Transaction> result = this.sortBy(allTransactions, "timestamp");
-        return result;
+        Int64? pageLimit = limit;
+        if ((pageLimit == null))
+        {
+            pageLimit = 10;
+        } else if (pageLimit > 100)
+        {
+            pageLimit = 100;
+        }
+        return this.filterBySinceLimit(result, since, pageLimit, "timestamp", true);
     }
 
     /**
@@ -1650,22 +1697,21 @@ public partial class foxbit : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.statusPublicGetStatus(parameters);
-        // {
-        //     "data": {
-        //       "id": 1,
-        //       "attributes": {
-        //         "status": "NORMAL",
-        //         "createdAt": "2023-05-17T18:37:05.934Z",
-        //         "updatedAt": "2024-04-17T02:33:50.945Z",
-        //         "publishedAt": "2023-05-17T18:37:07.653Z",
-        //         "locale": "pt-BR"
-        //       }
-        //     },
-        //     "meta": {
+        //
+        //     {
+        //         "data": {
+        //             "id": 14,
+        //             "documentId": "cmzs3dj03nnturhys0xfch9w",
+        //             "alert": null,
+        //             "status": "NORMAL",
+        //             "updatedAt": "2026-10-31T18:46:16.100Z",
+        //             "locale": "pt-BR"
+        //         },
+        //         "meta": {}
         //     }
-        // }
+        //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        IDictionary<string, object> attributes = this.safeDict(data, "attributes", new Dictionary<string, object>() {});
+        IDictionary<string, object> attributes = this.safeDict(data, "attributes", data);
         string? statusRaw = this.safeString(attributes, "status");
         Dictionary<string, object> statusMap = new Dictionary<string, object>() {
             { "NORMAL", "ok" },
@@ -1789,13 +1835,20 @@ public partial class foxbit : Exchange
         }
         Dictionary<string, object> response = await this.v3PrivatePostWithdrawals(this.extend(request, paramsNetworkCode));
         // {
-        //     "amount": "2",
+        //     "sn": "WBZYUBF73C4GUU",
+        //     "state": "SUBMITTED",
         //     "currency_symbol": "xrp",
-        //     "network_code": "ripple",
-        //     "destination_address": "0x1234567890123456789012345678",
-        //     "destination_tag": "123456"
+        //     "amount": "2",
+        //     "fee": "0.25",
+        //     "created_at": "2026-10-07T16:45:00.000Z",
+        //     "details_crypto": {
+        //         "transaction_id": null,
+        //         "destination_address": "r00000000000000000000000000000000",
+        //         "destination_tag": "123456",
+        //         "network_code": "ripple"
+        //     }
         // }
-        return ccxt.BaseExchange.ToTransaction(this.parseTransaction(response));
+        return ccxt.BaseExchange.ToTransaction(this.extend(this.parseTransaction(response, currency), new Dictionary<string, object>() {             { "type", "withdrawal" },         }));
     }
 
     /**
@@ -1972,6 +2025,7 @@ public partial class foxbit : Exchange
 
     public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
+        Dictionary<string, object> tradeMarket = this.safeMarket(this.safeString(trade, "market_symbol"), market);
         Int64? timestamp = this.parseDate(this.safeString(trade, "created_at"));
         string? price = this.safeString(trade, "price");
         string? amount = this.safeString(trade, "volume", this.safeString(trade, "quantity"));
@@ -1979,7 +2033,7 @@ public partial class foxbit : Exchange
         string? side = this.safeStringLower(trade, "taker_side", privateSideField);
         string? cost = Precise.stringMul(price, amount);
         Dictionary<string, object> fee = new Dictionary<string, object>() {
-            { "currency", this.safeSymbol(this.safeString(trade, "fee_currency_symbol")) },
+            { "currency", this.safeCurrencyCode(this.safeString(trade, "fee_currency_symbol")) },
             { "cost", this.safeNumber(trade, "fee") },
             { "rate", null },
         };
@@ -1988,22 +2042,22 @@ public partial class foxbit : Exchange
             { "info", trade },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
-            { "symbol", this.safeString(market, "symbol") },
-            { "order", null },
+            { "symbol", (tradeMarket != null && tradeMarket.ContainsKey("symbol") ? tradeMarket["symbol"] : null) },
+            { "order", this.safeString(trade, "order_id") },
             { "type", null },
             { "side", side },
-            { "takerOrMaker", null },
+            { "takerOrMaker", this.safeStringLower(trade, "role") },
             { "price", price },
             { "amount", amount },
             { "cost", cost },
             { "fee", fee },
-        }, market);
+        }, tradeMarket);
     }
 
     public virtual string? parseOrderStatus(string? status)
     {
         Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "PARTIALLY_CANCELED", "open" },
+            { "PARTIALLY_CANCELED", "canceled" },
             { "ACTIVE", "open" },
             { "PARTIALLY_FILLED", "open" },
             { "FILLED", "closed" },
@@ -2035,13 +2089,7 @@ public partial class foxbit : Exchange
         {
             amount = Precise.stringAdd(remaining, filled);
         }
-        string? cost = this.safeString(order, "funds_received");
-        if (((cost == null)) || (cost == ""))
-        {
-            string? priceAverage = this.safeString(order, "price_avg");
-            string? priceToCalculate = this.safeString(order, "price", priceAverage);
-            cost = Precise.stringMul(priceToCalculate, amount);
-        }
+        string? cost = Precise.stringMul(this.safeString(order, "price_avg"), filled);
         string? side = this.safeStringLower(order, "side");
         string? feeCurrency = this.safeStringUpper(marketResolved, "quoteId");
         if (side == "buy")
@@ -2057,7 +2105,7 @@ public partial class foxbit : Exchange
             { "lastTradeTimestamp", null },
             { "status", this.parseOrderStatus(this.safeString(order, "state")) },
             { "symbol", this.safeString(marketResolved, "symbol") },
-            { "type", this.safeString(order, "type") },
+            { "type", this.safeStringLower(order, "type") },
             { "timeInForce", this.safeString(order, "time_in_force") },
             { "postOnly", this.safeBool(order, "post_only") },
             { "reduceOnly", null },
@@ -2100,11 +2148,16 @@ public partial class foxbit : Exchange
             { "SUBMITTING", "pending" },
             { "SUBMITTED", "pending" },
             { "REJECTED", "failed" },
+            { "AWAITING_TRAVEL_RULE", "pending" },
+            { "AWAITING_TRAVEL_RULE_REVIEW", "pending" },
             { "CANCELLED", "canceled" },
             { "ACCEPTED", "ok" },
             { "WARNING", "pending" },
             { "UNBLOCKED", "pending" },
             { "BLOCKED", "pending" },
+            { "MANUAL_CHARGEBACK_INITIATED", "pending" },
+            { "CHARGEDBACK", "failed" },
+            { "AWAITING_CONFIRMATION", "pending" },
             { "PROCESSING", "pending" },
             { "CANCELED", "canceled" },
             { "FAILED", "failed" },
@@ -2115,14 +2168,9 @@ public partial class foxbit : Exchange
 
     public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
-        IDictionary<string, object> cryptoDetails = this.safeDict(transaction, "details_crypto");
+        IDictionary<string, object> cryptoDetails = this.safeDict(transaction, "details_crypto", transaction);
         string? address = this.safeString2(cryptoDetails, "receiving_address", "destination_address");
-        string? sn = this.safeString(transaction, "sn");
-        string type = "withdrawal";
-        if ((sn != null) && sn.StartsWith("D"))
-        {
-            type = "deposit";
-        }
+        string? tag = this.safeString(cryptoDetails, "destination_tag");
         string? fee = this.safeString(transaction, "fee", "0");
         string? amount = this.safeString(transaction, "amount");
         string? currencySymbol = this.safeString(transaction, "currency_symbol");
@@ -2149,14 +2197,14 @@ public partial class foxbit : Exchange
             { "txid", this.safeString(cryptoDetails, "transaction_id") },
             { "timestamp", timestamp },
             { "datetime", datetime },
-            { "network", this.networkIdToCode(this.safeString(transaction, "network_code"), currencyCode) },
+            { "network", this.networkIdToCode(this.safeString(cryptoDetails, "network_code"), currencyCode) },
             { "address", address },
             { "addressTo", address },
             { "addressFrom", null },
-            { "tag", this.safeString(transaction, "destination_tag") },
-            { "tagTo", this.safeString(transaction, "destination_tag") },
+            { "tag", tag },
+            { "tagTo", tag },
             { "tagFrom", null },
-            { "type", type },
+            { "type", null },
             { "amount", this.parseNumber(amount) },
             { "currency", currencyCode },
             { "status", status },
