@@ -355,7 +355,7 @@ export class BaseExchange {
     myTrades: ArrayCache | undefined;
     positions: ArrayCache | undefined = undefined;
     positionsByType: Dictionary<ArrayCache> = {};
-    futuresOldSymbolsMap: Dictionary<string>  = {};
+    futuresOldSymbolsMap: Dictionary<string> = {};
     urls!: {
         logo?: string;
         api: Dict;
@@ -7817,11 +7817,12 @@ export class BaseExchange {
                     return market;
                 }
             }
-            if (symbol in this.futuresOldSymbolsMap) {
-                const newSymbol = this.futuresOldSymbolsMap[symbol];
+            return marketsList[0];
+        } else if (symbol in this.futuresOldSymbolsMap) {
+            const newSymbol = this.futuresOldSymbolsMap[symbol];
+            if (newSymbol in markets) {
                 return markets[newSymbol];
             }
-            return marketsList[0];
         } else if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-'))) {
             return this.createExpiredOptionMarket (symbol);
         }

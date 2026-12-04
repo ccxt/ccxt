@@ -3828,7 +3828,7 @@ export default class binance extends Exchange {
                 } else if (contractType === 'CURRENT_MONTH' || contractType === 'NEXT_MONTH') {
                     deliveryPrefix = 'M';
                 }
-                const oldSymbol = symbol + ':' + settle + '-' + this.yymmdd (expiry);
+                const oldSymbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
                 symbol = base + '/' + quote + ':' + settle + '-' + deliveryPrefix + this.yymmdd (expiry);
                 this.futuresOldSymbolsMap[oldSymbol] = symbol;
             } else if (option) {
