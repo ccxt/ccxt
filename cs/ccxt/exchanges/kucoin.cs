@@ -3528,7 +3528,7 @@ public partial class kucoin : Exchange
                 result[(string)symbol] = ticker;
             }
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized));
     }
 
     public async override Task<ccxt.Tickers> FetchContractTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
@@ -3609,7 +3609,7 @@ public partial class kucoin : Exchange
         //
         List<object> data = this.safeList(response, "data");
         Dictionary<string, object> tickers = ccxt.BaseExchange.FromTickerMap(this.parseTickers(data, symbols));
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(tickers, "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((tickers == null ? null : new List<object>(tickers.Values)), "symbol", symbols));
     }
 
     /**

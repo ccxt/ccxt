@@ -16,7 +16,8 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marketValues);
         for (int i = 0; i < marketValues.Count; i++)
         {
-            testMarket(exchange, skippedProperties, method, marketValues[i]);
+            IDictionary<string, object> marketItem = exchange.safeDict(marketValues, i, new Dictionary<string, object>() {});
+            testMarket(exchange, skippedProperties, method, marketItem);
         }
         detectMarketConflicts(exchange, markets);
         return true;

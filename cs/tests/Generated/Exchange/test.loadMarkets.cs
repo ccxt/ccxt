@@ -24,7 +24,8 @@ public partial class testMainClass : BaseTest
         List<object> marketValues = new List<object>(((IDictionary<string,object>)marketsDict).Values);
         for (int i = 0; i < marketValues.Count; i++)
         {
-            testMarket(exchange, skippedProperties, method, marketValues[i]);
+            IDictionary<string, object> marketItem = exchange.safeDict(marketValues, i, new Dictionary<string, object>() {});
+            testMarket(exchange, skippedProperties, method, marketItem);
         }
         // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
         List<object> marketTypes = new List<object>() {"spot", "swap", "future", "option", "index"};

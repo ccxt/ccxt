@@ -1777,7 +1777,7 @@ public partial class backpack : Exchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbols));
     }
 
     /**

@@ -3858,7 +3858,7 @@ public partial class bitfinex : Exchange
                 fundingRates[(string)rateSymbol] = this.parseFundingRateRow(this.safeList(fundingRows, i, new List<object>() {}));
             }
         }
-        return new ccxt.FundingRates(this.indexBy(this.filterByArray(fundingRates, "symbol", symbols, false), "symbol"));
+        return new ccxt.FundingRates(this.indexBy(this.filterByArray((fundingRates == null ? null : new List<object>(fundingRates.Values)), "symbol", symbols, false), "symbol"));
     }
 
     /**
@@ -4114,7 +4114,7 @@ public partial class bitfinex : Exchange
                 openInterests[(string)interestSymbol] = this.parseOpenInterestRow(interestRow);
             }
         }
-        return new ccxt.OpenInterests(this.indexBy(this.filterByArray(openInterests, "symbol", symbolsNormalized, false), "symbol"));
+        return new ccxt.OpenInterests(this.indexBy(this.filterByArray((openInterests == null ? null : new List<object>(openInterests.Values)), "symbol", symbolsNormalized, false), "symbol"));
     }
 
     /**

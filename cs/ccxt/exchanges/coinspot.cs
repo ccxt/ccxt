@@ -816,7 +816,7 @@ public partial class coinspot : Exchange
                 result[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(prices, id, new Dictionary<string, object>() {}), market));
             }
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbols));
     }
 
     /**

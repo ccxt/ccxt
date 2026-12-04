@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testCurrency(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry)
+    public static void testCurrency(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry)
     {
         if ((entry == null))
         {
@@ -58,7 +58,7 @@ public partial class testMainClass : BaseTest
             }
         }
         //
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "code"));
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("code") ? entry["code"] : null));
         // check if empty networks should be skipped
         IDictionary<string, object> networks = exchange.safeDict(entry, "networks", new Dictionary<string, object>() {});
         List<object> networkKeys = new List<object>(((IDictionary<string,object>)networks).Keys);
@@ -113,7 +113,7 @@ public partial class testMainClass : BaseTest
                 testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, depositLimits, "max", minStringDeposit);
             }
             // check valid ID & CODE
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, getValue(entry, "id"), getValue(entry, "code"));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("id") ? entry["id"] : null), (entry != null && entry.ContainsKey("code") ? entry["code"] : null));
         }
     }
 

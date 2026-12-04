@@ -66,14 +66,14 @@ public partial class testMainClass : BaseTest
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
                 for (int i = 0; i < values.Count; i++)
                 {
-                    object ticker = values[i];
+                    IDictionary<string, object> ticker = exchange.safeDict(values, i, new Dictionary<string, object>() {});
                     try
                     {
                         testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                     } catch(Exception ex)
                     {
                         object ohlcv = null;
-                        object tickerSymbol = getValue(ticker, "symbol");
+                        string? tickerSymbol = exchange.safeString(ticker, "symbol");
                         if (((tickerSymbol != null)) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
                         {
                             ohlcv = detypeForComparison(await exchange.FetchOHLCV(((string)tickerSymbol), "1d", null, 5L));

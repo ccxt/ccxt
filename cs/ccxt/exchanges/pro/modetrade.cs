@@ -291,7 +291,7 @@ public partial class modetrade : ccxt.modetrade
             { "topic", topic },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        object tickers = await this.watchPublic<object>(topic, message);
+        List<object> tickers = await this.watchPublic<List<object>>(topic, message);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(tickers, "symbol", symbolsNormalized));
     }
 
@@ -357,7 +357,7 @@ public partial class modetrade : ccxt.modetrade
             { "topic", topic },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        object tickers = await this.watchPublic<object>(topic, message);
+        List<object> tickers = await this.watchPublic<List<object>>(topic, message);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(tickers, "symbol", symbolsNormalized));
     }
 

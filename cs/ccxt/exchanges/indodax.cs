@@ -702,7 +702,7 @@ public partial class indodax : Exchange
             ccxt.Ticker parsed = this.parseTicker(this.safeDict(tickers, key, new Dictionary<string, object>() {}), market);
             parsedTickers[(string)marketId] = ccxt.BaseExchange.FromTicker(parsed);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(parsedTickers, "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((parsedTickers == null ? null : new List<object>(parsedTickers.Values)), "symbol", symbols));
     }
 
     public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)

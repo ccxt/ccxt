@@ -118,6 +118,11 @@ public partial class bitvavo : ccxt.bitvavo
         return await this.watchMultiple(url, messageHashes, message, messageHashes);
     }
 
+    private async Task<T> watchPublicMultipleTyped<T>(string methodName, string channelName, IList<object> symbols, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchPublicMultiple(methodName, channelName, symbols, parameters));
+    }
+
     /**
      * @method
      * @name bitvavo#watchTicker
@@ -151,7 +156,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         string channel = "ticker24h";
-        object tickers = await this.watchPublicMultiple(channel, channel, symbolsNormalized, parameters);
+        List<object> tickers = await this.watchPublicMultipleTyped<List<object>>(channel, channel, symbolsNormalized, parameters);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(tickers, "symbol", symbolsNormalized));
     }
 
@@ -217,7 +222,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         string channel = "ticker24h";
-        object tickers = await this.watchPublicMultiple("bidask", channel, symbolsNormalized, parameters);
+        List<object> tickers = await this.watchPublicMultipleTyped<List<object>>("bidask", channel, symbolsNormalized, parameters);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(tickers, "symbol", symbolsNormalized));
     }
 

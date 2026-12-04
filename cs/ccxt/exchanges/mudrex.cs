@@ -509,7 +509,7 @@ public partial class mudrex : Exchange
             }
             resultTickers[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(rows, i, new Dictionary<string, object>() {}), m));
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(resultTickers, "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((resultTickers == null ? null : new List<object>(resultTickers.Values)), "symbol", symbols));
     }
 
     public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)

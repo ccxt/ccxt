@@ -4109,7 +4109,7 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "method", this.handlePositionsWs },
         };
-        object result = await this.watch(url, messageHash, message, messageHash, subscription);
+        List<object> result = await this.watch<List<object>>(url, messageHash, message, messageHash, subscription);
         return ccxt.BaseExchange.ToPositionList(this.filterByArrayPositions(result, "symbol", symbolsNormalized));
     }
 

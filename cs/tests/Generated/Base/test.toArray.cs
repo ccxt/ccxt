@@ -21,8 +21,8 @@ public partial class BaseTest
                 { "a", "x" },
                 { "b", 2 },
             };
-            IList<object> result1 = exchange.toArray(obj1);
-            IList<object> result2 = exchange.toArray(obj2);
+            IList<object> result1 = (obj1 == null ? null : new List<object>(obj1.Values));
+            IList<object> result2 = (obj2 == null ? null : new List<object>(obj2.Values));
             // we can't guarantee order of values in GO lang
             // AssertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj1), [ 1, 3, 2 ]);
             // AssertDeepEqual (exchange, undefined, 'testToArray', exchange.toArray (obj2), [ 'x', 2 ]);

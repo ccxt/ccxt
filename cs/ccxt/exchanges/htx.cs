@@ -3245,7 +3245,7 @@ public partial class htx : Exchange
         //
         List<object> rawTickers = this.safeList2(response, "data", "ticks", new List<object>() {});
         Dictionary<string, object> tickers = ccxt.BaseExchange.FromTickerMap(this.parseTickers(rawTickers, symbolsNormalized, paramsSubType));
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(tickers, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((tickers == null ? null : new List<object>(tickers.Values)), "symbol", symbolsNormalized));
     }
 
     /**

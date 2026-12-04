@@ -650,10 +650,10 @@ public partial class hyperliquid : ccxt.hyperliquid
         };
         // unWatchTickers always registers the bare 'unsubscribe:tickers' hash, dex-scoped or not
         await this.waitForPendingUnsubscribe(url, "tickers");
-        object tickers = await this.watch(url, messageHash, this.extend(request, paramsOmitted), messageHash);
+        Dictionary<string, object> tickers = await this.watch<Dictionary<string, object>>(url, messageHash, this.extend(request, paramsOmitted), messageHash);
         if (this.newUpdates)
         {
-            return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(tickers, "symbol", symbolsNormalized));
+            return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((tickers == null ? null : new List<object>(tickers.Values)), "symbol", symbolsNormalized));
         }
         return ccxt.BaseExchange.ToTickers(this.tickers);
     }

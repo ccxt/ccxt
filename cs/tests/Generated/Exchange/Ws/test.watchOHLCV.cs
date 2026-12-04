@@ -52,7 +52,7 @@ public partial class testMainClass : BaseTest
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testOHLCV(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
+                    testOHLCV(exchange, skippedProperties, method, exchange.safeList(response, i, new List<object>() {}), symbol, now);
                 }
                 if ((((now - startTime)) > maxIdleTime))
                 {

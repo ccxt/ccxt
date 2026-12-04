@@ -1339,7 +1339,7 @@ public partial class coinbaseinternational : Exchange
             Dictionary<string, object> ticker = ccxt.BaseExchange.FromTicker(await this.FetchTicker(symbol, paramsResolved));
             tickers[(string)symbol] = ticker;
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(tickers, "symbol", symbolsResolved));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((tickers == null ? null : new List<object>(tickers.Values)), "symbol", symbolsResolved));
     }
 
     /**

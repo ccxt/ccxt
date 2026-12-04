@@ -1116,7 +1116,7 @@ public partial class polymarket : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.publicGetInfoTickers(parameters);
         Dictionary<string, object> result = this.parseFundingRates(response);
-        return new ccxt.FundingRates(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        return new ccxt.FundingRates(this.indexBy(this.filterByArray((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized, false), "symbol"));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -1276,7 +1276,7 @@ public partial class polymarket : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.publicGetInfoTickers(parameters);
         Dictionary<string, object> result = this.parseOpenInterests(response);
-        return new ccxt.OpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        return new ccxt.OpenInterests(this.indexBy(this.filterByArray((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized, false), "symbol"));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)

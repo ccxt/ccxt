@@ -1344,7 +1344,7 @@ public partial class poloniex : ccxt.poloniex
             List<object> parts = messageHash.Split(new [] {"::"}, StringSplitOptions.None).ToList<object>();
             string? symbolsString = ((string)(parts != null && 1 < parts.Count ? parts[1] : null));
             List<object> symbols = symbolsString.Split(new [] {","}, StringSplitOptions.None).ToList<object>();
-            Dictionary<string, object> tickers = ((Dictionary<string, object>)this.filterByArray(newTickers, "symbol", symbols));
+            Dictionary<string, object> tickers = ((Dictionary<string, object>)this.filterByArray((newTickers == null ? null : new List<object>(newTickers.Values)), "symbol", symbols));
             if (!this.isEmpty(tickers))
             {
                 client.resolve(tickers, messageHash);

@@ -499,12 +499,12 @@ public partial class nado : ccxt.nado
                 streamType = "best_bid_offer";
             }
         }
-        object ticker = await this.watchPublic<object>(streamType, market, messageHash, parameters);
+        Dictionary<string, object> ticker = await this.watchPublic<Dictionary<string, object>>(streamType, market, messageHash, parameters);
         if (this.newUpdates)
         {
             if (messageHash == "ticker")
             {
-                return ccxt.BaseExchange.ToTickers(this.filterByArray(ticker, "symbol", symbolsNormalized));
+                return ccxt.BaseExchange.ToTickers(this.filterByArray((ticker == null ? null : new List<object>(ticker.Values)), "symbol", symbolsNormalized));
             }
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
             string? tickerSymbol = this.safeString(ticker, "symbol");
@@ -576,12 +576,12 @@ public partial class nado : ccxt.nado
                 streamType = "best_bid_offer";
             }
         }
-        object ticker = await this.watchPublic<object>(streamType, market, messageHash, parameters);
+        Dictionary<string, object> ticker = await this.watchPublic<Dictionary<string, object>>(streamType, market, messageHash, parameters);
         if (this.newUpdates)
         {
             if (messageHash == "bidask")
             {
-                return ccxt.BaseExchange.ToTickers(this.filterByArray(ticker, "symbol", symbolsNormalized));
+                return ccxt.BaseExchange.ToTickers(this.filterByArray((ticker == null ? null : new List<object>(ticker.Values)), "symbol", symbolsNormalized));
             }
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
             string? tickerSymbol = this.safeString(ticker, "symbol");

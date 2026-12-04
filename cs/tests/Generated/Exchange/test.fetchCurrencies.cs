@@ -33,7 +33,7 @@ public partial class testMainClass : BaseTest
             // loop
             for (int i = 0; i < currenciesLength; i++)
             {
-                object currency = (values != null && i >= 0 && i < values.Count ? values[i] : null);
+                IDictionary<string, object> currency = exchange.safeDict(values, i, new Dictionary<string, object>() {});
                 testCurrency(exchange, skippedProperties, method, currency);
                 // detailed check for deposit/withdraw
                 bool? active = exchange.safeBool(currency, "active");

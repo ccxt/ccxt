@@ -1103,7 +1103,7 @@ public partial class bittrade : Exchange
             ticker.datetime = ccxt.BaseExchange.StructString(this.iso8601(timestamp));
             result[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized));
     }
 
     public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)

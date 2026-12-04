@@ -88,7 +88,7 @@ public partial class testMainClass : BaseTest
             {
                 limitSellPrice_nonFillable = maximumPrice;
             }
-            object createdOrder = null;
+            Dictionary<string, object> createdOrder = null;
             if ((buyOrSell is "buy"))
             {
                 double? orderAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, limitBuyPrice_nonFillable, predefinedAmount);
@@ -98,7 +98,7 @@ public partial class testMainClass : BaseTest
                 double? orderAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, limitSellPrice_nonFillable, predefinedAmount);
                 createdOrder = await tcoCreateOrderSafe(exchange, symbol, "limit", "sell", orderAmount, limitSellPrice_nonFillable, new Dictionary<string, object>() {}, skippedProperties);
             }
-            object fetchedOrder = await testSharedMethods.fetchOrder(exchange, symbol, getValue(createdOrder, "id"), skippedProperties);
+            IDictionary<string, object> fetchedOrder = await testSharedMethods.fetchOrder(exchange, symbol, (createdOrder != null && createdOrder.ContainsKey("id") ? createdOrder["id"] : null), skippedProperties);
             // test fetched order object
             if ((fetchedOrder != null))
             {
@@ -110,7 +110,7 @@ public partial class testMainClass : BaseTest
             // ensure that order side matches
             testSharedMethods.assertInArray(exchange, skippedProperties, "createdOrder", createdOrder, "side", new List<object>() {null, buyOrSell});
             testSharedMethods.assertInArray(exchange, skippedProperties, "fetchedOrder", fetchedOrder, "side", new List<object>() {null, buyOrSell});
-            await tcoCancelOrder(exchange, symbol, getValue(createdOrder, "id"));
+            await tcoCancelOrder(exchange, symbol, (createdOrder != null && createdOrder.ContainsKey("id") ? createdOrder["id"] : null));
         } catch(Exception e)
         {
             throw new Exception (((logPrefix + " failed for Scenario 1: ") + ((object)e).ToString())) ;
@@ -136,7 +136,7 @@ public partial class testMainClass : BaseTest
             await tcoTryCancelOrder(exchange, symbol, entryorderFilled, skippedProperties);
             // now, as order is closed/canceled, we can reliably fetch the order information
             string? entryorderId = exchange.safeString(entryorderFilled, "id");
-            object entryorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, entryorderId, skippedProperties);
+            IDictionary<string, object> entryorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, entryorderId, skippedProperties);
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, entryorderFilled, entryorderFetched, entrySide, entryAmount);
             //
             // ### close the traded position ###
@@ -151,7 +151,7 @@ public partial class testMainClass : BaseTest
             object exitorderPriceArg = (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)) ? null : exitorderPrice;
             Dictionary<string, object> exitorderFilled = await tcoCreateOrderSafe(exchange, symbol, "market", exitSide, amountToClose, exitorderPriceArg, parameters, skippedProperties);
             string? exitorderId = exchange.safeString(exitorderFilled, "id");
-            object exitorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, exitorderId, skippedProperties);
+            IDictionary<string, object> exitorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, exitorderId, skippedProperties);
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, exitorderFilled, exitorderFetched, exitSide, amountToClose);
         } catch(Exception e)
         {
@@ -185,20 +185,20 @@ public partial class testMainClass : BaseTest
     {
         string logPrefix = testSharedMethods.logTemplate(exchange, "createOrder", new List<object>() {symbol});
         string usedMethod = "";
-        object cancelResult = null;
+        Dictionary<string, object> cancelResult = null;
         if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), false)) && ((orderId != null)))
         {
             usedMethod = "cancelOrder";
-            cancelResult = await invokeExchangeDynamically(exchange, "cancelOrder", orderId, symbol);
+            cancelResult = await invokeExchangeDynamicallyDict(exchange, "cancelOrder", orderId, symbol);
         } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), false)))
         {
             usedMethod = "cancelAllOrders";
-            cancelResult = await invokeExchangeDynamically(exchange, "cancelAllOrders", symbol);
+            cancelResult = await invokeExchangeDynamicallyDict(exchange, "cancelAllOrders", symbol);
         } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), false)))
         {
             throw new Exception ((logPrefix + " cancelOrders method is not unified yet, coming soon...")) ;
         }
-        tcoDebug(exchange, symbol, ((("canceled order using " + usedMethod) + ":") + (getValue(cancelResult, "id"))));
+        tcoDebug(exchange, symbol, ((("canceled order using " + usedMethod) + ":") + ((cancelResult != null && cancelResult.ContainsKey("id") ? cancelResult["id"] : null))));
         // todo:
         // testSharedMethods.assertOrderState (exchange, skippedProperties, 'cancelOrder', cancelResult, 'canceled', false);
         // testSharedMethods.assertOrderState (exchange, skippedProperties, 'cancelOrder', cancelResult, 'closed', true);
@@ -280,12 +280,12 @@ public partial class testMainClass : BaseTest
     async static public Task<object> tcoTryCancelOrder(BaseExchange exchange, object symbol, object order, IDictionary<string, object> skippedProperties)
     {
         string? orderId = exchange.safeString(order, "id");
-        object orderFetched = await testSharedMethods.fetchOrder(exchange, symbol, orderId, skippedProperties);
+        IDictionary<string, object> orderFetched = await testSharedMethods.fetchOrder(exchange, symbol, orderId, skippedProperties);
         if ((orderFetched == null))
         {
             return true;
         }
-        bool needsCancel = exchange.inArray(getValue(orderFetched, "status"), new List<object>() {"open", "pending", null});
+        bool needsCancel = exchange.inArray((orderFetched != null && orderFetched.ContainsKey("status") ? orderFetched["status"] : null), new List<object>() {"open", "pending", null});
         // if it was not reported as closed/filled, then try to cancel it
         if ((needsCancel == true))
         {

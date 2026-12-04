@@ -10,7 +10,7 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchWithdrawals(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchWithdrawals";
-        List<object> transactions = await invokeExchangeDynamicallyList(exchange, "fetchWithdrawals", code);
+        List<Dictionary<string, object>> transactions = await invokeExchangeDynamicallyDictList(exchange, "fetchWithdrawals", code);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, transactions, code);
         Int64 now = exchange.milliseconds();
         for (int i = 0; i < (transactions?.Count ?? 0); i++)

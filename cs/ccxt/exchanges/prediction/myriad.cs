@@ -4068,7 +4068,7 @@ public partial class myriad : PredictionExchange
             }
         }
         IDictionary<string, object> tickers = ((IDictionary<string, object>)await client.future("tickers"));
-        return new ccxt.PredictionTickers(this.filterByArray(tickers, "outcome", resolvedSymbols));
+        return new ccxt.PredictionTickers(this.filterByArray((tickers == null ? null : new List<object>(tickers.Values)), "outcome", resolvedSymbols));
     }
 
     /**

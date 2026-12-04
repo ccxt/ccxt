@@ -215,8 +215,8 @@ public partial class onetrading : ccxt.onetrading
     { "price_points_mode", "INLINE" },
 }} },
         };
-        object tickers = await this.watchMany(messageHash, request, subscriptionHash, symbolsList, parameters);
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(tickers, "symbol", symbolsList));
+        Dictionary<string, object> tickers = await this.watchManyTyped<Dictionary<string, object>>(messageHash, request, subscriptionHash, symbolsList, parameters);
+        return ccxt.BaseExchange.ToTickers(this.filterByArray((tickers == null ? null : new List<object>(tickers.Values)), "symbol", symbolsList));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
@@ -1479,6 +1479,11 @@ public partial class onetrading : ccxt.onetrading
         });
         request["channels"] = new List<object>() {channel};
         return await this.watch(url, messageHash, this.deepExtend(request, parameters), subscriptionHash, subscription);
+    }
+
+    private async Task<T> watchManyTyped<T>(string? messageHash, IDictionary<string, object> request, string? subscriptionHash, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchMany(messageHash, request, subscriptionHash, symbols, parameters));
     }
 
     public async virtual Task<object> authenticate(IDictionary<string, object> parameters = null)

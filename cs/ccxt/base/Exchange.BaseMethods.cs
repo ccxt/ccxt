@@ -4678,9 +4678,9 @@ public partial class BaseExchange
         return new List<object> {this.implodeParams(path, parameters), this.omit(parameters, this.extractParams(path))};
     }
 
-    public virtual List<object> getListFromObjectValues(object objects, string key)
+    public virtual List<object> getListFromObjectValues(IList<object> objects, string key)
     {
-        IList<object> newArray = this.toArray(objects);
+        IList<object> newArray = objects;
         List<object> results = new List<object>() {};
         for (int i = 0; i < (newArray?.Count ?? 0); i++)
         {
@@ -4704,7 +4704,7 @@ public partial class BaseExchange
     {
         symbolWithActiveStatus ??= true;
         symbolWithUnknownStatus ??= true;
-        object filteredMarkets = this.markets;
+        IList<object> filteredMarkets = (this.markets == null ? null : new List<object>(this.markets.Values));
         if ((marketType != null))
         {
             filteredMarkets = this.filterBy(filteredMarkets, "type", marketType);
@@ -4714,23 +4714,27 @@ public partial class BaseExchange
             this.checkRequiredArgument("getSymbolsForMarketType", subType, "subType", new List<object>() {"linear", "inverse", "quanto"});
             filteredMarkets = this.filterBy(filteredMarkets, "subType", subType);
         }
-        List<object> activeStatuses = new List<object>() {};
-        if (symbolWithActiveStatus == true)
+        List<object> results = new List<object>() {};
+        for (int i = 0; i < (filteredMarkets?.Count ?? 0); i++)
         {
-            activeStatuses.Add(true);
+            IDictionary<string, object> market = this.safeDict(filteredMarkets, i, new Dictionary<string, object>() {});
+            bool? active = this.safeBool(market, "active");
+            if ((symbolWithActiveStatus == true && ((active == true))) || (symbolWithUnknownStatus == true && ((active == null))))
+            {
+                string? symbol = this.safeString(market, "symbol");
+                if ((symbol != null))
+                {
+                    results.Add(symbol);
+                }
+            }
         }
-        if (symbolWithUnknownStatus == true)
-        {
-            activeStatuses.Add(null);
-        }
-        filteredMarkets = this.filterByArray(filteredMarkets, "active", activeStatuses, false);
-        return this.getListFromObjectValues(filteredMarkets, "symbol");
+        return results;
     }
 
-    public virtual object filterByArray(object objects, string key, object values = null, bool? indexed = null)
+    public virtual object filterByArray(IList<object> objects, string key, object values = null, bool? indexed = null)
     {
         indexed ??= true;
-        IList<object> objectsValue = this.toArray(objects);
+        IList<object> objectsValue = (objects is ccxt.pro.SlimConcurrentList<object> live) ? live.ToArray() : objects;
         // return all of them if no values were passed
         if (((values == null)) || ((values == null)) || ((values is false)) || ((values is "")))
         {
@@ -5903,12 +5907,12 @@ public partial class BaseExchange
             ccxt.DepositAddresses addressStructures = await this.FetchDepositAddressesByNetwork(code, paramsOmitted);
             if ((network != null))
             {
-                return ((network) is string _dk5898 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5898, out var _dv5898) ? _dv5898 : default(ccxt.DepositAddress));
+                return ((network) is string _dk5902 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5902, out var _dv5902) ? _dv5902 : default(ccxt.DepositAddress));
             } else
             {
                 List<object> keys = (addressStructures.depositAddresses != null ? new List<object>(addressStructures.depositAddresses.Keys) : new List<object>());
                 string? key = ((string)(keys != null && 0 < keys.Count ? keys[0] : null));
-                return ((key) is string _dk5903 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5903, out var _dv5903) ? _dv5903 : default(ccxt.DepositAddress));
+                return ((key) is string _dk5907 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5907, out var _dv5907) ? _dv5907 : default(ccxt.DepositAddress));
             }
         } else
         {
@@ -6546,7 +6550,7 @@ public partial class BaseExchange
                 fundingRates[(string)symbol] = parsed;
             }
         }
-        return this.indexBy(this.filterByArray(fundingRates, "symbol", symbols, false), "symbol");
+        return this.indexBy(this.filterByArray((fundingRates == null ? null : new List<object>(fundingRates.Values)), "symbol", symbols, false), "symbol");
     }
 
     public virtual Dictionary<string, object> parseLongShortRatio(Dictionary<string, object> info, IDictionary<string, object> market = null)
@@ -6767,7 +6771,7 @@ public partial class BaseExchange
                 result[(string)symbol] = parsed;
             }
         }
-        return this.indexBy(this.filterByArray(result, "symbol", symbols, false), "symbol");
+        return this.indexBy(this.filterByArray((result == null ? null : new List<object>(result.Values)), "symbol", symbols, false), "symbol");
     }
 
     public virtual List<ccxt.OpenInterest> parseOpenInterestsHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
@@ -6795,7 +6799,7 @@ public partial class BaseExchange
                 throw new BadSymbol ((this.id + " fetchFundingRate() supports contract markets only")) ;
             }
             ccxt.FundingRates rates = await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters);
-            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6790 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6790, out var _fv6790) ? _fv6790 : default(ccxt.FundingRate?));
+            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6794 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6794, out var _fv6794) ? _fv6794 : default(ccxt.FundingRate?));
             if ((rate == null))
             {
                 throw new NullResponse (((this.id + " fetchFundingRate () returned no data for ") + symbolResolved)) ;
@@ -6822,7 +6826,7 @@ public partial class BaseExchange
                 throw new BadSymbol ((this.id + " fetchFundingInterval() supports contract markets only")) ;
             }
             ccxt.FundingRates rates = await this.FetchFundingIntervals(new List<object>() {symbolResolved}, parameters);
-            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6817 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6817, out var _fv6817) ? _fv6817 : default(ccxt.FundingRate?));
+            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6821 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6821, out var _fv6821) ? _fv6821 : default(ccxt.FundingRate?));
             if ((rate == null))
             {
                 throw new NullResponse (((this.id + " fetchFundingInterval() returned no data for ") + symbolResolved)) ;
@@ -7023,11 +7027,11 @@ public partial class BaseExchange
          * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
          */
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
-        if ((response is System.Collections.IList hxList409181 && ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((response is System.Collections.IList hxList409374 && ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            for (int i = 0; i < hxList409181.Count; i++)
+            for (int i = 0; i < hxList409374.Count; i++)
             {
-                object dictionary = hxList409181[i];
+                object dictionary = hxList409374[i];
                 string? currencyId = null;
                 if ((currencyIdKey != null))
                 {
@@ -7190,7 +7194,7 @@ public partial class BaseExchange
         }
     }
 
-    public virtual object filterByArrayPositions(object objects, string key, object values = null)
+    public virtual object filterByArrayPositions(IList<object> objects, string key, object values = null)
     {
         /**
          * @ignore
@@ -7200,7 +7204,7 @@ public partial class BaseExchange
         return this.filterByArray(objects,key, values, false);
     }
 
-    public virtual object filterByArrayTickers(object objects, string key, object values = null)
+    public virtual object filterByArrayTickers(IList<object> objects, string key, object values = null)
     {
         /**
          * @ignore

@@ -152,9 +152,9 @@ public partial class BaseTest
             Assert(isEqual(exchange.safeValue(inputDict, "i"), 1));
             Assert(isEqual(exchange.safeValue(inputDict, "f"), 0.123));
             Assert(isEqual(exchange.safeValue(inputDict, "bool"), true));
-            Assert(equals(exchange.safeValue(inputDict, "list"), compareList));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(exchange.safeValue(inputDict, "list")), System.Text.Json.JsonSerializer.SerializeToNode(compareList)));
             object dictObject = exchange.safeValue(inputDict, "dict");
-            Assert(equals(dictObject, compareDict));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
             Assert(isEqual(exchange.safeValue(inputDict, "str"), "heLlo"));
             Assert(isEqual(exchange.safeValue(inputDict, "strNumber"), "3"));
             Assert(isEqual(exchange.safeValue(inputList, 0), "Hi"));
@@ -162,9 +162,9 @@ public partial class BaseTest
             Assert(isEqual(exchange.safeValue2(inputDict, "a", "i"), 1));
             Assert(isEqual(exchange.safeValue2(inputDict, "a", "f"), 0.123));
             Assert(isEqual(exchange.safeValue2(inputDict, "a", "bool"), true));
-            Assert(equals(exchange.safeValue2(inputDict, "a", "list"), compareList));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(exchange.safeValue2(inputDict, "a", "list")), System.Text.Json.JsonSerializer.SerializeToNode(compareList)));
             dictObject = exchange.safeValue2(inputDict, "a", "dict");
-            Assert(equals(dictObject, compareDict));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
             Assert(isEqual(exchange.safeValue2(inputDict, "a", "str"), "heLlo"));
             Assert(isEqual(exchange.safeValue2(inputDict, "a", "strNumber"), "3"));
             Assert(isEqual(exchange.safeValue2(inputList, 2, 0), "Hi"));
@@ -172,9 +172,9 @@ public partial class BaseTest
             Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "i"}), 1));
             Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "f"}), 0.123));
             Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "bool"}), true));
-            Assert(equals(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "list"}), compareList));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "list"})), System.Text.Json.JsonSerializer.SerializeToNode(compareList)));
             dictObject = exchange.safeValueN(inputDict, new List<object>() {"a", "b", "dict"});
-            Assert(equals(dictObject, compareDict));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
             Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "str"}), "heLlo"));
             Assert(isEqual(exchange.safeValueN(inputDict, new List<object>() {"a", "b", "strNumber"}), "3"));
             Assert(isEqual(exchange.safeValueN(inputList, new List<object>() {3, 2, 0}), "Hi"));
@@ -191,20 +191,20 @@ public partial class BaseTest
             };
             // safeDict
             IDictionary<string, object> dictObject = exchange.safeDict(inputDict, "dict");
-            Assert(equals(dictObject, compareDict));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
             IDictionary<string, object> listObject = exchange.safeDict(inputDict, "list");
             Assert((listObject == null));
             Assert(isEqual(exchange.safeDict(inputList, 1), null));
             // safeDict2
             dictObject = exchange.safeDict2(inputDict, "a", "dict");
-            Assert(equals(dictObject, compareDict));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
             listObject = exchange.safeDict2(inputDict, "a", "list");
             Assert((listObject == null));
             // @ts-expect-error
             Assert(isEqual(exchange.safeDict2(inputList, 2, 1), null));
             // safeDictN
             dictObject = exchange.safeDictN(inputDict, new List<object>() {"a", "b", "dict"});
-            Assert(equals(dictObject, compareDict));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(dictObject), System.Text.Json.JsonSerializer.SerializeToNode(compareDict)));
             listObject = exchange.safeDictN(inputDict, new List<object>() {"a", "b", "list"});
             Assert((listObject == null));
             Assert(isEqual(exchange.safeDictN(inputList, new List<object>() {3, 2, 1}), null));
@@ -220,9 +220,9 @@ public partial class BaseTest
             Assert(isEqual(exchange.safeList(inputDict, "dict"), null));
             Assert(isEqual(exchange.safeList(inputList, 1), null));
             List<object> arrayOfDicts = exchange.safeList(inputDict, "listOfDicts");
-            Assert(equals((arrayOfDicts != null && 0 < arrayOfDicts.Count ? arrayOfDicts[0] : null), new Dictionary<string, object>() {
-                { "a", 1 },
-            }));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode((arrayOfDicts != null && 0 < arrayOfDicts.Count ? arrayOfDicts[0] : null)), System.Text.Json.JsonSerializer.SerializeToNode(new Dictionary<string, object>() {
+            { "a", 1 },
+        })));
             // safeList2
             Assert(isEqual(exchange.safeList2(inputDict, "a", "dict"), null));
             // @ts-expect-error
@@ -434,9 +434,9 @@ public partial class BaseTest
             // Test cache types - ArrayCacheByTimestamp
             var arrayCacheByTimestamp = new ArrayCacheByTimestamp(100);
             arrayCacheByTimestamp.append(new List<object>() {1000, 50000, 1, 2, 3});
-            object arrayCacheByTimestampData = exchange.safeValue(arrayCacheByTimestamp, "Data");
-            object cacheByTimestampData = (arrayCacheByTimestampData != null) ? arrayCacheByTimestampData : arrayCacheByTimestamp;
-            Assert(getArrayLength(cacheByTimestampData) > 0);
+            List<object> arrayCacheByTimestampData = exchange.safeList(arrayCacheByTimestamp, "Data");
+            IList<object> cacheByTimestampData = (arrayCacheByTimestampData != null) ? arrayCacheByTimestampData : arrayCacheByTimestamp;
+            Assert((cacheByTimestampData?.Count ?? 0) > 0);
             // Test cache types - ArrayCacheBySymbolById
             var arrayCacheBySymbolById = new ArrayCacheBySymbolById(100);
             arrayCacheBySymbolById.append(new Dictionary<string, object>() {
@@ -446,11 +446,12 @@ public partial class BaseTest
             });
             // Use direct property access for object attributes
             Dictionary<string, object> arrayCacheBySymbolByIdHashmap = arrayCacheBySymbolById.hashmap;
-            Assert(!isEqual((arrayCacheBySymbolByIdHashmap != null && arrayCacheBySymbolByIdHashmap.ContainsKey("ETH/USDT") ? arrayCacheBySymbolByIdHashmap["ETH/USDT"] : null), null));
-            Assert(!isEqual(getValue((arrayCacheBySymbolByIdHashmap != null && arrayCacheBySymbolByIdHashmap.ContainsKey("ETH/USDT") ? arrayCacheBySymbolByIdHashmap["ETH/USDT"] : null), "order2"), null));
-            object arrayCacheBySymbolByIdData = exchange.safeValue(arrayCacheBySymbolById, "Data");
-            object cacheBySymbolByIdData = (arrayCacheBySymbolByIdData != null) ? arrayCacheBySymbolByIdData : arrayCacheBySymbolById;
-            Assert(getArrayLength(cacheBySymbolByIdData) > 0);
+            IDictionary<string, object> ethOrderBucket = exchange.safeDict(arrayCacheBySymbolByIdHashmap, "ETH/USDT");
+            Assert((ethOrderBucket != null));
+            Assert(!isEqual((ethOrderBucket != null && ethOrderBucket.ContainsKey("order2") ? ethOrderBucket["order2"] : null), null));
+            List<object> arrayCacheBySymbolByIdData = exchange.safeList(arrayCacheBySymbolById, "Data");
+            IList<object> cacheBySymbolByIdData = (arrayCacheBySymbolByIdData != null) ? arrayCacheBySymbolByIdData : arrayCacheBySymbolById;
+            Assert((cacheBySymbolByIdData?.Count ?? 0) > 0);
             // Test cache types - ArrayCacheBySymbolBySide
             var arrayCacheBySymbolBySide = new ArrayCacheBySymbolBySide();
             arrayCacheBySymbolBySide.append(new Dictionary<string, object>() {
@@ -461,9 +462,9 @@ public partial class BaseTest
             // Use direct property access for object attributes
             Dictionary<string, object> arrayCacheBySymbolBySideHashmap = arrayCacheBySymbolBySide.hashmap;
             Assert(!isEqual((arrayCacheBySymbolBySideHashmap != null && arrayCacheBySymbolBySideHashmap.ContainsKey("BNB/USDT") ? arrayCacheBySymbolBySideHashmap["BNB/USDT"] : null), null));
-            object arrayCacheBySymbolBySideData = exchange.safeValue(arrayCacheBySymbolBySide, "Data");
-            object cacheBySymbolBySideData = (arrayCacheBySymbolBySideData != null) ? arrayCacheBySymbolBySideData : arrayCacheBySymbolBySide;
-            Assert(getArrayLength(cacheBySymbolBySideData) > 0);
+            List<object> arrayCacheBySymbolBySideData = exchange.safeList(arrayCacheBySymbolBySide, "Data");
+            IList<object> cacheBySymbolBySideData = (arrayCacheBySymbolBySideData != null) ? arrayCacheBySymbolBySideData : arrayCacheBySymbolBySide;
+            Assert((cacheBySymbolBySideData?.Count ?? 0) > 0);
             // Test map[string]map[string]interface{} (ArrayCache.hashmap)
             // Use direct property access for object attributes
             Dictionary<string, object> arrayCacheHashmapDirect = arrayCache.hashmap;

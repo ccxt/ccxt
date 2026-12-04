@@ -2319,7 +2319,7 @@ public partial class aster : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        object response = await this.fapiPublicGetV3PremiumIndex(this.extend(parameters));
+        List<object> response = await this.callAsync<List<object>>("fapiPublicGetV3PremiumIndex", this.extend(parameters));
         //
         //     [
         //         {
@@ -2334,7 +2334,7 @@ public partial class aster : Exchange
         //         }
         //     ]
         //
-        return new ccxt.FundingRates(this.parseFundingRates(this.toArray(response), symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     /**

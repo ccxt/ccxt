@@ -39,8 +39,8 @@ public partial class testMainClass : BaseTest
                 assert(((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((logText + "must return an array. ") + exchange.json(response)));
                 for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    object trade = (response != null && i >= 0 && i < response.Count ? response[i] : null);
-                    object symbol = getValue(trade, "symbol");
+                    IDictionary<string, object> trade = exchange.safeDict(response, i, new Dictionary<string, object>() {});
+                    object symbol = (trade != null && trade.ContainsKey("symbol") ? trade["symbol"] : null);
                     assert((symbol != null), ((logText + "returned a trade without a symbol ") + exchange.json(trade)));
                     testTrade(exchange, skippedProperties, method, trade, ((string)symbol), now, true);
                     testSharedMethods.assertInArray(exchange, skippedProperties, method, trade, "symbol", symbols);

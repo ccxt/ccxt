@@ -749,7 +749,7 @@ public partial class blofin : ccxt.blofin
                 countSymbol = ((string)(unifiedSymbols != null && 0 < unifiedSymbols.Count ? unifiedSymbols[0] : null));
             }
         }
-        object newest = orders;
+        IList<object> newest = orders;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {

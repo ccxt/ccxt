@@ -210,39 +210,39 @@ public partial class BaseTest
             var orderBook = new OrderBook(orderBookInput);
             var limited = new OrderBook(orderBookInput, 5);
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
             limited.limit();
-            Assert(equals(limited, limitedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limited), System.Text.Json.JsonSerializer.SerializeToNode(limitedOrderBookTarget)));
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
             IOrderBookSide bids = orderBook.bids;
             bids.store(1000, 0);
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
             bids.store(3, 4);
             orderBook.limit();
-            Assert(equals(orderBook, storeBid));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(storeBid)));
             bids.store(3, 0);
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
             IOrderBookSide asks = limited.asks;
             asks.store(15.5, 0);
             limited.limit();
-            Assert(equals(limited, limitedDeletedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limited), System.Text.Json.JsonSerializer.SerializeToNode(limitedDeletedOrderBookTarget)));
             
         // --------------------------------------------------------------------------------------------------------------------
         
             var indexedOrderBook = new IndexedOrderBook(indexedOrderBookInput);
             var limitedIndexedOrderBook = new IndexedOrderBook(indexedOrderBookInput, 5);
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, indexedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBookTarget)));
             limitedIndexedOrderBook.limit();
-            Assert(equals(limitedIndexedOrderBook, limitedIndexedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limitedIndexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(limitedIndexedOrderBookTarget)));
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, indexedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBookTarget)));
             IOrderBookSide indexedBids = indexedOrderBook.bids;
             indexedBids.storeArray(new List<object>() {1000, 0, "12345"});
-            Assert(equals(indexedOrderBook, indexedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBookTarget)));
             indexedBids.storeArray(new List<object>() {10, 0, "1234"});
             indexedBids.storeArray(new List<object>() {10, 2, "1231"});
             indexedBids.storeArray(new List<object>() {10, 1, "1232"});
@@ -251,12 +251,12 @@ public partial class BaseTest
             indexedBids.storeArray(new List<object>() {9, 3, "1231"});
             indexedBids.storeArray(new List<object>() {9, 1, "1232"});
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, overwrite1234));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(overwrite1234)));
             indexedOrderBook = new IndexedOrderBook(indexedOrderBookInput);
             IOrderBookSide indexedAsks = indexedOrderBook.asks;
             indexedAsks.storeArray(new List<object>() {13.5, 13, "1244"});
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, overwrite1244));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(overwrite1244)));
             
         // --------------------------------------------------------------------------------------------------------------------
         
@@ -282,18 +282,18 @@ public partial class BaseTest
             var countedOrderBook = new CountedOrderBook(countedOrderBookInput);
             var limitedCountedOrderBook = new CountedOrderBook(countedOrderBookInput, 5);
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, countedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBookTarget)));
             limitedCountedOrderBook.limit();
-            Assert(equals(limitedCountedOrderBook, limitedCountedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limitedCountedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(limitedCountedOrderBookTarget)));
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, countedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBookTarget)));
             IOrderBookSide countedBids = countedOrderBook.bids;
             countedBids.storeArray(new List<object>() {5, 0, 6});
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, countedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBookTarget)));
             countedBids.storeArray(new List<object>() {1, 1, 6});
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, storedCountedOrderbookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(storedCountedOrderbookTarget)));
             
         // --------------------------------------------------------------------------------------------------------------------
         
@@ -356,7 +356,7 @@ public partial class BaseTest
             resetBook.limit();
             resetBook.reset(orderBookInput);
             resetBook.limit();
-            Assert(equals(resetBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(resetBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
             
         // --------------------------------------------------------------------------------------------------------------------
         
@@ -386,18 +386,18 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            Assert(equals(desyncBook, desyncTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(desyncBook), System.Text.Json.JsonSerializer.SerializeToNode(desyncTarget)));
             // every row must be a well formed price and amount pair, the php
             // corruption produced rows holding only an amount
-            List<IOrderBookSide> desyncSides = new List<IOrderBookSide>() {desyncBook.bids, desyncBook.asks};
+            List<List<IList<object>>> desyncSides = new List<List<IList<object>>>() {desyncBook.bids.GetData(), desyncBook.asks.GetData()};
             for (int i = 0; i < (desyncSides?.Count ?? 0); i++)
             {
-                IOrderBookSide side = desyncSides[i];
+                List<IList<object>> side = desyncSides[i];
                 for (int k = 0; k < (side?.Count ?? 0); k++)
                 {
-                    object row = (side != null && k >= 0 && k < side.Count ? side[k] : null);
-                    Assert(getArrayLength(row) >= 2);
-                    Assert(!isEqual(getValue(row, 0), null));
+                    IList<object> row = (side != null && k >= 0 && k < side.Count ? side[k] : null);
+                    Assert((row?.Count ?? 0) >= 2);
+                    Assert(!isEqual((row != null && 0 < row.Count ? row[0] : null), null));
                 }
             }
             
@@ -435,6 +435,6 @@ public partial class BaseTest
             trimAsks.storeArray(new List<object>() {14, 0, "d"});
             trimBids.storeArray(new List<object>() {6, 0, "v"});
             trimIndexedBook.limit();
-            Assert(equals(trimIndexedBook, trimIndexedTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(trimIndexedBook), System.Text.Json.JsonSerializer.SerializeToNode(trimIndexedTarget)));
         }
 }

@@ -810,7 +810,7 @@ public partial class hollaex : Exchange
             string? symbol = this.safeString(market, "symbol", "");
             result[(string)symbol] = this.extend(ccxt.BaseExchange.FromTicker(this.parseTicker(ticker, market)), parameters);
         }
-        return new ccxt.Tickers(this.filterByArrayTickers(result, "symbol", symbols)).tickers;
+        return new ccxt.Tickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbols)).tickers;
     }
 
     public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)

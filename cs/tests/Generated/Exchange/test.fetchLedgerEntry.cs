@@ -10,13 +10,13 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchLedgerEntry(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchLedgerEntry";
-        List<object> items = await invokeExchangeDynamicallyList(exchange, "fetchLedger", code);
+        List<Dictionary<string, object>> items = await invokeExchangeDynamicallyDictList(exchange, "fetchLedger", code);
         int length = (items?.Count ?? 0);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, items, code);
         if (length > 0)
         {
-            object firstItem = (items != null && 0 < items.Count ? items[0] : null);
-            object id = getValue(firstItem, "id");
+            Dictionary<string, object> firstItem = (items != null && 0 < items.Count ? items[0] : null);
+            object id = (firstItem != null && firstItem.ContainsKey("id") ? firstItem["id"] : null);
             if ((id != null))
             {
                 Dictionary<string, object> item = await invokeExchangeDynamicallyDict(exchange, "fetchLedgerEntry", id);

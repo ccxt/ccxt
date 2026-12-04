@@ -10,7 +10,7 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchBorrowInterest(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code, object symbol)
     {
         string method = "fetchBorrowInterest";
-        List<object> borrowInterest = await invokeExchangeDynamicallyList(exchange, "fetchBorrowInterest", code, symbol);
+        List<Dictionary<string, object>> borrowInterest = await invokeExchangeDynamicallyDictList(exchange, "fetchBorrowInterest", code, symbol);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, borrowInterest, code);
         for (int i = 0; i < (borrowInterest?.Count ?? 0); i++)
         {

@@ -64,7 +64,7 @@ public partial class testMainClass : BaseTest
                 }
                 for (int i = 0; i < hxArr2571.Count; i++)
                 {
-                    testOHLCV(exchange, skippedProperties, method, (i >= 0 && i < hxArr2571.Count ? hxArr2571[i] : null), symbol, now);
+                    testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, new List<object>() {}), symbol, now);
                 }
                 if ((((now - startTime)) > maxIdleTime))
                 {

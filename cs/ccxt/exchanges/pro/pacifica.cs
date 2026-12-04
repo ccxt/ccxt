@@ -704,10 +704,10 @@ public partial class pacifica : ccxt.pacifica
                 { "source", "prices" },
             } },
         };
-        object tickers = await this.watch(url, messageHash, this.extend(request, parameters), messageHash);
+        Dictionary<string, object> tickers = await this.watch<Dictionary<string, object>>(url, messageHash, this.extend(request, parameters), messageHash);
         if (this.newUpdates)
         {
-            return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(tickers, "symbol", symbolsNormalized));
+            return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((tickers == null ? null : new List<object>(tickers.Values)), "symbol", symbolsNormalized));
         }
         return ccxt.BaseExchange.ToTickers(this.tickers);
     }

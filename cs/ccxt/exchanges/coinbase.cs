@@ -2422,7 +2422,7 @@ public partial class coinbase : Exchange
             string? symbol = this.safeString(market, "symbol", "");
             result[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(rates, baseId, new Dictionary<string, object>() {}), market));
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized));
     }
 
     public async virtual Task<ccxt.Tickers> FetchTickersV3(IList<object>? symbols = null, IDictionary<string, object> parameters = null)
@@ -2502,7 +2502,7 @@ public partial class coinbase : Exchange
             string? symbol = this.safeString(market, "symbol", "");
             result[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(data, i, new Dictionary<string, object>() {}), market));
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized));
     }
 
     /**

@@ -35,13 +35,13 @@ public partial class BaseTest
             if ((expectEnabled == true))
             {
                 Assert(isEqual(isSandboxModeEnabled, true));
-                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("api") ? exchange.urls["api"] : null), "public"), "https://testnet.org"));
-                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("apiBackup") ? exchange.urls["apiBackup"] : null), "public"), "https://example.com"));
+                Assert(isEqual(exchange.safeString(exchange.safeValue(exchange.urls, "api"), "public"), "https://testnet.org"));
+                Assert(isEqual(exchange.safeString(exchange.safeValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
             } else
             {
                 Assert(!isEqual(isSandboxModeEnabled, true));
-                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("api") ? exchange.urls["api"] : null), "public"), "https://example.com"));
-                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("test") ? exchange.urls["test"] : null), "public"), "https://testnet.org"));
+                Assert(isEqual(exchange.safeString(exchange.safeValue(exchange.urls, "api"), "public"), "https://example.com"));
+                Assert(isEqual(exchange.safeString(exchange.safeValue(exchange.urls, "test"), "public"), "https://testnet.org"));
             }
         }
         public void helperTestInitSandbox()

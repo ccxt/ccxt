@@ -480,7 +480,7 @@ public partial class hitbtc : ccxt.hitbtc
                 { "symbols", marketIds },
             } },
         };
-        object newTickers = await this.subscribePublic<object>(name, "tickers", symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        Dictionary<string, object> newTickers = await this.subscribePublic<Dictionary<string, object>>(name, "tickers", symbolsNormalized, this.deepExtend(request, paramsOmitted));
         // a per-symbol hash resolves one ticker, the batch hash resolves the list
         bool isBatch = (name?.IndexOf("batch", StringComparison.Ordinal) ?? -1) >= 0;
         bool resolvedPerSymbol = !isBatch && ((symbolsNormalized != null));
@@ -497,7 +497,7 @@ public partial class hitbtc : ccxt.hitbtc
                 return ccxt.BaseExchange.ToTickers(tickers);
             }
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(newTickers, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArray((newTickers == null ? null : new List<object>(newTickers.Values)), "symbol", symbolsNormalized));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
@@ -542,7 +542,7 @@ public partial class hitbtc : ccxt.hitbtc
         //
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         List<object> marketIds = new List<object>(data.Keys);
-        List<object> result = new List<object>() {};
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
         string topic = "tickers";
         for (int i = 0; i < marketIds.Count; i++)
         {
@@ -551,7 +551,7 @@ public partial class hitbtc : ccxt.hitbtc
             string? symbol = this.safeSymbol(marketId, market);
             ccxt.Ticker ticker = this.parseWsTicker(this.safeDict(data, marketId, new Dictionary<string, object>() {}), market);
             this.tickers[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
-            result.Add(ccxt.BaseExchange.FromTicker(ticker));
+            result[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
             string messageHash = ((topic + "::") + symbol);
             client.resolve(ccxt.BaseExchange.FromTicker(ticker), messageHash);
         }
@@ -648,7 +648,7 @@ public partial class hitbtc : ccxt.hitbtc
                 { "symbols", marketIds },
             } },
         };
-        object newTickers = await this.subscribePublic<object>(name, "bidask", symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        Dictionary<string, object> newTickers = await this.subscribePublic<Dictionary<string, object>>(name, "bidask", symbolsNormalized, this.deepExtend(request, paramsOmitted));
         // a per-symbol hash resolves one ticker, the batch hash resolves the list
         bool isBatch = (name?.IndexOf("batch", StringComparison.Ordinal) ?? -1) >= 0;
         if (this.newUpdates)
@@ -664,7 +664,7 @@ public partial class hitbtc : ccxt.hitbtc
                 return ccxt.BaseExchange.ToTickers(tickers);
             }
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(newTickers, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArray((newTickers == null ? null : new List<object>(newTickers.Values)), "symbol", symbolsNormalized));
     }
 
     public virtual void handleBidAsk(WebSocketClient client, Dictionary<string, object> message)
@@ -685,7 +685,7 @@ public partial class hitbtc : ccxt.hitbtc
         //
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         List<object> marketIds = new List<object>(data.Keys);
-        List<object> result = new List<object>() {};
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
         string topic = "bidask";
         for (int i = 0; i < marketIds.Count; i++)
         {
@@ -694,7 +694,7 @@ public partial class hitbtc : ccxt.hitbtc
             string? symbol = this.safeSymbol(marketId, market);
             Dictionary<string, object> ticker = this.parseWsBidAsk(this.safeDict(data, marketId, new Dictionary<string, object>() {}), market);
             this.bidsasks[(string)symbol] = ticker;
-            result.Add(ticker);
+            result[(string)symbol] = ticker;
             string messageHash = ((topic + "::") + symbol);
             client.resolve(ticker, messageHash);
         }

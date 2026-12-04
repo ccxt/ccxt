@@ -46,7 +46,7 @@ public partial class testMainClass : BaseTest
         Int64 now = exchange.milliseconds();
         for (int i = 0; i < (ohlcvs?.Count ?? 0); i++)
         {
-            testOHLCV(exchange, skippedProperties, method, (ohlcvs != null && i >= 0 && i < ohlcvs.Count ? ohlcvs[i] : null), symbol, now);
+            testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, new List<object>() {}), symbol, now);
         }
         Int64 durationMs = (exchange.parseTimeframe(timeframe) * 1000L);
         int barsLength = (ohlcvs?.Count ?? 0);

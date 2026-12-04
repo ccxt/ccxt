@@ -444,7 +444,7 @@ public partial class testMainClass : BaseTest
                 assertCurrencyCode(exchange, skippedProperties, method, entry, (feeObject != null && feeObject.ContainsKey("currency") ? feeObject["currency"] : null));
             }
         }
-        public void assertTimestampOrder(BaseExchange exchange, object method, object codeOrSymbol, IList<object> items, bool? ascending = null)
+        public void assertTimestampOrder(BaseExchange exchange, object method, object codeOrSymbol, IReadOnlyList<object> items, bool? ascending = null)
         {
             ascending ??= true;
             for (int i = 0; (i < (items?.Count ?? 0)); i++)
@@ -555,9 +555,9 @@ public partial class testMainClass : BaseTest
             assert(!(bestBid == null) && !(bestAsk == null), ((((((((logText + " ") + exchange.id) + " could not get best bid/ask for ") + symbol) + " using ") + usedMethod) + " while testing ") + method));
             return new List<object>() {bestBid, bestAsk};
         }
-        async public Task<object> fetchOrder(BaseExchange exchange, object symbol, object orderId, IDictionary<string, object> skippedProperties)
+        async public Task<IDictionary<string, object>> fetchOrder(BaseExchange exchange, object symbol, object orderId, IDictionary<string, object> skippedProperties)
         {
-            object fetchedOrder = null;
+            IDictionary<string, object> fetchedOrder = null;
             object originalId = orderId;
             // set 'since' to 5 minute ago for optimal results
             Int64 sinceTime = (exchange.milliseconds() - ((1000L * 60L) * 5));
@@ -568,7 +568,7 @@ public partial class testMainClass : BaseTest
                 string? singularFetchName = ((string)methods_singular[i]);
                 if ((!isEqual((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null), null)) && (!isEqual((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null), false)))
                 {
-                    object currentOrder = await invokeExchangeDynamically(exchange, singularFetchName, originalId, symbol);
+                    Dictionary<string, object> currentOrder = await invokeExchangeDynamicallyDict(exchange, singularFetchName, originalId, symbol);
                     // if there is an id inside the order, it means the order was fetched successfully
                     if (isEqual(exchange.safeString(currentOrder, "id"), originalId))
                     {
@@ -594,7 +594,7 @@ public partial class testMainClass : BaseTest
                         bool found = false;
                         for (int j = 0; j < (orders?.Count ?? 0); j++)
                         {
-                            object currentOrder = exchange.safeValue(orders, j);
+                            IDictionary<string, object> currentOrder = exchange.safeDict(orders, j);
                             if (isEqual(exchange.safeString(currentOrder, "id"), originalId))
                             {
                                 fetchedOrder = currentOrder;
@@ -744,9 +744,9 @@ public partial class testMainClass : BaseTest
             // there, so an empty array response is shape indeterminate and accepted, observed
             // as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
             bool isEmptyArrayResponse = false;
-            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen35358))
+            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen35357))
             {
-                int responseLength = hxLen35358.Count;
+                int responseLength = hxLen35357.Count;
                 isEmptyArrayResponse = ((responseLength == 0));
             }
             string hintText = "";
@@ -763,7 +763,7 @@ public partial class testMainClass : BaseTest
             {
                 logText = ((logText + " ") + hint);
             }
-            if (!(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && entry is System.Collections.IList hxArr36033))
+            if (!(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && entry is System.Collections.IList hxArr36032))
             {
                 assert(false, ("response is expected to be an array" + (logText)));
                 throw new Exception();
@@ -772,7 +772,7 @@ public partial class testMainClass : BaseTest
             {
                 return;
             }
-            assert(hxArr36033.Count > 0, (("response is expected to be a non-empty array" + (logText)) + " (add \"emptyResponse\" in skip-tests.json to skip this check)"));
+            assert(hxArr36032.Count > 0, (("response is expected to be a non-empty array" + (logText)) + " (add \"emptyResponse\" in skip-tests.json to skip this check)"));
         }
         public void assertRoundMinuteTimestamp(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key)
         {
