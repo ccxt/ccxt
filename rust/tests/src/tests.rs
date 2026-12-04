@@ -227,9 +227,9 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             let mut isRequired: Value = get_value(&reqCreds, &credential);
             if (is_equal(&isRequired, &Value::Bool(true))) && (getExchangeProp(exchange.clone(), credential.clone(), &[]) == Value::Null) {
                 let mut fullKey: String = format!("{}{}", Value::Str(format!("{}{}", exchangeId, "_").into()), credential);
-                let mut credentialEnvName: Value = Value::from(fullKey.to_uppercase()); // example: KRAKEN_APIKEY
+                let mut credentialEnvName: String = fullKey.to_uppercase(); // example: KRAKEN_APIKEY
                 let mut envVars: Value = getEnvVars();
-                let mut credentialValue: Value = (if (in_op(&envVars, &credentialEnvName)) { envVars.as_map().and_then(|__m| credentialEnvName.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null) } else { Value::Null });
+                let mut credentialValue: Value = exchange.safe_string2(envVars, Value::Str(format!("{}{}", "CCXT_", credentialEnvName).into()), Value::from(credentialEnvName.as_str()), &[]);
                 if (credentialValue != Value::Null) && (credentialValue.as_str() != Some("")) {
                     setExchangeProp(exchange.clone(), credential, credentialValue);
                 }
