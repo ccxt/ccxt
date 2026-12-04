@@ -4881,10 +4881,12 @@ class NewTranspiler {
             if (!isWs) {
                 // REST tests hold the exchange as `BaseExchange`, so a unified call can bind neither statically (prediction is a sibling tier) nor through `dynamic`: the DLR picks the overload from the arguments' STATIC type. Typed list/dict cores route through the concrete return-typed wrappers.
                 regexes = regexes.concat([
-                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchClosedOrders|fetchTransactions|fetchDeposits|fetchFundingRateHistory|fetchLedger|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades|fetchTransfers|fetchWithdrawals)\(\s*\)/g, 'await invokeExchangeDynamicallyList(exchange, "$1")' ],
-                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchClosedOrders|fetchTransactions|fetchDeposits|fetchFundingRateHistory|fetchLedger|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades|fetchTransfers|fetchWithdrawals)\(/g, 'await invokeExchangeDynamicallyList(exchange, "$1", ' ],
-                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
-                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
+                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(\s*\)/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1")' ],
+                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1", ' ],
+                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(\s*\)/g, 'await invokeExchangeDynamicallyList(exchange, "$1")' ],
+                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(/g, 'await invokeExchangeDynamicallyList(exchange, "$1", ' ],
+                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
+                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
                     [ /await exchange\.(\w+)\(\s*\)/g, 'await invokeExchangeDynamically(exchange, "$1")' ],
                     [ /await exchange\.(\w+)\(/g, 'await invokeExchangeDynamically(exchange, "$1", ' ],
                 ]);
@@ -8733,6 +8735,7 @@ function h140C01RewriteTestCallDynamically (content: string): string {
     if (!content.includes ('callDynamically(exchange, ')) { return content; }
     const fn = content.includes ('string method = "watchLiquidations";') ? 'invokeExchangeDynamicallyList' : 'invokeExchangeDynamically';
     return content
+        .replace (/await \(\(Task<object>\)callDynamically\(exchange, singularFetchName, new object\[\] \{ ([^}]+) \}\)\)/g, 'await invokeExchangeDynamicallyDict(exchange, singularFetchName, $1)')
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{\s*\}\)\)/g, `await ${fn}(exchange, $1)`)
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{ ([^}]+) \}\)\)/g, `await ${fn}(exchange, $1, $2)`);
 }

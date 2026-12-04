@@ -223,7 +223,7 @@ public partial class BaseExchange
     public object timeout { get; set; } = 10000;
 
     public object last_response_headers { get; set; }
-    public object last_request_headers { get; set; }
+    public IDictionary<string, object> last_request_headers { get; set; }
     public object last_json_response { get; set; }
     public string? last_http_response { get; set; } = null;
 

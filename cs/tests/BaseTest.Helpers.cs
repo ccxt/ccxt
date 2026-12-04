@@ -114,6 +114,12 @@ public partial class testMainClass : BaseTest
         return JsonHelper.Deserialize((string)a);
     }
 
+    public Dictionary<string, object> jsonParseDict(object a)
+    {
+        var parsed = JsonHelper.Deserialize((string)a);
+        return parsed as Dictionary<string, object> ?? (parsed is IDictionary<string, object> d ? new Dictionary<string, object>(d) : null);
+    }
+
     void initEnv()
     {
         var vars = Environment.GetEnvironmentVariables();
@@ -168,14 +174,12 @@ public partial class testMainClass : BaseTest
         return JsonHelper.Deserialize(text);
     }
 
-    public static List<object> ioFileReadList(string path)
+    public static List<object> ioFileReadList(object path2)
     {
+        var path = path2 as string;
         var text = System.IO.File.ReadAllText(path);
-        using (var sr = new StringReader(text))
-        using (var jr = new Newtonsoft.Json.JsonTextReader(sr) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None })
-        {
-            return Newtonsoft.Json.Linq.JArray.Load(jr).Select(JsonHelper.ToObject).ToList();
-        }
+        var parsed = JsonHelper.Deserialize(text);
+        return parsed as List<object> ?? (parsed is IList<object> list ? new List<object>(list) : null);
     }
 
     public static List<string> ioDirRead(object path2)
@@ -239,6 +243,22 @@ public partial class testMainClass : BaseTest
     {
         var res = await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
         return res as Dictionary<string, object> ?? (res is IDictionary<string, object> dict ? new Dictionary<string, object>(dict) : null);
+    }
+
+    public static async Task<List<Dictionary<string, object>>> invokeExchangeDynamicallyDictList(object exchange, string methodName, params object[] args)
+    {
+        var res = await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
+        if (res is List<Dictionary<string, object>> typed) return typed;
+        if (res is IList<object> list)
+        {
+            var outList = new List<Dictionary<string, object>>(list.Count);
+            foreach (var item in list)
+            {
+                outList.Add(item as Dictionary<string, object> ?? (item is IDictionary<string, object> d ? new Dictionary<string, object>(d) : null));
+            }
+            return outList;
+        }
+        return null;
     }
 
     public async Task<object> callExchangeMethodDynamically(object exchange, object methodName, params object[] args)
