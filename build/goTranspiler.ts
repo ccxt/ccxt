@@ -3,7 +3,7 @@ import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
 import { createFolderRecursively, overwriteFile, checkCreateFolder } from './fsLocal.js';
-import { installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06, installH145G04, installH145G05 } from './go-worker.js';
+import { installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06, installH145G04, installH145G05, installH145G06 } from './go-worker.js';
 import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
 // import { writeFile } from 'fs/promises';
 import { platform } from 'process';
@@ -9930,6 +9930,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h145g04TypedChanAndTupleLocals (content) : content;
     content = path.endsWith ('.go') ? h145g02WrapLongLines (content) : content;
     content = path.endsWith ('.go') ? h145g05TypedGoChanLocals (content) : content;
+    content = path.endsWith ('.go') ? h145g06TypedGoLocals (path, content) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -10837,6 +10838,7 @@ class NewTranspiler {
         installH144G06 (this.transpiler.goTranspiler);
         installH145G04 (this.transpiler.goTranspiler);
         installH145G05 (this.transpiler.goTranspiler);
+        installH145G06 (this.transpiler.goTranspiler);
     }
 
     // The base files are assembled from the part of the printed body after its delimiter, which cuts
@@ -13028,6 +13030,7 @@ async function runMain () {
             [ 'h145g01 typed channel-return locals: ', h145g01TypedChanRecvLocalsSelfTest, true ],
             [ 'h145g02 r*.Value locals & long400: ', h145g02SelfTest, true ],
             [ 'h145g05 typed goChan3 locals: ', h145g05TypedGoChanLocalsSelfTest, true ],
+            [ 'h145g06 typed Go locals: ', h145g06TypedGoLocalsSelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -24796,4 +24799,623 @@ function h145g05TypedGoChanLocalsSelfTest (ok: SelfTestOk): void {
     ok (selfNestDictOut.includes ('var data map[string]any') && selfNestDictOut.includes ('dataNext'), 'self-nested SafeDict typed: ' + selfNestDictOut);
     const unsafeEscape = 'func (this *Ex) f() {\n\tvar response []any = r.Value\n\tvar ticker any = nil\n\tfor i := 0; i < len(response); i++ {\n\t\tvar entry any = this.SafeDict(response, i)\n\t\tticker = entry\n\t}\n\t_ = ticker\n}\n';
     ok (h145g05TypedGoChanLocals (unsafeEscape) === unsafeEscape, 'nil-escape to any local rejected');
+}
+
+// ---- H145-G06: Go untyped venue-method, indexed, ident-copy & mapLit/sliceLit locals ----
+function h145g06StrengthenedMethods (): Record<string, Record<string, string>> {
+    return {
+        'Phemex': { 'FromEn': '*string', 'FromEp': '*string', 'FromEv': '*string', 'FromEr': '*string', 'ParseSafeNumber': '*float64' },
+        'Modetrade': { 'ParseTokenAndFeeTemp': 'map[string]any' },
+        'Woo': { 'ParseTokenAndFeeTemp': 'map[string]any' },
+        'Woofipro': { 'ParseTokenAndFeeTemp': 'map[string]any' },
+        'Htx': { 'GetUrlByMarketType': '*string' },
+        'Dydx': { 'RetrieveCredentials': 'map[string]any', 'SignOnboardingAction': 'map[string]any' },
+        'Extended': { 'GetExtendedStarkAmount': '*string', 'GetExtendedDomainHash': '*string' },
+        'Bitrue': { 'ConvertFromRawQuantity': '*float64', 'FindSwapMarketByWsBaseQuote': 'map[string]any' },
+        'Binance': { 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
+        'Kucoin': { 'GetCurrentPosition': 'map[string]any' },
+        'Aster': { 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
+        'Bigone': { 'ParseContractBidsAsks': '[]any' },
+        'Bithumb': { 'FixCommaNumber': '*string' },
+        'Paradex': { 'FilterTransactionsByKind': '[]any' },
+        'Hyperliquid': { 'ActionHash': '[]byte', 'OutcomeEncoding': 'int64' },
+        'Opinion': { 'OpinionOutcomeByMarketIdSide': 'map[string]any' },
+        'Upbit': { 'CalcOrderPrice': '*string' },
+        'Nado': { 'CreateOrderAppendix': '*string' },
+        'Hibachi': { 'OrderMessage': '[]byte' },
+        'Predictfun': { 'OutcomeForToken': 'map[string]any' },
+        'Limitless': { 'GetOutcomeBySlugAndLabel': 'map[string]any' },
+        'BaseExchange': { 'AddKeyInArrayItems': '[]any', 'FilterByKey': '[]any', 'FilterBySymbol': '[]any', 'ParseOrderBookBidsAsksL3': '[]any', 'SetTakeProfitAndStopLossParams': 'map[string]any', 'RemoveRepeatedTradesFromArray': '[]any', 'InvertFlatStringDictionary': 'map[string]any' },
+    };
+}
+
+function h145g06CallReturnTypes (): Record<string, string> {
+    return {
+        'ParseOrderStatus': '*string',
+        'ParseOrderType': '*string',
+        'ParseOrderSideValue': '*string',
+        'ParseOrderTimeInForceValue': '*string',
+        'FromWei': '*float64',
+        'ParseX18': '*float64',
+        'ParseTransactionDate': '*int64',
+        'ReadFile': 'string',
+        'EthChecksumAddress': 'string',
+        'DecryptPrivateKey': '[]byte',
+        'SafePredictionTrade': 'map[string]any',
+        'SafePredictionPosition': 'map[string]any',
+        'ParsePredictionTrade': 'map[string]any',
+        'Account': 'map[string]any',
+        'ParseMarket': 'map[string]any',
+        'HandleRouteAndParams': 'map[string]any',
+        'Extend': 'map[string]any',
+        'ParseOrderTrade': 'map[string]any',
+        'RemoveRepeatedElementsFromArray': '[]any',
+        'CustomParseBidAsk': '[]any',
+        'ParseEventToMarkets': '[]any',
+        'SapiPostEquityTokenizedRedeem': '<-chan EndpointResult[map[string]any]',
+        'SapiGetEquityTokenizedConvertStatus': '<-chan EndpointResult[map[string]any]',
+        'SapiGetEquityTokenizedHistory': '<-chan EndpointResult[map[string]any]',
+        'PrivateDeleteOrdersAll': '<-chan EndpointResult[map[string]any]',
+        'FromEn': '*string',
+        'FromEp': '*string',
+        'FromEv': '*string',
+        'FromEr': '*string',
+        'ParseSafeNumber': '*float64',
+        'ParseTokenAndFeeTemp': 'map[string]any',
+        'GetUrlByMarketType': '*string',
+        'RetrieveCredentials': 'map[string]any',
+        'GetExtendedStarkAmount': '*string',
+        'GetExtendedDomainHash': '*string',
+        'ConvertFromRawQuantity': '*float64',
+        'FindSwapMarketByWsBaseQuote': 'map[string]any',
+        'GetCurrentPosition': 'map[string]any',
+        'ParseAccountPosition': 'map[string]any',
+        'ParseAccountPositions': '[]any',
+        'ParseContractBidsAsks': '[]any',
+        'FixCommaNumber': '*string',
+        'FilterTransactionsByKind': '[]any',
+        'ActionHash': '[]byte',
+        'OutcomeEncoding': 'int64',
+        'OpinionOutcomeByMarketIdSide': 'map[string]any',
+        'CalcOrderPrice': '*string',
+        'AddKeyInArrayItems': '[]any',
+        'FilterByKey': '[]any',
+        'FilterBySymbol': '[]any',
+        'ParseOrderBookBidsAsksL3': '[]any',
+        'SetTakeProfitAndStopLossParams': 'map[string]any',
+        'RemoveRepeatedTradesFromArray': '[]any',
+        'InvertFlatStringDictionary': 'map[string]any',
+        'SignOnboardingAction': 'map[string]any',
+        'OutcomeForToken': 'map[string]any',
+        'GetOutcomeBySlugAndLabel': 'map[string]any',
+        'OrderMessage': '[]byte',
+        'CreateOrderAppendix': '*string',
+    };
+}
+
+function h145g06TupleReturnTypes (): Record<string, [ string | undefined, string | undefined ]> {
+    return {
+        'HandlePostOnly': [ 'bool', 'map[string]any' ],
+        'HandleOptionBoolAndParams': [ 'bool', 'map[string]any' ],
+        'HandleOptionStringAndParams': [ '*string', 'map[string]any' ],
+        'HandleOptionStringAndParams2': [ '*string', 'map[string]any' ],
+        'HandleOptionIntegerAndParams': [ 'int64', 'map[string]any' ],
+        'HandleOptionAndParams': [ undefined, 'map[string]any' ],
+        'HandleOptionAndParams2': [ undefined, 'map[string]any' ],
+        'HandleMarketTypeAndParams': [ '*string', 'map[string]any' ],
+        'HandleSubTypeAndParams': [ '*string', 'map[string]any' ],
+        'HandleMarginModeAndParams': [ '*string', 'map[string]any' ],
+        'HandleProductTypeAndParams': [ '*string', 'map[string]any' ],
+        'HandleParamString': [ '*string', 'map[string]any' ],
+        'HandleParamBool': [ '*bool', 'map[string]any' ],
+        'HandleParamInteger': [ '*int64', 'map[string]any' ],
+        'GetInstType': [ '*string', 'map[string]any' ],
+        'OrderRequest': [ 'map[string]any', 'map[string]any' ],
+    };
+}
+
+function h145g06StrengthenMethodReturns (content: string): string {
+    const strengthenedMethods = h145g06StrengthenedMethods ();
+    const lines = content.split ('\n');
+    const masked = goMaskGoCode (content).split ('\n');
+    const blocks: any[] = goTextBlocks (masked).blocks;
+    const funcs = blocks.filter ((b: any) => (b.depth === 1) && masked[b.open].startsWith ('func '));
+    let changed = false;
+    for (let fi = funcs.length - 1; fi >= 0; fi--) {
+        const fn = funcs[fi];
+        const hm = /^func \(\w+ \*(\w+)\) (\w+)\(([^\n]*)\) any \{$/.exec (lines[fn.open]);
+        if (hm === null) { continue; }
+        const [ , recv, meth ] = hm;
+        const retType = strengthenedMethods[recv]?.[meth];
+        if (retType === undefined) { continue; }
+        let body = lines.slice (fn.open + 1, fn.close).join ('\n');
+        if ((recv === 'Phemex') && (meth === 'FromEn')) {
+            if (!/^\treturn precise\.(?:ToString|String)\(\)$/m.test (body) || /\bres\b/.test (body)) { continue; }
+            body = body.replace (/^(\t)return (precise\.(?:ToString|String)\(\))$/m, '$1res := $2\n$1return &res');
+        } else if (meth === 'ParseTokenAndFeeTemp') {
+            if (!/^\tvar fee any = nil$/m.test (body)) { continue; }
+            body = body.replace (/^\tvar fee any = nil$/m, '\tvar fee map[string]any = nil');
+        } else if ((recv === 'Htx') && (meth === 'GetUrlByMarketType')) {
+            if (!/^\tvar hostnameURL any = nil$/m.test (body) || !/^\tvar url any = nil$/m.test (body) || /\burlStr\b/.test (body)) { continue; }
+            body = body
+                .replace (/^\tvar hostnameURL any = nil$/m, '\tvar hostnameURL *string = nil')
+                .replace (/^\tvar url any = nil$/m, '\tvar url *string = nil')
+                .replace (/^(\t+)if derefPtr := (this\.SafeString2?\([^\n]+\)); derefPtr != nil \{\n\1\t(hostnameURL|url) = \*derefPtr\n\1\} else \{\n\1\t\3 = nil\n\1\}$/gm, '$1$3 = $2')
+                .replace (/^(\t+)url = (this\.ImplodeParams\(hostnameURL, hostname\))$/m, '$1urlStr := $2\n$1url = &urlStr');
+        } else if ((recv === 'Upbit') && (meth === 'CalcOrderPrice')) {
+            if (!/^\tvar quoteAmount any = nil$/m.test (body)) { continue; }
+            body = body
+                .replace (/^\tvar quoteAmount any = nil$/m, '\tvar quoteAmount *string = nil')
+                .replace (/^(\t+)if derefPtr := (this\.CostToPrecision\([^\n]+\)); derefPtr != nil \{\n\1\tquoteAmount = \*derefPtr\n\1\} else \{\n\1\tquoteAmount = nil\n\1\}$/gm, '$1quoteAmount = $2');
+        } else if ((recv === 'Dydx') && (meth === 'RetrieveCredentials')) {
+            if (!/return this\.SafeDict\(this\.Options, "dydxCredentials", map\[string\]any\{\}\)/.test (body) || /\bres\b/.test (body)) { continue; }
+            body = body.replace (/^(\t+)return this\.SafeDict\(this\.Options, "dydxCredentials", map\[string\]any\{\}\)$/gm, '$1if res, ok := this.Options["dydxCredentials"].(map[string]any); ok {\n$1\treturn res\n$1}\n$1return map[string]any{}');
+        } else if ((recv === 'Kucoin') && (meth === 'GetCurrentPosition')) {
+            if (!/^\treturn this\.SafeDict\(values, 0\)$/m.test (body) || /\bres\b/.test (body)) { continue; }
+            body = body.replace (/^(\t)return this\.SafeDict\(values, 0\)$/m, '$1if len(values) > 0 {\n$1\tres, _ := values[0].(map[string]any)\n$1\treturn res\n$1}\n$1return nil');
+        } else if ((recv === 'Opinion') && (meth === 'OpinionOutcomeByMarketIdSide')) {
+            if (!/^\t+return this\.SafeDict\(outcomes, index\)$/m.test (body) || /\bres\b/.test (body)) { continue; }
+            body = body.replace (/^(\t+)return this\.SafeDict\(outcomes, index\)$/m, '$1if index >= 0 && index < len(outcomes) {\n$1\tres, _ := outcomes[index].(map[string]any)\n$1\treturn res\n$1}\n$1return nil');
+        } else if ((recv === 'Extended') && (meth === 'GetExtendedStarkAmount')) {
+            if (!/^\treturn result$/m.test (body)) { continue; }
+            body = body.replace (/^(\t)return result$/m, '$1return &result');
+        } else if ((recv === 'Bitrue') && (meth === 'ConvertFromRawQuantity')) {
+            if (!/^\treturn \(\*rawQuantity \* \*contractSize\)$/m.test (body) || /\bres\b/.test (body)) { continue; }
+            body = body.replace (/^(\t)return (\(\*rawQuantity \* \*contractSize\))$/m, '$1res := $2\n$1return &res');
+        } else if ((recv === 'Nado') && (meth === 'CreateOrderAppendix')) {
+            if (!/^\tvar appendix any = "1"(?: \/\/[^\n]*)?$/m.test (body) || /\bappendixStr\b/.test (body)) { continue; }
+            body = body.replace (/^(\t)var appendix any = "1"([^\n]*)$/m, '$1appendixStr := "1"$2\n$1var appendix *string = &appendixStr');
+        }
+        const newHeader = lines[fn.open].replace (/\) any \{$/, ') ' + retType + ' {');
+        const bodyLines = body.split ('\n');
+        lines.splice (fn.open, fn.close - fn.open, newHeader, ...bodyLines);
+        changed = true;
+    }
+    return changed ? lines.join ('\n') : content;
+}
+
+function h145g06IsNillableType (t: string): boolean {
+    return t.startsWith ('*') || t.startsWith ('map[') || t.startsWith ('[]') || t.startsWith ('<-chan ');
+}
+
+function h145g06IsComparableType (t: string): boolean {
+    return !t.startsWith ('map[') && !t.startsWith ('[]');
+}
+
+function h145g06HasNonNilEq (ml: string, name: string, targetType?: string): boolean {
+    let stripped = ml.replace (new RegExp ('(?<![\\w.])' + name + '\\s*[!=]=\\s*nil\\b|\\bnil\\s*[!=]=\\s*' + name + '\\b', 'g'), '');
+    if (targetType === 'bool') {
+        stripped = stripped.replace (new RegExp ('(?<![\\w.])' + name + '\\s*[!=]=\\s*(?:true|false)\\b|\\b(?:true|false)\\s*[!=]=\\s*' + name + '\\b', 'g'), '');
+    }
+    return new RegExp ('(?<![\\w.])' + name + '\\s*[!=]=|[!=]=\\s*' + name + '\\b').test (stripped);
+}
+
+function h145g06FreshName (fnText: string, base: string, used: Set<string>): string {
+    let idx = 1;
+    let cand = base;
+    while (used.has (cand) || new RegExp ('\\b' + cand + '\\b').test (fnText)) {
+        idx += 1;
+        cand = base + String (idx);
+    }
+    used.add (cand);
+    return cand;
+}
+
+function h145g06SplitTrailingComment (rawLine: string, _maskedLine: string): [ string, string ] {
+    const noStr = goMaskGoCode (rawLine, false);
+    const cIdx = noStr.indexOf ('//');
+    const code = (cIdx >= 0 ? rawLine.slice (0, cIdx) : rawLine).trimEnd ();
+    const trail = rawLine.slice (code.length);
+    return [ code, trail ];
+}
+
+function h145g06TypedGoLocals (path: string, content: string): string {
+    if (content.startsWith ('package base\n') || /_(?:wrapper|test)\.go$/.test (path)) { return content; }
+    let text = h145g06StrengthenMethodReturns (content);
+    if (text.indexOf (' any = ') < 0) { return text; }
+    let lines = text.split ('\n');
+    let masked = goMaskGoCode (text).split ('\n');
+    let blocks: any[] = goTextBlocks (masked).blocks;
+    let funcs = blocks.filter ((b: any) => (b.depth === 1) && masked[b.open].startsWith ('func '));
+    let changed = (text !== content);
+
+    // Sub-pass A: block-scoped indexed access locals -> native comma-ok map[string]any / []any
+    const dictParseRe = /this\.Parse(?:Trade|Order|Market|Ticker|Position|Balance|Transaction|FundingRate|FundingRateHistoryRow|Ledger|LedgerEntry|Liquidation|Currency|Leverage|Margin|BorrowRate|WsOrder|WsTrade|WsPosition|WsTicker|WsBalance|WsFundingRate|Prediction\w+)\(/;
+    const listParseRe = /this\.Parse(?:OHLCV|BidAsk|OrderBook)\(/;
+    for (const fn of funcs) {
+        const paramTypes = h144g04ParseParamTypes (masked[fn.open]);
+        const anyContainers = new Set<string> ();
+        for (const [ pName, pType ] of paramTypes.entries ()) {
+            if ((pType === '[]any') || (pType === 'map[string]any')) { anyContainers.add (pName); }
+        }
+        for (let k = fn.open + 1; k < fn.close; k++) {
+            const ml = masked[k];
+            const dm = /^\t+var (\w+) (\[\]any|map\[string\]any)(?:\s*=|$)/.exec (ml);
+            if (dm !== null) { anyContainers.add (dm[1]); }
+            const cm = /^\t+var (\w+), _ = [^\n]+\.\((\[\]any|map\[string\]any)\)$/.exec (ml);
+            if (cm !== null) { anyContainers.add (cm[1]); }
+            const sm = /^\t+(?:if\s+)?(\w+)(?:,\s*\w+)?\s*:=\s*[^\n]+\.\((\[\]any|map\[string\]any)\)/.exec (ml);
+            if (sm !== null) { anyContainers.add (sm[1]); }
+        }
+        for (let k = fn.open + 1; k < fn.close; k++) {
+            const mlk = masked[k].trimEnd ();
+            const im = /^(\t+)var (\w+) any = ([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*)\[([^\[\]\n]+)\]$/.exec (mlk);
+            if (im === null) { continue; }
+            const [ , ind, lhs, base ] = im;
+            const baseOk = anyContainers.has (base) || /^this\.(?:UrlsApi|Events|Markets|Currencies|Options)$/.test (base);
+            if (!baseOk) { continue; }
+            const word = new RegExp ('(?<![\\w.])' + lhs + '\\b');
+            if (word.test (masked[fn.open])) { continue; }
+            const indentLen = ind.length;
+            let blkEnd = fn.close;
+            for (let j = k + 1; j < fn.close; j++) {
+                const st = masked[j].trim ();
+                if (st === '') { continue; }
+                const jInd = masked[j].length - masked[j].replace (/^\t+/, '').length;
+                if (jInd < indentLen) { blkEnd = j; break; }
+            }
+            const redeclRx = new RegExp ('\\bvar\\s+' + lhs + '\\b|(?<![\\w.])' + lhs + '\\s*:=');
+            const assertRx = new RegExp ('(?<![\\w.])' + lhs + '\\.\\(');
+            const multiWriteRx = new RegExp (',\\s*' + lhs + '\\s*:?=(?!=)');
+            const badOpRx = new RegExp ('&' + lhs + '\\b|\\*' + lhs + '\\b|\\[' + lhs + '\\]|(?<![\\w.])' + lhs + '\\[|(?<![\\w.])' + lhs + '\\s*\\(');
+            const safeStrRx = new RegExp ('this\\.Safe\\w+\\(' + lhs + ',\\s*"');
+            const safeIntRx = new RegExp ('this\\.Safe\\w+\\(' + lhs + ',\\s*\\d+\\b');
+            const safeNDictRx = new RegExp ('this\\.Safe\\w+N\\(' + lhs + ',\\s*\\[\\]any\\{[^}]*"');
+            const safeNListRx = new RegExp ('this\\.Safe\\w+N\\(' + lhs + ',\\s*\\[\\]any\\{[^}]*\\b\\d+\\b');
+            const dynamicTypeRx = new RegExp ('this\\.(?:IsArray|IsDictionary|ToArray)\\(' + lhs + '\\)');
+            const parseArgRx = new RegExp ('\\(' + lhs + '(?:,|\\))');
+            let safe = true;
+            let seenUse = false;
+            let hasDict = false;
+            let hasList = false;
+            for (let j = k + 1; safe && (j < blkEnd); j++) {
+                const ml = masked[j];
+                if (!word.test (ml)) { continue; }
+                seenUse = true;
+                if (redeclRx.test (ml) || assertRx.test (ml) || goTextWritesName (ml, lhs) || multiWriteRx.test (ml) || badOpRx.test (ml) || dynamicTypeRx.test (ml) || h145g06HasNonNilEq (ml, lhs)) {
+                    safe = false; break;
+                }
+                const rawCode = h145g06SplitTrailingComment (lines[j], ml)[0];
+                if (safeStrRx.test (rawCode) || safeNDictRx.test (rawCode)) { hasDict = true; }
+                if (safeIntRx.test (rawCode) || safeNListRx.test (rawCode)) { hasList = true; }
+                if (dictParseRe.test (ml) && parseArgRx.test (ml)) { hasDict = true; }
+                if (listParseRe.test (ml) && parseArgRx.test (ml)) { hasList = true; }
+            }
+            if (!safe || !seenUse || (hasDict === hasList)) { continue; }
+            const targetType = hasDict ? 'map[string]any' : '[]any';
+            const [ rawCode, trail ] = h145g06SplitTrailingComment (lines[k], masked[k]);
+            const rhsRaw = rawCode.slice ((ind + 'var ' + lhs + ' any = ').length);
+            lines[k] = ind + 'var ' + lhs + ', _ = ' + rhsRaw + '.(' + targetType + ')' + trail;
+            masked[k] = ind + 'var ' + lhs + ', _ = ' + masked[k].trimEnd ().slice ((ind + 'var ' + lhs + ' any = ').length) + '.(' + targetType + ')';
+            changed = true;
+        }
+    }
+
+    // Sub-pass B: fixed-point call-result, ident-copy, bool-lit, mapLit & sliceLit typing
+    const callReturnTypes = h145g06CallReturnTypes ();
+    const tupleReturnTypes = h145g06TupleReturnTypes ();
+    const joinAndReindex = () => {
+        text = lines.join ('\n');
+        lines = text.split ('\n');
+        masked = goMaskGoCode (text).split ('\n');
+        blocks = goTextBlocks (masked).blocks;
+        funcs = blocks.filter ((b: any) => (b.depth === 1) && masked[b.open].startsWith ('func '));
+    };
+    for (let round = 0; round < 3; round++) {
+        let roundChanged = false;
+        if (round > 0) { joinAndReindex (); }
+        for (let fi = funcs.length - 1; fi >= 0; fi--) {
+            const fn = funcs[fi];
+            const paramTypes = h144g04ParseParamTypes (masked[fn.open]);
+            const varTypes = new Map<string, string> ();
+            const varDeclLine = new Map<string, number> ();
+            const declCounts = new Map<string, number> ();
+            const usedTmpNames = new Set<string> ();
+            const fnText = masked.slice (fn.open, fn.close + 1).join ('\n');
+            for (const [ pName, pType ] of paramTypes.entries ()) {
+                declCounts.set (pName, 1);
+                if (pType !== 'any') { varTypes.set (pName, pType); varDeclLine.set (pName, fn.open); }
+            }
+            for (let k = fn.open + 1; k < fn.close; k++) {
+                const ml = masked[k].trimEnd ();
+                const dm = /^\t+var (\w+) ([^=\n]+?)(?:\s*=.*)?$/.exec (ml);
+                if (dm !== null) {
+                    const vName = dm[1];
+                    const vType = dm[2].trim ();
+                    declCounts.set (vName, (declCounts.get (vName) ?? 0) + 1);
+                    if ((vType !== 'any') && (vType !== 'interface{}')) { varTypes.set (vName, vType); varDeclLine.set (vName, k); } else { varTypes.delete (vName); }
+                    continue;
+                }
+                const cm = /^\t+var (\w+), _ = [^\n]+\.\((map\[string\]any|\[\]any)\)$/.exec (ml);
+                if (cm !== null) {
+                    declCounts.set (cm[1], (declCounts.get (cm[1]) ?? 0) + 1);
+                    varTypes.set (cm[1], cm[2]);
+                    varDeclLine.set (cm[1], k);
+                    continue;
+                }
+                const tm = /^\t+(\w+),\s*(\w+)\s*:=\s*this\.(\w+)\(/.exec (ml);
+                if (tm !== null) {
+                    const [ , v0, v1, meth ] = tm;
+                    const sig = tupleReturnTypes[meth];
+                    if (v0 !== '_') {
+                        declCounts.set (v0, (declCounts.get (v0) ?? 0) + 1);
+                        if (sig?.[0] !== undefined) { varTypes.set (v0, sig[0]); varDeclLine.set (v0, k); } else { varTypes.delete (v0); }
+                    }
+                    if (v1 !== '_') {
+                        declCounts.set (v1, (declCounts.get (v1) ?? 0) + 1);
+                        if (sig?.[1] !== undefined) { varTypes.set (v1, sig[1]); varDeclLine.set (v1, k); } else { varTypes.delete (v1); }
+                    }
+                    continue;
+                }
+                const sm = /^\t+(\w+)\s*:=/.exec (ml);
+                if (sm !== null) {
+                    declCounts.set (sm[1], (declCounts.get (sm[1]) ?? 0) + 1);
+                    varTypes.delete (sm[1]);
+                }
+            }
+
+            const classifyExprType = (exprMasked: string, exprRaw: string, targetType: string, beforeLine: number): 'exact' | 'wrap-int64' | 'wrap-float64' | 'wrap-string' | 'wrap-bool' | 'omit' | 'safedict-map' | undefined => {
+                const em = exprMasked.trim ();
+                const er = exprRaw.trim ();
+                if (em === 'nil') { return h145g06IsNillableType (targetType) ? 'exact' : undefined; }
+                if (/^[a-zA-Z_]\w*$/.test (em)) {
+                    if ((em === 'true') || (em === 'false')) {
+                        if (targetType === 'bool') { return 'exact'; }
+                        if (targetType === '*bool') { return 'wrap-bool'; }
+                        return undefined;
+                    }
+                    const vt = varTypes.get (em);
+                    if ((vt === undefined) || (declCounts.get (em) !== 1) || ((varDeclLine.get (em) ?? 1e9) > beforeLine)) { return undefined; }
+                    if (vt === targetType) { return 'exact'; }
+                    if ((targetType === '*int64') && (vt === 'int64')) { return 'wrap-int64'; }
+                    if ((targetType === '*float64') && (vt === 'float64')) { return 'wrap-float64'; }
+                    if ((targetType === '*string') && (vt === 'string')) { return 'wrap-string'; }
+                    if ((targetType === '*bool') && (vt === 'bool')) { return 'wrap-bool'; }
+                    return undefined;
+                }
+                if (targetType === 'map[string]any') {
+                    if (/^map\[string\]any\{/.test (em)) { return 'exact'; }
+                    if (/^this\.(?:Extend|DeepExtend|OmitDict|ParseWsOrder)\(/.test (em)) { return 'exact'; }
+                    const om = /^this\.Omit\((\w+),/.exec (em);
+                    if ((om !== null) && ((varTypes.get (om[1]) === 'map[string]any') && (declCounts.get (om[1]) === 1))) { return 'omit'; }
+                    if (/^this\.Omit\(this\.Extend\(/.test (em)) { return 'omit'; }
+                    const sdm = /^this\.SafeDict\((\w+),\s*"(?:[^"\\]|\\.)+",\s*map\[string\]any\{\}\)$/.exec (er);
+                    if ((sdm !== null) && (varTypes.get (sdm[1]) === 'map[string]any') && (declCounts.get (sdm[1]) === 1)) { return 'safedict-map'; }
+                    const cm = /^this\.(\w+)\(/.exec (em);
+                    if ((cm !== null) && (callReturnTypes[cm[1]] === 'map[string]any')) { return 'exact'; }
+                    return undefined;
+                }
+                if (targetType === '[]any') {
+                    if (/^\[\]any\{/.test (em)) { return 'exact'; }
+                    if (/^this\.RemoveRepeatedElementsFromArray\(/.test (em)) { return 'exact'; }
+                    const cm = /^this\.(\w+)\(/.exec (em);
+                    if ((cm !== null) && (callReturnTypes[cm[1]] === '[]any')) { return 'exact'; }
+                    return undefined;
+                }
+                if (targetType === '*string') {
+                    if (/^(?:Precise\.String\w+|this\.SafeString\w*|this\.FromE[pnvr]|this\.FixCommaNumber|this\.GetExtendedStarkAmount|this\.GetExtendedDomainHash|this\.GetUrlByMarketType|this\.CalcOrderPrice|this\.CreateOrderAppendix)\(/.test (em)) { return 'exact'; }
+                    if (/^"(?:[^"\\]|\\.)*"$/.test (er)) { return 'wrap-string'; }
+                    return undefined;
+                }
+                if (targetType === 'string') {
+                    const catm = /^(\w+)(?:\s*\+\s*(?:"[^"]*"|\*\w+|this\.Yymmdd\([^()]+\)))+$/.exec (er);
+                    if ((catm !== null) && (varTypes.get (catm[1]) === 'string') && (declCounts.get (catm[1]) === 1)) { return 'exact'; }
+                    return undefined;
+                }
+                if (targetType === '*int64') {
+                    if (/^(?:this\.SafeInteger\w*|this\.ParseTransactionDate)\(/.test (em)) { return 'exact'; }
+                    if (/^-?\d+$/.test (em) || /^(?:int64\(|min\(\*|this\.ParseToInt\(|this\.Milliseconds\(\)$|\(?\*\w+\s*[-+*]\s*)/.test (em)) { return 'wrap-int64'; }
+                    return undefined;
+                }
+                if (targetType === 'int64') {
+                    if (/^-?\d+$/.test (em) || /^(?:int64\(|this\.ParseToInt\(|this\.Milliseconds\(\)$)/.test (em)) { return 'exact'; }
+                    return undefined;
+                }
+                if (targetType === '*float64') {
+                    if (/^this\.(?:ParseNumber|SafeNumber\w*|FromWei|ParseX18|ParseSafeNumber|ConvertFromRawQuantity)\(/.test (em)) { return 'exact'; }
+                    if (/^-?\d+(?:\.\d+)?$/.test (em) || /^\((?:-\*\w+|\*\w+\s*[-+*\/]\s*\*\w+)\)$/.test (em)) { return 'wrap-float64'; }
+                    return undefined;
+                }
+                if (targetType === '*bool') {
+                    if (/^this\.SafeBool\w*\(/.test (em)) { return 'exact'; }
+                    if (/^\([^\n]*(?:==|!=)[^\n]*\)$/.test (em)) { return 'wrap-bool'; }
+                    return undefined;
+                }
+                if (targetType === 'bool') {
+                    if (/^\(\w+ == true\) && \w+$/.test (em)) { return 'exact'; }
+                    return undefined;
+                }
+                return undefined;
+            };
+
+            // Collect planned line replacements for this function (apply bottom-up so line indices stay stable)
+            const pendingEdits: Array<{ line: number, text: string }> = [];
+            for (let k = fn.open + 1; k < fn.close; k++) {
+                const mlk = masked[k].trimEnd ();
+                const dm = /^(\t+)var (\w+) any = (.+)$/.exec (mlk);
+                if (dm === null) { continue; }
+                const [ , ind, name, rhsMasked ] = dm;
+                if (paramTypes.has (name)) { continue; }
+                const isUniqueDecl = (declCounts.get (name) === 1);
+                let scanStart = fn.open + 1;
+                let scanEnd = fn.close;
+                if (!isUniqueDecl) {
+                    if (ind.length <= 1) { continue; }
+                    scanStart = k + 1;
+                    for (let j = k + 1; j < fn.close; j++) {
+                        const st = masked[j].trim ();
+                        if (st === '') { continue; }
+                        const jInd = masked[j].length - masked[j].replace (/^\t+/, '').length;
+                        if (jInd < ind.length) { scanEnd = j; break; }
+                    }
+                }
+                const [ rawCode, trail ] = h145g06SplitTrailingComment (lines[k], masked[k]);
+                const rhsRaw = rawCode.slice ((ind + 'var ' + name + ' any = ').length);
+
+                let targetType: string | undefined = undefined;
+                let declIsOmit = false;
+                if (/^\w+\.Describe\(\)$/.test (rhsMasked) || (rhsMasked === 'this.base.DescribeData()')) {
+                    targetType = 'map[string]any';
+                } else if (/^this\.DerivedExchange\.SafeMarket\(/.test (rhsMasked) || /^this\.DerivedExchange\.\(IPredictionDispatch\)\.ParsePredictionTrade\(/.test (rhsMasked)) {
+                    targetType = 'map[string]any';
+                } else if (/^this\.Exchange\.NetworkCodeToId\(/.test (rhsMasked)) {
+                    targetType = '*string';
+                } else if (/^this\.Omit\((\w+),/.test (rhsMasked)) {
+                    const om = /^this\.Omit\((\w+),/.exec (rhsMasked)!;
+                    if ((varTypes.get (om[1]) === 'map[string]any') && (declCounts.get (om[1]) === 1) && ((varDeclLine.get (om[1]) ?? 1e9) < k)) {
+                        targetType = 'map[string]any';
+                        declIsOmit = true;
+                    }
+                } else if (/^this\.Omit\(this\.Extend\(/.test (rhsMasked)) {
+                    targetType = 'map[string]any';
+                    declIsOmit = true;
+                } else if (/^this\.(\w+)\(/.test (rhsMasked) && !rhsMasked.includes ('func(')) {
+                    const meth = /^this\.(\w+)\(/.exec (rhsMasked)![1];
+                    targetType = callReturnTypes[meth];
+                } else if ((rhsMasked === 'true') || (rhsMasked === 'false')) {
+                    targetType = 'bool';
+                } else if (/^[a-zA-Z_]\w*$/.test (rhsMasked) && (rhsMasked !== 'nil')) {
+                    const srcT = varTypes.get (rhsMasked);
+                    if ((srcT !== undefined) && (declCounts.get (rhsMasked) === 1) && ((varDeclLine.get (rhsMasked) ?? 1e9) < k)) {
+                        targetType = srcT;
+                    }
+                } else if (rhsMasked === 'map[string]any{}') {
+                    targetType = 'map[string]any';
+                } else if (rhsMasked === '[]any{}') {
+                    targetType = '[]any';
+                }
+                if (targetType === undefined) { continue; }
+
+                const word = new RegExp ('(?<![\\w.])' + name + '\\b');
+                const redeclRx = new RegExp ('\\bvar\\s+' + name + '\\b|(?<![\\w.])' + name + '\\s*:=');
+                const assertRx = new RegExp ('(?<![\\w.])' + name + '\\.\\(');
+                const addrRx = new RegExp ('&' + name + '\\b');
+                const switchRx = new RegExp ('\\bswitch\\s+(?:\\w+\\s*:=\\s*)?' + name + '\\b');
+                const nilCmpRx = new RegExp ('(?<![\\w.])' + name + '\\s*[!=]=\\s*nil\\b|\\bnil\\s*[!=]=\\s*' + name + '\\b');
+                const mapKeyRx = new RegExp ('\\[' + name + '\\]');
+                const singleWriteRx = new RegExp ('^(\\t+)' + name + ' =(.*)$');
+                const tupleWriteRx = new RegExp ('^(\\t+)(\\w+),\\s*(\\w+) = this\\.(\\w+)\\(');
+                const queryLenAssertRx = new RegExp ('^(\\t+)if (\\w+), _ := ' + name + '\\.\\(map\\[string\\]any\\); len\\(\\2\\) > 0 \\{$');
+
+                const nonNillable = !h145g06IsNillableType (targetType);
+                const nonComparable = !h145g06IsComparableType (targetType);
+                let safe = true;
+                const writeEdits: Array<{ line: number, kind: string, ind: string, rawRhs: string, trail: string }> = [];
+                const lenAssertLines: Array<{ line: number, ind: string }> = [];
+                for (let j = scanStart; safe && (j < scanEnd); j++) {
+                    if (j === k) { continue; }
+                    const ml = masked[j].trimEnd ();
+                    if (!word.test (ml)) { continue; }
+                    if ((!isUniqueDecl && redeclRx.test (ml)) || addrRx.test (ml) || switchRx.test (ml)) { safe = false; break; }
+                    if (targetType === 'map[string]any') {
+                        const qm = queryLenAssertRx.exec (ml);
+                        if (qm !== null) {
+                            const tmpName = qm[2];
+                            const tmpWord = new RegExp ('\\b' + tmpName + '\\b');
+                            let tmpUsedElsewhere = false;
+                            for (let u = fn.open + 1; u < fn.close; u++) {
+                                if ((u !== j) && tmpWord.test (masked[u])) { tmpUsedElsewhere = true; break; }
+                            }
+                            if (!tmpUsedElsewhere) {
+                                lenAssertLines.push ({ 'line': j, 'ind': qm[1] });
+                                continue;
+                            }
+                        }
+                    }
+                    if (assertRx.test (ml)) { safe = false; break; }
+                    if (nonNillable && nilCmpRx.test (ml)) { safe = false; break; }
+                    if (h145g06HasNonNilEq (ml, name, targetType)) { safe = false; break; }
+                    if (nonComparable && mapKeyRx.test (ml)) { safe = false; break; }
+                    const tw = tupleWriteRx.exec (ml);
+                    if ((tw !== null) && ((tw[2] === name) || (tw[3] === name))) {
+                        const sig = tupleReturnTypes[tw[4]];
+                        const slotType = (tw[2] === name) ? sig?.[0] : sig?.[1];
+                        if (slotType !== targetType) { safe = false; break; }
+                        continue;
+                    }
+                    const sw = singleWriteRx.exec (ml);
+                    if (sw !== null) {
+                        const [ wCode, wTrail ] = h145g06SplitTrailingComment (lines[j], masked[j]);
+                        const wRawRhs = wCode.slice ((sw[1] + name + ' = ').length);
+                        const wk = classifyExprType (sw[2], wRawRhs, targetType, j);
+                        if (wk === undefined) { safe = false; break; }
+                        if (wk !== 'exact') { writeEdits.push ({ 'line': j, 'kind': wk, 'ind': sw[1], 'rawRhs': wRawRhs, 'trail': wTrail }); }
+                        continue;
+                    }
+                    if (goTextWritesName (ml, name) || new RegExp (',\\s*' + name + '\\s*:?=(?!=)').test (ml)) { safe = false; break; }
+                }
+                if (!safe) { continue; }
+                // Apply declaration retype immediately on lines/masked if no line-splitting write edits; queue line-splits
+                const rhsRawFinal = declIsOmit ? rhsRaw.replace (/^this\.Omit\(/, 'this.OmitDict(') : rhsRaw;
+                const rhsMaskedFinal = declIsOmit ? rhsMasked.replace (/^this\.Omit\(/, 'this.OmitDict(') : rhsMasked;
+                lines[k] = ind + 'var ' + name + ' ' + targetType + ' = ' + rhsRawFinal + trail;
+                masked[k] = ind + 'var ' + name + ' ' + targetType + ' = ' + rhsMaskedFinal;
+                if (isUniqueDecl) {
+                    varTypes.set (name, targetType);
+                    varDeclLine.set (name, k);
+                }
+                for (const la of lenAssertLines) {
+                    lines[la.line] = la.ind + 'if len(' + name + ') > 0 {';
+                    masked[la.line] = lines[la.line];
+                }
+                for (const we of writeEdits) {
+                    if (we.kind === 'omit') {
+                        lines[we.line] = lines[we.line].replace (/^(\t+\w+ = )this\.Omit\(/, '$1this.OmitDict(');
+                        masked[we.line] = masked[we.line].replace (/^(\t+\w+ = )this\.Omit\(/, '$1this.OmitDict(');
+                    } else if (we.kind === 'safedict-map') {
+                        const sdm = /^this\.SafeDict\((\w+),\s*("(?:[^"\\]|\\.)+"),\s*map\[string\]any\{\}\)$/.exec (we.rawRhs.trim ())!;
+                        const tmp = h145g06FreshName (fnText, name + 'Map', usedTmpNames);
+                        pendingEdits.push ({
+                            'line': we.line,
+                            'text': we.ind + 'if ' + tmp + ', ok := ' + sdm[1] + '[' + sdm[2] + '].(map[string]any); ok {' + we.trail + '\n'
+                                + we.ind + '\t' + name + ' = ' + tmp + '\n'
+                                + we.ind + '} else {\n'
+                                + we.ind + '\t' + name + ' = map[string]any{}\n'
+                                + we.ind + '}',
+                        });
+                    } else {
+                        const tmp = h145g06FreshName (fnText, name + 'Val', usedTmpNames);
+                        let valExpr = we.rawRhs;
+                        if ((we.kind === 'wrap-int64') && /^-?\d+$/.test (valExpr.trim ())) { valExpr = 'int64(' + valExpr.trim () + ')'; }
+                        if ((we.kind === 'wrap-float64') && /^-?\d+(?:\.\d+)?$/.test (valExpr.trim ())) { valExpr = 'float64(' + valExpr.trim () + ')'; }
+                        pendingEdits.push ({ 'line': we.line, 'text': we.ind + tmp + ' := ' + valExpr + we.trail + '\n' + we.ind + name + ' = &' + tmp });
+                    }
+                }
+                changed = true;
+                roundChanged = true;
+            }
+            if (pendingEdits.length > 0) {
+                pendingEdits.sort ((a, b) => b.line - a.line);
+                for (const pe of pendingEdits) {
+                    lines.splice (pe.line, 1, ...pe.text.split ('\n'));
+                }
+            }
+        }
+        if (!roundChanged) { break; }
+    }
+    return changed ? lines.join ('\n') : content;
+}
+
+function h145g06TypedGoLocalsSelfTest (ok: SelfTestOk): void {
+    const phemex = 'package ccxt\n\nfunc (this *Phemex) FromEn(en *string, scale *int64) any {\n\tif en == nil {\n\t\treturn nil\n\t}\n\tprecise := NewPrecise(en)\n\treturn precise.ToString()\n}\nfunc (this *Phemex) F(ticker map[string]any, scale *int64) {\n\tvar last any = this.FromEn(this.SafeString(ticker, "last"), scale)\n\t_ = last\n}\n';
+    const phemexOut = h145g06TypedGoLocals ('go/v4/phemex.go', phemex);
+    ok (phemexOut.includes ('FromEn(en *string, scale *int64) *string {') && phemexOut.includes ('var last *string = this.FromEn('), 'venue return + call local typed: ' + phemexOut);
+    const idxFn = 'package ccxt\n\nfunc (this *Ex) F(rows []any) {\n\tfor i := 0; i < len(rows); i++ {\n\t\tvar entry any = rows[i]\n\t\tvar id *string = this.SafeString(entry, "id")\n\t\t_ = id\n\t}\n}\n';
+    const idxOut = h145g06TypedGoLocals ('go/v4/ex.go', idxFn);
+    ok (idxOut.includes ('var entry, _ = rows[i].(map[string]any)'), 'indexed dict row comma-ok typed: ' + idxOut);
+    const idxDyn = 'package ccxt\n\nfunc (this *Ex) F(rows []any, key any) {\n\tfor i := 0; i < len(rows); i++ {\n\t\tvar entry any = rows[i]\n\t\tvar v *string = this.SafeString(entry, key)\n\t\t_ = v\n\t}\n}\n';
+    ok (h145g06TypedGoLocals ('go/v4/ex.go', idxDyn) === idxDyn, 'dynamic-key indexed row stays any');
+    const copyFn = 'package ccxt\n\nfunc (this *Ex) F(limit *int64) {\n\tvar limitContract any = limit\n\tif limit != nil {\n\t\tlimitContract = min(*limit, 1000)\n\t}\n\tvar limitResolved any = limitContract\n\t_ = limitResolved\n}\n';
+    const copyOut = h145g06TypedGoLocals ('go/v4/ex.go', copyFn);
+    ok (copyOut.includes ('var limitContract *int64 = limit') && copyOut.includes ('var limitResolved *int64 = limitContract'), 'ident copy + cascade typed: ' + copyOut);
+    const mapLitFn = 'package ccxt\n\nfunc (this *Ex) F(params map[string]any) {\n\tvar query any = map[string]any{}\n\tquery = this.Omit(params, "a")\n\tif queryMap, _ := query.(map[string]any); len(queryMap) > 0 {\n\t\t_ = query\n\t}\n}\n';
+    const mapLitOut = h145g06TypedGoLocals ('go/v4/ex.go', mapLitFn);
+    ok (mapLitOut.includes ('var query map[string]any = map[string]any{}') && mapLitOut.includes ('query = this.OmitDict(params, "a")') && mapLitOut.includes ('if len(query) > 0 {'), 'mapLit OmitDict + len simplify: ' + mapLitOut);
+    const idxMixedN = 'package ccxt\n\nfunc (this *BaseExchange) F(input []any) {\n\tfor i := 0; i < len(input); i++ {\n\t\tvar entry any = input[i]\n\t\tvar u *string = this.SafeString(entry, "id")\n\t\tu = this.SafeStringN(entry, []any{"id", "timestamp", 0})\n\t\t_ = u\n\t}\n}\n';
+    ok (h145g06TypedGoLocals ('go/v4/exchange_generated.go', idxMixedN) === idxMixedN, 'mixed SafeStringN dict+list indexed row stays any');
+    const strLitWrite = 'package ccxt\n\nfunc (this *Bithumb) F(order map[string]any) {\n\tvar remaining any = this.FixCommaNumber(this.SafeString(order, "r"))\n\tif remaining == nil {\n\t\tremaining = "0"\n\t}\n\t_ = remaining\n}\n';
+    const strLitOut = h145g06TypedGoLocals ('go/v4/bithumb.go', strLitWrite);
+    ok (strLitOut.includes ('var remaining *string = this.FixCommaNumber(') && strLitOut.includes ('remainingVal := "0"\n\t\tremaining = &remainingVal'), 'string literal write wrapped to *string: ' + strLitOut);
+    const asserted = 'package ccxt\n\nfunc (this *Phemex) F(ep *string) {\n\tvar p any = this.FromEp(ep)\n\tif s, ok := p.(string); ok {\n\t\t_ = s\n\t}\n}\n';
+    ok (h145g06TypedGoLocals ('go/v4/phemex.go', asserted) === asserted, 'type-asserted call local stays any');
 }

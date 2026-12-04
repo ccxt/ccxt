@@ -131,6 +131,7 @@ export default async ({ transpilerConfig, configKey, file, files, roots }: GoWor
         installH144G06(cachedTranspiler.goTranspiler);
         installH145G04(cachedTranspiler.goTranspiler);
         installH145G05(cachedTranspiler.goTranspiler);
+        installH145G06(cachedTranspiler.goTranspiler);
         cachedConfigKey = key;
     }
     const transpiler = cachedTranspiler;
@@ -6557,4 +6558,74 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
         lines.push(`${ind}}`);
     }
     return lines.join('\n');
+}
+
+// ---- H145-G06: Go untyped Describe & concrete-method locals ----
+function h145g06ConcreteThisMethods (): Record<string, string> {
+    return {
+        'parseOrderStatus': '*string',
+        'parseOrderSideValue': '*string',
+        'parseOrderTimeInForceValue': '*string',
+        'fromWei': '*float64',
+        'parseX18': '*float64',
+        'parseTransactionDate': '*int64',
+        'readFile': 'string',
+        'ethChecksumAddress': 'string',
+        'decryptPrivateKey': '[]byte',
+        'safePredictionTrade': 'map[string]any',
+        'safePredictionPosition': 'map[string]any',
+        'parsePredictionTrade': 'map[string]any',
+        'parseMarket': 'map[string]any',
+        'parseOrderTrade': 'map[string]any',
+        'removeRepeatedElementsFromArray': '[]any',
+        'customParseBidAsk': '[]any',
+        'parseEventToMarkets': '[]any',
+    };
+}
+
+export function installH145G06 (goTranspiler: any): void {
+    if ((goTranspiler === undefined) || goTranspiler.__h145g06Installed) { return; }
+    goTranspiler.__h145g06Installed = true;
+    const concreteThisMethods = h145g06ConcreteThisMethods ();
+    h144g06InstAround (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
+        const printed = prev.call (this, node, identation);
+        if ((typeof printed !== 'string') || (node?.declarations?.length !== 1) || (node.parent?.kind !== h144g06SyntaxKind.VariableStatement)) { return printed; }
+        const decl = node.declarations[0];
+        if (!h144g06IsIdent (decl?.name) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
+        const name = this.printNode (decl.name, 0);
+        const m = new RegExp ('^([ \\t]*)var ' + name + ' any = ([^\\n]+)$').exec (printed);
+        if (m === null) { return printed; }
+        const indent = m[1];
+        const rhsText = m[2];
+        const scope = this.goEnclosingFunction?.(decl);
+        if (scope === undefined) { return printed; }
+        const init = h144g06Unwrap (decl.initializer);
+        if (init?.kind !== h144g06SyntaxKind.CallExpression) { return printed; }
+        const callee = init.expression;
+        let targetType: string | undefined = undefined;
+        if (callee?.kind === h144g06SyntaxKind.PropertyAccessExpression) {
+            const methName = callee.name?.text;
+            if ((methName === 'describe') && /^\w+\.Describe\(\)$/.test (rhsText)) {
+                targetType = 'map[string]any';
+            } else if ((methName === 'describeData') && (rhsText === 'this.base.DescribeData()')) {
+                targetType = 'map[string]any';
+            } else if (callee.expression?.kind === h144g06SyntaxKind.ThisKeyword) {
+                const mapped = concreteThisMethods[methName];
+                if ((mapped !== undefined) && /^this\.[A-Z]\w*\(/.test (rhsText) && !rhsText.includes ('func(')) {
+                    targetType = mapped;
+                }
+            }
+        }
+        if ((targetType === undefined) || this.goTypeNameIsShadowed?.(scope, targetType)) { return printed; }
+        const occ = h144g06CollectOccurrences (this, decl);
+        if ((occ === undefined) || (occ.writes.length > 0)) { return printed; }
+        const nonNillable = (targetType === 'string') || (targetType === 'bool') || (targetType === 'int64') || (targetType === 'float64') || (targetType === 'int');
+        for (const r of occ.reads) {
+            const p = r.parent;
+            if (nonNillable && h144g06IsNilCompareRead (r)) { return printed; }
+            if ((p?.kind === h144g06SyntaxKind.TypeOfExpression) || (p?.kind === h144g06SyntaxKind.InstanceOfKeyword)) { return printed; }
+            if ((p?.kind === h144g06SyntaxKind.BinaryExpression) && (p.operatorToken?.kind === h144g06SyntaxKind.InKeyword) && (p.right === r)) { return printed; }
+        }
+        return indent + 'var ' + name + ' ' + targetType + ' = ' + rhsText;
+    });
 }
