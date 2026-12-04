@@ -1820,6 +1820,16 @@ public class BaseExchange implements SharedExchangeSurface {
         return (T) SafeMethods.SafeValue(obj, key);
     }
 
+    // Runtime-checked typed read for concrete WS/handle objects stored in Object-valued maps
+    @SuppressWarnings("unchecked")
+    public <T> T safeValue(Object obj, Object key, Class<T> type) {
+        var value = SafeMethods.SafeValue(obj, key);
+        if (type == null) {
+            return (T) value;
+        }
+        return type.isInstance(value) ? type.cast(value) : null;
+    }
+
     public Object safeValue2(Object obj, Object key1, Object key2, Object... defaultValue) {
         return SafeMethods.safeValue2(obj, key1, key2, defaultValue);
     }
@@ -2500,6 +2510,16 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Object parseJson(Object input) {
         return JsonHelper.deserialize((String) input);
+    }
+
+    @SuppressWarnings("unchecked")
+    public java.util.Map<String, Object> parseJsonDict(Object input) {
+        return (this.parseJson(input) instanceof java.util.Map<?, ?> m) ? (java.util.Map<String, Object>) m : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    public java.util.List<Object> parseJsonList(Object input) {
+        return (this.parseJson(input) instanceof java.util.List<?> l) ? (java.util.List<Object>) l : null;
     }
 
     // The loadMarkets single-flight and the currencies it hands to setMarkets are owner state:
@@ -4973,6 +4993,33 @@ public class BaseExchange implements SharedExchangeSurface {
     public Pair<Boolean, java.util.Map<String, Object>> handleOptionBoolAndParams2(java.util.Map<String, Object> parameters, Object methodName, Object optionName1, Object optionName2, Object defaultValue) {
         Pair<Object, java.util.Map<String, Object>> option = this.optionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue);
         return new Pair<>(this.checkOptionBool(methodName, optionName1, option.first()), option.second());
+    }
+
+    public Boolean handleOptionBool(Object methodName, Object optionName, Object defaultValue) {
+        return (this.handleOption(methodName, optionName, defaultValue) instanceof Boolean b) ? b : null;
+    }
+
+    public String handleOptionString(Object methodName, Object optionName, Object defaultValue) {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        if (value == null) {
+            return null;
+        }
+        return (value instanceof String s) ? s : String.valueOf(value);
+    }
+
+    public Long handleOptionInteger(Object methodName, Object optionName, Object defaultValue) {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        return (value == null) ? null : this.parseToInt(value);
+    }
+
+    @SuppressWarnings("unchecked")
+    public java.util.Map<String, Object> handleOptionDict(Object methodName, Object optionName, Object defaultValue) {
+        return (this.handleOption(methodName, optionName, defaultValue) instanceof java.util.Map<?, ?> m) ? (java.util.Map<String, Object>) m : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    public java.util.List<Object> handleOptionList(Object methodName, Object optionName, Object defaultValue) {
+        return (this.handleOption(methodName, optionName, defaultValue) instanceof java.util.List<?> l) ? (java.util.List<Object>) l : null;
     }
 
     public Pair<String, java.util.Map<String, Object>> handleMarginModeAndParams(String methodName, java.util.Map<String, Object> parameters, String defaultValue) {
