@@ -4307,7 +4307,7 @@ export class BaseExchange {
             // parse trades if they haven't already been parsed
             const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
             if (!tradesAreParsed) {
-                trades = this.parseTrades(this.safeValue(orderDict, 'trades', []), market);
+                trades = this.parseTrades(this.safeList(orderDict, 'trades', []), market);
             }
             else {
                 trades = this.safeList(orderDict, 'trades', []);
@@ -5453,8 +5453,8 @@ export class BaseExchange {
         return this.parseNumber(value, d);
     }
     parseOrderBook(orderbook, symbol, timestamp = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey = 0, amountKey = 1, countOrIdKey = 2) {
-        const bids = this.parseOrderBookBidsAsks(this.safeValue(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
-        const asks = this.parseOrderBookBidsAsks(this.safeValue(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
+        const bids = this.parseOrderBookBidsAsks(this.safeList(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
+        const asks = this.parseOrderBookBidsAsks(this.safeList(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
             'symbol': symbol,
             'bids': this.sortBy(bids, 0, true),
@@ -5465,8 +5465,8 @@ export class BaseExchange {
         };
     }
     parseOrderBookL3(orderbook, symbol, timestamp = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey = 0, amountKey = 1, countOrIdKey = 2) {
-        const bids = this.parseOrderBookBidsAsksL3(this.safeValue(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
-        const asks = this.parseOrderBookBidsAsksL3(this.safeValue(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
+        const bids = this.parseOrderBookBidsAsksL3(this.safeList(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
+        const asks = this.parseOrderBookBidsAsksL3(this.safeList(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
             'symbol': symbol,
             'bids': this.sortBy(bids, 0, true),
@@ -7386,10 +7386,9 @@ export class BaseExchange {
         let result = [];
         for (let i = 0; i < addresses.length; i++) {
             const address = this.extend(this.parseDepositAddress(this.safeDict(addresses, i, {})), params);
-            result.push(address);
-        }
-        if (codes !== undefined) {
-            result = this.toArray(this.filterByArray(result, 'currency', codes, false));
+            if ((codes === undefined) || (this.inArray(this.safeString(address, 'currency'), codes))) {
+                result.push(address);
+            }
         }
         if (indexed) {
             result = this.toArray(this.filterByArray(result, 'currency', undefined, indexed));

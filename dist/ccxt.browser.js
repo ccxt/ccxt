@@ -182282,7 +182282,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             // parse trades if they haven't already been parsed
             const tradesAreParsed = firstTrade !== undefined && 'info' in firstTrade && 'id' in firstTrade;
             if (!tradesAreParsed) {
-                trades = this.parseTrades(this.safeValue(orderDict, 'trades', []), market);
+                trades = this.parseTrades(this.safeList(orderDict, 'trades', []), market);
             } else {
                 trades = this.safeList(orderDict, 'trades', []);
             }
@@ -183409,8 +183409,8 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         return this.parseNumber(value, d);
     }
     parseOrderBook(orderbook, symbol, timestamp = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey = 0, amountKey = 1, countOrIdKey = 2) {
-        const bids = this.parseOrderBookBidsAsks(this.safeValue(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
-        const asks = this.parseOrderBookBidsAsks(this.safeValue(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
+        const bids = this.parseOrderBookBidsAsks(this.safeList(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
+        const asks = this.parseOrderBookBidsAsks(this.safeList(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
             'symbol': symbol,
             'bids': this.sortBy(bids, 0, true),
@@ -183421,8 +183421,8 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         };
     }
     parseOrderBookL3(orderbook, symbol, timestamp = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey = 0, amountKey = 1, countOrIdKey = 2) {
-        const bids = this.parseOrderBookBidsAsksL3(this.safeValue(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
-        const asks = this.parseOrderBookBidsAsksL3(this.safeValue(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
+        const bids = this.parseOrderBookBidsAsksL3(this.safeList(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
+        const asks = this.parseOrderBookBidsAsksL3(this.safeList(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
             'symbol': symbol,
             'bids': this.sortBy(bids, 0, true),
@@ -185418,10 +185418,9 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         let result = [];
         for(let i = 0; i < addresses.length; i++){
             const address = this.extend(this.parseDepositAddress(this.safeDict(addresses, i, {})), params);
-            result.push(address);
-        }
-        if (codes !== undefined) {
-            result = this.toArray(this.filterByArray(result, 'currency', codes, false));
+            if (codes === undefined || this.inArray(this.safeString(address, 'currency'), codes)) {
+                result.push(address);
+            }
         }
         if (indexed) {
             result = this.toArray(this.filterByArray(result, 'currency', undefined, indexed));
@@ -250851,7 +250850,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'data');
+        const data = this.safeDict(response, 'data', {});
         if (uta === true) {
             const fills = this.safeList(data, 'list', []);
             return this.parseTrades(fills, market, since, limit);
@@ -250862,7 +250861,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             const fills = this.safeList(data, 'fills', []);
             return this.parseTrades(fills, market, since, limit);
         }
-        return this.parseTrades(data, market, since, limit);
+        return this.parseTrades(this.safeList(response, 'data', []), market, since, limit);
     }
     /**
      * @method
@@ -262726,8 +262725,8 @@ class bitrue extends _abstract_bitrue_js__rspack_import_0/* ["default"] */.A {
             data = this.safeList(response, 'data', []);
         } else if (this.safeBool(market, 'spot', false)) {
             request['symbol'] = market['id'];
-            response = await this.spotV2PrivateGetMyTrades(this.extend(request, params));
-            data = response;
+            const spotResponse = await this.spotV2PrivateGetMyTrades(this.extend(request, params));
+            data = spotResponse;
         } else {
             throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchMyTrades only support spot & swap markets');
         }
@@ -267901,36 +267900,46 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
         //     ]
         //
         const responseByCurrencyId = this.groupBy(response, 'currency');
-        return this.parseDepositWithdrawFees(responseByCurrencyId, codes);
-    }
-    parseDepositWithdrawFee(fee, currency = undefined) {
-        const result = this.depositWithdrawFee(fee);
-        const code = this.safeString(currency, 'code');
-        const feeEntries = this.toArray(fee);
-        const networks = {};
-        for(let j = 0; j < feeEntries.length; j++){
-            const networkEntry = this.safeDict(feeEntries, j);
-            const networkCode = this.networkIdToCode(this.safeString(networkEntry, 'network'), code);
-            const withdrawFee = this.safeNumber(networkEntry, 'fee');
-            result['withdraw'] = {
-                'fee': withdrawFee,
-                'percentage': undefined
-            };
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'withdraw': {
+        const keys = Object.keys(responseByCurrencyId);
+        const depositWithdrawFees = {};
+        for(let i = 0; i < keys.length; i++){
+            const currencyId = keys[i];
+            const currency = this.safeCurrency(currencyId);
+            const code = this.safeString(currency, 'code');
+            if (codes === undefined || this.inArray(code, codes)) {
+                const feeEntries = this.safeList(responseByCurrencyId, currencyId, []);
+                const feeEntriesLength = feeEntries.length;
+                const networks = {};
+                let withdrawFee = undefined;
+                for(let j = 0; j < feeEntriesLength; j++){
+                    const networkEntry = this.safeDict(feeEntries, j);
+                    const networkCode = this.networkIdToCode(this.safeString(networkEntry, 'network'), code);
+                    withdrawFee = this.safeNumber(networkEntry, 'fee');
+                    if (networkCode !== undefined) {
+                        networks[networkCode] = {
+                            'withdraw': {
+                                'fee': withdrawFee,
+                                'percentage': undefined
+                            },
+                            'deposit': {
+                                'fee': undefined,
+                                'percentage': undefined
+                            }
+                        };
+                    }
+                }
+                const result = this.depositWithdrawFee(feeEntries);
+                if (feeEntriesLength > 0) {
+                    result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': undefined
-                    },
-                    'deposit': {
-                        'fee': undefined,
-                        'percentage': undefined
-                    }
-                };
+                    };
+                }
+                result['networks'] = networks;
+                depositWithdrawFees[code] = result;
             }
         }
-        result['networks'] = networks;
-        return result;
+        return depositWithdrawFees;
     }
     /**
      * @method
@@ -348489,47 +348498,53 @@ class digifinex extends _abstract_digifinex_js__rspack_import_0/* ["default"] */
         //
         const data = this.safeList(response, 'data', []);
         const groupedById = this.groupBy(data, 'currency');
-        const values = Object.values(groupedById);
-        return this.parseCurrencies(values);
-    }
-    parseCurrency(rawCurrency) {
-        const networkEntries = this.toArray(rawCurrency);
-        const id = this.safeString(this.safeDict(networkEntries, 0, {}), 'currency'); // it must have at least one entry
-        const code = this.safeCurrencyCode(id);
-        const networks = {};
-        for(let j = 0; j < networkEntries.length; j++){
-            const networkEntry = this.safeDict(networkEntries, j);
-            const networkId = this.safeString2(networkEntry, 'chain', 'currency');
-            const networkCode = this.networkIdToCode(networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
-                    'active': undefined,
-                    'deposit': this.safeInteger(networkEntry, 'deposit_status') === 1,
-                    'withdraw': this.safeInteger(networkEntry, 'withdraw_status') === 1,
-                    'fee': this.safeNumber(networkEntry, 'min_withdraw_fee'),
-                    'precision': undefined,
-                    'limits': {
-                        'withdraw': {
-                            'min': this.safeNumber(networkEntry, 'min_withdraw_amount'),
-                            'max': undefined
+        const keys = Object.keys(groupedById);
+        const result = {};
+        for(let i = 0; i < keys.length; i++){
+            const key = keys[i];
+            const networkEntries = this.safeList(groupedById, key, []);
+            const id = this.safeString(this.safeDict(networkEntries, 0, {}), 'currency'); // it must have at least one entry
+            const code = this.safeCurrencyCode(id);
+            const networks = {};
+            for(let j = 0; j < networkEntries.length; j++){
+                const networkEntry = this.safeDict(networkEntries, j);
+                const networkId = this.safeString2(networkEntry, 'chain', 'currency');
+                const networkCode = this.networkIdToCode(networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': undefined,
+                        'deposit': this.safeInteger(networkEntry, 'deposit_status') === 1,
+                        'withdraw': this.safeInteger(networkEntry, 'withdraw_status') === 1,
+                        'fee': this.safeNumber(networkEntry, 'min_withdraw_fee'),
+                        'precision': undefined,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber(networkEntry, 'min_withdraw_amount'),
+                                'max': undefined
+                            },
+                            'deposit': {
+                                'min': this.safeNumber(networkEntry, 'min_deposit_amount'),
+                                'max': undefined
+                            }
                         },
-                        'deposit': {
-                            'min': this.safeNumber(networkEntry, 'min_deposit_amount'),
-                            'max': undefined
-                        }
-                    },
-                    'info': networkEntry
-                };
+                        'info': networkEntry
+                    };
+                }
+            }
+            const parsed = this.safeCurrencyStructure({
+                'id': id,
+                'code': code,
+                'info': networkEntries,
+                'networks': networks
+            });
+            const parsedCode = this.safeString(parsed, 'code');
+            if (parsedCode !== undefined) {
+                result[parsedCode] = parsed;
             }
         }
-        return this.safeCurrencyStructure({
-            'id': id,
-            'code': code,
-            'info': networkEntries,
-            'networks': networks
-        });
+        return result;
     }
     /**
      * @method
@@ -369606,8 +369621,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             const settle = this.safeDict(params, 0);
             pathImploded = this.implodeParams(path, settle);
             // remove the first element from params
-            const anyParams = this.toArray(params);
-            query = this.arraySlice(anyParams, 1);
+            query = this.arraySlice(params, 1);
         } else if (Array.isArray(params)) {
             // endpoints like createOrders use an array instead of an object
             // so we infer the settle from one of the elements
@@ -648108,8 +648122,8 @@ class upbit extends _abstract_upbit_js__rspack_import_0/* ["default"] */.A {
             const timestamp = this.safeInteger(orderbook, 'timestamp');
             result[symbol] = {
                 'symbol': symbol,
-                'bids': this.sortBy(this.parseOrderBookBidsAsks(orderbook['orderbook_units'], 'bid_price', 'bid_size'), 0, true),
-                'asks': this.sortBy(this.parseOrderBookBidsAsks(orderbook['orderbook_units'], 'ask_price', 'ask_size'), 0),
+                'bids': this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, 'orderbook_units', []), 'bid_price', 'bid_size'), 0, true),
+                'asks': this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, 'orderbook_units', []), 'ask_price', 'ask_size'), 0),
                 'timestamp': timestamp,
                 'datetime': this.iso8601(timestamp),
                 'nonce': undefined

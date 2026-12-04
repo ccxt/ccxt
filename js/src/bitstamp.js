@@ -1636,36 +1636,46 @@ export default class bitstamp extends Exchange {
         //     ]
         //
         const responseByCurrencyId = this.groupBy(response, 'currency');
-        return this.parseDepositWithdrawFees(responseByCurrencyId, codes);
-    }
-    parseDepositWithdrawFee(fee, currency = undefined) {
-        const result = this.depositWithdrawFee(fee);
-        const code = this.safeString(currency, 'code');
-        const feeEntries = this.toArray(fee);
-        const networks = {};
-        for (let j = 0; j < feeEntries.length; j++) {
-            const networkEntry = this.safeDict(feeEntries, j);
-            const networkCode = this.networkIdToCode(this.safeString(networkEntry, 'network'), code);
-            const withdrawFee = this.safeNumber(networkEntry, 'fee');
-            result['withdraw'] = {
-                'fee': withdrawFee,
-                'percentage': undefined,
-            };
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'withdraw': {
+        const keys = Object.keys(responseByCurrencyId);
+        const depositWithdrawFees = {};
+        for (let i = 0; i < keys.length; i++) {
+            const currencyId = keys[i];
+            const currency = this.safeCurrency(currencyId);
+            const code = this.safeString(currency, 'code');
+            if ((codes === undefined) || (this.inArray(code, codes))) {
+                const feeEntries = this.safeList(responseByCurrencyId, currencyId, []);
+                const feeEntriesLength = feeEntries.length;
+                const networks = {};
+                let withdrawFee = undefined;
+                for (let j = 0; j < feeEntriesLength; j++) {
+                    const networkEntry = this.safeDict(feeEntries, j);
+                    const networkCode = this.networkIdToCode(this.safeString(networkEntry, 'network'), code);
+                    withdrawFee = this.safeNumber(networkEntry, 'fee');
+                    if (networkCode !== undefined) {
+                        networks[networkCode] = {
+                            'withdraw': {
+                                'fee': withdrawFee,
+                                'percentage': undefined,
+                            },
+                            'deposit': {
+                                'fee': undefined,
+                                'percentage': undefined,
+                            },
+                        };
+                    }
+                }
+                const result = this.depositWithdrawFee(feeEntries);
+                if (feeEntriesLength > 0) {
+                    result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': undefined,
-                    },
-                    'deposit': {
-                        'fee': undefined,
-                        'percentage': undefined,
-                    },
-                };
+                    };
+                }
+                result['networks'] = networks;
+                depositWithdrawFees[code] = result;
             }
         }
-        result['networks'] = networks;
-        return result;
+        return depositWithdrawFees;
     }
     /**
      * @method

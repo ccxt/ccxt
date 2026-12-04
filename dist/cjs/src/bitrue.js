@@ -2603,8 +2603,8 @@ class bitrue extends bitrue$1["default"] {
         }
         else if (this.safeBool(market, 'spot', false)) {
             request['symbol'] = market['id'];
-            response = await this.spotV2PrivateGetMyTrades(this.extend(request, params));
-            data = response;
+            const spotResponse = await this.spotV2PrivateGetMyTrades(this.extend(request, params));
+            data = spotResponse;
         }
         else {
             throw new errors.NotSupported(this.id + ' fetchMyTrades only support spot & swap markets');

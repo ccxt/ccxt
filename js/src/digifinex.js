@@ -514,47 +514,53 @@ export default class digifinex extends Exchange {
         //
         const data = this.safeList(response, 'data', []);
         const groupedById = this.groupBy(data, 'currency');
-        const values = Object.values(groupedById);
-        return this.parseCurrencies(values);
-    }
-    parseCurrency(rawCurrency) {
-        const networkEntries = this.toArray(rawCurrency);
-        const id = this.safeString(this.safeDict(networkEntries, 0, {}), 'currency'); // it must have at least one entry
-        const code = this.safeCurrencyCode(id);
-        const networks = {};
-        for (let j = 0; j < networkEntries.length; j++) {
-            const networkEntry = this.safeDict(networkEntries, j);
-            const networkId = this.safeString2(networkEntry, 'chain', 'currency');
-            const networkCode = this.networkIdToCode(networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
-                    'active': undefined,
-                    'deposit': this.safeInteger(networkEntry, 'deposit_status') === 1,
-                    'withdraw': this.safeInteger(networkEntry, 'withdraw_status') === 1,
-                    'fee': this.safeNumber(networkEntry, 'min_withdraw_fee'),
-                    'precision': undefined,
-                    'limits': {
-                        'withdraw': {
-                            'min': this.safeNumber(networkEntry, 'min_withdraw_amount'),
-                            'max': undefined,
+        const keys = Object.keys(groupedById);
+        const result = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const networkEntries = this.safeList(groupedById, key, []);
+            const id = this.safeString(this.safeDict(networkEntries, 0, {}), 'currency'); // it must have at least one entry
+            const code = this.safeCurrencyCode(id);
+            const networks = {};
+            for (let j = 0; j < networkEntries.length; j++) {
+                const networkEntry = this.safeDict(networkEntries, j);
+                const networkId = this.safeString2(networkEntry, 'chain', 'currency');
+                const networkCode = this.networkIdToCode(networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': undefined,
+                        'deposit': this.safeInteger(networkEntry, 'deposit_status') === 1,
+                        'withdraw': this.safeInteger(networkEntry, 'withdraw_status') === 1,
+                        'fee': this.safeNumber(networkEntry, 'min_withdraw_fee'),
+                        'precision': undefined,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber(networkEntry, 'min_withdraw_amount'),
+                                'max': undefined,
+                            },
+                            'deposit': {
+                                'min': this.safeNumber(networkEntry, 'min_deposit_amount'),
+                                'max': undefined,
+                            },
                         },
-                        'deposit': {
-                            'min': this.safeNumber(networkEntry, 'min_deposit_amount'),
-                            'max': undefined,
-                        },
-                    },
-                    'info': networkEntry,
-                };
+                        'info': networkEntry,
+                    };
+                }
+            }
+            const parsed = this.safeCurrencyStructure({
+                'id': id,
+                'code': code,
+                'info': networkEntries,
+                'networks': networks,
+            });
+            const parsedCode = this.safeString(parsed, 'code');
+            if (parsedCode !== undefined) {
+                result[parsedCode] = parsed;
             }
         }
-        return this.safeCurrencyStructure({
-            'id': id,
-            'code': code,
-            'info': networkEntries,
-            'networks': networks,
-        });
+        return result;
     }
     /**
      * @method
