@@ -897,6 +897,7 @@ impl Exchange {
         // dict, or `false` to send none; `userAgents` replaces the base table.
         assign(&mut self.userAgent, get("userAgent"));
         assign(&mut self.userAgents, get("userAgents"));
+        assign(&mut self.headers, get("headers"));
         let rate_limit = get("rateLimit");
         if matches!(rate_limit, Value::Int(_) | Value::Float(_)) {
             self.rateLimit = rate_limit;
@@ -1422,6 +1423,38 @@ impl Exchange {
     }
 }
 
+/// The header set one REST request sends: `exchange.headers`, then
+/// `internals.headers`, then the per-request (`sign()`) headers, later layers
+/// winning, as TS `fetch` does with `this.extend (this.headers, headers)`.
+/// Names are matched case-insensitively because reqwest's `header()` appends,
+/// so a name present in two layers would otherwise go out twice. Numbers and
+/// booleans in `exchange.headers` are sent as text, as TS does.
+fn request_headers(
+    exchange_headers: &Value,
+    internal_headers: &HashMap<String, String>,
+    signed_headers:   HashMap<String, String>,
+) -> HashMap<String, String> {
+    let exchange_headers = match exchange_headers {
+        Value::Dict(m) => m.iter()
+            .filter_map(|(k, v)| match v {
+                Value::Str(_) | Value::Int(_) | Value::Float(_) | Value::Bool(_) =>
+                    Some((k.clone(), crate::runtime::stringify_param(v))),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let mut merged: HashMap<String, (String, String)> = HashMap::new();
+    for (k, v) in exchange_headers.into_iter()
+        .chain(internal_headers.iter().map(|(k, v)| (k.clone(), v.clone())))
+        .chain(signed_headers)
+    {
+        merged.insert(k.to_ascii_lowercase(), (k, v));
+    }
+    merged.into_values().collect()
+}
+
+
 // ── ExchangeRuntime: base methods that reach derived overrides ───────────────
 //
 // A handful of hand-written base methods must call a derived override
@@ -1745,7 +1778,12 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         method:  &str,
         headers: HashMap<String, String>,
         body:    Option<String>,
-    ) -> impl ::std::future::Future<Output = Result<Value>> + Send { async move {
+    ) -> impl ::std::future::Future<Output = Result<Value>> + Send {
+        // Merged outside the async block so the future holds one header map, as it
+        // did before: a larger future overflows the default test stack in
+        // ccxt-base's dynamic dispatch tests, which reach this through `call_dynamic`.
+        let headers = request_headers(&self.headers, &self.internals.headers, headers);
+        async move {
         timings_add(1, 0, 0);
         self.last_request_url     = Value::Str(url.to_string().into());
         self.last_request_headers = Value::Map(headers.iter()
@@ -1788,12 +1826,10 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let method_parsed = reqwest::Method::from_bytes(method.as_bytes())
             .map_err(|_| ExchangeError::new("BadRequest", format!("invalid HTTP method: {method}")))?;
         let mut req = client.request(method_parsed, url);
-        for (k, v) in &self.internals.headers { req = req.header(k, v); }
-        for (k, v) in &headers                { req = req.header(k, v); }
+        for (k, v) in &headers { req = req.header(k, v); }
         if self.is_verbose() {
             eprintln!("[ccxt] {method} {url}");
-            for (k, v) in &self.internals.headers { eprintln!("[ccxt]   {k}: {v}"); }
-            for (k, v) in &headers                { eprintln!("[ccxt]   {k}: {v}"); }
+            for (k, v) in &headers { eprintln!("[ccxt]   {k}: {v}"); }
             if let Some(b) = &body {
                 eprintln!("[ccxt]   request body: {b}");
             }
@@ -3189,6 +3225,99 @@ mod http_error_tests {
         let mut core = BaseCore::new(Exchange::new(None));
         let error = fetch_error(&mut core, url).await;
         assert!(error.contains("ExchangeError"), "{error}");
+    }
+}
+
+/// `fetch_typed` sends `exchange.headers` (TS `this.extend (this.headers, headers)`),
+/// lets the per-request headers override them, and sends each name once.
+#[cfg(test)]
+mod request_headers_tests {
+    use super::{BaseCore, Exchange, ExchangeRuntime, HashMap};
+    use crate::Value;
+    use std::io::{Read, Write};
+    use std::time::Duration;
+
+    // Answers one request with `{}` and hands back the request head as it went out.
+    fn capture_once() -> (String, std::sync::mpsc::Receiver<String>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut head = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut buf).unwrap();
+                if n == 0 { break; }
+                head.extend_from_slice(&buf[..n]);
+            }
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").unwrap();
+            let _ = tx.send(String::from_utf8_lossy(&head).into_owned());
+        });
+        (url, rx)
+    }
+
+    fn header_values(head: &str, name: &str) -> Vec<String> {
+        head.lines()
+            .filter_map(|line| line.split_once(':'))
+            .filter(|(k, _)| k.trim().eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.trim().to_string())
+            .collect()
+    }
+
+    fn str_dict(pairs: &[(&str, &str)]) -> Value {
+        Value::Map(pairs.iter().map(|(k, v)| (k.to_string(), Value::Str(v.to_string().into()))).collect())
+    }
+
+    async fn send(exchange_headers: Value, signed: &[(&str, &str)]) -> (String, Value) {
+        let (url, sent) = capture_once();
+        let mut core = BaseCore::new(Exchange::new(None));
+        core.headers = exchange_headers;
+        let signed = signed.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        core.fetch_typed(&url, "GET", signed, None).await.expect("fetch");
+        let head = sent.recv_timeout(Duration::from_secs(10)).expect("request reached the server");
+        (head, core.last_request_headers.clone())
+    }
+
+    #[tokio::test]
+    async fn exchange_headers_are_sent_and_signed_headers_win() {
+        let (head, recorded) = send(
+            str_dict(&[("x-simulated-trading", "1"), ("X-Shared", "exchange")]),
+            &[("X-Shared", "signed")],
+        ).await;
+        assert_eq!(header_values(&head, "x-simulated-trading"), ["1"], "{head}");
+        assert_eq!(header_values(&head, "X-Shared"), ["signed"], "{head}");
+        assert_eq!(crate::get_value(&recorded, &Value::Str("x-simulated-trading".into())), Value::Str("1".into()));
+        assert_eq!(crate::get_value(&recorded, &Value::Str("X-Shared".into())), Value::Str("signed".into()));
+    }
+
+    #[tokio::test]
+    async fn scalar_exchange_headers_are_sent_as_text() {
+        let headers = Value::Map([
+            ("X-Number".to_string(), Value::Int(7)),
+            ("X-Flag".to_string(), Value::Bool(true)),
+        ].into_iter().collect());
+        let (head, _) = send(headers, &[]).await;
+        assert_eq!(header_values(&head, "X-Number"), ["7"], "{head}");
+        assert_eq!(header_values(&head, "X-Flag"), ["true"], "{head}");
+    }
+
+    #[tokio::test]
+    async fn a_name_in_two_layers_is_sent_once_whatever_its_case() {
+        let (head, _) = send(str_dict(&[("Content-Type", "text/plain")]), &[("content-type", "application/json")]).await;
+        assert_eq!(header_values(&head, "content-type"), ["application/json"], "{head}");
+    }
+
+    #[test]
+    fn describe_and_config_headers_are_loaded() {
+        let mut config = HashMap::new();
+        config.insert("headers".to_string(), str_dict(&[("X-User", "u")]));
+        let mut ex = Exchange::new(Some(Value::Map(config)));
+        let mut described = HashMap::new();
+        described.insert("headers".to_string(), str_dict(&[("X-Gate-Channel-Id", "ccxt")]));
+        ex.initialize_properties(Value::Map(described));
+        assert_eq!(crate::get_value(&ex.headers, &Value::Str("X-Gate-Channel-Id".into())), Value::Str("ccxt".into()));
+        assert_eq!(crate::get_value(&ex.headers, &Value::Str("X-User".into())), Value::Str("u".into()));
     }
 }
 
