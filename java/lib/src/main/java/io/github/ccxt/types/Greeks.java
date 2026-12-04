@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Greeks extends TypedMap {
@@ -54,6 +55,11 @@ public final class Greeks extends TypedMap {
         this.markPrice = TypeHelper.safeFloat(data, "markPrice");
         this.lastPrice = TypeHelper.safeFloat(data, "lastPrice");
         this.underlyingPrice = TypeHelper.safeFloat(data, "underlyingPrice");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

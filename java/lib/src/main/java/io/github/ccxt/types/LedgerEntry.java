@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class LedgerEntry extends TypedMap {
@@ -39,8 +40,14 @@ public final class LedgerEntry extends TypedMap {
         this.before = TypeHelper.safeFloat(data, "before");
         this.after = TypeHelper.safeFloat(data, "after");
         this.status = TypeHelper.safeString(data, "status");
-        Object feeRaw = TypeHelper.safeValue(data, "fee");
-        this.fee = feeRaw != null ? new Fee(feeRaw) : null;
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
+            this.fee = new Fee(feeMap);
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

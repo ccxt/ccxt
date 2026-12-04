@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class LeverageTier extends TypedMap {
@@ -26,6 +27,11 @@ public final class LeverageTier extends TypedMap {
         this.maxNotional = TypeHelper.safeFloat(data, "maxNotional");
         this.maintenanceMarginRate = TypeHelper.safeFloat(data, "maintenanceMarginRate");
         this.maxLeverage = TypeHelper.safeFloat(data, "maxLeverage");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

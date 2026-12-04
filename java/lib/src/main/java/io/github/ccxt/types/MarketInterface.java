@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -103,22 +104,25 @@ public final class MarketInterface extends TypedMap {
         this.percentage = TypeHelper.safeBool(data, "percentage");
         this.tierBased = TypeHelper.safeBool(data, "tierBased");
         this.feeSide = TypeHelper.safeString(data, "feeSide");
-        Object precisionRaw = TypeHelper.safeValue(data, "precision");
-        this.precision = precisionRaw != null ? new Precision(precisionRaw) : null;
-        Object marginModesRaw = TypeHelper.safeValue(data, "marginModes");
-        this.marginModes = marginModesRaw != null ? new MarketMarginModes(marginModesRaw) : null;
-        Object limitsRaw = TypeHelper.safeValue(data, "limits");
-        this.limits = limitsRaw != null ? new Limits(limitsRaw) : null;
+        if (this.raw.get("precision") instanceof Map<?, ?> precisionMap) {
+            this.precision = new Precision(precisionMap);
+        }
+        if (this.raw.get("marginModes") instanceof Map<?, ?> marginModesMap) {
+            this.marginModes = new MarketMarginModes(marginModesMap);
+        }
+        if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
+            this.limits = new Limits(limitsMap);
+        }
         this.created = TypeHelper.safeInteger(data, "created");
         this.baseName = TypeHelper.safeString(data, "baseName");
         this.id2 = TypeHelper.safeString(data, "id2");
         this.product = TypeHelper.safeString(data, "product");
         this.instIdCode = TypeHelper.safeInteger(data, "instIdCode");
-        Object tiersRaw = TypeHelper.safeValue(data, "tiers");
-        this.tiers = tiersRaw instanceof Map ? (Map<String, Object>) tiersRaw : null;
-        Object outcomesRaw = TypeHelper.safeValue(data, "outcomes");
-        if (outcomesRaw instanceof List<?> outcomesList) {
-            this.outcomes = ((List<Object>) outcomesList).stream().map(PredictionOutcome::new).collect(Collectors.toList());
+        if (this.raw.get("tiers") instanceof Map<?, ?> tiersMap) {
+            this.tiers = (Map<String, Object>) tiersMap;
+        }
+        if (this.raw.get("outcomes") instanceof List<?> outcomesList) {
+            this.outcomes = outcomesList.stream().map(PredictionOutcome::new).collect(Collectors.toList());
         }
         this.marketId = TypeHelper.safeString(data, "marketId");
         this.market = TypeHelper.safeString(data, "market");
@@ -127,6 +131,11 @@ public final class MarketInterface extends TypedMap {
         this.collateral = TypeHelper.safeString(data, "collateral");
         this.resolved = TypeHelper.safeBool(data, "resolved");
         this.resolvedOutcome = TypeHelper.safeString(data, "resolvedOutcome");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

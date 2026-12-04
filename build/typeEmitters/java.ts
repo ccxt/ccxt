@@ -118,7 +118,7 @@ interface ExistingFile {
     ctorAnnotated: boolean;
     /** true when the constructor starts with `Map<String, Object> data = TypeHelper.toMap(raw);` */
     mapCtor: boolean;
-    /** object-typed fields constructed via `data.containsKey(...)` rather than `TypeHelper.safeValue` */
+    /** object-typed fields constructed via `data.containsKey(...)` rather than `this.raw.get(...)` */
     containsKeyStyle: Record<string, boolean>;
     /** hand-written members after the constructor, verbatim */
     tail: string[];
@@ -338,17 +338,28 @@ interface Emitted { javaType: string; statements: string[]; needsCollectors: boo
 
 function renderField (ir: TypesIR, field: IRField, javaName: string, existing: ExistingField | undefined, containsKey: boolean): Emitted | undefined {
     const key = unquote (field.name);
-    const raw = javaName + 'Raw';
     // `info` is the raw exchange payload; every other `any` member is a passthrough param bag
     if (stripNullish (field.tsType) === 'any') {
         if (key === 'info') {
-            return { 'javaType': 'Map<String, Object>', 'statements': [ BODY + 'this.info = TypeHelper.getInfo(data);' ], 'needsCollectors': false };
+            return {
+                'javaType': 'Map<String, Object>',
+                'statements': [
+                    BODY + 'if (this.raw.get("info") instanceof Map<?, ?> infoMap) {',
+                    BODY + INDENT + 'this.info = new LinkedHashMap<>();',
+                    BODY + INDENT + 'for (Map.Entry<?, ?> entry : infoMap.entrySet()) {',
+                    BODY + INDENT + INDENT + 'this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());',
+                    BODY + INDENT + '}',
+                    BODY + '}',
+                ],
+                'needsCollectors': false,
+            };
         }
         return {
             'javaType': 'Map<String, Object>',
             'statements': [
-                BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                BODY + 'this.' + javaName + ' = ' + raw + ' instanceof Map ? (Map<String, Object>) ' + raw + ' : null;',
+                BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
+                BODY + INDENT + 'this.' + javaName + ' = (Map<String, Object>) ' + javaName + 'Map;',
+                BODY + '}',
             ],
             'needsCollectors': false,
         };
@@ -360,8 +371,9 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
         return {
             'javaType': 'Map<String, Object>',
             'statements': [
-                BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                BODY + 'this.' + javaName + ' = ' + raw + ' instanceof Map ? (Map<String, Object>) ' + raw + ' : null;',
+                BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
+                BODY + INDENT + 'this.' + javaName + ' = (Map<String, Object>) ' + javaName + 'Map;',
+                BODY + '}',
             ],
             'needsCollectors': false,
         };
@@ -395,9 +407,8 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
             return {
                 'javaType': 'List<String>',
                 'statements': [
-                    BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                    BODY + 'if (' + raw + ' instanceof List<?> ' + javaName + 'List) {',
-                    BODY + INDENT + 'this.' + javaName + ' = ((List<Object>) ' + javaName + 'List).stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());',
+                    BODY + 'if (this.raw.get("' + key + '") instanceof List<?> ' + javaName + 'List) {',
+                    BODY + INDENT + 'this.' + javaName + ' = ' + javaName + 'List.stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());',
                     BODY + '}',
                 ],
                 'needsCollectors': true,
@@ -408,9 +419,8 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
             return {
                 'javaType': 'List<' + elementClass + '>',
                 'statements': [
-                    BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                    BODY + 'if (' + raw + ' instanceof List<?> ' + javaName + 'List) {',
-                    BODY + INDENT + 'this.' + javaName + ' = ((List<Object>) ' + javaName + 'List).stream().map(' + elementClass + '::new).collect(Collectors.toList());',
+                    BODY + 'if (this.raw.get("' + key + '") instanceof List<?> ' + javaName + 'List) {',
+                    BODY + INDENT + 'this.' + javaName + ' = ' + javaName + 'List.stream().map(' + elementClass + '::new).collect(Collectors.toList());',
                     BODY + '}',
                 ],
                 'needsCollectors': true,
@@ -431,11 +441,10 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
         return {
             'javaType': 'Map<String, ' + elementClass + '>',
             'statements': [
-                BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                BODY + 'if (' + raw + ' instanceof Map<?, ?> ' + javaName + 'Map) {',
+                BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
                 BODY + INDENT + 'this.' + javaName + ' = new LinkedHashMap<>();',
-                BODY + INDENT + 'for (Map.Entry<String, Object> entry : ((Map<String, Object>) ' + javaName + 'Map).entrySet()) {',
-                BODY + INDENT + INDENT + 'this.' + javaName + '.put(entry.getKey(), new ' + elementClass + '(entry.getValue()));',
+                BODY + INDENT + 'for (Map.Entry<?, ?> entry : ' + javaName + 'Map.entrySet()) {',
+                BODY + INDENT + INDENT + 'this.' + javaName + '.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), new ' + elementClass + '(entry.getValue()));',
                 BODY + INDENT + '}',
                 BODY + '}',
             ],
@@ -460,8 +469,9 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
     return {
         'javaType': objectClass,
         'statements': [
-            BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-            BODY + 'this.' + javaName + ' = ' + raw + ' != null ? new ' + objectClass + '(' + raw + ') : null;',
+            BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
+            BODY + INDENT + 'this.' + javaName + ' = new ' + objectClass + '(' + javaName + 'Map);',
+            BODY + '}',
         ],
         'needsCollectors': false,
     };
@@ -542,10 +552,10 @@ function renderTuple (type: IRType, existing: ExistingFile | undefined): string 
         const name = names[i];
         const isTimestamp = /timestamp$/i.test (name);
         const javaType = isTimestamp ? 'Long' : 'Double';
-        const accessor = isTimestamp ? 'safeIntegerAt' : 'safeFloatAt';
+        const conversion = isTimestamp ? 'n.longValue()' : 'n.doubleValue()';
         const suffix = existing !== undefined && existing.fieldByName[name] !== undefined ? existing.fieldByName[name].commentSuffix : '';
         fieldLines.push (INDENT + 'public ' + javaType + ' ' + name + ';' + suffix);
-        bodyLines.push (BODY + 'this.' + name + ' = TypeHelper.' + accessor + '(raw, ' + i.toString () + ');');
+        bodyLines.push (BODY + 'this.' + name + ' = this.raw.size() > ' + i.toString () + ' && this.raw.get(' + i.toString () + ') instanceof Number n ? ' + conversion + ' : null;');
     }
     const out: string[] = [ 'package io.github.ccxt.types;', '' ];
     if (existing !== undefined && existing.classLeading.length > 0) {
@@ -771,7 +781,12 @@ function renderNewDictionary (className: string, elementClass: string, elementIs
     out.push (BODY + 'super(raw);');
     out.push (BODY + 'Map<String, Object> data = TypeHelper.toMap(raw);');
     if (hasInfo) {
-        out.push (BODY + 'this.info = TypeHelper.getInfo(data);');
+        out.push (BODY + 'if (this.raw.get("info") instanceof Map<?, ?> infoMap) {');
+        out.push (BODY + INDENT + 'this.info = new LinkedHashMap<>();');
+        out.push (BODY + INDENT + 'for (Map.Entry<?, ?> entry : infoMap.entrySet()) {');
+        out.push (BODY + INDENT + INDENT + 'this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());');
+        out.push (BODY + INDENT + '}');
+        out.push (BODY + '}');
     }
     out.push (BODY + 'this.' + fieldName + ' = new LinkedHashMap<>();');
     out.push (BODY + 'for (Map.Entry<String, Object> entry : data.entrySet()) {');

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -69,16 +70,20 @@ public final class Order extends TypedMap {
         this.marginMode = TypeHelper.safeString(data, "marginMode");
         this.leverage = TypeHelper.safeFloat(data, "leverage");
         this.hedged = TypeHelper.safeBool(data, "hedged");
-        Object feeRaw = TypeHelper.safeValue(data, "fee");
-        this.fee = feeRaw != null ? new Fee(feeRaw) : null;
-        Object feesRaw = TypeHelper.safeValue(data, "fees");
-        if (feesRaw instanceof List<?> feesList) {
-            this.fees = ((List<Object>) feesList).stream().map(Fee::new).collect(Collectors.toList());
+        if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
+            this.fee = new Fee(feeMap);
         }
-        Object tradesRaw = TypeHelper.safeValue(data, "trades");
-        if (tradesRaw instanceof List<?> tradesList) {
-            this.trades = ((List<Object>) tradesList).stream().map(Trade::new).collect(Collectors.toList());
+        if (this.raw.get("fees") instanceof List<?> feesList) {
+            this.fees = feesList.stream().map(Fee::new).collect(Collectors.toList());
         }
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("trades") instanceof List<?> tradesList) {
+            this.trades = tradesList.stream().map(Trade::new).collect(Collectors.toList());
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -46,13 +47,11 @@ public final class PredictionEvent extends TypedMap {
         this.description = TypeHelper.safeString(data, "description");
         this.slug = TypeHelper.safeString(data, "slug");
         this.category = TypeHelper.safeString(data, "category");
-        Object tagsRaw = TypeHelper.safeValue(data, "tags");
-        if (tagsRaw instanceof List<?> tagsList) {
-            this.tags = ((List<Object>) tagsList).stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());
+        if (this.raw.get("tags") instanceof List<?> tagsList) {
+            this.tags = tagsList.stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());
         }
-        Object marketsRaw = TypeHelper.safeValue(data, "markets");
-        if (marketsRaw instanceof List<?> marketsList) {
-            this.markets = ((List<Object>) marketsList).stream().map(PredictionMarket::new).collect(Collectors.toList());
+        if (this.raw.get("markets") instanceof List<?> marketsList) {
+            this.markets = marketsList.stream().map(PredictionMarket::new).collect(Collectors.toList());
         }
         this.mutuallyExclusive = TypeHelper.safeBool(data, "mutuallyExclusive");
         this.active = TypeHelper.safeBool(data, "active");
@@ -68,6 +67,11 @@ public final class PredictionEvent extends TypedMap {
         this.resolutionSource = TypeHelper.safeString(data, "resolutionSource");
         this.lastUpdatedAt = TypeHelper.safeInteger(data, "lastUpdatedAt");
         this.lastUpdatedAtDatetime = TypeHelper.safeString(data, "lastUpdatedAtDatetime");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

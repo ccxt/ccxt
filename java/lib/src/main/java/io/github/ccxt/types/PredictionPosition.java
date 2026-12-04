@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend Position); holds its own copy of the base
@@ -63,6 +64,11 @@ public final class PredictionPosition extends TypedMap {
         this.won = TypeHelper.safeBool(data, "won");
         this.settleFraction = TypeHelper.safeFloat(data, "settleFraction");
         this.payout = TypeHelper.safeFloat(data, "payout");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }
