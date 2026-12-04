@@ -37,7 +37,7 @@ const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path)) : content); }
+function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path))) : content); }
 // on windows the URL pathname keeps a leading '/' before the drive letter
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
 // the index where the bracket group opened at `from` closes, walking by `step` (-1 walks back from a closer); characters in `quotes` start a literal skipped up to its matching quo...
@@ -4541,12 +4541,12 @@ class NewTranspiler {
             baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
             const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
-            fs.writeFileSync (csharpExchangeBase, h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase));
+            fs.writeFileSync (csharpExchangeBase, h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase))));
             log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
             if (exchangeClassMatch) {
                 const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
                 const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
-                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE));
+                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE))));
                 log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
             }
         }
@@ -4578,7 +4578,7 @@ class NewTranspiler {
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
             // method wrappers retired: PascalCase cores on PredictionExchange are the public API
             const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
-            fs.writeFileSync (predictionBase, h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase), predictionBase), predictionBase), predictionBase));
+            fs.writeFileSync (predictionBase, h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase), predictionBase), predictionBase), predictionBase))));
             this._predictionBaseWritten = true;
             log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
         }
@@ -11168,4 +11168,271 @@ function h144C06RestoreMultilineReturns (content: string): string {
         }
         return out;
     }).join ('\n');
+}
+// ---- H145-C02: wrap long generated C# lines over 400 chars ----
+function h145C02ScanStrings (line: string): { codeMask: Uint8Array; plainStrings: Array<{ start: number; end: number }> } {
+    const n = line.length;
+    const codeMask = new Uint8Array (n);
+    const plainStrings: Array<{ start: number; end: number }> = [];
+    let i = 0;
+    while (i < n) {
+        const ch = line[i];
+        if (ch === '/' && i + 1 < n && line[i + 1] === '/') {
+            break;
+        }
+        if (ch === '"') {
+            const prev = i > 0 ? line[i - 1] : '';
+            const prev2 = i > 1 ? line[i - 2] : '';
+            const isVerbatim = (prev === '@') || (prev === '$' && prev2 === '@');
+            const isInterp = (prev === '$') || (prev === '@' && prev2 === '$');
+            const isRaw = (i + 2 < n && line[i + 1] === '"' && line[i + 2] === '"');
+            const start = i;
+            if (isRaw) {
+                i += 3;
+                while (i + 2 < n && !(line[i] === '"' && line[i + 1] === '"' && line[i + 2] === '"')) { i++; }
+                i = Math.min (n, i + 3);
+                continue;
+            }
+            i++;
+            if (isVerbatim) {
+                while (i < n) {
+                    if (line[i] === '"') {
+                        if (i + 1 < n && line[i + 1] === '"') { i += 2; continue; }
+                        i++;
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            while (i < n) {
+                if (line[i] === '\\' && i + 1 < n) { i += 2; continue; }
+                if (line[i] === '"') { i++; break; }
+                i++;
+            }
+            if (!isInterp && i <= n && line[i - 1] === '"') {
+                plainStrings.push ({ start, end: i });
+            }
+            continue;
+        }
+        if (ch === "'") {
+            i++;
+            while (i < n) {
+                if (line[i] === '\\' && i + 1 < n) { i += 2; continue; }
+                if (line[i] === "'") { i++; break; }
+                i++;
+            }
+            continue;
+        }
+        codeMask[i] = 1;
+        i++;
+    }
+    return { codeMask, plainStrings };
+}
+function h145C02ExpandListInitializers (line: string): string {
+    if (!line.includes ('new List<')) { return line; }
+    const { codeMask } = h145C02ScanStrings (line);
+    const indent = /^\s*/.exec (line)![0];
+    const elemIndent = indent + '    ';
+    const re = /new List<[^<>]+>(?:\(\))?\s*\{/g;
+    const edits: Array<{ start: number; end: number; text: string }> = [];
+    let m: RegExpExecArray | null;
+    let lastEnd = 0;
+    while ((m = re.exec (line)) !== null) {
+        const openIdx = m.index + m[0].length - 1;
+        if (m.index < lastEnd || codeMask[m.index] === 0 || codeMask[openIdx] === 0) { continue; }
+        let depth = 0;
+        let closeIdx = -1;
+        const commas: number[] = [];
+        for (let i = openIdx; i < line.length; i++) {
+            if (codeMask[i] === 0) { continue; }
+            const c = line[i];
+            if (c === '{' || c === '(' || c === '[') {
+                depth++;
+            } else if (c === '}' || c === ')' || c === ']') {
+                depth--;
+                if (depth === 0 && c === '}') { closeIdx = i; break; }
+            } else if (c === ',' && depth === 1) {
+                commas.push (i);
+            }
+        }
+        if (closeIdx < 0 || commas.length === 0 || (closeIdx - openIdx + 1) < 120) { continue; }
+        const items: string[] = [];
+        let segStart = openIdx + 1;
+        for (const cIdx of commas) {
+            items.push (line.slice (segStart, cIdx).trim ());
+            segStart = cIdx + 1;
+        }
+        const tail = line.slice (segStart, closeIdx).trim ();
+        if (tail.length > 0) { items.push (tail); }
+        if (items.some ((it) => /^object\s+\w+\s*(?:=|;)/.test (it))) { continue; }
+        const expanded = '{\n' + items.map ((it) => elemIndent + it).join (',\n') + '\n' + indent + '}';
+        edits.push ({ start: openIdx, end: closeIdx + 1, text: expanded });
+        lastEnd = closeIdx + 1;
+    }
+    if (edits.length === 0) { return line; }
+    let out = '';
+    let pos = 0;
+    for (const e of edits) {
+        out += line.slice (pos, e.start) + e.text;
+        pos = e.end;
+    }
+    return out + line.slice (pos);
+}
+function h145C02BreakBinaryOps (line: string, ops: string[], byDepth: boolean, targetLen: number): string {
+    const { codeMask } = h145C02ScanStrings (line);
+    const indent = /^\s*/.exec (line)![0];
+    const contIndent = indent + '    ';
+    const hits: Array<{ index: number; depth: number }> = [];
+    let depth = 0;
+    for (let i = 0; i < line.length; i++) {
+        if (codeMask[i] === 0) { continue; }
+        const c = line[i];
+        if (c === '(' || c === '{' || c === '[') { depth++; continue; }
+        if (c === ')' || c === '}' || c === ']') { depth--; continue; }
+        if (c !== ' ' || i < indent.length) { continue; }
+        for (const op of ops) {
+            const opEnd = i + 1 + op.length;
+            if (opEnd < line.length && line.startsWith (op, i + 1) && line[opEnd] === ' ' && codeMask[i + 1] === 1 && codeMask[opEnd - 1] === 1) {
+                hits.push ({ index: i, depth });
+                break;
+            }
+        }
+    }
+    if (hits.length === 0) { return line; }
+    const pack = (points: number[]): string[] => {
+        const segs: string[] = [];
+        let start = 0;
+        for (const p of points) {
+            segs.push (line.slice (start, p));
+            start = p + 1;
+        }
+        segs.push (line.slice (start));
+        const out: string[] = [ segs[0] ];
+        for (let k = 1; k < segs.length; k++) {
+            const cur = out[out.length - 1];
+            const cand = cur + ' ' + segs[k];
+            if (cand.length <= targetLen) {
+                out[out.length - 1] = cand;
+            } else {
+                out.push (contIndent + segs[k]);
+            }
+        }
+        return out;
+    };
+    if (!byDepth) {
+        const packed = pack (hits.map ((h) => h.index));
+        return packed.length > 1 ? packed.join ('\n') : line;
+    }
+    const depths = Array.from (new Set (hits.map ((h) => h.depth))).sort ((a, b) => a - b);
+    let best = [ line ];
+    let bestMax = line.length;
+    for (const d of depths) {
+        const pts = hits.filter ((h) => h.depth <= d).map ((h) => h.index);
+        const packed = pack (pts);
+        const maxL = Math.max (...packed.map ((l) => l.length));
+        if (maxL < bestMax) { best = packed; bestMax = maxL; }
+        if (maxL <= 400) { break; }
+    }
+    return best.length > 1 ? best.join ('\n') : line;
+}
+function h145C02SplitPlainStringLiteral (lit: string, contIndent: string, maxChunk: number): string {
+    // lit starts and ends with '"'; split into compile-time folded ("a" + "b") chunks without cutting escapes
+    const inner = lit.slice (1, -1);
+    const cuts: number[] = [];
+    let chunkStart = 0;
+    let i = 0;
+    let lastSoft = -1;
+    while (i < inner.length) {
+        let step = 1;
+        if (inner[i] === '\\' && i + 1 < inner.length) {
+            const esc = inner[i + 1];
+            if (esc === 'u' && i + 5 < inner.length) { step = 6; }
+            else if (esc === 'U' && i + 9 < inner.length) { step = 10; }
+            else if (esc === 'x' && i + 3 < inner.length) { step = 4; }
+            else { step = 2; }
+        }
+        if ((i + step - chunkStart) > maxChunk && i > chunkStart) {
+            const cut = (lastSoft > chunkStart + 60) ? lastSoft : i;
+            cuts.push (cut);
+            chunkStart = cut;
+            lastSoft = -1;
+            if (i < chunkStart) { i = chunkStart; continue; }
+        }
+        if (step === 1 && (inner[i] === ' ' || inner[i] === ',')) {
+            lastSoft = i + 1;
+        }
+        i += step;
+    }
+    if (cuts.length === 0) { return lit; }
+    const parts: string[] = [];
+    let pos = 0;
+    for (const c of cuts) {
+        parts.push ('"' + inner.slice (pos, c) + '"');
+        pos = c;
+    }
+    parts.push ('"' + inner.slice (pos) + '"');
+    return '(' + parts.join ('\n' + contIndent + '+ ') + ')';
+}
+function h145C02WrapSingleLine (line: string, recDepth = 0): string {
+    if (line.length <= 400 || recDepth >= 4) { return line; }
+    const trimmed = line.trimStart ();
+    if (trimmed.startsWith ('//') || trimmed.startsWith ('/*') || trimmed.startsWith ('*') || trimmed.startsWith ('#')) { return line; }
+    const indent = /^\s*/.exec (line)![0];
+    const contIndent = indent + '    ';
+    let cur = h145C02ExpandListInitializers (line);
+    if (cur !== line) {
+        return cur.split ('\n').map ((l) => (l.length > 400 ? h145C02WrapSingleLine (l, recDepth + 1) : l)).join ('\n');
+    }
+    cur = h145C02BreakBinaryOps (line, [ '||', '&&' ], true, 320);
+    if (cur !== line) {
+        return cur.split ('\n').map ((l) => (l.length > 400 ? h145C02WrapSingleLine (l, recDepth + 1) : l)).join ('\n');
+    }
+    cur = h145C02BreakBinaryOps (line, [ '+' ], false, 300);
+    if (cur !== line) {
+        return cur.split ('\n').map ((l) => (l.length > 400 ? h145C02WrapSingleLine (l, recDepth + 1) : l)).join ('\n');
+    }
+    // Break before a single long plain string argument (`foo("..."`) if that alone brings both lines <= 400
+    const { plainStrings } = h145C02ScanStrings (line);
+    for (const s of plainStrings) {
+        if (s.start > 0 && line[s.start - 1] === '(' && (s.end - s.start) >= 160) {
+            const head = line.slice (0, s.start);
+            const tail = contIndent + line.slice (s.start);
+            if (head.length <= 400 && tail.length <= 400) {
+                return head + '\n' + tail;
+            }
+        }
+    }
+    // Split any remaining long plain string literal into compile-time constant chunks
+    let out = '';
+    let pos = 0;
+    let changed = false;
+    for (const s of plainStrings) {
+        if ((s.end - s.start) <= 200) { continue; }
+        const lit = line.slice (s.start, s.end);
+        const splitLit = h145C02SplitPlainStringLiteral (lit, contIndent, 240);
+        if (splitLit !== lit) {
+            out += line.slice (pos, s.start) + splitLit;
+            pos = s.end;
+            changed = true;
+        }
+    }
+    if (changed) {
+        return out + line.slice (pos);
+    }
+    return line;
+}
+function h145C02WrapLongLines (content: string): string {
+    const lines = content.split ('\n');
+    let changed = false;
+    for (let i = 0; i < lines.length; i++) {
+        if (lines[i].length > 400) {
+            const wrapped = h145C02WrapSingleLine (lines[i]);
+            if (wrapped !== lines[i]) {
+                lines[i] = wrapped;
+                changed = true;
+            }
+        }
+    }
+    return changed ? lines.join ('\n') : content;
 }
