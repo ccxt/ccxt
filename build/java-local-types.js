@@ -23166,3 +23166,667 @@ export function installJavaH144J05SafeAndContainerLocals (transpiler) {
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
+// ---- H144-J06: null-init, 0-init, Objects.equals-ternary and promise concrete locals
+function h144j06IsBaseThisCall (printer, call) {
+    const sigFile = resolvedSignatureFile (printer, call) ?? '';
+    if (HELPER_SOURCE_FILE.test (sigFile)) { return true; }
+    try {
+        const symDecl = printer.getChecker ().getSymbolAtLocation (call.expression)?.valueDeclaration?.resolve ();
+        const propFile = String (symDecl?.getSourceFile?. ()?.fileName ?? '');
+        if (HELPER_SOURCE_FILE.test (propFile)) { return true; }
+    } catch (e) { /* fall through */ }
+    return false;
+}
+function h144j06ParamType (printer, decl, scope) {
+    if (!ts.isMethodDeclaration (scope) || !ts.isParameterDeclaration (decl) || !ts.isIdentifier (decl.name) || decl.parent !== scope || parameterIsWritten (decl)) { return undefined; }
+    try {
+        if (decl.initializer !== undefined || decl.questionToken !== undefined) {
+            if (typeof printer.hasDefaultedTail !== 'function' || !printer.hasDefaultedTail (scope)) { return undefined; }
+            const opt = typeof printer.javaOptionalParameterType === 'function' ? printer.javaOptionalParameterType (decl) : undefined;
+            return h143j06NormalizeType (opt);
+        }
+        const fixed = typeof printer.printParameterType === 'function' ? printer.printParameterType (decl)
+            : (typeof printer.javaNativeParameterType === 'function' ? printer.javaNativeParameterType (decl) : undefined);
+        return h143j06NormalizeType (fixed);
+    } catch (e) { return undefined; }
+}
+function h144j06VenueSyncReturnType (printer, call) {
+    let decl;
+    try { decl = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { return undefined; }
+    if (decl === undefined || !ts.isMethodDeclaration (decl)) { return undefined; }
+    if (decl.modifiers?.some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) { return undefined; }
+    const file = String (decl.getSourceFile?. ()?.fileName ?? '');
+    if (HELPER_SOURCE_FILE.test (file)) { return undefined; }
+    try {
+        if (typeof printer.javaNativeReturnType === 'function') {
+            const rt = h143j06NormalizeType (printer.javaNativeReturnType (decl));
+            if (rt !== undefined) { return rt; }
+        }
+        if (typeof printer.printFunctionType === 'function') {
+            const ft = h143j06NormalizeType (printer.printFunctionType (decl));
+            if (ft !== undefined) { return ft; }
+        }
+    } catch (e) { return undefined; }
+    return undefined;
+}
+function h144j06BranchPrintsClean (printer, branch) {
+    try {
+        const p = String (printer.printNode (branch, 0));
+        return !p.includes ('((Object)') && !p.includes ('switch (') && !p.includes ('Helpers.');
+    } catch (e) { return false; }
+}
+function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
+    if (depth > 8) { return undefined; }
+    const node = unwrapParens (expr);
+    if (node === undefined) { return undefined; }
+    if (isNullishInitializer (node)) { return 'NULL'; }
+    if (node.kind === ts.SyntaxKind.StringLiteral || node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral || ts.isTemplateExpression (node)) { return 'String'; }
+    if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) { return 'boolean'; }
+    if (node.kind === ts.SyntaxKind.NumericLiteral
+        || (ts.isPrefixUnaryExpression (node) && (node.operator === ts.SyntaxKind.MinusToken || node.operator === ts.SyntaxKind.PlusToken)
+            && node.operand?.kind === ts.SyntaxKind.NumericLiteral)) {
+        const txt = ts.isPrefixUnaryExpression (node) ? node.operand.text : node.text;
+        if (/[.eE]/.test (txt)) { return 'double'; }
+        try {
+            const p = String (printer.printNode (node, 0)).trim ();
+            if (/^-?\d+L$/.test (p)) { return 'long'; }
+            if (/^-?\d+$/.test (p)) { return 'int'; }
+        } catch (e) { /* fall through */ }
+        return 'int';
+    }
+    if (ts.isPrefixUnaryExpression (node) && node.operator === ts.SyntaxKind.MinusToken) {
+        try {
+            const p = String (printer.printNode (node, 0)).trim ();
+            const m = /^(?:\([\w$]+ == null \? null : )?(Long|Double)\.valueOf\(-[\w$]+\)\)?$/.exec (p);
+            if (m !== null) { return m[1]; }
+        } catch (e) { /* fall through */ }
+        return undefined;
+    }
+    if (ts.isObjectLiteralExpression (node)) { return JAVA_MAP_TYPE; }
+    if (ts.isArrayLiteralExpression (node)) { return JAVA_LIST_LOCAL_TYPE; }
+    if (ts.isPropertyAccessExpression (node) && node.expression.kind === ts.SyntaxKind.ThisKeyword) {
+        const prop = String (node.name.text);
+        if (H143J06_BASE_STRING_FIELDS.has (prop)) { return 'String'; }
+        if (H143J06_BASE_MAP_FIELDS.has (prop)) { return JAVA_MAP_TYPE; }
+        if (prop === 'symbols') { return 'java.util.List<String>'; }
+        if (prop === 'ids') { return JAVA_LIST_LOCAL_TYPE; }
+        return undefined;
+    }
+    if (ts.isPropertyAccessExpression (node) && node.name.text === 'length') {
+        const recv = h144j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
+        if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === 'java.util.List<String>') { return 'int'; }
+        return undefined;
+    }
+    if (ts.isIdentifier (node)) {
+        if (node.text === 'undefined') { return 'NULL'; }
+        let decl;
+        try { decl = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+        if (decl !== undefined && typed.has (decl)) { return typed.get (decl); }
+        const r77 = r77j2IdentifierType (printer, node);
+        if (r77 !== undefined) { return h143j06NormalizeType (r77); }
+        try {
+            const printed = printer.printNode (node, 0);
+            const isPlainPrinted = printed === node.text || (node.text === 'params' && printed === 'parameters');
+            const isDefaultedParam = !isPlainPrinted && (printed.startsWith (`java.util.Objects.requireNonNullElse(${node.text},`) || printed.startsWith (`Objects.requireNonNullElse(${node.text},`));
+            if (isPlainPrinted || isDefaultedParam) {
+                if (decl !== undefined) {
+                    const pt = h144j06ParamType (printer, decl, scope);
+                    if (pt !== undefined) { return pt; }
+                }
+                if (isPlainPrinted) {
+                    const declared = h143j06NormalizeType (printer.javaDeclaredTypeOf (node));
+                    if (declared !== undefined) { return declared; }
+                    if (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (node)) { return 'int'; }
+                }
+            }
+        } catch (e) { /* fall through */ }
+        return undefined;
+    }
+    if (ts.isAwaitExpression (node)) {
+        if (h143j06IsPromiseAll (node)) { return JAVA_LIST_LOCAL_TYPE; }
+        return h143j06ExprJavaType (printer, node, scope, typed, depth + 1);
+    }
+    if (ts.isCallExpression (node)) {
+        if (ts.isIdentifier (node.expression) && node.expression.text === 'parseInt') {
+            try {
+                const p = String (printer.printNode (node, 0)).trim ();
+                if (p.startsWith ('Long.parseLong(')) { return 'long'; }
+                if (p.startsWith ('Integer.parseInt(')) { return 'int'; }
+            } catch (e) { /* fall through */ }
+            return undefined;
+        }
+        if (isThisCall (node)) {
+            const name = String (node.expression.name.text);
+            if (h144j06IsBaseThisCall (printer, node)) {
+                if (H143J06_BASE_STRING_CALLS.has (name)) { return 'String'; }
+                if (H143J06_BASE_LONG_CALLS.has (name)) { return 'Long'; }
+                if (H143J06_BASE_INT_CALLS.has (name)) { return 'int'; }
+                if (H143J06_BASE_DOUBLE_CALLS.has (name)) { return 'Double'; }
+                if (H143J06_BASE_BOOL_CALLS.has (name)) { return 'Boolean'; }
+                if (name === 'parseToNumeric') { return 'Number'; }
+                if (name === 'base64ToBinary') { return 'byte[]'; }
+                if (name === 'sort') { return 'java.util.List<String>'; }
+                if (name === 'getListFromArrayIndex') { return JAVA_LIST_LOCAL_TYPE; }
+                if (name === 'deepExtend') { return JAVA_MAP_TYPE; }
+                if (name === 'extend' && node.arguments.length === 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))) { return JAVA_MAP_TYPE; }
+                if (name === 'omitZero' && node.arguments.length === 1 && h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === 'String') { return 'String'; }
+                if (name === 'sum' && !node.arguments.some ((a) => ts.isSpreadElement (a))) {
+                    if (node.arguments.length === 2) {
+                        const a = h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
+                        const b = h144j06ExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
+                        if ((a === 'Long' || a === 'long') && (b === 'Long' || b === 'long')) { return 'Long'; }
+                    }
+                    return 'Number';
+                }
+                if (name === 'omit' && node.arguments.length >= 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))
+                    && h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
+                if ((name === 'safeDict' && node.arguments.length === 2) || (name === 'safeDict2' && node.arguments.length === 3)) { return JAVA_MAP_TYPE; }
+                if ((name === 'safeDict' && node.arguments.length === 3) || (name === 'safeDict2' && node.arguments.length === 4)) {
+                    const def = h144j06ExprJavaType (printer, node.arguments[node.arguments.length - 1], scope, typed, depth + 1);
+                    if (def === 'NULL' || def === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
+                }
+                if (name === 'safeList' && node.arguments.length === 2) { return JAVA_LIST_LOCAL_TYPE; }
+                if (name === 'safeList' && node.arguments.length === 3) {
+                    const def = h144j06ExprJavaType (printer, node.arguments[2], scope, typed, depth + 1);
+                    if (def === 'NULL' || def === JAVA_LIST_LOCAL_TYPE) { return JAVA_LIST_LOCAL_TYPE; }
+                }
+            }
+            return h144j06VenueSyncReturnType (printer, node);
+        }
+        if (ts.isPropertyAccessExpression (node.expression)) {
+            const recv = node.expression.expression;
+            const meth = String (node.expression.name.text);
+            if (meth === 'toString' && node.arguments.length === 0) { return 'String'; }
+            if (ts.isIdentifier (recv) && recv.text === 'Precise' && PRECISE_STRING_STATICS.has (meth)) { return 'String'; }
+            if (ts.isIdentifier (recv) && recv.text === 'Math') {
+                if (meth === 'pow') { return 'double'; }
+                if ((meth === 'min' || meth === 'max') && node.arguments.length === 2) {
+                    const a = h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
+                    const b = h144j06ExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
+                    const u = h143j06UnifyTernary (a, b);
+                    if (u === 'long' || u === 'Long') { return 'long'; }
+                    if (u === 'double' || u === 'Double') { return 'double'; }
+                    if (u === 'int' || u === 'Integer') { return 'int'; }
+                }
+            }
+            if (meth === 'slice' || meth === 'substring' || meth === 'replace' || meth === 'toLowerCase' || meth === 'toUpperCase' || meth === 'trim') {
+                try {
+                    const p = String (printer.printNode (node, 0));
+                    if (/^\([\w$]+ == null \? null : (?:\(\(String\))?[\w$]+\)?\.(?:substring|replaceFirst|replace)\(/.test (p)) { return 'String'; }
+                } catch (e) { /* fall through */ }
+                if (h144j06ExprJavaType (printer, recv, scope, typed, depth + 1) === 'String') { return 'String'; }
+            }
+        }
+        return undefined;
+    }
+    if (ts.isBinaryExpression (node)) {
+        const op = node.operatorToken.kind;
+        if (op === ts.SyntaxKind.QuestionQuestionToken || op === ts.SyntaxKind.BarBarToken) {
+            const l = h144j06ExprJavaType (printer, node.left, scope, typed, depth + 1);
+            const r = h144j06ExprJavaType (printer, node.right, scope, typed, depth + 1);
+            if (l === 'String' && r === 'String') {
+                try {
+                    const p = String (printer.printNode (node, 0));
+                    if (p.startsWith ('java.util.Objects.requireNonNullElse(')) { return 'String'; }
+                } catch (e) { /* fall through */ }
+            }
+            return undefined;
+        }
+        if (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken) {
+            let printed;
+            try { printed = String (printer.printNode (node, 0)); } catch (e) { return undefined; }
+            if (printed.includes ('switch (') || printed.includes ('((Object)') || printed.includes ('Helpers.')) { return undefined; }
+            const l = h144j06ExprJavaType (printer, node.left, scope, typed, depth + 1);
+            const r = h144j06ExprJavaType (printer, node.right, scope, typed, depth + 1);
+            if (op === ts.SyntaxKind.PlusToken && l === 'String' && r === 'String') { return 'String'; }
+            const isNum = (x) => x === 'int' || x === 'Integer' || x === 'long' || x === 'Long' || x === 'double' || x === 'Double';
+            if (isNum (l) && isNum (r)) {
+                if (l === 'double' || l === 'Double' || r === 'double' || r === 'Double' || printed.includes ('(double)')) { return 'double'; }
+                if (l === 'long' || l === 'Long' || r === 'long' || r === 'Long' || printed.includes ('(long)') || /\dL\b/.test (printed)) { return 'long'; }
+                return 'int';
+            }
+        }
+        return undefined;
+    }
+    if (ts.isConditionalExpression (node)) {
+        // Check only value branches for helper/upcast fallbacks; condition may still print Helpers.isEqual before nativeJavaEqualTruthy
+        if (!h144j06BranchPrintsClean (printer, node.whenTrue) || !h144j06BranchPrintsClean (printer, node.whenFalse)) { return undefined; }
+        const t1 = h144j06ExprJavaType (printer, node.whenTrue, scope, typed, depth + 1);
+        const t2 = h144j06ExprJavaType (printer, node.whenFalse, scope, typed, depth + 1);
+        return h143j06UnifyTernary (t1, t2);
+    }
+    if (ts.isAsExpression (node) || ts.isTypeAssertion (node)) {
+        try {
+            const p = String (printer.printNode (node, 0)).trim ();
+            if (/^\(\(?(?:java\.util\.)?List<String>\)/.test (p)) { return 'java.util.List<String>'; }
+        } catch (e) { /* fall through */ }
+        return undefined;
+    }
+    if (ts.isElementAccessExpression (node)) {
+        const lt = h144j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
+        if (lt === 'java.util.List<String>') { return 'String'; }
+        if (lt === 'java.util.List<java.util.List<Object>>') { return JAVA_LIST_LOCAL_TYPE; }
+        return undefined;
+    }
+    return undefined;
+}
+function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return false; }
+    const printedName = printer.printNode (declaration.name, 0);
+    const badBoxPrefix = javaType === 'Integer' ? 'Long|Double|' : (javaType === 'Long' ? 'Integer|Double|' : (javaType === 'Double' ? 'Integer|Long|' : ''));
+    const badCastRe = new RegExp (`\\((?:${badBoxPrefix}String|Boolean|(?:java\\.util\\.)?(?:List|Map)[^)]*)\\)\\s*\\(?${printedName}\\b`);
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return false; }
+        const host = unwrapParensUp (n);
+        const parent = host.parent;
+        if (parent === undefined) { continue; }
+        if (ts.isVariableDeclaration (parent) && parent.name === host) { continue; }
+        if (ts.isElementAccessExpression (parent) && parent.expression === host) { return false; }
+        if (ts.isReturnStatement (parent)) {
+            const rt = typeof printer.javaNativeReturnType === 'function' ? h143j06NormalizeType (printer.javaNativeReturnType (scope)) : undefined;
+            if (rt !== undefined && rt !== javaType) { return false; }
+        }
+        if (ts.isPropertyAccessExpression (parent)) {
+            if (parent.name === host) { continue; }
+            if (parent.expression === host && ts.isCallExpression (parent.parent) && parent.parent.expression === parent) {
+                if (!numericReceiverCallIsSafe (String (parent.name.text))) { return false; }
+                continue;
+            }
+            return false;
+        }
+        if (ts.isPostfixUnaryExpression (parent) || ts.isPrefixUnaryExpression (parent) || ts.isSpreadElement (parent) || ts.isTypeOfExpression (parent)) { return false; }
+        if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) { return false; }
+        if (ts.isConditionalExpression (parent) && parent.condition !== host) {
+            const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
+            const ot = h144j06ExprJavaType (printer, other, scope, typed);
+            if (ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
+        }
+        if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
+            && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+            if (h143j06PairSlotType (printer, host) !== javaType) { return false; }
+            continue;
+        }
+        if (ts.isBinaryExpression (parent)) {
+            const op = parent.operatorToken.kind;
+            if (parent.left === host && op === ts.SyntaxKind.EqualsToken) {
+                if (!writeOk (parent.right)) { return false; }
+            } else if (parent.right === host && op === ts.SyntaxKind.EqualsToken) {
+                const lt = h144j06ExprJavaType (printer, parent.left, scope, typed);
+                if (lt !== undefined && !h143j06AssignCompatible (h143j06BoxType (lt), javaType)) { return false; }
+            } else if (parent.left === host && op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
+                return false;
+            } else if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
+                const other = unwrapParens (parent.left === host ? parent.right : parent.left);
+                if (!isNullishInitializer (other)) {
+                    let cmp = '';
+                    try { cmp = String (printer.printNode (parent, 0)); } catch (e) { return false; }
+                    const ot = h144j06ExprJavaType (printer, other, scope, typed);
+                    if (javaType === 'Number') {
+                        if (!cmp.includes ('Objects.equals(') && !cmp.includes ('Helpers.isEqual(')) { return false; }
+                        if (other?.kind === ts.SyntaxKind.NumericLiteral || (ot !== undefined && H143J06_ALL_NUMERIC.has (ot))) { return false; }
+                    } else if (ot !== undefined && H143J06_ALL_NUMERIC.has (ot)) {
+                        if (h143j06BoxType (ot) !== javaType) { return false; }
+                    } else if (!cmp.includes ('Helpers.isEqual(') && !cmp.includes ('Objects.equals(')) {
+                        return false;
+                    }
+                }
+            } else if (op === ts.SyntaxKind.PlusToken) {
+                if (javaType === 'Number') { return false; }
+                let p = '';
+                try { p = String (printer.printNode (parent, 0)); } catch (e) { return false; }
+                if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
+                const other = parent.left === host ? parent.right : parent.left;
+                const ot = h144j06ExprJavaType (printer, other, scope, typed);
+                if (ot !== 'String' && !H143J06_ALL_NUMERIC.has (ot)) { return false; }
+            } else if (op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken
+                || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
+                || op === ts.SyntaxKind.AmpersandToken || op === ts.SyntaxKind.BarToken || op === ts.SyntaxKind.CaretToken
+                || op === ts.SyntaxKind.LessThanLessThanToken || op === ts.SyntaxKind.GreaterThanGreaterThanToken || op === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken) {
+                if (javaType === 'Number') { return false; }
+            }
+        }
+        if (ts.isCallExpression (parent) && parent.arguments.indexOf (host) !== -1) {
+            const argIdx = parent.arguments.indexOf (host);
+            const callee = parent.expression;
+            if (ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Number') { return false; }
+            if (javaType === 'Number' && ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Math') { return false; }
+            if (ts.isIdentifier (callee) && [ 'Number', 'Boolean' ].includes (String (callee.text))) { return false; }
+            if (ts.isPropertyAccessExpression (callee) && !argumentCastIsSafe (String (callee.name.text), argIdx, javaType)) { return false; }
+            if (isThisOrSuperCall (parent)) {
+                try {
+                    const calleeDecl = printer.javaCalleeDeclaration?. (parent);
+                    const param = calleeDecl?.parameters?.[argIdx];
+                    if (param !== undefined && param.dotDotDotToken === undefined) {
+                        const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
+                        if (pt !== undefined && !h143j06AssignCompatible (h143j06BoxType (pt), javaType)) { return false; }
+                    }
+                } catch (e) { /* fall through */ }
+            }
+            try {
+                const cp = String (printer.printNode (parent, 0));
+                if (badCastRe.test (cp)) { return false; }
+            } catch (e) { /* fall through */ }
+        }
+        if (isProFile && feedsInheritedAsyncCall (printer, host, scope)) { return false; }
+    }
+    return true;
+}
+function h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed) {
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return false; }
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        let child = unwrapParensUp (n);
+        let cur = child.parent;
+        while (cur !== undefined && ts.isBinaryExpression (cur) && cur.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+            const other = cur.left === child ? cur.right : cur.left;
+            const ot = h144j06ExprJavaType (printer, other, scope, typed);
+            if (ot !== 'String') {
+                let ok = false;
+                try {
+                    const p = String (printer.printNode (cur, 0));
+                    ok = !p.includes ('Helpers.') && !p.includes ('switch (') && !p.includes ('((Object)') && p.includes (' + ');
+                } catch (e) { ok = false; }
+                if (!ok) { return false; }
+            }
+            child = unwrapParensUp (cur);
+            cur = child.parent;
+        }
+    }
+    return true;
+}
+function h144j06SafeToNarrow (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, destructureOk, typed) {
+    const index = dataflowIndex (printer, scope);
+    if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)
+        || dataflowTypeTokenCollides (index, javaType) || literalTypeTokenShadowed (scope, javaType)) { return false; }
+    if (H143J06_NUMERIC_BOX.has (javaType)) {
+        return h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed);
+    }
+    if (javaType === 'Boolean') {
+        const checker = printer.getChecker ();
+        const own = checker.getSymbolAtLocation (declaration.name);
+        for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+            if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+            const host = unwrapParensUp (n);
+            if (javaUnboxingUse (n) || (host.parent !== undefined && ts.isConditionalExpression (host.parent) && host.parent.condition !== host)) { return false; }
+        }
+    }
+    if (javaType === 'String' && !h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed)) { return false; }
+    return isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, {
+        ownBinding: true,
+        writeOnly: true,
+        noCastAssertions: true,
+        strictPlus: false,
+        stringAsCast: javaType === 'String',
+        writeOk,
+        destructureOk,
+    });
+}
+function h144j06ChoosePromiseLocal (printer, declaration, scope, trimmedRhs) {
+    if (declaration.initializer === undefined || !trimmedRhs.startsWith ('this.') || trimmedRhs.includes ('.join()') || trimmedRhs.includes ('Helpers.')) { return undefined; }
+    const init = unwrapParens (declaration.initializer);
+    if (!isThisCall (init) || !isAsyncMethodCall (printer, init)) { return undefined; }
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return undefined; }
+    const sourceName = String (declaration.name.text);
+    const index = dataflowIndex (printer, scope);
+    if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)
+        || index.bindingNames.has ('CompletableFuture') || literalTypeTokenShadowed (scope, 'CompletableFuture')) { return undefined; }
+    let count = 0;
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        if (enclosingFunction (n) !== scope) { return undefined; }
+        const host = unwrapParensUp (n);
+        const arr = host.parent;
+        if (arr === undefined || !ts.isArrayLiteralExpression (arr) || arr.elements.indexOf (host) === -1) { return undefined; }
+        const call = arr.parent;
+        if (call === undefined || !ts.isCallExpression (call) || call.arguments[0] !== arr) { return undefined; }
+        const aw = unwrapParensUp (call).parent;
+        if (!h143j06IsPromiseAll (aw)) { return undefined; }
+        count++;
+    }
+    return count > 0 ? 'java.util.concurrent.CompletableFuture<?>' : undefined;
+}
+function h144j06ChooseZeroInitType (printer, declaration, scope, typed) {
+    const init = unwrapParens (declaration.initializer);
+    if (init === undefined || init.kind !== ts.SyntaxKind.NumericLiteral || init.text !== '0') { return undefined; }
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return undefined; }
+    const sourceName = String (declaration.name.text);
+    const writes = [];
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return undefined; }
+        const host = unwrapParensUp (n);
+        const parent = host.parent;
+        if (parent !== undefined && ts.isBinaryExpression (parent) && parent.left === host) {
+            if (parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { return undefined; }
+            writes.push (parent.right);
+            continue;
+        }
+        if (h143j06PairSlotType (printer, host) !== undefined) { return undefined; }
+    }
+    let candidate;
+    if (writes.length === 0) {
+        candidate = 'Integer';
+    } else {
+        typed.set (declaration, 'Integer');
+        let allInt = true;
+        for (const rhs of writes) {
+            const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
+            if (rt !== 'int' && rt !== 'Integer') { allInt = false; break; }
+        }
+        typed.delete (declaration);
+        if (allInt) {
+            candidate = 'Integer';
+        } else {
+            typed.set (declaration, 'Number');
+            let allNum = true;
+            for (const rhs of writes) {
+                const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
+                if (rt === undefined || (rt !== 'NULL' && !H143J06_ALL_NUMERIC.has (rt))) { allNum = false; break; }
+            }
+            typed.delete (declaration);
+            if (allNum) { candidate = 'Number'; }
+        }
+    }
+    if (candidate === undefined) { return undefined; }
+    const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
+    const writeOk = (right) => {
+        typed.set (declaration, candidate);
+        let ok;
+        try { const rt = h144j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        return ok;
+    };
+    return h144j06SafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, () => false, typed) ? candidate : undefined;
+}
+function h144j06ChooseNullInitType (printer, declaration, scope, typed) {
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return undefined; }
+    const sourceName = String (declaration.name.text);
+    const writes = [];
+    const pairTypes = [];
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return undefined; }
+        const host = unwrapParensUp (n);
+        const parent = host.parent;
+        if (parent !== undefined && ts.isBinaryExpression (parent) && parent.left === host) {
+            if (parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { return undefined; }
+            writes.push (parent.right);
+            continue;
+        }
+        const slot = h143j06PairSlotType (printer, host);
+        if (slot === null) { return undefined; }
+        if (slot !== undefined) { pairTypes.push (slot); }
+    }
+    if (writes.length === 0 && pairTypes.length === 0) { return undefined; }
+    let candidate;
+    for (const st of pairTypes) {
+        const b = h143j06BoxType (st);
+        if (candidate === undefined) { candidate = b; }
+        else if (candidate !== b) { return undefined; }
+    }
+    for (const rhs of writes) {
+        const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
+        if (rt === undefined || rt === 'NULL') { continue; }
+        const b = h143j06BoxType (rt);
+        if (candidate === undefined) { candidate = b; }
+        else if (!h143j06AssignCompatible (candidate, rt)) {
+            if (H143J06_NUMERIC_BOX.has (candidate) && H143J06_ALL_NUMERIC.has (rt)) { candidate = 'Number'; }
+            else { return undefined; }
+        }
+    }
+    if (candidate === undefined || candidate === 'Object') { return undefined; }
+    typed.set (declaration, candidate);
+    let allOk = true;
+    for (const rhs of writes) {
+        const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
+        if (rt === undefined || !h143j06AssignCompatible (candidate, rt)) { allOk = false; break; }
+    }
+    typed.delete (declaration);
+    if (!allOk) { return undefined; }
+    const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
+    const writeOk = (right) => {
+        typed.set (declaration, candidate);
+        let ok;
+        try { const rt = h144j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        return ok;
+    };
+    const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
+    return h144j06SafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
+}
+function h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed) {
+    if (declaration.initializer === undefined || trimmedRhs.includes ('switch (')) { return undefined; }
+    const init = unwrapParens (declaration.initializer);
+    if (init === undefined) { return undefined; }
+    let candidate;
+    if (trimmedRhs.startsWith ('(') && (ts.isConditionalExpression (init) || ts.isBinaryExpression (init) || ts.isAwaitExpression (init))) {
+        if (trimmedRhs.includes ('((Object)')) { return undefined; }
+        const raw = h144j06ExprJavaType (printer, init, scope, typed);
+        if (raw !== undefined && raw !== 'NULL') { candidate = h143j06BoxType (raw); }
+    } else if (isThisCall (init) && String (init.expression.name.text) === 'parseToNumeric' && h144j06IsBaseThisCall (printer, init)) {
+        candidate = 'Number';
+    }
+    if (candidate === undefined || candidate === 'Object') { return undefined; }
+    const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
+    const writeOk = (right) => {
+        typed.set (declaration, candidate);
+        let ok;
+        try { const rt = h144j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        return ok;
+    };
+    const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
+    return h144j06SafeToNarrow (printer, declaration, scope, String (declaration.name.text), candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
+}
+export function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
+    const printer = transpiler?.javaTranspiler;
+    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH144J06Patched) { return; }
+    printer._javaH144J06Patched = true;
+    const typed = new WeakMap ();
+    if (typeof printer.printPrefixUnaryExpression === 'function') {
+        const upstreamPrefix = printer.printPrefixUnaryExpression.bind (printer);
+        printer.printPrefixUnaryExpression = function (node, identation) {
+            const out = upstreamPrefix (node, identation);
+            if (node?.operator !== ts.SyntaxKind.MinusToken || typeof out !== 'string' || !out.startsWith ('Helpers.opNeg(') || !out.endsWith (')')) { return out; }
+            const leftSide = out.slice ('Helpers.opNeg('.length, -1);
+            const operand = node.operand;
+            if (operand === undefined || !ts.isIdentifier (operand) || leftSide !== operand.text) { return out; }
+            try {
+                const declaration = printer.javaDeclarationOfIdentifier?. (operand);
+                if (declaration === undefined || !ts.isVariableDeclaration (declaration) || printer.javaLocalHasWriteAtAll?. (declaration.name)) { return out; }
+                const box = printer.javaDeclaredTypeOfDeclaration?. (declaration);
+                if (box !== 'Long' && box !== 'Double') { return out; }
+                if (printer.javaNullGuardAdmitsRead?. (operand)) { return `${box}.valueOf(-${leftSide})`; }
+                const cur = unwrapParensUp (node);
+                const cond = cur.parent;
+                if (cond !== undefined && ts.isConditionalExpression (cond) && (cond.whenTrue === cur || cond.whenFalse === cur)) {
+                    const other = unwrapParens (cond.whenTrue === cur ? cond.whenFalse : cond.whenTrue);
+                    if (other !== undefined && ts.isIdentifier (other)) {
+                        const otherDecl = printer.javaDeclarationOfIdentifier?. (other);
+                        if (otherDecl !== undefined && ts.isVariableDeclaration (otherDecl)
+                            && !printer.javaLocalHasWriteAtAll?. (otherDecl.name)
+                            && printer.javaDeclaredTypeOfDeclaration?. (otherDecl) === box) {
+                            return `(${leftSide} == null ? null : ${box}.valueOf(-${leftSide}))`;
+                        }
+                    }
+                }
+            } catch (e) { /* fall through */ }
+            return out;
+        };
+    }
+    if (typeof printer.printNativePromiseAllCall === 'function') {
+        const upstreamPromiseAll = printer.printNativePromiseAllCall.bind (printer);
+        printer.printNativePromiseAllCall = function (node) {
+            const out = upstreamPromiseAll (node);
+            if (typeof out !== 'string') { return out; }
+            const elements = node?.arguments?.[0]?.elements;
+            if (!Array.isArray (elements) || !printer.PROMISE_TYPE_KEYWORD) { return out; }
+            const futureCast = `((${printer.PROMISE_TYPE_KEYWORD}<?>) `;
+            let res = out;
+            for (const el of elements) {
+                if (el === undefined || !ts.isIdentifier (el)) { continue; }
+                try {
+                    const declared = printer.javaDeclaredTypeOf?. (el);
+                    if (typeof declared !== 'string' || !/^(?:java\.util\.concurrent\.)?CompletableFuture</.test (declared.trim ())) { continue; }
+                    const printedEl = printer.printNode (el, 0);
+                    res = res.split (`${futureCast}${printedEl})`).join (printedEl);
+                } catch (e) { /* ignore */ }
+            }
+            return res;
+        };
+    }
+    const upstream = printer.printVariableDeclarationList.bind (printer);
+    printer.printVariableDeclarationList = function (node, identation) {
+        const printed = upstream (node, identation);
+        const declaration = node?.declarations?.[0];
+        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
+        const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
+        if (H143J06_TEST_PATH.test (fileName)) { return printed; }
+        const iden = printer.getIden (identation);
+        const printedName = printer.printNode (declaration.name, 0);
+        const marker = `${iden}Object ${printedName} = `;
+        const at = printed.lastIndexOf (marker);
+        if (at === -1 || (at > 0 && printed[at - 1] !== '\n')) { return printed; }
+        const rhs = printed.slice (at + marker.length);
+        if (rhs.indexOf ('\n') !== -1) { return printed; }
+        const trimmedRhs = rhs.replace (/\/\/[^\n]*$/, '').trim ().replace (/;$/, '').trim ();
+        const isNullInit = trimmedRhs === 'null' && (declaration.initializer === undefined || isNullishInitializer (declaration.initializer));
+        const isZeroInit = trimmedRhs === '0' && declaration.initializer !== undefined;
+        const isParenInit = trimmedRhs.startsWith ('(') && declaration.initializer !== undefined;
+        const isThisInit = trimmedRhs.startsWith ('this.') && declaration.initializer !== undefined;
+        if (!isNullInit && !isZeroInit && !isParenInit && !isThisInit) { return printed; }
+        const scope = enclosingFunction (declaration);
+        if (scope === undefined) { return printed; }
+        let pick;
+        try {
+            if (typed.has (declaration)) {
+                pick = typed.get (declaration);
+            } else if (isNullInit) {
+                pick = h144j06ChooseNullInitType (printer, declaration, scope, typed);
+            } else if (isZeroInit) {
+                pick = h144j06ChooseZeroInitType (printer, declaration, scope, typed);
+            } else if (isParenInit) {
+                pick = h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed);
+            } else {
+                pick = h144j06ChoosePromiseLocal (printer, declaration, scope, trimmedRhs)
+                    ?? h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed);
+            }
+        } catch (e) { pick = undefined; }
+        if (pick === undefined) { return printed; }
+        // never push a <=400 char line past the 400-char threshold
+        const lineLen = (marker + rhs).length;
+        const shortPick = pick.replace (/java\.util\.concurrent\./g, '').replace (/java\.util\./g, '').replace (/io\.github\.ccxt\.types\./g, '');
+        if (lineLen <= 400 && (lineLen - 6 + shortPick.length) > 400) { return printed; }
+        typed.set (declaration, pick);
+        return printed.slice (0, at) + `${iden}${pick} ${printedName} = ${rhs}`;
+    };
+    publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
+}
