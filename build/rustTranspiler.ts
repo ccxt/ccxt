@@ -15141,12 +15141,14 @@ function h144r06DeferInfoAndMoves(content: string): string {
         const word = new RegExp(`(?<![\\w.])${name}\\b`, 'g');
         const uses = [...tailM.matchAll(word)];
         if (uses.length === 0) {
+            if (name === 'message' && /\b__pro_message\b/.test(masked.slice(stmtEnd, fnClose))) return;
             edits.push([valStart, valEnd, name]);
             return;
         }
         const lastEnd = stmtEnd + (uses[uses.length - 1].index as number) + name.length;
         const insertPos = findTopStmtEnd(stmtEnd, scopeEnd, lastEnd);
         if (insertPos < 0 || insertPos > scopeEnd) return;
+        if (name === 'message' && /\b__pro_message\b/.test(masked.slice(insertPos, fnClose))) return;
         const between = masked.slice(stmtEnd, insertPos);
         if (/\b(?:return|break|continue)\b/.test(between)) return;
         if (mapVar !== null) {
@@ -15220,6 +15222,7 @@ function h144r06DeferInfoAndMoves(content: string): string {
         if (!/^\{\s*let mut m = indexmap::IndexMap::new\(\);\s*(?:m\.insert\([^\n]*\);\s*)*$/.test(litHead)) continue;
         const litClose = balancedCloseIndex(masked, litOpen + 1);
         if (litClose < rowEnd || litClose >= fnClose) continue;
+        if (name === 'message' && /\b__pro_message\b/.test(masked.slice(litClose, fnClose))) continue;
         const stmtStart = Math.max(masked.lastIndexOf(';', litOpen), masked.lastIndexOf('{', litOpen - 1), masked.lastIndexOf('}', litOpen - 1));
         const stmtHead = masked.slice(stmtStart + 1, litOpen);
         if (!/^\s*return\b/.test(stmtHead)) continue;
@@ -15446,5 +15449,8 @@ function h144r06SelfTest(): string[] {
     const twoIfs = '    fn f(&self, mut message: Value) {\n        if a {\n            b1.insert("info".into(), message.clone());\n        }\n        if c {\n            b2.insert("info".into(), message.clone());\n        }\n    }\n';
     const twoIfsOut = h144r06DeferInfoAndMoves(twoIfs);
     ok(twoIfsOut.includes('b1.insert("info".into(), message.clone());') && twoIfsOut.includes('b2.insert("info".into(), message);'), 'deferInfoAndMoves: keeps clone when used in later block');
+    const proBorrow = '    fn handle_balance(&mut self, mut message: Value) {\n        let __pro_message = message.as_map().unwrap_or(&empty);\n        if let Value::Dict(__d) = &mut balance { std::sync::Arc::make_mut(__d).insert("info".into(), message.clone()); }\n        let bm = self.safe_dict_k_or(&message, "a", &message);\n        let x = __pro_message.get("d");\n    }\n';
+    const proBorrowOut = h144r06DeferInfoAndMoves(proBorrow);
+    ok(proBorrowOut.includes('insert("info".into(), message.clone())'), 'deferInfoAndMoves: keeps clone when __pro_message borrows message later');
     return problems;
 }
