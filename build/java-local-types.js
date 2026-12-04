@@ -22197,6 +22197,16 @@ export function installJavaH144J05SafeAndContainerLocals (transpiler) {
             return upOptParam (node);
         };
     }
+    const upBridges = printer.printOverrideBridges?.bind (printer);
+    if (upBridges !== undefined) {
+        printer.printOverrideBridges = function (node, identation) {
+            if (node?.kind === ts.SyntaxKind.MethodDeclaration && ts.isIdentifier (node.name ?? {}) && node.name.text === 'sign'
+                && H144J05_DICT_SIGN_FILES.has (h143j04RelPath (node))) {
+                return '';
+            }
+            return upBridges (node, identation);
+        };
+    }
     const upCacheField = printer.javaBaseDeclaredMapCacheField?.bind (printer);
     if (upCacheField !== undefined) {
         printer.javaBaseDeclaredMapCacheField = function (expression) {
