@@ -18431,7 +18431,7 @@ function h145r06DropSingleUseIntoLocals(content: string): string {
                     continue;
                 }
                 if (/(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^\s*[,);\]}]/.test(afterM)) {
-                    local.push({ start: abs, end: abs + name.length, text: `${name}.into()` });
+                    local.push({ start: abs, end: abs + name.length, text: `Into::<Value>::into(${name})` });
                     continue;
                 }
                 ok = false; break;
@@ -18643,16 +18643,35 @@ function h145r06BorrowFromBodyAndStdTraits(content: string): string {
         const pos = (m.index as number) + 'self.is_empty('.length;
         edits.push([pos, pos + m[1].length + 8, `&${m[1]}`]);
     }
-    // 3. `self.extend_t(X.clone(),` / `self.extend(X.clone(),` -> `&X` (`ExtendHead` is impl'd for `&Value`/`&Dict`/`&IndexMap`).
+    // 3. `self.extend_t(X.clone(),` / `self.extend(X.clone(),` -> `&X` (`ExtendHead` is impl'd for `&Value`/`&Dict`/`&IndexMap`), borrowing any `safe_*(X,` reads inside the same call.
     const extRe = new RegExp(`\\bself\\.(?:extend_t|extend)\\((${targets})\\.clone\\(\\),`, 'g');
     for (const m of masked.matchAll(extRe)) {
-        const pos = (m.index as number) + m[0].length - m[1].length - 9;
+        const name = m[1];
+        const openParen = (m.index as number) + m[0].indexOf('(');
+        const closeParen = h143r05FindClose(masked, openParen, '(', ')');
+        if (closeParen < 0) continue;
+        const pos = (m.index as number) + m[0].length - name.length - 9;
         const f = fnAt(pos);
         if (!f) continue;
-        const ty = h145r06LookupLocalType(masked, f[0], f[1], pos, m[1]);
-        if (ty === 'Value' || ty === 'crate::value::Dict' || ty === 'Option<crate::value::Dict>' || ty === 'indexmap::IndexMap<String, Value>') {
-            edits.push([pos, pos + m[1].length + 8, `&${m[1]}`]);
+        const ty = h145r06LookupLocalType(masked, f[0], f[1], pos, name);
+        if (ty !== 'Value' && ty !== 'crate::value::Dict' && ty !== 'Option<crate::value::Dict>' && ty !== 'indexmap::IndexMap<String, Value>') continue;
+        const restStart = (m.index as number) + m[0].length;
+        const restM = masked.slice(restStart, closeParen);
+        const borrowInner: Array<[number, number, string]> = [];
+        let conflict = false;
+        for (const u of restM.matchAll(new RegExp(`(?<![\\w.:$])${name}(?![\\w$])`, 'g'))) {
+            const uIdx = u.index as number, uAbs = restStart + uIdx;
+            const pre = restM.slice(Math.max(0, uIdx - 48), uIdx);
+            const post = restM.slice(uIdx + name.length);
+            if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
+            if (/\bself\.safe_[a-z0-9_]+\($/.test(pre) && post.startsWith(',')) {
+                borrowInner.push([uAbs, uAbs + name.length, `&${name}`]);
+                continue;
+            }
+            conflict = true; break;
         }
+        if (conflict) continue;
+        edits.push([pos, pos + name.length + 8, `&${name}`], ...borrowInner);
     }
     content = h143r06ApplyDisjoint(content, edits);
     // 4. Fallback `safe_list_k(&X, K, &[X.clone()])` / `safe_list_k(X.clone(), K, &[X])` -> `Value::Arr(self.safe_list_k_or(&X, K, &X))`.
@@ -18942,7 +18961,7 @@ function h145r06MovesAndParamsPromotion(content: string): string {
         }
         // 2b. Owned last-use / diverging / mutually-exclusive `if/else` move.
         if (!h144r06OwnedDeclOk(masked, fs, open, pos, name)) continue;
-        if (name === 'message' && masked.slice(fs, open).includes('fn handle_subject(')) continue;
+        if (name === 'message' && /(?:fn handle_subject\(|fn handle_authenticate\()/.test(masked.slice(fs, open))) continue;
         const declEnd = h145r06DeclPos(masked, fs, open, pos, name);
         if (h145r06InLoopOrClosureSince(masked, declEnd, pos)) continue;
         const word = new RegExp(`(?<![\\w.])${name}\\b`);
@@ -18950,7 +18969,8 @@ function h145r06MovesAndParamsPromotion(content: string): string {
         const afterLine = masked.slice(le < 0 ? masked.length : le, fnClose);
         if (sameLineUses === 1) {
             const isReturnLine = /^[ \t]*return\b/.test(lineM);
-            const nextIsReturn = /^\n[ \t]*return(?:\s+[^\n;]+)?;/.test(afterLine);
+            const nextRetM = /^\n[ \t]*return(?:\s+([^\n;]+))?;/.exec(afterLine);
+            const nextIsReturn = nextRetM !== null && (nextRetM[1] === undefined || !word.test(nextRetM[1]));
             if (isReturnLine || nextIsReturn) {
                 if (name === 'message' && /\b__pro_message\b/.test(lineM)) continue;
                 edits.push([pos, end, name]);
