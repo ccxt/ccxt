@@ -42,9 +42,7 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
     // PredictionExchange.ts; the tier-wide typed surface still needs an
     // core to dispatch to, so unsupported venues throw here.
     public CompletableFuture<Object> redeem(String outcome, Map<String, Object> params) {
-        return supplyAsync(() -> {
-            throw new NotSupported(this.id + " redeem() is not supported yet");
-        });
+        return CompletableFuture.failedFuture(new NotSupported(this.id + " redeem() is not supported yet"));
     }
 
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT

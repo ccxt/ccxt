@@ -78,6 +78,8 @@ import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJa
 import { installJavaH143J05Locals, nativeJavaH143J05SumNumberLocals } from './java-local-types.js';
 // ---- H143-J06: paren-expr and null-init concrete Java locals
 import { installJavaH143J06ParenAndNullLocals } from './java-local-types.js';
+// ---- H144-J03: Java blob elimination typing hooks
+import { installJavaH144J03BlobTyping } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -196,6 +198,8 @@ const JAVA_HAND_WRITTEN_PAIR_METHODS = [
     'throwExactlyMatchedException', 'throwBroadlyMatchedException',
     // hand-written: each credential is read from its own declared field
     'checkRequiredCredentials',
+    // hand-written: native numeric mod/compare without boxed operator lambdas
+    'isRoundNumber', 'findNearestCeiling',
 ];
 // Exchange is the thin concrete tier over BaseExchange. The 62 symbol-based trading methods (createOrder/fetchTicker/fetchOrders/editOrder/... + watch*) live in the TS `export def...
 const EXCHANGE_METHODS_FILE = './java/lib/src/main/java/io/github/ccxt/Exchange.java';
@@ -1086,6 +1090,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH143J04ContainerLocals,
     installJavaH143J05Locals,
     installJavaH143J06ParenAndNullLocals,
+    installJavaH144J03BlobTyping,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
@@ -2225,7 +2230,7 @@ class NewTranspiler {
         javaSource = typeCoreReturns(javaSource, withVenueAsyncReturns(typedReturnTable(prediction ? 'prediction' : ws ? 'ws' : 'rest'), tsPath))
         const nativePasses = [
             nativeJavaMapLocalsRetype, nativeJavaCoreArgIdentities, nativeJavaNumberParamCompare, nativeJavaWsOrderBookContainers, nativeJavaBoxLocalsCoreArgs, nativeJavaNumberProvenCompare,
-            nativeJavaMapLocalOps, nativeJavaRemainingCoreArgs, nativeJavaInlineDivModNeg, nativeJavaInlineCompare, nativeJavaContainerOps, nativeJavaH143J05SumNumberLocals,
+            nativeJavaMapLocalOps, nativeJavaRemainingCoreArgs, nativeJavaInlineDivModNeg, nativeJavaInlineCompare, nativeJavaH144J03BlobElimination, nativeJavaContainerOps, nativeJavaH143J05SumNumberLocals,
         ];
         for (const pass of nativePasses) { javaSource = pass(javaSource) }
         if (ws) { javaSource = nativeJavaWsHandlerDispatch(javaSource) }
@@ -3867,7 +3872,7 @@ export function nativeJavaReassignedNewMap (content: string): string {
     return out.join ('\n');
 }
 // base readers the h30-J05 hoist treats as write-free (declared before the main entry runs)
-const H30J05_READERS = /^(?:(?:this|\w+\.this)\.(?:safeString|safeString2|safeBool|safeNumber|safeInteger|arrayConcat)|Precise\.stringAdd|(?:io\.github\.ccxt\.)?Helpers\.(?:GetValue|newMap)|java\.util\.Objects\.equals|Arrays\.asList)$/;
+const H30J05_READERS = /^(?:(?:this|\w+\.this)\.(?:safeString|safeString2|safeBool|safeNumber|safeInteger|arrayConcat)|Precise\.stringAdd|(?:io\.github\.ccxt\.)?Helpers\.(?:GetValue|newMap)|java\.util\.Objects\.(?:equals|requireNonNullElse)|Arrays\.asList)$/;
 // after the pass constants above: they are consts, so the entry must not run before their initialization
 if (isMainEntry(metaUrl)) {
     // Deliberately not `await runMain()`: build/java-worker.ts imports this module for patchJavaLocalTypes, and piscina loads worker modules through tsx's CJS require hook, whose esbu...
@@ -4275,6 +4280,7 @@ function javaBaseNativePasses (transpiler: any, body: string, sourcePath?: strin
     content = nativeJavaRemainingCoreArgs(content);
     content = nativeJavaInlineDivModNeg(content);
     content = nativeJavaInlineCompare(content);
+    content = nativeJavaH144J03BlobElimination(content);
     content = nativeJavaContainerOps(content);
     content = nativeJavaCoreArgHelpers(nativeJavaStringAdd(content));
     content = nativeJavaInlineCompare(nativeJavaInlineDivModNeg(content));
@@ -4323,7 +4329,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
     const LIST_STRING = '(?:java\\.util\\.)?List<String>';
     const DECLARED: Record<string, string> = { toMapArg: MAP, toStringArg: 'String', toLongOrNull: 'Long', toStringListArg: LIST_STRING };
     // base Java methods whose every overload prints that core type
-    const MAP_CALLS = /^this\.(?:market|currency|safeMarket|safeCurrency|keysort|deepExtend)\($/;
+    const MAP_CALLS = /^this\.(?:market|currency|safeMarket|safeCurrency|keysort|deepExtend|getMarketFromSymbols)\($/;
     const lines = content.split ('\n');
     const starts = [ ...javaMemberStarts (lines), lines.length ];
     // closing index of the paren opened at text[open]; strings skipped
@@ -7396,4 +7402,352 @@ function h141j05SharedSurfaceAsyncMethods (): Set<string> {
     }
     (h141j05SharedSurfaceAsyncMethods as any).cache = names;
     return names;
+}
+// ---- H144-J03: Java blob elimination native pass
+function h144j03IsLongAtom (e: string, declaredType: (n: string) => string | undefined, classHasSum: boolean): { ok: boolean, isLong: boolean } {
+    e = memberStripParens (e);
+    if (/^-?\d+L$/.test (e)) return { ok: true, isLong: true };
+    if (/^-?\d+$/.test (e)) return { ok: true, isLong: false };
+    if (/^[A-Za-z_]\w*$/.test (e)) {
+        const t = declaredType (e);
+        if (t === 'Long' || t === 'long') return { ok: true, isLong: true };
+        if (t === 'Integer' || t === 'int') return { ok: true, isLong: false };
+        return { ok: false, isLong: false };
+    }
+    if (/^\(long\)\s*/.test (e)) {
+        const rest = e.replace (/^\(long\)\s*/, '');
+        if (/^[A-Za-z_]\w*$/.test (rest)) return { ok: true, isLong: true };
+        const open = rest.indexOf ('(');
+        if (open > 0 && /^[\w.]+$/.test (rest.slice (0, open)) && memberCloseParen (rest, open) === rest.length - 1) return { ok: true, isLong: true };
+    }
+    if (/^this\.(?:microseconds|milliseconds|seconds|parseToInt|safeInteger|safeInteger2|safeTimestamp|safeTimestamp2|nonce)\(/.test (e) && memberCloseParen (e, e.indexOf ('(')) === e.length - 1) {
+        return { ok: true, isLong: true };
+    }
+    if (!classHasSum && /^this\.sum\(/.test (e) && memberCloseParen (e, e.indexOf ('(')) === e.length - 1) {
+        const args = memberCallArgs (e, e.indexOf ('('));
+        if (args !== undefined && args.length === 2) {
+            const a = h144j03IsLongExpr (args[0], declaredType, classHasSum, 1);
+            const b = h144j03IsLongExpr (args[1], declaredType, classHasSum, 1);
+            if (a.ok && b.ok && (a.isLong || b.isLong)) return { ok: true, isLong: true };
+        }
+    }
+    return { ok: false, isLong: false };
+}
+function h144j03IsLongExpr (e: string, declaredType: (n: string) => string | undefined, classHasSum: boolean, depth = 0): { ok: boolean, isLong: boolean } {
+    if (depth > 8) return { ok: false, isLong: false };
+    e = memberStripParens (e);
+    const atom = h144j03IsLongAtom (e, declaredType, classHasSum);
+    if (atom.ok) return atom;
+    let d = 0;
+    for (let k = e.length - 1; k >= 0; k--) {
+        const c = e[k];
+        if (c === '"') { for (k--; k >= 0 && e[k] !== '"'; k--) if (k > 0 && e[k - 1] === '\\') k--; continue; }
+        if (c === ')' || c === ']' || c === '}') d++;
+        else if (c === '(' || c === '[' || c === '{') d--;
+        else if (d === 0 && (c === '+' || c === '-' || c === '*') && k > 0 && e[k - 1] === ' ' && e[k + 1] === ' ') {
+            const l = h144j03IsLongExpr (e.slice (0, k), declaredType, classHasSum, depth + 1);
+            const r = h144j03IsLongExpr (e.slice (k + 1), declaredType, classHasSum, depth + 1);
+            if (l.ok && r.ok) return { ok: true, isLong: l.isLong || r.isLong };
+            return { ok: false, isLong: false };
+        }
+    }
+    return { ok: false, isLong: false };
+}
+function h144j03TrackDeclLine (line: string, lastDecl: Map<string, string>): void {
+    const m = /^[ \t]*(?:final\s+)?([\w.]+(?:<[\w.?]+(?:<[\w.?, ]*>)?(?:,\s*[\w.?]+(?:<[\w.?, ]*>)?)*>)?)\s+([A-Za-z_]\w*)\s*=/.exec (line);
+    if (m !== null && ![ 'return', 'new', 'else', 'case', 'throw', 'yield' ].includes (m[1])) {
+        lastDecl.set (m[2], m[1]);
+    }
+}
+function h144j03EliminateMemberBlobs (member: string, classHasSum: boolean): string {
+    let out = member;
+    const declaredType = memberDeclaredTypeOf (out, true);
+    const MAP_OF_MAPS = /^(?:java\.util\.)?(?:Map|HashMap)<String,\s*(?:java\.util\.)?Map<String,\s*Object>>$/;
+    const WS_BOOK = /^(?:io\.github\.ccxt\.ws\.)?WsOrderBook(?:\.(?:Counted|Indexed)OrderBook)?$/;
+    const ARRAY_CACHE = /^(?:io\.github\.ccxt\.ws\.)?ArrayCache$/;
+    // 1. Nested Map<String, Map<String, Object>> lookup inside Helpers.inOp
+    if (out.includes ('Helpers.inOp(')) {
+        out = out.replace (/Helpers\.inOp\(\(\s*([A-Za-z_]\w*) == null \|\| ([A-Za-z_]\w*) == null \? null : \1\.get\(\2\)\s*\),\s*([A-Za-z_]\w*|"(?:[^"\\]|\\.)*")\)/g, (all, m, k, key) => {
+            if (!MAP_OF_MAPS.test (declaredType (m) ?? '') || declaredType (k) !== 'String') return all;
+            const isLit = key.startsWith ('"');
+            if (!isLit && declaredType (key) !== 'String') return all;
+            const keyGuard = isLit ? '' : `${key} != null && `;
+            return `(${m} != null && ${k} != null && ${m}.get(${k}) != null && ${keyGuard}${m}.get(${k}).containsKey(${key}))`;
+        });
+    }
+    // 2. WsOrderBook.cache length inside Helpers.getArrayLength
+    if (out.includes ('Helpers.getArrayLength(')) {
+        out = out.replace (/Helpers\.getArrayLength\(\(\((?:java\.util\.)?List<Object>\)\(([A-Za-z_]\w*) == null \? null : \1\.get\("cache"\)\)\)\)/g, (all, ob) => {
+            if (!WS_BOOK.test (declaredType (ob) ?? '')) return all;
+            return `(${ob} == null || ${ob}.cache == null ? 0 : ${ob}.cache.size())`;
+        });
+    }
+    // 3. ArrayCache.hashmap (ConcurrentHashMap<String, Object>) inside Helpers.objectKeys
+    if (out.includes ('Helpers.objectKeys(')) {
+        out = out.replace (/Helpers\.objectKeys\(\(\((?:io\.github\.ccxt\.ws\.)?ArrayCache\)([A-Za-z_]\w*)\)\.hashmap\)/g, (_all, id) =>
+            `(${id} == null ? new java.util.ArrayList<Object>() : new java.util.ArrayList<Object>(((io.github.ccxt.ws.ArrayCache)${id}).hashmap.keySet()))`);
+        out = out.replace (/Helpers\.objectKeys\(([A-Za-z_]\w*)\.hashmap\)/g, (all, id) => {
+            if (!ARRAY_CACHE.test (declaredType (id) ?? '')) return all;
+            return `(${id} == null ? new java.util.ArrayList<Object>() : new java.util.ArrayList<Object>(${id}.hashmap.keySet()))`;
+        });
+    }
+    // 4. Helpers.toLongOrNull(this.sum(a, b)) when both operands prove Long/int
+    if (!classHasSum && out.includes ('Helpers.toLongOrNull(this.sum(')) {
+        const dt = memberDeclaredTypeOf (out, true);
+        const needle = 'Helpers.toLongOrNull(this.sum(';
+        for (let from = 0; ;) {
+            const at = out.indexOf (needle, from);
+            if (at === -1) break;
+            const sumOpen = at + needle.length - 1;
+            const sumClose = memberCloseParen (out, sumOpen);
+            if (sumClose === -1 || out[sumClose + 1] !== ')') { from = at + needle.length; continue; }
+            const args = memberCallArgs (out, sumOpen);
+            if (args !== undefined && args.length === 2) {
+                const a = h144j03IsLongExpr (args[0], dt, classHasSum);
+                const b = h144j03IsLongExpr (args[1], dt, classHasSum);
+                if (a.ok && b.ok && (a.isLong || b.isLong)) {
+                    const inner = out.slice (at + 'Helpers.toLongOrNull('.length, sumClose + 1);
+                    out = out.slice (0, at) + inner + out.slice (sumClose + 2);
+                    from = at + inner.length;
+                    continue;
+                }
+            }
+            from = at + needle.length;
+        }
+    }
+    // 5. Object x = <Long|null>; x = (<long arith|this.sum(Long,int)>); ... Helpers.toLongOrNull(x) / Helpers.add(x, <int>) -> Long x
+    if (out.includes ('Helpers.toLongOrNull(') || out.includes ('Helpers.add(')) {
+        const dt = memberDeclaredTypeOf (out, true);
+        const names = new Set<string> ();
+        for (const m of out.matchAll (/Helpers\.toLongOrNull\(([A-Za-z_]\w*)\)/g)) names.add (m[1]);
+        for (const m of out.matchAll (/Helpers\.add\(([A-Za-z_]\w*),\s*\d+L?\)/g)) names.add (m[1]);
+        for (const n of names) {
+            if (dt (n) !== 'Object') continue;
+            const header = out.split ('\n', 1)[0];
+            if (new RegExp (`[(,] ?(?:final )?[\\w.<>, ?]+ ${n}[,)]`).test (header)) continue;
+            if (new RegExp (`(?:\\(|, )${n}\\) ->|(?<![\\w.])${n} ->`).test (out)) continue;
+            if (new RegExp (`(?<![\\w.])${n} instanceof |omitZero\\(${n}\\)`).test (out)) continue;
+            const badAdd = [ ...out.matchAll (/Helpers\.add\(([^;()]+)\)/g) ].some ((am) =>
+                new RegExp (`(?<![\\w.])${n}(?![\\w(])`).test (am[1]) && !new RegExp (`^${n},\\s*\\d+L?$`).test (am[1].trim ()));
+            if (badAdd) continue;
+            const casts = [ ...out.matchAll (new RegExp (`\\(([\\w.<>, ?]+)\\)\\s*\\(?\\s*${n}(?![\\w(])`, 'g')) ].map ((c) => c[1]);
+            if (casts.some ((c) => c !== 'Long' && c !== 'Number' && c !== 'Object')) continue;
+            const writes: string[] = [];
+            let ok = true;
+            for (const m of out.matchAll (new RegExp (`(?<![\\w.])${n}\\s*(=(?!=)|\\+=|-=|\\+\\+|--)`, 'g'))) {
+                if (m[1] !== '=') { ok = false; break; }
+                const end = memberStatementEnd (out, m.index + m[0].length);
+                if (end === -1) { ok = false; break; }
+                writes.push (out.slice (m.index + m[0].length, end).trim ());
+            }
+            if (!ok || writes.length === 0) continue;
+            let sawLong = false;
+            for (const w of writes) {
+                if (w === 'null') continue;
+                const r = h144j03IsLongExpr (w, dt, classHasSum);
+                if (!r.ok || !r.isLong) { ok = false; break; }
+                sawLong = true;
+            }
+            if (!ok || !sawLong) continue;
+            out = out.replace (new RegExp (`(^|[\\s;{])Object ${n}(?= = |;)`, 'm'), `$1Long ${n}`);
+            out = out.replace (new RegExp (`Helpers\\.toLongOrNull\\(${n}\\)`, 'g'), n);
+            out = out.replace (new RegExp (`Helpers\\.add\\(${n},\\s*(\\d+)L?\\)`, 'g'), `(${n} == null ? null : ${n} + $1L)`);
+        }
+    }
+    // 5b. Object x = this.safeDict(a, b, fb) where fb is Map<String, Object> and x feeds Helpers.toMapArg(x)
+    if (out.includes ('Helpers.toMapArg(') && out.includes ('this.safeDict(')) {
+        const dt = memberDeclaredTypeOf (out, true);
+        const sdRe = /^([ \t]*)Object ([A-Za-z_]\w*) = this\.safeDict\([^;\n]+,\s*([A-Za-z_]\w*)\);$/gm;
+        for (const m of [ ...out.matchAll (sdRe) ]) {
+            const [ full, indent, x, fb ] = m;
+            if (!new RegExp (`Helpers\\.toMapArg\\(${x}\\)`).test (out)) continue;
+            if (!/^(?:java\.util\.)?(?:Map|HashMap)<String,\s*Object>$/.test (dt (fb) ?? '')) continue;
+            if (dt (x) !== 'Object') continue;
+            const writes = [ ...out.matchAll (new RegExp (`(?<![\\w.])${x}\\s*=(?!=)`, 'g')) ];
+            if (writes.length !== 1) continue;
+            if (new RegExp (`(?<![\\w.])${x} instanceof `).test (out)) continue;
+            const casts = [ ...out.matchAll (new RegExp (`\\(([\\w.<>, ?]+)\\)\\s*\\(?\\s*${x}(?![\\w(])`, 'g')) ].map ((c) => c[1]);
+            if (casts.some ((c) => !/^(?:(?:java\.util\.)?Map<String,\s*Object>|Object)$/.test (c))) continue;
+            out = out.replace (full, full.replace (`${indent}Object ${x} = `, `${indent}java.util.Map<String, Object> ${x} = `));
+            out = out.replace (new RegExp (`Helpers\\.toMapArg\\(${x}\\)`, 'g'), x);
+        }
+    }
+    // 6a. Local Map<String, Object> m storing only Map<String, Object> values whose .get feeds Helpers.toMapArg
+    if (out.includes ('Helpers.toMapArg(')) {
+        const mapDeclRe = /^([ \t]*)(?:java\.util\.)?Map<String, Object> ([A-Za-z_]\w*) = new (?:java\.util\.)?HashMap<String, Object>\(\) \{\{\}\};$/gm;
+        const mapCandidates = [ ...out.matchAll (mapDeclRe) ].map ((m) => ({ indent: m[1], name: m[2], full: m[0] }));
+        for (const cand of mapCandidates) {
+            const m = cand.name;
+            const getItemRe = new RegExp (`^([ \\t]*)Object ([A-Za-z_]\\w*) = \\(${m} == null \\|\\| ([A-Za-z_]\\w*) == null \\? null : ${m}\\.get\\(\\3\\)\\);$`, 'gm');
+            const gets = [ ...out.matchAll (getItemRe) ];
+            if (gets.length === 0) continue;
+            const items = gets.map ((g) => g[2]).filter ((it) => new RegExp (`Helpers\\.toMapArg\\(${it}\\)`).test (out));
+            if (items.length === 0) continue;
+            const lines = out.split ('\n');
+            const lastDecl = new Map<string, string> ();
+            let ok = true;
+            const putRe = new RegExp (`^[ \\t]*${m}\\.put\\([^,]+,\\s*([A-Za-z_]\\w*)\\);$`);
+            const getLineRe = new RegExp (`^[ \\t]*Object [A-Za-z_]\\w* = \\(${m} == null \\|\\| ([A-Za-z_]\\w*) == null \\? null : ${m}\\.get\\(\\1\\)\\);$`);
+            const wordRe = new RegExp (`(?<![\\w.])${m}(?![\\w])`);
+            for (const line of lines) {
+                h144j03TrackDeclLine (line, lastDecl);
+                if (!wordRe.test (line)) continue;
+                if (line === cand.full || getLineRe.test (line)) continue;
+                const pm = putRe.exec (line);
+                if (pm !== null) {
+                    const vt = lastDecl.get (pm[1]) ?? '';
+                    if (!/^(?:java\.util\.)?(?:Map|HashMap)<String,\s*Object>$/.test (vt)) { ok = false; break; }
+                    continue;
+                }
+                if (line.includes (`${m}.containsKey(`) && !new RegExp (`(?<![\\w.])${m}(?!\\.containsKey\\()`).test (line)) continue;
+                ok = false; break;
+            }
+            if (!ok) continue;
+            out = out.replace (cand.full, `${cand.indent}java.util.Map<String, java.util.Map<String, Object>> ${m} = new java.util.HashMap<String, java.util.Map<String, Object>>();`);
+            for (const g of gets) {
+                if (!items.includes (g[2])) continue;
+                out = out.replace (g[0], g[0].replace (`${g[1]}Object ${g[2]} = `, `${g[1]}java.util.Map<String, Object> ${g[2]} = `));
+                out = out.replace (new RegExp (`Helpers\\.toMapArg\\(${g[2]}\\)`, 'g'), g[2]);
+            }
+        }
+    }
+    // 6b. Local Map<String, Object> m storing only List<Object> values whose .get feeds Helpers.getArrayLength
+    if (out.includes ('Helpers.getArrayLength(')) {
+        const mapDeclRe = /^([ \t]*)(?:java\.util\.)?Map<String, Object> ([A-Za-z_]\w*) = new (?:java\.util\.)?HashMap<String, Object>\(\) \{\{\}\};$/gm;
+        const mapCandidates = [ ...out.matchAll (mapDeclRe) ].map ((m) => ({ indent: m[1], name: m[2], full: m[0] }));
+        for (const cand of mapCandidates) {
+            const m = cand.name;
+            const getGrpRe = new RegExp (`^([ \\t]*)Object ([A-Za-z_]\\w*) = \\(${m} == null \\|\\| ([A-Za-z_]\\w*) == null \\? null : ${m}\\.get\\(\\3\\)\\);$`, 'gm');
+            const gets = [ ...out.matchAll (getGrpRe) ];
+            if (gets.length === 0) continue;
+            const grps = gets.map ((g) => g[2]).filter ((it) => new RegExp (`Helpers\\.getArrayLength\\(${it}\\)`).test (out));
+            if (grps.length === 0) continue;
+            const lines = out.split ('\n');
+            const lastDecl = new Map<string, string> ();
+            let ok = true;
+            const putEmptyRe = new RegExp (`^[ \\t]*${m}\\.put\\([^,]+,\\s*new (?:java\\.util\\.)?ArrayList<Object>\\((?:java\\.util\\.)?Arrays\\.asList\\(\\)\\)\\);$`);
+            const putListRe = new RegExp (`^[ \\t]*${m}\\.put\\([^,]+,\\s*([A-Za-z_]\\w*)\\);$`);
+            const safeListRe = new RegExp (`this\\.safeList\\(${m},`);
+            const getLineRe = new RegExp (`^[ \\t]*Object [A-Za-z_]\\w* = \\(${m} == null \\|\\| ([A-Za-z_]\\w*) == null \\? null : ${m}\\.get\\(\\1\\)\\);$`);
+            const wordRe = new RegExp (`(?<![\\w.])${m}(?![\\w])`);
+            for (const line of lines) {
+                h144j03TrackDeclLine (line, lastDecl);
+                if (!wordRe.test (line)) continue;
+                if (line === cand.full || putEmptyRe.test (line) || getLineRe.test (line)) continue;
+                if (safeListRe.test (line) && !new RegExp (`(?<![\\w.])${m}(?!,)`).test (line)) continue;
+                const pm = putListRe.exec (line);
+                if (pm !== null) {
+                    const vt = lastDecl.get (pm[1]) ?? '';
+                    if (!/^(?:java\.util\.)?(?:List|ArrayList)<Object>$/.test (vt)) { ok = false; break; }
+                    continue;
+                }
+                if (line.includes (`${m}.containsKey(`) && !new RegExp (`(?<![\\w.])${m}(?!\\.containsKey\\()`).test (line)) continue;
+                ok = false; break;
+            }
+            if (!ok) continue;
+            out = out.replace (cand.full, `${cand.indent}java.util.Map<String, java.util.List<Object>> ${m} = new java.util.HashMap<String, java.util.List<Object>>();`);
+            for (const g of gets) {
+                if (!grps.includes (g[2])) continue;
+                out = out.replace (g[0], g[0].replace (`${g[1]}Object ${g[2]} = `, `${g[1]}java.util.List<Object> ${g[2]} = `));
+                out = out.replace (new RegExp (`Helpers\\.getArrayLength\\(${g[2]}\\)`, 'g'), `(${g[2]} == null ? 0 : ${g[2]}.size())`);
+            }
+        }
+    }
+    // 6c. Local Map<String, Object> m storing only List<Map<String, Object>> whose element feeds Helpers.toMapArg
+    if (out.includes ('Helpers.toMapArg(')) {
+        const mapDeclRe = /^([ \t]*)(?:java\.util\.)?Map<String, Object> ([A-Za-z_]\w*) = new (?:java\.util\.)?HashMap<String, Object>\(\) \{\{\}\};$/gm;
+        const mapCandidates = [ ...out.matchAll (mapDeclRe) ].map ((m) => ({ indent: m[1], name: m[2], full: m[0] }));
+        for (const cand of mapCandidates) {
+            const m = cand.name;
+            const grpGetRe = new RegExp (`^([ \\t]*)(?:java\\.util\\.)?List<Object> ([A-Za-z_]\\w*) = \\((?:java\\.util\\.)?List<Object>\\)\\s*\\(\\(${m} == null \\|\\| ([A-Za-z_]\\w*) == null \\? null : ${m}\\.get\\(\\3\\)\\)\\);$`, 'gm');
+            const grpSafeRe = new RegExp (`^([ \\t]*)(?:java\\.util\\.)?List<Object> ([A-Za-z_]\\w*) = this\\.safeList\\(${m}, ([A-Za-z_]\\w*), new (?:java\\.util\\.)?ArrayList<Object>\\((?:java\\.util\\.)?Arrays\\.asList\\(\\)\\)\\);$`, 'gm');
+            const grpGets = [ ...out.matchAll (grpGetRe) ];
+            const grpSafes = [ ...out.matchAll (grpSafeRe) ];
+            const allGrps = [ ...grpGets, ...grpSafes ];
+            if (allGrps.length === 0) continue;
+            const grpNames = new Set (allGrps.map ((g) => g[2]));
+            if (grpNames.size !== 1) continue;
+            const grp = [ ...grpNames ][0];
+            const elemRe = new RegExp (`^([ \\t]*)Object ([A-Za-z_]\\w*) = \\(${grp} == null \\|\\| ([A-Za-z_]\\w*) < 0 \\|\\| \\3 >= ${grp}\\.size\\(\\) \\? null : ${grp}\\.get\\(\\3\\)\\);$`, 'gm');
+            const elems = [ ...out.matchAll (elemRe) ];
+            const toMapElems = elems.filter ((e) => new RegExp (`Helpers\\.toMapArg\\(${e[2]}\\)`).test (out));
+            const inlineToMapRe = new RegExp (`Helpers\\.toMapArg\\(\\(${grp} == null \\|\\| ([A-Za-z_]\\w*) < 0 \\|\\| \\1 >= ${grp}\\.size\\(\\) \\? null : ${grp}\\.get\\(\\1\\)\\)\\)`, 'g');
+            const hasInlineToMap = inlineToMapRe.test (out);
+            if (toMapElems.length === 0 && !hasInlineToMap) continue;
+            const lines = out.split ('\n');
+            const lastDecl = new Map<string, string> ();
+            let ok = true;
+            const putEmptyRe = new RegExp (`^([ \\t]*${m}\\.put\\([^,]+,\\s*)new (?:java\\.util\\.)?ArrayList<Object>\\((?:java\\.util\\.)?Arrays\\.asList\\(\\)\\)(\\);)$`);
+            const putGrpRe = new RegExp (`^[ \\t]*${m}\\.put\\([^,]+,\\s*${grp}\\);$`);
+            const grpGetLineRe = new RegExp (`^([ \\t]*)(?:java\\.util\\.)?List<Object> ${grp} = \\((?:java\\.util\\.)?List<Object>\\)\\s*\\(\\(${m} == null \\|\\| ([A-Za-z_]\\w*) == null \\? null : ${m}\\.get\\(\\2\\)\\)\\);$`);
+            const grpSafeLineRe = new RegExp (`^([ \\t]*)(?:java\\.util\\.)?List<Object> ${grp} = this\\.safeList\\(${m}, ([A-Za-z_]\\w*), new (?:java\\.util\\.)?ArrayList<Object>\\((?:java\\.util\\.)?Arrays\\.asList\\(\\)\\)\\);$`);
+            const grpAddRe = new RegExp (`^[ \\t]*${grp}\\.add\\(([A-Za-z_]\\w*)\\);$`);
+            const wordM = new RegExp (`(?<![\\w.])${m}(?![\\w])`);
+            const wordG = new RegExp (`(?<![\\w.])${grp}(?![\\w])`);
+            for (const line of lines) {
+                h144j03TrackDeclLine (line, lastDecl);
+                if (wordM.test (line)) {
+                    if (line === cand.full || putEmptyRe.test (line) || putGrpRe.test (line) || grpGetLineRe.test (line) || grpSafeLineRe.test (line)) continue;
+                    if (line.includes (`${m}.containsKey(`) && !new RegExp (`(?<![\\w.])${m}(?!\\.containsKey\\()`).test (line)) continue;
+                    ok = false; break;
+                }
+                if (wordG.test (line)) {
+                    const am = grpAddRe.exec (line);
+                    if (am !== null) {
+                        const vt = lastDecl.get (am[1]) ?? '';
+                        if (!/^(?:java\.util\.)?(?:Map|HashMap)<String,\s*Object>$/.test (vt)) { ok = false; break; }
+                        continue;
+                    }
+                    if (line.includes (`this.safeDict(${grp},`) || line.includes (`${grp}.size()`) || line.includes (`${grp}.get(`)) continue;
+                    ok = false; break;
+                }
+            }
+            if (!ok) continue;
+            out = out.replace (cand.full, `${cand.indent}java.util.Map<String, java.util.List<java.util.Map<String, Object>>> ${m} = new java.util.HashMap<String, java.util.List<java.util.Map<String, Object>>>();`);
+            out = out.replace (new RegExp (`^([ \\t]*${m}\\.put\\([^,]+,\\s*)new (?:java\\.util\\.)?ArrayList<Object>\\((?:java\\.util\\.)?Arrays\\.asList\\(\\)\\)(\\);)$`, 'gm'), '$1new java.util.ArrayList<java.util.Map<String, Object>>()$2');
+            for (const g of grpGets) {
+                out = out.replace (g[0], `${g[1]}java.util.List<java.util.Map<String, Object>> ${grp} = (${m} == null || ${g[3]} == null ? null : ${m}.get(${g[3]}));`);
+            }
+            for (const g of grpSafes) {
+                out = out.replace (g[0], `${g[1]}java.util.List<java.util.Map<String, Object>> ${grp} = (${g[3]} != null && ${m}.get(${g[3]}) != null ? ${m}.get(${g[3]}) : new java.util.ArrayList<java.util.Map<String, Object>>());`);
+            }
+            for (const e of toMapElems) {
+                out = out.replace (e[0], e[0].replace (`${e[1]}Object ${e[2]} = `, `${e[1]}java.util.Map<String, Object> ${e[2]} = `));
+                out = out.replace (new RegExp (`Helpers\\.toMapArg\\(${e[2]}\\)`, 'g'), e[2]);
+            }
+            if (hasInlineToMap) {
+                out = out.replace (new RegExp (`Helpers\\.toMapArg\\(\\(${grp} == null \\|\\| ([A-Za-z_]\\w*) < 0 \\|\\| \\1 >= ${grp}\\.size\\(\\) \\? null : ${grp}\\.get\\(\\1\\)\\)\\)`, 'g'), `(${grp} == null || $1 < 0 || $1 >= ${grp}.size() ? null : ${grp}.get($1))`);
+            }
+        }
+    }
+    return out;
+}
+function h144j03TypeNadoMapListParams (content: string): string {
+    if (!/^package io\.github\.ccxt\.exchanges\.pro;$/m.test (content) || !/^public class Nado extends /m.test (content)) return content;
+    const sigRe = /(public (?:java\.util\.concurrent\.)?CompletableFuture<Object>|private Object) ((?:un)?[Ww]atchPublicMultiple(?:Core)?)\(String streamType, (?:java\.util\.)?List<Object> markets, (?:java\.util\.)?List<\?> messageHashes, Object subscriptionParams, ((?:java\.util\.)?Map<String, Object>) parameters\)/g;
+    const sigMatches = [ ...content.matchAll (sigRe) ];
+    if (sigMatches.length !== 4) return content;
+    const calls = [ ...content.matchAll (/this\.(?:watch|unWatch)PublicMultiple\(([^\n)]+)\)/g) ];
+    if (calls.length === 0) return content;
+    for (const c of calls) {
+        const parts = c[1].split (',').map ((s) => s.trim ());
+        if (parts.length !== 5 || parts[1] !== 'markets' || (parts[3] !== 'null' && parts[3] !== 'subscriptionParams')) return content;
+    }
+    let out = content.replace (sigRe, '$1 $2(String streamType, java.util.List<java.util.Map<String, Object>> markets, java.util.List<?> messageHashes, java.util.List<java.util.Map<String, Object>> subscriptionParams, $3 parameters)');
+    out = out.replace (/^([ \t]*)(?:java\.util\.)?List<Object> (markets|subscriptionParams) = new (?:java\.util\.)?ArrayList<Object>\((?:java\.util\.)?Arrays\.asList\(\)\);$/gm,
+        '$1java.util.List<java.util.Map<String, Object>> $2 = new java.util.ArrayList<java.util.Map<String, Object>>();');
+    out = out.replace (/((?:java\.util\.)?Map<String, Object>) market = \((?:java\.util\.)?Map<String, Object>\) \(markets == null \|\| i < 0 \|\| i >= markets\.size\(\) \? null : markets\.get\(i\)\);/g,
+        '$1 market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));');
+    out = out.replace (/Object requestParams = \(\(\(java\.util\.Objects\.equals\(subscriptionParams, null\)\)\)\) \? parameters : \(subscriptionParams == null \|\| i < 0 \|\| i >= \(\((?:java\.util\.)?List<\?>\)subscriptionParams\)\.size\(\) \? null : \(\((?:java\.util\.)?List<\?>\)subscriptionParams\)\.get\(i\)\);/g,
+        'java.util.Map<String, Object> requestParams = (((java.util.Objects.equals(subscriptionParams, null)))) ? parameters : (subscriptionParams == null || i < 0 || i >= subscriptionParams.size() ? null : subscriptionParams.get(i));');
+    out = out.replace (/Helpers\.toMapArg\(\(markets == null \|\| i < 0 \|\| i >= markets\.size\(\) \? null : markets\.get\(i\)\)\)/g,
+        '(markets == null || i < 0 || i >= markets.size() ? null : markets.get(i))');
+    out = out.replace (/Helpers\.toMapArg\(requestParams\)/g, 'requestParams');
+    return out;
+}
+export function nativeJavaH144J03BlobElimination (content: string): string {
+    let out = h144j03TypeNadoMapListParams (content);
+    if (!/Helpers\.(?:inOp|getArrayLength|objectKeys|toLongOrNull|toMapArg|add)\(/.test (out)) return out;
+    const classHasSum = /^\s*(?:public|private|protected)\s+[^\n(]*\bsum\(/m.test (out);
+    return mapJavaMembers (out, false, (member) => h144j03EliminateMemberBlobs (member, classHasSum)) ?? out;
 }

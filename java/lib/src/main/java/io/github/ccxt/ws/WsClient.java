@@ -76,9 +76,7 @@ public class WsClient {
             Math.max(2, Runtime.getRuntime().availableProcessors()));
 
     static {
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            SHARED_EVENT_LOOP.shutdownGracefully();
-        }, "ccxt-ws-shutdown"));
+        Runtime.getRuntime().addShutdownHook(new Thread(SHARED_EVENT_LOOP::shutdownGracefully, "ccxt-ws-shutdown"));
     }
 
     // State — typed as Object for compatibility with transpiled code that casts these
@@ -487,19 +485,7 @@ public class WsClient {
             // on shared exchange state (orderbook cache, balance sub-maps, etc.) are
             // eliminated for same-client traffic.
             try {
-                messageExecutor.execute(() -> {
-                    try {
-                        if (this.verbose) {
-                            System.out.println(getFormattedDate() + "OnMessage:" + message);
-                        }
-                        this.dispatchMessage(message);
-                    } catch (Exception e) {
-                        if (this.verbose) {
-                            System.err.println("handleMessage error: " + e.getMessage());
-                        }
-                        this.reject(e);
-                    }
-                });
+                messageExecutor.execute(() -> this.processQueuedMessage(message));
             } catch (java.util.concurrent.RejectedExecutionException e) {
                 // Client already discarded — drop late frames instead of propagating.
                 if (this.verbose) {
@@ -696,13 +682,7 @@ public class WsClient {
 
         if (this.channel != null && this.channel.isActive()) {
             CompletableFuture<Void> result = new CompletableFuture<>();
-            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> {
-                if (future.isSuccess()) {
-                    result.complete(null);
-                } else {
-                    result.completeExceptionally(future.cause());
-                }
-            });
+            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> completeWriteFuture(future, result));
             return result;
         }
         return CompletableFuture.failedFuture(
@@ -763,16 +743,40 @@ public class WsClient {
         if (executorShutdownScheduled.compareAndSet(false, true)) {
             CompletableFuture.delayedExecutor(executorShutdownDelayMs,
                     java.util.concurrent.TimeUnit.MILLISECONDS, Exchange.VIRTUAL_EXECUTOR)
-                    .execute(() -> {
-                        // Serialize with connect()'s CAS on startedConnecting.
-                        synchronized (connectedLock) {
-                            if (this.isConnected || this.startedConnecting) {
-                                executorShutdownScheduled.set(false);
-                                return;
-                            }
-                            messageExecutor.shutdown();
-                        }
-                    });
+                    .execute(this::shutdownExecutorIfDisconnected);
+        }
+    }
+
+    private void processQueuedMessage(Object message) {
+        try {
+            if (this.verbose) {
+                System.out.println(getFormattedDate() + "OnMessage:" + message);
+            }
+            this.dispatchMessage(message);
+        } catch (Exception e) {
+            if (this.verbose) {
+                System.err.println("handleMessage error: " + e.getMessage());
+            }
+            this.reject(e);
+        }
+    }
+
+    private static void completeWriteFuture(io.netty.util.concurrent.Future<? super Void> future, CompletableFuture<Void> result) {
+        if (future.isSuccess()) {
+            result.complete(null);
+        } else {
+            result.completeExceptionally(future.cause());
+        }
+    }
+
+    private void shutdownExecutorIfDisconnected() {
+        // Serialize with connect()'s CAS on startedConnecting.
+        synchronized (connectedLock) {
+            if (this.isConnected || this.startedConnecting) {
+                executorShutdownScheduled.set(false);
+                return;
+            }
+            messageExecutor.shutdown();
         }
     }
 

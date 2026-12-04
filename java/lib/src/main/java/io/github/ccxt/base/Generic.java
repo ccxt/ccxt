@@ -54,11 +54,7 @@ public class Generic {
         } else {
             int index = ((Number) value1).intValue();
             sorted = new ArrayList<>(lst);
-            sorted.sort((a, b1) -> {
-                Object va = (a instanceof List<?> la && index >= 0 && index < la.size()) ? la.get(index) : null;
-                Object vb = (b1 instanceof List<?> lb && index >= 0 && index < lb.size()) ? lb.get(index) : null;
-                return compareJsLike(va, vb, defaultValue);
-            });
+            sorted.sort((a, b1) -> compareListElement(a, b1, index, defaultValue));
         }
         if (desc) Collections.reverse(sorted);
         return (List<T>) (List<?>) sorted;
@@ -109,19 +105,25 @@ public class Generic {
         if (key1 instanceof String k1 && key2 instanceof String k2) {
             List<Object> sorted = new ArrayList<>(lst);
             sorted.sort(Comparator
-                .comparing((Object s) -> {
-                    Object v = ((Map<String, Object>) s).get(k1);
-                    return v == null ? null : v.toString();
-                }, Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparing((Object s) -> {
-                    Object v = ((Map<String, Object>) s).get(k2);
-                    return v == null ? null : v.toString();
-                }, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .comparing((Object s) -> mapKeyToString(s, k1), Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing((Object s) -> mapKeyToString(s, k2), Comparator.nullsFirst(Comparator.naturalOrder()))
             );
             if (desc) Collections.reverse(sorted);
             return (List<T>) (List<?>) sorted;
         }
         return null;
+    }
+
+    private static int compareListElement(Object a, Object b, int index, Object defaultValue) {
+        Object va = (a instanceof List<?> la && index >= 0 && index < la.size()) ? la.get(index) : null;
+        Object vb = (b instanceof List<?> lb && index >= 0 && index < lb.size()) ? lb.get(index) : null;
+        return compareJsLike(va, vb, defaultValue);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String mapKeyToString(Object s, String key) {
+        Object v = ((Map<String, Object>) s).get(key);
+        return v == null ? null : v.toString();
     }
 
     // ---------- filterBy ----------

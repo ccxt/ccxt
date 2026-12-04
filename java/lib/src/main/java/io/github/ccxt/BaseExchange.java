@@ -1416,6 +1416,10 @@ public class BaseExchange implements SharedExchangeSurface {
         return (Long) io.github.ccxt.base.Generic.sum(a, b);
     }
 
+    public Long sum(Long a, int b) {
+        return sum(a, Long.valueOf(b));
+    }
+
     // =======================
     // Number
     // =======================
@@ -2123,46 +2127,49 @@ public class BaseExchange implements SharedExchangeSurface {
         }
         byte[] der = java.util.Base64.getDecoder().decode(pem.replaceAll("-----[^-]+-----|\\s", ""));
         int[] pos = {0};
-        java.util.function.IntSupplier readByte = () -> {
-            if (pos[0] >= der.length) {
-                throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
-            }
-            return der[pos[0]++] & 0xff;
-        };
-        java.util.function.IntSupplier readLen = () -> {
-            int len = readByte.getAsInt();
-            if ((len & 0x80) != 0) {
-                int n = len & 0x7f;
-                len = 0;
-                for (int i = 0; i < n; i++) {
-                    len = (len << 8) | readByte.getAsInt();
-                }
-            }
-            return len;
-        };
-        java.util.function.Supplier<String> readInt = () -> {
-            if (readByte.getAsInt() != 0x02) {
-                throw new ExchangeError(this.id + " readDhParam() expected INTEGER while reading DH_param file");
-            }
-            int len = readLen.getAsInt();
-            if (pos[0] + len > der.length) {
-                throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
-            }
-            StringBuilder sb = new StringBuilder(len * 2);
-            for (int i = pos[0]; i < pos[0] + len; i++) {
-                sb.append(String.format("%02x", der[i] & 0xff));
-            }
-            pos[0] += len;
-            String hex = sb.toString();
-            return hex.startsWith("00") ? hex.substring(2) : hex; // strip sign byte
-        };
-        if (readByte.getAsInt() != 0x30) {
+        if (readDerByte(der, pos) != 0x30) {
             throw new ExchangeError(this.id + " readDhParam() expected SEQUENCE while reading DH_param file");
         }
-        readLen.getAsInt();
-        String prime = readInt.get();
-        readInt.get(); // generator
+        readDerLength(der, pos);
+        String prime = readDerIntegerHex(der, pos);
+        readDerIntegerHex(der, pos); // generator
         return prime;
+    }
+
+    private int readDerByte(byte[] der, int[] pos) {
+        if (pos[0] >= der.length) {
+            throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
+        }
+        return der[pos[0]++] & 0xff;
+    }
+
+    private int readDerLength(byte[] der, int[] pos) {
+        int len = readDerByte(der, pos);
+        if ((len & 0x80) != 0) {
+            int n = len & 0x7f;
+            len = 0;
+            for (int i = 0; i < n; i++) {
+                len = (len << 8) | readDerByte(der, pos);
+            }
+        }
+        return len;
+    }
+
+    private String readDerIntegerHex(byte[] der, int[] pos) {
+        if (readDerByte(der, pos) != 0x02) {
+            throw new ExchangeError(this.id + " readDhParam() expected INTEGER while reading DH_param file");
+        }
+        int len = readDerLength(der, pos);
+        if (pos[0] + len > der.length) {
+            throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
+        }
+        StringBuilder sb = new StringBuilder(len * 2);
+        for (int i = pos[0]; i < pos[0] + len; i++) {
+            sb.append(String.format("%02x", der[i] & 0xff));
+        }
+        pos[0] += len;
+        String hex = sb.toString();
+        return hex.startsWith("00") ? hex.substring(2) : hex; // strip sign byte
     }
 
     private static BigInteger toUnsignedBigInteger(Object value) {
@@ -2547,19 +2554,19 @@ public class BaseExchange implements SharedExchangeSurface {
             currenciesFuture = java.util.concurrent.CompletableFuture.completedFuture(null);
         }
 
-        return currenciesFuture.thenCompose(currencies -> {
-            this.setPendingCurrencies (currencies);
-            return this.fetchMarkets(new java.util.HashMap<String, Object>()).thenApply(markets -> {
-                this.setPendingCurrencies (null);
-                // Pass currencies through so setMarkets() can merge fetched currencies
-                // (including ones not appearing as a base/quote/settle in any market —
-                // e.g. AGLD/WBTC for bigone/apex, USDC for aftermath). The previous
-                // form dropped this argument, forcing setMarkets to reconstruct the
-                // currencies dict from market base/quote only and silently lose entries.
-                return this.setMarkets(markets, currencies);
-            });
-        });
+        return currenciesFuture.thenCompose(this::fetchAndSetMarketsWithCurrencies);
 
+    }
+
+    private java.util.concurrent.CompletableFuture<Object> fetchAndSetMarketsWithCurrencies(Map<String, Object> currencies) {
+        this.setPendingCurrencies(currencies);
+        return this.fetchMarkets(new java.util.HashMap<String, Object>()).thenApply(markets -> completePendingCurrencies(markets, currencies));
+    }
+
+    private Object completePendingCurrencies(List<Object> markets, Map<String, Object> currencies) {
+        this.setPendingCurrencies(null);
+        // Pass currencies through so setMarkets() can merge fetched currencies
+        return this.setMarkets(markets, currencies);
     }
 
     // `incrementingNonce` hands its whole read-modify-write to the state owner (nextCounterAbove),
@@ -2600,24 +2607,7 @@ public class BaseExchange implements SharedExchangeSurface {
             return inFlight;
         }
         try {
-            this.loadMarketsHelper(reload).whenComplete((result, failure) -> {
-                owned (new OwnedTask<Object> () {
-                    @Override Object run () {
-                        BaseExchange.this.loadState.running = false;
-                        if (failure != null) {
-                            BaseExchange.this.loadState.inFlight = null;
-                        } else {
-                            BaseExchange.this.loadState.loaded = true;
-                        }
-                        return null;
-                    }
-                });
-                if (failure != null) {
-                    claim.completeExceptionally(failure);
-                } else {
-                    claim.complete(result);
-                }
-            });
+            this.loadMarketsHelper(reload).whenComplete((result, failure) -> completeLoadMarketsClaim(claim, result, failure));
         } catch (ExecutionException | InterruptedException e) {
             owned (new OwnedTask<Object> () {
                 @Override Object run () {
@@ -2676,44 +2666,66 @@ public class BaseExchange implements SharedExchangeSurface {
 
     @SuppressWarnings("unchecked")
     public Client client(String url) {
-        return this.clientsMap().computeIfAbsent(url, u -> {
-                    Object wsOptions = this.safeValue(this.safeValue(this.options, "ws", new java.util.HashMap<String, Object>()), "options", new java.util.HashMap<String, Object>());
-                    long keepAlive = 30000;
-                    if (this.safeValue(wsOptions, "keepAlive") instanceof Number n) keepAlive = n.longValue();
-                    boolean decompressBin = true;
-                    if (this.safeValue(this.options, "decompressBinary") instanceof Boolean b) decompressBin = b;
+        return this.clientsMap().computeIfAbsent(url, this::createWsClient);
+    }
 
-                    var result = this.checkWsProxySettings();
-                    String proxy = null;
-                    if (result instanceof java.util.List<?> proxies) {
-                        for (Object p : proxies) {
-                            if (p != null) { proxy = p.toString(); break; }
-                        }
-                    }
+    @SuppressWarnings("unchecked")
+    private Client createWsClient(String u) {
+        Object wsOptions = this.safeValue(this.safeValue(this.options, "ws", new java.util.HashMap<String, Object>()), "options", new java.util.HashMap<String, Object>());
+        long keepAlive = 30000;
+        if (this.safeValue(wsOptions, "keepAlive") instanceof Number n) keepAlive = n.longValue();
+        boolean decompressBin = true;
+        if (this.safeValue(this.options, "decompressBinary") instanceof Boolean b) decompressBin = b;
 
-                    Client created = new Client(u, proxy,
-                            (client, msg) -> this.routeMessage((Client) client, msg),
-                            (client) -> this.ping((Client) client),
-                            (client, err) -> this.onClose((Client) client, err),
-                            (client, err) -> this.onError((Client) client, err),
-                            this.verbose, keepAlive, decompressBin,
-                            this.validateServerSsl);
+        var result = this.checkWsProxySettings();
+        String proxy = null;
+        if (result instanceof java.util.List<?> proxies) {
+            for (Object p : proxies) {
+                if (p != null) { proxy = p.toString(); break; }
+            }
+        }
 
-                    // Forward options.ws.options.headers to the upgrade request — required
-                    // by exchanges that gate on User-Agent (weex) or send custom headers.
-                    if (this.safeValue(wsOptions, "headers") instanceof java.util.Map<?, ?> m) {
-                        java.util.Map<String, String> hh = new java.util.HashMap<>();
-                        for (java.util.Map.Entry<?, ?> e : m.entrySet()) {
-                            if (e.getKey() == null || e.getValue() == null) continue;
-                            hh.put(e.getKey().toString(), e.getValue().toString());
-                        }
-                        if (!hh.isEmpty()) {
-                            created.handshakeHeaders = hh;
-                        }
-                    }
+        Client created = new Client(u, proxy,
+                (client, msg) -> this.routeMessage((Client) client, msg),
+                (client) -> this.ping((Client) client),
+                (client, err) -> this.onClose((Client) client, err),
+                (client, err) -> this.onError((Client) client, err),
+                this.verbose, keepAlive, decompressBin,
+                this.validateServerSsl);
 
-                    return created;
-                });
+        // Forward options.ws.options.headers to the upgrade request — required
+        // by exchanges that gate on User-Agent (weex) or send custom headers.
+        if (this.safeValue(wsOptions, "headers") instanceof java.util.Map<?, ?> m) {
+            java.util.Map<String, String> hh = new java.util.HashMap<>();
+            for (java.util.Map.Entry<?, ?> e : m.entrySet()) {
+                if (e.getKey() == null || e.getValue() == null) continue;
+                hh.put(e.getKey().toString(), e.getValue().toString());
+            }
+            if (!hh.isEmpty()) {
+                created.handshakeHeaders = hh;
+            }
+        }
+
+        return created;
+    }
+
+    private void completeLoadMarketsClaim(CompletableFuture<Object> claim, Object result, Throwable failure) {
+        owned (new OwnedTask<Object> () {
+            @Override Object run () {
+                BaseExchange.this.loadState.running = false;
+                if (failure != null) {
+                    BaseExchange.this.loadState.inFlight = null;
+                } else {
+                    BaseExchange.this.loadState.loaded = true;
+                }
+                return null;
+            }
+        });
+        if (failure != null) {
+            claim.completeExceptionally(failure);
+        } else {
+            claim.complete(result);
+        }
     }
 
     // T is the class the handlers resolve for messageHash (ArrayCache, WsOrderBook, ...), bound per call site
@@ -2732,20 +2744,9 @@ public class BaseExchange implements SharedExchangeSurface {
                 // count real dials only, see https://github.com/ccxt/ccxt/pull/29627
                 backoffDelay = this.calculateWsBackoffDelay(url.toString());
             }
-            client.connect(backoffDelay).thenAccept(connected -> {
-                if (message != null) {
-                    try {
-                        client.send(message);
-                    } catch (Exception ex) {
-                        client.subscriptionsMap().remove(subscribeHash);
-                        future.reject(ex);
-                    }
-                }
-            }).exceptionally(ex -> {
-                client.subscriptionsMap().remove(subscribeHash);
-                future.reject(ex);
-                return null;
-            });
+            client.connect(backoffDelay)
+                    .thenAccept(connected -> sendWatchMessage(client, message, subscribeHash, future))
+                    .exceptionally(ex -> rejectWatchFuture(client, subscribeHash, future, ex));
         }
         return (CompletableFuture<T>) future.getFuture();
     }
@@ -2780,27 +2781,50 @@ public class BaseExchange implements SharedExchangeSurface {
                 // count real dials only, see https://github.com/ccxt/ccxt/pull/29627
                 backoffDelay = this.calculateWsBackoffDelay(url.toString());
             }
-            client.connect(backoffDelay).thenAccept(connected -> {
-                if (message != null) {
-                    try {
-                        client.send(message);
-                    } catch (Exception ex) {
-                        for (String subHash : missingSubscriptions) {
-                            client.subscriptionsMap().remove(subHash);
-                        }
-                        raceFuture.reject(ex);
-                    }
-                }
-            }).exceptionally(ex -> {
+            client.connect(backoffDelay)
+                    .thenAccept(connected -> sendWatchMultipleMessage(client, message, missingSubscriptions, raceFuture))
+                    .exceptionally(ex -> rejectWatchMultipleFuture(client, missingSubscriptions, raceFuture, ex));
+        }
+
+        return (CompletableFuture<T>) raceFuture.getFuture();
+    }
+
+    private void sendWatchMessage(Client client, Object message, String subscribeHash, io.github.ccxt.ws.Future future) {
+        if (message != null) {
+            try {
+                client.send(message);
+            } catch (Exception ex) {
+                client.subscriptionsMap().remove(subscribeHash);
+                future.reject(ex);
+            }
+        }
+    }
+
+    private Void rejectWatchFuture(Client client, String subscribeHash, io.github.ccxt.ws.Future future, Throwable ex) {
+        client.subscriptionsMap().remove(subscribeHash);
+        future.reject(ex);
+        return null;
+    }
+
+    private void sendWatchMultipleMessage(Client client, Object message, java.util.List<String> missingSubscriptions, io.github.ccxt.ws.Future raceFuture) {
+        if (message != null) {
+            try {
+                client.send(message);
+            } catch (Exception ex) {
                 for (String subHash : missingSubscriptions) {
                     client.subscriptionsMap().remove(subHash);
                 }
                 raceFuture.reject(ex);
-                return null;
-            });
+            }
         }
+    }
 
-        return (CompletableFuture<T>) raceFuture.getFuture();
+    private Void rejectWatchMultipleFuture(Client client, java.util.List<String> missingSubscriptions, io.github.ccxt.ws.Future raceFuture, Throwable ex) {
+        for (String subHash : missingSubscriptions) {
+            client.subscriptionsMap().remove(subHash);
+        }
+        raceFuture.reject(ex);
+        return null;
     }
 
     public void handleMessage(Client client, Map<String, Object> message) {
@@ -2935,13 +2959,15 @@ public class BaseExchange implements SharedExchangeSurface {
      */
     public void scheduleCallback(Object delayMs, Runnable task) {
         // never on the ws owner: the sleep would park frame handling for the exchange
-        VIRTUAL_EXECUTOR.execute(() -> {
-            try {
-                Thread.sleep(((Number) delayMs).longValue());
-                task.run();
-            } catch (Exception ignored) {
-            }
-        });
+        VIRTUAL_EXECUTOR.execute(() -> runDelayedCallback(delayMs, task));
+    }
+
+    private static void runDelayedCallback(Object delayMs, Runnable task) {
+        try {
+            Thread.sleep(((Number) delayMs).longValue());
+            task.run();
+        } catch (Exception ignored) {
+        }
     }
     public <A> void scheduleCallback(Object delayMs, Task1<A> f, A a) { scheduleCallback(delayMs, () -> f.run(a)); }
     public <A, B> void scheduleCallback(Object delayMs, Task2<A, B> f, A a, B b) { scheduleCallback(delayMs, () -> f.run(a, b)); }
@@ -2958,18 +2984,20 @@ public class BaseExchange implements SharedExchangeSurface {
     public io.github.ccxt.ws.Future spawnWithResult(java.util.concurrent.Callable<?> call) {
         io.github.ccxt.ws.Future fut = new io.github.ccxt.ws.Future();
         // never on the ws owner: the body joins, and the join may need a later frame
-        VIRTUAL_EXECUTOR.execute(() -> {
-            try {
-                Object result = call.call();
-                if (result instanceof java.util.concurrent.CompletableFuture<?> cf) {
-                    result = cf.join();
-                }
-                fut.resolve(result);
-            } catch (Exception e) {
-                fut.reject(e);
-            }
-        });
+        VIRTUAL_EXECUTOR.execute(() -> executeSpawnWithResult(call, fut));
         return fut;
+    }
+
+    private static void executeSpawnWithResult(java.util.concurrent.Callable<?> call, io.github.ccxt.ws.Future fut) {
+        try {
+            Object result = call.call();
+            if (result instanceof java.util.concurrent.CompletableFuture<?> cf) {
+                result = cf.join();
+            }
+            fut.resolve(result);
+        } catch (Exception e) {
+            fut.reject(e);
+        }
     }
     public <A> io.github.ccxt.ws.Future spawnWithResult(Call1<A> f, A a) { return spawnWithResult(() -> f.call(a)); }
     public <A, B> io.github.ccxt.ws.Future spawnWithResult(Call2<A, B> f, A a, B b) { return spawnWithResult(() -> f.call(a, b)); }
@@ -3258,9 +3286,11 @@ public class BaseExchange implements SharedExchangeSurface {
         // Use sendAsync for non-blocking I/O — no thread is blocked during network I/O
         return this.httpClient.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
                 .thenApply(response -> processResponse(response, finalUrl, finalMethod, finalHeaders, body))
-                .exceptionally(e -> {
-                    throw mapNetworkException(e, finalMethod, finalUrl);
-                });
+                .exceptionally(e -> throwMappedNetworkException(e, finalMethod, finalUrl));
+    }
+
+    private Object throwMappedNetworkException(Throwable e, String method, String url) {
+        throw mapNetworkException(e, method, url);
     }
 
     private Object processResponse(HttpResponse<byte[]> response, String url, String method, Map<String, Object> requestHeaders, String body) {
@@ -5075,6 +5105,64 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.safeValueN(dictionaryOrList, keys, defaultValue) instanceof Boolean value ? value : (defaultValue instanceof Boolean fallback ? fallback : null);
     }
 
+    public Boolean isRoundNumber(Object value) {
+        if (value == null) {
+            return false;
+        }
+        double numeric;
+        if (value instanceof Long || value instanceof Integer || value instanceof Double) {
+            numeric = ((Number) value).doubleValue();
+        } else if (value instanceof String str) {
+            try {
+                numeric = Double.parseDouble(str);
+            } catch (NumberFormatException e) {
+                numeric = 0.0;
+            }
+        } else {
+            return false;
+        }
+        String remainder = this.numberToString(numeric % 1.0);
+        return "0".equals(remainder) || "-0".equals(remainder);
+    }
+
+    public Object findNearestCeiling(List<Object> arr, Object providedValue) {
+        int length = arr.size();
+        for (int i = 0; i < length; i++) {
+            Object current = arr.get(i);
+            if (isNumericGreaterOrEqual(current, providedValue)) {
+                return current;
+            }
+        }
+        int last = length - 1;
+        return (last < 0 || last >= length) ? null : arr.get(last);
+    }
+
+    private static boolean isNumericGreaterOrEqual(Object a, Object b) {
+        if (a == null && b == null) {
+            return true;
+        }
+        if (a != null && b == null) {
+            return true;
+        }
+        if (a == null) {
+            return false;
+        }
+        if ((a instanceof Long || a instanceof Integer) && (b instanceof Long || b instanceof Integer)) {
+            return ((Number) a).longValue() >= ((Number) b).longValue();
+        }
+        double da = (a instanceof Number n) ? n.doubleValue() : parseDoubleOrZero(a);
+        double db = (b instanceof Number n) ? n.doubleValue() : parseDoubleOrZero(b);
+        return da >= db;
+    }
+
+    private static double parseDoubleOrZero(Object o) {
+        try {
+            return Double.parseDouble(String.valueOf(o));
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
+    }
+
     // ------------------------------------------------------------------------
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
@@ -6601,14 +6689,6 @@ public Map<String, Object> describe()
         return Long.parseLong(stringVersion);
     }
 
-    public Boolean isRoundNumber(Object value)
-    {
-        // this method is similar to isInteger, but this is more loyal and does not check for types.
-        // i.e. isRoundNumber(1.000) returns true, while isInteger(1.000) returns false
-        String remainder = this.numberToString(((java.util.function.BinaryOperator<Object>) (j37a, j37b) -> { if (j37a == null || j37b == null) return null; if (!(j37a instanceof String || j37a instanceof Long || j37a instanceof Integer || j37a instanceof Double)) return null; java.util.function.ToDoubleFunction<Object> j37d = (j37o) -> { if (j37o instanceof Double j37v) return j37v; if (j37o instanceof Float j37v) return j37v.doubleValue(); if (j37o instanceof Long j37v) return j37v.doubleValue(); if (j37o instanceof Integer j37v) return j37v.doubleValue(); if (j37o instanceof java.math.BigDecimal j37v) return j37v.doubleValue(); try { return Double.parseDouble(String.valueOf(j37o)); } catch (NumberFormatException j37e) { return 0.0; } }; return j37d.applyAsDouble(j37a) % j37d.applyAsDouble(j37b); }).apply(value, 1));
-        return (java.util.Objects.equals(remainder, "0")) || (java.util.Objects.equals(remainder, "-0"));
-    }
-
     public Boolean isEmptyString(Object value)
     {
         return !this.valueIsDefined(value) || java.util.Objects.equals(value, "");
@@ -8051,21 +8131,6 @@ public Map<String, Object> describe()
             result.put("rate", BaseExchange.this.safeNumber(result, "rate", null));
         }
         return result;
-    }
-
-    public Object findNearestCeiling(List<Object> arr, Object providedValue)
-    {
-        //  i.e. findNearestCeiling ([ 10, 30, 50],  23) returns 30
-        Integer length = arr.size();
-        for (var i = 0; (length != null && i < length); i++)
-        {
-            Object current = (arr == null || i < 0 || i >= arr.size() ? null : arr.get(i));
-            if (((java.util.function.BiPredicate<Object, Object>) (j38a, j38b) -> { java.util.function.Predicate<Object> j38n = j38o -> { if (j38o == null) return false; try { Double.parseDouble(String.valueOf(j38o)); return true; } catch (Exception j38x) { return false; } }; java.util.function.ToDoubleFunction<Object> j38d = j38o -> { if (j38o instanceof Double || j38o instanceof Float || j38o instanceof Long || j38o instanceof Integer || j38o instanceof java.math.BigDecimal) return ((Number) j38o).doubleValue(); try { return Double.parseDouble(String.valueOf(j38o)); } catch (NumberFormatException j38x) { return 0.0; } }; boolean j38g; if (j38a != null && j38b == null) j38g = true; else if (j38a == null || j38b == null) j38g = false; else { Object j38p = (j38a instanceof Integer) ? (Object) Long.valueOf(((Integer) j38a).longValue()) : j38a; Object j38q = (j38b instanceof Integer) ? (Object) Long.valueOf(((Integer) j38b).longValue()) : j38b; if (j38p instanceof Long && j38q instanceof Long) j38g = ((Long) j38p) > ((Long) j38q); else if (j38n.test(j38p) || j38n.test(j38q)) j38g = j38d.applyAsDouble(j38p) > j38d.applyAsDouble(j38q); else if (j38p instanceof String && j38q instanceof String) j38g = ((String) j38p).compareTo((String) j38q) > 0; else j38g = false; } java.util.function.Predicate<Object> j38i = j38o -> { if (j38o instanceof Byte || j38o instanceof Short || j38o instanceof Integer || j38o instanceof Long || j38o instanceof java.util.concurrent.atomic.AtomicInteger || j38o instanceof java.util.concurrent.atomic.AtomicLong) return true; return (j38o instanceof Float || j38o instanceof Double || j38o instanceof java.math.BigDecimal) && new java.math.BigDecimal(String.valueOf(j38o)).stripTrailingZeros().scale() <= 0; }; java.util.function.ToLongFunction<Object> j38l = j38o -> (j38o instanceof Long || j38o instanceof Integer || j38o instanceof Double || j38o instanceof Float || j38o instanceof java.math.BigDecimal) ? ((Number) j38o).longValue() : Long.parseLong(String.valueOf(j38o)); boolean j38e; try { if (j38a == null || j38b == null) j38e = j38a == j38b; else if (!j38a.getClass().equals(j38b.getClass()) && !(j38n.test(j38a) && j38n.test(j38b))) j38e = false; else if (j38i.test(j38a) && j38i.test(j38b)) j38e = j38l.applyAsLong(j38a) == j38l.applyAsLong(j38b); else if (j38a instanceof Double || j38b instanceof Double) j38e = j38d.applyAsDouble(j38a) == j38d.applyAsDouble(j38b); else if (j38a instanceof Float || j38b instanceof Float) j38e = (float) j38d.applyAsDouble(j38a) == (float) j38d.applyAsDouble(j38b); else if (j38a instanceof String && j38b instanceof String) j38e = j38a.equals(j38b); else if (j38a instanceof Boolean && j38b instanceof Boolean) j38e = j38a.equals(j38b); else if (j38n.test(j38a) && j38n.test(j38b)) j38e = new java.math.BigDecimal(String.valueOf(j38a)).compareTo(new java.math.BigDecimal(String.valueOf(j38b))) == 0; else j38e = false; } catch (Exception j38x) { j38e = false; } return (!j38g && !j38e) || j38e; }).test(providedValue, current))
-            {
-                return current;
-            }
-        }
-        return (arr == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= arr.size() ? null : arr.get(((int) (((long) length) - 1L))));
     }
 
     public Object addKeyInArrayItems(Map<String, Object> obj, String keyName)

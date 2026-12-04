@@ -251,11 +251,11 @@ public final class Crypto {
                 MGF1ParameterSpec mgf;
                 int saltLen;
                 switch (hashAlgo) {
-                    case "sha1"   -> { mdName = "SHA-1";   mgf = MGF1ParameterSpec.SHA1;   saltLen = 20; }
-                    case "sha256" -> { mdName = "SHA-256"; mgf = MGF1ParameterSpec.SHA256; saltLen = 32; }
-                    case "sha384" -> { mdName = "SHA-384"; mgf = MGF1ParameterSpec.SHA384; saltLen = 48; }
-                    case "sha512" -> { mdName = "SHA-512"; mgf = MGF1ParameterSpec.SHA512; saltLen = 64; }
-                    default       -> throw new IllegalArgumentException("Invalid PSS hash algorithm name: " + hashAlgo);
+                    case "sha1":   mdName = "SHA-1";   mgf = MGF1ParameterSpec.SHA1;   saltLen = 20; break;
+                    case "sha256": mdName = "SHA-256"; mgf = MGF1ParameterSpec.SHA256; saltLen = 32; break;
+                    case "sha384": mdName = "SHA-384"; mgf = MGF1ParameterSpec.SHA384; saltLen = 48; break;
+                    case "sha512": mdName = "SHA-512"; mgf = MGF1ParameterSpec.SHA512; saltLen = 64; break;
+                    default:       throw new IllegalArgumentException("Invalid PSS hash algorithm name: " + hashAlgo);
                 }
                 Signature sig = Signature.getInstance("RSASSA-PSS");
                 sig.setParameter(new PSSParameterSpec(mdName, "MGF1", mgf, saltLen, 1));
