@@ -2544,22 +2544,17 @@ func (this *Myriad) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
  * @param {string} [params.status] 'open', 'filled', 'cancelled' or 'expired'
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Myriad) FetchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Myriad) FetchOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{}
 	var trader *string = this.SafeString(params, "trader")
 	if trader == nil {
@@ -2670,22 +2665,17 @@ func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Myriad) FetchOpenOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Myriad) FetchOpenOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Myriad) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"status": "open",
 	}
@@ -2714,22 +2704,17 @@ func (this *Myriad) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Myriad) FetchClosedOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Myriad) FetchClosedOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Myriad) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"status": "filled",
 	}
@@ -2804,22 +2789,17 @@ func (this *Myriad) fetchCanceledOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-func (this *Myriad) FetchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
+func (this *Myriad) FetchMyTradesAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionTrade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) any {
+func (this *Myriad) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"status": "filled",
 	}
@@ -3778,22 +3758,22 @@ func (this *Myriad) ParseWeiOrderBook(response map[string]any, outcome *string) 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Myriad) FetchOHLCVAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.OHLCV] {
+func (this *Myriad) FetchOHLCVAsync(outcome string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.OHLCV] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.OHLCV], 1)
-	go this.fetchOHLCVBody(ch, outcome, optionalArgs...)
+	go this.fetchOHLCVBody(ch, outcome, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, optionalArgs ...any) any {
+func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1d")
+	var timeframe string = "1d"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
@@ -4090,20 +4070,17 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-func (this *Myriad) FetchTradesAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
+func (this *Myriad) FetchTradesAsync(outcome string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionTrade], 1)
-	go this.fetchTradesBody(ch, outcome, optionalArgs...)
+	go this.fetchTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, optionalArgs ...any) any {
+func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
@@ -6223,7 +6200,11 @@ func (this *Myriad) FetchOrders(options ...FetchOrdersOptions) ([]ccxt.Predictio
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -6249,7 +6230,11 @@ func (this *Myriad) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]ccxt.P
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -6275,7 +6260,11 @@ func (this *Myriad) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]cc
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -6329,7 +6318,11 @@ func (this *Myriad) FetchMyTrades(options ...FetchMyTradesOptions) ([]ccxt.Predi
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -6450,7 +6443,11 @@ func (this *Myriad) FetchOHLCV(outcome string, options ...ccxt.FetchOHLCVOptions
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(outcome, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(outcome, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -6500,7 +6497,11 @@ func (this *Myriad) FetchTrades(outcome string, options ...ccxt.FetchTradesOptio
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

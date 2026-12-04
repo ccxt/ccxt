@@ -7,7 +7,7 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestOrder(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, symbol any, now any) {
 	// prediction-market orders are keyed by an outcome handle, not a `symbol`
-	if EvalTruthy(exchange.SafeBool(exchange.GetHas(), "prediction", false)) {
+	if *exchange.SafeBool(exchange.GetHas(), "prediction", false) {
 		skippedProperties = exchange.Extend(map[string]any{
 			"symbol": true,
 		}, skippedProperties)
@@ -59,10 +59,10 @@ func TestOrder(exchange ccxt.ICoreExchange, skippedProperties map[string]any, me
 			"datetime":  true,
 			"side":      true,
 		})
-		var trades any = exchange.SafeList(entry, "trades")
-		if !IsEqual(trades, nil) {
-			for i := 0; i < GetArrayLength(trades); i++ {
-				TestTrade(exchange, skippedNew, method, GetValue(trades, i), symbol, now, false)
+		trades, _ := exchange.SafeList(entry, "trades").([]any)
+		if trades != nil {
+			for i := 0; i < len(trades); i++ {
+				TestTrade(exchange, skippedNew, method, trades[i], symbol, now, false)
 			}
 		}
 	}

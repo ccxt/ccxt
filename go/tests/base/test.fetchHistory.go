@@ -20,7 +20,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		"fetchHistoryCacheSize": 2,
 		"enableRateLimit":       false,
 	}, map[string]any{}, exchange)
-	assert(IsEqual(ExchangeProp(exchange, "fetchHistoryCacheSize"), 2), "fetchHistoryCacheSize should be 2")
+	assert(IsEqual(ExchangeProp(exchange, "fetchHistoryCacheSize", nil), 2), "fetchHistoryCacheSize should be 2")
 	var trueAssertion bool = (exchange.ParseNumber(nil) == nil)
 
 	{

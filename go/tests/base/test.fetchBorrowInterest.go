@@ -25,7 +25,7 @@ func testFetchBorrowInterestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.IC
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, borrowInterest, code)
 	for i := 0; i < len(borrowInterest); i++ {
-		TestBorrowInterest(exchange, skippedProperties, method, GetValue(borrowInterest, i), code, symbol)
+		TestBorrowInterest(exchange, skippedProperties, method, borrowInterest[i], code, symbol)
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}

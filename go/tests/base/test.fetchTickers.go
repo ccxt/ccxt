@@ -18,7 +18,7 @@ func testFetchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 	// prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
 	// is impractical and the "every active market has a ticker" check doesn't apply — test
 	// fetchTickers by the outcome handle instead
-	if EvalTruthy(exchange.SafeBool(exchange.GetHas(), "prediction", false)) {
+	if *exchange.SafeBool(exchange.GetHas(), "prediction", false) {
 
 		r := <-FetchTickersHelperTestAsync(exchange, skippedProperties, []string{symbol}, map[string]any{})
 		if r.Err != nil {
@@ -37,7 +37,7 @@ func testFetchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 		panic(r1.Err)
 	}
 	var results []any = r1.Value
-	FetchTickersAmountsTest(exchange, skippedProperties, GetValue(results, 0))
+	FetchTickersAmountsTest(exchange, skippedProperties, results[0])
 
 	ch <- ccxt.AsyncResult[any]{Value: results}
 	return nil
@@ -80,7 +80,7 @@ func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 	}
 	for i := 0; i < len(values); i++ {
 		// todo: symbol check here
-		var ticker any = values[i]
+		ticker, _ := values[i].(map[string]any)
 
 		{
 			func() (ret_ any) {
@@ -92,10 +92,12 @@ func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 						ret_ = func() any {
 							// catch block:
 							var ohlcv []any = nil
-							var tickerSymbol *string = SafeStringPtr(GetValue(ticker, "symbol"))
-							if (tickerSymbol != nil) && EvalTruthy(TickerExceptionNeedsOhlcv(ex, exchange, ticker)) {
+							var tickerSymbol *string = exchange.SafeString(ticker, "symbol")
+							if (tickerSymbol != nil) && TickerExceptionNeedsOhlcv(ex, exchange, ticker) {
 
-								r1 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, "1d", nil, 5)
+								var argTimeframe string = "1d"
+								var argLimit int64 = 5
+								r1 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, &argTimeframe, nil, &argLimit, map[string]any{})
 								if r1.Err != nil {
 									panic(r1.Err)
 								}

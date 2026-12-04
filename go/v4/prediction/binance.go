@@ -1380,22 +1380,17 @@ func (this *Binance) ParseOrderStatus(status *string) *string {
  * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) FetchOpenOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Binance) FetchOpenOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var paginate bool = false
 	var paramsPaginate map[string]any = map[string]any{}
 	paginate, paramsPaginate = this.HandleOptionBoolAndParams(params, "fetchOpenOrders", "paginate", false)
@@ -1509,22 +1504,17 @@ func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
  * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) FetchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Binance) FetchOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var paginate bool = false
 	var paramsPaginate map[string]any = map[string]any{}
 	paginate, paramsPaginate = this.HandleOptionBoolAndParams(params, "fetchOrders", "paginate", false)
@@ -1894,22 +1884,17 @@ func (this *Binance) ParsePredictionPosition(position map[string]any, optionalAr
  * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) FetchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
+func (this *Binance) FetchMyTradesAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionTrade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) any {
+func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var paginate bool = false
 	var paramsPaginate map[string]any = map[string]any{}
 	paginate, paramsPaginate = this.HandleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false)
@@ -2906,7 +2891,11 @@ func (this *Binance) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]ccxt.
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2937,7 +2926,11 @@ func (this *Binance) FetchOrders(options ...FetchOrdersOptions) ([]ccxt.Predicti
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3017,7 +3010,11 @@ func (this *Binance) FetchMyTrades(options ...FetchMyTradesOptions) ([]ccxt.Pred
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

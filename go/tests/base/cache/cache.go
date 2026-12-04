@@ -634,16 +634,48 @@ func TestWsCache() {
 		"side":      "long",
 		"contracts": 3,
 	}) // create short position
-	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 0), "symbol"), symbol))
-	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 1), "symbol"), symbol2))
+	var cacheRow1 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 0 {
+		cacheRow1, _ = cacheSymbolSide4.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow1["symbol"], symbol))
+	var cacheRow2 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 1 {
+		cacheRow2, _ = cacheSymbolSide4.ToArray()[1].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow2["symbol"], symbol2))
 	cacheSymbolSide4.Append(map[string]any{
 		"symbol":    symbol2,
 		"side":      "long",
 		"contracts": 4,
 	}) // update first position
-	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 0), "contracts"), 1) && IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 0), "symbol"), symbol))
-	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 1), "contracts"), 3) && IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 1), "symbol"), symbol3))
-	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 2), "contracts"), 4) && IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 2), "symbol"), symbol2))
+	var cacheRow3 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 0 {
+		cacheRow3, _ = cacheSymbolSide4.ToArray()[0].(map[string]any)
+	}
+	var cacheRow4 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 0 {
+		cacheRow4, _ = cacheSymbolSide4.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow3["contracts"], 1) && IsEqual(cacheRow4["symbol"], symbol))
+	var cacheRow5 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 1 {
+		cacheRow5, _ = cacheSymbolSide4.ToArray()[1].(map[string]any)
+	}
+	var cacheRow6 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 1 {
+		cacheRow6, _ = cacheSymbolSide4.ToArray()[1].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow5["contracts"], 3) && IsEqual(cacheRow6["symbol"], symbol3))
+	var cacheRow7 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 2 {
+		cacheRow7, _ = cacheSymbolSide4.ToArray()[2].(map[string]any)
+	}
+	var cacheRow8 map[string]any
+	if len(cacheSymbolSide4.ToArray()) > 2 {
+		cacheRow8, _ = cacheSymbolSide4.ToArray()[2].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow7["contracts"], 4) && IsEqual(cacheRow8["symbol"], symbol2))
 	var arrayLength int = len(cacheSymbolSide4.ToArray())
 	Assert((arrayLength == 3))
 
@@ -734,8 +766,16 @@ func TestWsCache() {
 	})
 	var reappendedBySideLength int = len(cacheClearBySide.ToArray())
 	Assert((reappendedBySideLength == 2))
-	Assert(IsEqual(GetValue(GetValue(cacheClearBySide, 0), "contracts"), 3))
-	Assert(IsEqual(GetValue(GetValue(cacheClearBySide, 1), "contracts"), 4))
+	var cacheRow9 map[string]any
+	if len(cacheClearBySide.ToArray()) > 0 {
+		cacheRow9, _ = cacheClearBySide.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow9["contracts"], 3))
+	var cacheRow10 map[string]any
+	if len(cacheClearBySide.ToArray()) > 1 {
+		cacheRow10, _ = cacheClearBySide.ToArray()[1].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow10["contracts"], 4))
 
 	// ----------------------------------------------------------------------------
 
@@ -775,9 +815,21 @@ func TestWsCache() {
 		"status": "closed",
 	})
 	Assert((len(cachePartial.ToArray()) == 1))
-	Assert(IsEqual(GetValue(GetValue(cachePartial, 0), "status"), "closed"))
-	Assert(IsEqual(GetValue(GetValue(cachePartial, 0), "amount"), 5))
-	Assert(IsEqual(GetValue(GetValue(cachePartial, 0), "fee"), 7))
+	var cacheRow11 map[string]any
+	if len(cachePartial.ToArray()) > 0 {
+		cacheRow11, _ = cachePartial.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow11["status"], "closed"))
+	var cacheRow12 map[string]any
+	if len(cachePartial.ToArray()) > 0 {
+		cacheRow12, _ = cachePartial.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow12["amount"], 5))
+	var cacheRow13 map[string]any
+	if len(cachePartial.ToArray()) > 0 {
+		cacheRow13, _ = cachePartial.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow13["fee"], 7))
 
 	// ----------------------------------------------------------------------------
 
@@ -796,8 +848,16 @@ func TestWsCache() {
 		"i":      2,
 	})
 	Assert((len(cacheColliding.ToArray()) == 2))
-	Assert(IsEqual(GetValue(GetValue(cacheColliding, 0), "i"), 1))
-	Assert(IsEqual(GetValue(GetValue(cacheColliding, 1), "i"), 2))
+	var cacheRow14 map[string]any
+	if len(cacheColliding.ToArray()) > 0 {
+		cacheRow14, _ = cacheColliding.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow14["i"], 1))
+	var cacheRow15 map[string]any
+	if len(cacheColliding.ToArray()) > 1 {
+		cacheRow15, _ = cacheColliding.ToArray()[1].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow15["i"], 2))
 
 	// ----------------------------------------------------------------------------
 
@@ -912,8 +972,16 @@ func TestWsCache() {
 		"status": "closed",
 	})
 	Assert((len(cacheNumericId.ToArray()) == 1))
-	Assert(IsEqual(GetValue(GetValue(cacheNumericId, 0), "status"), "closed"))
-	Assert(IsEqual(GetValue(GetValue(cacheNumericId, 0), "amount"), 5))
+	var cacheRow16 map[string]any
+	if len(cacheNumericId.ToArray()) > 0 {
+		cacheRow16, _ = cacheNumericId.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow16["status"], "closed"))
+	var cacheRow17 map[string]any
+	if len(cacheNumericId.ToArray()) > 0 {
+		cacheRow17, _ = cacheNumericId.ToArray()[0].(map[string]any)
+	}
+	Assert(IsEqual(cacheRow17["amount"], 5))
 
 	// ----------------------------------------------------------------------------
 

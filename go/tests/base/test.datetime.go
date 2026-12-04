@@ -18,13 +18,13 @@ func TestIso8601() {
 	Assert(IsEqual(exchange.Iso8601(514862627559), "1986-04-26T01:23:47.559Z"))
 	Assert(IsEqual(exchange.Iso8601(514862627062), "1986-04-26T01:23:47.062Z"))
 	Assert(IsEqual(exchange.Iso8601(1), "1970-01-01T00:00:00.001Z"))
-	Assert(IsEqual(exchange.Iso8601(int64(-1)), nil))
+	Assert((exchange.Iso8601(int64(-1)) == nil))
 	// assert (exchange.iso8601 () === undefined);
 	// todo: assert (exchange.iso8601 () === undefined);
-	Assert(IsEqual(exchange.Iso8601(nil), nil))
-	Assert(IsEqual(exchange.Iso8601(""), nil))
-	Assert(IsEqual(exchange.Iso8601("a"), nil))
-	Assert(IsEqual(exchange.Iso8601(map[string]any{}), nil))
+	Assert((exchange.Iso8601(nil) == nil))
+	Assert((exchange.Iso8601("") == nil))
+	Assert((exchange.Iso8601("a") == nil))
+	Assert((exchange.Iso8601(map[string]any{}) == nil))
 	// NB: every assert below must hold byte-for-byte in every language. Timestamps stay within the
 	// year 1970-9999 range, the only range where all the native date implementations agree.
 	// 1ms after epoch is asserted above
@@ -66,17 +66,17 @@ func TestIso8601() {
 	// plain-integer strings are accepted
 	Assert(IsEqual(exchange.Iso8601("1755432123456"), "2025-08-17T12:02:03.456Z"))
 	// strings that are not a plain integer are rejected
-	Assert(IsEqual(exchange.Iso8601("123abc"), nil))
+	Assert((exchange.Iso8601("123abc") == nil))
 	// non-integer numbers are floored
 	Assert(IsEqual(exchange.Iso8601(514862627559.9), "1986-04-26T01:23:47.559Z"))
 	// last representable millisecond of year 9999
 	Assert(IsEqual(exchange.Iso8601(253402300799999), "9999-12-31T23:59:59.999Z"))
 	// one millisecond past the maximum supported range yields undefined
-	Assert(IsEqual(exchange.Iso8601(8640000000000001), nil))
+	Assert((exchange.Iso8601(8640000000000001) == nil))
 	// absurdly large / non-finite magnitudes are rejected too. NaN/Infinity
 	// literals don't survive transpilation, but 1e300 does and it exercises the
 	// same > 8.64e15 guard in every port (incl. PHP's is_finite branch)
-	Assert(IsEqual(exchange.Iso8601(1e+300), nil))
+	Assert((exchange.Iso8601(1e+300) == nil))
 }
 func TestParse8601() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)

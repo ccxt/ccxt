@@ -8,6 +8,7 @@ import "github.com/ccxt/ccxt/go/v4"
 import "strings"
 
 func TestCurrency(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any) {
+	entryMap, _ := entry.(map[string]any)
 	if entry == nil {
 		return
 	}
@@ -18,8 +19,8 @@ func TestCurrency(exchange ccxt.ICoreExchange, skippedProperties map[string]any,
 	// todo: remove fee from empty
 	var emptyAllowedFor []any = []any{"name", "fee"}
 	// todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-	var isNative bool = (GetValue(exchange.GetHas(), "fetchCurrencies") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "fetchCurrencies"), false)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchCurrencies"), "emulated"))
-	var currencyType any = DerefScalar(exchange.SafeString(entry, "type"))
+	var isNative bool = (!IsEqual(exchange.GetHas()["fetchCurrencies"], nil)) && (!IsEqual(exchange.GetHas()["fetchCurrencies"], false)) && (!IsEqual(exchange.GetHas()["fetchCurrencies"], "emulated"))
+	var currencyType *string = exchange.SafeString(entry, "type")
 	if isNative {
 		format["info"] = map[string]any{}
 		// todo: 'name': 'Bitcoin', // uppercase string, base currency, 2 or more letters
@@ -41,18 +42,18 @@ func TestCurrency(exchange ccxt.ICoreExchange, skippedProperties map[string]any,
 		format["type"] = "crypto"                                                                                                   // crypto, fiat, leverage, other
 		AssertInArray(exchange, skippedProperties, method, entry, "type", []any{"fiat", "crypto", "leveraged", "other", nil}, true) // todo: remove undefined
 		// only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
-		if _, ok := skippedProperties["depositForNonCrypto"]; (currencyType != "crypto") && ok {
+		if _, ok := skippedProperties["depositForNonCrypto"]; (currencyType == nil || *currencyType != "crypto") && ok {
 			emptyAllowedFor = append(emptyAllowedFor, "deposit")
 		}
-		if _, ok := skippedProperties["withdrawForNonCrypto"]; (currencyType != "crypto") && ok {
+		if _, ok := skippedProperties["withdrawForNonCrypto"]; (currencyType == nil || *currencyType != "crypto") && ok {
 			emptyAllowedFor = append(emptyAllowedFor, "withdraw")
 		}
-		if (currencyType == "leveraged") || (currencyType == "other") {
+		if (currencyType != nil && *currencyType == "leveraged") || (currencyType != nil && *currencyType == "other") {
 			emptyAllowedFor = append(emptyAllowedFor, "precision")
 		}
 	}
 	//
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, GetValue(entry, "code"), nil, true)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["code"], nil, true)
 	// check if empty networks should be skipped
 	networks, _ := exchange.SafeDict(entry, "networks", map[string]any{}).(map[string]any)
 	var networkKeys []string = nil
@@ -110,16 +111,16 @@ func TestCurrency(exchange ccxt.ICoreExchange, skippedProperties map[string]any,
 		AssertGreaterOrEqual(exchange, skippedProperties, method, depositLimits, "min", "0", true)
 		AssertGreaterOrEqual(exchange, skippedProperties, method, depositLimits, "max", "0", true)
 		// max should be more than min (withdrawal limits)
-		var minStringWithdrawal any = DerefScalar(exchange.SafeString(withdrawLimits, "min"))
+		var minStringWithdrawal *string = exchange.SafeString(withdrawLimits, "min")
 		if minStringWithdrawal != nil {
 			AssertGreaterOrEqual(exchange, skippedProperties, method, withdrawLimits, "max", minStringWithdrawal, true)
 		}
 		// max should be more than min (deposit limits)
-		var minStringDeposit any = DerefScalar(exchange.SafeString(depositLimits, "min"))
+		var minStringDeposit *string = exchange.SafeString(depositLimits, "min")
 		if minStringDeposit != nil {
 			AssertGreaterOrEqual(exchange, skippedProperties, method, depositLimits, "max", minStringDeposit, true)
 		}
 		// check valid ID & CODE
-		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, GetValue(entry, "id"), GetValue(entry, "code"), true)
+		AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, entryMap["id"], exchange.SafeString(entry, "code"), true)
 	}
 }

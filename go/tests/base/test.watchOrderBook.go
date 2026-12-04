@@ -53,7 +53,6 @@ func testWatchOrderBookBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 					panic(r.Err)
 				}
 				response = (UnWrapType(r.Value))
-				PanicOnError(response)
 				return nil
 			}()
 

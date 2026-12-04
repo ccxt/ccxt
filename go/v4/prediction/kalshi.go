@@ -1603,22 +1603,22 @@ func (this *Kalshi) SortedOrders(outcome *string, timestamp any, bids []any, ask
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Kalshi) FetchOHLCVAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.OHLCV] {
+func (this *Kalshi) FetchOHLCVAsync(outcome string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.OHLCV] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.OHLCV], 1)
-	go this.fetchOHLCVBody(ch, outcome, optionalArgs...)
+	go this.fetchOHLCVBody(ch, outcome, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Kalshi) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, optionalArgs ...any) any {
+func (this *Kalshi) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
@@ -1800,20 +1800,17 @@ func (this *Kalshi) ParseOHLCV(ohlcv any, optionalArgs ...any) ccxt.OHLCV {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-func (this *Kalshi) FetchTradesAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
+func (this *Kalshi) FetchTradesAsync(outcome string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionTrade], 1)
-	go this.fetchTradesBody(ch, outcome, optionalArgs...)
+	go this.fetchTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Kalshi) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, optionalArgs ...any) any {
+func (this *Kalshi) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
@@ -1931,22 +1928,17 @@ func (this *Kalshi) ParsePredictionTrade(trade map[string]any, optionalArgs ...a
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-func (this *Kalshi) FetchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
+func (this *Kalshi) FetchMyTradesAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionTrade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Kalshi) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) any {
+func (this *Kalshi) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if outcome != nil {
 
 		r := <-this.LoadOutcomeAsync(outcome, false)
@@ -2449,22 +2441,17 @@ func (this *Kalshi) ParsePredictionPosition(position map[string]any, optionalArg
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Kalshi) FetchOpenOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Kalshi) FetchOpenOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Kalshi) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Kalshi) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if outcome != nil {
 
 		r := <-this.LoadOutcomeAsync(outcome, false)
@@ -2510,22 +2497,17 @@ func (this *Kalshi) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Kalshi) FetchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Kalshi) FetchOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Kalshi) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Kalshi) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if outcome != nil {
 
 		r := <-this.LoadOutcomeAsync(outcome, false)
@@ -2570,24 +2552,19 @@ func (this *Kalshi) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Kalshi) FetchClosedOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Kalshi) FetchClosedOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Kalshi) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Kalshi) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// kalshi's status filter takes a single value (resting|executed|canceled); "closed" spans
 	// both executed and canceled, so fetch every order and keep the non-open ones client-side
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.FetchOrdersAsync(outcome, nil, nil, params)
 	if r.Err != nil {
@@ -4002,7 +3979,11 @@ func (this *Kalshi) FetchOHLCV(outcome string, options ...ccxt.FetchOHLCVOptions
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(outcome, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(outcome, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4028,7 +4009,11 @@ func (this *Kalshi) FetchTrades(outcome string, options ...ccxt.FetchTradesOptio
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4054,7 +4039,11 @@ func (this *Kalshi) FetchMyTrades(options ...FetchMyTradesOptions) ([]ccxt.Predi
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4147,7 +4136,11 @@ func (this *Kalshi) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]ccxt.P
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4173,7 +4166,11 @@ func (this *Kalshi) FetchOrders(options ...FetchOrdersOptions) ([]ccxt.Predictio
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4199,7 +4196,11 @@ func (this *Kalshi) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]cc
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

@@ -51,7 +51,7 @@ func testWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange cc
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				response = r.Value
+				response = (UnWrapType(r.Value))
 				return nil
 			}()
 

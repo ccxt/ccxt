@@ -15,7 +15,7 @@ func testFetchMyTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 	defer ReturnPanicError(ch)
 	var method string = "fetchMyTrades"
 
-	r := <-exchange.(ccxt.IFetchMyTrades).FetchMyTradesAsync(symbol)
+	r := <-exchange.(ccxt.IFetchMyTrades).FetchMyTradesAsync(&symbol, nil, nil, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -26,7 +26,7 @@ func testFetchMyTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 	AssertNonEmtpyArray(exchange, skippedProperties, method, trades, symbol)
 	var now int64 = exchange.Milliseconds()
 	for i := 0; i < len(trades); i++ {
-		TestTrade(exchange, skippedProperties, method, GetValue(trades, i), symbol, now, false)
+		TestTrade(exchange, skippedProperties, method, trades[i], symbol, now, false)
 	}
 	AssertTimestampOrder(exchange, method, symbol, trades, true)
 

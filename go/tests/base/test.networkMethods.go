@@ -110,7 +110,11 @@ func HelperTestNetworkAliases() {
 	for i := 0; i < len(keys); i++ {
 		Assert(IsEqual(exchange.SafeString(exchange.NetworkAliases, keys[i]), aliases[keys[i]]))
 		// unified codes are never aliases themselves
-		Assert(!(InOp(exchange.NetworkAliases, aliases[keys[i]])))
+		var hasIn bool
+		if inKey, ok := aliases[keys[i]].(string); ok {
+			_, hasIn = exchange.NetworkAliases[inKey]
+		}
+		Assert(!hasIn)
 	}
 	_, hasIn2 := exchange.NetworkAliases["BTC"]
 	Assert(!hasIn2)

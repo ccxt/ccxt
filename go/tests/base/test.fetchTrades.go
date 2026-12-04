@@ -15,7 +15,8 @@ func testFetchTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	defer ReturnPanicError(ch)
 	var method string = "fetchTrades"
 
-	r := <-exchange.(ccxt.IFetchTrades).FetchTradesAsync(symbol, nil, 12000)
+	var argLimit int64 = 12000
+	r := <-exchange.(ccxt.IFetchTrades).FetchTradesAsync(symbol, nil, &argLimit, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -30,7 +31,7 @@ func testFetchTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	var now int64 = exchange.Milliseconds()
 	var isPublicTrade bool = true
 	for i := 0; i < len(trades); i++ {
-		TestTrade(exchange, skippedProperties, method, GetValue(trades, i), symbol, now, isPublicTrade)
+		TestTrade(exchange, skippedProperties, method, trades[i], symbol, now, isPublicTrade)
 	}
 	//
 	// test if both sides are being returned
@@ -42,7 +43,7 @@ func testFetchTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		//  for a one-sided result to be an implausible coincidence (see minTradesForBothSidesCheck)
 		//
 		var grouped map[string]any = exchange.GroupBy(trades, "side")
-		var msg any = Add("Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue", LogTemplate(exchange, method, trades))
+		var msg string = "Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue" + LogTemplate(exchange, method, trades)
 		_, hasIn2 := grouped["buy"]
 		Assert(hasIn2, msg)
 		_, hasIn3 := grouped["sell"]
@@ -86,14 +87,17 @@ func helperTestFetchTradesSideSequenceBody(ch chan ccxt.AsyncResult[any], exchan
 	// might need a fix, or the exchange needs `timestampSort` skip to be added.
 	//
 	var lastTs any = nil
-	var lastPrice any = nil
+	var lastPrice *string = nil
 	var lastSide any = nil
-	var lastTrade any = nil
+	var lastTrade map[string]any = nil
 	for i := 0; i < len(trades); i++ {
-		var trade any = exchange.SafeDict(trades, i, map[string]any{})
-		var ts any = GetValue(trade, "timestamp")
-		var price any = DerefScalar(exchange.SafeString(trade, "price"))
-		var side any = GetValue(trade, "side")
+		trade, _ := exchange.SafeDict(trades, i, map[string]any{}).(map[string]any)
+		if trade == nil {
+			trade = map[string]any{}
+		}
+		var ts any = trade["timestamp"]
+		var price *string = exchange.SafeString(trade, "price")
+		var side any = trade["side"]
 		//
 		var isSameTs bool = IsEqual(ts, lastTs)
 		var isSamePrice bool = ccxt.Precise.StringEq(price, lastPrice)
@@ -107,9 +111,9 @@ func helperTestFetchTradesSideSequenceBody(ch chan ccxt.AsyncResult[any], exchan
 			var priceIncreasing bool = ccxt.Precise.StringGt(price, lastPrice)
 			var priceDecreasing bool = ccxt.Precise.StringLt(price, lastPrice)
 			if priceIncreasing {
-				Assert((side == "buy"), Add("Price is increasing, but side is not `buy`, either implementation needs fix or exchange returns unsorted trades, so add \"sideSequence\" skip", LogTemplate(exchange, method, pair)))
+				Assert((side == "buy"), "Price is increasing, but side is not `buy`, either implementation needs fix or exchange returns unsorted trades, so add \"sideSequence\" skip"+LogTemplate(exchange, method, pair))
 			} else if priceDecreasing {
-				Assert((side == "sell"), Add("Price is decreasing, but side is not `sell`, either implementation needs fix or exchange returns unsorted trades, so add \"sideSequence\" skip", LogTemplate(exchange, method, pair)))
+				Assert((side == "sell"), "Price is decreasing, but side is not `sell`, either implementation needs fix or exchange returns unsorted trades, so add \"sideSequence\" skip"+LogTemplate(exchange, method, pair))
 			}
 		}
 		lastPrice = price

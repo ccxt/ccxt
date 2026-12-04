@@ -25,7 +25,7 @@ func testFetchAccountsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, accounts)
 	for i := 0; i < len(accounts); i++ {
-		TestAccount(exchange, skippedProperties, method, GetValue(accounts, i))
+		TestAccount(exchange, skippedProperties, method, accounts[i])
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}

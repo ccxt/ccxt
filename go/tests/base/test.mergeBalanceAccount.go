@@ -39,7 +39,7 @@ func TestMergeBalanceAccount() {
 	}
 	result = exchange.Extend(exchange.MergeBalanceAccount(result, "USDT", usdtAccount))
 	Assert(IsEqual(exchange.SafeString(result["USDT"], "free"), "5"))
-	Assert(IsEqual(exchange.SafeString(result["USDT"], "used"), nil))
+	Assert((exchange.SafeString(result["USDT"], "used") == nil))
 	var keys []string = nil
 	if result != nil {
 		keys = make([]string, 0, len(result))
@@ -51,8 +51,8 @@ func TestMergeBalanceAccount() {
 	// the merged dict is a regular safeBalance input. safeBalance parses to a number,
 	// and each port spells that number differently (JS "3", PHP "3.0"), so assert on
 	// the parsed value rather than on its string form
-	var balance any = exchange.SafeBalance(result)
-	Assert(IsEqual(exchange.SafeNumber(GetValue(balance, "BTC"), "free"), exchange.ParseNumber("3")))
-	Assert(IsEqual(exchange.SafeNumber(GetValue(balance, "free"), "USDT"), exchange.ParseNumber("5")))
-	Assert(IsEqual(exchange.SafeNumber(GetValue(balance, "debt"), "BTC"), exchange.ParseNumber("0.1")))
+	balance, _ := exchange.SafeBalance(result).(map[string]any)
+	Assert(IsEqual(exchange.SafeNumber(balance["BTC"], "free"), exchange.ParseNumber("3")))
+	Assert(IsEqual(exchange.SafeNumber(balance["free"], "USDT"), exchange.ParseNumber("5")))
+	Assert(IsEqual(exchange.SafeNumber(balance["debt"], "BTC"), exchange.ParseNumber("0.1")))
 }

@@ -6,6 +6,8 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import "encoding/json"
+import "fmt"
+import "reflect"
 import "strconv"
 import "strings"
 
@@ -28,7 +30,7 @@ type testMainClass struct {
 	Sandbox                    bool           `default:"false"`
 	OnlySpecificTests          []string       `default:"[]string{}"`
 	SkippedSettingsForExchange any            `default:"map[string]any{}"`
-	SkippedMethods             any            `default:"map[string]any{}"`
+	SkippedMethods             map[string]any `default:"map[string]any{}"`
 	CheckedPublicTests         map[string]any `default:"map[string]any{}"`
 	TestFiles                  map[string]any `default:"map[string]any{}"`
 	PublicTests                map[string]any `default:"map[string]any{}"`
@@ -44,9 +46,9 @@ func NewTestMainClass() *testMainClass {
 }
 
 func (this *testMainClass) ParseCliArgsAndProps() {
-	this.ResponseTests = EvalTruthy(GetCliArgValue("--responseTests")) || EvalTruthy(GetCliArgValue("--response"))
+	this.ResponseTests = GetCliArgValue("--responseTests") || GetCliArgValue("--response")
 	this.IdTests = GetCliArgValue("--idTests")
-	this.RequestTests = EvalTruthy(GetCliArgValue("--requestTests")) || EvalTruthy(GetCliArgValue("--request"))
+	this.RequestTests = GetCliArgValue("--requestTests") || GetCliArgValue("--request")
 	this.Info = GetCliArgValue("--info")
 	this.Verbose = GetCliArgValue("--verbose")
 	this.Debug = GetCliArgValue("--debug")
@@ -108,7 +110,7 @@ func (this *testMainClass) initInnerBody(ch chan ccxt.AsyncResult[any], exchange
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	this.ParseCliArgsAndProps()
-	if EvalTruthy(this.RequestTests) && EvalTruthy(this.ResponseTests) {
+	if this.RequestTests && this.ResponseTests {
 
 		r := <-this.RunStaticRequestTestsAsync(exchangeId, symbolArgv)
 		if r.Err != nil {
@@ -123,7 +125,7 @@ func (this *testMainClass) initInnerBody(ch chan ccxt.AsyncResult[any], exchange
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil
 	}
-	if EvalTruthy(this.ResponseTests) {
+	if this.ResponseTests {
 
 		r2 := <-this.RunStaticResponseTestsAsync(exchangeId, symbolArgv)
 		if r2.Err != nil {
@@ -133,7 +135,7 @@ func (this *testMainClass) initInnerBody(ch chan ccxt.AsyncResult[any], exchange
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil
 	}
-	if EvalTruthy(this.StaticWsTests) {
+	if this.StaticWsTests {
 
 		r3 := <-this.RunStaticWsTestsAsync(exchangeId, symbolArgv)
 		if r3.Err != nil {
@@ -143,7 +145,7 @@ func (this *testMainClass) initInnerBody(ch chan ccxt.AsyncResult[any], exchange
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil
 	}
-	if EvalTruthy(this.RequestTests) {
+	if this.RequestTests {
 
 		r4 := <-this.RunStaticRequestTestsAsync(exchangeId, symbolArgv) // symbol here is the testname
 		if r4.Err != nil {
@@ -153,7 +155,7 @@ func (this *testMainClass) initInnerBody(ch chan ccxt.AsyncResult[any], exchange
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil
 	}
-	if EvalTruthy(this.IdTests) {
+	if this.IdTests {
 
 		r5 := <-this.RunBrokerIdTestsAsync()
 		if r5.Err != nil {
@@ -179,7 +181,7 @@ func (this *testMainClass) initInnerBody(ch chan ccxt.AsyncResult[any], exchange
 	}
 	var exchange ccxt.ICoreExchange = InitExchange(*exchangeId, exchangeArgs, this.WsTests)
 	SetExchangeProp(exchange, "fetchHistoryCacheSize", 5)
-	if EvalTruthy(exchange.GetAlias()) {
+	if exchange.GetAlias() {
 		Dump(this.AddPadding("[INFO] skipping alias", 25))
 		ExitScript(0)
 	}
@@ -243,12 +245,11 @@ func (this *testMainClass) importFilesBody(ch chan ccxt.AsyncResult[any], exchan
 	}
 	properties = append(properties, "loadMarkets")
 	properties = append(properties, "afterConstruct")
-	if EvalTruthy(IsSync()) {
+	if IsSync() {
 		this.TestFiles = GetTestFilesSync(properties, this.WsTests)
 	} else {
 
 		this.TestFiles = (<-GetTestFiles(properties, this.WsTests))
-		PanicOnError(this.TestFiles)
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
@@ -285,20 +286,20 @@ func (this *testMainClass) LoadCredentialsFromEnv(exchange ccxt.ICoreExchange) {
 }
 func (this *testMainClass) ExpandSettings(exchange ccxt.ICoreExchange) {
 	var exchangeId string = exchange.GetId()
-	var keysGlobal any = Add(GetRootDir(), "keys.json")
-	var keysLocal any = Add(GetRootDir(), "keys.local.json")
-	var keysGlobalExists any = IoFileExists(keysGlobal)
-	var keysLocalExists any = IoFileExists(keysLocal)
+	var keysGlobal string = GetRootDir() + "keys.json"
+	var keysLocal string = GetRootDir() + "keys.local.json"
+	var keysGlobalExists bool = IoFileExists(keysGlobal)
+	var keysLocalExists bool = IoFileExists(keysLocal)
 	var globalSettings any = map[string]any{}
-	if EvalTruthy(keysGlobalExists) {
+	if keysGlobalExists {
 		globalSettings = IoFileRead(keysGlobal)
 	}
 	var localSettings any = map[string]any{}
-	if EvalTruthy(keysLocalExists) {
+	if keysLocalExists {
 		localSettings = IoFileRead(keysLocal)
 	}
 	var allSettings map[string]any = exchange.DeepExtend(globalSettings, localSettings)
-	exchangeSettings, _ := allSettings[exchangeId].(map[string]any)
+	exchangeSettings, _ := exchange.SafeDict(allSettings, exchangeId, map[string]any{}).(map[string]any)
 	if exchangeSettings == nil {
 		exchangeSettings = map[string]any{}
 	}
@@ -327,11 +328,11 @@ func (this *testMainClass) ExpandSettings(exchange ccxt.ICoreExchange) {
 		}
 	}
 	// credentials
-	if EvalTruthy(this.LoadKeys) {
+	if this.LoadKeys {
 		this.LoadCredentialsFromEnv(exchange)
 	}
 	// skipped tests
-	var skippedFile any = Add(GetRootDir(), "skip-tests.json")
+	var skippedFile string = GetRootDir() + "skip-tests.json"
 	var skippedSettings any = IoFileRead(skippedFile)
 	this.SkippedSettingsForExchange = exchange.SafeValue(skippedSettings, exchangeId, map[string]any{})
 	var skippedSettingsForExchange any = this.SkippedSettingsForExchange
@@ -340,13 +341,13 @@ func (this *testMainClass) ExpandSettings(exchange ccxt.ICoreExchange) {
 	if !IsEqual(timeout, nil) {
 		exchange.SetTimeout(exchange.ParseToInt(timeout))
 	}
-	if EvalTruthy(GetCliArgValue("--useProxy")) {
+	if GetCliArgValue("--useProxy") {
 		exchange.SetHttpProxy(exchange.SafeString(skippedSettingsForExchange, "httpProxy"))
 		exchange.SetHttpsProxy(exchange.SafeString(skippedSettingsForExchange, "httpsProxy"))
 		exchange.SetWsProxy(exchange.SafeString(skippedSettingsForExchange, "wsProxy"))
 		exchange.SetWssProxy(exchange.SafeString(skippedSettingsForExchange, "wssProxy"))
 	}
-	this.SkippedMethods = exchange.SafeDict(skippedSettingsForExchange, "skipMethods", map[string]any{})
+	this.SkippedMethods, _ = exchange.SafeDict(skippedSettingsForExchange, "skipMethods", map[string]any{}).(map[string]any)
 	this.CheckedPublicTests = map[string]any{}
 }
 func (this *testMainClass) AddPadding(message string, size int) any {
@@ -361,12 +362,12 @@ func (this *testMainClass) AddPadding(message string, size int) any {
 	}
 	return message + res
 }
-func (this *testMainClass) TestMethodAsync(methodName string, exchange ccxt.ICoreExchange, args any, isPublic any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) TestMethodAsync(methodName string, exchange ccxt.ICoreExchange, args any, isPublic bool) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.testMethodBody(ch, methodName, exchange, args, isPublic)
 	return ch
 }
-func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodName string, exchange ccxt.ICoreExchange, args any, isPublic any) any {
+func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodName string, exchange ccxt.ICoreExchange, args any, isPublic bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// todo: temporary skip for c#
@@ -386,19 +387,19 @@ func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodN
 	var isConstructorTest bool = (methodName == "afterConstruct")
 	var isFeatureTest bool = (methodName == "features")
 	// if this is a private test, and the implementation was already tested in public, then no need to re-test it in private test (exception is fetchCurrencies, because our approach in base exchange)
-	if _, ok := this.CheckedPublicTests[methodName]; !EvalTruthy(isPublic) && ok && !isFetchCurrencies {
+	if _, ok := this.CheckedPublicTests[methodName]; !isPublic && ok && !isFetchCurrencies {
 
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil
 	}
 	var skipMessage string
 	_, hasIn2 := exchange.GetHas()[methodName]
-	var supportedByExchange bool = hasIn2 && (GetValue(exchange.GetHas(), methodName) != nil) && (!IsEqual(GetValue(exchange.GetHas(), methodName), false))
-	if !isLoadMarkets && ((len(this.OnlySpecificTests) > 0) && !EvalTruthy(exchange.InArray(methodName, this.OnlySpecificTests))) {
+	var supportedByExchange bool = hasIn2 && (!IsEqual(exchange.GetHas()[methodName], nil)) && (!IsEqual(exchange.GetHas()[methodName], false))
+	if !isLoadMarkets && ((len(this.OnlySpecificTests) > 0) && !exchange.InArray(methodName, this.OnlySpecificTests)) {
 		skipMessage = "[INFO] IGNORED_TEST"
 	} else if !isLoadMarkets && !supportedByExchange && !isProxyTest && !isFeatureTest && !isConstructorTest {
 		skipMessage = "[INFO] UNSUPPORTED_TEST" // keep it aligned with the longest message
-	} else if IsString(skippedPropertiesForMethod) {
+	} else if _, isStr := skippedPropertiesForMethod.(string); isStr {
 		skipMessage = "[INFO] SKIPPED_TEST"
 	} else if _, ok := this.TestFiles[methodName]; !ok {
 		skipMessage = "[INFO] UNIMPLEMENTED_TEST"
@@ -418,7 +419,7 @@ func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodN
 		Dump(this.AddPadding("[INFO] TESTING DONE", 25), name, methodName)
 	}
 	if skipMessage != "" {
-		if EvalTruthy(this.Info) {
+		if this.Info {
 			Dump(this.AddPadding(skipMessage, 25), name, methodName)
 		}
 
@@ -427,7 +428,7 @@ func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodN
 	}
 	var argsStringified string = "(" + exchange.Json(args) + ")" // args.join() breaks when we provide a list of symbols or multidimensional array; "args.toString()" breaks bcz of "array to string conversion"
 	Dump(this.AddPadding("[INFO] TESTING", 25), name, methodName, argsStringified)
-	if EvalTruthy(IsSync()) {
+	if IsSync() {
 		CallMethodSync(this.TestFiles, methodName, exchange, skippedPropertiesForMethod, args)
 	} else {
 
@@ -438,7 +439,7 @@ func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodN
 	}
 	Dump(this.AddPadding("[INFO] TESTING DONE", 25), name, methodName)
 	// add to the list of successed tests
-	if EvalTruthy(isPublic) {
+	if isPublic {
 		this.CheckedPublicTests[methodName] = true
 	}
 
@@ -451,12 +452,12 @@ func (this *testMainClass) GetSkips(exchange ccxt.ICoreExchange, methodName stri
 	var methodNames []string = []string{methodName, methodName + "." + this.Ext}
 	for i := 0; i < len(methodNames); i++ {
 		var mName string = methodNames[i]
-		if InOp(this.SkippedMethods, mName) {
+		if _, ok := this.SkippedMethods[mName]; ok {
 			// if whole method is skipped, by assigning a string to it, i.e. "fetchOrders":"blabla"
-			if IsString(GetValue(this.SkippedMethods, mName)) {
-				return GetValue(this.SkippedMethods, mName)
+			if _, isStr := this.SkippedMethods[mName].(string); isStr {
+				return this.SkippedMethods[mName]
 			} else {
-				finalSkips = exchange.DeepExtend(finalSkips, GetValue(this.SkippedMethods, mName))
+				finalSkips = exchange.DeepExtend(finalSkips, this.SkippedMethods[mName])
 			}
 		}
 	}
@@ -480,10 +481,10 @@ func (this *testMainClass) GetSkips(exchange ccxt.ICoreExchange, methodName stri
 	for i := 0; i < len(objectNames); i++ {
 		var objectName string = objectNames[i]
 		var objectMethods any = objectSkips[objectName]
-		if EvalTruthy(exchange.InArray(methodName, objectMethods)) {
+		if exchange.InArray(methodName, objectMethods) {
 			// if whole object is skipped, by assigning a string to it, i.e. "orderBook":"blabla"
-			if (InOp(this.SkippedMethods, objectName)) && (IsString(GetValue(this.SkippedMethods, objectName))) {
-				return GetValue(this.SkippedMethods, objectName)
+			if _, isStr2 := this.SkippedMethods[objectName].(string); isStr2 {
+				return this.SkippedMethods[objectName]
 			}
 			var extraSkips any = exchange.SafeDict(this.SkippedMethods, objectName, map[string]any{})
 			finalSkips = exchange.DeepExtend(finalSkips, extraSkips)
@@ -509,12 +510,12 @@ func (this *testMainClass) GetSkips(exchange ccxt.ICoreExchange, methodName stri
 	}
 	return finalSkips
 }
-func (this *testMainClass) TestSafeAsync(methodName string, exchange ccxt.ICoreExchange, args any, isPublic any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) TestSafeAsync(methodName string, exchange ccxt.ICoreExchange, args any, isPublic bool) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.testSafeBody(ch, methodName, exchange, args, isPublic)
 	return ch
 }
-func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodName string, exchange ccxt.ICoreExchange, args any, isPublic any) any {
+func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodName string, exchange ccxt.ICoreExchange, args any, isPublic bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	chSent := false
@@ -546,11 +547,11 @@ func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodNam
 							var isAuthError bool = (exErr != nil && ccxt.AuthenticationErrorFamily[exErr.Type])
 							var isNotSupported bool = (exErr != nil && ccxt.NotSupportedFamily[exErr.Type])
 							var isOperationFailed bool = (exErr != nil && ccxt.OperationFailedFamily[exErr.Type]) // includes "DDoSProtection", "RateLimitExceeded", "RequestTimeout", "ExchangeNotAvailable", "OperationFailed", "InvalidNonce", ...
-							var lastUrlMsg any
-							if EvalTruthy(this.WsTests) {
+							var lastUrlMsg string
+							if this.WsTests {
 								lastUrlMsg = ""
 							} else {
-								lastUrlMsg = Add(Add(" (Last url: ", this.GetLastRequestUrl(exchange)), " )")
+								lastUrlMsg = " (Last url: " + this.GetLastRequestUrl(exchange) + " )"
 							}
 							if isOperationFailed {
 								// if last retry was gone with same `tempFailure` error, then let's eventually return false
@@ -610,7 +611,7 @@ func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodNam
 								// if the specific arguments to the test method throws "NotSupported" exception
 								// then let's don't fail the test
 								if isNotSupported {
-									if EvalTruthy(this.Info) {
+									if this.Info {
 										Dump("[INFO] NOT_SUPPORTED", exchange.GetId(), methodName, argsStringified, lastUrlMsg, ExceptionMessage(e))
 									}
 
@@ -619,8 +620,8 @@ func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodNam
 									return nil
 								}
 								// If public test faces authentication error, we don't break (see comments under `testSafe` method)
-								if EvalTruthy(isPublic) && isAuthError {
-									if EvalTruthy(this.Info) {
+								if isPublic && isAuthError {
+									if this.Info {
 										// todo - turn into warning
 										Dump("[INFO]", exchange.GetId(), methodName, argsStringified, lastUrlMsg, "Authentication problem for public method", ExceptionMessage(e))
 									}
@@ -662,14 +663,14 @@ func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodNam
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func (this *testMainClass) GetLastRequestUrl(exchange ccxt.ICoreExchange) any {
+func (this *testMainClass) GetLastRequestUrl(exchange ccxt.ICoreExchange) string {
 	var fetchCache []map[string]any = exchange.GetFetchCache()
-	var url any = ""
+	var url string = ""
 	if len(fetchCache) > 0 {
 		var lastEntry map[string]any = fetchCache[len(fetchCache)-1]
 		var lastRequest any = lastEntry["request"]
 		if !IsEqual(lastRequest, nil) {
-			url = exchange.SafeString(lastRequest, "url", "")
+			url = *exchange.SafeString(lastRequest, "url", "")
 		}
 	}
 	return url
@@ -682,7 +683,7 @@ func (this *testMainClass) RunPublicTestsAsync(exchange ccxt.ICoreExchange, symb
 func (this *testMainClass) runPublicTestsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, symbols any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var primarySymbol any = DerefScalar(exchange.SafeString(symbols, 0))
+	var primarySymbol *string = exchange.SafeString(symbols, 0)
 	var tests map[string]any = map[string]any{
 		"features":        []any{},
 		"afterConstruct":  []any{},
@@ -698,7 +699,7 @@ func (this *testMainClass) runPublicTestsBody(ch chan ccxt.AsyncResult[any], exc
 		"fetchStatus":     []any{},
 		"fetchTime":       []any{},
 	}
-	if EvalTruthy(this.WsTests) {
+	if this.WsTests {
 		tests = map[string]any{
 			"watchOHLCV":               []any{primarySymbol},
 			"watchOHLCVForSymbols":     []any{primarySymbol},
@@ -711,9 +712,9 @@ func (this *testMainClass) runPublicTestsBody(ch chan ccxt.AsyncResult[any], exc
 			"watchTradesForSymbols":    []any{symbols},
 		}
 	}
-	var market any = exchange.Market(SafeStringPtr(primarySymbol))
-	var isSpot any = GetValue(market, "spot")
-	if !EvalTruthy(this.WsTests) {
+	var market map[string]any = exchange.Market(primarySymbol)
+	var isSpot any = market["spot"]
+	if !this.WsTests {
 		if isSpot == true {
 			tests["fetchCurrencies"] = []any{}
 		} else {
@@ -735,12 +736,12 @@ func (this *testMainClass) runPublicTestsBody(ch chan ccxt.AsyncResult[any], exc
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func (this *testMainClass) RunTestsAsync(exchange ccxt.ICoreExchange, tests map[string]any, isPublicTest any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) RunTestsAsync(exchange ccxt.ICoreExchange, tests map[string]any, isPublicTest bool) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.runTestsBody(ch, exchange, tests, isPublicTest)
 	return ch
 }
-func (this *testMainClass) runTestsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, tests map[string]any, isPublicTest any) any {
+func (this *testMainClass) runTestsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, tests map[string]any, isPublicTest bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var testNames []string = nil
@@ -774,7 +775,7 @@ func (this *testMainClass) runTestsBody(ch chan ccxt.AsyncResult[any], exchange 
 		}
 	}
 	var testPrefixString string
-	if EvalTruthy(isPublicTest) {
+	if isPublicTest {
 		testPrefixString = "PUBLIC_TESTS"
 	} else {
 		testPrefixString = "PRIVATE_TESTS"
@@ -783,7 +784,7 @@ func (this *testMainClass) runTestsBody(ch chan ccxt.AsyncResult[any], exchange 
 		var errorsString string = strings.Join(failedMethods, ", ")
 		Dump("[TEST_FAILURE]", exchange.GetId(), testPrefixString, "Failed methods : "+errorsString)
 	}
-	if EvalTruthy(this.Info) {
+	if this.Info {
 		Dump(this.AddPadding("[INFO] END "+testPrefixString+" "+exchange.GetId(), 25))
 	}
 
@@ -804,7 +805,7 @@ func (this *testMainClass) loadExchangeBody(ch chan ccxt.AsyncResult[any], excha
 		panic(r.Err)
 	}
 	result := r.Value
-	if !EvalTruthy(result) {
+	if !(result == true) {
 
 		ch <- ccxt.AsyncResult[any]{Value: false}
 		return nil
@@ -837,16 +838,14 @@ func (this *testMainClass) GetTestSymbol(exchange ccxt.ICoreExchange, isSpot any
 	}
 	return symbol
 }
-func (this *testMainClass) GetExchangeCode(exchange ccxt.ICoreExchange, optionalArgs ...any) any {
-	codes := GetArg(optionalArgs, 0, nil)
-	_ = codes
-	if IsEqual(codes, nil) {
-		codes = []any{"BTC", "ETH", "XRP", "LTC", "BCH", "EOS", "BNB", "BSV", "USDT"}
+func (this *testMainClass) GetExchangeCode(exchange ccxt.ICoreExchange, codes []string) any {
+	if codes == nil {
+		codes = []string{"BTC", "ETH", "XRP", "LTC", "BCH", "EOS", "BNB", "BSV", "USDT"}
 	}
-	var code any = GetValue(codes, 0)
-	for i := 0; i < GetArrayLength(codes); i++ {
-		if InOp(exchange.GetCurrencies(), GetValue(codes, i)) {
-			return GetValue(codes, i)
+	var code any = codes[0]
+	for i := 0; i < len(codes); i++ {
+		if _, ok := exchange.GetCurrencies()[codes[i]]; ok {
+			return codes[i]
 		}
 	}
 	return code
@@ -863,7 +862,7 @@ func (this *testMainClass) GetMarketsFromExchange(exchange ccxt.ICoreExchange, s
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		market, _ := markets[key].(map[string]any)
+		market, _ := exchange.SafeDict(markets, key, map[string]any{}).(map[string]any)
 		if market == nil {
 			market = map[string]any{}
 		}
@@ -912,7 +911,7 @@ func (this *testMainClass) GetValidSymbol(exchange ccxt.ICoreExchange, spot bool
 		var activeMarkets []any = exchange.FilterBy(currentTypeMarkets, "active", true)
 		var activeSymbols []string = []string{}
 		for i := 0; i < len(activeMarkets); i++ {
-			var activeSymbol *string = exchange.SafeString(DerefScalar(activeMarkets[i]), "symbol")
+			var activeSymbol *string = exchange.SafeString(activeMarkets[i], "symbol")
 			if activeSymbol != nil {
 				activeSymbols = append(activeSymbols, *activeSymbol)
 			}
@@ -964,6 +963,7 @@ func (this *testMainClass) GetMostActiveSymbolsAsync(exchange ccxt.ICoreExchange
 func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, defaultSymbols any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	defaultSymbolsSlice, _ := defaultSymbols.([]any)
 	// `watch*` methods only resolve when the exchange pushes an update, so a
 	// thinly traded market makes the ws tests hang until the harness timeout
 	// kills them. the 24h volume is our proxy for "how often does this book
@@ -972,7 +972,7 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 	// the statically chosen symbol, which keeps the volumes comparable (quote
 	// volumes denominated in different quote currencies are not) and keeps a
 	// per-exchange `preferredSpotSymbol`/`preferredSwapSymbol` meaningful.
-	var defaultSymbol any = GetValue(defaultSymbols, 0)
+	var defaultSymbol any = defaultSymbolsSlice[0]
 	var defaultMarket any = exchange.SafeDict(exchange.GetMarkets(), defaultSymbol)
 	if IsEqual(defaultMarket, nil) {
 
@@ -981,15 +981,15 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 	}
 	// an explicit per-exchange pin is a deliberate maintainer choice (it usually
 	// works around a venue-specific quirk), so never rank around it
-	var isSpot any = DerefScalar(exchange.SafeBool(defaultMarket, "spot", false))
+	var isSpot bool = *exchange.SafeBool(defaultMarket, "spot", false)
 	var preferredKey string
 	if isSpot == true {
 		preferredKey = "preferredSpotSymbol"
 	} else {
 		preferredKey = "preferredSwapSymbol"
 	}
-	var preferredSymbol any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, preferredKey))
-	if !IsEqual(preferredSymbol, nil) {
+	var preferredSymbol *string = exchange.SafeString(this.SkippedSettingsForExchange, preferredKey)
+	if preferredSymbol != nil {
 
 		ch <- ccxt.AsyncResult[any]{Value: defaultSymbols}
 		return nil
@@ -1034,9 +1034,9 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 		ch <- ccxt.AsyncResult[any]{Value: defaultSymbols}
 		return nil
 	}
-	var marketType any = DerefScalar(exchange.SafeString(defaultMarket, "type"))
-	var quote any = DerefScalar(exchange.SafeString(defaultMarket, "quote"))
-	var settle any = DerefScalar(exchange.SafeString(defaultMarket, "settle"))
+	var marketType *string = exchange.SafeString(defaultMarket, "type")
+	var quote *string = exchange.SafeString(defaultMarket, "quote")
+	var settle *string = exchange.SafeString(defaultMarket, "settle")
 	var candidates []any = []any{}
 	var tickersDict map[string]any = exchange.Extend(tickers, map[string]any{})
 	var tickerSymbols []string = nil
@@ -1052,7 +1052,7 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 		if market != nil {
 			// exchanges keep returning tickers for delisted markets, and those
 			// never push a websocket update at all, so skip inactive markets
-			var isActive any = DerefScalar(exchange.SafeBool(market, "active", true))
+			var isActive bool = *exchange.SafeBool(market, "active", true)
 			var sameType bool = IsEqual(exchange.SafeString(market, "type"), marketType)
 			var sameQuote bool = IsEqual(exchange.SafeString(market, "quote"), quote)
 			var sameSettle bool = IsEqual(exchange.SafeString(market, "settle"), settle)
@@ -1075,9 +1075,9 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 		ch <- ccxt.AsyncResult[any]{Value: defaultSymbols}
 		return nil
 	}
-	var result []any = []any{exchange.SafeString(DerefScalar(ranked[0]), "symbol")}
+	var result []any = []any{exchange.SafeString(ranked[0], "symbol")}
 	if rankedLength > 1 {
-		result = append(result, exchange.SafeString(DerefScalar(ranked[1]), "symbol"))
+		result = append(result, exchange.SafeString(ranked[1], "symbol"))
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: result}
@@ -1106,11 +1106,11 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 	var spotSymbols any = nil
 	var swapSymbols any = nil
 	// `has` values can be true, false, undefined or 'emulated', so only false/undefined mean unsupported
-	var hasSpot bool = (GetValue(exchange.GetHas(), "spot") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "spot"), false))
-	var hasSwap bool = (GetValue(exchange.GetHas(), "swap") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "swap"), false))
+	var hasSpot bool = (!IsEqual(exchange.GetHas()["spot"], nil)) && (!IsEqual(exchange.GetHas()["spot"], false))
+	var hasSwap bool = (!IsEqual(exchange.GetHas()["swap"], nil)) && (!IsEqual(exchange.GetHas()["swap"], false))
 	if providedSymbol != nil {
-		var market any = exchange.Market(providedSymbol)
-		if GetValue(market, "spot") == true {
+		var market map[string]any = exchange.Market(providedSymbol)
+		if IsEqual(market["spot"], true) {
 			spotSymbols = []any{*providedSymbol}
 		} else {
 			swapSymbols = []any{*providedSymbol}
@@ -1138,7 +1138,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 		// ws tests subscribe with `watch*`, which only resolves on an update,
 		// so re-target them at the most actively traded markets to avoid the
 		// harness timing out on a quiet book. rest tests keep the static choice.
-		if EvalTruthy(this.WsTests) {
+		if this.WsTests {
 			if !IsEqual(spotSymbols, nil) {
 
 				r1 := <-this.GetMostActiveSymbolsAsync(exchange, spotSymbols)
@@ -1163,10 +1163,10 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 	if !IsEqual(swapSymbols, nil) {
 		Dump("[INFO:MAIN] Selected SWAP SYMBOL:", exchange.Json(swapSymbols))
 	}
-	if !EvalTruthy(this.PrivateTestOnly) {
+	if !this.PrivateTestOnly {
 		// note, spot & swap tests should run sequentially, because of conflicting `exchange.options['defaultType']` setting
 		if hasSpot && (!IsEqual(spotSymbols, nil)) {
-			if EvalTruthy(this.Info) {
+			if this.Info {
 				Dump("[INFO] ### SPOT TESTS ###")
 			}
 			exchange.GetOptions()["defaultType"] = "spot"
@@ -1177,7 +1177,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 			}
 		}
 		if hasSwap && (!IsEqual(swapSymbols, nil)) {
-			if EvalTruthy(this.Info) {
+			if this.Info {
 				Dump("[INFO] ### SWAP TESTS ###")
 			}
 			exchange.GetOptions()["defaultType"] = "swap"
@@ -1188,7 +1188,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 			}
 		}
 	}
-	if EvalTruthy(this.PrivateTest) || EvalTruthy(this.PrivateTestOnly) {
+	if this.PrivateTest || this.PrivateTestOnly {
 		if hasSpot && (!IsEqual(spotSymbols, nil)) {
 			exchange.GetOptions()["defaultType"] = "spot"
 
@@ -1239,10 +1239,13 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 			}
 		}
 		for i := 0; i < len(pinnedKeys); i++ {
-			var pinnedMarket any = GetValue(exchange.GetMarkets(), pinnedKeys[i])
-			var pinnedOutcomes any = exchange.SafeList(pinnedMarket, "outcomes", []any{})
-			for j := 0; j < GetArrayLength(pinnedOutcomes); j++ {
-				if IsEqual(exchange.SafeString(GetValue(pinnedOutcomes, j), "outcome"), outcomeSymbol) {
+			var pinnedMarket any = exchange.GetMarkets()[pinnedKeys[i]]
+			pinnedOutcomes, _ := exchange.SafeList(pinnedMarket, "outcomes", []any{}).([]any)
+			if pinnedOutcomes == nil {
+				pinnedOutcomes = []any{}
+			}
+			for j := 0; j < len(pinnedOutcomes); j++ {
+				if IsEqual(exchange.SafeString(pinnedOutcomes[j], "outcome"), outcomeSymbol) {
 					pinFound = true
 					break
 				}
@@ -1265,11 +1268,14 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 			}
 		}
 		for i := 0; i < len(marketKeys); i++ {
-			var market any = GetValue(exchange.GetMarkets(), marketKeys[i])
-			var outcomesList any = exchange.SafeList(market, "outcomes", []any{})
-			var outcomesListLength int = GetArrayLength(outcomesList)
+			var market any = exchange.GetMarkets()[marketKeys[i]]
+			outcomesList, _ := exchange.SafeList(market, "outcomes", []any{}).([]any)
+			if outcomesList == nil {
+				outcomesList = []any{}
+			}
+			var outcomesListLength int = len(outcomesList)
 			if outcomesListLength > 0 {
-				outcomeSymbol = exchange.SafeString(GetValue(outcomesList, 0), "outcome")
+				outcomeSymbol = exchange.SafeString(outcomesList[0], "outcome")
 				if outcomeSymbol != nil {
 					break
 				}
@@ -1285,8 +1291,8 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 	// fetchEvents/fetchEvent are prediction-only and not on every language's typed base
 	// (Go's ICoreExchange / C# Exchange), so invoke them dynamically by name and validate
 	// inline rather than through a per-method test file
-	var eventId any = nil
-	if !EvalTruthy(this.WsTests) {
+	var eventId *string = nil
+	if !this.WsTests {
 
 		{
 			func(this *testMainClass) (ret_ any) {
@@ -1311,7 +1317,7 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 				// every prediction venue — assert it so the contract can't silently regress.
 				// venues with bounded listings may opt out via options['allowUnscopedFetchEvents']
 				var exchangeOptions any = GetExchangeProp(exchange, "options", map[string]any{})
-				var allowUnscopedFetchEvents any = DerefScalar(exchange.SafeBool(exchangeOptions, "allowUnscopedFetchEvents", false))
+				var allowUnscopedFetchEvents bool = *exchange.SafeBool(exchangeOptions, "allowUnscopedFetchEvents", false)
 				if allowUnscopedFetchEvents != true {
 					var unscopedError string = ""
 
@@ -1343,18 +1349,19 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 				}
 				// every venue requires fetchEvents to be scoped; a skip-tests.json
 				// preferredEventQuery supplies a query known to match the venue's markets
-				var eventQuery any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredEventQuery"))
-				if IsEqual(eventQuery, nil) {
+				var eventQuery *string = exchange.SafeString(this.SkippedSettingsForExchange, "preferredEventQuery")
+				if eventQuery == nil {
 					// derive one from the selected outcome handle (the market words with
 					// separators as spaces) so the scoped contract holds even without a pin
 					var handleParts []string = strings.Split(*outcomeSymbol, ":")
 					var marketPart *string = exchange.SafeString(handleParts, 0, "")
 					var lowerPart string = strings.ToLower(*marketPart)
 					var dedashed string = strings.ReplaceAll(lowerPart, "-", " ")
-					eventQuery = strings.ReplaceAll(dedashed, "_", " ")
+					eventQueryVal := strings.ReplaceAll(dedashed, "_", " ")
+					eventQuery = &eventQueryVal
 				}
 				var eventParams map[string]any = map[string]any{}
-				if !IsEqual(eventQuery, nil) {
+				if eventQuery != nil {
 					eventParams["query"] = eventQuery
 				}
 
@@ -1365,15 +1372,18 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 				events := r1.Value
 				Assert(!IsEqual(events, nil), exchange.GetId()+" fetchEvents returned undefined")
 				// coerce the dynamic (any) result to a typed list via safeList (on the core interface)
-				var eventsList any = exchange.SafeList(map[string]any{
+				eventsList, _ := exchange.SafeList(map[string]any{
 					"events": events,
-				}, "events", []any{})
-				this.AssertPredictionEvents(exchange, eventsList)
-				var eventsLength int = GetArrayLength(eventsList)
-				if eventsLength > 0 {
-					eventId = exchange.SafeString(GetValue(eventsList, 0), "id")
+				}, "events", []any{}).([]any)
+				if eventsList == nil {
+					eventsList = []any{}
 				}
-				if (!IsEqual(eventId, nil)) && (IsEqual(exchange.SafeBool(exchange.GetHas(), "fetchEvent", false), true)) {
+				this.AssertPredictionEvents(exchange, eventsList)
+				var eventsLength int = len(eventsList)
+				if eventsLength > 0 {
+					eventId = exchange.SafeString(eventsList[0], "id")
+				}
+				if (eventId != nil) && (IsEqual(exchange.SafeBool(exchange.GetHas(), "fetchEvent", false), true)) {
 
 					r2 := <-CallExchangeMethodDynamically(exchange, "fetchEvent", []any{eventId})
 					if r2.Err != nil {
@@ -1388,24 +1398,27 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 				// build the scope list here (inline, not via a helper) so the callExchangeMethodDynamically
 				// calls stay inside this try/catch — Java can't propagate their checked exception otherwise
 				var scopesToTest []any = []any{}
-				if !IsEqual(eventId, nil) {
+				if eventId != nil {
 					// copy to a const so the dict capture is effectively-final (Java inner-class rule),
 					// since eventId is reassigned above. every venue must refetch an event by its own id
-					var eventIdScope any = eventId
+					var eventIdScope *string = eventId
 					scopesToTest = append(scopesToTest, map[string]any{
 						"eventId": eventIdScope,
 					})
 				}
 				// optional exchange-specific server-side scopes (e.g. kalshi series_ticker / tags /
 				// category) declared in skip-tests.json preferredEventScopes as an array of param dicts
-				var extraScopes any = exchange.SafeList(this.SkippedSettingsForExchange, "preferredEventScopes", []any{})
-				var extraScopesLength int = GetArrayLength(extraScopes)
+				extraScopes, _ := exchange.SafeList(this.SkippedSettingsForExchange, "preferredEventScopes", []any{}).([]any)
+				if extraScopes == nil {
+					extraScopes = []any{}
+				}
+				var extraScopesLength int = len(extraScopes)
 				for si := 0; si < extraScopesLength; si++ {
-					scopesToTest = append(scopesToTest, GetValue(extraScopes, si))
+					scopesToTest = append(scopesToTest, extraScopes[si])
 				}
 				var scopesToTestLength int = len(scopesToTest)
 				for sj := 0; sj < scopesToTestLength; sj++ {
-					var scope any = DerefScalar(scopesToTest[sj])
+					var scope any = scopesToTest[sj]
 					// fetchEvents scoped by a single parameter must return a non-empty, valid list
 
 					r3 := <-CallExchangeMethodDynamically(exchange, "fetchEvents", []any{scope})
@@ -1413,14 +1426,17 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 						panic(r3.Err)
 					}
 					scopedEvents := r3.Value
-					var scopedList any = exchange.SafeList(map[string]any{
+					scopedList, _ := exchange.SafeList(map[string]any{
 						"events": scopedEvents,
-					}, "events", []any{})
-					var scopedListLength int = GetArrayLength(scopedList)
+					}, "events", []any{}).([]any)
+					if scopedList == nil {
+						scopedList = []any{}
+					}
+					var scopedListLength int = len(scopedList)
 					Assert((scopedListLength > 0), exchange.GetId()+" fetchEvents scoped by "+exchange.Json(scope)+" returned no events - the parameter path may be broken")
 					this.AssertPredictionEvents(exchange, scopedList)
 				}
-				if !IsEqual(eventQuery, nil) {
+				if eventQuery != nil {
 					// limit must bound the number of events returned (applied by applyEventFetchParams)
 
 					r4 := <-CallExchangeMethodDynamically(exchange, "fetchEvents", []any{map[string]any{
@@ -1431,10 +1447,13 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 						panic(r4.Err)
 					}
 					limited := r4.Value
-					var limitedList any = exchange.SafeList(map[string]any{
+					limitedList, _ := exchange.SafeList(map[string]any{
 						"events": limited,
-					}, "events", []any{})
-					var limitedListLength int = GetArrayLength(limitedList)
+					}, "events", []any{}).([]any)
+					if limitedList == nil {
+						limitedList = []any{}
+					}
+					var limitedListLength int = len(limitedList)
 					Assert((limitedListLength <= 1), exchange.GetId()+" fetchEvents did not honour limit=1")
 				}
 				return nil
@@ -1447,7 +1466,7 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 		// no-arg fetchTickers honesty: a venue that cannot serve every ticker without an
 		// unbounded scan (options.loadAllOutcomes false) must throw ArgumentsRequired
 		// instead of silently returning a capped subset
-		var canServeAllTickers any = DerefScalar(exchange.SafeBool(exchange.GetOptions(), "loadAllOutcomes", false))
+		var canServeAllTickers bool = *exchange.SafeBool(exchange.GetOptions(), "loadAllOutcomes", false)
 		if (canServeAllTickers != true) && (IsEqual(exchange.SafeBool(exchange.GetHas(), "fetchTickers", false), true)) {
 			var tickersError string = ""
 
@@ -1493,21 +1512,21 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 		"fetchOHLCV":        []any{*outcomeSymbol},
 		"fetchTrades":       []any{*outcomeSymbol},
 	}
-	if EvalTruthy(this.WsTests) {
+	if this.WsTests {
 		publicTests = map[string]any{
 			"watchTicker":    []any{*outcomeSymbol},
 			"watchOrderBook": []any{*outcomeSymbol},
 			"watchTrades":    []any{*outcomeSymbol},
 		}
 	}
-	if !EvalTruthy(this.PrivateTestOnly) {
+	if !this.PrivateTestOnly {
 
 		r6 := <-this.RunTestsAsync(exchange, publicTests, true)
 		if r6.Err != nil {
 			panic(r6.Err)
 		}
 	}
-	if (EvalTruthy(this.PrivateTest) || EvalTruthy(this.PrivateTestOnly)) && !EvalTruthy(this.WsTests) {
+	if (this.PrivateTest || this.PrivateTestOnly) && !this.WsTests {
 		var privateTests map[string]any = map[string]any{
 			"fetchBalance":      []any{},
 			"fetchPositions":    []any{*outcomeSymbol},
@@ -1523,7 +1542,7 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 			panic(r7.Err)
 		}
 		// order placement is real money — gated behind --fundedTests, like crypto createOrder
-		if EvalTruthy(GetCliArgValue("--fundedTests")) {
+		if GetCliArgValue("--fundedTests") {
 
 			r8 := <-this.TestPredictionCreateCancelOrderAsync(exchange, outcomeSymbol)
 			if r8.Err != nil {
@@ -1535,11 +1554,11 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func (this *testMainClass) AssertPredictionEvents(exchange ccxt.ICoreExchange, events any) any {
-	Assert(IsArray(events), exchange.GetId()+" fetchEvents/fetchEvent should return a list")
-	var eventsLength int = GetArrayLength(events)
+func (this *testMainClass) AssertPredictionEvents(exchange ccxt.ICoreExchange, events []any) any {
+	Assert((events != nil), exchange.GetId()+" fetchEvents/fetchEvent should return a list")
+	var eventsLength int = len(events)
 	for i := 0; i < eventsLength; i++ {
-		this.AssertPredictionEvent(exchange, GetValue(events, i))
+		this.AssertPredictionEvent(exchange, events[i])
 	}
 	return true
 }
@@ -1549,24 +1568,24 @@ func (this *testMainClass) AssertPredictionEvent(exchange ccxt.ICoreExchange, ev
 	var logText string = " event: " + exchange.Json(event)
 	dictVal, isDict := event.(map[string]any)
 	Assert(((isDict && dictVal != nil) == true), exchange.GetId()+" event should be a dict"+logText)
-	Assert(!IsEqual(exchange.SafeString(event, "id"), nil), exchange.GetId()+" event missing id"+logText)
-	Assert(!IsEqual(exchange.SafeString(event, "event"), nil), exchange.GetId()+" event missing the unified event handle"+logText)
-	var markets any = exchange.SafeList(event, "markets")
-	Assert(!IsEqual(markets, nil), exchange.GetId()+" event missing markets"+logText)
-	var marketsLength int = GetArrayLength(markets)
-	Assert(IsEqual(exchange.SafeString(event, "symbol"), nil), exchange.GetId()+" event must not carry the deprecated symbol key"+logText)
+	Assert((exchange.SafeString(event, "id") != nil), exchange.GetId()+" event missing id"+logText)
+	Assert((exchange.SafeString(event, "event") != nil), exchange.GetId()+" event missing the unified event handle"+logText)
+	markets, _ := exchange.SafeList(event, "markets").([]any)
+	Assert((markets != nil), exchange.GetId()+" event missing markets"+logText)
+	var marketsLength int = len(markets)
+	Assert((exchange.SafeString(event, "symbol") == nil), exchange.GetId()+" event must not carry the deprecated symbol key"+logText)
 	for i := 0; i < marketsLength; i++ {
-		var market any = GetValue(markets, i)
+		var market any = markets[i]
 		dictVal2, isDict2 := market.(map[string]any)
 		Assert(((isDict2 && dictVal2 != nil) == true), exchange.GetId()+" event market should be a dict"+logText)
-		Assert(!IsEqual(exchange.SafeString(market, "market"), nil), exchange.GetId()+" event market missing the unified market handle"+logText)
+		Assert((exchange.SafeString(market, "market") != nil), exchange.GetId()+" event market missing the unified market handle"+logText)
 		// 'symbol' is deprecated on prediction structures — the unified 'market' handle is the identity
-		Assert(IsEqual(exchange.SafeString(market, "symbol"), nil), exchange.GetId()+" event market must not carry the deprecated symbol key"+logText)
-		var outcomes any = exchange.SafeList(market, "outcomes")
-		Assert(!IsEqual(outcomes, nil), exchange.GetId()+" event market missing outcomes"+logText)
-		var outcomesLength int = GetArrayLength(outcomes)
+		Assert((exchange.SafeString(market, "symbol") == nil), exchange.GetId()+" event market must not carry the deprecated symbol key"+logText)
+		outcomes, _ := exchange.SafeList(market, "outcomes").([]any)
+		Assert((outcomes != nil), exchange.GetId()+" event market missing outcomes"+logText)
+		var outcomesLength int = len(outcomes)
 		for j := 0; j < outcomesLength; j++ {
-			Assert(IsEqual(exchange.SafeString(GetValue(outcomes, j), "symbol"), nil), exchange.GetId()+" event outcome must not carry the deprecated symbol key"+logText)
+			Assert((exchange.SafeString(outcomes[j], "symbol") == nil), exchange.GetId()+" event outcome must not carry the deprecated symbol key"+logText)
 		}
 	}
 	// optional typed fields must have the right type when present
@@ -1574,11 +1593,12 @@ func (this *testMainClass) AssertPredictionEvent(exchange ccxt.ICoreExchange, ev
 	if !IsEqual(active, nil) {
 		// typeof check, not `=== true || === false` — the latter transpiles to `== False`
 		// in Python, which ruff rejects (E712)
-		Assert(IsBool(active), exchange.GetId()+" event active must be a bool"+logText)
+		_, isBool := active.(bool)
+		Assert(isBool, exchange.GetId()+" event active must be a bool"+logText)
 	}
 	var tags any = exchange.SafeValue(event, "tags")
 	if !IsEqual(tags, nil) {
-		Assert(IsArray(tags), exchange.GetId()+" event tags must be a list"+logText)
+		Assert((tags != nil && reflect.TypeOf(tags).Kind() == reflect.Slice), exchange.GetId()+" event tags must be a list"+logText)
 	}
 	var info any = exchange.SafeValue(event, "info")
 	Assert(!IsEqual(info, nil), exchange.GetId()+" event missing info"+logText)
@@ -1605,7 +1625,7 @@ func (this *testMainClass) testPredictionCreateCancelOrderBody(ch chan ccxt.Asyn
 	// honour a skip-tests.json createOrder skip — e.g. polymarket geo-blocks order placement
 	// and CI runs via an EU proxy, so live order placement is skipped and covered by fixtures
 	var createOrderSkip any = this.GetSkips(exchange, "createOrder")
-	if IsString(createOrderSkip) {
+	if _, isStr := createOrderSkip.(string); isStr {
 		Dump("[INFO] skipping prediction createOrder test", exchange.GetId(), createOrderSkip)
 
 		ch <- ccxt.AsyncResult[any]{Value: true}
@@ -1629,19 +1649,19 @@ func (this *testMainClass) testPredictionCreateCancelOrderBody(ch chan ccxt.Asyn
 	// any override's notional (amount * price) MUST stay well under the 25 USD live-test cap
 	var price any = exchange.ParseToNumeric("0.02")
 	var amount any = exchange.ParseToNumeric("5")
-	var fundedPrice any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "fundedPrice"))
-	if !IsEqual(fundedPrice, nil) {
+	var fundedPrice *string = exchange.SafeString(this.SkippedSettingsForExchange, "fundedPrice")
+	if fundedPrice != nil {
 		price = exchange.ParseToNumeric(fundedPrice)
 	}
-	var fundedAmount any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "fundedAmount"))
-	if !IsEqual(fundedAmount, nil) {
+	var fundedAmount *string = exchange.SafeString(this.SkippedSettingsForExchange, "fundedAmount")
+	if fundedAmount != nil {
 		amount = exchange.ParseToNumeric(fundedAmount)
 	}
 	Dump("[INFO:MAIN] prediction createOrder", exchange.GetId(), outcome, "buy", amount, "@", price)
 	// no try/finally and no re-throw from the catch (the typed-lang async lambdas can't do
 	// either): record any failure, ALWAYS attempt the cancel, then report the failure
 	var order any = nil
-	var placedId any = nil
+	var placedId *string = nil
 	var failure *string = nil
 
 	{
@@ -1670,9 +1690,9 @@ func (this *testMainClass) testPredictionCreateCancelOrderBody(ch chan ccxt.Asyn
 			dictVal, isDict := order.(map[string]any)
 			Assert(((isDict && dictVal != nil) == true), "createOrder did not return an order structure for "+exchange.GetId())
 			placedId = exchange.SafeString(order, "id")
-			Assert(!IsEqual(placedId, nil), "createOrder returned no order id for "+exchange.GetId())
-			var returnedOutcome any = DerefScalar(exchange.SafeString(order, "outcome"))
-			Assert((IsEqual(returnedOutcome, nil)) || (IsEqual(returnedOutcome, outcome)), Add(Add(Add("createOrder outcome \""+exchange.Json(returnedOutcome)+"\" should match requested \"", outcome), "\" for "), exchange.GetId()))
+			Assert((placedId != nil), "createOrder returned no order id for "+exchange.GetId())
+			var returnedOutcome *string = exchange.SafeString(order, "outcome")
+			Assert((returnedOutcome == nil) || (IsEqual(returnedOutcome, outcome)), "createOrder outcome \""+exchange.Json(returnedOutcome)+"\" should match requested \""+fmt.Sprint(outcome)+"\" for "+exchange.GetId())
 			return nil
 		}(this)
 
@@ -1755,14 +1775,14 @@ func (this *testMainClass) runPrivateTestsBody(ch chan ccxt.AsyncResult[any], ex
 	// mirrors runPublicTests: the caller always passes the selected symbols as an array
 	// (even a CLI-provided symbol arrives as a one-element array), and private tests run
 	// on the primary symbol per market type
-	var symbol any = DerefScalar(exchange.SafeString(symbols, 0))
+	var symbol *string = exchange.SafeString(symbols, 0)
 	if !IsEqual(exchange.CheckRequiredCredentials(false), true) {
 		Dump("[INFO] Skipping private tests", "Keys not found")
 
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil
 	}
-	var code any = this.GetExchangeCode(exchange)
+	var code any = this.GetExchangeCode(exchange, nil)
 	// if (exchange.GetdeepExtendedTest()) {
 	//     await test ('InvalidNonce', exchange, symbol);
 	//     await test ('OrderNotFound', exchange, symbol);
@@ -1799,10 +1819,10 @@ func (this *testMainClass) runPrivateTestsBody(ch chan ccxt.AsyncResult[any], ex
 		"fetchBorrowRateHistory":         []any{code},
 		"fetchLedgerEntry":               []any{code},
 	}
-	if EvalTruthy(GetCliArgValue("--fundedTests")) {
+	if GetCliArgValue("--fundedTests") {
 		tests["createOrder"] = []any{symbol}
 	}
-	if EvalTruthy(this.WsTests) {
+	if this.WsTests {
 		tests = map[string]any{
 			"watchBalance":   []any{code},
 			"watchMyTrades":  []any{symbol},
@@ -1811,9 +1831,9 @@ func (this *testMainClass) runPrivateTestsBody(ch chan ccxt.AsyncResult[any], ex
 			"watchPositions": []any{symbol},
 		}
 	}
-	var market any = exchange.Market(SafeStringPtr(symbol))
-	var isSpot any = GetValue(market, "spot")
-	if !EvalTruthy(this.WsTests) {
+	var market map[string]any = exchange.Market(symbol)
+	var isSpot any = market["spot"]
+	if !this.WsTests {
 		if isSpot == true {
 			tests["fetchCurrencies"] = []any{}
 		} else {
@@ -1851,7 +1871,7 @@ func (this *testMainClass) testProxiesBody(ch chan ccxt.AsyncResult[any], exchan
 	// these tests should be synchronously executed, because of conflicting nature of proxy settings
 	var proxyTestName string = this.ProxyTestFileName
 	// todo: temporary skip for sync py
-	if (this.Ext == "py") && EvalTruthy(IsSync()) {
+	if (this.Ext == "py") && IsSync() {
 
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil
@@ -1911,13 +1931,25 @@ func (this *testMainClass) CheckConstructor(exchange ccxt.ICoreExchange) {
 	// todo: this might be moved in base tests later
 	if IsEqual(exchange.GetId(), "binance") {
 		Assert(IsEqual(exchange.GetHostname(), nil) || IsEqual(exchange.GetHostname(), ""), "binance.com hostname should be empty")
-		Assert(IsEqual(GetValue(GetValue(exchange.GetUrls(), "api"), "public"), "https://api.binance.com/api/v3"), Add("https://api.binance.com/api/v3 does not match: ", GetValue(GetValue(exchange.GetUrls(), "api"), "public")))
+		urlsMap1, _ := (exchange.GetUrls()).(map[string]any)
+		nestedMap1, _ := urlsMap1["api"].(map[string]any)
+		urlsMap2, _ := (exchange.GetUrls()).(map[string]any)
+		nestedMap2, _ := urlsMap2["api"].(map[string]any)
+		Assert(IsEqual(nestedMap1["public"], "https://api.binance.com/api/v3"), "https://api.binance.com/api/v3 does not match: "+fmt.Sprint(nestedMap2["public"]))
 		var sapiApi any = exchange.SafeDict(exchange.GetApi(), "sapi", map[string]any{})
-		var sapiGet any = exchange.SafeDict(sapiApi, "get", map[string]any{})
-		Assert((InOp(sapiGet, "lending/union/account")), "SAPI should contain the endpoint lending/union/account, "+exchange.Json(sapiGet))
+		sapiGet, _ := exchange.SafeDict(sapiApi, "get", map[string]any{}).(map[string]any)
+		if sapiGet == nil {
+			sapiGet = map[string]any{}
+		}
+		_, hasIn1 := sapiGet["lending/union/account"]
+		Assert(hasIn1, "SAPI should contain the endpoint lending/union/account, "+exchange.Json(sapiGet))
 	} else if IsEqual(exchange.GetId(), "binanceus") {
-		Assert(IsEqual(exchange.GetHostname(), "binance.us"), Add("binance.us hostname does not match ", exchange.GetHostname()))
-		Assert(IsEqual(GetValue(GetValue(exchange.GetUrls(), "api"), "public"), "https://api.binance.us/api/v3"), Add("https://api.binance.us/api/v3 does not match: ", GetValue(GetValue(exchange.GetUrls(), "api"), "public")))
+		Assert(IsEqual(exchange.GetHostname(), "binance.us"), "binance.us hostname does not match "+exchange.GetHostname())
+		urlsMap3, _ := (exchange.GetUrls()).(map[string]any)
+		nestedMap3, _ := urlsMap3["api"].(map[string]any)
+		urlsMap4, _ := (exchange.GetUrls()).(map[string]any)
+		nestedMap4, _ := urlsMap4["api"].(map[string]any)
+		Assert(IsEqual(nestedMap3["public"], "https://api.binance.us/api/v3"), "https://api.binance.us/api/v3 does not match: "+fmt.Sprint(nestedMap4["public"]))
 	}
 }
 func (this *testMainClass) TestReturnResponseHeadersAsync(exchange ccxt.ICoreExchange) <-chan ccxt.AsyncResult[any] {
@@ -1939,11 +1971,11 @@ func (this *testMainClass) testReturnResponseHeadersBody(ch chan ccxt.AsyncResul
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var ticker any = nil
+	var ticker map[string]any = nil
 	if !ccxt.StructAbsent(r.Value) {
-		ticker = ccxt.StructBox(r.Value, ccxt.TickerToMap)
+		ticker = ccxt.StructResultMap(r.Value, ccxt.TickerToMap)
 	}
-	var info any = GetValue(ticker, "info")
+	var info any = ticker["info"]
 	headers, _ := exchange.SafeDict(info, "responseHeaders", map[string]any{}).(map[string]any)
 	var headersKeys []string = nil
 	if headers != nil {
@@ -1984,7 +2016,7 @@ func (this *testMainClass) startTestBody(ch chan ccxt.AsyncResult[any], exchange
 	}
 	this.CheckConstructor(exchange)
 	// await this.testReturnResponseHeaders (exchange);
-	if EvalTruthy(this.Sandbox) || (IsEqual(GetExchangeProp(exchange, "sandbox"), true)) {
+	if this.Sandbox || (IsEqual(GetExchangeProp(exchange, "sandbox"), true)) {
 		exchange.SetSandboxMode(true)
 	}
 	this.TestHasProps(exchange)
@@ -1998,7 +2030,7 @@ func (this *testMainClass) startTestBody(ch chan ccxt.AsyncResult[any], exchange
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						if !EvalTruthy(IsSync()) {
+						if !IsSync() {
 
 							<-Close(exchange)
 						}
@@ -2015,7 +2047,7 @@ func (this *testMainClass) startTestBody(ch chan ccxt.AsyncResult[any], exchange
 			}
 			result := r.Value
 			if !(result == true) {
-				if !EvalTruthy(IsSync()) {
+				if !IsSync() {
 
 					<-Close(exchange)
 				}
@@ -2033,7 +2065,7 @@ func (this *testMainClass) startTestBody(ch chan ccxt.AsyncResult[any], exchange
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			if !EvalTruthy(IsSync()) {
+			if !IsSync() {
 
 				<-Close(exchange)
 			}
@@ -2052,15 +2084,15 @@ func (this *testMainClass) TestHasProps(exchange ccxt.ICoreExchange) {
 	var watchOrderBookSkips any = this.GetSkips(exchange, "watchOrderBook")
 	var fetchOrderBookSkips any = this.GetSkips(exchange, "fetchOrderBook")
 	// ensure with hardcoded list of required methods
-	if EvalTruthy(this.WsTests) && (!EvalTruthy(exchange.SafeBool(exchange.GetHas(), "watchOrderBook", false))) && !IsString(watchOrderBookSkips) {
+	if _, isStr := watchOrderBookSkips.(string); this.WsTests && (!*exchange.SafeBool(exchange.GetHas(), "watchOrderBook", false)) && !isStr {
 		Dump("[TEST_FAILURE] Method \"watchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange")
 		ExitScript(1)
-	} else if !EvalTruthy(this.WsTests) && (!EvalTruthy(exchange.SafeBool(exchange.GetHas(), "fetchOrderBook", false))) && !IsString(fetchOrderBookSkips) {
+	} else if _, isStr2 := fetchOrderBookSkips.(string); !this.WsTests && (!*exchange.SafeBool(exchange.GetHas(), "fetchOrderBook", false)) && !isStr2 {
 		Dump("[TEST_FAILURE] Method \"fetchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange")
 		ExitScript(1)
 	}
 }
-func (this *testMainClass) AssertStaticError(cond any, message any, calculatedOutput any, storedOutput any, key *string) {
+func (this *testMainClass) AssertStaticError(cond bool, message any, calculatedOutput any, storedOutput any, key *string) {
 	//  -----------------------------------------------------------------------------
 	//  --- Init of static tests functions------------------------------------------
 	//  -----------------------------------------------------------------------------
@@ -2070,18 +2102,18 @@ func (this *testMainClass) AssertStaticError(cond any, message any, calculatedOu
 	// That is cheap in JS but O(tree²) in the Rust port (each level
 	// re-serialises its whole subtree) — it made `--responseTests`
 	// take minutes. Bail out before stringifying when the check holds.
-	if EvalTruthy(cond) {
+	if cond {
 		return
 	}
 	calculatedStringBytes, _ := json.Marshal(calculatedOutput)
 	var calculatedString string = string(calculatedStringBytes)
 	storedStringBytes, _ := json.Marshal(storedOutput)
 	var storedString string = string(storedStringBytes)
-	var errorMessage any = message
+	var errorMessage string = fmt.Sprint(message)
 	if key != nil {
 		errorMessage = "[" + *key + "]"
 	}
-	errorMessage = Add(errorMessage, " computed: "+storedString+" stored: "+calculatedString)
+	errorMessage += " computed: " + storedString + " stored: " + calculatedString
 	Assert(cond, errorMessage)
 }
 func (this *testMainClass) LoadMarketsFromFile(id any) any {
@@ -2089,21 +2121,21 @@ func (this *testMainClass) LoadMarketsFromFile(id any) any {
 	// to make this test as fast as possible
 	// and basically independent from the exchange
 	// so we can run it offline
-	var filename any = Add(Add(Add(GetRootDir(), "./ts/src/test/static/markets/"), id), ".json")
+	var filename string = GetRootDir() + "./ts/src/test/static/markets/" + fmt.Sprint(id) + ".json"
 	var content any = IoFileRead(filename)
 	return content
 }
 func (this *testMainClass) LoadEventsFromFile(id any) any {
 	// prediction fixtures are cached as an event -> markets -> outcomes hierarchy under
 	// static/events/<id>.json; returns undefined when the exchange has no events fixture
-	var filename any = Add(Add(Add(GetRootDir(), "./ts/src/test/static/events/"), id), ".json")
-	if !EvalTruthy(IoFileExists(filename)) {
+	var filename string = GetRootDir() + "./ts/src/test/static/events/" + fmt.Sprint(id) + ".json"
+	if !IoFileExists(filename) {
 		return nil
 	}
 	return IoFileRead(filename)
 }
 func (this *testMainClass) LoadCurrenciesFromFile(id any) any {
-	var filename any = Add(Add(Add(GetRootDir(), "./ts/src/test/static/currencies/"), id), ".json")
+	var filename string = GetRootDir() + "./ts/src/test/static/currencies/" + fmt.Sprint(id) + ".json"
 	var content any = IoFileRead(filename)
 	return content
 }
@@ -2111,12 +2143,12 @@ func (this *testMainClass) LoadStaticData(folder any, targetExchange *string) ma
 	var result map[string]any = map[string]any{}
 	if (targetExchange != nil) && (targetExchange == nil || *targetExchange != "") {
 		// read a single exchange
-		var path any = Add(Add(folder, targetExchange), ".json")
-		if !EvalTruthy(IoFileExists(path)) {
-			Dump(Add("[WARN] tests not found: ", path))
+		var path string = fmt.Sprint(folder) + *targetExchange + ".json"
+		if !IoFileExists(path) {
+			Dump("[WARN] tests not found: " + path)
 			return nil
 		}
-		result[*targetExchange] = DerefScalar(IoFileRead(path))
+		result[*targetExchange] = IoFileRead(path)
 		return result
 	}
 	var files []string = IoDirRead(folder)
@@ -2130,7 +2162,7 @@ func (this *testMainClass) LoadStaticData(folder any, targetExchange *string) ma
 			continue
 		}
 		var exchangeName string = strings.Replace(file, ".json", "", 1)
-		var content any = IoFileRead(Add(folder, file))
+		var content any = IoFileRead(fmt.Sprint(folder) + file)
 		result[exchangeName] = content
 	}
 	return result
@@ -2186,13 +2218,14 @@ func (this *testMainClass) UrlencodedToDict(url *string) any {
 // note: a plain `value === 0` is not enough, php's strict comparison says `0.0 !== 0`, so a
 // computed float zero would not be treated as empty and would mismatch a stored null (#30082)
 func (this *testMainClass) IsEmptyOutputValue(exchange ccxt.ICoreExchange, value any) any {
-	if (IsEqual(value, nil)) || EvalTruthy(IsNullValue(value)) || (value == false) || (value == "") {
+	if (IsEqual(value, nil)) || IsNullValue(value) || (value == false) || (value == "") {
 		return true
 	}
-	if dictVal, isDict := value.(map[string]any); (isDict && dictVal != nil) || IsArray(value) {
+	if dictVal, isDict := value.(map[string]any); (isDict && dictVal != nil) || (value != nil && reflect.TypeOf(value).Kind() == reflect.Slice) {
 		return false // a non-empty container, `!value` is false for containers in js
 	}
-	if (IsString(value)) || (IsBool(value)) {
+	_, isStr := value.(string)
+	if _, isBool := value.(bool); (isStr) || isBool {
 		return false // non-empty string / true, both handled above
 	}
 	// whatever is left is numeric - compare with inequalities so that int and float zero
@@ -2200,7 +2233,8 @@ func (this *testMainClass) IsEmptyOutputValue(exchange ccxt.ICoreExchange, value
 	var numericValue *float64 = exchange.ParseNumber(exchange.NumberToString(value))
 	return (numericValue != nil) && (!(*numericValue > 0)) && (*numericValue >= 0)
 }
-func (this *testMainClass) IsVacantValue(exchange ccxt.ICoreExchange, value any) any {
+func (this *testMainClass) IsVacantValue(exchange ccxt.ICoreExchange, value any) bool {
+	valueSlice, _ := value.([]any)
 	// C# and Go only. The unified types are structs, so the two sides of the comparison
 	// carry different key sets for reasons that are structural, not behavioural:
 	//   - a struct field the venue never populated is still a field, and comes
@@ -2210,12 +2244,12 @@ func (this *testMainClass) IsVacantValue(exchange ccxt.ICoreExchange, value any)
 	//     stored value is `[]` or a list of all-null Fee objects).
 	// Neither direction is recoverable from the struct, so a key that is absent
 	// on one side counts as a difference only when it actually carries data.
-	if EvalTruthy(IsNullValue(value)) {
+	if IsNullValue(value) {
 		return true
 	}
-	if IsArray(value) {
-		for i := 0; i < GetArrayLength(value); i++ {
-			if !EvalTruthy(this.IsVacantValue(exchange, GetValue(value, i))) {
+	if value != nil && reflect.TypeOf(value).Kind() == reflect.Slice {
+		for i := 0; i < len(valueSlice); i++ {
+			if !this.IsVacantValue(exchange, valueSlice[i]) {
 				return false
 			}
 		}
@@ -2231,7 +2265,7 @@ func (this *testMainClass) IsVacantValue(exchange ccxt.ICoreExchange, value any)
 			}
 		}
 		for i := 0; i < len(keys); i++ {
-			if !EvalTruthy(this.IsVacantValue(exchange, exchange.SafeValue(valueDict, keys[i]))) {
+			if !this.IsVacantValue(exchange, exchange.SafeValue(valueDict, keys[i])) {
 				return false
 			}
 		}
@@ -2252,7 +2286,7 @@ func (this *testMainClass) CountSignificantKeys(exchange ccxt.ICoreExchange, tar
 	var count int = 0
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		if !EvalTruthy((exchange.InArray(key, otherKeys))) && EvalTruthy(this.IsVacantValue(exchange, exchange.SafeValue(target, key))) {
+		if !(exchange.InArray(key, otherKeys)) && this.IsVacantValue(exchange, exchange.SafeValue(target, key)) {
 			continue
 		}
 		count = count + 1
@@ -2262,19 +2296,22 @@ func (this *testMainClass) CountSignificantKeys(exchange ccxt.ICoreExchange, tar
 func (this *testMainClass) EffectiveSkipKeys(exchange ccxt.ICoreExchange, exchangeData any, entry any) any {
 	// 'forceCheckKeys' re-enables the full comparison (both presence and value)
 	// for the listed keys in this one entry, overriding the file-level 'skipKeys'
-	var rawSkipKeys any = exchange.SafeList(exchangeData, "skipKeys", []any{})
+	rawSkipKeys, _ := exchange.SafeList(exchangeData, "skipKeys", []any{}).([]any)
+	if rawSkipKeys == nil {
+		rawSkipKeys = []any{}
+	}
 	var forceCheckKeys any = exchange.SafeList(entry, "forceCheckKeys", []any{})
 	var skipKeys []any = []any{}
-	for i := 0; i < GetArrayLength(rawSkipKeys); i++ {
-		var key any = GetValue(rawSkipKeys, i)
-		if !EvalTruthy((exchange.InArray(key, forceCheckKeys))) {
+	for i := 0; i < len(rawSkipKeys); i++ {
+		var key any = rawSkipKeys[i]
+		if !(exchange.InArray(key, forceCheckKeys)) {
 			skipKeys = append(skipKeys, key)
 		}
 	}
 	return skipKeys
 }
 func (this *testMainClass) AssertNewAndStoredOutputInner(exchange ccxt.ICoreExchange, skipKeys any, newOutput any, storedOutput any, strictTypeCheck bool, assertingKey *string) any {
-	if EvalTruthy(IsNullValue(newOutput)) && EvalTruthy(IsNullValue(storedOutput)) {
+	if IsNullValue(newOutput) && IsNullValue(storedOutput) {
 		return true
 	}
 	var newOutputIsEmpty any = this.IsEmptyOutputValue(exchange, newOutput)
@@ -2287,7 +2324,7 @@ func (this *testMainClass) AssertNewAndStoredOutputInner(exchange ccxt.ICoreExch
 		// field is null, and an absent `fees` as []. The stored fixture writes the
 		// same thing as a bare null. Treat "carries no data" as equal on both
 		// sides, but only when neither side carries data (see isVacantValue).
-		if EvalTruthy(this.IsVacantValue(exchange, newOutput)) && EvalTruthy(this.IsVacantValue(exchange, storedOutput)) {
+		if this.IsVacantValue(exchange, newOutput) && this.IsVacantValue(exchange, storedOutput) {
 			return true
 		}
 	}
@@ -2329,13 +2366,13 @@ func (this *testMainClass) AssertNewAndStoredOutputInner(exchange ccxt.ICoreExch
 		// iterate over the keys
 		for i := 0; i < len(storedOutputKeys); i++ {
 			var key string = storedOutputKeys[i]
-			if !EvalTruthy((exchange.InArray(key, newOutputKeys))) {
-				if ((this.Lang == "C#") || (this.Lang == "GO")) && EvalTruthy(this.IsVacantValue(exchange, exchange.SafeValue(storedOutput, key))) {
+			if !(exchange.InArray(key, newOutputKeys)) {
+				if ((this.Lang == "C#") || (this.Lang == "GO")) && this.IsVacantValue(exchange, exchange.SafeValue(storedOutput, key)) {
 					continue
 				}
 				this.AssertStaticError(false, "output key missing: "+key, storedOutput, newOutput, nil)
 			}
-			if EvalTruthy(exchange.InArray(key, skipKeys)) {
+			if exchange.InArray(key, skipKeys) {
 				continue
 			}
 			var storedValue any = exchange.SafeValue(storedOutput, key)
@@ -2349,25 +2386,27 @@ func (this *testMainClass) AssertNewAndStoredOutputInner(exchange ccxt.ICoreExch
 			// top-level wrapper.
 			this.AssertNewAndStoredOutputInner(exchange, skipKeys, newValue, storedValue, strictTypeCheck, &key)
 		}
-	} else if (!IsEqual(storedOutput, nil)) && (!IsEqual(newOutput, nil)) && IsArray(storedOutput) && (IsArray(newOutput)) {
-		var storedArrayLength int = GetArrayLength(storedOutput)
-		var newArrayLength int = GetArrayLength(newOutput)
+	} else if (!IsEqual(storedOutput, nil)) && (!IsEqual(newOutput, nil)) && (storedOutput != nil && reflect.TypeOf(storedOutput).Kind() == reflect.Slice) && (newOutput != nil && reflect.TypeOf(newOutput).Kind() == reflect.Slice) {
+		var storedArrayLength int = reflect.ValueOf(storedOutput).Len()
+		var newArrayLength int = reflect.ValueOf(newOutput).Len()
 		this.AssertStaticError((storedArrayLength == newArrayLength), "output length mismatch", storedOutput, newOutput, nil)
-		for i := 0; i < GetArrayLength(storedOutput); i++ {
-			var storedItem any = GetValue(storedOutput, i)
-			var newItem any = GetValue(newOutput, i)
+		storedOutputSlice1, _ := storedOutput.([]any)
+		newOutputSlice1, _ := newOutput.([]any)
+		for i := 0; i < len(storedOutputSlice1); i++ {
+			var storedItem any = storedOutputSlice1[i]
+			var newItem any = newOutputSlice1[i]
 			this.AssertNewAndStoredOutputInner(exchange, skipKeys, newItem, storedItem, strictTypeCheck, nil)
 		}
 	} else {
 		// built-in types like strings, numbers, booleans
 		var sanitizedNewOutput any
-		if EvalTruthy((IsNullValue(newOutput))) {
+		if IsNullValue(newOutput) {
 			sanitizedNewOutput = nil
 		} else {
 			sanitizedNewOutput = newOutput
 		} // we store undefined as nulls in the json file so we need to convert it back
 		var sanitizedStoredOutput any
-		if EvalTruthy((IsNullValue(storedOutput))) {
+		if IsNullValue(storedOutput) {
 			sanitizedStoredOutput = nil
 		} else {
 			sanitizedStoredOutput = storedOutput
@@ -2393,10 +2432,10 @@ func (this *testMainClass) AssertNewAndStoredOutputInner(exchange ccxt.ICoreExch
 			// when comparing the response we want to allow some flexibility, because a 50.0 can be equal to 50 after saving it to the json file
 			this.AssertStaticError(IsEqual(sanitizedNewOutput, sanitizedStoredOutput), messageError, storedOutput, newOutput, assertingKey)
 		} else {
-			var isComputedBool bool = (IsBool(sanitizedNewOutput))
-			var isStoredBool bool = (IsBool(sanitizedStoredOutput))
-			var isComputedString bool = (IsString(sanitizedNewOutput))
-			var isStoredString bool = (IsString(sanitizedStoredOutput))
+			_, isComputedBool := sanitizedNewOutput.(bool)
+			_, isStoredBool := sanitizedStoredOutput.(bool)
+			_, isComputedString := sanitizedNewOutput.(string)
+			_, isStoredString := sanitizedStoredOutput.(string)
 			var isComputedUndefined bool = (IsEqual(sanitizedNewOutput, nil))
 			var isStoredUndefined bool = (IsEqual(sanitizedStoredOutput, nil))
 			var shouldBeSame bool = (isComputedBool == isStoredBool) && (isComputedString == isStoredString) && (isComputedUndefined == isStoredUndefined)
@@ -2515,9 +2554,9 @@ func (this *testMainClass) AssertNewAndStoredOutput(exchange ccxt.ICoreExchange,
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						if EvalTruthy(this.Info) {
-							var errorMessage any = Add(Add(Add(Add(this.VarToString(newOutput), "(calculated)"), " != "), this.VarToString(storedOutput)), "(stored)")
-							Dump(Add("[TEST_FAILURE_DETAIL]", errorMessage))
+						if this.Info {
+							var errorMessage string = this.VarToString(newOutput) + "(calculated)" + " != " + this.VarToString(storedOutput) + "(stored)"
+							Dump("[TEST_FAILURE_DETAIL]" + errorMessage)
 						}
 						panic(e)
 
@@ -2532,24 +2571,19 @@ func (this *testMainClass) AssertNewAndStoredOutput(exchange ccxt.ICoreExchange,
 	}
 	return res
 }
-func (this *testMainClass) VarToString(optionalArgs ...any) any {
-	obj := GetArg(optionalArgs, 0, nil)
-	_ = obj
-	var newString *string = nil
+func (this *testMainClass) VarToString(obj any) string {
+	var newString string = ""
 	if obj == nil {
-		newStringStr := "undefined"
-		newString = &newStringStr
-	} else if EvalTruthy(IsNullValue(obj)) {
-		newStringStr2 := "null"
-		newString = &newStringStr2
+		newString = "undefined"
+	} else if IsNullValue(obj) {
+		newString = "null"
 	} else {
 		newStringBytes, _ := json.Marshal(obj)
-		newStringStr3 := string(newStringBytes)
-		newString = &newStringStr3
+		newString = string(newStringBytes)
 	}
 	return newString
 }
-func (this *testMainClass) AssertStaticRequestOutput(exchange ccxt.ICoreExchange, typeVar any, skipKeys any, storedUrl *string, requestUrl *string, storedOutput any, newOutput *string, storedOutputStr *string) any {
+func (this *testMainClass) AssertStaticRequestOutput(exchange ccxt.ICoreExchange, typeVar *string, skipKeys any, storedUrl *string, requestUrl *string, storedOutput any, newOutput *string, storedOutputStr *string) any {
 	if storedUrl != requestUrl && (storedUrl == nil || requestUrl == nil || *storedUrl != *requestUrl) {
 		// remove the host part from the url
 		var firstPath any = this.RemoveHostnamefromUrl(storedUrl)
@@ -2579,17 +2613,17 @@ func (this *testMainClass) AssertStaticRequestOutput(exchange ccxt.ICoreExchange
 	if newOutput != nil {
 		newOutputVal = *newOutput
 	}
-	if (typeVar == "json") && (!IsEqual(storedOutput, nil)) && (newOutput != nil) {
-		if IsString(storedOutput) {
+	if (typeVar != nil && *typeVar == "json") && (!IsEqual(storedOutput, nil)) && (newOutput != nil) {
+		if _, isStr := storedOutput.(string); isStr {
 			storedOutput = exchange.ParseJson(storedOutput)
 		}
-		if IsString(newOutput) {
+		if newOutput != nil {
 			newOutputVal = exchange.ParseJson(newOutput)
 		}
-	} else if (typeVar == "urlencoded") && (!IsEqual(storedOutput, nil)) && (newOutput != nil) {
+	} else if (typeVar != nil && *typeVar == "urlencoded") && (!IsEqual(storedOutput, nil)) && (newOutput != nil) {
 		storedOutput = this.UrlencodedToDict(storedOutputStr)
 		newOutputVal = this.UrlencodedToDict(newOutput)
-	} else if typeVar == "both" {
+	} else if typeVar != nil && *typeVar == "both" {
 		if (storedOutputStr != nil) && ((IsEqual((storedOutputStr != nil && strings.HasPrefix(*storedOutputStr, "{")), true)) || (IsEqual((storedOutputStr != nil && strings.HasPrefix(*storedOutputStr, "[")), true))) {
 			storedOutput = exchange.ParseJson(storedOutput)
 			newOutputVal = exchange.ParseJson(newOutput)
@@ -2605,11 +2639,11 @@ func (this *testMainClass) AssertStaticIsolatedPosition(exchange ccxt.ICoreExcha
 	if dictVal, isDict := entry.(map[string]any); !(isDict && dictVal != nil) {
 		return true
 	}
-	var marginMode any = DerefScalar(exchange.SafeString(entry, "marginMode"))
-	if marginMode != "isolated" {
+	var marginMode *string = exchange.SafeString(entry, "marginMode")
+	if marginMode == nil || *marginMode != "isolated" {
 		return true
 	}
-	var side any = DerefScalar(exchange.SafeString(entry, "side"))
+	var side *string = exchange.SafeString(entry, "side")
 	var entryPrice *float64 = exchange.SafeNumber(entry, "entryPrice")
 	var liquidationPrice *float64 = exchange.SafeNumber(entry, "liquidationPrice")
 	var contracts *float64 = exchange.SafeNumber(entry, "contracts")
@@ -2619,9 +2653,9 @@ func (this *testMainClass) AssertStaticIsolatedPosition(exchange ccxt.ICoreExcha
 	var initialMargin *float64 = exchange.SafeNumber(entry, "initialMargin")
 	var unrealizedPnl *float64 = exchange.SafeNumber(entry, "unrealizedPnl")
 	if (entryPrice != nil) && (liquidationPrice != nil) && (*entryPrice > 0) && (*liquidationPrice > 0) {
-		if side == "long" {
+		if side != nil && *side == "long" {
 			this.AssertStaticError((liquidationPrice == nil || !(*liquidationPrice >= *entryPrice)), "isolated long liquidationPrice should be less than entryPrice", entryPrice, liquidationPrice, nil)
-		} else if side == "short" {
+		} else if side != nil && *side == "short" {
 			this.AssertStaticError((*liquidationPrice > *entryPrice), "isolated short liquidationPrice should be greater than entryPrice", entryPrice, liquidationPrice, nil)
 		}
 	}
@@ -2638,14 +2672,14 @@ func (this *testMainClass) AssertStaticIsolatedPosition(exchange ccxt.ICoreExcha
 	}
 	if (entryMargin != nil) && (entryPrice != nil) && (liquidationPrice != nil) && (contracts != nil) && (contractSize != nil) && (maintenanceMargin != nil) {
 		if (entryMargin != nil && *entryMargin > 0) && (*entryPrice > 0) && (*liquidationPrice > 0) && (*contracts > 0) && (*contractSize > 0) && (*maintenanceMargin > 0) {
-			var symbol any = DerefScalar(exchange.SafeString(entry, "symbol"))
+			var symbol *string = exchange.SafeString(entry, "symbol")
 			var market any
-			if !IsEqual(symbol, nil) {
+			if symbol != nil {
 				market = exchange.SafeDict(exchange.GetMarkets(), symbol)
 			} else {
 				market = nil
 			}
-			var isInverse bool = (!IsEqual(market, nil)) && EvalTruthy(exchange.SafeBool(market, "inverse", false))
+			var isInverse bool = (!IsEqual(market, nil)) && *exchange.SafeBool(market, "inverse", false)
 			var priceDiff float64 = 0
 			if isInverse {
 				var invEntry float64 = 1 / *entryPrice
@@ -2678,11 +2712,12 @@ func (this *testMainClass) AssertStaticIsolatedPosition(exchange ccxt.ICoreExcha
 	return true
 }
 func (this *testMainClass) AssertStaticIsolatedPositions(exchange ccxt.ICoreExchange, method any, output any) any {
+	outputSlice, _ := output.([]any)
 	if (method == "fetchPosition") || (method == "fetchPositions") || (method == "fetchPositionsForSymbol") || (method == "fetchPositionsRisk") {
-		if IsArray(output) {
-			var outputLength int = GetArrayLength(output)
+		if output != nil && reflect.TypeOf(output).Kind() == reflect.Slice {
+			var outputLength int = len(outputSlice)
 			for i := 0; i < outputLength; i++ {
-				this.AssertStaticIsolatedPosition(exchange, GetValue(output, i))
+				this.AssertStaticIsolatedPosition(exchange, outputSlice[i])
 			}
 		} else if dictVal, isDict := output.(map[string]any); isDict && dictVal != nil {
 			this.AssertStaticIsolatedPosition(exchange, output)
@@ -2694,14 +2729,15 @@ func (this *testMainClass) AssertStaticResponseOutput(exchange ccxt.ICoreExchang
 	this.AssertNewAndStoredOutput(exchange, skipKeys, computedResult, storedResult, false, nil)
 }
 func (this *testMainClass) SanitizeDataInput(input any) any {
+	inputSlice, _ := input.([]any)
 	// remove nulls and replace with unefined instead
 	if IsEqual(input, nil) {
 		return nil
 	}
 	var newInput []any = []any{}
-	for i := 0; i < GetArrayLength(input); i++ {
-		var current any = GetValue(input, i)
-		if EvalTruthy(IsNullValue(current)) {
+	for i := 0; i < len(inputSlice); i++ {
+		var current any = inputSlice[i]
+		if IsNullValue(current) {
 			newInput = append(newInput, nil)
 		} else {
 			newInput = append(newInput, current)
@@ -2709,18 +2745,19 @@ func (this *testMainClass) SanitizeDataInput(input any) any {
 	}
 	return newInput
 }
-func (this *testMainClass) TestRequestStaticallyAsync(exchange ccxt.ICoreExchange, method any, data any, typeVar any, skipKeys any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) TestRequestStaticallyAsync(exchange ccxt.ICoreExchange, method any, data any, typeVar *string, skipKeys any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.testRequestStaticallyBody(ch, exchange, method, data, typeVar, skipKeys)
 	return ch
 }
-func (this *testMainClass) testRequestStaticallyBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, method any, data any, typeVar any, skipKeys any) any {
+func (this *testMainClass) testRequestStaticallyBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, method any, data any, typeVar *string, skipKeys any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	dataMap, _ := data.(map[string]any)
 	var output *string = nil
 	var requestUrl *string = nil
-	if EvalTruthy(this.Info) {
-		Dump("[INFO] STATIC REQUEST TEST:", method, ":", GetValue(data, "description"))
+	if this.Info {
+		Dump("[INFO] STATIC REQUEST TEST:", method, ":", dataMap["description"])
 	}
 
 	{
@@ -2745,7 +2782,7 @@ func (this *testMainClass) testRequestStaticallyBody(ch chan ccxt.AsyncResult[an
 			}()
 			// try block:
 			var inputArgs any = exchange.SafeList(data, "input")
-			if !EvalTruthy(IsSync()) {
+			if !IsSync() {
 
 				r := <-CallExchangeMethodDynamically(exchange, method, this.SanitizeDataInput(inputArgs))
 				if r.Err != nil {
@@ -2769,8 +2806,8 @@ func (this *testMainClass) testRequestStaticallyBody(ch chan ccxt.AsyncResult[an
 					ret_ = func(this *testMainClass) any {
 						// catch block:
 						this.RequestTestsFailed = true
-						var errorMessage any = Add(Add(Add(Add(Add(Add("["+this.Lang+"][STATIC_REQUEST]"+"["+exchange.GetId()+"]"+"[", method), "]"), "["), GetValue(data, "description")), "]"), ExceptionMessage(e))
-						Dump(Add("[TEST_FAILURE]", errorMessage))
+						var errorMessage string = "[" + this.Lang + "][STATIC_REQUEST]" + "[" + exchange.GetId() + "]" + "[" + fmt.Sprint(method) + "]" + "[" + fmt.Sprint(dataMap["description"]) + "]" + ExceptionMessage(e)
+						Dump("[TEST_FAILURE]" + errorMessage)
 						return nil
 					}(this)
 				}
@@ -2786,7 +2823,7 @@ func (this *testMainClass) testRequestStaticallyBody(ch chan ccxt.AsyncResult[an
 			// silently corrupt when a header literal contains a local/parameter name of sign ()
 			storedHeaders, _ := exchange.SafeDict(data, "headers").(map[string]any)
 			if storedHeaders != nil {
-				var sentHeaders any
+				var sentHeaders map[string]any
 				if !IsEqual(exchange.GetLast_request_headers(), nil) {
 					sentHeaders = exchange.GetLast_request_headers()
 				} else {
@@ -2802,7 +2839,7 @@ func (this *testMainClass) testRequestStaticallyBody(ch chan ccxt.AsyncResult[an
 				for i := 0; i < len(storedHeaderKeys); i++ {
 					var headerKey string = storedHeaderKeys[i]
 					var storedHeaderValue any = storedHeaders[headerKey]
-					var sentHeaderValue any = DerefScalar(exchange.SafeString(sentHeaders, headerKey))
+					var sentHeaderValue *string = exchange.SafeString(sentHeaders, headerKey)
 					this.AssertStaticError(IsEqual(sentHeaderValue, storedHeaderValue), "header mismatch for "+headerKey, storedHeaderValue, sentHeaderValue, nil)
 				}
 			}
@@ -2822,6 +2859,7 @@ func (this *testMainClass) TestResponseStaticallyAsync(exchange ccxt.ICoreExchan
 func (this *testMainClass) testResponseStaticallyBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, method any, skipKeys any, data any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	dataMap, _ := data.(map[string]any)
 	var expectedResult any = exchange.SafeValue(data, "parsedResponse")
 	// 'httpResponseByUrl' serves a body per url fragment for methods that call several
 	// endpoints; the typed ports narrow each body to the shape its api leaf declares,
@@ -2831,10 +2869,10 @@ func (this *testMainClass) testResponseStaticallyBody(ch chan ccxt.AsyncResult[a
 	if !IsEqual(responsesByUrl, nil) {
 		mockedExchange = SetFetchResponseByUrl(exchange, responsesByUrl)
 	} else {
-		mockedExchange = SetFetchResponse(exchange, GetValue(data, "httpResponse"))
+		mockedExchange = SetFetchResponse(exchange, dataMap["httpResponse"])
 	}
-	if EvalTruthy(this.Info) {
-		Dump("[INFO] STATIC RESPONSE TEST:", method, ":", GetValue(data, "description"))
+	if this.Info {
+		Dump("[INFO] STATIC RESPONSE TEST:", method, ":", dataMap["description"])
 	}
 
 	{
@@ -2847,15 +2885,15 @@ func (this *testMainClass) testResponseStaticallyBody(ch chan ccxt.AsyncResult[a
 					ret_ = func(this *testMainClass) any {
 						// catch block:
 						this.ResponseTestsFailed = true
-						var errorMessage any = Add(Add(Add(Add(Add(Add("["+this.Lang+"][STATIC_RESPONSE]"+"["+exchange.GetId()+"]"+"[", method), "]"), "["), GetValue(data, "description")), "]"), ExceptionMessage(e))
-						Dump(Add("[TEST_FAILURE]", errorMessage))
+						var errorMessage string = "[" + this.Lang + "][STATIC_RESPONSE]" + "[" + exchange.GetId() + "]" + "[" + fmt.Sprint(method) + "]" + "[" + fmt.Sprint(dataMap["description"]) + "]" + ExceptionMessage(e)
+						Dump("[TEST_FAILURE]" + errorMessage)
 						return nil
 					}(this)
 				}
 			}()
 			// try block:
 			var inputArgs any = exchange.SafeList(data, "input")
-			if !EvalTruthy(IsSync()) {
+			if !IsSync() {
 
 				r := <-CallExchangeMethodDynamically(exchange, method, this.SanitizeDataInput(inputArgs))
 				if r.Err != nil {
@@ -2878,45 +2916,45 @@ func (this *testMainClass) testResponseStaticallyBody(ch chan ccxt.AsyncResult[a
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func (this *testMainClass) WsRequestWasSent(exchange ccxt.ICoreExchange, url any, id any) any {
+func (this *testMainClass) WsRequestWasSent(exchange ccxt.ICoreExchange, url any, id any) bool {
 	var sentMessages []any = GetWsSentMessages(exchange, url)
 	for i := 0; i < len(sentMessages); i++ {
-		if IsEqual(exchange.SafeString(DerefScalar(sentMessages[i]), "id"), id) {
+		if IsEqual(exchange.SafeString(sentMessages[i], "id"), id) {
 			return true
 		}
 	}
 	return false
 }
-func (this *testMainClass) InjectWsMessagesAsync(exchange ccxt.ICoreExchange, url any, messages any, sequential bool) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) InjectWsMessagesAsync(exchange ccxt.ICoreExchange, url any, messages []any, sequential bool) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.injectWsMessagesBody(ch, exchange, url, messages, sequential)
 	return ch
 }
-func (this *testMainClass) injectWsMessagesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, url any, messages any, sequential bool) any {
+func (this *testMainClass) injectWsMessagesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, url any, messages []any, sequential bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// before every frame, wait until the watch flow is actually awaiting
 	// something — a fixed head-start sleep is not enough on slow ci
 	// runners and the frame's resolution would be dropped
-	for i := 0; i < GetArrayLength(messages); i++ {
+	for i := 0; i < len(messages); i++ {
 		var waited int = 0
-		for !EvalTruthy(WsClientHasPendingFutures(exchange, url)) && (waited < 5000) {
+		for !WsClientHasPendingFutures(exchange, url) && (waited < 5000) {
 
 			<-exchange.Sleep(50)
 			waited = waited + 50
 		}
 		// a reply frame must not arrive before its request was sent, or it is dropped
-		var frameId any = DerefScalar(exchange.SafeString(GetValue(messages, i), "id"))
+		var frameId *string = exchange.SafeString(messages[i], "id")
 		var waitedSent int = 0
-		for (!IsEqual(frameId, nil)) && !EvalTruthy(this.WsRequestWasSent(exchange, url, frameId)) && (waitedSent < 5000) {
+		for (frameId != nil) && !this.WsRequestWasSent(exchange, url, frameId) && (waitedSent < 5000) {
 
 			<-exchange.Sleep(50)
 			waitedSent = waitedSent + 50
 		}
 		// a frame given as { "binary": "<base16>" } is replayed as a binary frame (e.g. SBE)
-		var frame any = GetValue(messages, i)
-		var binaryFrame any = DerefScalar(exchange.SafeString(frame, "binary"))
-		if !IsEqual(binaryFrame, nil) {
+		var frame any = messages[i]
+		var binaryFrame *string = exchange.SafeString(frame, "binary")
+		if binaryFrame != nil {
 			frame = exchange.Base16ToBinary(binaryFrame)
 		}
 		InjectWsMessage(exchange, url, frame)
@@ -2926,7 +2964,7 @@ func (this *testMainClass) injectWsMessagesBody(ch chan ccxt.AsyncResult[any], e
 		// that resolve nothing (e.g. subscribe acks) fall through on the
 		// timeout
 		var settled int = 0
-		for EvalTruthy(WsClientHasPendingFutures(exchange, url)) && (settled < 500) {
+		for WsClientHasPendingFutures(exchange, url) && (settled < 500) {
 
 			<-exchange.Sleep(20)
 			settled = settled + 20
@@ -2943,7 +2981,7 @@ func (this *testMainClass) injectWsMessagesBody(ch chan ccxt.AsyncResult[any], e
 		// work stealing): give up eventually so the stack unwinds instead
 		// of deadlocking
 		var waitedDone int = 0
-		for !EvalTruthy(IsWsTestCompleted(exchange, url)) && (waitedDone < 30000) {
+		for !IsWsTestCompleted(exchange, url) && (waitedDone < 30000) {
 			RejectPendingWsFutures(exchange, url)
 
 			<-exchange.Sleep(50)
@@ -2957,12 +2995,12 @@ func (this *testMainClass) injectWsMessagesBody(ch chan ccxt.AsyncResult[any], e
 	ch <- ccxt.AsyncResult[any]{Value: true} // c# methods used with promiseAll need to return something
 	return nil
 }
-func (this *testMainClass) WatchAndAssertSequenceAsync(exchange ccxt.ICoreExchange, url any, method any, input any, skipKeys any, expectedResults any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) WatchAndAssertSequenceAsync(exchange ccxt.ICoreExchange, url any, method any, input any, skipKeys any, expectedResults []any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchAndAssertSequenceBody(ch, exchange, url, method, input, skipKeys, expectedResults)
 	return ch
 }
-func (this *testMainClass) watchAndAssertSequenceBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, url any, method any, input any, skipKeys any, expectedResults any) any {
+func (this *testMainClass) watchAndAssertSequenceBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, url any, method any, input any, skipKeys any, expectedResults []any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 
@@ -2985,7 +3023,7 @@ func (this *testMainClass) watchAndAssertSequenceBody(ch chan ccxt.AsyncResult[a
 				}
 			}()
 			// try block:
-			for i := 0; i < GetArrayLength(expectedResults); i++ {
+			for i := 0; i < len(expectedResults); i++ {
 
 				r := <-CallExchangeMethodDynamically(exchange, method, input)
 				if r.Err != nil {
@@ -2998,7 +3036,7 @@ func (this *testMainClass) watchAndAssertSequenceBody(ch chan ccxt.AsyncResult[a
 				var unifiedResult any
 				unifiedResultBytes, _ := json.Marshal(result)
 				_ = json.Unmarshal(unifiedResultBytes, &unifiedResult)
-				this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, GetValue(expectedResults, i))
+				this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, expectedResults[i])
 			}
 			return nil
 		}(this)
@@ -3012,8 +3050,8 @@ func (this *testMainClass) watchAndAssertSequenceBody(ch chan ccxt.AsyncResult[a
 func (this *testMainClass) AssertWsSentMessages(exchange ccxt.ICoreExchange, url any, data any) {
 	// the ws analog of the static request tests: assert the frames the
 	// watch method sent over the mocked transport (subscribe requests etc)
-	var expectedSent any = exchange.SafeList(data, "sentMessages")
-	if IsEqual(expectedSent, nil) {
+	expectedSent, _ := exchange.SafeList(data, "sentMessages").([]any)
+	if expectedSent == nil {
 		return
 	}
 	// ids/signatures/timestamps inside outgoing frames can be volatile —
@@ -3021,18 +3059,13 @@ func (this *testMainClass) AssertWsSentMessages(exchange ccxt.ICoreExchange, url
 	var sentSkipKeys any = exchange.SafeList(data, "sentSkipKeys", []any{})
 	var sentMessages []any = GetWsSentMessages(exchange, url)
 	var sentLength int = len(sentMessages)
-	var expectedLength int = GetArrayLength(expectedSent)
+	var expectedLength int = len(expectedSent)
 	Assert((sentLength == expectedLength), "sent ws messages count mismatch: sent "+strconv.Itoa(sentLength)+", expected "+strconv.Itoa(expectedLength)+" "+exchange.Json(sentMessages))
 	for i := 0; i < expectedLength; i++ {
 		var unifiedSent any
-		unifiedSentBytes, _ := json.Marshal(func() any {
-			if i >= 0 && i < len(sentMessages) {
-				return DerefScalar(sentMessages[i])
-			}
-			return nil
-		}())
+		unifiedSentBytes, _ := json.Marshal(sentMessages[i])
 		_ = json.Unmarshal(unifiedSentBytes, &unifiedSent)
-		this.AssertStaticResponseOutput(exchange, sentSkipKeys, unifiedSent, GetValue(expectedSent, i))
+		this.AssertStaticResponseOutput(exchange, sentSkipKeys, unifiedSent, expectedSent[i])
 	}
 }
 func (this *testMainClass) TestWsStaticallyAsync(exchange ccxt.ICoreExchange, method any, skipKeys any, data any) <-chan ccxt.AsyncResult[any] {
@@ -3043,15 +3076,16 @@ func (this *testMainClass) TestWsStaticallyAsync(exchange ccxt.ICoreExchange, me
 func (this *testMainClass) testWsStaticallyBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, method any, skipKeys any, data any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var url any = DerefScalar(exchange.SafeString(data, "url"))
+	dataMap, _ := data.(map[string]any)
+	var url *string = exchange.SafeString(data, "url")
 	SetupWsMockTransport(exchange, url)
 	var httpResponse any = exchange.SafeValue(data, "httpResponse")
 	if !IsEqual(httpResponse, nil) {
 		// some watch methods fetch a rest snapshot (e.g. watchOrderBook)
 		SetFetchResponse(exchange, httpResponse)
 	}
-	if EvalTruthy(this.Info) {
-		Dump("[INFO] STATIC WS TEST:", method, ":", GetValue(data, "description"))
+	if this.Info {
+		Dump("[INFO] STATIC WS TEST:", method, ":", dataMap["description"])
 	}
 
 	{
@@ -3064,17 +3098,17 @@ func (this *testMainClass) testWsStaticallyBody(ch chan ccxt.AsyncResult[any], e
 					ret_ = func(this *testMainClass) any {
 						// catch block:
 						this.StaticWsTestsFailed = true
-						var errorMessage any = Add(Add(Add(Add(Add(Add("["+this.Lang+"][STATIC_WS]"+"["+exchange.GetId()+"]"+"[", method), "]"), "["), GetValue(data, "description")), "]"), ExceptionMessage(e))
-						Dump(Add("[TEST_FAILURE]", errorMessage))
+						var errorMessage string = "[" + this.Lang + "][STATIC_WS]" + "[" + exchange.GetId() + "]" + "[" + fmt.Sprint(method) + "]" + "[" + fmt.Sprint(dataMap["description"]) + "]" + ExceptionMessage(e)
+						Dump("[TEST_FAILURE]" + errorMessage)
 						return nil
 					}(this)
 				}
 			}()
 			// try block:
-			var messages any = exchange.SafeList(data, "messages", []any{})
+			messages, _ := exchange.SafeList(data, "messages", []any{}).([]any)
 			var input any = this.SanitizeDataInput(exchange.SafeList(data, "input"))
-			var expectedResults any = exchange.SafeList(data, "parsedResponses")
-			if !IsEqual(expectedResults, nil) {
+			expectedResults, _ := exchange.SafeList(data, "parsedResponses").([]any)
+			if expectedResults != nil {
 				// 'parsedResponses' asserts one result per successive watch
 				// resolution (e.g. an order going from open to closed)
 				// start the injector before the watch side: it must never sit
@@ -3101,9 +3135,9 @@ func (this *testMainClass) testWsStaticallyBody(ch chan ccxt.AsyncResult[any], e
 				}
 				var results []any = r1.Value
 				var unifiedResult any
-				unifiedResultBytes, _ := json.Marshal(GetValue(results, 0))
+				unifiedResultBytes, _ := json.Marshal(results[0])
 				_ = json.Unmarshal(unifiedResultBytes, &unifiedResult)
-				this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, GetValue(data, "parsedResponse"))
+				this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, dataMap["parsedResponse"])
 				this.AssertWsSentMessages(exchange, url, data)
 			}
 			return nil
@@ -3115,16 +3149,14 @@ func (this *testMainClass) testWsStaticallyBody(ch chan ccxt.AsyncResult[any], e
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func (this *testMainClass) TestExchangeWsStaticallyAsync(exchangeName any, exchangeData any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) TestExchangeWsStaticallyAsync(exchangeName any, exchangeData any, testName *string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.testExchangeWsStaticallyBody(ch, exchangeName, exchangeData, optionalArgs...)
+	go this.testExchangeWsStaticallyBody(ch, exchangeName, exchangeData, testName)
 	return ch
 }
-func (this *testMainClass) testExchangeWsStaticallyBody(ch chan ccxt.AsyncResult[any], exchangeName any, exchangeData any, optionalArgs ...any) any {
+func (this *testMainClass) testExchangeWsStaticallyBody(ch chan ccxt.AsyncResult[any], exchangeName any, exchangeData any, testName *string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	testName := GetArg(optionalArgs, 0, nil)
-	_ = testName
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange(exchangeName, true)
 	var globalOptions any = exchange.SafeDict(exchangeData, "options", map[string]any{})
 	methods, _ := exchange.SafeDict(exchangeData, "methods", map[string]any{}).(map[string]any)
@@ -3137,43 +3169,49 @@ func (this *testMainClass) testExchangeWsStaticallyBody(ch chan ccxt.AsyncResult
 	}
 	for i := 0; i < len(methodsNames); i++ {
 		var method string = methodsNames[i]
-		var results any = exchange.SafeList(methods, method, []any{})
-		for j := 0; j < GetArrayLength(results); j++ {
-			var result any = exchange.SafeDict(results, j, map[string]any{})
-			var description any = GetValue(result, "description")
-			if (testName != nil) && (!IsEqual(testName, description)) {
+		results, _ := exchange.SafeList(methods, method, []any{}).([]any)
+		if results == nil {
+			results = []any{}
+		}
+		for j := 0; j < len(results); j++ {
+			result, _ := exchange.SafeDict(results, j, map[string]any{}).(map[string]any)
+			if result == nil {
+				result = map[string]any{}
+			}
+			var description any = result["description"]
+			if (testName != nil) && (*testName != description) {
 				continue
 			}
 			// a fresh exchange per entry: ws caches (trades, orderbooks,
 			// ohlcvs) and request-id counters survive between watch calls
 			// and would leak state across entries otherwise
 			exchange = this.InitOfflineExchange(exchangeName, true)
-			var isDisabled any = DerefScalar(exchange.SafeBool(result, "disabled", false))
-			if EvalTruthy(isDisabled) {
+			var isDisabled bool = *exchange.SafeBool(result, "disabled", false)
+			if isDisabled {
 				continue
 			}
-			var disabledString any = DerefScalar(exchange.SafeString(result, "disabled", ""))
+			var disabledString string = *exchange.SafeString(result, "disabled", "")
 			if disabledString != "" {
 				continue
 			}
-			var isDisabledCSharp any = DerefScalar(exchange.SafeString(result, "disabledCS"))
-			if (!IsEqual(isDisabledCSharp, nil)) && (this.Lang == "C#") {
+			var isDisabledCSharp *string = exchange.SafeString(result, "disabledCS")
+			if (isDisabledCSharp != nil) && (this.Lang == "C#") {
 				continue
 			}
-			var isDisabledGo any = DerefScalar(exchange.SafeString(result, "disabledGO"))
-			if (!IsEqual(isDisabledGo, nil)) && (this.Lang == "GO") {
+			var isDisabledGo *string = exchange.SafeString(result, "disabledGO")
+			if (isDisabledGo != nil) && (this.Lang == "GO") {
 				continue
 			}
-			var isDisabledJava any = DerefScalar(exchange.SafeString(result, "disabledJava"))
-			if (!IsEqual(isDisabledJava, nil)) && (this.Lang == "java") {
+			var isDisabledJava *string = exchange.SafeString(result, "disabledJava")
+			if (isDisabledJava != nil) && (this.Lang == "java") {
 				continue
 			}
-			var isDisabledPhp any = DerefScalar(exchange.SafeString(result, "disabledPHP"))
-			if (!IsEqual(isDisabledPhp, nil)) && (this.Lang == "PHP") {
+			var isDisabledPhp *string = exchange.SafeString(result, "disabledPHP")
+			if (isDisabledPhp != nil) && (this.Lang == "PHP") {
 				continue
 			}
-			var isDisabledRust any = DerefScalar(exchange.SafeString(result, "disabledRS"))
-			if (!IsEqual(isDisabledRust, nil)) && (this.Lang == "RUST") {
+			var isDisabledRust *string = exchange.SafeString(result, "disabledRS")
+			if (isDisabledRust != nil) && (this.Lang == "RUST") {
 				continue
 			}
 			exchange.ExtendExchangeOptions(globalOptions)
@@ -3193,7 +3231,7 @@ func (this *testMainClass) testExchangeWsStaticallyBody(ch chan ccxt.AsyncResult
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			if !EvalTruthy(IsSync()) {
+			if !IsSync() {
 
 				<-Close(exchange)
 			}
@@ -3210,41 +3248,48 @@ func (this *testMainClass) InitOfflineExchange(exchangeName any, isWs bool) ccxt
 	// is required for ids present in both namespaces (e.g. hyperliquid), whose markets/<id>.json
 	// holds the crypto markets. when a fixture is present, skip markets/currencies entirely so
 	// setMarkets rebuilds cleanly from the outcome markets
-	var predictionEvents any = nil
-	if EvalTruthy(this.PredictionTests) {
-		predictionEvents = this.LoadEventsFromFile(exchangeName)
+	var predictionEvents []any = nil
+	if this.PredictionTests {
+		predictionEvents, _ = this.LoadEventsFromFile(exchangeName).([]any)
 	}
 	var markets any = nil
 	var currencies any = nil
-	if IsEqual(predictionEvents, nil) {
+	if predictionEvents == nil {
 		markets = this.LoadMarketsFromFile(exchangeName)
 		currencies = this.LoadCurrenciesFromFile(exchangeName)
 	}
-	var wasmExecPath any = nil
-	var libraryPath any = nil
+	var wasmExecPath *string = nil
+	var libraryPath *string = nil
 	// const wasmExecPath = getRootDir () + '/src/test/static/binaries/wasm_exec.js';
 	// const ligherWasmPath = getRootDir () + 'ts/src/test/static/binaries/lighter-signer.wasm';
 	// const binaryPath = getRootDir () + '/ts/src/test/static/binaries/lighter-signer-linux-amd64.so';
 	// const librarypath = (this.lang === 'JS') ? ligherWasmPath : binaryPath;
-	var basePath any = Add(GetRootDir(), "ts/src/test/static/binaries/")
+	var basePath string = GetRootDir() + "ts/src/test/static/binaries/"
 	if exchangeName == "lighter" {
 		if this.Lang == "JS" {
-			wasmExecPath = Add(basePath, "wasm_exec.js")
-			libraryPath = Add(basePath, "lighter-signer.wasm")
+			wasmExecPathStr := basePath + "wasm_exec.js"
+			wasmExecPath = &wasmExecPathStr
+			libraryPathStr := basePath + "lighter-signer.wasm"
+			libraryPath = &libraryPathStr
 		} else {
-			if EvalTruthy(IsWindows()) {
-				libraryPath = Add(basePath, "lighter-signer-windows-amd64.dll")
-			} else if EvalTruthy(IsLinux()) {
-				if EvalTruthy(IsAmd64()) {
-					libraryPath = Add(basePath, "lighter-signer-linux-amd64.so")
+			if IsWindows() {
+				libraryPathStr2 := basePath + "lighter-signer-windows-amd64.dll"
+				libraryPath = &libraryPathStr2
+			} else if IsLinux() {
+				if IsAmd64() {
+					libraryPathStr3 := basePath + "lighter-signer-linux-amd64.so"
+					libraryPath = &libraryPathStr3
 				} else {
-					libraryPath = Add(basePath, "lighter-signer-linux-arm64.so")
+					libraryPathStr4 := basePath + "lighter-signer-linux-arm64.so"
+					libraryPath = &libraryPathStr4
 				}
 			} else {
-				if EvalTruthy(IsAmd64()) {
-					libraryPath = Add(basePath, "lighter-signer-darwin-x86.dylib")
+				if IsAmd64() {
+					libraryPathStr5 := basePath + "lighter-signer-darwin-x86.dylib"
+					libraryPath = &libraryPathStr5
 				} else {
-					libraryPath = Add(basePath, "lighter-signer-darwin-arm64.dylib")
+					libraryPathStr6 := basePath + "lighter-signer-darwin-arm64.dylib"
+					libraryPath = &libraryPathStr6
 				}
 			}
 		}
@@ -3296,18 +3341,21 @@ func (this *testMainClass) InitOfflineExchange(exchangeName any, isWs bool) ccxt
 	}
 	// rebuild this.markets from the events' nested markets (event -> markets -> outcomes) so
 	// outcome-addressed methods (fetchOrderBook/fetchTrades/createOrder/...) resolve offline
-	if !IsEqual(predictionEvents, nil) {
+	if predictionEvents != nil {
 		var eventMarkets []any = []any{}
-		for i := 0; i < GetArrayLength(predictionEvents); i++ {
-			var evMarkets any = exchange.SafeList(GetValue(predictionEvents, i), "markets", []any{})
-			for j := 0; j < GetArrayLength(evMarkets); j++ {
-				var evMarket any = GetValue(evMarkets, j)
+		for i := 0; i < len(predictionEvents); i++ {
+			evMarkets, _ := exchange.SafeList(predictionEvents[i], "markets", []any{}).([]any)
+			if evMarkets == nil {
+				evMarkets = []any{}
+			}
+			for j := 0; j < len(evMarkets); j++ {
+				var evMarket any = evMarkets[j]
 				// every market row must carry the unified market handle (PredictionMarket
 				// declares it required) — enforce it on the fixtures so a venue that stops
 				// setting it fails offline, not just in live tests. 'symbol' is deprecated
 				// on prediction structures and must be absent
-				Assert(!IsEqual(exchange.SafeString(evMarket, "market"), nil), Add(exchangeName, " static events fixture: market row missing the unified market handle"))
-				Assert(IsEqual(exchange.SafeString(evMarket, "symbol"), nil), Add(exchangeName, " static events fixture: market row must not carry the deprecated symbol key"))
+				Assert((exchange.SafeString(evMarket, "market") != nil), fmt.Sprint(exchangeName)+" static events fixture: market row missing the unified market handle")
+				Assert((exchange.SafeString(evMarket, "symbol") == nil), fmt.Sprint(exchangeName)+" static events fixture: market row must not carry the deprecated symbol key")
 				eventMarkets = append(eventMarkets, evMarket)
 			}
 		}
@@ -3318,17 +3366,15 @@ func (this *testMainClass) InitOfflineExchange(exchangeName any, isWs bool) ccxt
 	// not working in python if assigned  in the config dict
 	return exchange
 }
-func (this *testMainClass) TestExchangeRequestStaticallyAsync(exchangeName any, exchangeData any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) TestExchangeRequestStaticallyAsync(exchangeName any, exchangeData any, testName *string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.testExchangeRequestStaticallyBody(ch, exchangeName, exchangeData, optionalArgs...)
+	go this.testExchangeRequestStaticallyBody(ch, exchangeName, exchangeData, testName)
 	return ch
 }
-func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncResult[any], exchangeName any, exchangeData any, optionalArgs ...any) any {
+func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncResult[any], exchangeName any, exchangeData any, testName *string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// instantiate the exchange and make sure that we sink the requests to avoid an actual request
-	testName := GetArg(optionalArgs, 0, nil)
-	_ = testName
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange(exchangeName, false)
 	var globalOptions any = exchange.SafeDict(exchangeData, "options", map[string]any{})
 	// read apiKey/secret from the test file
@@ -3369,42 +3415,45 @@ func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncR
 	}
 	for i := 0; i < len(methodsNames); i++ {
 		var method string = methodsNames[i]
-		var results any = exchange.SafeList(methods, method, []any{})
-		for j := 0; j < GetArrayLength(results); j++ {
-			var result any = GetValue(results, j)
+		results, _ := exchange.SafeList(methods, method, []any{}).([]any)
+		if results == nil {
+			results = []any{}
+		}
+		for j := 0; j < len(results); j++ {
+			var result any = results[j]
 			var oldExchangeOptions map[string]any = exchange.GetOptions() // snapshot options;
 			var testExchangeOptions any = exchange.SafeValue(result, "options", map[string]any{})
 			// exchange.Setoptions(exchange.GetdeepExtend() (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests)
 			exchange.ExtendExchangeOptions(exchange.DeepExtend(oldExchangeOptions, testExchangeOptions))
 			var description any = exchange.SafeValue(result, "description")
-			if (testName != nil) && (!IsEqual(testName, description)) {
+			if (testName != nil) && (*testName != description) {
 				continue
 			}
-			var isDisabled any = DerefScalar(exchange.SafeBool(result, "disabled", false))
-			if EvalTruthy(isDisabled) {
+			var isDisabled bool = *exchange.SafeBool(result, "disabled", false)
+			if isDisabled {
 				continue
 			}
-			var disabledString any = DerefScalar(exchange.SafeString(result, "disabled", ""))
+			var disabledString string = *exchange.SafeString(result, "disabled", "")
 			if disabledString != "" {
 				continue
 			}
-			var isDisabledCSharp any = DerefScalar(exchange.SafeBool(result, "disabledCS", false))
-			if EvalTruthy((isDisabledCSharp)) && (this.Lang == "C#") {
+			var isDisabledCSharp bool = *exchange.SafeBool(result, "disabledCS", false)
+			if (isDisabledCSharp) && (this.Lang == "C#") {
 				continue
 			}
-			var isDisabledGo any = DerefScalar(exchange.SafeBool(result, "disabledGO", false))
-			if EvalTruthy((isDisabledGo)) && (this.Lang == "GO") {
+			var isDisabledGo bool = *exchange.SafeBool(result, "disabledGO", false)
+			if (isDisabledGo) && (this.Lang == "GO") {
 				continue
 			}
-			var isDisabledRust any = DerefScalar(exchange.SafeBool(result, "disabledRS", false))
-			if EvalTruthy(isDisabledRust) && (this.Lang == "RUST") {
+			var isDisabledRust bool = *exchange.SafeBool(result, "disabledRS", false)
+			if isDisabledRust && (this.Lang == "RUST") {
 				continue
 			}
-			var isDisabledJava any = DerefScalar(exchange.SafeBool(result, "disabledJava", false))
-			if EvalTruthy((isDisabledJava)) && (this.Lang == "java") {
+			var isDisabledJava bool = *exchange.SafeBool(result, "disabledJava", false)
+			if (isDisabledJava) && (this.Lang == "java") {
 				continue
 			}
-			var typeVar any = DerefScalar(exchange.SafeString(exchangeData, "outputType"))
+			var typeVar *string = exchange.SafeString(exchangeData, "outputType")
 			var skipKeys any = this.EffectiveSkipKeys(exchange, exchangeData, result)
 
 			r := <-this.TestRequestStaticallyAsync(exchange, method, result, typeVar, skipKeys)
@@ -3415,7 +3464,7 @@ func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncR
 			exchange.SetOptions(exchange.ConvertToSafeDictionary(exchange.DeepExtend(oldExchangeOptions, map[string]any{})))
 		}
 	}
-	if !EvalTruthy(IsSync()) {
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -3423,16 +3472,14 @@ func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncR
 	ch <- ccxt.AsyncResult[any]{Value: true} // in c# methods that will be used with promiseAll need to return something
 	return nil
 }
-func (this *testMainClass) TestExchangeResponseStaticallyAsync(exchangeName any, exchangeData any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) TestExchangeResponseStaticallyAsync(exchangeName any, exchangeData any, testName *string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.testExchangeResponseStaticallyBody(ch, exchangeName, exchangeData, optionalArgs...)
+	go this.testExchangeResponseStaticallyBody(ch, exchangeName, exchangeData, testName)
 	return ch
 }
-func (this *testMainClass) testExchangeResponseStaticallyBody(ch chan ccxt.AsyncResult[any], exchangeName any, exchangeData any, optionalArgs ...any) any {
+func (this *testMainClass) testExchangeResponseStaticallyBody(ch chan ccxt.AsyncResult[any], exchangeName any, exchangeData any, testName *string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	testName := GetArg(optionalArgs, 0, nil)
-	_ = testName
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange(exchangeName, false)
 	// read apiKey/secret from the test file
 	var apiKey *string = exchange.SafeString(exchangeData, "apiKey")
@@ -3468,39 +3515,42 @@ func (this *testMainClass) testExchangeResponseStaticallyBody(ch chan ccxt.Async
 	}
 	for i := 0; i < len(methodsNames); i++ {
 		var method string = methodsNames[i]
-		var results any = exchange.SafeList(methods, method, []any{})
-		for j := 0; j < GetArrayLength(results); j++ {
-			var result any = GetValue(results, j)
+		results, _ := exchange.SafeList(methods, method, []any{}).([]any)
+		if results == nil {
+			results = []any{}
+		}
+		for j := 0; j < len(results); j++ {
+			var result any = results[j]
 			var description any = exchange.SafeValue(result, "description")
 			var oldExchangeOptions map[string]any = exchange.GetOptions() // snapshot options;
 			var testExchangeOptions any = exchange.SafeValue(result, "options", map[string]any{})
 			// exchange.Setoptions(exchange.GetdeepExtend() (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests)
 			exchange.ExtendExchangeOptions(exchange.DeepExtend(oldExchangeOptions, testExchangeOptions))
-			var isDisabled any = DerefScalar(exchange.SafeBool(result, "disabled", false))
-			if EvalTruthy(isDisabled) {
+			var isDisabled bool = *exchange.SafeBool(result, "disabled", false)
+			if isDisabled {
 				continue
 			}
-			var isDisabledCSharp any = DerefScalar(exchange.SafeBool(result, "disabledCS", false))
-			if EvalTruthy((isDisabledCSharp)) && (this.Lang == "C#") {
+			var isDisabledCSharp bool = *exchange.SafeBool(result, "disabledCS", false)
+			if (isDisabledCSharp) && (this.Lang == "C#") {
 				continue
 			}
-			var isDisabledPHP any = DerefScalar(exchange.SafeBool(result, "disabledPHP", false))
-			if EvalTruthy((isDisabledPHP)) && (this.Lang == "PHP") {
+			var isDisabledPHP bool = *exchange.SafeBool(result, "disabledPHP", false)
+			if (isDisabledPHP) && (this.Lang == "PHP") {
 				continue
 			}
-			if (testName != nil) && (!IsEqual(testName, description)) {
+			if (testName != nil) && (*testName != description) {
 				continue
 			}
-			var isDisabledGO any = DerefScalar(exchange.SafeBool(result, "disabledGO", false))
-			if EvalTruthy((isDisabledGO)) && (this.Lang == "GO") {
+			var isDisabledGO bool = *exchange.SafeBool(result, "disabledGO", false)
+			if (isDisabledGO) && (this.Lang == "GO") {
 				continue
 			}
-			var isDisabledRust any = DerefScalar(exchange.SafeBool(result, "disabledRS", false))
-			if EvalTruthy(isDisabledRust) && (this.Lang == "RUST") {
+			var isDisabledRust bool = *exchange.SafeBool(result, "disabledRS", false)
+			if isDisabledRust && (this.Lang == "RUST") {
 				continue
 			}
-			var isDisabledJava any = DerefScalar(exchange.SafeBool(result, "disabledJava", false))
-			if EvalTruthy((isDisabledJava)) && (this.Lang == "java") {
+			var isDisabledJava bool = *exchange.SafeBool(result, "disabledJava", false)
+			if (isDisabledJava) && (this.Lang == "java") {
 				continue
 			}
 			var skipKeys any = this.EffectiveSkipKeys(exchange, exchangeData, result)
@@ -3514,7 +3564,7 @@ func (this *testMainClass) testExchangeResponseStaticallyBody(ch chan ccxt.Async
 			exchange.ExtendExchangeOptions(exchange.DeepExtend(oldExchangeOptions, map[string]any{}))
 		}
 	}
-	if !EvalTruthy(IsSync()) {
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -3537,8 +3587,11 @@ func (this *testMainClass) GetNumberOfTestsFromExchange(exchange ccxt.ICoreExcha
 	}
 	for i := 0; i < len(methodsNames); i++ {
 		var method string = methodsNames[i]
-		var results any = exchange.SafeList(methods, method, []any{})
-		var resultsLength int = GetArrayLength(results)
+		results, _ := exchange.SafeList(methods, method, []any{}).([]any)
+		if results == nil {
+			results = []any{}
+		}
+		var resultsLength int = len(results)
 		sum = sum + resultsLength
 	}
 	return sum
@@ -3547,39 +3600,39 @@ func (this *testMainClass) CheckIfExchangeIsDisabled(exchangeName any, exchangeD
 	var exchange ccxt.ICoreExchange = InitExchange("Exchange", map[string]any{})
 	// prediction-market exchanges exist only in the async namespaces in python/php,
 	// so their fixtures declare asyncOnly and the sync harness skips them
-	var isAsyncOnly any = DerefScalar(exchange.SafeBool(exchangeData, "asyncOnly", false))
-	if EvalTruthy((isAsyncOnly)) && EvalTruthy(IsSync()) {
-		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is async-only, skipped by the sync test harness"))
+	var isAsyncOnly bool = *exchange.SafeBool(exchangeData, "asyncOnly", false)
+	if (isAsyncOnly) && IsSync() {
+		Dump("[TEST_WARNING] Exchange " + fmt.Sprint(exchangeName) + " is async-only, skipped by the sync test harness")
 		return true
 	}
-	var isDisabledPy any = DerefScalar(exchange.SafeBool(exchangeData, "disabledPy", false))
-	if EvalTruthy((isDisabledPy)) && (this.Lang == "PY") {
-		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in python"))
+	var isDisabledPy bool = *exchange.SafeBool(exchangeData, "disabledPy", false)
+	if (isDisabledPy) && (this.Lang == "PY") {
+		Dump("[TEST_WARNING] Exchange " + fmt.Sprint(exchangeName) + " is disabled in python")
 		return true
 	}
-	var isDisabledPHP any = DerefScalar(exchange.SafeBool(exchangeData, "disabledPHP", false))
-	if EvalTruthy((isDisabledPHP)) && (this.Lang == "PHP") {
-		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in php"))
+	var isDisabledPHP bool = *exchange.SafeBool(exchangeData, "disabledPHP", false)
+	if (isDisabledPHP) && (this.Lang == "PHP") {
+		Dump("[TEST_WARNING] Exchange " + fmt.Sprint(exchangeName) + " is disabled in php")
 		return true
 	}
-	var isDisabledCSharp any = DerefScalar(exchange.SafeBool(exchangeData, "disabledCS", false))
-	if EvalTruthy((isDisabledCSharp)) && (this.Lang == "C#") {
-		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in c#"))
+	var isDisabledCSharp bool = *exchange.SafeBool(exchangeData, "disabledCS", false)
+	if (isDisabledCSharp) && (this.Lang == "C#") {
+		Dump("[TEST_WARNING] Exchange " + fmt.Sprint(exchangeName) + " is disabled in c#")
 		return true
 	}
-	var isDisabledGO any = DerefScalar(exchange.SafeBool(exchangeData, "disabledGO", false))
-	if EvalTruthy((isDisabledGO)) && (this.Lang == "GO") {
-		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in go"))
+	var isDisabledGO bool = *exchange.SafeBool(exchangeData, "disabledGO", false)
+	if (isDisabledGO) && (this.Lang == "GO") {
+		Dump("[TEST_WARNING] Exchange " + fmt.Sprint(exchangeName) + " is disabled in go")
 		return true
 	}
-	var isDisabledRust any = DerefScalar(exchange.SafeBool(exchangeData, "disabledRS", false))
-	if EvalTruthy(isDisabledRust) && (this.Lang == "RUST") {
-		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in rust"))
+	var isDisabledRust bool = *exchange.SafeBool(exchangeData, "disabledRS", false)
+	if isDisabledRust && (this.Lang == "RUST") {
+		Dump("[TEST_WARNING] Exchange " + fmt.Sprint(exchangeName) + " is disabled in rust")
 		return true
 	}
-	var isDisabledJava any = DerefScalar(exchange.SafeBool(exchangeData, "disabledJava", false))
-	if EvalTruthy((isDisabledJava)) && (this.Lang == "java") {
-		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in java"))
+	var isDisabledJava bool = *exchange.SafeBool(exchangeData, "disabledJava", false)
+	if (isDisabledJava) && (this.Lang == "java") {
+		Dump("[TEST_WARNING] Exchange " + fmt.Sprint(exchangeName) + " is disabled in java")
 		return true
 	}
 	return false
@@ -3611,9 +3664,9 @@ func (this *testMainClass) runStaticTestsBody(ch chan ccxt.AsyncResult[any], typ
 	defer ReturnPanicError(ch)
 	// prediction-market exchanges keep their fixtures under static/<type>/prediction/ and are
 	// run separately via the --prediction flag (npm run request-ts-prediction / response-ts-prediction)
-	var folder any = Add(Add(Add(GetRootDir(), "./ts/src/test/static/"), typeVar), "/")
-	if EvalTruthy(this.PredictionTests) {
-		folder = Add(folder, "prediction/")
+	var folder string = GetRootDir() + "./ts/src/test/static/" + fmt.Sprint(typeVar) + "/"
+	if this.PredictionTests {
+		folder = folder + "prediction/"
 	}
 	var staticData map[string]any = this.LoadStaticData(folder, targetExchange)
 	if staticData == nil {
@@ -3687,17 +3740,17 @@ func (this *testMainClass) runStaticTestsBody(ch chan ccxt.AsyncResult[any], typ
 		}(this)
 
 	}
-	if EvalTruthy(this.RequestTestsFailed) || EvalTruthy(this.ResponseTestsFailed) || EvalTruthy(this.StaticWsTestsFailed) {
+	if this.RequestTestsFailed || this.ResponseTestsFailed || this.StaticWsTestsFailed {
 		ExitScript(1)
 	} else {
 		var prefix string
-		if EvalTruthy((IsSync())) {
+		if IsSync() {
 			prefix = "[SYNC]"
 		} else {
 			prefix = ""
 		}
-		var successMessage any = Add(Add("["+this.Lang+"]"+prefix+"[TEST_SUCCESS] "+strconv.Itoa(sum)+" static ", typeVar), " tests passed.")
-		Dump(Add("[INFO]", successMessage))
+		var successMessage string = "[" + this.Lang + "]" + prefix + "[TEST_SUCCESS] " + strconv.Itoa(sum) + " static " + fmt.Sprint(typeVar) + " tests passed."
+		Dump("[INFO]" + successMessage)
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true} // required in c#
@@ -3734,7 +3787,7 @@ func (this *testMainClass) runStaticWsTestsBody(ch chan ccxt.AsyncResult[any], e
 	//  -----------------------------------------------------------------------------
 	//  --- static ws tests: replay canned frames into the ws message handlers ------
 	//  -----------------------------------------------------------------------------
-	if EvalTruthy(IsSync()) {
+	if IsSync() {
 
 		// watch methods are async-only, there is nothing to test in the
 		// synchronous python/php flavours
@@ -3789,8 +3842,8 @@ func (this *testMainClass) testBit2meBody(ch chan ccxt.AsyncResult[any]) any {
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "brokerId"), id), "bit2me - brokerId not in options")
-	var request any = map[string]any{}
+	Assert(IsEqual(exchange.GetOptions()["brokerId"], id), "bit2me - brokerId not in options")
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -3801,7 +3854,7 @@ func (this *testMainClass) testBit2meBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -3817,11 +3870,11 @@ func (this *testMainClass) testBit2meBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var clientOrderId *string = exchange.SafeString(request, "clientOrderId")
+	var clientOrderIdStr1 string
 	if clientOrderId != nil {
-		Assert((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id+"-")), "bit2me - clientOrderId: "+*clientOrderId+" does not start with the broker id "+id)
-	} else {
-		Assert((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id+"-")), nil)
+		clientOrderIdStr1 = *clientOrderId
 	}
+	Assert((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id+"-")), "bit2me - clientOrderId: "+clientOrderIdStr1+" does not start with the broker id "+id)
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -3832,7 +3885,7 @@ func (this *testMainClass) testBit2meBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -3849,9 +3902,9 @@ func (this *testMainClass) testBit2meBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var customClientOrderId any = GetValue(request, "clientOrderId")
-	Assert((customClientOrderId == "my-order"), Add(Add("bit2me - custom clientOrderId: ", customClientOrderId), " should be sent as given, the broker id is only added when none is provided"))
-	if !EvalTruthy(IsSync()) {
+	var customClientOrderId any = request["clientOrderId"]
+	Assert((customClientOrderId == "my-order"), "bit2me - custom clientOrderId: "+fmt.Sprint(customClientOrderId)+" should be sent as given, the broker id is only added when none is provided")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -3898,11 +3951,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var clientOrderId *string = exchange.SafeString(spotOrderRequest, "newClientOrderId")
+	var clientOrderIdStr1 string
 	if clientOrderId != nil {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, spotId)), true), "binance - spot clientOrderId: "+*clientOrderId+" does not start with spotId"+spotId)
-	} else {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, spotId)), true), nil)
+		clientOrderIdStr1 = *clientOrderId
 	}
+	Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, spotId)), true), "binance - spot clientOrderId: "+clientOrderIdStr1+" does not start with spotId"+spotId)
 	var swapOrderRequest any = map[string]any{}
 
 	{
@@ -3957,18 +4010,18 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	// linear swap
 	var clientOrderIdSwap *string = exchange.SafeString(swapOrderRequest, "newClientOrderId")
+	var clientOrderIdSwapStr1 string
 	if clientOrderIdSwap != nil {
-		Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, swapId)), true), "binance - swap clientOrderId: "+*clientOrderIdSwap+" does not start with swapId"+swapId)
-	} else {
-		Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, swapId)), true), nil)
+		clientOrderIdSwapStr1 = *clientOrderIdSwap
 	}
+	Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, swapId)), true), "binance - swap clientOrderId: "+clientOrderIdSwapStr1+" does not start with swapId"+swapId)
 	// inverse swap
 	var clientOrderIdInverse *string = exchange.SafeString(swapInverseOrderRequest, "newClientOrderId")
+	var clientOrderIdInverseStr1 string
 	if clientOrderIdInverse != nil {
-		Assert(IsEqual((clientOrderIdInverse != nil && strings.HasPrefix(*clientOrderIdInverse, inverseSwapId)), true), "binance - swap clientOrderIdInverse: "+*clientOrderIdInverse+" does not start with swapId"+inverseSwapId)
-	} else {
-		Assert(IsEqual((clientOrderIdInverse != nil && strings.HasPrefix(*clientOrderIdInverse, inverseSwapId)), true), nil)
+		clientOrderIdInverseStr1 = *clientOrderIdInverse
 	}
+	Assert(IsEqual((clientOrderIdInverse != nil && strings.HasPrefix(*clientOrderIdInverse, inverseSwapId)), true), "binance - swap clientOrderIdInverse: "+clientOrderIdInverseStr1+" does not start with swapId"+inverseSwapId)
 	// defaultType swap routes spot-style symbols by defaultSubType: unset or linear -> USDⓈ-M, inverse -> COIN-M
 	exchange.ExtendExchangeOptions(map[string]any{
 		"defaultType": "swap",
@@ -4000,11 +4053,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var swapNoSubTypeId *string = exchange.SafeString(swapNoSubTypeRequest, "newClientOrderId")
+	var swapNoSubTypeIdStr1 string
 	if swapNoSubTypeId != nil {
-		Assert(IsEqual((swapNoSubTypeId != nil && strings.HasPrefix(*swapNoSubTypeId, swapId)), true), "binance - defaultType swap without subType clientOrderId: "+*swapNoSubTypeId+" does not start with swapId"+swapId)
-	} else {
-		Assert(IsEqual((swapNoSubTypeId != nil && strings.HasPrefix(*swapNoSubTypeId, swapId)), true), nil)
+		swapNoSubTypeIdStr1 = *swapNoSubTypeId
 	}
+	Assert(IsEqual((swapNoSubTypeId != nil && strings.HasPrefix(*swapNoSubTypeId, swapId)), true), "binance - defaultType swap without subType clientOrderId: "+swapNoSubTypeIdStr1+" does not start with swapId"+swapId)
 	exchange.ExtendExchangeOptions(map[string]any{
 		"defaultSubType": "linear",
 	})
@@ -4035,11 +4088,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var swapLinearId *string = exchange.SafeString(swapLinearRequest, "newClientOrderId")
+	var swapLinearIdStr1 string
 	if swapLinearId != nil {
-		Assert(IsEqual((swapLinearId != nil && strings.HasPrefix(*swapLinearId, swapId)), true), "binance - defaultType swap linear clientOrderId: "+*swapLinearId+" does not start with swapId"+swapId)
-	} else {
-		Assert(IsEqual((swapLinearId != nil && strings.HasPrefix(*swapLinearId, swapId)), true), nil)
+		swapLinearIdStr1 = *swapLinearId
 	}
+	Assert(IsEqual((swapLinearId != nil && strings.HasPrefix(*swapLinearId, swapId)), true), "binance - defaultType swap linear clientOrderId: "+swapLinearIdStr1+" does not start with swapId"+swapId)
 	exchange.ExtendExchangeOptions(map[string]any{
 		"defaultSubType": "inverse",
 	})
@@ -4070,11 +4123,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var swapInverseId *string = exchange.SafeString(swapInverseRequest, "newClientOrderId")
+	var swapInverseIdStr1 string
 	if swapInverseId != nil {
-		Assert(IsEqual((swapInverseId != nil && strings.HasPrefix(*swapInverseId, inverseSwapId)), true), "binance - defaultType swap inverse clientOrderId: "+*swapInverseId+" does not start with inverseSwapId"+inverseSwapId)
-	} else {
-		Assert(IsEqual((swapInverseId != nil && strings.HasPrefix(*swapInverseId, inverseSwapId)), true), nil)
+		swapInverseIdStr1 = *swapInverseId
 	}
+	Assert(IsEqual((swapInverseId != nil && strings.HasPrefix(*swapInverseId, inverseSwapId)), true), "binance - defaultType swap inverse clientOrderId: "+swapInverseIdStr1+" does not start with inverseSwapId"+inverseSwapId)
 	exchange.ExtendExchangeOptions(map[string]any{
 		"defaultType": "spot",
 	})
@@ -4112,11 +4165,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var clientAlgoIdSwap *string = exchange.SafeString(swapAlgoOrderRequest, "clientAlgoId")
 	Assert((clientAlgoIdSwap != nil), "binance - swap conditional order must send clientAlgoId")
+	var clientAlgoIdSwapStr1 string
 	if clientAlgoIdSwap != nil {
-		Assert(IsEqual((clientAlgoIdSwap != nil && strings.HasPrefix(*clientAlgoIdSwap, swapId)), true), "binance - swap clientAlgoId: "+*clientAlgoIdSwap+" does not start with swapId"+swapId)
-	} else {
-		Assert(IsEqual((clientAlgoIdSwap != nil && strings.HasPrefix(*clientAlgoIdSwap, swapId)), true), nil)
+		clientAlgoIdSwapStr1 = *clientAlgoIdSwap
 	}
+	Assert(IsEqual((clientAlgoIdSwap != nil && strings.HasPrefix(*clientAlgoIdSwap, swapId)), true), "binance - swap clientAlgoId: "+clientAlgoIdSwapStr1+" does not start with swapId"+swapId)
 	// inverse swap conditional order
 	var inverseAlgoOrderRequest any = map[string]any{}
 
@@ -4148,11 +4201,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var clientAlgoIdInverse *string = exchange.SafeString(inverseAlgoOrderRequest, "clientAlgoId")
 	Assert((clientAlgoIdInverse != nil), "binance - inverse swap conditional order must send clientAlgoId")
+	var clientAlgoIdInverseStr1 string
 	if clientAlgoIdInverse != nil {
-		Assert(IsEqual((clientAlgoIdInverse != nil && strings.HasPrefix(*clientAlgoIdInverse, inverseSwapId)), true), "binance - inverse swap clientAlgoId: "+*clientAlgoIdInverse+" does not start with inverseSwapId"+inverseSwapId)
-	} else {
-		Assert(IsEqual((clientAlgoIdInverse != nil && strings.HasPrefix(*clientAlgoIdInverse, inverseSwapId)), true), nil)
+		clientAlgoIdInverseStr1 = *clientAlgoIdInverse
 	}
+	Assert(IsEqual((clientAlgoIdInverse != nil && strings.HasPrefix(*clientAlgoIdInverse, inverseSwapId)), true), "binance - inverse swap clientAlgoId: "+clientAlgoIdInverseStr1+" does not start with inverseSwapId"+inverseSwapId)
 	var createOrdersRequest any = map[string]any{}
 
 	{
@@ -4191,15 +4244,21 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var batchOrders any = exchange.SafeList(createOrdersRequest, "batchOrders", []any{})
-	for i := 0; i < GetArrayLength(batchOrders); i++ {
-		var current any = exchange.SafeDict(batchOrders, i, map[string]any{})
-		var currentClientOrderId *string = exchange.SafeString(current, "newClientOrderId")
-		if currentClientOrderId != nil {
-			Assert(IsEqual((currentClientOrderId != nil && strings.HasPrefix(*currentClientOrderId, swapId)), true), "binance createOrders - clientOrderId: "+*currentClientOrderId+" does not start with swapId"+swapId)
-		} else {
-			Assert(IsEqual((currentClientOrderId != nil && strings.HasPrefix(*currentClientOrderId, swapId)), true), nil)
+	batchOrders, _ := exchange.SafeList(createOrdersRequest, "batchOrders", []any{}).([]any)
+	if batchOrders == nil {
+		batchOrders = []any{}
+	}
+	for i := 0; i < len(batchOrders); i++ {
+		current, _ := exchange.SafeDict(batchOrders, i, map[string]any{}).(map[string]any)
+		if current == nil {
+			current = map[string]any{}
 		}
+		var currentClientOrderId *string = exchange.SafeString(current, "newClientOrderId")
+		var currentClientOrderIdStr1 string
+		if currentClientOrderId != nil {
+			currentClientOrderIdStr1 = *currentClientOrderId
+		}
+		Assert(IsEqual((currentClientOrderId != nil && strings.HasPrefix(*currentClientOrderId, swapId)), true), "binance createOrders - clientOrderId: "+currentClientOrderIdStr1+" does not start with swapId"+swapId)
 	}
 	// linear conditional orders cannot be batched
 	var linearConditionalBatchNotSupported bool = false
@@ -4285,11 +4344,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 	var inverseConditionalBatchOrder any = exchange.SafeDict(inverseConditionalBatchOrders, 0, map[string]any{})
 	var inverseConditionalClientOrderId *string = exchange.SafeString(inverseConditionalBatchOrder, "newClientOrderId")
 	Assert((inverseConditionalClientOrderId != nil), "binance createOrders - inverse conditional order must send newClientOrderId")
+	var inverseConditionalClientOrderIdStr1 string
 	if inverseConditionalClientOrderId != nil {
-		Assert((inverseConditionalClientOrderId != nil && strings.HasPrefix(*inverseConditionalClientOrderId, inverseSwapId)), "binance createOrders - inverse conditional clientOrderId: "+*inverseConditionalClientOrderId+" does not start with inverseSwapId"+inverseSwapId)
-	} else {
-		Assert((inverseConditionalClientOrderId != nil && strings.HasPrefix(*inverseConditionalClientOrderId, inverseSwapId)), nil)
+		inverseConditionalClientOrderIdStr1 = *inverseConditionalClientOrderId
 	}
+	Assert((inverseConditionalClientOrderId != nil && strings.HasPrefix(*inverseConditionalClientOrderId, inverseSwapId)), "binance createOrders - inverse conditional clientOrderId: "+inverseConditionalClientOrderIdStr1+" does not start with inverseSwapId"+inverseSwapId)
 	// quarterly futures use the prefix of their fapi/dapi side, not the inverse one
 	var linearFutureOrderRequest any = map[string]any{}
 
@@ -4318,11 +4377,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var clientOrderIdLinearFuture *string = exchange.SafeString(linearFutureOrderRequest, "newClientOrderId")
+	var clientOrderIdLinearFutureStr1 string
 	if clientOrderIdLinearFuture != nil {
-		Assert(IsEqual((clientOrderIdLinearFuture != nil && strings.HasPrefix(*clientOrderIdLinearFuture, swapId)), true), "binance - linear future clientOrderId: "+*clientOrderIdLinearFuture+" does not start with swapId"+swapId)
-	} else {
-		Assert(IsEqual((clientOrderIdLinearFuture != nil && strings.HasPrefix(*clientOrderIdLinearFuture, swapId)), true), nil)
+		clientOrderIdLinearFutureStr1 = *clientOrderIdLinearFuture
 	}
+	Assert(IsEqual((clientOrderIdLinearFuture != nil && strings.HasPrefix(*clientOrderIdLinearFuture, swapId)), true), "binance - linear future clientOrderId: "+clientOrderIdLinearFutureStr1+" does not start with swapId"+swapId)
 	var inverseFutureOrderRequest any = map[string]any{}
 
 	{
@@ -4350,11 +4409,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var clientOrderIdInverseFuture *string = exchange.SafeString(inverseFutureOrderRequest, "newClientOrderId")
+	var clientOrderIdInverseFutureStr1 string
 	if clientOrderIdInverseFuture != nil {
-		Assert(IsEqual((clientOrderIdInverseFuture != nil && strings.HasPrefix(*clientOrderIdInverseFuture, inverseSwapId)), true), "binance - inverse future clientOrderId: "+*clientOrderIdInverseFuture+" does not start with inverseSwapId"+inverseSwapId)
-	} else {
-		Assert(IsEqual((clientOrderIdInverseFuture != nil && strings.HasPrefix(*clientOrderIdInverseFuture, inverseSwapId)), true), nil)
+		clientOrderIdInverseFutureStr1 = *clientOrderIdInverseFuture
 	}
+	Assert(IsEqual((clientOrderIdInverseFuture != nil && strings.HasPrefix(*clientOrderIdInverseFuture, inverseSwapId)), true), "binance - inverse future clientOrderId: "+clientOrderIdInverseFutureStr1+" does not start with inverseSwapId"+inverseSwapId)
 	// the option api takes clientOrderId instead of newClientOrderId
 	var optionOrderRequest any = map[string]any{}
 
@@ -4384,14 +4443,14 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var optionClientOrderId *string = exchange.SafeString(optionOrderRequest, "clientOrderId")
 	Assert((optionClientOrderId != nil), "binance - option order must send clientOrderId")
+	var optionClientOrderIdStr1 string
 	if optionClientOrderId != nil {
-		Assert((optionClientOrderId != nil && strings.HasPrefix(*optionClientOrderId, inverseSwapId)), "binance - option clientOrderId: "+*optionClientOrderId+" does not start with the option broker id "+inverseSwapId)
-	} else {
-		Assert((optionClientOrderId != nil && strings.HasPrefix(*optionClientOrderId, inverseSwapId)), nil)
+		optionClientOrderIdStr1 = *optionClientOrderId
 	}
+	Assert((optionClientOrderId != nil && strings.HasPrefix(*optionClientOrderId, inverseSwapId)), "binance - option clientOrderId: "+optionClientOrderIdStr1+" does not start with the option broker id "+inverseSwapId)
 	// the implicit order endpoints inject the broker id of their api section
 	// skipped in the sync flavours: callExchangeMethodDynamically is async-only there
-	if !EvalTruthy(IsSync()) {
+	if !IsSync() {
 		var implicitDapiOrderRequest any = map[string]any{}
 
 		{
@@ -4426,11 +4485,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 
 		}
 		var implicitDapiClientOrderId *string = exchange.SafeString(implicitDapiOrderRequest, "newClientOrderId")
+		var implicitDapiClientOrderIdStr1 string
 		if implicitDapiClientOrderId != nil {
-			Assert(IsEqual((implicitDapiClientOrderId != nil && strings.HasPrefix(*implicitDapiClientOrderId, inverseSwapId)), true), "binance - implicit dapi clientOrderId: "+*implicitDapiClientOrderId+" does not start with inverseSwapId"+inverseSwapId)
-		} else {
-			Assert(IsEqual((implicitDapiClientOrderId != nil && strings.HasPrefix(*implicitDapiClientOrderId, inverseSwapId)), true), nil)
+			implicitDapiClientOrderIdStr1 = *implicitDapiClientOrderId
 		}
+		Assert(IsEqual((implicitDapiClientOrderId != nil && strings.HasPrefix(*implicitDapiClientOrderId, inverseSwapId)), true), "binance - implicit dapi clientOrderId: "+implicitDapiClientOrderIdStr1+" does not start with inverseSwapId"+inverseSwapId)
 		var implicitDapiBatchRequest any = map[string]any{}
 
 		{
@@ -4470,11 +4529,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		var implicitDapiBatchOrder any = exchange.SafeDict(implicitDapiBatchOrders, 0, map[string]any{})
 		var implicitDapiBatchClientOrderId *string = exchange.SafeString(implicitDapiBatchOrder, "newClientOrderId")
 		Assert((implicitDapiBatchClientOrderId != nil), "binance - implicit dapi batch order must inject newClientOrderId")
+		var implicitDapiBatchClientOrderIdStr1 string
 		if implicitDapiBatchClientOrderId != nil {
-			Assert((implicitDapiBatchClientOrderId != nil && strings.HasPrefix(*implicitDapiBatchClientOrderId, inverseSwapId)), "binance - implicit dapi batch clientOrderId: "+*implicitDapiBatchClientOrderId+" does not start with inverseSwapId"+inverseSwapId)
-		} else {
-			Assert((implicitDapiBatchClientOrderId != nil && strings.HasPrefix(*implicitDapiBatchClientOrderId, inverseSwapId)), nil)
+			implicitDapiBatchClientOrderIdStr1 = *implicitDapiBatchClientOrderId
 		}
+		Assert((implicitDapiBatchClientOrderId != nil && strings.HasPrefix(*implicitDapiBatchClientOrderId, inverseSwapId)), "binance - implicit dapi batch clientOrderId: "+implicitDapiBatchClientOrderIdStr1+" does not start with inverseSwapId"+inverseSwapId)
 		// the implicit algo order endpoints take clientAlgoId instead of newClientOrderId
 		var implicitFapiAlgoOrderRequest any = map[string]any{}
 
@@ -4513,11 +4572,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitFapiClientAlgoId *string = exchange.SafeString(implicitFapiAlgoOrderRequest, "clientAlgoId")
 		Assert((implicitFapiClientAlgoId != nil), "binance - implicit fapi algo order must inject clientAlgoId")
+		var implicitFapiClientAlgoIdStr1 string
 		if implicitFapiClientAlgoId != nil {
-			Assert((implicitFapiClientAlgoId != nil && strings.HasPrefix(*implicitFapiClientAlgoId, swapId)), "binance - implicit fapi clientAlgoId: "+*implicitFapiClientAlgoId+" does not start with swapId"+swapId)
-		} else {
-			Assert((implicitFapiClientAlgoId != nil && strings.HasPrefix(*implicitFapiClientAlgoId, swapId)), nil)
+			implicitFapiClientAlgoIdStr1 = *implicitFapiClientAlgoId
 		}
+		Assert((implicitFapiClientAlgoId != nil && strings.HasPrefix(*implicitFapiClientAlgoId, swapId)), "binance - implicit fapi clientAlgoId: "+implicitFapiClientAlgoIdStr1+" does not start with swapId"+swapId)
 		// the papi order endpoints resolve the broker id from the path, not from the api section
 		var implicitPapiUmOrderRequest any = map[string]any{}
 
@@ -4554,11 +4613,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitPapiUmClientOrderId *string = exchange.SafeString(implicitPapiUmOrderRequest, "newClientOrderId")
 		Assert((implicitPapiUmClientOrderId != nil), "binance - implicit papi um order must inject newClientOrderId")
+		var implicitPapiUmClientOrderIdStr1 string
 		if implicitPapiUmClientOrderId != nil {
-			Assert((implicitPapiUmClientOrderId != nil && strings.HasPrefix(*implicitPapiUmClientOrderId, swapId)), "binance - implicit papi um clientOrderId: "+*implicitPapiUmClientOrderId+" does not start with swapId"+swapId)
-		} else {
-			Assert((implicitPapiUmClientOrderId != nil && strings.HasPrefix(*implicitPapiUmClientOrderId, swapId)), nil)
+			implicitPapiUmClientOrderIdStr1 = *implicitPapiUmClientOrderId
 		}
+		Assert((implicitPapiUmClientOrderId != nil && strings.HasPrefix(*implicitPapiUmClientOrderId, swapId)), "binance - implicit papi um clientOrderId: "+implicitPapiUmClientOrderIdStr1+" does not start with swapId"+swapId)
 		var implicitPapiCmOrderRequest any = map[string]any{}
 
 		{
@@ -4594,11 +4653,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitPapiCmClientOrderId *string = exchange.SafeString(implicitPapiCmOrderRequest, "newClientOrderId")
 		Assert((implicitPapiCmClientOrderId != nil), "binance - implicit papi cm order must inject newClientOrderId")
+		var implicitPapiCmClientOrderIdStr1 string
 		if implicitPapiCmClientOrderId != nil {
-			Assert((implicitPapiCmClientOrderId != nil && strings.HasPrefix(*implicitPapiCmClientOrderId, inverseSwapId)), "binance - implicit papi cm clientOrderId: "+*implicitPapiCmClientOrderId+" does not start with inverseSwapId"+inverseSwapId)
-		} else {
-			Assert((implicitPapiCmClientOrderId != nil && strings.HasPrefix(*implicitPapiCmClientOrderId, inverseSwapId)), nil)
+			implicitPapiCmClientOrderIdStr1 = *implicitPapiCmClientOrderId
 		}
+		Assert((implicitPapiCmClientOrderId != nil && strings.HasPrefix(*implicitPapiCmClientOrderId, inverseSwapId)), "binance - implicit papi cm clientOrderId: "+implicitPapiCmClientOrderIdStr1+" does not start with inverseSwapId"+inverseSwapId)
 		var implicitPapiMarginOrderRequest any = map[string]any{}
 
 		{
@@ -4634,11 +4693,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitPapiMarginClientOrderId *string = exchange.SafeString(implicitPapiMarginOrderRequest, "newClientOrderId")
 		Assert((implicitPapiMarginClientOrderId != nil), "binance - implicit papi margin order must inject newClientOrderId")
+		var implicitPapiMarginClientOrderIdStr1 string
 		if implicitPapiMarginClientOrderId != nil {
-			Assert((implicitPapiMarginClientOrderId != nil && strings.HasPrefix(*implicitPapiMarginClientOrderId, spotId)), "binance - implicit papi margin clientOrderId: "+*implicitPapiMarginClientOrderId+" does not start with spotId"+spotId)
-		} else {
-			Assert((implicitPapiMarginClientOrderId != nil && strings.HasPrefix(*implicitPapiMarginClientOrderId, spotId)), nil)
+			implicitPapiMarginClientOrderIdStr1 = *implicitPapiMarginClientOrderId
 		}
+		Assert((implicitPapiMarginClientOrderId != nil && strings.HasPrefix(*implicitPapiMarginClientOrderId, spotId)), "binance - implicit papi margin clientOrderId: "+implicitPapiMarginClientOrderIdStr1+" does not start with spotId"+spotId)
 		var implicitSapiMarginOrderRequest any = map[string]any{}
 
 		{
@@ -4674,11 +4733,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitSapiMarginClientOrderId *string = exchange.SafeString(implicitSapiMarginOrderRequest, "newClientOrderId")
 		Assert((implicitSapiMarginClientOrderId != nil), "binance - implicit sapi margin order must inject newClientOrderId")
+		var implicitSapiMarginClientOrderIdStr1 string
 		if implicitSapiMarginClientOrderId != nil {
-			Assert((implicitSapiMarginClientOrderId != nil && strings.HasPrefix(*implicitSapiMarginClientOrderId, spotId)), "binance - implicit sapi margin clientOrderId: "+*implicitSapiMarginClientOrderId+" does not start with spotId"+spotId)
-		} else {
-			Assert((implicitSapiMarginClientOrderId != nil && strings.HasPrefix(*implicitSapiMarginClientOrderId, spotId)), nil)
+			implicitSapiMarginClientOrderIdStr1 = *implicitSapiMarginClientOrderId
 		}
+		Assert((implicitSapiMarginClientOrderId != nil && strings.HasPrefix(*implicitSapiMarginClientOrderId, spotId)), "binance - implicit sapi margin clientOrderId: "+implicitSapiMarginClientOrderIdStr1+" does not start with spotId"+spotId)
 		// the papi um algo order endpoint takes clientAlgoId
 		var implicitPapiUmAlgoOrderRequest any = map[string]any{}
 
@@ -4717,11 +4776,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitPapiUmClientAlgoId *string = exchange.SafeString(implicitPapiUmAlgoOrderRequest, "clientAlgoId")
 		Assert((implicitPapiUmClientAlgoId != nil), "binance - implicit papi um algo order must inject clientAlgoId")
+		var implicitPapiUmClientAlgoIdStr1 string
 		if implicitPapiUmClientAlgoId != nil {
-			Assert((implicitPapiUmClientAlgoId != nil && strings.HasPrefix(*implicitPapiUmClientAlgoId, swapId)), "binance - implicit papi um clientAlgoId: "+*implicitPapiUmClientAlgoId+" does not start with swapId"+swapId)
-		} else {
-			Assert((implicitPapiUmClientAlgoId != nil && strings.HasPrefix(*implicitPapiUmClientAlgoId, swapId)), nil)
+			implicitPapiUmClientAlgoIdStr1 = *implicitPapiUmClientAlgoId
 		}
+		Assert((implicitPapiUmClientAlgoId != nil && strings.HasPrefix(*implicitPapiUmClientAlgoId, swapId)), "binance - implicit papi um clientAlgoId: "+implicitPapiUmClientAlgoIdStr1+" does not start with swapId"+swapId)
 		// the papi cm conditional order endpoint takes newClientStrategyId
 		var implicitPapiCmConditionalOrderRequest any = map[string]any{}
 
@@ -4759,11 +4818,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitPapiCmStrategyId *string = exchange.SafeString(implicitPapiCmConditionalOrderRequest, "newClientStrategyId")
 		Assert((implicitPapiCmStrategyId != nil), "binance - implicit papi cm conditional order must inject newClientStrategyId")
+		var implicitPapiCmStrategyIdStr1 string
 		if implicitPapiCmStrategyId != nil {
-			Assert((implicitPapiCmStrategyId != nil && strings.HasPrefix(*implicitPapiCmStrategyId, inverseSwapId)), "binance - implicit papi cm newClientStrategyId: "+*implicitPapiCmStrategyId+" does not start with inverseSwapId"+inverseSwapId)
-		} else {
-			Assert((implicitPapiCmStrategyId != nil && strings.HasPrefix(*implicitPapiCmStrategyId, inverseSwapId)), nil)
+			implicitPapiCmStrategyIdStr1 = *implicitPapiCmStrategyId
 		}
+		Assert((implicitPapiCmStrategyId != nil && strings.HasPrefix(*implicitPapiCmStrategyId, inverseSwapId)), "binance - implicit papi cm newClientStrategyId: "+implicitPapiCmStrategyIdStr1+" does not start with inverseSwapId"+inverseSwapId)
 		var implicitPapiUmConditionalOrderRequest any = map[string]any{}
 
 		{
@@ -4800,11 +4859,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitPapiUmStrategyId *string = exchange.SafeString(implicitPapiUmConditionalOrderRequest, "newClientStrategyId")
 		Assert((implicitPapiUmStrategyId != nil), "binance - implicit papi um conditional order must inject newClientStrategyId")
+		var implicitPapiUmStrategyIdStr1 string
 		if implicitPapiUmStrategyId != nil {
-			Assert((implicitPapiUmStrategyId != nil && strings.HasPrefix(*implicitPapiUmStrategyId, swapId)), "binance - implicit papi um newClientStrategyId: "+*implicitPapiUmStrategyId+" does not start with swapId"+swapId)
-		} else {
-			Assert((implicitPapiUmStrategyId != nil && strings.HasPrefix(*implicitPapiUmStrategyId, swapId)), nil)
+			implicitPapiUmStrategyIdStr1 = *implicitPapiUmStrategyId
 		}
+		Assert((implicitPapiUmStrategyId != nil && strings.HasPrefix(*implicitPapiUmStrategyId, swapId)), "binance - implicit papi um newClientStrategyId: "+implicitPapiUmStrategyIdStr1+" does not start with swapId"+swapId)
 		// the eapi order endpoints take clientOrderId
 		var implicitEapiOrderRequest any = map[string]any{}
 
@@ -4840,11 +4899,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitEapiClientOrderId *string = exchange.SafeString(implicitEapiOrderRequest, "clientOrderId")
 		Assert((implicitEapiClientOrderId != nil), "binance - implicit eapi order must inject clientOrderId")
+		var implicitEapiClientOrderIdStr1 string
 		if implicitEapiClientOrderId != nil {
-			Assert((implicitEapiClientOrderId != nil && strings.HasPrefix(*implicitEapiClientOrderId, inverseSwapId)), "binance - implicit eapi clientOrderId: "+*implicitEapiClientOrderId+" does not start with the option broker id "+inverseSwapId)
-		} else {
-			Assert((implicitEapiClientOrderId != nil && strings.HasPrefix(*implicitEapiClientOrderId, inverseSwapId)), nil)
+			implicitEapiClientOrderIdStr1 = *implicitEapiClientOrderId
 		}
+		Assert((implicitEapiClientOrderId != nil && strings.HasPrefix(*implicitEapiClientOrderId, inverseSwapId)), "binance - implicit eapi clientOrderId: "+implicitEapiClientOrderIdStr1+" does not start with the option broker id "+inverseSwapId)
 		var implicitEapiBatchRequest any = map[string]any{}
 
 		{
@@ -4883,11 +4942,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		var implicitEapiBatchOrder any = exchange.SafeDict(implicitEapiBatchOrders, 0, map[string]any{})
 		var implicitEapiBatchClientOrderId *string = exchange.SafeString(implicitEapiBatchOrder, "clientOrderId")
 		Assert((implicitEapiBatchClientOrderId != nil), "binance - implicit eapi batch order must inject clientOrderId")
+		var implicitEapiBatchClientOrderIdStr1 string
 		if implicitEapiBatchClientOrderId != nil {
-			Assert((implicitEapiBatchClientOrderId != nil && strings.HasPrefix(*implicitEapiBatchClientOrderId, inverseSwapId)), "binance - implicit eapi batch clientOrderId: "+*implicitEapiBatchClientOrderId+" does not start with the option broker id "+inverseSwapId)
-		} else {
-			Assert((implicitEapiBatchClientOrderId != nil && strings.HasPrefix(*implicitEapiBatchClientOrderId, inverseSwapId)), nil)
+			implicitEapiBatchClientOrderIdStr1 = *implicitEapiBatchClientOrderId
 		}
+		Assert((implicitEapiBatchClientOrderId != nil && strings.HasPrefix(*implicitEapiBatchClientOrderId, inverseSwapId)), "binance - implicit eapi batch clientOrderId: "+implicitEapiBatchClientOrderIdStr1+" does not start with the option broker id "+inverseSwapId)
 		// the equity order endpoint takes clientOrderId
 		var implicitEquityOrderRequest any = map[string]any{}
 
@@ -4924,11 +4983,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitEquityClientOrderId *string = exchange.SafeString(implicitEquityOrderRequest, "clientOrderId")
 		Assert((implicitEquityClientOrderId != nil), "binance - implicit equity order must inject clientOrderId")
+		var implicitEquityClientOrderIdStr1 string
 		if implicitEquityClientOrderId != nil {
-			Assert((implicitEquityClientOrderId != nil && strings.HasPrefix(*implicitEquityClientOrderId, spotId)), "binance - implicit equity clientOrderId: "+*implicitEquityClientOrderId+" does not start with spotId"+spotId)
-		} else {
-			Assert((implicitEquityClientOrderId != nil && strings.HasPrefix(*implicitEquityClientOrderId, spotId)), nil)
+			implicitEquityClientOrderIdStr1 = *implicitEquityClientOrderId
 		}
+		Assert((implicitEquityClientOrderId != nil && strings.HasPrefix(*implicitEquityClientOrderId, spotId)), "binance - implicit equity clientOrderId: "+implicitEquityClientOrderIdStr1+" does not start with spotId"+spotId)
 		// the order list endpoints inject a listClientOrderId and one client order id per leg
 		var implicitOcoListRequest any = map[string]any{}
 
@@ -4968,11 +5027,11 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		var ocoAboveClientOrderId *string = exchange.SafeString(implicitOcoListRequest, "aboveClientOrderId")
 		var ocoBelowClientOrderId *string = exchange.SafeString(implicitOcoListRequest, "belowClientOrderId")
 		Assert((ocoListClientOrderId != nil), "binance - implicit oco list must inject listClientOrderId")
+		var ocoListClientOrderIdStr1 string
 		if ocoListClientOrderId != nil {
-			Assert((ocoListClientOrderId != nil && strings.HasPrefix(*ocoListClientOrderId, spotId)), "binance - implicit oco listClientOrderId: "+*ocoListClientOrderId+" does not start with spotId"+spotId)
-		} else {
-			Assert((ocoListClientOrderId != nil && strings.HasPrefix(*ocoListClientOrderId, spotId)), nil)
+			ocoListClientOrderIdStr1 = *ocoListClientOrderId
 		}
+		Assert((ocoListClientOrderId != nil && strings.HasPrefix(*ocoListClientOrderId, spotId)), "binance - implicit oco listClientOrderId: "+ocoListClientOrderIdStr1+" does not start with spotId"+spotId)
 		Assert((ocoAboveClientOrderId != nil && strings.HasPrefix(*ocoAboveClientOrderId, spotId)), "binance - implicit oco aboveClientOrderId must inject the spot broker id")
 		Assert((ocoBelowClientOrderId != nil && strings.HasPrefix(*ocoBelowClientOrderId, spotId)), "binance - implicit oco belowClientOrderId must inject the spot broker id")
 		var implicitOtocoListRequest any = map[string]any{}
@@ -5297,13 +5356,13 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var cancelReplaceClientOrderId *string = exchange.SafeString(implicitCancelReplaceRequest, "newClientOrderId")
 		Assert((cancelReplaceClientOrderId != nil), "binance - implicit cancel-replace must inject newClientOrderId")
+		var cancelReplaceClientOrderIdStr1 string
 		if cancelReplaceClientOrderId != nil {
-			Assert((cancelReplaceClientOrderId != nil && strings.HasPrefix(*cancelReplaceClientOrderId, spotId)), "binance - implicit cancel-replace newClientOrderId: "+*cancelReplaceClientOrderId+" does not start with spotId"+spotId)
-		} else {
-			Assert((cancelReplaceClientOrderId != nil && strings.HasPrefix(*cancelReplaceClientOrderId, spotId)), nil)
+			cancelReplaceClientOrderIdStr1 = *cancelReplaceClientOrderId
 		}
+		Assert((cancelReplaceClientOrderId != nil && strings.HasPrefix(*cancelReplaceClientOrderId, spotId)), "binance - implicit cancel-replace newClientOrderId: "+cancelReplaceClientOrderIdStr1+" does not start with spotId"+spotId)
 	}
-	if !EvalTruthy(IsSync()) {
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -5347,16 +5406,19 @@ func (this *testMainClass) testOkxBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var spotOrder any = exchange.SafeDict(spotOrderRequest, 0, map[string]any{})
+	spotOrder, _ := exchange.SafeDict(spotOrderRequest, 0, map[string]any{}).(map[string]any)
+	if spotOrder == nil {
+		spotOrder = map[string]any{}
+	}
 	var clientOrderId *string = exchange.SafeString(spotOrder, "clOrdId") // returns order inside array
 	var idString string = id
+	var clientOrderIdStr1 string
 	if clientOrderId != nil {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), "okx - spot clientOrderId: "+*clientOrderId+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), nil)
+		clientOrderIdStr1 = *clientOrderId
 	}
-	var spotTag any = GetValue(spotOrder, "tag")
-	Assert(IsEqual(spotTag, id), Add("okx - id: "+id+" different from spot tag: ", spotTag))
+	Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), "okx - spot clientOrderId: "+clientOrderIdStr1+" does not start with id: "+idString)
+	var spotTag any = spotOrder["tag"]
+	Assert(IsEqual(spotTag, id), "okx - id: "+id+" different from spot tag: "+fmt.Sprint(spotTag))
 	var swapOrderRequest any = map[string]any{}
 
 	{
@@ -5383,16 +5445,19 @@ func (this *testMainClass) testOkxBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var swapOrder any = exchange.SafeDict(swapOrderRequest, 0, map[string]any{})
-	var clientOrderIdSwap *string = exchange.SafeString(swapOrder, "clOrdId")
-	if clientOrderIdSwap != nil {
-		Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, idString)), true), "okx - swap clientOrderId: "+*clientOrderIdSwap+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, idString)), true), nil)
+	swapOrder, _ := exchange.SafeDict(swapOrderRequest, 0, map[string]any{}).(map[string]any)
+	if swapOrder == nil {
+		swapOrder = map[string]any{}
 	}
-	var swapTag any = GetValue(swapOrder, "tag")
-	Assert(IsEqual(swapTag, id), Add("okx - id: "+id+" different from swap tag: ", swapTag))
-	if !EvalTruthy(IsSync()) {
+	var clientOrderIdSwap *string = exchange.SafeString(swapOrder, "clOrdId")
+	var clientOrderIdSwapStr1 string
+	if clientOrderIdSwap != nil {
+		clientOrderIdSwapStr1 = *clientOrderIdSwap
+	}
+	Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, idString)), true), "okx - swap clientOrderId: "+clientOrderIdSwapStr1+" does not start with id: "+idString)
+	var swapTag any = swapOrder["tag"]
+	Assert(IsEqual(swapTag, id), "okx - id: "+id+" different from swap tag: "+fmt.Sprint(swapTag))
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -5441,10 +5506,13 @@ func (this *testMainClass) testCryptocomBody(ch chan ccxt.AsyncResult[any]) any 
 		}(this)
 
 	}
-	var requestParams any = exchange.SafeDict(request, "params", map[string]any{})
-	var brokerId any = GetValue(requestParams, "broker_id")
-	Assert(IsEqual(brokerId, id), Add("cryptocom - id: "+id+" different from  broker_id: ", brokerId))
-	if !EvalTruthy(IsSync()) {
+	requestParams, _ := exchange.SafeDict(request, "params", map[string]any{}).(map[string]any)
+	if requestParams == nil {
+		requestParams = map[string]any{}
+	}
+	var brokerId any = requestParams["broker_id"]
+	Assert(IsEqual(brokerId, id), "cryptocom - id: "+id+" different from  broker_id: "+fmt.Sprint(brokerId))
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -5461,9 +5529,9 @@ func (this *testMainClass) testBybitBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("bybit", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "CCXT"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "brokerId"), id), "id not in options")
+	Assert(IsEqual(exchange.GetOptions()["brokerId"], id), "id not in options")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -5494,8 +5562,8 @@ func (this *testMainClass) testBybitBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "Referer"), id), "bybit - id: "+id+" not in headers.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["Referer"], id), "bybit - id: "+id+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -5513,7 +5581,7 @@ func (this *testMainClass) testBithumbBody(ch chan ccxt.AsyncResult[any]) any {
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("bithumb", false)
 	var id string = "CCXT"
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -5545,7 +5613,7 @@ func (this *testMainClass) testBithumbBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "OPEN-API-PARTNER"), id), "bithumb - id: "+id+" not in headers (v2 endpoints).")
+	Assert(IsEqual(reqHeaders["OPEN-API-PARTNER"], id), "bithumb - id: "+id+" not in headers (v2 endpoints).")
 	reqHeaders = map[string]any{}
 
 	{
@@ -5579,7 +5647,7 @@ func (this *testMainClass) testBithumbBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "OPEN-API-PARTNER"), id), "bithumb - id: "+id+" not in headers (legacy endpoints).")
+	Assert(IsEqual(reqHeaders["OPEN-API-PARTNER"], id), "bithumb - id: "+id+" not in headers (legacy endpoints).")
 	reqHeaders = map[string]any{}
 
 	{
@@ -5611,8 +5679,8 @@ func (this *testMainClass) testBithumbBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "OPEN-API-PARTNER"), id), "bithumb - id: "+id+" not in headers (public endpoints).")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["OPEN-API-PARTNER"], id), "bithumb - id: "+id+" not in headers (public endpoints).")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -5641,11 +5709,11 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var builderId string = "257624"
 	var builderFeeRate string = "0.0001"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "builderFee"), true), "extended - builderFee is not enabled in options")
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "builderId"), builderId), "extended - builderId: "+builderId+" not in options")
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "builderFeeRate"), builderFeeRate), "extended - builderFeeRate: "+builderFeeRate+" not in options")
+	Assert(IsEqual(exchange.GetOptions()["builderFee"], true), "extended - builderFee is not enabled in options")
+	Assert(IsEqual(exchange.GetOptions()["builderId"], builderId), "extended - builderId: "+builderId+" not in options")
+	Assert(IsEqual(exchange.GetOptions()["builderFeeRate"], builderFeeRate), "extended - builderFeeRate: "+builderFeeRate+" not in options")
 	// default: the builder code and fee rate come from options
-	var request any = map[string]any{}
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -5656,7 +5724,7 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -5671,9 +5739,9 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(request, "builderId"), builderId), Add(Add(Add("extended - builderId: ", GetValue(request, "builderId")), " different from options: "), builderId))
-	Assert(IsEqual(GetValue(request, "builderFee"), builderFeeRate), Add(Add(Add("extended - builderFee: ", GetValue(request, "builderFee")), " different from options: "), builderFeeRate))
-	Assert((GetValue(request, "fee") == "0.0005"), Add(Add("extended - fee: ", GetValue(request, "fee")), " should stay the base fee, the builder fee is a separate field"))
+	Assert(IsEqual(request["builderId"], builderId), "extended - builderId: "+fmt.Sprint(request["builderId"])+" different from options: "+builderId)
+	Assert(IsEqual(request["builderFee"], builderFeeRate), "extended - builderFee: "+fmt.Sprint(request["builderFee"])+" different from options: "+builderFeeRate)
+	Assert(IsEqual(request["fee"], "0.0005"), "extended - fee: "+fmt.Sprint(request["fee"])+" should stay the base fee, the builder fee is a separate field")
 	// params override the fee rate, the builder code stays
 	request = map[string]any{}
 
@@ -5686,7 +5754,7 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -5703,9 +5771,10 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert((GetValue(request, "builderFee") == "0.0002"), Add(Add("extended - builderFee: ", GetValue(request, "builderFee")), " does not take the params value 0.0002"))
-	Assert(IsEqual(GetValue(request, "builderId"), builderId), Add(Add("extended - builderId: ", GetValue(request, "builderId")), " changed by a builderFeeRate param"))
-	Assert(!(InOp(request, "builderFeeRate")), "extended - builderFeeRate param leaked into the request")
+	Assert(IsEqual(request["builderFee"], "0.0002"), "extended - builderFee: "+fmt.Sprint(request["builderFee"])+" does not take the params value 0.0002")
+	Assert(IsEqual(request["builderId"], builderId), "extended - builderId: "+fmt.Sprint(request["builderId"])+" changed by a builderFeeRate param")
+	_, hasIn1 := request["builderFeeRate"]
+	Assert(!hasIn1, "extended - builderFeeRate param leaked into the request")
 	// sandbox: the builder is only attached when passed explicitly in params
 	exchange.SetSandboxMode(true)
 	request = map[string]any{}
@@ -5719,7 +5788,7 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -5734,7 +5803,8 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(!(InOp(request, "builderId")), "extended - sandbox attached builderId from options")
+	_, hasIn2 := request["builderId"]
+	Assert(!hasIn2, "extended - sandbox attached builderId from options")
 	request = map[string]any{}
 
 	{
@@ -5746,7 +5816,7 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -5764,9 +5834,9 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert((GetValue(request, "builderId") == "999"), Add(Add("extended - sandbox builderId: ", GetValue(request, "builderId")), " does not take the params value 999"))
-	Assert((GetValue(request, "builderFee") == "0.0003"), Add(Add("extended - sandbox builderFee: ", GetValue(request, "builderFee")), " does not take the params value 0.0003"))
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(request["builderId"], "999"), "extended - sandbox builderId: "+fmt.Sprint(request["builderId"])+" does not take the params value 999")
+	Assert(IsEqual(request["builderFee"], "0.0003"), "extended - sandbox builderFee: "+fmt.Sprint(request["builderFee"])+" does not take the params value 0.0003")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -5784,27 +5854,27 @@ func (this *testMainClass) testKucoinBody(ch chan ccxt.AsyncResult[any]) any {
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("kucoin", false)
 	exchange.GetOptions()["uta"] = false // prevents fetching account mode inside createOrder
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	partner, _ := exchange.GetOptions()["partner"].(map[string]any)
 	if partner == nil {
 		partner = map[string]any{}
 	}
-	partnerSpot, _ := partner["spot"].(map[string]any)
+	partnerSpot, _ := exchange.SafeDict(partner, "spot", map[string]any{}).(map[string]any)
 	if partnerSpot == nil {
 		partnerSpot = map[string]any{}
 	}
-	partnerFuture, _ := partner["future"].(map[string]any)
+	partnerFuture, _ := exchange.SafeDict(partner, "future", map[string]any{}).(map[string]any)
 	if partnerFuture == nil {
 		partnerFuture = map[string]any{}
 	}
 	var spotId any = partnerSpot["id"]
 	var spotKey any = partnerSpot["key"]
-	Assert((spotId == "ccxt"), Add(Add("kucoin - id: ", spotId), " not in options"))
-	Assert((spotKey == "9e58cc35-5b5e-4133-92ec-166e3f077cb8"), Add(Add("kucoin - key: ", spotKey), " not in options."))
+	Assert((spotId == "ccxt"), "kucoin - id: "+fmt.Sprint(spotId)+" not in options")
+	Assert((spotKey == "9e58cc35-5b5e-4133-92ec-166e3f077cb8"), "kucoin - key: "+fmt.Sprint(spotKey)+" not in options.")
 	var futureId any = partnerFuture["id"]
 	var futureKey any = partnerFuture["key"]
-	Assert((futureId == "ccxtfutures"), Add(Add("kucoin - id: ", futureId), " not in options."))
-	Assert((futureKey == "1b327198-f30c-4f14-a0ac-918871282f15"), Add(Add("kucoin - key: ", futureKey), " not in options."))
+	Assert((futureId == "ccxtfutures"), "kucoin - id: "+fmt.Sprint(futureId)+" not in options.")
+	Assert((futureKey == "1b327198-f30c-4f14-a0ac-918871282f15"), "kucoin - key: "+fmt.Sprint(futureKey)+" not in options.")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -5836,7 +5906,7 @@ func (this *testMainClass) testKucoinBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var id string = "ccxt"
-	Assert(IsEqual(GetValue(reqHeaders, "KC-API-PARTNER"), id), "kucoin - id: "+id+" not in headers for spot orders.")
+	Assert(IsEqual(reqHeaders["KC-API-PARTNER"], id), "kucoin - id: "+id+" not in headers for spot orders.")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -5868,7 +5938,7 @@ func (this *testMainClass) testKucoinBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "KC-API-PARTNER"), id), "kucoin - id: "+id+" not in headers for spot uta orders.")
+	Assert(IsEqual(reqHeaders["KC-API-PARTNER"], id), "kucoin - id: "+id+" not in headers for spot uta orders.")
 	id = "ccxtfutures"
 
 	{
@@ -5899,7 +5969,7 @@ func (this *testMainClass) testKucoinBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "KC-API-PARTNER"), id), "kucoin - id: "+id+" not in headers for swap orders.")
+	Assert(IsEqual(reqHeaders["KC-API-PARTNER"], id), "kucoin - id: "+id+" not in headers for swap orders.")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -5931,8 +6001,8 @@ func (this *testMainClass) testKucoinBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "KC-API-PARTNER"), id), "kucoin - id: "+id+" not in headers for swap uta orders.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["KC-API-PARTNER"], id), "kucoin - id: "+id+" not in headers for swap uta orders.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -5949,20 +6019,20 @@ func (this *testMainClass) testKucoinfuturesBody(ch chan ccxt.AsyncResult[any]) 
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("kucoinfutures", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "ccxtfutures"
 	partner, _ := exchange.GetOptions()["partner"].(map[string]any)
 	if partner == nil {
 		partner = map[string]any{}
 	}
-	partnerFuture, _ := partner["future"].(map[string]any)
+	partnerFuture, _ := exchange.SafeDict(partner, "future", map[string]any{}).(map[string]any)
 	if partnerFuture == nil {
 		partnerFuture = map[string]any{}
 	}
 	var futureId any = partnerFuture["id"]
 	var futureKey any = partnerFuture["key"]
-	Assert(IsEqual(futureId, id), Add(Add("kucoinfutures - id: ", futureId), " not in options."))
-	Assert((futureKey == "1b327198-f30c-4f14-a0ac-918871282f15"), Add(Add("kucoinfutures - key: ", futureKey), " not in options."))
+	Assert(IsEqual(futureId, id), "kucoinfutures - id: "+fmt.Sprint(futureId)+" not in options.")
+	Assert((futureKey == "1b327198-f30c-4f14-a0ac-918871282f15"), "kucoinfutures - key: "+fmt.Sprint(futureKey)+" not in options.")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -5993,7 +6063,7 @@ func (this *testMainClass) testKucoinfuturesBody(ch chan ccxt.AsyncResult[any]) 
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "KC-API-PARTNER"), id), "kucoinfutures - id: "+id+" not in headers.")
+	Assert(IsEqual(reqHeaders["KC-API-PARTNER"], id), "kucoinfutures - id: "+id+" not in headers.")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6024,8 +6094,8 @@ func (this *testMainClass) testKucoinfuturesBody(ch chan ccxt.AsyncResult[any]) 
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "KC-API-PARTNER"), id), "kucoinfutures - id: "+id+" not in headers for uta orders.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["KC-API-PARTNER"], id), "kucoinfutures - id: "+id+" not in headers for uta orders.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6042,9 +6112,9 @@ func (this *testMainClass) testBitgetBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("bitget", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "p4sve"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "broker"), id), "bitget - id: "+id+" not in options")
+	Assert(IsEqual(exchange.GetOptions()["broker"], id), "bitget - id: "+id+" not in options")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6074,8 +6144,8 @@ func (this *testMainClass) testBitgetBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "X-CHANNEL-API-CODE"), id), "bitget - id: "+id+" not in headers.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["X-CHANNEL-API-CODE"], id), "bitget - id: "+id+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6092,9 +6162,9 @@ func (this *testMainClass) testMexcBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("mexc", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "CCXT"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "broker"), id), "mexc - id: "+id+" not in options")
+	Assert(IsEqual(exchange.GetOptions()["broker"], id), "mexc - id: "+id+" not in options")
 
 	r := <-exchange.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
@@ -6129,8 +6199,8 @@ func (this *testMainClass) testMexcBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "source"), id), "mexc - id: "+id+" not in headers.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["source"], id), "mexc - id: "+id+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6149,7 +6219,7 @@ func (this *testMainClass) testHtxBody(ch chan ccxt.AsyncResult[any]) any {
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("htx", false)
 	// spot test
 	var id string = "AA03022abc"
-	var spotOrderRequest any = map[string]any{}
+	var spotOrderRequest map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6160,7 +6230,7 @@ func (this *testMainClass) testHtxBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						spotOrderRequest = exchange.ParseJson(exchange.GetLast_request_body())
+						spotOrderRequest, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6177,13 +6247,13 @@ func (this *testMainClass) testHtxBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var clientOrderId *string = exchange.SafeString(spotOrderRequest, "client-order-id")
 	var idString string = id
+	var clientOrderIdStr1 string
 	if clientOrderId != nil {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), "htx - spot clientOrderId "+*clientOrderId+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), nil)
+		clientOrderIdStr1 = *clientOrderId
 	}
+	Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), "htx - spot clientOrderId "+clientOrderIdStr1+" does not start with id: "+idString)
 	// swap test
-	var swapOrderRequest any = map[string]any{}
+	var swapOrderRequest map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6194,7 +6264,7 @@ func (this *testMainClass) testHtxBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						swapOrderRequest = exchange.ParseJson(exchange.GetLast_request_body())
+						swapOrderRequest, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6209,7 +6279,7 @@ func (this *testMainClass) testHtxBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var swapInverseOrderRequest any = map[string]any{}
+	var swapInverseOrderRequest map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6220,7 +6290,7 @@ func (this *testMainClass) testHtxBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						swapInverseOrderRequest = exchange.ParseJson(exchange.GetLast_request_body())
+						swapInverseOrderRequest, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6236,18 +6306,18 @@ func (this *testMainClass) testHtxBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var clientOrderIdSwap *string = exchange.SafeString(swapOrderRequest, "channel_code")
+	var clientOrderIdSwapStr1 string
 	if clientOrderIdSwap != nil {
-		Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, idString)), true), "htx - swap channel_code "+*clientOrderIdSwap+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, idString)), true), nil)
+		clientOrderIdSwapStr1 = *clientOrderIdSwap
 	}
+	Assert(IsEqual((clientOrderIdSwap != nil && strings.HasPrefix(*clientOrderIdSwap, idString)), true), "htx - swap channel_code "+clientOrderIdSwapStr1+" does not start with id: "+idString)
 	var clientOrderIdInverse *string = exchange.SafeString(swapInverseOrderRequest, "channel_code")
+	var clientOrderIdInverseStr1 string
 	if clientOrderIdInverse != nil {
-		Assert(IsEqual((clientOrderIdInverse != nil && strings.HasPrefix(*clientOrderIdInverse, idString)), true), "htx - swap inverse channel_code "+*clientOrderIdInverse+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((clientOrderIdInverse != nil && strings.HasPrefix(*clientOrderIdInverse, idString)), true), nil)
+		clientOrderIdInverseStr1 = *clientOrderIdInverse
 	}
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual((clientOrderIdInverse != nil && strings.HasPrefix(*clientOrderIdInverse, idString)), true), "htx - swap inverse channel_code "+clientOrderIdInverseStr1+" does not start with id: "+idString)
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6266,7 +6336,7 @@ func (this *testMainClass) testWooBody(ch chan ccxt.AsyncResult[any]) any {
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("woo", false)
 	// spot test
 	var id string = "bc830de7-50f3-460b-9ee0-f430f83f9dad"
-	var spotOrderRequest any = map[string]any{}
+	var spotOrderRequest map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6277,7 +6347,7 @@ func (this *testMainClass) testWooBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						spotOrderRequest = exchange.ParseJson(exchange.GetLast_request_body())
+						spotOrderRequest, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6294,13 +6364,13 @@ func (this *testMainClass) testWooBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var brokerId *string = exchange.SafeString(spotOrderRequest, "broker_id")
 	var idString string = id
+	var brokerIdStr1 string
 	if brokerId != nil {
-		Assert(IsEqual((brokerId != nil && strings.HasPrefix(*brokerId, idString)), true), "woo - broker_id: "+*brokerId+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((brokerId != nil && strings.HasPrefix(*brokerId, idString)), true), nil)
+		brokerIdStr1 = *brokerId
 	}
+	Assert(IsEqual((brokerId != nil && strings.HasPrefix(*brokerId, idString)), true), "woo - broker_id: "+brokerIdStr1+" does not start with id: "+idString)
 	// swap test
-	var stopOrderRequest any = map[string]any{}
+	var stopOrderRequest map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6311,7 +6381,7 @@ func (this *testMainClass) testWooBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						stopOrderRequest = exchange.ParseJson(exchange.GetLast_request_body())
+						stopOrderRequest, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6329,12 +6399,12 @@ func (this *testMainClass) testWooBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var clientOrderIdStop *string = exchange.SafeString(stopOrderRequest, "brokerId")
+	var clientOrderIdStopStr1 string
 	if clientOrderIdStop != nil {
-		Assert(IsEqual((clientOrderIdStop != nil && strings.HasPrefix(*clientOrderIdStop, idString)), true), "woo - brokerId: "+*clientOrderIdStop+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((clientOrderIdStop != nil && strings.HasPrefix(*clientOrderIdStop, idString)), true), nil)
+		clientOrderIdStopStr1 = *clientOrderIdStop
 	}
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual((clientOrderIdStop != nil && strings.HasPrefix(*clientOrderIdStop, idString)), true), "woo - brokerId: "+clientOrderIdStopStr1+" does not start with id: "+idString)
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6351,9 +6421,9 @@ func (this *testMainClass) testBingxBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("bingx", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "CCXT"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "broker"), id), "bingx - id: "+id+" not in options")
+	Assert(IsEqual(exchange.GetOptions()["broker"], id), "bingx - id: "+id+" not in options")
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6384,8 +6454,8 @@ func (this *testMainClass) testBingxBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "X-SOURCE-KEY"), id), "bingx - id: "+id+" not in headers.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["X-SOURCE-KEY"], id), "bingx - id: "+id+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6403,7 +6473,7 @@ func (this *testMainClass) testPhemexBody(ch chan ccxt.AsyncResult[any]) any {
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("phemex", false)
 	var id string = "CCXT123456"
-	var request any = map[string]any{}
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6414,7 +6484,7 @@ func (this *testMainClass) testPhemexBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6431,12 +6501,12 @@ func (this *testMainClass) testPhemexBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var clientOrderId *string = exchange.SafeString(request, "clOrdID")
 	var idString string = id
+	var clientOrderIdStr1 string
 	if clientOrderId != nil {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), "phemex - clOrdID: "+*clientOrderId+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), nil)
+		clientOrderIdStr1 = *clientOrderId
 	}
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, idString)), true), "phemex - clOrdID: "+clientOrderIdStr1+" does not start with id: "+idString)
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6454,7 +6524,7 @@ func (this *testMainClass) testBlofinBody(ch chan ccxt.AsyncResult[any]) any {
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("blofin", false)
 	var id string = "ec6dd3a7dd982d0b"
-	var request any = map[string]any{}
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6465,7 +6535,7 @@ func (this *testMainClass) testBlofinBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6482,12 +6552,12 @@ func (this *testMainClass) testBlofinBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var brokerId *string = exchange.SafeString(request, "brokerId")
 	var idString string = id
+	var brokerIdStr1 string
 	if brokerId != nil {
-		Assert(IsEqual((brokerId != nil && strings.HasPrefix(*brokerId, idString)), true), "blofin - brokerId: "+*brokerId+" does not start with id: "+idString)
-	} else {
-		Assert(IsEqual((brokerId != nil && strings.HasPrefix(*brokerId, idString)), true), nil)
+		brokerIdStr1 = *brokerId
 	}
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual((brokerId != nil && strings.HasPrefix(*brokerId, idString)), true), "blofin - brokerId: "+brokerIdStr1+" does not start with id: "+idString)
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6533,10 +6603,13 @@ func (this *testMainClass) testHyperliquidBody(ch chan ccxt.AsyncResult[any]) an
 
 	}
 	var action any = exchange.SafeDict(request, "action", map[string]any{})
-	var builder any = exchange.SafeDict(action, "builder", map[string]any{})
-	var brokerId string = ToString((GetValue(builder, "b")))
+	builder, _ := exchange.SafeDict(action, "builder", map[string]any{}).(map[string]any)
+	if builder == nil {
+		builder = map[string]any{}
+	}
+	var brokerId string = *exchange.SafeString(builder, "b", "")
 	Assert((brokerId == id), "hyperliquid - brokerId: "+brokerId+" does not start with id: "+id)
-	if !EvalTruthy(IsSync()) {
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6562,7 +6635,7 @@ func (this *testMainClass) testCoinbaseinternationalBody(ch chan ccxt.AsyncResul
 	exchange.GetOptions()["v2TokenExpires"] = tokenExpires
 	exchange.GetOptions()["portfolio"] = "random"
 	var id string = "ccxt"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "brokerId"), id), "id not in options")
+	Assert(IsEqual(exchange.GetOptions()["brokerId"], id), "id not in options")
 	var clientOrderId *string = nil
 
 	{
@@ -6596,8 +6669,12 @@ func (this *testMainClass) testCoinbaseinternationalBody(ch chan ccxt.AsyncResul
 
 	}
 	// the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
-	Assert((clientOrderId != nil) && IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id+"-")), true), Add(Add(Add(Add("clientOrderId ", clientOrderId), " does not start with the brokerId prefix "), id), "-"))
-	if !EvalTruthy(IsSync()) {
+	var clientOrderIdStr1 string
+	if clientOrderId != nil {
+		clientOrderIdStr1 = *clientOrderId
+	}
+	Assert((clientOrderId != nil) && IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id+"-")), true), "clientOrderId "+clientOrderIdStr1+" does not start with the brokerId prefix "+id+"-")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6615,8 +6692,8 @@ func (this *testMainClass) testCoinbaseAdvancedBody(ch chan ccxt.AsyncResult[any
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("coinbase", false)
 	var id string = "ccxt"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "brokerId"), id), "id not in options")
-	var request any = map[string]any{}
+	Assert(IsEqual(exchange.GetOptions()["brokerId"], id), "id not in options")
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6627,7 +6704,7 @@ func (this *testMainClass) testCoinbaseAdvancedBody(ch chan ccxt.AsyncResult[any
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6644,7 +6721,7 @@ func (this *testMainClass) testCoinbaseAdvancedBody(ch chan ccxt.AsyncResult[any
 	}
 	var clientOrderId *string = exchange.SafeString(request, "client_order_id")
 	Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id)), true), "clientOrderId does not start with id")
-	if !EvalTruthy(IsSync()) {
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6673,7 +6750,7 @@ func (this *testMainClass) testWoofiProBody(ch chan ccxt.AsyncResult[any]) any {
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var request any = map[string]any{}
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6684,7 +6761,7 @@ func (this *testMainClass) testWoofiProBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6699,9 +6776,9 @@ func (this *testMainClass) testWoofiProBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var brokerId any = GetValue(request, "order_tag")
-	Assert(IsEqual(brokerId, id), Add("woofipro - id: "+id+" different from  broker_id: ", brokerId))
-	if !EvalTruthy(IsSync()) {
+	var brokerId any = request["order_tag"]
+	Assert(IsEqual(brokerId, id), "woofipro - id: "+id+" different from  broker_id: "+fmt.Sprint(brokerId))
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6719,7 +6796,7 @@ func (this *testMainClass) testXTBody(ch chan ccxt.AsyncResult[any]) any {
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("xt", false)
 	var id string = "CCXT"
-	var spotOrderRequest any = map[string]any{}
+	var spotOrderRequest map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6730,7 +6807,7 @@ func (this *testMainClass) testXTBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						spotOrderRequest = exchange.ParseJson(exchange.GetLast_request_body())
+						spotOrderRequest, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6745,9 +6822,9 @@ func (this *testMainClass) testXTBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var spotMedia any = GetValue(spotOrderRequest, "media")
-	Assert(IsEqual(spotMedia, id), Add("xt - id: "+id+" different from swap tag: ", spotMedia))
-	var swapOrderRequest any = map[string]any{}
+	var spotMedia any = spotOrderRequest["media"]
+	Assert(IsEqual(spotMedia, id), "xt - id: "+id+" different from swap tag: "+fmt.Sprint(spotMedia))
+	var swapOrderRequest map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6758,7 +6835,7 @@ func (this *testMainClass) testXTBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						swapOrderRequest = exchange.ParseJson(exchange.GetLast_request_body())
+						swapOrderRequest, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6773,9 +6850,9 @@ func (this *testMainClass) testXTBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var swapMedia any = GetValue(swapOrderRequest, "clientMedia")
-	Assert(IsEqual(swapMedia, id), Add("xt - id: "+id+" different from swap tag: ", swapMedia))
-	if !EvalTruthy(IsSync()) {
+	var swapMedia any = swapOrderRequest["clientMedia"]
+	Assert(IsEqual(swapMedia, id), "xt - id: "+id+" different from swap tag: "+fmt.Sprint(swapMedia))
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6824,9 +6901,9 @@ func (this *testMainClass) testParadexBody(ch chan ccxt.AsyncResult[any]) any {
 		"l1_chain_id":              "11155111",
 		"liquidation_fee":          "0.2",
 	}
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "CCXT"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "broker"), id), "paradex - id: "+id+" not in options")
+	Assert(IsEqual(exchange.GetOptions()["broker"], id), "paradex - id: "+id+" not in options")
 
 	r := <-exchange.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
@@ -6861,8 +6938,8 @@ func (this *testMainClass) testParadexBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "PARADEX-PARTNER"), id), "paradex - id: "+id+" not in headers")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["PARADEX-PARTNER"], id), "paradex - id: "+id+" not in headers")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6879,7 +6956,7 @@ func (this *testMainClass) testHashkeyBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("hashkey", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "10000700011"
 
 	{
@@ -6911,8 +6988,8 @@ func (this *testMainClass) testHashkeyBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "INPUT-SOURCE"), id), "hashkey - id: "+id+" not in headers.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["INPUT-SOURCE"], id), "hashkey - id: "+id+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6929,7 +7006,7 @@ func (this *testMainClass) testCryptomusBody(ch chan ccxt.AsyncResult[any]) any 
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("cryptomus", false)
-	var request any = map[string]any{}
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6940,7 +7017,7 @@ func (this *testMainClass) testCryptomusBody(ch chan ccxt.AsyncResult[any]) any 
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -6956,8 +7033,8 @@ func (this *testMainClass) testCryptomusBody(ch chan ccxt.AsyncResult[any]) any 
 
 	}
 	var tag string = "ccxt"
-	Assert(IsEqual(GetValue(request, "tag"), tag), "cryptomus - tag: "+tag+" not in request.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(request["tag"], tag), "cryptomus - tag: "+tag+" not in request.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -6980,8 +7057,8 @@ func (this *testMainClass) testDeriveBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("derive", false)
 	var id string = "0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "id"), id), "derive - id: "+id+" not in options")
-	var request any = map[string]any{}
+	Assert(IsEqual(exchange.GetOptions()["id"], id), "derive - id: "+id+" not in options")
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -6992,7 +7069,7 @@ func (this *testMainClass) testDeriveBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -7014,8 +7091,8 @@ func (this *testMainClass) testDeriveBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(request, "referral_code"), id), "derive - referral_code: "+id+" not in request.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(request["referral_code"], id), "derive - referral_code: "+id+" not in request.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -7044,7 +7121,7 @@ func (this *testMainClass) testModeTradeBody(ch chan ccxt.AsyncResult[any]) any 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var request any = map[string]any{}
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -7055,7 +7132,7 @@ func (this *testMainClass) testModeTradeBody(ch chan ccxt.AsyncResult[any]) any 
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -7070,9 +7147,9 @@ func (this *testMainClass) testModeTradeBody(ch chan ccxt.AsyncResult[any]) any 
 		}(this)
 
 	}
-	var brokerId any = GetValue(request, "order_tag")
-	Assert(IsEqual(brokerId, id), Add("modetrade - id: "+id+" different from  broker_id: ", brokerId))
-	if !EvalTruthy(IsSync()) {
+	var brokerId any = request["order_tag"]
+	Assert(IsEqual(brokerId, id), "modetrade - id: "+id+" different from  broker_id: "+fmt.Sprint(brokerId))
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -7091,7 +7168,7 @@ func (this *testMainClass) testBackpackBody(ch chan ccxt.AsyncResult[any]) any {
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("backpack", false)
 	exchange.SetApiKey("Jcj3vxDMAIrx0G5YYfydzS/le/owoQ+VSS164zC1RXo=")
 	exchange.SetSecret("sRkC124Iazob0QYvaFj9dm63MXEVY48lDNt+/GVDVAU=")
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "1400"
 
 	{
@@ -7123,8 +7200,8 @@ func (this *testMainClass) testBackpackBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "X-Broker-Id"), id), "backpack - id: "+id+" not in headers.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["X-Broker-Id"], id), "backpack - id: "+id+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -7141,7 +7218,7 @@ func (this *testMainClass) testToobitBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("toobit", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "177321641268789"
 
 	{
@@ -7173,8 +7250,8 @@ func (this *testMainClass) testToobitBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "X-BB-API-PLATFORM"), id), "toobit - id: "+id+" not in headers.")
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["X-BB-API-PLATFORM"], id), "toobit - id: "+id+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}
@@ -7192,8 +7269,8 @@ func (this *testMainClass) testWeexBody(ch chan ccxt.AsyncResult[any]) any {
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("weex", false)
 	var id string = "b-WEEX111125"
-	Assert(IsEqual(GetValue(exchange.GetOptions(), "partner"), id), "weex - id: "+id+" not in options")
-	var request any = map[string]any{}
+	Assert(IsEqual(exchange.GetOptions()["partner"], id), "weex - id: "+id+" not in options")
+	var request map[string]any = map[string]any{}
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -7204,7 +7281,7 @@ func (this *testMainClass) testWeexBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -7220,11 +7297,11 @@ func (this *testMainClass) testWeexBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	var clientOrderId *string = exchange.SafeString(request, "newClientOrderId")
+	var clientOrderIdStr1 string
 	if clientOrderId != nil {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id)), true), "weex - newClientOrderId: "+*clientOrderId+" for spot order does not start with id: "+id)
-	} else {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id)), true), nil)
+		clientOrderIdStr1 = *clientOrderId
 	}
+	Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id)), true), "weex - newClientOrderId: "+clientOrderIdStr1+" for spot order does not start with id: "+id)
 
 	{
 		func(this *testMainClass) (ret_ any) {
@@ -7235,7 +7312,7 @@ func (this *testMainClass) testWeexBody(ch chan ccxt.AsyncResult[any]) any {
 					}
 					ret_ = func(this *testMainClass) any {
 						// catch block:
-						request = exchange.ParseJson(exchange.GetLast_request_body())
+						request, _ = exchange.ParseJson(exchange.GetLast_request_body()).(map[string]any)
 						return nil
 					}(this)
 				}
@@ -7251,11 +7328,11 @@ func (this *testMainClass) testWeexBody(ch chan ccxt.AsyncResult[any]) any {
 
 	}
 	clientOrderId = exchange.SafeString(request, "newClientOrderId")
+	var clientOrderIdStr2 string
 	if clientOrderId != nil {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id)), true), "weex - newClientOrderId: "+*clientOrderId+" for swap order does not start with id: "+id)
-	} else {
-		Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id)), true), nil)
+		clientOrderIdStr2 = *clientOrderId
 	}
+	Assert(IsEqual((clientOrderId != nil && strings.HasPrefix(*clientOrderId, id)), true), "weex - newClientOrderId: "+clientOrderIdStr2+" for swap order does not start with id: "+id)
 	return nil
 }
 func (this *testMainClass) TestFoxbitAsync() <-chan ccxt.AsyncResult[any] {
@@ -7267,7 +7344,7 @@ func (this *testMainClass) testFoxbitBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("foxbit", false)
-	var reqHeaders any = map[string]any{}
+	var reqHeaders map[string]any = map[string]any{}
 	var id string = "ccxt"
 
 	{
@@ -7299,10 +7376,10 @@ func (this *testMainClass) testFoxbitBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(reqHeaders, "X-FB-CLIENT"), id), "foxbit - id: "+id+" not in headers.")
+	Assert(IsEqual(reqHeaders["X-FB-CLIENT"], id), "foxbit - id: "+id+" not in headers.")
 	var version any = exchange.GetCcxtVersion()
-	Assert(IsEqual(GetValue(reqHeaders, "X-FB-CLIENT-VERSION"), version), Add(Add("foxbit - version: ", version), " not in headers."))
-	if !EvalTruthy(IsSync()) {
+	Assert(IsEqual(reqHeaders["X-FB-CLIENT-VERSION"], version), "foxbit - version: "+fmt.Sprint(version)+" not in headers.")
+	if !IsSync() {
 
 		<-Close(exchange)
 	}

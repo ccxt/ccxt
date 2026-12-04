@@ -15,7 +15,7 @@ func testFetchOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	defer ReturnPanicError(ch)
 	var method string = "fetchOrders"
 
-	r := <-exchange.(ccxt.IFetchOrders).FetchOrdersAsync(symbol)
+	r := <-exchange.(ccxt.IFetchOrders).FetchOrdersAsync(&symbol, nil, nil, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}

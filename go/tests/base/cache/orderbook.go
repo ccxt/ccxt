@@ -267,9 +267,9 @@ func TestWsOrderBook() {
 	}, 2)
 	Assert((noopDeltas.Bids.Len() == 2))
 	Assert((noopDeltas.Asks.Len() == 1))
-	Assert(!IsEqual(GetValue(GetValue(noopDeltas, "bids"), 0), nil))
-	Assert(!IsEqual(GetValue(GetValue(noopDeltas, "bids"), 1), nil))
-	Assert(!IsEqual(GetValue(GetValue(noopDeltas, "asks"), 0), nil))
+	Assert(!IsEqual(noopDeltas.Bids.GetData()[0], nil))
+	Assert(!IsEqual(noopDeltas.Bids.GetData()[1], nil))
+	Assert(!IsEqual(noopDeltas.Asks.GetData()[0], nil))
 	noopDeltas.Limit()
 	Assert((noopDeltas.Bids.Len() == 2))
 	Assert((noopDeltas.Asks.Len() == 1))
@@ -395,7 +395,7 @@ func TestWsOrderBook() {
 			Assert((len(row) >= 2))
 			Assert(!IsEqual(func() any {
 				if 0 >= 0 && 0 < len(row) {
-					return DerefScalar(row[0])
+					return row[0]
 				}
 				return nil
 			}(), nil))

@@ -25,14 +25,9 @@ func testWatchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchan
 	}
 	Assert((len(timeframeKeys) > 0), exchange.GetId()+" "+method+" - no timeframes found")
 	// prefer 1m timeframe if available, otherwise return the first one
-	var chosenTimeframeKey any = "1m"
-	if !EvalTruthy(exchange.InArray(chosenTimeframeKey, timeframeKeys)) {
-		chosenTimeframeKey = func() any {
-			if 0 >= 0 && 0 < len(timeframeKeys) {
-				return timeframeKeys[0]
-			}
-			return nil
-		}()
+	var chosenTimeframeKey string = "1m"
+	if !exchange.InArray(chosenTimeframeKey, timeframeKeys) {
+		chosenTimeframeKey = timeframeKeys[0]
 	}
 	var limit int = 10
 	var duration int64 = exchange.ParseTimeframe(chosenTimeframeKey)

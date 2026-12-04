@@ -21,20 +21,20 @@ func TestLiquidation(exchange ccxt.ICoreExchange, skippedProperties map[string]a
 	var emptyAllowedFor []any = []any{"timestamp", "datetime", "quoteValue", "baseValue", "previousClose", "price", "contractSize", "contracts"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, nil, "timestamp", true)
-	var logText any = LogTemplate(exchange, method, entry)
+	var logText string = LogTemplate(exchange, method, entry)
 	AssertGreater(exchange, skippedProperties, method, entry, "contracts", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "contractSize", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "price", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "baseValue", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "quoteValue", "0", true)
-	var contracts any = DerefScalar(exchange.SafeString(entry, "contracts"))
-	var contractSize any = DerefScalar(exchange.SafeString(entry, "contractSize"))
-	var price any = DerefScalar(exchange.SafeString(entry, "price"))
-	var baseValue any = DerefScalar(exchange.SafeString(entry, "baseValue"))
-	if (!IsEqual(contracts, nil)) && (contracts != "") && (!IsEqual(contractSize, nil)) && (contractSize != "") {
-		Assert(ccxt.Precise.StringEq(baseValue, ccxt.Precise.StringMul(contracts, contractSize)), Add("baseValue == contracts * contractSize", logText))
-		if (!IsEqual(price, nil)) && (price != "") {
-			Assert(ccxt.Precise.StringEq(baseValue, ccxt.Precise.StringMul(ccxt.Precise.StringMul(contracts, contractSize), price)), Add("quoteValue == contracts * contractSize * price", logText))
+	var contracts *string = exchange.SafeString(entry, "contracts")
+	var contractSize *string = exchange.SafeString(entry, "contractSize")
+	var price *string = exchange.SafeString(entry, "price")
+	var baseValue *string = exchange.SafeString(entry, "baseValue")
+	if (contracts != nil) && (contracts == nil || *contracts != "") && (contractSize != nil) && (contractSize == nil || *contractSize != "") {
+		Assert(ccxt.Precise.StringEq(baseValue, ccxt.Precise.StringMul(contracts, contractSize)), "baseValue == contracts * contractSize"+logText)
+		if (price != nil) && (price == nil || *price != "") {
+			Assert(ccxt.Precise.StringEq(baseValue, ccxt.Precise.StringMul(ccxt.Precise.StringMul(contracts, contractSize), price)), "quoteValue == contracts * contractSize * price"+logText)
 		}
 	}
 	// if singular was called, then symbol needs to be Asserted

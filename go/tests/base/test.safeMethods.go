@@ -42,21 +42,21 @@ func TestSafeString() {
 	// safeString
 	assert(IsEqual(exchange.SafeString(inputDict, "i"), "1"), "safeString failed for integer")
 	assert(IsEqual(exchange.SafeString(inputDict, "f"), "0.123"), "safeString failed for float")
-	assert(IsEqual(exchange.SafeString(inputDict, "bool"), nil), "safeString failed for boolean")
-	assert(IsEqual(exchange.SafeString(inputDict, "list"), nil), "safeString failed for list")
-	assert(IsEqual(exchange.SafeString(inputDict, "dict"), nil), "safeString failed for dict")
+	assert((exchange.SafeString(inputDict, "bool") == nil), "safeString failed for boolean")
+	assert((exchange.SafeString(inputDict, "list") == nil), "safeString failed for list")
+	assert((exchange.SafeString(inputDict, "dict") == nil), "safeString failed for dict")
 	assert(IsEqual(exchange.SafeString(inputDict, "str"), "heLlo"), "safeString failed for string")
 	assert(IsEqual(exchange.SafeString(inputDict, "strNumber"), "3"), "safeString failed for string number")
 	assert(IsEqual(exchange.SafeString(inputDict, "zeroNumeric"), "0"), "safeString failed for zero numeric")
 	assert(IsEqual(exchange.SafeString(inputDict, "zeroString"), "0"), "safeString failed for zero string")
-	assert(IsEqual(exchange.SafeString(inputDict, "undefined"), nil), "safeString failed for undefined")
-	assert(IsEqual(exchange.SafeString(inputDict, "emptyString"), nil), "safeString failed for empty string")
+	assert((exchange.SafeString(inputDict, "undefined") == nil), "safeString failed for undefined")
+	assert((exchange.SafeString(inputDict, "emptyString") == nil), "safeString failed for empty string")
 	assert(IsEqual(exchange.SafeString(inputList, 0), "Hi"), "safeString failed for list element")
 	assert(IsEqual(exchange.SafeString(inputDict, "floatNumeric"), "0.123"), "safeString failed for float numeric")
 	assert(IsEqual(exchange.SafeString(inputDict, "floatString"), "0.123"), "safeString failed for float string")
 	assert(IsEqual(exchange.SafeString(inputDict, "longInt"), "123456789012345"), "safeString failed for long integer")
 	// With defaults
-	assert((IsEqual(exchange.SafeString(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case")), "safeString failed for nonexistent key with default")
+	assert(IsEqual(exchange.SafeString(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case"), "safeString failed for nonexistent key with default")
 	// the below fails in other langs
 	// // @ts-expect-error
 	// assert (exchange.safeString (inputDict, 'nonexistent', 1) === 1, 'safeString failed for nonexistent key with default integer');
@@ -70,25 +70,25 @@ func TestSafeString() {
 	Assert(IsEqual(exchange.SafeString2(inputDict, "a", "str"), "heLlo"))
 	Assert(IsEqual(exchange.SafeString2(inputDict, "a", "strNumber"), "3"))
 	Assert(IsEqual(exchange.SafeString2(inputList, 2, 0), "Hi"))
-	Assert(IsEqual(exchange.SafeString2(inputList, 2, "emptyString"), nil))
+	Assert((exchange.SafeString2(inputList, 2, "emptyString") == nil))
 	// safeStringN
 	Assert(IsEqual(exchange.SafeStringN(inputDict, []any{"a", "b", "i"}), "1"))
 	Assert(IsEqual(exchange.SafeStringN(inputDict, []any{"a", "b", "f"}), "0.123"))
 	Assert(IsEqual(exchange.SafeStringN(inputDict, []any{"a", "b", "str"}), "heLlo"))
 	Assert(IsEqual(exchange.SafeStringN(inputDict, []any{"a", "b", "strNumber"}), "3"))
-	Assert(IsEqual(exchange.SafeStringN(inputDict, []any{"a", "b", "emptyString"}), nil))
+	Assert((exchange.SafeStringN(inputDict, []any{"a", "b", "emptyString"}) == nil))
 	Assert(IsEqual(exchange.SafeStringN(inputList, []any{3, 2, 0}), "Hi"))
 	// With defaults
-	Assert((IsEqual(exchange.SafeStringN(inputDict, []any{"a", "b", "nonexistent"}, "MiXed_Case"), "MiXed_Case")))
+	Assert(IsEqual(exchange.SafeStringN(inputDict, []any{"a", "b", "nonexistent"}, "MiXed_Case"), "MiXed_Case"))
 	// safeStringLower
 	Assert(IsEqual(exchange.SafeStringLower(inputDict, "i"), "1"))
 	Assert(IsEqual(exchange.SafeStringLower(inputDict, "f"), "0.123"))
 	Assert(IsEqual(exchange.SafeStringLower(inputDict, "str"), "hello"))
 	Assert(IsEqual(exchange.SafeStringLower(inputDict, "strNumber"), "3"))
-	Assert(IsEqual(exchange.SafeStringLower(inputDict, "emptyString"), nil))
+	Assert((exchange.SafeStringLower(inputDict, "emptyString") == nil))
 	Assert(IsEqual(exchange.SafeStringLower(inputList, 0), "hi"))
 	// With defaults
-	Assert((IsEqual(exchange.SafeStringLower(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case")))
+	Assert(IsEqual(exchange.SafeStringLower(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case"))
 	// safeStringLower2testSafeString
 	Assert(IsEqual(exchange.SafeStringLower2(inputDict, "a", "i"), "1"))
 	Assert(IsEqual(exchange.SafeStringLower2(inputDict, "a", "f"), "0.123"))
@@ -112,10 +112,10 @@ func TestSafeString() {
 	Assert(IsEqual(exchange.SafeStringUpper(inputDict, "f"), "0.123"))
 	Assert(IsEqual(exchange.SafeStringUpper(inputDict, "str"), "HELLO"))
 	Assert(IsEqual(exchange.SafeStringUpper(inputDict, "strNumber"), "3"))
-	Assert(IsEqual(exchange.SafeStringUpper(inputDict, "emptyString"), nil))
+	Assert((exchange.SafeStringUpper(inputDict, "emptyString") == nil))
 	Assert(IsEqual(exchange.SafeStringUpper(inputList, 0), "HI"))
 	// With defaults
-	Assert((IsEqual(exchange.SafeStringUpper(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case")))
+	Assert(IsEqual(exchange.SafeStringUpper(inputDict, "nonexistent", "MiXed_Case"), "MiXed_Case"))
 	// safeStringUpper2
 	Assert(IsEqual(exchange.SafeStringUpper2(inputDict, "a", "i"), "1"))
 	Assert(IsEqual(exchange.SafeStringUpper2(inputDict, "a", "f"), "0.123"))
@@ -220,8 +220,8 @@ func TestSafeList() {
 	// safeList
 	Assert(IsEqual(exchange.SafeList(inputDict, "dict"), nil))
 	Assert(IsEqual(exchange.SafeList(inputList, 1), nil))
-	var arrayOfDicts any = exchange.SafeList(inputDict, "listOfDicts")
-	Assert(Equals(GetValue(arrayOfDicts, 0), map[string]any{
+	arrayOfDicts, _ := exchange.SafeList(inputDict, "listOfDicts").([]any)
+	Assert(Equals(arrayOfDicts[0], map[string]any{
 		"a": 1,
 	}))
 	// safeList2
@@ -415,13 +415,13 @@ func TestSafeBool() {
 	var inputList []any = []any{"Hi", 2}
 	// safeBool
 	Assert(IsEqual(exchange.SafeBool(inputDict, "bool"), true))
-	Assert(IsEqual(exchange.SafeBool(inputList, 1), nil))
+	Assert((exchange.SafeBool(inputList, 1) == nil))
 	// safeBool2
 	Assert(IsEqual(exchange.SafeBool2(inputDict, "a", "bool"), true))
-	Assert(IsEqual(exchange.SafeBool2(inputList, 2, 1), nil))
+	Assert((exchange.SafeBool2(inputList, 2, 1) == nil))
 	// safeBoolN
 	Assert(IsEqual(exchange.SafeBoolN(inputDict, []any{"a", "b", "bool"}), true))
-	Assert(IsEqual(exchange.SafeBoolN(inputList, []any{3, 2, 1}), nil))
+	Assert((exchange.SafeBoolN(inputList, []any{3, 2, 1}) == nil))
 }
 func TestCacheSafeCalls() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
@@ -442,13 +442,13 @@ func TestCacheSafeCalls() {
 	arrayCacheByTimestamp := ccxt.NewArrayCacheByTimestamp(100)
 	arrayCacheByTimestamp.Append([]any{1000, 50000, 1, 2, 3})
 	var arrayCacheByTimestampData any = exchange.SafeValue(arrayCacheByTimestamp, "Data")
-	var cacheByTimestampData any
-	if !IsEqual(arrayCacheByTimestampData, nil) {
-		cacheByTimestampData = arrayCacheByTimestampData
+	var cacheByTimestampData []any
+	if cacheByTimestampDataArr, ok := arrayCacheByTimestampData.([]any); ok && cacheByTimestampDataArr != nil {
+		cacheByTimestampData = cacheByTimestampDataArr
 	} else {
-		cacheByTimestampData = arrayCacheByTimestamp
+		cacheByTimestampData = arrayCacheByTimestamp.ToArray()
 	}
-	Assert((GetArrayLength(cacheByTimestampData) > 0))
+	Assert((len(cacheByTimestampData) > 0))
 	// Test cache types - ccxt.ArrayCacheBySymbolById
 	arrayCacheBySymbolById := ccxt.NewArrayCacheBySymbolById(100)
 	arrayCacheBySymbolById.Append(map[string]any{
@@ -457,17 +457,17 @@ func TestCacheSafeCalls() {
 		"price":  3000,
 	})
 	// Use direct property access for object attributes
-	var arrayCacheBySymbolByIdHashmap any = arrayCacheBySymbolById.Hashmap
-	Assert(GetValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT") != nil)
-	Assert(!IsEqual(GetValue(GetValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT"), "order2"), nil))
+	var arrayCacheBySymbolByIdHashmap map[string]map[string]any = arrayCacheBySymbolById.Hashmap
+	Assert((arrayCacheBySymbolByIdHashmap["ETH/USDT"] != nil))
+	Assert(!IsEqual(arrayCacheBySymbolByIdHashmap["ETH/USDT"]["order2"], nil))
 	var arrayCacheBySymbolByIdData any = exchange.SafeValue(arrayCacheBySymbolById, "Data")
-	var cacheBySymbolByIdData any
-	if !IsEqual(arrayCacheBySymbolByIdData, nil) {
-		cacheBySymbolByIdData = arrayCacheBySymbolByIdData
+	var cacheBySymbolByIdData []any
+	if cacheBySymbolByIdDataArr, ok := arrayCacheBySymbolByIdData.([]any); ok && cacheBySymbolByIdDataArr != nil {
+		cacheBySymbolByIdData = cacheBySymbolByIdDataArr
 	} else {
-		cacheBySymbolByIdData = arrayCacheBySymbolById
+		cacheBySymbolByIdData = arrayCacheBySymbolById.ToArray()
 	}
-	Assert((GetArrayLength(cacheBySymbolByIdData) > 0))
+	Assert((len(cacheBySymbolByIdData) > 0))
 	// Test cache types - ccxt.ArrayCacheBySymbolBySide
 	arrayCacheBySymbolBySide := ccxt.NewArrayCacheBySymbolBySide()
 	arrayCacheBySymbolBySide.Append(map[string]any{
@@ -476,20 +476,20 @@ func TestCacheSafeCalls() {
 		"price":  400,
 	})
 	// Use direct property access for object attributes
-	var arrayCacheBySymbolBySideHashmap any = arrayCacheBySymbolBySide.Hashmap
-	Assert(GetValue(arrayCacheBySymbolBySideHashmap, "BNB/USDT") != nil)
+	var arrayCacheBySymbolBySideHashmap map[string]map[string]any = arrayCacheBySymbolBySide.Hashmap
+	Assert((arrayCacheBySymbolBySideHashmap["BNB/USDT"] != nil))
 	var arrayCacheBySymbolBySideData any = exchange.SafeValue(arrayCacheBySymbolBySide, "Data")
-	var cacheBySymbolBySideData any
-	if !IsEqual(arrayCacheBySymbolBySideData, nil) {
-		cacheBySymbolBySideData = arrayCacheBySymbolBySideData
+	var cacheBySymbolBySideData []any
+	if cacheBySymbolBySideDataArr, ok := arrayCacheBySymbolBySideData.([]any); ok && cacheBySymbolBySideDataArr != nil {
+		cacheBySymbolBySideData = cacheBySymbolBySideDataArr
 	} else {
-		cacheBySymbolBySideData = arrayCacheBySymbolBySide
+		cacheBySymbolBySideData = arrayCacheBySymbolBySide.ToArray()
 	}
-	Assert((GetArrayLength(cacheBySymbolBySideData) > 0))
+	Assert((len(cacheBySymbolBySideData) > 0))
 	// Test map[string]map[string]interface{} (ccxt.ArrayCache.hashmap)
 	// Use direct property access for object attributes
-	var arrayCacheHashmapDirect any = arrayCache.Hashmap
-	var nestedMap any = arrayCacheHashmapDirect
+	var arrayCacheHashmapDirect map[string]map[string]any = arrayCache.Hashmap
+	var nestedMap map[string]map[string]any = arrayCacheHashmapDirect
 	Assert(IsEqual(exchange.SafeValue(nestedMap, "NONEXISTENT"), nil))
 	// Test map[string]*ccxt.ArrayCache (Trades structure)
 	var tradesMap map[string]any = map[string]any{

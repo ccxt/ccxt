@@ -26,7 +26,7 @@ func testFetchDepositsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 	AssertNonEmtpyArray(exchange, skippedProperties, method, transactions, code)
 	var now int64 = exchange.Milliseconds()
 	for i := 0; i < len(transactions); i++ {
-		TestDepositWithdrawal(exchange, skippedProperties, method, GetValue(transactions, i), code, now)
+		TestDepositWithdrawal(exchange, skippedProperties, method, transactions[i], code, now)
 	}
 	AssertTimestampOrder(exchange, method, code, transactions, true)
 

@@ -108,7 +108,7 @@ func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 				AssertNonEmtpyArray(exchange, skippedProperties, method, values)
 			}
 			for i := 0; i < len(values); i++ {
-				var ticker any = values[i]
+				ticker, _ := values[i].(map[string]any)
 
 				{
 					func() (ret_ any) {
@@ -120,10 +120,12 @@ func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 								ret_ = func() any {
 									// catch block:
 									var ohlcv []any = nil
-									var tickerSymbol *string = SafeStringPtr(GetValue(ticker, "symbol"))
-									if (tickerSymbol != nil) && EvalTruthy(TickerExceptionNeedsOhlcv(ex, exchange, ticker)) {
+									var tickerSymbol *string = exchange.SafeString(ticker, "symbol")
+									if (tickerSymbol != nil) && TickerExceptionNeedsOhlcv(ex, exchange, ticker) {
 
-										r1 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, "1d", nil, 5)
+										var argTimeframe string = "1d"
+										var argLimit int64 = 5
+										r1 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, &argTimeframe, nil, &argLimit, map[string]any{})
 										if r1.Err != nil {
 											panic(r1.Err)
 										}

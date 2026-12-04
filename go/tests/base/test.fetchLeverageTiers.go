@@ -38,10 +38,13 @@ func testFetchLeverageTiersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, tierKeys, symbol)
 	for i := 0; i < len(tierKeys); i++ {
-		var tiersForSymbol any = exchange.SafeList(tiers, tierKeys[i], []any{})
+		tiersForSymbol, _ := exchange.SafeList(tiers, tierKeys[i], []any{}).([]any)
+		if tiersForSymbol == nil {
+			tiersForSymbol = []any{}
+		}
 		AssertNonEmtpyArray(exchange, skippedProperties, method, tiersForSymbol, symbol)
-		for j := 0; j < GetArrayLength(tiersForSymbol); j++ {
-			TestLeverageTier(exchange, skippedProperties, method, GetValue(tiersForSymbol, j))
+		for j := 0; j < len(tiersForSymbol); j++ {
+			TestLeverageTier(exchange, skippedProperties, method, tiersForSymbol[j])
 		}
 	}
 

@@ -25,7 +25,7 @@ func testFetchTransfersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, transfers, code)
 	for i := 0; i < len(transfers); i++ {
-		TestTransfer(exchange, skippedProperties, method, GetValue(transfers, i), code)
+		TestTransfer(exchange, skippedProperties, method, transfers[i], code)
 	}
 	AssertTimestampOrder(exchange, method, code, transfers, true)
 

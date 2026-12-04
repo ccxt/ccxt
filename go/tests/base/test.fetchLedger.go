@@ -23,7 +23,7 @@ func testFetchLedgerBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	AssertNonEmtpyArray(exchange, skippedProperties, method, items, code)
 	var now int64 = exchange.Milliseconds()
 	for i := 0; i < len(items); i++ {
-		TestLedgerEntry(exchange, skippedProperties, method, GetValue(items, i), code, now)
+		TestLedgerEntry(exchange, skippedProperties, method, items[i], code, now)
 	}
 	AssertTimestampOrder(exchange, method, code, items, true)
 

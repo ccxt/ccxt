@@ -116,7 +116,7 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 			Assert((len(positionsForSymbols) <= 4), exchange.GetId()+" "+method+" positions length for particular symbol should be less than 4, returned "+exchange.Json(positionsForSymbols))
 			now = exchange.Milliseconds()
 			for i := 0; i < len(positionsForSymbols); i++ {
-				TestPosition(exchange, skippedProperties, method, DerefScalar(positionsForSymbols[i]), symbol, now)
+				TestPosition(exchange, skippedProperties, method, positionsForSymbols[i], symbol, now)
 			}
 			AssertTimestampOrder(exchange, method, symbol, positionsForSymbols, true)
 		}

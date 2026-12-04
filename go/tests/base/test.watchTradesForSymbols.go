@@ -64,12 +64,12 @@ func testWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.
 		if (success) && (response != nil) {
 			Assert((response != nil), logText+"must return an array. "+exchange.Json(response))
 			for i := 0; i < len(response); i++ {
-				var trade any = response[i]
-				var symbol any = GetValue(trade, "symbol")
+				trade, _ := response[i].(map[string]any)
+				var symbol any = trade["symbol"]
 				Assert((symbol != nil), logText+"returned a trade without a symbol "+exchange.Json(trade))
 				TestTrade(exchange, skippedProperties, method, trade, symbol, now, true)
 				AssertInArray(exchange, skippedProperties, method, trade, "symbol", symbols, true)
-				if !EvalTruthy(exchange.InArray(symbol, returnedSymbols)) {
+				if !exchange.InArray(symbol, returnedSymbols) {
 					returnedSymbols = append(returnedSymbols, symbol)
 				}
 			}

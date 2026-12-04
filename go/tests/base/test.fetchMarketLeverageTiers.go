@@ -25,7 +25,7 @@ func testFetchMarketLeverageTiersBody(ch chan ccxt.AsyncResult[any], exchange cc
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, tiers, symbol)
 	for j := 0; j < len(tiers); j++ {
-		TestLeverageTier(exchange, skippedProperties, method, GetValue(tiers, j))
+		TestLeverageTier(exchange, skippedProperties, method, tiers[j])
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}

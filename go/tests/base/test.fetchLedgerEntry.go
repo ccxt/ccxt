@@ -24,7 +24,10 @@ func testFetchLedgerEntryBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 	AssertNonEmtpyArray(exchange, skippedProperties, method, items, code)
 	if length > 0 {
 		var firstItem map[string]any = items[0]
-		var id *string = SafeStringPtr(firstItem["id"])
+		var id *string = nil
+		if s, ok := firstItem["id"].(string); ok {
+			id = &s
+		}
 		if id != nil {
 
 			r1 := <-exchange.FetchLedgerEntryAsync(*id)

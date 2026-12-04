@@ -13,5 +13,5 @@ func TestBase64ToBinary() {
 	}, map[string]any{}, exchange)
 	//
 
-	assert(IsEqual(exchange.SafeString(nil, "key"), nil), "GO_WORKAROUND")
+	assert((exchange.SafeString(nil, "key") == nil), "GO_WORKAROUND")
 }

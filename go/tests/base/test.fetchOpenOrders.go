@@ -15,7 +15,7 @@ func testFetchOpenOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	defer ReturnPanicError(ch)
 	var method string = "fetchOpenOrders"
 
-	r := <-exchange.(ccxt.IFetchOpenOrders).FetchOpenOrdersAsync(symbol)
+	r := <-exchange.(ccxt.IFetchOpenOrders).FetchOpenOrdersAsync(&symbol, nil, nil, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -26,7 +26,7 @@ func testFetchOpenOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol)
 	var now int64 = exchange.Milliseconds()
 	for i := 0; i < len(orders); i++ {
-		var order any = GetValue(orders, i)
+		var order any = orders[i]
 		TestOrder(exchange, skippedProperties, method, order, symbol, now)
 		AssertInArray(exchange, skippedProperties, method, order, "status", []any{"open"}, true)
 	}

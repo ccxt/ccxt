@@ -6,6 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestLedgerEntry(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, requestedCode any, now any) {
+	entryMap, _ := entry.(map[string]any)
 	var format map[string]any = map[string]any{
 		"info":             map[string]any{},
 		"id":               "x1234",
@@ -26,7 +27,7 @@ func TestLedgerEntry(exchange ccxt.ICoreExchange, skippedProperties map[string]a
 	var emptyAllowedFor []any = []any{"referenceId", "referenceAccount", "id"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, now, "timestamp", true)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, GetValue(entry, "currency"), requestedCode, true)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["currency"], requestedCode, true)
 	//
 	AssertInArray(exchange, skippedProperties, method, entry, "direction", []any{"in", "out"}, true)
 	AssertInArray(exchange, skippedProperties, method, entry, "type", []any{"trade", "transaction", "margin", "cashback", "referral", "transfer", "fee"}, true)

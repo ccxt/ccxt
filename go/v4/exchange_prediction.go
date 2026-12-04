@@ -1184,24 +1184,24 @@ func (this *PredictionExchange) fetchOrderBookBody(ch chan AsyncResult[Predictio
  * @param {object} [params] extra exchange-specific parameters
  * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *PredictionExchange) FetchOHLCVAsync(outcome string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *PredictionExchange) FetchOHLCVAsync(outcome string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, outcome, optionalArgs...)
+	go this.fetchOHLCVBody(ch, outcome, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], outcome string, optionalArgs ...any) any {
+func (this *PredictionExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], outcome string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
-	r := <-this.BaseExchange.FetchOHLCVAsync(outcome, timeframe, since, limit, params)
+	r := <-this.BaseExchange.FetchOHLCVAsync(outcome, &timeframe, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1219,20 +1219,17 @@ func (this *PredictionExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], out
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
  */
-func (this *PredictionExchange) FetchTradesAsync(outcome string, optionalArgs ...any) <-chan AsyncResult[[]PredictionTrade] {
+func (this *PredictionExchange) FetchTradesAsync(outcome string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionTrade] {
 	ch := make(chan AsyncResult[[]PredictionTrade], 1)
-	go this.fetchTradesBody(ch, outcome, optionalArgs...)
+	go this.fetchTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome string, optionalArgs ...any) any {
+func (this *PredictionExchange) fetchTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchTrades() is not supported yet"))
 }
 
@@ -1369,22 +1366,17 @@ func (this *PredictionExchange) watchTradesBody(ch chan AsyncResult[[]Prediction
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
+func (this *PredictionExchange) FetchOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionOrder] {
 	ch := make(chan AsyncResult[[]PredictionOrder], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchOrdersBody(ch chan AsyncResult[[]PredictionOrder], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchOrdersBody(ch chan AsyncResult[[]PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchOrders() is not supported yet"))
 }
 
@@ -1398,22 +1390,17 @@ func (this *PredictionExchange) fetchOrdersBody(ch chan AsyncResult[[]Prediction
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
+func (this *PredictionExchange) FetchOpenOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionOrder] {
 	ch := make(chan AsyncResult[[]PredictionOrder], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchOpenOrdersBody(ch chan AsyncResult[[]PredictionOrder], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchOpenOrdersBody(ch chan AsyncResult[[]PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchOpenOrders() is not supported yet"))
 }
 
@@ -1427,22 +1414,17 @@ func (this *PredictionExchange) fetchOpenOrdersBody(ch chan AsyncResult[[]Predic
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
+func (this *PredictionExchange) FetchClosedOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionOrder] {
 	ch := make(chan AsyncResult[[]PredictionOrder], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchClosedOrdersBody(ch chan AsyncResult[[]PredictionOrder], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchClosedOrdersBody(ch chan AsyncResult[[]PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchClosedOrders() is not supported yet"))
 }
 
@@ -1486,22 +1468,17 @@ func (this *PredictionExchange) fetchOrderTradesBody(ch chan AsyncResult[[]Predi
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
  */
-func (this *PredictionExchange) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionTrade] {
+func (this *PredictionExchange) FetchMyTradesAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionTrade] {
 	ch := make(chan AsyncResult[[]PredictionTrade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchMyTradesBody(ch chan AsyncResult[[]PredictionTrade], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchMyTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchMyTrades() is not supported yet"))
 }
 
@@ -2464,9 +2441,7 @@ func (this *PredictionExchange) sendEvmTransactionBody(ch chan AsyncResult[*stri
 		"value":                value,
 		"data":                 data,
 	}
-
 	var signed any = this.DerivedExchange.SignEvmTransaction(tx, this.PrivateKey)
-	PanicOnError(signed)
 
 	r2 := <-this.EthRpcAsync(rpcUrl, "eth_sendRawTransaction", []any{signed})
 	if r2.Err != nil {

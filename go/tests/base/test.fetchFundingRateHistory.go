@@ -25,7 +25,7 @@ func testFetchFundingRateHistoryBody(ch chan ccxt.AsyncResult[any], exchange ccx
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, fundingRatesHistory, symbol)
 	for i := 0; i < len(fundingRatesHistory); i++ {
-		TestFundingRateHistory(exchange, skippedProperties, method, GetValue(fundingRatesHistory, i), symbol)
+		TestFundingRateHistory(exchange, skippedProperties, method, fundingRatesHistory[i], symbol)
 	}
 	AssertTimestampOrder(exchange, method, symbol, fundingRatesHistory, true)
 

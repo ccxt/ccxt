@@ -15,7 +15,7 @@ func testFetchClosedOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICor
 	defer ReturnPanicError(ch)
 	var method string = "fetchClosedOrders"
 
-	r := <-exchange.(ccxt.IFetchClosedOrders).FetchClosedOrdersAsync(symbol)
+	r := <-exchange.(ccxt.IFetchClosedOrders).FetchClosedOrdersAsync(&symbol, nil, nil, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -26,7 +26,7 @@ func testFetchClosedOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICor
 	AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol)
 	var now int64 = exchange.Milliseconds()
 	for i := 0; i < len(orders); i++ {
-		var order any = GetValue(orders, i)
+		var order any = orders[i]
 		TestOrder(exchange, skippedProperties, method, order, symbol, now)
 		AssertInArray(exchange, skippedProperties, method, order, "status", []any{"closed", "canceled"}, true)
 	}

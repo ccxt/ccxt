@@ -47,12 +47,7 @@ func testLoadMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		}
 	}
 	for i := 0; i < len(marketValues); i++ {
-		TestMarket(exchange, skippedProperties, method, func() any {
-			if i >= 0 && i < len(marketValues) {
-				return DerefScalar(marketValues[i])
-			}
-			return nil
-		}())
+		TestMarket(exchange, skippedProperties, method, marketValues[i])
 	}
 	// market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
 	var marketTypes []string = []string{"spot", "swap", "future", "option", "index"}
@@ -65,24 +60,27 @@ func testLoadMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		}
 	}
 	for i := 0; i < len(allMarkets); i++ {
-		var market any = exchange.SafeDict(allMarkets, i, map[string]any{})
-		if !EvalTruthy(exchange.InArray(GetValue(market, "type"), collectedTypes)) {
-			collectedTypes = append(collectedTypes, GetValue(market, "type"))
+		market, _ := exchange.SafeDict(allMarkets, i, map[string]any{}).(map[string]any)
+		if market == nil {
+			market = map[string]any{}
+		}
+		if !exchange.InArray(market["type"], collectedTypes) {
+			collectedTypes = append(collectedTypes, market["type"])
 		}
 	}
 	for i := 0; i < len(marketTypes); i++ {
 		var mType string = marketTypes[i]
-		if (GetValue(exchange.GetHas(), mType) != nil) && !IsEqual(GetValue(exchange.GetHas(), mType), false) {
+		if !IsEqual(exchange.GetHas()[mType], nil) && !IsEqual(exchange.GetHas()[mType], false) {
 			_, has1 := skippedProperties["optionsNotLoadedByDefault"]
 			var skipMarketTypes bool = has1 && (mType == "option")
-			Assert(EvalTruthy(exchange.InArray(mType, collectedTypes)) || skipMarketTypes, "exchange.has["+mType+"] is true, but no markets of type "+mType+" were found in exchange.markets")
-		} else if GetValue(exchange.GetHas(), mType) == false {
+			Assert(exchange.InArray(mType, collectedTypes) || skipMarketTypes, "exchange.has["+mType+"] is true, but no markets of type "+mType+" were found in exchange.markets")
+		} else if exchange.GetHas()[mType] == false {
 			// some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
 			// marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
 			// in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
-			_, hasIn2 := skippedProperties[mType]
-			var isKnownException bool = hasIn2
-			Assert(!EvalTruthy(exchange.InArray(mType, collectedTypes)) || isKnownException, "exchange.has["+mType+"] is false, but markets of type "+mType+" were found in exchange.markets")
+			_, has2 := skippedProperties[mType]
+			var isKnownException bool = has2
+			Assert(!exchange.InArray(mType, collectedTypes) || isKnownException, "exchange.has["+mType+"] is false, but markets of type "+mType+" were found in exchange.markets")
 		}
 	}
 

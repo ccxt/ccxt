@@ -6,6 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestTransfer(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, requestedCode any) {
+	entryMap, _ := entry.(map[string]any)
 	var format map[string]any = map[string]any{
 		"info":        map[string]any{},
 		"id":          "1234",
@@ -20,7 +21,7 @@ func TestTransfer(exchange ccxt.ICoreExchange, skippedProperties map[string]any,
 	var emptyAllowedFor []any = []any{"fromAccount", "toAccount"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, exchange.Milliseconds(), "timestamp", true)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, GetValue(entry, "currency"), requestedCode, true)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["currency"], requestedCode, true)
 	//
 	AssertInArray(exchange, skippedProperties, method, entry, "status", []any{"ok", "pending", "failed"}, true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0", true)

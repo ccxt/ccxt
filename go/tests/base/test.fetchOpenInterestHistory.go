@@ -25,7 +25,7 @@ func testFetchOpenInterestHistoryBody(ch chan ccxt.AsyncResult[any], exchange cc
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, openInterestHistory, symbol)
 	for i := 0; i < len(openInterestHistory); i++ {
-		TestOpenInterest(exchange, skippedProperties, method, GetValue(openInterestHistory, i))
+		TestOpenInterest(exchange, skippedProperties, method, openInterestHistory[i])
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
