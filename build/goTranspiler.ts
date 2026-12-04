@@ -22235,25 +22235,31 @@ function h143g06TypedStructBoxLocals (content: string): string {
 }
 
 // ---- H144-G04: Go untyped indexed & container locals (struct-slice/map-slice receives, concrete indexing, OmitDict cascades, map-copy SafeDict, []string lits) ----
-const H144_G04_TOLIST_ROW_HELPERS: Record<string, string> = Object.fromEntries (
-    Object.values (GO_CHAN3_STRUCT_LISTS)
-        .filter ((h) => h.row.endsWith ('ToMap'))
-        .map ((h) => [ h.to, h.row ]),
-);
+function h144g04ToListRowHelpers (): Record<string, string> {
+    return Object.fromEntries (
+        Object.values (GO_CHAN3_STRUCT_LISTS)
+            .filter ((h) => h.row.endsWith ('ToMap'))
+            .map ((h) => [ h.to, h.row ]),
+    );
+}
 
-const H144_G04_CONCRETE_ELEM_TYPES: Record<string, string> = {
-    '[][]any': '[]any',
-    '[]map[string]any': 'map[string]any',
-    '[]string': 'string',
-    '[]int64': 'int64',
-    '[]float64': 'float64',
-    'map[string]map[string]any': 'map[string]any',
-    'map[string][]any': '[]any',
-    'map[string]string': 'string',
-    'map[string]*string': '*string',
-};
+function h144g04ConcreteElemTypes (): Record<string, string> {
+    return {
+        '[][]any': '[]any',
+        '[]map[string]any': 'map[string]any',
+        '[]string': 'string',
+        '[]int64': 'int64',
+        '[]float64': 'float64',
+        'map[string]map[string]any': 'map[string]any',
+        'map[string][]any': '[]any',
+        'map[string]string': 'string',
+        'map[string]*string': '*string',
+    };
+}
 
-const H144_G04_TUPLE_MAP_HELPER_RE = /(?:^|[^\w.])this\.(?:HandlePostOnly|HandleOptionBoolAndParams|HandleOptionStringAndParams|HandleOptionIntegerAndParams|HandleProductTypeAndParams|HandleMarketTypeAndParams|HandleMarginModeAndParams|HandleDirectionAndParams|HandleParamString|HandleParamBool|HandleParamInteger)\(/;
+function h144g04TupleMapHelperRe (): RegExp {
+    return /(?:^|[^\w.])this\.(?:HandlePostOnly|HandleOptionBoolAndParams|HandleOptionStringAndParams|HandleOptionIntegerAndParams|HandleProductTypeAndParams|HandleMarketTypeAndParams|HandleMarginModeAndParams|HandleDirectionAndParams|HandleParamString|HandleParamBool|HandleParamInteger)\(/;
+}
 
 function h144g04RowIsSafe (masked: string[], fnOpen: number, fnClose: number, declLine: number, row: string, nonNillable: boolean): boolean {
     const word = new RegExp ('(?<![\\w.])' + row + '\\b');
@@ -22306,6 +22312,9 @@ function h144g04IsNilSafeMapLine (ml: string, name: string): boolean {
 
 function h144g04TypedIndexedAndContainerLocals (content: string): string {
     if (content.startsWith ('package base\n') || ((content.indexOf (' any = ') < 0) && (content.indexOf (' any\n') < 0))) { return content; }
+    const toListRowHelpers = h144g04ToListRowHelpers ();
+    const concreteElemTypes = h144g04ConcreteElemTypes ();
+    const tupleMapHelperRe = h144g04TupleMapHelperRe ();
     const lines = content.split ('\n');
     const masked = goMaskGoCode (content).split ('\n');
     const blocks: any[] = goTextBlocks (masked).blocks;
@@ -22319,7 +22328,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
             if (m === null) { continue; }
             const [ , ind, name, q, helper, recv ] = m;
             const isMapSlice = (helper === 'MapSliceToList');
-            const rowHelper = isMapSlice ? '' : H144_G04_TOLIST_ROW_HELPERS[helper];
+            const rowHelper = isMapSlice ? '' : toListRowHelpers[helper];
             if (!isMapSlice && (rowHelper === undefined)) { continue; }
             const word = new RegExp ('(?<![\\w.])' + name + '\\b');
             if (word.test (masked[fn.open])) { continue; }
@@ -22409,7 +22418,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
         const declCounts = new Map<string, number> ();
         for (const [ pName, pType ] of paramTypes.entries ()) {
             declCounts.set (pName, 1);
-            if (H144_G04_CONCRETE_ELEM_TYPES[pType] !== undefined) {
+            if (concreteElemTypes[pType] !== undefined) {
                 containers.set (pName, { 'type': pType, 'declLine': fn.open });
             }
         }
@@ -22419,7 +22428,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
                 const vName = dm[1];
                 const vType = dm[2].trim ();
                 declCounts.set (vName, (declCounts.get (vName) ?? 0) + 1);
-                if (H144_G04_CONCRETE_ELEM_TYPES[vType] !== undefined) {
+                if (concreteElemTypes[vType] !== undefined) {
                     containers.set (vName, { 'type': vType, 'declLine': k });
                 } else {
                     containers.delete (vName);
@@ -22437,7 +22446,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
             const [ , , row, cont ] = rm;
             const info = containers.get (cont);
             if ((info === undefined) || (declCounts.get (cont) !== 1) || (info.declLine >= k)) { continue; }
-            const elemType = H144_G04_CONCRETE_ELEM_TYPES[info.type];
+            const elemType = concreteElemTypes[info.type];
             const nonNillable = (elemType === 'string') || (elemType === 'int64') || (elemType === 'float64');
             if (!h144g04RowIsSafe (masked, fn.open, fn.close, k, row, nonNillable)) { continue; }
             lines[k] = lines[k].replace (/^(\t+var \w+ )any( = )/, '$1' + elemType + '$2');
@@ -22460,7 +22469,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
             const mm2 = /^\t+var (\w+), _ = [^\n]+\.\(map\[string\]any\)$/.exec (ml);
             if (mm2 !== null) { mapLocals.set (mm2[1], k); declCounts.set (mm2[1], (declCounts.get (mm2[1]) ?? 0) + 1); }
             const tm = /^\t+\w+,\s*(\w+)\s*:=\s*(.+)$/.exec (ml);
-            if ((tm !== null) && H144_G04_TUPLE_MAP_HELPER_RE.test (tm[2])) { mapLocals.set (tm[1], k); }
+            if ((tm !== null) && tupleMapHelperRe.test (tm[2])) { mapLocals.set (tm[1], k); }
             const mp = /^\t+(\w+)\s*:=\s*<-this\.HandleUTAAndParamsAsync\(/.exec (ml);
             if (mp !== null) { mapPairReceives.add (mp[1]); }
             const sl1 = /^\t+var (\w+) \[\]any(?:\s*=|$)/.exec (ml);
@@ -22559,7 +22568,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
                     if (assertRx.test (ml)) { safe = false; break; }
                     const pw = pairWriteRx.exec (ml);
                     if (pw !== null) {
-                        if (!H144_G04_TUPLE_MAP_HELPER_RE.test (pw[1])) { safe = false; break; }
+                        if (!tupleMapHelperRe.test (pw[1])) { safe = false; break; }
                         totalWrites += 1;
                         continue;
                     }
