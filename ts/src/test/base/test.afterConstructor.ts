@@ -31,16 +31,12 @@ function helperTestSandboxState (exchange: any, expectEnabled = true) {
     const isSandboxModeEnabled = testSharedMethods.exchangeProp (exchange, 'isSandboxModeEnabled');
     if (expectEnabled) {
         assert (isSandboxModeEnabled === true);
-        const apiUrls = exchange.safeDict (exchange.urls, 'api', {});
-        const apiBackupUrls = exchange.safeDict (exchange.urls, 'apiBackup', {});
-        assert (apiUrls['public'] === 'https://testnet.org');
-        assert (apiBackupUrls['public'] === 'https://example.com');
+        assert (exchange.safeString (exchange.urls['api'], 'public') === 'https://testnet.org');
+        assert (exchange.safeString (exchange.urls['apiBackup'], 'public') === 'https://example.com');
     } else {
         assert (isSandboxModeEnabled !== true);
-        const apiUrlsDisabled = exchange.safeDict (exchange.urls, 'api', {});
-        const testUrls = exchange.safeDict (exchange.urls, 'test', {});
-        assert (apiUrlsDisabled['public'] === 'https://example.com');
-        assert (testUrls['public'] === 'https://testnet.org');
+        assert (exchange.safeString (exchange.urls['api'], 'public') === 'https://example.com');
+        assert (exchange.safeString (exchange.urls['test'], 'public') === 'https://testnet.org');
     }
 }
 

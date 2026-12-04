@@ -18476,7 +18476,7 @@ const H141C02_TEST_PARAM_TYPES = {
     'getSkips': { 1: 'string' },
     'testMethod': { 0: 'string' },
     'testSafe': { 0: 'string' },
-    'tbfeCheckExtended': { 0: 'IDictionary<string, object>' },
+    'tbfeCheckExtended': { 0: 'IDictionary<string, object>', 2: 'IList<object>', 3: 'IDictionary<string, object>' },
     'concat': { 0: 'IList<object>', 1: 'IList<object>' },
     'assertStructure': { 5: 'IList<object>' },
     'getTestSymbol': { 2: 'IList<object>' },
@@ -20287,7 +20287,7 @@ export function installH143C06TestTyping (transpiler) {
         const printed = upstreamParam (node, defaultValue);
         if (typeof printed === 'string' && /^(?:object|IList<object>)\s+\w+/.test (printed) && h141C02IsTestFile (csharp, node)) {
             const t = h143C06TestParamType (node);
-            if (t !== undefined) { return printed.replace (/^(?:object|IList<object>)\b/, t); }
+            if (t !== undefined) { return printed.replace (/^(?:object|IList<object>)(?=\s)/, t); }
         }
         return printed;
     };
@@ -20329,12 +20329,12 @@ export function installH143C06TestTyping (transpiler) {
                     return out;
                 }
                 if (/^\s*List<object>\s+\w+\s*=/.test (printed) && (t === 'List<Dictionary<string, object>>' || t === 'List<List<object>>')) {
-                    const out = printed.replace (/^(\s*)List<object>\b/, '$1' + t);
+                    const out = printed.replace (/^(\s*)List<object>(?=\s)/, '$1' + t);
                     recordDeclaredLocalLine (csharp, node, out);
                     return out;
                 }
                 if (/^\s*IList<object>\s+\w+\s*=/.test (printed) && (t === 'IList<Dictionary<string, object>>' || t === 'IList<List<object>>')) {
-                    const out = printed.replace (/^(\s*)IList<object>\b/, '$1' + t);
+                    const out = printed.replace (/^(\s*)IList<object>(?=\s)/, '$1' + t);
                     recordDeclaredLocalLine (csharp, node, out);
                     return out;
                 }

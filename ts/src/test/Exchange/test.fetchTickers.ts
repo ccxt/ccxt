@@ -37,7 +37,7 @@ async function fetchTickersHelperTest (exchange: Exchange, skippedProperties: ob
             testTicker (exchange, skippedProperties, method, ticker, checkedSymbol);
         } catch (ex) {
             let ohlcv = undefined;
-            const tickerSymbol = ticker['symbol'];
+            const tickerSymbol = exchange.safeString (ticker, 'symbol');
             if ((tickerSymbol !== undefined) && testSharedMethods.tickerExceptionNeedsOhlcv (ex, exchange, ticker)) {
                 ohlcv = await exchange.fetchOHLCV (tickerSymbol, '1d', undefined, 5);
             }
