@@ -11,7 +11,7 @@ pub use ccxt_base::{
     exchange_generated, exchanges,
 };
 pub use ccxt_base::{
-    Value, safe_string, safe_number, safe_integer, safe_bool,
+    Value, safe_string, safe_number, safe_integer,
     ExchangeError, Exchange, TypedExchange, ExchangeVisitor, Result, Params, Config,
 };
 pub use ccxt_base::exchange_generated::ExchangeBase;

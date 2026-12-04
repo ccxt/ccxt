@@ -90,7 +90,7 @@ pub struct Market {
 
 impl Market {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_bool, safe_number};
+        use crate::value::{safe_string, safe_number};
         let mut m = Market::default();
         m.id      = safe_string(&v, "id",     None);
         m.symbol  = safe_string(&v, "symbol", None).unwrap_or_default();
@@ -100,21 +100,21 @@ impl Market {
         m.base_id  = safe_string(&v, "baseId",  None);
         m.quote_id = safe_string(&v, "quoteId", None);
         m.market_type = safe_string(&v, "type", None).unwrap_or_else(|| "spot".to_owned());
-        m.spot    = safe_bool(&v, "spot",   Some(false)).unwrap_or(false);
-        m.margin  = safe_bool(&v, "margin", None);
-        m.swap    = safe_bool(&v, "swap",   Some(false)).unwrap_or(false);
-        m.future  = safe_bool(&v, "future", Some(false)).unwrap_or(false);
-        m.option  = safe_bool(&v, "option", Some(false)).unwrap_or(false);
-        m.contract = safe_bool(&v, "contract", Some(false)).unwrap_or(false);
-        m.linear  = safe_bool(&v, "linear",  None);
-        m.inverse = safe_bool(&v, "inverse", None);
-        m.active  = safe_bool(&v, "active", None);
+        m.spot    = v.at("spot").as_bool().unwrap_or(false);
+        m.margin  = v.at("margin").as_bool();
+        m.swap    = v.at("swap").as_bool().unwrap_or(false);
+        m.future  = v.at("future").as_bool().unwrap_or(false);
+        m.option  = v.at("option").as_bool().unwrap_or(false);
+        m.contract = v.at("contract").as_bool().unwrap_or(false);
+        m.linear  = v.at("linear").as_bool();
+        m.inverse = v.at("inverse").as_bool();
+        m.active  = v.at("active").as_bool();
         m.settle_id = safe_string(&v, "settleId", None);
         m.sub_type = safe_string(&v, "subType", None);
-        m.index   = safe_bool(&v, "index", None);
-        m.stock   = safe_bool(&v, "stock", None);
-        m.prediction = safe_bool(&v, "prediction", None);
-        m.quanto  = safe_bool(&v, "quanto", None);
+        m.index   = v.at("index").as_bool();
+        m.stock   = v.at("stock").as_bool();
+        m.prediction = v.at("prediction").as_bool();
+        m.quanto  = v.at("quanto").as_bool();
         m.contract_size = safe_number(&v, "contractSize", None);
         m.expiry  = crate::value::safe_integer(&v, "expiry", None);
         m.expiry_datetime = safe_string(&v, "expiryDatetime", None);
@@ -276,7 +276,7 @@ pub struct Order {
 
 impl Order {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer, safe_bool};
+        use crate::value::{safe_string, safe_number, safe_integer};
         let mut o = Order::default();
         o.id              = safe_string(&v, "id",            None);
         o.client_order_id = safe_string(&v, "clientOrderId", None);
@@ -299,8 +299,8 @@ impl Order {
         o.stop_price        = safe_number(&v, "stopPrice",       None);
         o.take_profit_price = safe_number(&v, "takeProfitPrice", None);
         o.stop_loss_price   = safe_number(&v, "stopLossPrice",   None);
-        o.post_only       = safe_bool(&v, "postOnly",   None);
-        o.reduce_only     = safe_bool(&v, "reduceOnly", None);
+        o.post_only       = v.at("postOnly").as_bool();
+        o.reduce_only     = v.at("reduceOnly").as_bool();
         o.trades          = vec_from_value(v.at("trades"), Trade::from_value);
         o.fee             = match v.at("fee") {
             Value::Dict(m) => Some((**m).clone()),
@@ -512,7 +512,7 @@ pub struct Transaction {
 
 impl Transaction {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer, safe_bool};
+        use crate::value::{safe_string, safe_number, safe_integer};
         let mut t = Transaction::default();
         t.id           = safe_string(&v, "id",          None);
         t.txid         = safe_string(&v, "txid",        None);
@@ -535,7 +535,7 @@ impl Transaction {
         };
         t.network      = safe_string(&v, "network",     None);
         t.comment      = safe_string(&v, "comment",     None);
-        t.internal     = safe_bool(&v, "internal",      None);
+        t.internal     = v.at("internal").as_bool();
         t.raw = v;
         t
     }
@@ -554,12 +554,12 @@ pub struct Currency {
 
 impl Currency {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_bool, safe_number};
+        use crate::value::{safe_string, safe_number};
         let mut c = Currency::default();
         c.id        = safe_string(&v, "id",   None);
         c.code      = safe_string(&v, "code", None);
         c.name      = safe_string(&v, "name", None);
-        c.active    = safe_bool(&v, "active", None);
+        c.active    = v.at("active").as_bool();
         c.precision = safe_number(&v, "precision", None);
         c.raw = v;
         c
@@ -605,7 +605,7 @@ pub struct Position {
 
 impl Position {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer, safe_bool};
+        use crate::value::{safe_string, safe_number, safe_integer};
         let mut p = Position::default();
         p.id             = safe_string(&v, "id",     None);
         p.symbol         = safe_string(&v, "symbol", None).unwrap_or_default();
@@ -626,7 +626,7 @@ impl Position {
         p.leverage       = safe_number(&v, "leverage",     None);
         p.margin_mode    = safe_string(&v, "marginMode",   None);
         p.margin_type    = safe_string(&v, "marginType",   None);
-        p.hedged         = safe_bool(&v, "hedged",         None);
+        p.hedged         = v.at("hedged").as_bool();
         p.maintenance_margin            = safe_number(&v, "maintenanceMargin",           None);
         p.maintenance_margin_percentage = safe_number(&v, "maintenanceMarginPercentage", None);
         p.initial_margin                = safe_number(&v, "initialMargin",               None);
@@ -858,13 +858,13 @@ pub struct TradingFee {
 
 impl TradingFee {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_bool};
+        use crate::value::{safe_string, safe_number};
         let mut t = TradingFee::default();
         t.symbol     = safe_string(&v, "symbol", None);
         t.maker      = safe_number(&v, "maker",  None);
         t.taker      = safe_number(&v, "taker",  None);
-        t.percentage = safe_bool(&v, "percentage", None);
-        t.tier_based = safe_bool(&v, "tierBased",  None);
+        t.percentage = v.at("percentage").as_bool();
+        t.tier_based = v.at("tierBased").as_bool();
         t.raw = v;
         t
     }
@@ -1348,9 +1348,8 @@ pub struct PositionModeInfo {
 
 impl PositionModeInfo {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_bool;
         let mut p = PositionModeInfo::default();
-        p.hedged = safe_bool(&v, "hedged", None);
+        p.hedged = v.at("hedged").as_bool();
         p.raw = v;
         p
     }
@@ -1477,8 +1476,8 @@ pub struct DepositWithdrawFeeLeg {
 
 impl DepositWithdrawFeeLeg {
     fn from_value(v: &Value) -> Self {
-        use crate::value::{safe_number, safe_bool};
-        DepositWithdrawFeeLeg { fee: safe_number(v, "fee", None), percentage: safe_bool(v, "percentage", None) }
+        use crate::value::safe_number;
+        DepositWithdrawFeeLeg { fee: safe_number(v, "fee", None), percentage: v.at("percentage").as_bool() }
     }
 }
 
@@ -1570,7 +1569,7 @@ pub struct PredictionEvent {
 
 impl PredictionEvent {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer, safe_bool};
+        use crate::value::{safe_string, safe_number, safe_integer};
         PredictionEvent {
             id:          safe_string(&v, "id", None).unwrap_or_default(),
             event:       safe_string(&v, "event", None).unwrap_or_default(),
@@ -1578,8 +1577,8 @@ impl PredictionEvent {
             description: safe_string(&v, "description", None),
             slug:        safe_string(&v, "slug", None),
             category:    safe_string(&v, "category", None),
-            active:      safe_bool(&v, "active", None),
-            resolved:    safe_bool(&v, "resolved", None),
+            active:      v.at("active").as_bool(),
+            resolved:    v.at("resolved").as_bool(),
             volume:      safe_number(&v, "volume", None),
             liquidity:   safe_number(&v, "liquidity", None),
             end:         safe_integer(&v, "end", None),
@@ -1609,7 +1608,7 @@ pub struct PredictionSettlement {
 
 impl PredictionSettlement {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer, safe_bool};
+        use crate::value::{safe_string, safe_number, safe_integer};
         PredictionSettlement {
             id:        safe_string(&v, "id", None),
             timestamp: safe_integer(&v, "timestamp", None),
@@ -1617,7 +1616,7 @@ impl PredictionSettlement {
             outcome:   safe_string(&v, "outcome", None),
             market:    safe_string(&v, "market", None),
             result:    safe_string(&v, "result", None),
-            won:       safe_bool(&v, "won", None),
+            won:       v.at("won").as_bool(),
             amount:    safe_number(&v, "amount", None),
             price:     safe_number(&v, "price", None),
             cost:      safe_number(&v, "cost", None),

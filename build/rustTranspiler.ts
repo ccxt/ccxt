@@ -9776,6 +9776,12 @@ export class RustTranspilerBuilder {
         if (call) return RUST_BOOL_RUNTIME_FNS.has(call[1]);
         // D-32: the printer's native ordered/equality compares (`x.as_f64().unwrap_or(f64::NAN) > y…`, `x == Value::Null`, `x.as_str() == Some(..)`), `matches!` predicates and the `Option...
         if (/^matches!\(/.test(s) || /^!\s*matches!\(/.test(s) || /\.(?:is_some|is_none)\(\)$/.test(s)) return true;
+        // Unboxed `safe_bool*_opt(..).unwrap_or(true|false)` is already a native Rust `bool`.
+        const optBool = /^(?:self|[A-Za-z_][A-Za-z0-9_]*)\.safe_bool(?:_k|2|_n)?_opt\(/.exec(s);
+        if (optBool !== null) {
+            const close = this.closeParenAt(s, optBool[0].length - 1);
+            if (close > 0 && /^\.unwrap_or\((?:true|false)\)$/.test(s.slice(close + 1))) return true;
+        }
         // a typed caught error's class tests (`e.names("K")`, `e.is_instance_of("K")`)
         if (/^[A-Za-z_][A-Za-z0-9_]*\.(?:names|is_instance_of)\("[A-Za-z0-9_]+"\)$/.test(s)) return true;
         // a borrowed Dict's own literal-key test (`m.contains_key("k")`, the printed `'k' in m`)
@@ -10139,7 +10145,9 @@ export class RustTranspilerBuilder {
         const call = /^self\.safe_bool\w*\(/.exec(e);
         if (call === null) return false;
         const open = call[0].length - 1;
-        if (this.closeParenAt(e, open) !== e.length - 1) return false;
+        const close = this.closeParenAt(e, open);
+        if (close > 0 && /^self\.safe_bool(?:_k|2|_n)?_opt\(/.test(e) && e.slice(close + 1) === '.map_or(Value::Null, Value::Bool)') return true;
+        if (close !== e.length - 1) return false;
         // `safe_bool*` returns the member only when it is a Bool, else the trailing default; only a bool/null literal keeps the variant.
         const args = this.splitTopLevelCommas(e.slice(open + 1, e.length - 1));
         return args.length > 0 && this.isBoolValuedDefault(args[args.length - 1].trim());

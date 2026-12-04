@@ -955,9 +955,9 @@ impl Exchange {
         // the field on nothing and the socket quietly went direct.
         if let Some(v) = safe_string(cfg, "wsProxy",       None) { self.wsProxy       = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "wssProxy",      None) { self.wssProxy      = Value::Str(v.into()); }
-        if let Some(b) = crate::value::safe_bool(cfg, "verbose",         None) { self.verbose         = Value::Bool(b); }
-        if let Some(b) = crate::value::safe_bool(cfg, "enableRateLimit", None) { self.enableRateLimit = Value::Bool(b); }
-        if let Some(b) = crate::value::safe_bool(cfg, "validateServerSsl", None) { self.validateServerSsl = Value::Bool(b); }
+        if let Some(b) = cfg.at("verbose").as_bool()           { self.verbose           = Value::Bool(b); }
+        if let Some(b) = cfg.at("enableRateLimit").as_bool()   { self.enableRateLimit   = Value::Bool(b); }
+        if let Some(b) = cfg.at("validateServerSsl").as_bool() { self.validateServerSsl = Value::Bool(b); }
         // Pre-populated state (mirrors CCXT TS Exchange constructor):
         // markets/currencies/options arrive ready to use from offline
         // tests, the CLI, or library users seeding state. `setMarkets`

@@ -797,20 +797,6 @@ pub fn safe_integer(obj: &Value, key: &str, default: Option<i64>) -> Option<i64>
     }
 }
 
-pub fn safe_bool(obj: &Value, key: &str, default: Option<bool>) -> Option<bool> {
-    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
-    match v {
-        Value::Bool(b)  => Some(b),
-        Value::Int(n)   => Some(n != 0),
-        Value::Str(s)   => match s.to_lowercase().as_str() {
-            "true" | "1" | "yes" => Some(true),
-            "false"| "0" | "no"  => Some(false),
-            _                    => default,
-        },
-        _               => default,
-    }
-}
-
 /// Recursively merges `src` into `dst`.
 /// For map/map overlaps the source fields win (deep extend).
 pub fn deep_extend(dst: Value, src: Value) -> Value {

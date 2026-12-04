@@ -2,7 +2,7 @@
 // safeXxx, JSON round-trip) without needing any transpiled exchanges.
 
 use ccxt::value::{
-    Value, safe_string, safe_number, safe_integer, safe_bool, deep_extend,
+    Value, safe_string, safe_number, safe_integer, deep_extend,
 };
 
 use ccxt::precise::Precise;
@@ -93,7 +93,7 @@ fn test_safe_helpers() -> Result<(), String> {
     assert_eq_msg!(safe_string(&v, "missing", Some("d")).unwrap(), "d", "safe_string default");
     assert_eq_msg!(safe_number(&v, "price", None).unwrap(),  65000.5,   "safe_number from string");
     assert_eq_msg!(safe_integer(&v, "count", None).unwrap(), 7i64,      "safe_integer");
-    assert_eq_msg!(safe_bool(&v, "flag", None).unwrap(),     true,      "safe_bool");
+    assert_eq_msg!(v.at("flag").as_bool().unwrap(),          true,      "at().as_bool()");
     assert_eq_msg!(safe_integer(&v, "nested", None).unwrap(), 123i64,   "safe_integer from int");
     assert_true!(safe_string(&Value::Null, "x", None).is_none(),        "safe_string on null");
     Ok(())
