@@ -5011,7 +5011,7 @@ function rustH27r03OptionTestArm(stmt: string, name: string): boolean {
 // helpers taking `impl ScalarArg`: [name, index of the lent argument, required argument count]
 const RUST_SCALAR_LENT_FNS: Array<[string, number, number?]> = [
     ['number_to_string', 0], ['parse_number', 0], ['safe_string_opt', 1, 3], ['safe_string', 1, 3], ['safe_dict_t', 1, 2], ['safe_dict_o', 1, 2], ['safe_list_t', 1, 2], ['safe_list_o', 1, 2], ['safe_dict_or', 1, 3],
-    ['safe_dict_or_o', 1, 3], ['safe_list_or', 1, 3], ['safe_list_or_o', 1, 3], ['amount_to_precision', 1, 2], ['cost_to_precision', 1, 2], ['parse_timeframe', 0], ['parse8601', 0], ['iso8601', 0], ['safe_value', 1, 3],
+    ['safe_dict_or_o', 1, 3], ['safe_list_or_o', 1, 3], ['amount_to_precision', 1, 2], ['cost_to_precision', 1, 2], ['parse_timeframe', 0], ['parse8601', 0], ['iso8601', 0], ['safe_value', 1, 3],
     ['safe_integer', 1, 3], ['safe_value2', 1, 4], ['price_to_precision', 1, 2], ['parse_to_int', 0], ['parse_to_numeric', 0],
 ];
 // Lend a local to the scalar helpers that take `impl ScalarArg`: `f(x.clone())` (x declared a scalar or `Value` in this fn) and `f(x.clone().map(Value::from).unwrap_or(Value::Null...
@@ -12313,8 +12313,6 @@ impl std::ops::DerefMut for ${coreName} {
                 content = content.replace( /\b(exchange\d*)\.clone\(\)/g, '$1.clone_self()', );
                 // `set_markets_from_exchange(<Exchange-typed-var>)` — the typed Exchange struct can't be passed as Value. Use the var's .clone_self()'s prop("markets") as the Value-shape arg. Los...
                 content = content.replace( /\.set_markets_from_exchange\(\s*([a-zA-Z_][a-zA-Z0-9_]*(?:\.clone(?:_self)?\(\))?)\s*\)/g, '.set_markets_from_exchange(Value::Null)', );
-                // `get_property(<Exchange-typed>, key)` — similarly, convert Exchange arg to Value::Null so it compiles.
-                content = content.replace( /\.get_property\(\s*(exchange\d*|[a-zA-Z_][a-zA-Z0-9_]*[Ee]xchange\d*)\s*,/g, '.get_property(Value::Null,', );
                 // `ArrayCacheX::new()` (zero-arg) → `::new(Value::Null)`. TS calls them with no args in some tests; our stubs take a `Value` max-length param.
                 content = content.replace( /\b(ArrayCache(?:|ByTimestamp|BySymbolById|BySymbolBySide|ByOutcomeById))::new\(\)/g, '$1::new(Value::Null)', );
                 // Clone-on-move: `obj.clone()` already added downstream, but in tests we sometimes assign a value to a `let` and then re-use it across multiple function calls. The `borrow of move...
