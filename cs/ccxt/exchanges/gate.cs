@@ -10213,7 +10213,7 @@ public partial class gate : Exchange
         //         },
         //     ]
         //
-        return new ccxt.OptionChain(ccxt.BaseExchange.FromOptionChain(this.parseOptionChain(response, null, "name")));
+        return this.parseOptionChain(response, null, "name");
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

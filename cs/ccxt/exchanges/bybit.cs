@@ -11034,7 +11034,7 @@ public partial class bybit : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> resultList = this.safeList(result, "list", new List<object>() {});
-        return new ccxt.OptionChain(ccxt.BaseExchange.FromOptionChain(this.parseOptionChain(resultList, null, "symbol")));
+        return this.parseOptionChain(resultList, null, "symbol");
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

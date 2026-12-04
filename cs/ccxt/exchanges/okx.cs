@@ -10840,7 +10840,7 @@ public partial class okx : Exchange
         //     }
         //
         List<object> result = this.safeList(response, "data", new List<object>() {});
-        return new ccxt.OptionChain(ccxt.BaseExchange.FromOptionChain(this.parseOptionChain(result, null, "instId")));
+        return this.parseOptionChain(result, null, "instId");
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

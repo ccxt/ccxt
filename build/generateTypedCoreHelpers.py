@@ -372,23 +372,65 @@ RETIRED_TO_LIST_ONLY = {
     'PredictionTrade',
     'TransferEntry',
 }
-RETIRED_TYPED_FROM_SINGULAR = {'LeverageTiers', 'OpenInterests', 'PredictionOrder', 'TradingFees'}
-RETIRED_TYPED_FROM_LIST = {'PredictionOrder', 'PredictionPosition', 'Transaction'}
+RETIRED_TYPED_FROM_SINGULAR = set()
+RETIRED_TYPED_FROM_LIST = set()
+RETIRED_PUBLIC_FROM_SINGULAR = {
+    'Account',
+    'Balance',
+    'FundingRateHistory',
+    'MarketInterface',
+    'PredictionEvent',
+}
 RETIRED_FROM_FAMILIES = {
     'ADL',
+    'AllGreeks',
+    'BorrowInterest',
+    'Conversion',
+    'CrossBorrowRate',
     'CrossBorrowRates',
+    'DepositAddress',
     'DepositAddresses',
     'DepositWithdrawFee',
     'DepositWithdrawFees',
+    'FundingHistory',
+    'FundingRate',
     'FundingRates',
+    'Greeks',
+    'IsolatedBorrowRate',
     'IsolatedBorrowRates',
+    'LastPrices',
+    'LedgerEntry',
     'Leverage',
+    'LeverageTier',
+    'LeverageTiers',
     'Leverages',
+    'Liquidation',
+    'LongShortRatio',
+    'MarginMode',
     'MarginModes',
+    'OpenInterest',
+    'OpenInterests',
+    'Option',
+    'OptionChain',
+    'OrderBookL3',
     'OrderBooks',
+    'PositionModeInfo',
+    'PredictionOpenInterest',
+    'PredictionOrder',
     'PredictionOrderBook',
+    'PredictionPosition',
+    'PredictionSettlement',
+    'PredictionTicker',
+    'PredictionTickers',
+    'PredictionTrade',
+    'PredictionTradingFee',
+    'Status',
+    'TradingFeeInterface',
+    'TradingFees',
+    'Transaction',
+    'TransferEntry',
 }
-RETIRED_FROM_LIST_ONLY = {'DepositAddress'}
+RETIRED_FROM_LIST_ONLY = {'MarginModification'}
 
 emit_from = []          # ordered list of struct names to emit FromX for
 skipped = []
@@ -559,7 +601,7 @@ for t in emit_from:
     shapes = need.get(t, ())
     has_singular = (False in shapes) or (t in struct_singular)
     has_list = (True in shapes) and (t not in RETIRED_FROM_LIST_ONLY)
-    vis = 'public' if (t in need or t in public_nested) else 'private'
+    vis = 'public' if ((t in need and t not in RETIRED_PUBLIC_FROM_SINGULAR) or t in public_nested) else 'private'
     out.append('    %s static object From%s(object value)' % (vis, t))
     out.append('    {')
     out.append('        if (!(value is %s))' % t)
@@ -575,7 +617,7 @@ for t in emit_from:
         out.append('    }')
         out.append('')
         helpers.append('From%s' % t)
-        if has_singular and t not in RETIRED_TYPED_FROM_SINGULAR:
+        if has_singular and t not in RETIRED_TYPED_FROM_SINGULAR and t not in RETIRED_PUBLIC_FROM_SINGULAR:
             emit_typed_from(out, t, typed_from_box(info))
         if has_list:
             emit_from_list(out, t, helpers)
@@ -656,7 +698,7 @@ for t in emit_from:
     out.append('    }')
     out.append('')
     helpers.append('From%s' % t)
-    if has_singular and t not in RETIRED_TYPED_FROM_SINGULAR:
+    if has_singular and t not in RETIRED_TYPED_FROM_SINGULAR and t not in RETIRED_PUBLIC_FROM_SINGULAR:
         emit_typed_from(out, t, typed_from_box(info))
     if has_list:
         emit_from_list(out, t, helpers)
@@ -670,7 +712,7 @@ out.append('    {')
 out.append('        switch (value)')
 out.append('        {')
 for t in emit_from:
-    if t in need and t not in RETIRED_FROM_FAMILIES:
+    if t in need and t not in RETIRED_FROM_FAMILIES and t not in RETIRED_PUBLIC_FROM_SINGULAR:
         out.append('            case %s _:' % t)
         out.append('                return From%s(value);' % t)
     if True in need.get(t, ()) and t not in RETIRED_FROM_LIST_ONLY and t not in RETIRED_FROM_FAMILIES:

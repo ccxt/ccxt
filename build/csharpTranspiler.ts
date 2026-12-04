@@ -1096,13 +1096,10 @@ const SNAPSHOT_CORES: Record<string, { type: string; helper: string; predictionT
 };
 // struct families with a reverse `FromX` / `FromXList` helper (cs/ccxt/base/Exchange.TypedCores.cs, `python3 build/generateTypedCoreHelpers.py --capabilities`).
 const REVERSIBLE_FAMILIES: string[] = [
-    'Account', 'Balance', 'BalanceAccount', 'Balances', 'BorrowInterest', 'CancellationRequest', 'Conversion', 'CrossBorrowRate', 'Currencies', 'Currency', 'CurrencyLimits',
-    'DepositAddress', 'Fee', 'FundingHistory', 'FundingRate', 'FundingRateHistory', 'Greeks',
-    'IsolatedBorrowRate', 'LastPrice', 'LastPrices', 'LedgerEntry', 'LeverageTier', 'LeverageTiers', 'Limits', 'Liquidation', 'LongShortRatio', 'MarginLoan',
-    'MarginMode', 'MarginModes', 'MarginModification', 'Market', 'MarketInterface', 'MarketMarginModes', 'MinMax', 'Network', 'NetworkLimits', 'OpenInterest', 'OpenInterests', 'Option', 'OptionChain',
-    'Order', 'OrderBook', 'OrderRequest', 'Position', 'PositionModeInfo', 'Precision', 'PredictionEvent', 'PredictionFees', 'PredictionMarket', 'PredictionOpenInterest', 'PredictionOrder',
-    'PredictionOrderRequest', 'PredictionOutcome', 'PredictionPosition', 'PredictionSettlement', 'PredictionTicker', 'PredictionTickers', 'PredictionTrade', 'PredictionTradingFee',
-    'AllGreeks', 'Status', 'Ticker', 'Tickers', 'Trade', 'TradingFeeInterface', 'TradingFees', 'Transaction', 'TransferEntry', 'WithdrawalResponse',
+    'Account', 'Balances', 'Currencies', 'DepositAddresses', 'FundingRateHistory', 'FundingRates',
+    'LeverageTiers', 'MarginModes', 'MarginModification', 'MarketInterface', 'OpenInterests',
+    'Order', 'OrderBook', 'Position', 'PredictionEvent', 'PredictionOrder', 'PredictionPosition',
+    'Ticker', 'Tickers', 'Trade', 'TradingFees', 'Transaction',
 ];
 // the prediction tier (PredictionExchange : BaseExchange) is a sibling hierarchy with its own structures, so the same method name is typed differently there — no invariance conflict
 const PREDICTION_TYPED_CORES: Record<string, string> = {
