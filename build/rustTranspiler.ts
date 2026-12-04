@@ -14126,7 +14126,10 @@ function h143r05DropConcreteParamCopies(content: string): string {
             let g: RegExpExecArray | null;
             if (/&mut\s*$/.test(preM) || (/^\s*=(?!=)/.test(afterM) && !/[!<>=&|]\s*$/.test(preM))) { ok = false; break; }
             if (row) {
-                if (/\bself\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\(&?$/.test(preM) && afterM.startsWith(',')) continue;
+                if (/\bself\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\(&?$/.test(preM) && afterM.startsWith(',')) {
+                    if (bodyM[s - 1] === '&') local.push({ start: abs - 1, end: abs, text: '' });
+                    continue;
+                }
                 if (/\bself\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\($/.test(preM) && afterM.startsWith('.clone(),')) {
                     local.push({ start: abs, end: abs + name.length + 8, text: name });
                     useRe.lastIndex = e + 8;
@@ -14691,7 +14694,7 @@ function h143r05SelfTest(): string[] {
     const hdr = 'use crate::Value;\n';
     const rowTwoInfo = hdr + '    fn parse_order(&self, order: Option<&crate::value::Dict>) -> Value {\n        let order: Value = order.into();\n        if true { m.insert("info".to_string(), order.clone()); }\n        m.insert("info".to_string(), order);\n        self.safe_string_k(&order, "id", &[])\n    }\n';
     const rowOut = h143r05DropConcreteParamCopies(rowTwoInfo);
-    ok(!rowOut.includes(': Value = order.into()') && !rowOut.includes('order.clone()'), 'dropConcreteParamCopies: multi-info Option<&Dict>');
+    ok(!rowOut.includes(': Value = order.into()') && !rowOut.includes('order.clone()') && rowOut.includes('self.safe_string_k(order, "id"'), 'dropConcreteParamCopies: multi-info Option<&Dict>');
     const rowMut = hdr + '    fn f(&self, order: Option<&crate::value::Dict>) {\n        let mut order: Value = order.into();\n        order = Value::Null;\n    }\n';
     ok(h143r05DropConcreteParamCopies(rowMut) === rowMut, 'dropConcreteParamCopies: mutated param kept');
     const vfField = hdr + '    fn f(&self) {\n        let markets: Value = Value::from(&self.markets);\n        if (markets == Value::Null) { return; }\n        let ks = markets.as_map();\n    }\n';
