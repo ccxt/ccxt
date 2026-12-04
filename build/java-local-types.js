@@ -21991,17 +21991,17 @@ function h144j04IsBaseCall (printer, call) {
 function h144j04HasSafeListResolveData (sourceFile) {
     let found = false;
     const visit = (node) => {
-        if (found) { return; }
+        if (found || node === undefined) { return; }
         if (ts.isMethodDeclaration (node) && ts.isIdentifier (node.name) && node.name.text === 'resolveData' && node.body !== undefined) {
             const scan = (inner) => {
-                if (found) { return; }
+                if (found || inner === undefined) { return; }
                 if (isThisCall (inner) && inner.expression.name.text === 'safeList') { found = true; return; }
-                ts.forEachChild (inner, scan);
+                inner.forEachChild (scan);
             };
             scan (node.body);
             return;
         }
-        ts.forEachChild (node, visit);
+        node.forEachChild (visit);
     };
     visit (sourceFile);
     return found;
@@ -22212,7 +22212,7 @@ function h144j04ClassifyElemDecl (printer, elemDecl, scope) {
             mapContra = true; listContra = true; break;
         }
         if (ts.isTypeOfExpression (parent)) { mapContra = true; listContra = true; break; }
-        if (ts.isAsExpression (parent) || ts.isTypeAssertionExpression (parent)) {
+        if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) {
             const atxt = String (parent.type?.getText?. () ?? '').trim ();
             if (H144J04_INCOMPAT_TS_TYPES.has (atxt)) { mapContra = true; listContra = true; }
             if (atxt === 'List' || atxt.endsWith ('[]')) { mapContra = true; }
