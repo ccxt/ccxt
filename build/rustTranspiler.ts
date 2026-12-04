@@ -18121,7 +18121,8 @@ function h145r02LowerRemainingTryBlocks(content: string): string {
             const lineStart = nb.lastIndexOf('\n', cm.index) + 1;
             const ind = /^[ \t]*$/.test(nb.slice(lineStart, cm.index)) ? nb.slice(lineStart, cm.index) : '            ';
             const argsText = nb.slice(open + 1, close - 1);
-            callEdits.push([cm.index, close + 1, `if let Err(__e) = self.try_${cm[1]}(${argsText}) {\n${ind}    break '__try Err(__e);\n${ind}}`]);
+            const recv = cm[1] === 'handle_errors' ? 'self.parent' : 'self';
+            callEdits.push([cm.index, close + 1, `if let Err(__e) = ${recv}.try_${cm[1]}(${argsText}) {\n${ind}    break '__try Err(__e);\n${ind}}`]);
         }
         if (isBool) {
             const rre = /\breturn\b([^;]*);/g;
@@ -18310,7 +18311,7 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
                 if (useEdits !== undefined) {
                     const edits: H143R05Edit[] = [
                         { start: tyStart, end: tyStart + 'Value'.length, text: 'Option<crate::value::Dict>' },
-                        { start: calleeStart, end: closeP + 1, text: `call_method_o("public_post_info", ${callArgs})` },
+                        { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::Dict>("public_post_info", ${callArgs})` },
                         ...useEdits,
                     ];
                     tryCommit(edits, m.index, bodyEnd);
@@ -18350,7 +18351,7 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
                 if (useEdits !== undefined) {
                     const edits: H143R05Edit[] = [
                         { start: tyStart, end: tyStart + 'Value'.length, text: 'Option<crate::value::Dict>' },
-                        { start: calleeStart, end: closeP + 1, text: `call_method_o("${epName}", ${restArgs})` },
+                        { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::Dict>("${epName}", ${restArgs})` },
                         ...useEdits,
                     ];
                     tryCommit(edits, m.index, bodyEnd);
@@ -18440,7 +18441,7 @@ function h145r02SelfTest(): string[] {
     ok(heBaseOut.includes('pub fn try_handle_errors(') && heBaseOut.includes('self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &code, body)?;') && heBaseOut.includes('match self.try_handle_errors(code, reason, url, method, headers, body, response, requestHeaders, requestBody)'), 'emitTryHandleErrors: bitvavo');
     const heProIn = 'pub struct Bitvavo { pub parent: crate::exchanges::bitvavo::Bitvavo }\n    fn f(&mut self) {\n        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n            self.handle_errors(0, "", "", "", &indexmap::IndexMap::new(), "", Value::Null, None, None);\n         #[allow(unreachable_code)] { Value::Null }}));\nif let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);\n            return;\n        }\n    }\n';
     const heProOut = h145r02EliminateRemainingBlobs(heProIn);
-    ok(!heProOut.includes('catch_unwind') && heProOut.includes('self.try_handle_errors(') && heProOut.includes('Box::new(_try_err)'), 'lowerRemainingTryBlocks: pro handle_errors');
+    ok(!heProOut.includes('catch_unwind') && heProOut.includes('self.parent.try_handle_errors(') && heProOut.includes('Box::new(_try_err)'), 'lowerRemainingTryBlocks: pro handle_errors');
     // 3. Long space-free string splitting
     const longLine = '            self.f(Value::Str("' + '\\"a\\":\\"b\\",'.repeat(45) + '".into()));';
     const splitOut = h145r02SplitLongStringLines(longLine);
