@@ -386,6 +386,18 @@ func (this *BaseExchange) FilterByArray(objects any, key string, values any, ind
 	return results
 }
 
+// FilterByArrayList is FilterByArray with indexed=false, returning []any directly.
+func (this *BaseExchange) FilterByArrayList(objects any, key string, values any) []any {
+	res, _ := this.FilterByArray(objects, key, values, false).([]any)
+	return res
+}
+
+// FilterByArrayDict is FilterByArray with indexed=true, returning map[string]any directly.
+func (this *BaseExchange) FilterByArrayDict(objects any, key string, values any) map[string]any {
+	res, _ := this.FilterByArray(objects, key, values, true).(map[string]any)
+	return res
+}
+
 // FilterOutByArray is ts/src/base/Exchange.ts filterOutByArray with concrete indexed bool and typed-nil slice normalization.
 func (this *BaseExchange) FilterOutByArray(objects any, key string, values any, indexed bool) any {
 	objectsValue := this.ToArray(objects)

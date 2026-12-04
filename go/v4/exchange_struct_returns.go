@@ -940,21 +940,21 @@ func DepositWithdrawFeeFromMap(data any) DepositWithdrawFee {
 	return res
 }
 func DepositWithdrawFeeToMap(v DepositWithdrawFee) map[string]any {
-	var withdraw any = map[string]any{"fee": nil, "percentage": nil}
+	var withdraw map[string]any = map[string]any{"fee": nil, "percentage": nil}
 	if v.Withdraw != nil {
 		withdraw = StructToMap(*v.Withdraw)
 	}
-	var deposit any = map[string]any{"fee": nil, "percentage": nil}
+	var deposit map[string]any = map[string]any{"fee": nil, "percentage": nil}
 	if v.Deposit != nil {
 		deposit = StructToMap(*v.Deposit)
 	}
 	networks := make(map[string]any, len(v.Networks))
 	for k, n := range v.Networks {
-		var netWithdraw any = map[string]any{"fee": nil, "percentage": nil}
+		var netWithdraw map[string]any = map[string]any{"fee": nil, "percentage": nil}
 		if n.Withdraw != nil {
 			netWithdraw = StructToMap(*n.Withdraw)
 		}
-		var netDeposit any = map[string]any{"fee": nil, "percentage": nil}
+		var netDeposit map[string]any = map[string]any{"fee": nil, "percentage": nil}
 		if n.Deposit != nil {
 			netDeposit = StructToMap(*n.Deposit)
 		}
