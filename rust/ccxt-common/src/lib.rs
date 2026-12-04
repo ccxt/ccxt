@@ -30,7 +30,7 @@ pub mod pro;
 
 pub use error::{ExchangeError, CaughtError};
 pub use params::{Config, Params};
-pub use value::{Value, safe_string, safe_number, safe_integer, safe_bool};
+pub use value::{Value, safe_string, safe_number, safe_integer};
 pub use exchange::{Exchange, TypedExchange, ExchangeVisitor};
 pub use order_router::{OrderRouter, RouterVenue, RouterResult};
 pub use serde_json;
