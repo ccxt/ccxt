@@ -24962,3 +24962,435 @@ export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration) ?? narrowedContainers.get (declaration));
 }
+// ---- H145-J04: concrete typing for awaited publicPostInfo, requestWs, watch*, requestPrivate, subscribe, ethRpc & venue helpers
+const H145J04_AWAIT_LOCALS = {
+    'ts/src/hyperliquid.ts': {
+        'fetchStatus': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchTime': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchCurrencies': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchHip3Markets': { 'fetchDexesResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchSwapMarkets': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchSpotMarkets': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchBalance': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchOrderBook': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchFundingRates': {
+            'predictedResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE },
+            'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE },
+        },
+        'fetchOHLCV': { 'candlesResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchTrades': { 'fillsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchFundingRateHistory': { 'fundingsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOpenOrders': { 'rawOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOrders': { 'historicalOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOrder': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchMyTrades': { 'myFillsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchMyLiquidations': { 'infoResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchPositions': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchLeverageTiers': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchLeverage': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchTradingFee': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchLedger': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchDeposits': { 'depositLedgerResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchWithdrawals': { 'withdrawalLedgerResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchFundingHistory': { 'fundingResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchApprovedBuilders': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchVaultDetails': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchStakingDelegations': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchStakingSummary': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchStakingHistory': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchStakingRewards': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchAccounts': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchCrossBorrowRates': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchCrossBorrowRate': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchBorrowInterest': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/prediction/hyperliquid.ts': {
+        'fetchMarkets': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchTicker': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchTickers': { 'allMidsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchOrderBook': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchOHLCV': { 'candlesResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchBalance': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchOpenOrders': { 'rawOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOrders': { 'historicalOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOrder': { 'orderStatusResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchTrades': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchMyTrades': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/bitvavo.ts': {
+        'fetchTicker': { 'response': { callee: 'publicGetTicker24h', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchTickers': { 'response': { callee: 'publicGetTicker24h', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/aster.ts': {
+        'fetchFundingRate': { 'response': { callee: 'fapiPublicGetV3PremiumIndex', kind: 'callAsync', type: JAVA_MAP_TYPE } },
+        'fetchFundingRates': { 'response': { callee: 'fapiPublicGetV3PremiumIndex', kind: 'callAsync', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/base/PredictionExchange.ts': {
+        'sendEvmTransaction': {
+            'nonce': { callee: 'ethRpc', kind: 'typed', type: 'String' },
+            'gasPrice': { callee: 'ethRpc', kind: 'typed', type: 'String' },
+        },
+        'waitForTransactionReceipt': { 'receipt': { callee: 'ethRpc', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/prediction/myriad.ts': {
+        'ensureErc20Allowance': { 'current': { callee: 'ethRpc', kind: 'typed', type: 'String' } },
+        'fetchBalance': { 'raw': { callee: 'ethRpc', kind: 'typed', type: 'String' } },
+        'createOrders': { 'placed': { callee: 'createOrderbookOrder', kind: 'direct', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/prediction/sxbet.ts': {
+        'fetchErc20Name': { 'result': { callee: 'ethRpc', kind: 'typed', type: 'String' } },
+        'approve': { 'nonceResult': { callee: 'ethRpc', kind: 'typed', type: 'String' } },
+    },
+    'ts/src/prediction/predictfun.ts': {
+        'approve': { 'receipt': { callee: 'waitForTransactionReceipt', kind: 'direct', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/prediction/opinion.ts': {
+        'fetchMyTrades': { 'tradeMarket': { callee: 'loadTradeMarket', kind: 'direct', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/interactivebrokers.ts': {
+        'fetchTickers': { 'response': { callee: 'ibkrFetchSnapshot', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchBidsAsks': { 'response': { callee: 'ibkrFetchSnapshot', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchLastPrices': { 'response': { callee: 'ibkrFetchSnapshot', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchMarkPrices': { 'response': { callee: 'ibkrFetchSnapshot', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOpenInterests': { 'response': { callee: 'ibkrFetchSnapshot', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchFuturesAndSwapMarkets': { 'coinbaseDerivSymbols': { callee: 'fetchCoinbaseDerivativesSymbols', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchPositions': { 'response': { callee: 'webapiGetV1ApiPortfolio2AccountIdPositions', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/derive.ts': {
+        'fetchSpotMarkets': { 'instruments': { callee: 'getMarketsPaginated', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchSwapMarkets': { 'instruments': { callee: 'getMarketsPaginated', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOptionMarkets': { 'instruments': { callee: 'getMarketsPaginated', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/coinbase.ts': {
+        'fetchWithdrawals': { 'results': { callee: 'fetchTransactionsWithMethod', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchDeposits': { 'results': { callee: 'fetchTransactionsWithMethod', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchDepositsWithdrawals': { 'results': { callee: 'fetchTransactionsWithMethod', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/grvt.ts': {
+        'fetchDeposits': { 'transfers': { callee: 'internalFetchTransfers', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchWithdrawals': { 'transfers': { callee: 'internalFetchTransfers', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/apex.ts': {
+        'getAccountId': { 'accountData': { callee: 'fetchAccount', kind: 'direct', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/extended.ts': {
+        'fetchExtendedAccount': { 'accountData': { callee: 'fetchAccount', kind: 'direct', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/kraken.ts': {
+        'fetchLedgerEntry': { 'items': { callee: 'fetchLedgerEntriesByIds', kind: 'direct', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/interactivebrokers.ts': {
+        'watchTickers': { 'ticker': { callee: 'ibkrWatchMarketData', kind: 'direct', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'ticker': { callee: 'ibkrWatchMarketData', kind: 'direct', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/cex.ts': {
+        'fetchOrderWs': { 'response': { callee: 'watch', kind: 'witness', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchOpenOrdersWs': { 'response': { callee: 'watch', kind: 'witness', type: JAVA_LIST_LOCAL_TYPE } },
+        'createOrderWs': { 'rawOrder': { callee: 'watch', kind: 'witness', type: JAVA_LIST_LOCAL_TYPE } },
+        'editOrderWs': { 'response': { callee: 'watch', kind: 'witness', type: JAVA_LIST_LOCAL_TYPE } },
+        'cancelOrderWs': { 'response': { callee: 'watch', kind: 'witness', type: JAVA_LIST_LOCAL_TYPE } },
+        'cancelOrdersWs': { 'response': { callee: 'watch', kind: 'witness', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/coinbase.ts': {
+        'unSubscribe': { 'res': { callee: 'watch', kind: 'witness', type: 'Boolean' } },
+        'unSubscribeMultiple': { 'res': { callee: 'watchMultiple', kind: 'witness', type: 'Boolean' } },
+        'watchTickers': { 'ticker': { callee: 'subscribeMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/coinbaseinternational.ts': {
+        'createOrderWs': { 'result': { callee: 'requestWs', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'editOrderWs': { 'result': { callee: 'requestWs', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'cancelOrderWs': { 'result': { callee: 'requestWs', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'fetchOrderWs': { 'result': { callee: 'requestWs', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'fetchOpenOrdersWs': { 'result': { callee: 'requestWs', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'fetchBalanceWs': { 'result': { callee: 'requestWs', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'fetchMyTradesWs': { 'result': { callee: 'requestWs', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchPositions': { 'positions': { callee: 'subscribe', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'watchTickers': { 'ticker': { callee: 'subscribe', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'ticker': { callee: 'subscribe', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchOHLCVForSymbols': { 'resolved': { callee: 'subscribe', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/gate.ts': {
+        'createOrderWs': { 'rawOrder': { callee: 'requestPrivate', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'createOrdersWs': { 'rawOrders': { callee: 'requestPrivate', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'cancelAllOrdersWs': { 'rawOrders': { callee: 'requestPrivate', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'cancelOrderWs': { 'res': { callee: 'requestPrivate', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'editOrderWs': { 'rawOrder': { callee: 'requestPrivate', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'fetchOrderWs': { 'rawOrder': { callee: 'requestPrivate', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'fetchOrdersByStatusWs': { 'rawOrders': { callee: 'requestPrivate', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'subscribeWatchTickersAndBidsAsks': { 'tickerOrBidAsk': { callee: 'subscribePublicMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/modetrade.ts': {
+        'watchTickers': { 'tickers': { callee: 'watchPublic', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'watchBidsAsks': { 'tickers': { callee: 'watchPublic', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/nado.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchPublic', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchPublic', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchPositions': { 'positions': { callee: 'watchPrivate', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/woo.ts': {
+        'watchTickers': { 'tickers': { callee: 'watchPublic', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'watchBidsAsks': { 'bidsasks': { callee: 'watchPublic', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/woofipro.ts': {
+        'watchTickers': { 'tickers': { callee: 'watchPublic', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'watchBidsAsks': { 'tickers': { callee: 'watchPublic', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/poloniex.ts': {
+        'watchTickers': { 'newTickers': { callee: 'subscribe', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'createOrderWs': { 'orders': { callee: 'tradeRequest', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/xt.ts': {
+        'watchTickers': { 'tickers': { callee: 'subscribe', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/bitget.ts': {
+        'watchTickers': { 'tickers': { callee: 'watchPublicMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'tickers': { callee: 'watchPublicMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/bitvavo.ts': {
+        'watchTickers': { 'tickers': { callee: 'watchPublicMultiple', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'watchBidsAsks': { 'tickers': { callee: 'watchPublicMultiple', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/upbit.ts': {
+        'watchTickers': { 'newTickers': { callee: 'watchPublicMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/coinbaseexchange.ts': {
+        'watchTickers': { 'ticker': { callee: 'subscribeMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/grvt.ts': {
+        'watchTickers': { 'ticker': { callee: 'subscribeMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/okx.ts': {
+        'watchTickers': { 'newTickers': { callee: 'subscribeMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchMarkPrices': { 'newTickers': { callee: 'subscribeMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/kraken.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiHelper', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiHelper', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/krakenfutures.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiHelper', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiHelper', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/kucoin.ts': {
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiHelper', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchUtaTickers': { 'tickers': { callee: 'subscribePublicMultipleUta', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/hitbtc.ts': {
+        'watchTickers': { 'newTickers': { callee: 'subscribePublic', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'newTickers': { callee: 'subscribePublic', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/weex.ts': {
+        'watchTickers': { 'newTicker': { callee: 'subscribePublic', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'newTicker': { callee: 'subscribePublic', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/backpack.ts': {
+        'watchBalance': { 'response': { callee: 'watchPrivate', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchPositions': { 'positions': { callee: 'watchPrivate', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/extended.ts': {
+        'watchPositions': { 'positions': { callee: 'watchPrivate', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/binance.ts': {
+        'watchMarkPrices': { 'newTickers': { callee: 'watchMultiTickerHelper', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchTickers': {
+            'newTickers': { callee: 'watchMultiTickerHelper', kind: 'typed', type: JAVA_MAP_TYPE },
+            'stockResult': { callee: 'watchStockMarketStream', kind: 'typed', type: JAVA_MAP_TYPE },
+        },
+        'watchBidsAsks': {
+            'result': { callee: 'watchMultiTickerHelper', kind: 'typed', type: JAVA_MAP_TYPE },
+            'stockResult': { callee: 'watchStockMarketStream', kind: 'typed', type: JAVA_MAP_TYPE },
+        },
+    },
+    'ts/src/pro/blofin.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultipleWrapper', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchOHLCVForSymbols': { 'result': { callee: 'watchMultipleWrapper', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+        'watchOrdersForSymbols': { 'orders': { callee: 'watchMultipleWrapper', kind: 'typed', type: JAVA_LIST_LOCAL_TYPE } },
+    },
+    'ts/src/pro/apex.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchTopics', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/bybit.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchTopics', kind: 'typed', type: JAVA_MAP_TYPE } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchTopics', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/lighter.ts': {
+        'watchTickers': { 'newTicker': { callee: 'subscribePublicMultiple', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+    'ts/src/pro/paradex.ts': {
+        'watchBidsAsks': { 'newBidAsk': { callee: 'subscribeChannels', kind: 'typed', type: JAVA_MAP_TYPE } },
+    },
+};
+const H145J04_TYPED_COMPANIONS = {
+    'ts/src/pro/coinbase.ts': new Set ([ 'subscribeMultiple' ]),
+    'ts/src/pro/coinbaseinternational.ts': new Set ([ 'requestWs', 'subscribe' ]),
+    'ts/src/pro/gate.ts': new Set ([ 'requestPrivate', 'subscribePublicMultiple' ]),
+    'ts/src/pro/modetrade.ts': new Set ([ 'watchPublic' ]),
+    'ts/src/pro/nado.ts': new Set ([ 'watchPublic', 'watchPrivate' ]),
+    'ts/src/pro/woo.ts': new Set ([ 'watchPublic' ]),
+    'ts/src/pro/woofipro.ts': new Set ([ 'watchPublic' ]),
+    'ts/src/pro/poloniex.ts': new Set ([ 'subscribe', 'tradeRequest' ]),
+    'ts/src/pro/xt.ts': new Set ([ 'subscribe' ]),
+    'ts/src/pro/bitget.ts': new Set ([ 'watchPublicMultiple' ]),
+    'ts/src/pro/bitvavo.ts': new Set ([ 'watchPublicMultiple' ]),
+    'ts/src/pro/upbit.ts': new Set ([ 'watchPublicMultiple' ]),
+    'ts/src/pro/coinbaseexchange.ts': new Set ([ 'subscribeMultiple' ]),
+    'ts/src/pro/grvt.ts': new Set ([ 'subscribeMultiple' ]),
+    'ts/src/pro/okx.ts': new Set ([ 'subscribeMultiple' ]),
+    'ts/src/pro/kraken.ts': new Set ([ 'watchMultiHelper' ]),
+    'ts/src/pro/krakenfutures.ts': new Set ([ 'watchMultiHelper' ]),
+    'ts/src/pro/kucoin.ts': new Set ([ 'watchMultiHelper', 'subscribePublicMultipleUta' ]),
+    'ts/src/pro/hitbtc.ts': new Set ([ 'subscribePublic' ]),
+    'ts/src/pro/weex.ts': new Set ([ 'subscribePublic' ]),
+    'ts/src/pro/backpack.ts': new Set ([ 'watchPrivate' ]),
+    'ts/src/pro/extended.ts': new Set ([ 'watchPrivate' ]),
+    'ts/src/pro/binance.ts': new Set ([ 'watchMultiTickerHelper', 'watchStockMarketStream' ]),
+    'ts/src/pro/blofin.ts': new Set ([ 'watchMultipleWrapper' ]),
+    'ts/src/pro/apex.ts': new Set ([ 'watchTopics' ]),
+    'ts/src/pro/bybit.ts': new Set ([ 'watchTopics' ]),
+    'ts/src/pro/lighter.ts': new Set ([ 'subscribePublicMultiple' ]),
+    'ts/src/pro/paradex.ts': new Set ([ 'subscribeChannels' ]),
+};
+const H145J04_MONO_RETURNS = {
+    'ts/src/base/PredictionExchange.ts': { 'waitForTransactionReceipt': JAVA_MAP_TYPE },
+    'ts/src/interactivebrokers.ts': {
+        'ibkrFetchSnapshot': JAVA_LIST_LOCAL_TYPE,
+        'fetchCoinbaseDerivativesSymbols': JAVA_LIST_LOCAL_TYPE,
+    },
+    'ts/src/derive.ts': { 'getMarketsPaginated': JAVA_LIST_LOCAL_TYPE },
+    'ts/src/coinbase.ts': { 'fetchTransactionsWithMethod': JAVA_LIST_LOCAL_TYPE },
+    'ts/src/grvt.ts': { 'internalFetchTransfers': JAVA_LIST_LOCAL_TYPE },
+    'ts/src/apex.ts': { 'fetchAccount': JAVA_MAP_TYPE },
+    'ts/src/extended.ts': { 'fetchAccount': JAVA_MAP_TYPE },
+    'ts/src/kraken.ts': { 'fetchLedgerEntriesByIds': JAVA_LIST_LOCAL_TYPE },
+    'ts/src/prediction/myriad.ts': { 'createOrderbookOrder': JAVA_MAP_TYPE },
+    'ts/src/prediction/opinion.ts': { 'loadTradeMarket': JAVA_MAP_TYPE },
+    'ts/src/pro/interactivebrokers.ts': { 'ibkrWatchMarketData': JAVA_MAP_TYPE },
+};
+function h145j04NormalizedFile (node) {
+    return String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/').replace (/\.nooverloads\.\d+(?=\.ts$)/, '');
+}
+function h145j04MatchTable (file, table) {
+    for (const suffix of Object.keys (table)) {
+        if (file === suffix || file.endsWith ('/' + suffix)) { return table[suffix]; }
+    }
+    return undefined;
+}
+function h145j04ParamNames (paramList) {
+    const trimmed = String (paramList ?? '').trim ();
+    if (trimmed === '') { return []; }
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < trimmed.length; i++) {
+        const ch = trimmed[i];
+        if (ch === '<' || ch === '(' || ch === '[') { depth++; }
+        else if (ch === '>' || ch === ')' || ch === ']') { depth--; }
+        else if (ch === ',' && depth === 0) {
+            parts.push (trimmed.slice (start, i).trim ());
+            start = i + 1;
+        }
+    }
+    parts.push (trimmed.slice (start).trim ());
+    const names = [];
+    for (const part of parts) {
+        const m = /([A-Za-z_]\w*)$/.exec (part);
+        if (m === null) { return undefined; }
+        names.push (m[1]);
+    }
+    return names;
+}
+function h145j04FitsFirstLine (before, after, at) {
+    const oldEnd = before.indexOf ('\n', at);
+    const newEnd = after.indexOf ('\n', at);
+    const oldLine = (oldEnd === -1 ? before.slice (at) : before.slice (at, oldEnd)).replace (/java\.util\.concurrent\./g, '').replace (/java\.util\./g, '');
+    const newLine = (newEnd === -1 ? after.slice (at) : after.slice (at, newEnd)).replace (/java\.util\.concurrent\./g, '').replace (/java\.util\./g, '');
+    return oldLine.length > 400 || newLine.length <= 400;
+}
+export function installJavaH145J04AwaitLocals (transpiler) {
+    const printer = transpiler?.javaTranspiler;
+    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printMethodDeclaration !== 'function' || printer._javaH145J04Patched) { return; }
+    printer._javaH145J04Patched = true;
+    const typed = new WeakMap ();
+    const upstreamMethod = printer.printMethodDeclaration.bind (printer);
+    printer.printMethodDeclaration = function (node, identation) {
+        let printed = upstreamMethod (node, identation);
+        if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (node.name)) { return printed; }
+        const file = h145j04NormalizedFile (node);
+        const mname = String (node.name.text);
+        const monoMap = h145j04MatchTable (file, H145J04_MONO_RETURNS);
+        const monoRet = monoMap?.[mname];
+        if (monoRet !== undefined) {
+            const pubRe = new RegExp (`(^|[\\r\\n])([ \\t]*)public (?:java\\.util\\.concurrent\\.)?CompletableFuture<Object> ${mname}\\(`);
+            const coreRe = new RegExp (`(^|[\\r\\n])([ \\t]*)private Object ${mname}Core\\(`);
+            if (pubRe.test (printed) && coreRe.test (printed)) {
+                printed = printed
+                    .replace (pubRe, `$1$2public java.util.concurrent.CompletableFuture<${monoRet}> ${mname}(`)
+                    .replace (coreRe, `$1$2private ${monoRet} ${mname}Core(`);
+            }
+        }
+        const companions = h145j04MatchTable (file, H145J04_TYPED_COMPANIONS);
+        if (companions !== undefined && companions.has (mname) && !printed.includes (` ${mname}Typed(`)) {
+            const sig = new RegExp (`^([ \\t]*)public (?:java\\.util\\.concurrent\\.)?CompletableFuture<Object> ${mname}\\(([^\\n)]*)\\)`, 'm').exec (printed);
+            if (sig !== null) {
+                const lead = sig[1];
+                const paramList = sig[2];
+                const argNames = h145j04ParamNames (paramList);
+                if (argNames !== undefined) {
+                    const rv = argNames.includes ('typedRes') ? 'h145Res' : 'typedRes';
+                    printed += `\n\n${lead}@SuppressWarnings("unchecked")\n${lead}private <T> java.util.concurrent.CompletableFuture<T> ${mname}Typed(${paramList})\n${lead}{\n${lead}    return this.${mname}(${argNames.join (', ')}).thenApply(${rv} -> (T) ${rv});\n${lead}}`;
+                }
+            }
+        }
+        return printed;
+    };
+    const upstreamDecl = printer.printVariableDeclarationList.bind (printer);
+    printer.printVariableDeclarationList = function (node, identation) {
+        const printed = upstreamDecl (node, identation);
+        const declaration = node?.declarations?.[0];
+        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
+            || declaration.initializer === undefined || node.parent?.kind === ts.SyntaxKind.ForStatement) {
+            return printed;
+        }
+        const file = h145j04NormalizedFile (declaration);
+        if (H144J04_TEST_PATH.test (file)) { return printed; }
+        const fileSpecs = h145j04MatchTable (file, H145J04_AWAIT_LOCALS);
+        if (fileSpecs === undefined) { return printed; }
+        const scope = enclosingFunction (declaration);
+        if (scope === undefined || !ts.isMethodDeclaration (scope) || !ts.isIdentifier (scope.name)) { return printed; }
+        const methodSpecs = fileSpecs[String (scope.name.text)];
+        const spec = methodSpecs?.[String (declaration.name.text)];
+        if (spec === undefined) { return printed; }
+        const init = unwrapParens (declaration.initializer);
+        if (init === undefined || !ts.isAwaitExpression (init)) { return printed; }
+        const call = unwrapParens (init.expression);
+        if (call === undefined || !isThisCall (call) || String (call.expression.name.text) !== spec.callee) { return printed; }
+        const iden = printer.getIden (identation);
+        const printedName = printer.printNode (declaration.name, 0);
+        const objMarker = `${iden}Object ${printedName} = `;
+        const at = printed.lastIndexOf (objMarker);
+        if (at === -1 || (at > 0 && printed[at - 1] !== '\n')) { return printed; }
+        const rhs = printed.slice (at + objMarker.length);
+        const prefix = `(this.${spec.callee}(`;
+        if (!rhs.startsWith (prefix)) { return printed; }
+        let newRhs;
+        if (spec.kind === 'callAsync') {
+            newRhs = call.arguments.length === 0
+                ? `(this.<${spec.type}>callAsync("${spec.callee}"` + rhs.slice (prefix.length)
+                : `(this.<${spec.type}>callAsync("${spec.callee}", ` + rhs.slice (prefix.length);
+        } else if (spec.kind === 'witness') {
+            newRhs = `(this.<${spec.type}>${spec.callee}(` + rhs.slice (prefix.length);
+        } else if (spec.kind === 'typed') {
+            newRhs = `(this.<${spec.type}>${spec.callee}Typed(` + rhs.slice (prefix.length);
+        } else if (spec.kind === 'direct') {
+            newRhs = rhs;
+        } else {
+            return printed;
+        }
+        const candidate = printed.slice (0, at) + `${iden}${spec.type} ${printedName} = ${newRhs}`;
+        if (!h145j04FitsFirstLine (printed, candidate, at)) { return printed; }
+        typed.set (declaration, spec.type);
+        return candidate;
+    };
+    publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
+}
