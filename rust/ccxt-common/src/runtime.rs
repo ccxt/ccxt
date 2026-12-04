@@ -16,49 +16,6 @@ use std::sync::Arc;
 
 // ── stringification ──────────────────────────────────────────────────────────
 
-pub fn stringify_param(v: &Value) -> String { stringify_simple(v) }
-
-fn stringify_simple(v: &Value) -> String {
-    match v {
-        Value::Str(s)   => s.to_string(),
-        Value::Int(n)   => n.to_string(),
-        Value::Float(f) => f.to_string(),
-        Value::Bool(b)  => b.to_string(),
-        Value::Null     => "null".to_string(),
-        // Precise sentinel — { integer, decimals, __precise: true }.
-        // Reconstruct the decimal representation so the text is the
-        // expected number string (phemex
-        // `toEn` shifts decimals by `valueScale`, then reduce/stringify).
-        Value::Dict(m) if m.contains_key("__precise") => precise_to_string(m),
-        _ => format!("{v}"),
-    }
-}
-
-fn precise_to_string(m: &indexmap::IndexMap<String, Value>) -> String {
-    let decimals: i64 = match m.get("decimals") { Some(Value::Int(n)) => *n, _ => 0 };
-    let integer: String = match m.get("integer") {
-        Some(Value::Str(s)) => s.to_string(),
-        _ => return "0".to_string(),
-    };
-    let (sign, mut digits) = if let Some(rest) = integer.strip_prefix('-') {
-        ("-".to_string(), rest.to_string())
-    } else { ("".to_string(), integer) };
-    if decimals <= 0 {
-        // Pad zeros onto the integer side.
-        for _ in 0..(-decimals) { digits.push('0'); }
-        return format!("{sign}{digits}");
-    }
-    let d = decimals as usize;
-    if digits.len() <= d {
-        // Need leading zeros: "1" with decimals=4 → "0.0001"
-        let zeros = "0".repeat(d - digits.len());
-        format!("{sign}0.{zeros}{digits}")
-    } else {
-        let split = digits.len() - d;
-        let (int_part, frac_part) = digits.split_at(split);
-        format!("{sign}{int_part}.{frac_part}")
-    }
-}
 
 // ── comparisons ─────────────────────────────────────────────────────────────
 

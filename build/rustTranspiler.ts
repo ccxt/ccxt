@@ -670,9 +670,9 @@ function boxedListIndexWrite (name: string, body: string, siteOff: number, keyAr
 function keyConv (arg: string, intermediate: boolean, body?: string): string | undefined {
     const lit = arg.trim().match(LITERAL_KEY);
     if (lit !== null) return lit[1] + '.to_string()';
-    if (intermediate) return body !== undefined && boxedStrKey(arg, body) ? 'crate::runtime::stringify_param(&' + arg.trim().slice(1) + ')' : undefined;
+    if (intermediate) return body !== undefined && boxedStrKey(arg, body) ? arg.trim().slice(1) + '.to_string()' : undefined;
     const place = arg.trim().match(PLACE_KEY);
-    if (place !== null) return 'crate::runtime::stringify_param(&' + place[1] + ')';
+    if (place !== null) return place[1] + '.to_string()';
     // a `String` local boxed as a `Value::Str` key is that string
     const str = arg.trim().match(/^&Value::from\(([a-z]\w*)\.as_str\(\)\)$/);
     if (str !== null && body !== undefined && new RegExp('^[ \\t]*let mut ' + str[1] + ': String = ', 'm').test(body)) return str[1] + '.as_str().to_string()';
@@ -685,7 +685,7 @@ function keyConv (arg: string, intermediate: boolean, body?: string): string | u
     const expr = arg.trim().slice(1);
     const member = /^[a-z]\w*\.as_map\(\)\.and_then\(\|__m\| __m\.get\("[A-Za-z0-9_]*"\)\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(expr);
     const safeStr = /^self\.safe_string(?:_k)?\(/.test(expr) && closeParenAt(expr, expr.indexOf('(')) === expr.length;
-    if (arg.trim().startsWith('&') && (member || safeStr)) return 'crate::runtime::stringify_param(&' + expr + ')';
+    if (arg.trim().startsWith('&') && (member || safeStr)) return expr + '.to_string()';
     return undefined;
 }
 // `x[k] = v` on a tag-free `Dict` / `Option<Dict>` local: `insert` on the map itself (`None` skips, as the helper's Null receiver did). undefined: not a typed map local; null: typ...
@@ -695,7 +695,7 @@ function typedMapInsert (name: string, body: string, hops: number, keyArg: strin
     const lit = keyArg.trim().match(LITERAL_KEY);
     const place = keyArg.trim().match(PLACE_KEY);
     // a place key must be a boxed local, the `&Value` the helper stringifies
-    const key = lit !== null ? lit[1] + '.to_string()' : (place !== null && new RegExp('^[ \\t]*let mut ' + place[1] + '[ \\t]*:[ \\t]*Value\\b', 'm').test(body) ? 'crate::runtime::stringify_param(&' + place[1] + ')' : undefined);
+    const key = lit !== null ? lit[1] + '.to_string()' : (place !== null && new RegExp('^[ \\t]*let mut ' + place[1] + '[ \\t]*:[ \\t]*Value\\b', 'm').test(body) ? place[1] + '.to_string()' : undefined);
     if (hops > 0 || key === undefined || new RegExp('\\b' + name + '\\b').test(value)) return null;
     const val = value.startsWith('Value::') ? value : 'Value::from(' + value + ')';
     return decl[1] === 'crate::value::Dict' ? 'std::sync::Arc::make_mut(&mut ' + name + ').insert(' + key + ', ' + val + ');' : 'if let Some(__rdm) = &mut ' + name + ' { std::sync::Arc::make_mut(__rdm).insert(' + key + ', ' + val + '); }';
@@ -2813,7 +2813,7 @@ function valueIdentKey(masked: string, at: number, key: string): string {
     const param = new RegExp('(?:^|[(,]\\s*)(?:mut\\s+)?' + ident + '\\s*:\\s*Value\\b');
     const body = masked.slice(start, at);
     if (other.test(body)) return '';
-    if (local.test(body) || param.test(header)) return 'crate::runtime::stringify_param(&' + ident + ')';
+    if (local.test(body) || param.test(header)) return ident + '.to_string()';
     return '';
 }
 function plainDictRunPass(content: string): string {
@@ -3045,7 +3045,7 @@ function typedFieldSafeReads(content: string): string {
         if ((m = /^"[\w-]*"$/.exec(k))) return k;
         if ((m = /^Value::from\((\w+)\.(?:as_str\(\)|clone\(\))\)$/.exec(k))) return m[1] + '.as_str()';
         if ((m = /^(?:Value::from\((\w+)\.as_deref\(\)\)|(\w+)(?:\.clone\(\))?\.map\(Value::from\)\.unwrap_or\(Value::Null\))$/.exec(k))) return (m[1] ?? m[2]) + '.as_deref().unwrap_or("null")';
-        if ((m = /^(\w+)\.clone\(\)$/.exec(k))) return 'crate::runtime::stringify_param(&' + m[1] + ').as_str()';
+        if ((m = /^(\w+)\.clone\(\)$/.exec(k))) return m[1] + '.to_string().as_str()';
         return undefined;
     };
     const head = /self\.(safe_dict_k|safe_dict_t|safe_dict|safe_value)\(&self\.(balance|tickers), /g;
@@ -4613,8 +4613,9 @@ function rustStrParamCopyDrop (content: string): string {
             else if (opt && body[u.index - 1] !== '&' && (r = /^ ([=!])= Value::Null(?![\w:(])/.exec (after)) !== null) local.push ({ start: at, end: at + name.length + r[0].length, text: `${name}.${r[1] === '=' ? 'is_none' : 'is_some'}()` });
             // `Value::from` of a plain `&str` / i64 / f64 / bool is never `Null`: its null test is constant
             else if (!opt && body[u.index - 1] !== '&' && (r = /^ ([=!])= Value::Null(?![\w:(])/.exec (after)) !== null) local.push ({ start: at, end: at + name.length + r[0].length, text: r[1] === '=' ? 'false' : 'true' });
-            // `Value::Str(s)` displays as `s` (and `s.to_string().as_str()` on `&str` / `Option<&str>` reads directly without boxing)
+            // `Value::Str(s)` displays as `s` (and `s.to_string()` / `.as_str()` on `&str` / `Option<&str>` read directly without boxing)
             else if (kind === 'str' && /^\.to_string\(\)\.as_str\(\)/.test (after)) local.push ({ start: at, end: at + name.length + '.to_string().as_str()'.length, text: opt ? `${name}.unwrap_or("null")` : name });
+            else if (opt && kind === 'str' && /^\.to_string\(\)/.test (after)) local.push ({ start: at, end: at + name.length + '.to_string()'.length, text: `${name}.unwrap_or("null").to_string()` });
             else if (!opt && kind === 'str' && /^\.to_string\(\)/.test (after)) local.push ({ start: at, end: at, text: '' });
             // any other read re-boxes the same value; a write, an index or a mutating/borrowing method keeps the copy
             else if (!/&mut[ (]*$/.test (body.slice (Math.max (0, u.index - 8), u.index)) && !/^\)*\s*(?:\[|[-+*/|&^%]?=(?!=)|\.(?:push|insert|remove|set|extend|append|clear|truncate|entry|retain|sort|drain|pop|get|iter|keys|values|chars|split|as_|\w+_mut)\w*\()/.test (after)) local.push ({ start: at, end: at + name.length, text: `Value::from(${name})` });
@@ -4715,10 +4716,10 @@ function rustStrLiteralLocalNativeString(content: string): string {
             if ((g = /^\.as_str\(\)/.exec(after)) !== null && !/&\s*$/.test(before)) {
                 // `Option<&str>` as the boxed accessor gave.
                 edits.push({ start: abs, end: abs + name.length + g[0].length, text: `Some(${name}.as_str())` });
-            } else if (/crate::runtime::stringify_param\(&$/.test(before) && /^\)/.test(after)) {
-                // The helper prints a `Str` as its text.
-                const from = abs - 'crate::runtime::stringify_param(&'.length;
-                edits.push({ start: from, end: abs + name.length + 1, text: `${name}.clone()` });
+            } else if (!/&\s*$/.test(before) && /^\.to_string\(\)\.as_str\(\)/.test(after)) {
+                edits.push({ start: abs, end: abs + name.length + '.to_string().as_str()'.length, text: `${name}.as_str()` });
+            } else if (!/&\s*$/.test(before) && /^\.to_string\(\)/.test(after)) {
+                continue;
             // eslint-disable-next-line no-useless-escape
             } else if (/(?:[(,\[]\s*)$/.test(before) && !/&\s*$/.test(before)
                 && (g = /^(\.clone\(\))?(?=\s*[,)\];])/.exec(after)) !== null) {
@@ -5962,7 +5963,7 @@ function lendThrowMatchedArgs(content: string): string {
     const head = /^( *)fn throw_(exactly|broadly)_matched_exception\(&self, mut (exact|broad): Value, mut string: Value, mut message: Value\) \{\n/m;
     for (let m = head.exec(content); m !== null; m = head.exec(content)) {
         const close = balancedCloseIndex(content, m.index + m[0].length);
-        const body = `${m[1]}fn throw_${m[2]}_matched_exception(&self, ${m[3]}: impl std::borrow::Borrow<Value>, string: impl crate::value::ScalarArg, message: impl crate::exchange_errors::ToErrorMessage) {\n${RUST_THROW_MATCHED_BASE[m[2]]}\n                panic!("{}", crate::exchange_errors::create_error(&crate::runtime::stringify_param(__e), message));\n            }\n        }\n`;
+        const body = `${m[1]}fn throw_${m[2]}_matched_exception(&self, ${m[3]}: impl std::borrow::Borrow<Value>, string: impl crate::value::ScalarArg, message: impl crate::exchange_errors::ToErrorMessage) {\n${RUST_THROW_MATCHED_BASE[m[2]]}\n                panic!("{}", crate::exchange_errors::create_error(&__e.to_string(), message));\n            }\n        }\n`;
         content = content.slice(0, m.index) + body + content.slice(close);
     }
     const site = /\bself\.throw_(?:exactly|broadly)_matched_exception\(/g;
@@ -12202,8 +12203,8 @@ impl std::ops::DerefMut for ${coreName} {
             'impl ToErrorMessage for String  { fn to_error_message(self) -> String { self } }',
             "impl ToErrorMessage for &str    { fn to_error_message(self) -> String { self.to_string() } }",
             'impl ToErrorMessage for &String { fn to_error_message(self) -> String { self.clone() } }',
-            'impl ToErrorMessage for Value   { fn to_error_message(self) -> String { crate::runtime::stringify_param(&self) } }',
-            'impl ToErrorMessage for &Value  { fn to_error_message(self) -> String { crate::runtime::stringify_param(self) } }',
+            'impl ToErrorMessage for Value   { fn to_error_message(self) -> String { self.to_string() } }',
+            'impl ToErrorMessage for &Value  { fn to_error_message(self) -> String { (*self).to_string() } }',
             '',
             errorFns.join('\n'),
             '',
@@ -13554,15 +13555,15 @@ function rustPassesSelfTest(): string[] {
     ok(lendOptionalArgs(lendSrc.replace('let mut params = get_arg(optional_args, 0, Value::Null);', 'let params: crate::value::Dict = get_arg_dict(optional_args, 0);')).includes('optional_args: &[&Value]'), 'lendOptionalArgs: get_arg_dict-only method lends');
     const disp = lendOptionalArgs('fn g(&mut self) { self.call_method_t("x_get_y", &[params.clone()]).await; self.parent.call_method(Value::Str("z".into()), &[Value::Dict(r)]).await; }\n');
     ok(disp.includes('call_method_t("x_get_y", &[&params])') && disp.includes('&[&Value::Dict(r)]'), 'lendOptionalArgs: by-name dispatcher lends');
-    const chain = 'pub fn f(&mut self, symbol: Value) {\n    let mut tf: Value = Value::Null;\n    if let Value::Dict(__r05d) = get_value_mut(&mut self.ohlcvs, &symbol) { std::sync::Arc::make_mut(__r05d).insert(crate::runtime::stringify_param(&tf), tf.clone()); }\n}\n';
-    ok(plainDictChains(chain).includes('.entry(crate::runtime::stringify_param(&symbol)).or_insert(Value::Null)') && !plainDictChains(chain).includes('get_value_mut'), 'plainDictChains: Value-ident key');
+    const chain = 'pub fn f(&mut self, symbol: Value) {\n    let mut tf: Value = Value::Null;\n    if let Value::Dict(__r05d) = get_value_mut(&mut self.ohlcvs, &symbol) { std::sync::Arc::make_mut(__r05d).insert(tf.to_string(), tf.clone()); }\n}\n';
+    ok(plainDictChains(chain).includes('.entry(symbol.to_string()).or_insert(Value::Null)') && !plainDictChains(chain).includes('get_value_mut'), 'plainDictChains: Value-ident key');
     ok(plainDictChains(chain.replace('symbol: Value', 'symbol: &str')).includes('get_value_mut'), 'plainDictChains: unknown key type');
     const arms = 'fn f(&self, c: bool) -> Value {\n    let mut h: Value = Value::Null;\n    if c {\n        h = Value::Map({\n    let m = indexmap::IndexMap::new();\n    m\n});\n    }\n    let b: Value = h.clone();\n    h = (if (b == Value::Null) { Value::Map({\n    let m = indexmap::IndexMap::new();\n    m\n}) } else { b });\n    add_element_to_object(&mut h, &Value::Str("k".into()), Value::Int(1));\n    return h;\n}\n';
     ok(nativeInserts(arms).includes('.insert("k".to_string(), Value::Int(1))'), 'nativeInserts: receiver tag-free through an if/else and a local copy');
     ok(nativeInserts(arms.replace('else { b }', 'else { self.get_sub(b) }')).includes('add_element_to_object('), 'nativeInserts: unproven arm keeps the helper');
     const rk = 'fn f(&self, v: Value) {\n    let mut d: Value = Value::Map({\n    let m = indexmap::IndexMap::new();\n    m\n});\n    add_element_to_object(&mut d, &v.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null), Value::Int(1));\n    add_element_to_object(&mut d, &self.safe_string_k(&v, "name", &[]), Value::Int(2));\n}\n';
     const rko = nativeInserts(rk);
-    ok(rko.includes('insert(crate::runtime::stringify_param(&v.as_map()') && rko.includes('insert(crate::runtime::stringify_param(&self.safe_string_k(&v, "name", &[])), Value::Int(2))'), 'nativeInserts: computed string key');
+    ok(rko.includes('insert(v.as_map()') && rko.includes('.unwrap_or(Value::Null).to_string(), Value::Int(1))') && rko.includes('insert(self.safe_string_k(&v, "name", &[]).to_string(), Value::Int(2))'), 'nativeInserts: computed string key');
     ok(nativeInserts(rk.replace('&v.as_map()', '&d.as_map()')).includes('add_element_to_object(&mut d, &d.as_map()'), 'nativeInserts: key reading the receiver keeps the helper');
     ok(nativeInserts(rk.replace('&self.safe_string_k(&v', '&self.safe_value_k(&v')).includes('add_element_to_object(&mut d, &self.safe_value_k'), 'nativeInserts: non-string reader keeps the helper');
     const lw = 'fn f(&self) {\n    let mut ks: Value = Value::from(vec![]);\n    if let Value::Arr(__a) = &mut ks { std::sync::Arc::make_mut(__a).push(Value::Int(1)); }\n    {\n        let mut j: i64 = 0;\n        let mut __for_first_1: bool = true;\n        while { if !__for_first_1 { j += 1; } __for_first_1 = false; j < (ks.len() as i64) } {\n            add_element_to_object(&mut ks, &Value::Int(j), Value::Str("".into()));\n        }\n    }\n}\n';

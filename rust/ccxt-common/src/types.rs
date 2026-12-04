@@ -2105,8 +2105,8 @@ macro_rules! record_rows {
                 let row = match key.scalar() {
                     crate::value::ScalarRef::Str(k) => self.get(k),
                     crate::value::ScalarRef::Null => self.get("null"),
-                    crate::value::ScalarRef::Num(v) => self.get(crate::runtime::stringify_param(&v).as_str()),
-                    crate::value::ScalarRef::Other(v) => self.get(crate::runtime::stringify_param(v).as_str()),
+                    crate::value::ScalarRef::Num(v) => self.get(v.to_string().as_str()),
+                    crate::value::ScalarRef::Other(v) => self.get(v.to_string().as_str()),
                 };
                 match row.map(|r| &r.raw) { Some(Value::Dict(m)) => Some(std::sync::Arc::clone(m)), _ => None }
             }

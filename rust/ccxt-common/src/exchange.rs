@@ -1212,7 +1212,7 @@ impl Exchange {
         m.iter().map(|(k, v)| format!(
             "{}={}",
             url_pct(k),
-            url_pct(&crate::runtime::stringify_param(v)),
+            url_pct(&v.to_string()),
         )).collect::<Vec<_>>().join("&")
     }
 
@@ -1224,7 +1224,7 @@ impl Exchange {
         for (k, v) in m.iter() {
             let needle = format!("{{{k}}}");
             if out.contains(&needle) {
-                out = out.replace(&needle, &crate::runtime::stringify_param(v));
+                out = out.replace(&needle, &v.to_string());
             }
         }
         out
@@ -1588,7 +1588,7 @@ fn ws_string_list(v: &Value) -> Vec<String> {
 
 pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn fetch(&mut self, url: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        let url_str = match &url { Value::Str(s) => s.to_string(), _ => crate::runtime::stringify_param(&url).into() };
+        let url_str = url.to_string();
         let method = optional_args.get(0).cloned().unwrap_or(Value::Str("GET".into()));
         let headers = optional_args.get(1).cloned().unwrap_or(Value::Null);
         let body = optional_args.get(2).cloned().unwrap_or(Value::Null);
@@ -1758,13 +1758,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             if let Some(settled) = client.take_settled_as::<T>(&hashes) {
                 match settled {
                     Ok(v) => return v,
-                    Err(e) => panic!(
-                        "{}",
-                        match &e {
-                            Value::Str(s) => s.clone(),
-                            v => crate::runtime::stringify_param(v).into(),
-                        }
-                    ),
+                    Err(e) => panic!("{e}"),
                 }
             }
             // Bound the read by the earliest pending `delay` deadline, so a
@@ -2400,7 +2394,7 @@ pub trait CallDynamicChecked: crate::exchange_generated::ExchangeBase {
                 "{}",
                 crate::exchange_errors::not_supported(format!(
                     "{} dynamic method {snake}() resolved to no dispatch arm and no implicit API endpoint",
-                    crate::runtime::stringify_param(&self.id),
+                    self.id,
                 )),
             );
         }
