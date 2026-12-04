@@ -3,7 +3,7 @@ import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
 import { createFolderRecursively, overwriteFile, checkCreateFolder } from './fsLocal.js';
-import { installCcxtGoMarketBoolReads, installH144G02, installH144G05 } from './go-worker.js';
+import { installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06 } from './go-worker.js';
 import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
 // import { writeFile } from 'fs/promises';
 import { platform } from 'process';
@@ -9908,6 +9908,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h143g06TypedStructBoxLocals (content) : content;
     content = path.endsWith ('.go') ? h144g02GoBlobPass (content) : content;
     content = path.endsWith ('.go') ? h144g04TypedIndexedAndContainerLocals (content) : content;
+    content = path.endsWith ('.go') ? h144g06TypedRValueNilLocals (h144g06TypedStructBoxLocals (content)) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -10812,6 +10813,7 @@ class NewTranspiler {
         installCcxtGoMarketBoolReads (this.transpiler.goTranspiler);
         installH144G02 (this.transpiler.goTranspiler);
         installH144G05 (this.transpiler.goTranspiler);
+        installH144G06 (this.transpiler.goTranspiler);
     }
 
     // The base files are assembled from the part of the printed body after its delimiter, which cuts
@@ -22850,4 +22852,246 @@ function h144g04TypedIndexedAndContainerLocalsSelfTest (ok: SelfTestOk): void {
     ok (h144g04TypedIndexedAndContainerLocals (untypedOmit) === untypedOmit, 'Omit of any param stays any');
     const strSliceFn = 'func (this *Ex) f(flag bool, symbols []string) {\n\tvar marketIds any = []any{"all"}\n\tif flag {\n\t\tmarketIds = this.MarketIds(symbols)\n\t}\n\tthis.Use(marketIds)\n}\n';
     ok (h144g04TypedIndexedAndContainerLocals (strSliceFn).includes ('var marketIds []string = []string{"all"}'), '[]string lit typed');
+}
+
+// ---- H144-G06: Extended Go nil-init StructBox / r.Value / ToList local typing ----
+function h144g06EnclosingCall (before: string): { 'callee': string, 'openAt': number } | undefined {
+    let depth = 0;
+    let openAt = -1;
+    for (let k = before.length - 1; k >= 0; k--) {
+        const ch = before[k];
+        if (ch === ')' || ch === ']' || ch === '}') { depth += 1; } else if (ch === '(' || ch === '[' || ch === '{') {
+            if (depth === 0) { if (ch === '(') { openAt = k; } break; }
+            depth -= 1;
+        }
+    }
+    if (openAt < 0) { return undefined; }
+    const cm = before.slice (0, openAt + 1).match (/((?:this\.|ccxt\.|\w+\.)?\w+\()$/);
+    return (cm === null) ? undefined : { 'callee': cm[1], openAt };
+}
+
+function h144g06TypedStructBoxLocals (content: string): string {
+    if (content.startsWith ('package base\n') || !/StructBox\(/.test (content)) { return content; }
+    const safeCalls = /^(?:this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Extend|ParsePrediction(?:Order|Orders|Ticker|Trade|Trades|OpenInterest)|SafePredictionOrderBook|ParseAmmEventToOrder|OrderBook)|\w+\.Reset)\($/;
+    const isSafeStructRead = (before: string, after: string): boolean => {
+        if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { return true; }
+        const call = h144g06EnclosingCall (before);
+        if ((call === undefined) || !/^[,)]/.test (after.trimStart ())) { return false; }
+        if ((call.callee === 'this.ParseOHLCVs(') && /, $/.test (before)) { return true; }
+        return safeCalls.test (call.callee);
+    };
+    const masked = goMaskGoCode (content);
+    const edits: Edit[] = [];
+    // 1. Adjacent fold with expanded verified nil-map-safe callees.
+    const adjRe = /\n(\t+)var (\w+) any = nil\n\1if !((?:ccxt\.)?)StructAbsent\((r\d*)\.Value\) \{\n\1\t\2 = \3StructBox\(\4\.Value, ((?:ccxt\.)?\w+ToMap)\)\n\1\}(?=\n)/g;
+    const handledDeclPos = new Set<number> ();
+    for (let m = adjRe.exec (masked); m !== null; m = adjRe.exec (masked)) {
+        const [ ind, name, q, r, toMap ] = [ m[1], m[2], m[3], m[4], m[5] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seenUse = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seenUse = true;
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            safe = isSafeStructRead (before, after);
+        }
+        if (!safe || !seenUse) { continue; }
+        handledDeclPos.add (m.index);
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' map[string]any = ' + q + 'StructResultMap(' + r + '.Value, ' + toMap + ')' });
+    }
+    // 2. Conditional / multi-branch StructAbsent/StructBox locals.
+    const declRe = /\n(\t+)var (\w+) any = nil(?=\n)/g;
+    for (let m = declRe.exec (masked); m !== null; m = declRe.exec (masked)) {
+        if (handledDeclPos.has (m.index)) { continue; }
+        const [ ind, name ] = [ m[1], m[2] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
+        if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=').test (fn)) { continue; }
+        const branchRe = new RegExp ('\\n(\\t+)if ((?:ccxt\\.)?)StructAbsent\\((r\\d*)\\.Value\\) \\{\\n\\1\\t' + name + ' = nil\\n\\1\\} else \\{\\n\\1\\t' + name + ' = \\2StructBox\\(\\3\\.Value, ((?:ccxt\\.)?\\w+ToMap)\\)\\n\\1\\}(?=\\n)', 'g');
+        const branches = [ ...fn.matchAll (branchRe) ];
+        if (branches.length === 0) { continue; }
+        const maskedPieces: Array<[ number, number ]> = [ [ m.index - fs0, m.index - fs0 + m[0].length ] ];
+        for (const b of branches) { maskedPieces.push ([ b.index!, b.index! + b[0].length ]); }
+        maskedPieces.sort ((a, b) => a[0] - b[0]);
+        let rest = '';
+        let cursor = 0;
+        for (const [ s, e ] of maskedPieces) {
+            if (s > cursor) { rest += fn.substring (cursor, s); }
+            cursor = Math.max (cursor, e);
+        }
+        rest += fn.substring (cursor);
+        if (new RegExp ('(?<![\\w.])' + name + '\\s*:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seenUse = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seenUse = true;
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            safe = isSafeStructRead (before, after);
+        }
+        if (!safe || !seenUse) { continue; }
+        edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' map[string]any = nil' });
+        for (const b of branches) {
+            const [ bind, q, r, toMap ] = [ b[1], b[2], b[3], b[4] ];
+            edits.push ({ 'start': fs0 + b.index!, 'end': fs0 + b.index! + b[0].length, 'text': '\n' + bind + name + ' = ' + q + 'StructResultMap(' + r + '.Value, ' + toMap + ')' });
+        }
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h144g06TypedRValueNilLocals (content: string): string {
+    if (content.startsWith ('package base\n') || !/\.Value\b/.test (content)) { return content; }
+    const mapSafeCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|IsEmpty|ToArray|IndexBy|Extend|ParseSxbetSnapshotBestOdds|ParseMyriadMarket|ParseMarketToEvent|CreateWithdrawalSettlementData|CreateTransferSettlementData|EstimateTxFeeAsync|SignDydxTx|ParsePrediction(?:Order|Orders|Ticker|Trade|Trades|OpenInterest)|SafePredictionOrderBook|ParseTicker|ParseTransaction)\($/;
+    const listSafeCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|IsEmpty|ToArray|IndexBy|ArrayConcat|ParseLeverageTiers|ParseTickers|ParseLedger|ParseTransactions|ParseCurrencies|ParseOrders|ParseOpenInterests|ParseMarkets|FilterBy|FilterBySinceLimit|FilterBySymbolSinceLimit|FilterByArray|FilterTransactionsByKind|FilterTransfersByType|SetEvents|CompleteRawTopicsAsync|BuildOHLCVC|GetListFromObjectValues)\($/;
+    const strPtrSafeCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Client|Watch|WatchMultiple)\($/;
+    const masked = goMaskGoCode (content);
+    const table = goChan3Table ();
+    const stubs = goChan3ReceiverStubs ();
+    const lookupRType = (fn: string, recv: string | undefined, r: string): string | undefined => {
+        const binds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-[^\\n]*', 'g')) || [];
+        const writes = fn.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+        if ((binds.length !== 1) || (writes.length !== 1)) { return undefined; }
+        const am = /:= <-this\.(?:\w+\.)?(\w+)Async\(/.exec (binds[0]);
+        if (am !== null) {
+            const raw = goChan3LookupRaw (table, recv, am[1]);
+            return ((raw === undefined) || raw.endsWith ('?')) ? undefined : raw;
+        }
+        const sm = /:= <-this\.(\w+)\(/.exec (binds[0]);
+        if ((sm !== null) && (recv !== undefined)) {
+            const s = stubs.get (recv + '.' + sm[1]);
+            return ((s !== undefined) && (s[0] === 'E')) ? s.substring (2) : undefined;
+        }
+        return undefined;
+    };
+    const isSafeRead = (fn: string, rest: string, name: string, type: string, u: RegExpExecArray): boolean => {
+        const before = rest.substring (Math.max (0, u.index - 160), u.index);
+        const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+        if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { return true; }
+        if ((type === 'map[string]any') && /^\[/.test (after) && !/^\[[^\]]*\]\s*=/.test (rest.substring (u.index + name.length, u.index + name.length + 40))) { return true; }
+        const call = h144g06EnclosingCall (before);
+        if (call !== undefined) {
+            if ((type === 'map[string]any') && (call.callee === 'this.DeepExtend(') && /, $/.test (before) && /^[,)]/.test (after.trimStart ())) { return true; }
+            if ((type === 'map[string]any') && mapSafeCalls.test (call.callee) && /^[,)]/.test (after.trimStart ())) { return true; }
+            if ((type === '[]any') && listSafeCalls.test (call.callee) && /^[,)]/.test (after.trimStart ())) { return true; }
+            if ((type === '*string') && strPtrSafeCalls.test (call.callee) && /^[,)]/.test (after.trimStart ())) { return true; }
+        }
+        if ((type === 'map[string]any') && /^\s*\n/.test (after)) {
+            const assignM = /\n(\t+)\w+\[\*(\w+)\] = $/.exec (before);
+            if (assignM !== null) {
+                const [ ind2, sym ] = [ assignM[1], assignM[2] ];
+                const guardRe = new RegExp ('\\bvar ' + sym + ' \\*string = this\\.SafeString\\(' + name + ', "symbol"\\)[\\s\\S]*?if ' + sym + ' != nil \\{\\n' + ind2 + '\\w+\\[\\*' + sym + '\\] = ' + name + '\\n');
+                if (guardRe.test (fn)) { return true; }
+            }
+        }
+        return false;
+    };
+    const edits: Edit[] = [];
+    const handledDeclPos = new Set<number> ();
+    // 1. Adjacent `var x any = nil; if r.Value != nil { x = r.Value }` fold.
+    const adjRe = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = \3\.Value\n\1\}(?=\n)/g;
+    for (let m = adjRe.exec (masked); m !== null; m = adjRe.exec (masked)) {
+        const [ ind, name, r ] = [ m[1], m[2], m[3] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const recv = goChan3EnclosingReceiver (masked, m.index + 1);
+        const type = lookupRType (fn, recv, r);
+        if ((type !== 'map[string]any') && (type !== '[]any')) { continue; }
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seenUse = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seenUse = true;
+            safe = isSafeRead (fn, rest, name, type, u);
+        }
+        if (!safe || !seenUse) { continue; }
+        handledDeclPos.add (m.index);
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' ' + type + ' = ' + r + '.Value' });
+    }
+    // 2. Adjacent `var x any = nil; if r.Value != nil { x = XToList(r.Value) }` -> `var x []any = nil`.
+    const toListRe = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = (?:ccxt\.)?\w+ToList\(\3\.Value\)\n\1\}(?=\n)/g;
+    for (let m = toListRe.exec (masked); m !== null; m = toListRe.exec (masked)) {
+        if (handledDeclPos.has (m.index)) { continue; }
+        const [ ind, name ] = [ m[1], m[2] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seenUse = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seenUse = true;
+            safe = isSafeRead (fn, rest, name, '[]any', u);
+        }
+        if (!safe || !seenUse) { continue; }
+        handledDeclPos.add (m.index);
+        const declStart = m.index + 1 + ind.length;
+        const declEnd = declStart + ('var ' + name + ' any = nil').length;
+        edits.push ({ 'start': declStart, 'end': declEnd, 'text': 'var ' + name + ' []any = nil' });
+    }
+    // 3. Multi-branch / conditional `x = rN.Value` or `if rN.Value == nil { x = nil } else { x = rN.Value }`.
+    const declRe = /\n(\t+)var (\w+) any = nil(?=\n)/g;
+    for (let m = declRe.exec (masked); m !== null; m = declRe.exec (masked)) {
+        if (handledDeclPos.has (m.index)) { continue; }
+        const [ ind, name ] = [ m[1], m[2] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const recv = goChan3EnclosingReceiver (masked, m.index + 1);
+        if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
+        if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=').test (fn)) { continue; }
+        const condRe = new RegExp ('\\n(\\t+)if (r\\d*)\\.Value == nil \\{\\n\\1\\t' + name + ' = nil\\n\\1\\} else \\{\\n\\1\\t' + name + ' = \\2\\.Value\\n\\1\\}(?=\\n)', 'g');
+        const conds = [ ...fn.matchAll (condRe) ];
+        const plainRe = new RegExp ('\\n(\\t+)' + name + ' = ([^\\n]+)(?=\\n)', 'g');
+        const writes = [ ...fn.matchAll (plainRe) ];
+        if (writes.length === 0) { continue; }
+        const types = new Set<string | undefined> ();
+        let hasVal = false;
+        for (const w of writes) {
+            const rhs = w[2].trim ();
+            if (rhs === 'nil') { continue; }
+            const rm = /^(r\d*)\.Value$/.exec (rhs);
+            if (rm === null) { types.add (undefined); break; }
+            hasVal = true;
+            types.add (lookupRType (fn, recv, rm[1]));
+        }
+        if (!hasVal || (types.size !== 1)) { continue; }
+        const type = [ ...types ][0];
+        if ((type !== 'map[string]any') && (type !== '[]any') && (type !== '*string')) { continue; }
+        const skipSpans: Array<[ number, number ]> = [ [ m.index - fs0, m.index - fs0 + m[0].length ] ];
+        for (const w of writes) { skipSpans.push ([ w.index!, w.index! + w[0].length ]); }
+        skipSpans.sort ((a, b) => a[0] - b[0]);
+        let rest = '';
+        let cursor = 0;
+        for (const [ s, e ] of skipSpans) {
+            if (s > cursor) { rest += fn.substring (cursor, s); }
+            cursor = Math.max (cursor, e);
+        }
+        rest += fn.substring (cursor);
+        if (new RegExp ('(?<![\\w.])' + name + '\\s*:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seenUse = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seenUse = true;
+            safe = isSafeRead (fn, rest, name, type, u);
+        }
+        if (!safe || !seenUse) { continue; }
+        edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' ' + type + ' = nil' });
+        for (const c of conds) {
+            edits.push ({ 'start': fs0 + c.index!, 'end': fs0 + c.index! + c[0].length, 'text': '\n' + c[1] + name + ' = ' + c[2] + '.Value' });
+        }
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
 }
