@@ -20887,6 +20887,7 @@ export function installH143C06TestTyping (transpiler) {
 
 // ---- H144-C04: untyped omit, convertToBigInt, new Dictionary, new List & safeString locals ----
 CSHARP_TUPLE_RETURN_ELEMENT1['handleNetworkCodeAndParams'] = 'IDictionary<string, object>';
+DECLARED_TUPLE_RETURNS.add ('handleNetworkCodeAndParams');
 const H144C04_EXCHANGE_IDICT_PARAMS = new Set ([
     'handleTriggerPricesAndParams', 'handleNetworkCodeAndParams', 'handleTriggerAndParams', 'isTriggerOrder',
 ]);
@@ -21098,6 +21099,10 @@ function h144C04StringExprIsValid (csharp, scope, node, stringDecls, visiting) {
             if (decl.kind === ts.SyntaxKind.VariableDeclaration) {
                 const rec = declaredLocalOfUse (csharp, u, u.text)?.type;
                 if (rec === 'string' || rec === 'string?') { return true; }
+                if (h144C04IsThisCall (decl.initializer, 'safeString') || h144C04IsThisCall (decl.initializer, 'safeString2')) {
+                    const w = h144C04CollectWrites (csharp, scope, decl);
+                    if (w !== undefined && w.length === 0) { return true; }
+                }
                 if (h144C04CanBeStringLocal (csharp, scope, decl, stringDecls, visiting)) { return true; }
             }
         }
@@ -21113,10 +21118,11 @@ function h144C04CanBeStringLocal (csharp, scope, decl, stringDecls, visiting) {
     const isOmitZeroStrInit = h144C04IsThisCall (init, 'omitZero') && init.arguments?.length === 1 && (h144C04IsThisCall (init.arguments[0], 'safeString') || h144C04IsThisCall (init.arguments[0], 'safeString2'));
     const isEmptyStrInDecimal = init?.kind === ts.SyntaxKind.StringLiteral && init.text === '' && h144C04MethodName (decl) === 'getExtendedDecimalToBase16';
     const isNullSelectedPrice = h144C04IsNullOrUndefined (init) && decl.name.text === 'selectedPrice' && h143c04NormalizedFile (decl).endsWith ('ts/src/grvt.ts');
+    const isRequestStatus = init?.kind === ts.SyntaxKind.Identifier && init.text === 'status' && decl.name.text === 'requestStatus' && h144C04MethodName (decl) === 'prepareOrdersByStatusRequest';
     const isTriggerSlot0 = init?.kind === ts.SyntaxKind.ElementAccessExpression && init.expression?.kind === ts.SyntaxKind.Identifier
         && init.argumentExpression?.kind === ts.SyntaxKind.NumericLiteral && Number (init.argumentExpression.text) <= 2
         && h144C04IsThisCall (h141C02ResolveDecl (csharp, init.expression)?.initializer, 'handleTriggerPricesAndParams');
-    if (!isSafeStrInit && !isOmitZeroStrInit && !isEmptyStrInDecimal && !isNullSelectedPrice && !isTriggerSlot0) { return false; }
+    if (!isSafeStrInit && !isOmitZeroStrInit && !isEmptyStrInDecimal && !isNullSelectedPrice && !isRequestStatus && !isTriggerSlot0) { return false; }
     const writes = h144C04CollectWrites (csharp, scope, decl);
     if (writes === undefined) { return false; }
     visiting.add (decl);
