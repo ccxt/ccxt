@@ -359,7 +359,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
 
     const lines: string[] = [];
 
-    // Sync methods block with Helpers.joinUnwrapped so ccxt errors surface as their own
+    // Sync methods block with BaseExchange.joinUnwrapped so ccxt errors surface as their own
     // exception type (InsufficientFunds, NetworkError, ...) instead of a CompletionException.
     // The full arity belongs to the typed core (it returns the future): no sync overload there.
     suppressedSyncDefaults.push(m.name);
@@ -376,7 +376,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
             const presentParams = [...required, ...optional.slice(0, k)];
             const presentDecl = presentParams.map(p => `${p.javaType} ${p.name}`).join(', ');
             const allArgs = [...presentParams.map(p => p.name), ...optional.slice(k).map(defaultArg)].join(', ');
-            const call = `Helpers.joinUnwrapped(this.${methodName}(${allArgs}))`;
+            const call = `BaseExchange.joinUnwrapped(this.${methodName}(${allArgs}))`;
             if (typedCore) {
                 lines.push(`    default ${m.javaReturnType} ${methodName}(${presentDecl}) { return ${call}; }`);
             } else {
@@ -419,7 +419,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
                 ? `${p.name} == null ? null : java.util.Arrays.asList(${p.name})`
                 : p.name
         ).join(', ');
-        lines.push(`    default ${m.javaReturnType} ${methodName}(${stringArrDecl}) { return Helpers.joinUnwrapped(${methodName}Async(${delegateArgs})); }`);
+        lines.push(`    default ${m.javaReturnType} ${methodName}(${stringArrDecl}) { return BaseExchange.joinUnwrapped(${methodName}Async(${delegateArgs})); }`);
         lines.push(`    default CompletableFuture<${m.javaReturnType}> ${methodName}Async(${stringArrDecl}) { return ${methodName}Async(${delegateArgs}); }`);
     }
 
@@ -556,7 +556,7 @@ export function generateTypedSurfaceInterface(ifaceName: string, methods: Method
     lines.push(``);
     lines.push(`    // --- loadMarkets (special: first arg is boolean reload) ---`);
     lines.push(`    default Map<String, MarketInterface> loadMarkets(boolean reload) {`);
-    lines.push(`        return Helpers.joinUnwrapped(this.loadMarketsAsync(reload));`);
+    lines.push(`        return BaseExchange.joinUnwrapped(this.loadMarketsAsync(reload));`);
     lines.push(`    }`);
     lines.push(`    @SuppressWarnings("unchecked")`);
     lines.push(`    default CompletableFuture<Map<String, MarketInterface>> loadMarketsAsync(boolean reload) {`);
