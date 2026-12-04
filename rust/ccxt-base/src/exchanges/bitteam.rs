@@ -545,7 +545,6 @@ impl crate::exchange::DerivedExchange for Bitteam {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         //     {
         //         "ok": true,
@@ -589,7 +588,7 @@ impl crate::exchange::DerivedExchange for Bitteam {
         //
         let mut balance: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -635,19 +634,19 @@ impl crate::exchange::DerivedExchange for Bitteam {
         let minWithdraw: Option<String> = self.safe_string_k_opt(&txLimits, "minWithdraw", &[]);
         let maxWithdraw: Option<String> = self.safe_string_k_opt(&txLimits, "maxWithdraw", &[]);
         let minDeposit: Option<String> = self.safe_string_k_opt(&txLimits, "minDeposit", &[]);
-        let mut fee: Value = Value::Null;
+        let mut fee: Option<f64> = None;
         let withdrawCommissionFixed: crate::value::Dict = self.safe_dict_k_t(&txLimits, "withdrawCommissionFixed");
-        let mut feesByNetworkId: Value = Value::Map({
+        let mut feesByNetworkId: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
         let blockChain: String = self.safe_string_k(&currency, "blockChain", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         // if only one blockChain
         if (blockChain != "") {
-            fee = self.parse_number(Value::from(&withdrawCommissionFixed), &[]);
-            if let Value::Dict(__d) = &mut feesByNetworkId { std::sync::Arc::make_mut(__d).insert(blockChain, fee.clone()); }
+            fee = self.parse_number(Value::from(&withdrawCommissionFixed), &[]).as_f64();
+            { let __d = &mut feesByNetworkId; std::sync::Arc::make_mut(__d).insert(blockChain, Value::from(fee)); }
         }  else {
-            feesByNetworkId = self.extend(withdrawCommissionFixed, &[Value::Map({
+            feesByNetworkId = self.extend_t(withdrawCommissionFixed, &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             })]);
@@ -655,7 +654,7 @@ impl crate::exchange::DerivedExchange for Bitteam {
         let statuses: crate::value::Dict = (if let Some(Value::Dict(__m)) = statusesResponse.get((if let Some(__k) = numericId { __k.to_string() } else { "null".to_string() }).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut deposit: Option<bool> = self.safe_bool_k_opt(&statuses, "depositStatus", &[]);
         let mut withdraw: Option<bool> = self.safe_bool_k_opt(&statuses, "withdrawStatus", &[]);
-        let networkIds: Vec<&str> = feesByNetworkId.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let networkIds: Vec<&str> = Some(feesByNetworkId.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         let mut networks: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -717,7 +716,7 @@ impl crate::exchange::DerivedExchange for Bitteam {
         m.insert("active".to_string(), Value::Bool(active));
         m.insert("deposit".to_string(), deposit.map_or(Value::Null, Value::Bool));
         m.insert("withdraw".to_string(), withdraw.map_or(Value::Null, Value::Bool));
-        m.insert("fee".to_string(), fee);
+        m.insert("fee".to_string(), Value::from(fee));
         m.insert("precision".to_string(), Value::from(precision));
         m.insert("limits".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -813,7 +812,7 @@ impl crate::exchange::DerivedExchange for Bitteam {
         let addressTo: Option<String> = self.safe_string_k_opt(transaction, "recipient", &[]);
         let tag: Option<String> = self.safe_string_k_opt(transaction, "message", &[]);
         let type_var: Option<String> = self.parse_transaction_type(self.safe_string_k(transaction, "type", &[]).as_str());
-        let amount: Option<String> = self.parse_value_to_pricision(Value::from(transaction), "amount", &currencyObject, "decimals");
+        let amount: Option<String> = self.parse_value_to_pricision(Value::from(transaction), "amount", Some(&currencyObject), "decimals");
         let status: Option<String> = self.parse_transaction_status(self.safe_string_k(transaction, "status", &[]).as_str());
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
@@ -869,7 +868,7 @@ impl crate::exchange::DerivedExchange for Bitteam {
             }  else if (((query.chars().count() as i64)) != 0) {
                 url.push_str(&format!("{}{}", "?", query));
             }
-            let auth: String = format!("{}{}", Value::Str(format!("{}{}", self.apiKey, ":").into()), self.secret);
+            let auth: String = format!("{}{}", Value::Str(format!("{}{}", self.apiKey.as_deref().unwrap_or("null"), ":").into()), self.secret.as_deref().unwrap_or("null"));
             let auth64: String = self.string_to_base64(Value::from(auth), &[]);
             let signature: String = format!("{}{}", "Basic ", auth64);
             requestHeaders = Some(crate::value::Dict::new({
@@ -2370,12 +2369,11 @@ impl Bitteam {
         return self.safe_string_opt(&statuses, &status, &[&status]);
 }
 
-    pub fn parse_value_to_pricision(&self, mut valueObject: Value, valueKey: &str, preciseObject: impl Into<crate::Value>, precisionKey: &str) -> Option<String> {
-        let mut preciseObject: Value = preciseObject.into();
+    pub fn parse_value_to_pricision(&self, mut valueObject: Value, valueKey: &str, preciseObject: Option<&crate::value::Dict>, precisionKey: &str) -> Option<String> {
         let __valueObject_empty = indexmap::IndexMap::new();
         let valueObject = valueObject.as_map().unwrap_or(&__valueObject_empty);
         let __preciseObject_empty = indexmap::IndexMap::new();
-        let preciseObject = preciseObject.as_map().unwrap_or(&__preciseObject_empty);
+        let preciseObject = preciseObject.map(|__d| __d.as_ref()).unwrap_or(&__preciseObject_empty);
         let valueRawString: Option<String> = (match match Some(valueKey) { Some(__k) => valueObject.get(__k).cloned(), None => None } { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
         let precisionRawString: Option<String> = (match match Some(precisionKey) { Some(__k) => preciseObject.get(__k).cloned(), None => None } { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
         if (valueRawString.is_none()) || (precisionRawString.is_none()) {

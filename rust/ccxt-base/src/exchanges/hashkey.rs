@@ -694,7 +694,6 @@ impl crate::exchange::DerivedExchange for Hashkey {
     None
 }
     fn parse_balance(&self, balance: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut balance: Value = balance.map_or(Value::Null, Value::from);
         //
         //     {
         //         "balances": [
@@ -713,7 +712,7 @@ impl crate::exchange::DerivedExchange for Hashkey {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), balance.clone());
+                m.insert("info".to_string(), Value::from(balance));
             m
         });
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(balance, "balances"));
@@ -1319,7 +1318,7 @@ impl crate::exchange::DerivedExchange for Hashkey {
             }
             let mut headersSigned: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("X-HK-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-HK-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
                 m
             });
@@ -2710,11 +2709,11 @@ impl Hashkey {
         //
         let spotMarkets: crate::value::List = self.safe_list_k_t(&response, "symbols");
         let swapMarkets: crate::value::List = self.safe_list_k_t(&response, "contracts");
-        let mut markets: Value = self.array_concat(&spotMarkets, &swapMarkets);
+        let mut markets: crate::value::List = self.array_concat_t(&spotMarkets, &swapMarkets);
         if self.is_empty(&markets).as_bool() == Some(true) {
-            markets = Value::from(vec![Value::Dict(response)]); // if user provides params.symbol the exchange returns a single object instead of list of objects
+            markets = std::sync::Arc::new(vec![Value::Dict(response)]); // if user provides params.symbol the exchange returns a single object instead of list of objects
         }
-        return Value::Arr(self.parse_markets(markets));
+        return Value::Arr(self.parse_markets(Value::from(&markets)));
         Value::Null
         }).await?))
     }
@@ -2955,7 +2954,7 @@ impl Hashkey {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -2967,10 +2966,10 @@ impl Hashkey {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit, timeframe.as_str(), &[&Value::from(&paramsPaginate), &Value::Int(1000)]).await;
+            return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit, Some(timeframe), &[&Value::from(&paramsPaginate), &Value::Int(1000)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let timeframeValue: Value = self.safe_string(&self.timeframes, timeframe.clone(), &[timeframe]);
+        let timeframeValue: Value = self.safe_string(&self.timeframes, timeframe, &[Value::from(timeframe)]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
@@ -3275,9 +3274,9 @@ impl Hashkey {
         //         "coinType": "ERC20_TOKEN"
         //     }
         //
-        let mut depositAddress: Value = <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
-        if let Value::Dict(__d) = &mut depositAddress { std::sync::Arc::make_mut(__d).insert("network".into(), networkCode.map(Value::from).unwrap_or(Value::Null)); }
-        return depositAddress;
+        let mut depositAddress: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, Some(&response), Some(&currency));
+        if let Some(__d) = &mut depositAddress { std::sync::Arc::make_mut(__d).insert("network".into(), networkCode.map(Value::from).unwrap_or(Value::Null)); }
+        return Value::from(&depositAddress);
         Value::Null
         }).await?))
     }
@@ -4106,7 +4105,7 @@ impl Hashkey {
     m
 }));
         let methodName: String = "cancelOrder".to_string();
-        self.check_type_param(methodName.as_str(), params.clone());
+        self.check_type_param(methodName.as_str(), <crate::value::Dict as crate::value::EndpointBody>::from_body(params.clone()).as_ref());
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4203,7 +4202,7 @@ impl Hashkey {
             let marketTypeValue: String = self.safe_string_k(&market, "type", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName).into()), "() is not supported for ").into()), marketTypeValue).into()), " type of markets")));
         }
-        let mut order: crate::value::Dict = self.safe_order(response.clone(), None);
+        let mut order: crate::value::Dict = self.safe_order(&response, None);
         std::sync::Arc::make_mut(&mut order).insert("info".into(), response);
         return Value::from(vec![Value::Dict(order)]);
         Value::Null
@@ -4259,7 +4258,7 @@ impl Hashkey {
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName).into()), "() is not supported for ").into()), marketTypeOption.map(Value::from).unwrap_or(Value::Null)).into()), " type of markets")));
         }
-        let mut order: crate::value::Dict = self.safe_order(response.clone(), None);
+        let mut order: crate::value::Dict = self.safe_order(&response, None);
         std::sync::Arc::make_mut(&mut order).insert("info".into(), response);
         return Value::from(vec![Value::Dict(order)]);
         Value::Null
@@ -4290,12 +4289,9 @@ impl Hashkey {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         let methodName: String = "fetchOrder".to_string();
-        self.check_type_param(methodName.as_str(), params.clone());
+        self.check_type_param(methodName.as_str(), <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&params)).as_ref());
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4379,7 +4375,7 @@ impl Hashkey {
     m
 }));
         let methodName: String = "fetchOpenOrders".to_string();
-        self.check_type_param(methodName.as_str(), params.clone());
+        self.check_type_param(methodName.as_str(), <crate::value::Dict as crate::value::EndpointBody>::from_body(params.clone()).as_ref());
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4556,12 +4552,9 @@ impl Hashkey {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         let methodName: String = "fetchCanceledAndClosedOrders".to_string();
-        self.check_type_param(methodName.as_str(), params.clone());
+        self.check_type_param(methodName.as_str(), <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&params)).as_ref());
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4630,10 +4623,9 @@ impl Hashkey {
         }).await?))
     }
 
-    pub fn check_type_param(&self, methodName: &str, params: impl Into<crate::Value>) {
-        let mut params: Value = params.into();
+    pub fn check_type_param(&self, methodName: &str, params: Option<&crate::value::Dict>) {
         let __params_empty = indexmap::IndexMap::new();
-        let params = params.as_map().unwrap_or(&__params_empty);
+        let params = params.map(|__d| __d.as_ref()).unwrap_or(&__params_empty);
         // some hashkey endpoints have a type param for swap markets that defines the type of an order
         // type param is reserved in ccxt for defining the type of the market
         // current method warns user if he provides the exchange specific value in type parameter
@@ -5230,17 +5222,14 @@ impl Hashkey {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let methodName: String = "fetchTradingFee".to_string();
         if (market).spot {
-            let fees: crate::types::TradingFees = (match self.fetch_trading_fees(params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let fees: crate::types::TradingFees = (match self.fetch_trading_fees(Value::from(&params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let mut fee: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&fees, &symbol);
             return fee.map_or(Value::Null, Value::Dict);
         }  else if (market).swap {
@@ -5248,7 +5237,7 @@ impl Hashkey {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
                 m
-            }), &[params]);
+            }), &[Value::Dict(params)]);
             let swapResponse: crate::value::Dict = self.private_get_api_v1_futures_commission_rate(&[&__ws_arg_44]).await.unwrap_or_default();
             return Value::Dict(self.parse_trading_fee(&swapResponse, Some(&market)));
         }  else {

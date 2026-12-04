@@ -223,7 +223,7 @@ impl Independentreserve {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         let trade: crate::value::Dict = self.parse_ws_trade(Some(&data), None);
         stored.append(Value::Dict(trade));

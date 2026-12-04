@@ -822,7 +822,7 @@ impl crate::exchange::DerivedExchange for Derive {
                 let signature: Option<String> = self.sign_message(now.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
                 let configuredWalletAddress: Option<String> = self.safe_string_k_opt(&self.options, "deriveWalletAddress", &[]);
                 // v3: the owner wallet is the user's own EOA
-                let deriveWalletAddress: Option<String> = (if ((configuredWalletAddress.is_none()) || (configuredWalletAddress.as_deref() == Some(""))) { self.walletAddress.as_str().map(str::to_owned) } else { configuredWalletAddress });
+                let deriveWalletAddress: Option<String> = (if ((configuredWalletAddress.is_none()) || (configuredWalletAddress.as_deref() == Some(""))) { self.walletAddress.as_deref().map(str::to_owned) } else { configuredWalletAddress });
                 postHeaders.insert("X-DeriveWallet".into(), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null));
                 postHeaders.insert("X-DeriveTimestamp".into(), now.map(Value::from).unwrap_or(Value::Null));
                 postHeaders.insert("X-DeriveSignature".into(), signature.map(Value::from).unwrap_or(Value::Null));
@@ -898,13 +898,13 @@ impl crate::exchange_generated::ExchangeBase for Derive {
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_transfers" => crate::types::IntoRaw::into_raw(self.fetch_transfers(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "get_markets_paginated" => crate::Value::Arr(self.get_markets_paginated(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
+                "get_markets_paginated" => crate::Value::Arr(self.get_markets_paginated(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "handle_derive_subaccount_id" => { let __t = self.handle_derive_subaccount_id(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)); Value::from(vec![Value::from(__t.0), Value::Dict(__t.1)]) },
                 "handle_derive_wallet_address" => { let __t = self.handle_derive_wallet_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "nonce" => crate::Value::from(self.nonce()),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -918,10 +918,10 @@ impl crate::exchange_generated::ExchangeBase for Derive {
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_settlement" => crate::Value::Dict(self.parse_settlement(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_settlements" => Value::Arr(self.parse_settlements(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_settlements" => Value::Arr(self.parse_settlements(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_trades" => Value::Arr(self.parse_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>())),
+                "parse_trades" => Value::Arr(self.parse_trades(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
@@ -2190,10 +2190,10 @@ impl Derive {
         if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
-        let spotMarketsPromise: Value = Value::Arr(self.fetch_spot_markets(&[Value::from(&params)]).await);
-        let swapMarketsPromise: Value = Value::Arr(self.fetch_swap_markets(&[Value::from(&params)]).await);
+        let spotMarketsPromise: crate::value::List = self.fetch_spot_markets(&[Value::from(&params)]).await;
+        let swapMarketsPromise: crate::value::List = self.fetch_swap_markets(&[Value::from(&params)]).await;
         let optionMarketsPromise: Value = Value::Arr(self.fetch_option_markets(&[Value::Dict(params)]).await);
-        let spotMarketsswapMarketsoptionMarketsVariable: Vec<Value> = vec![spotMarketsPromise, swapMarketsPromise, optionMarketsPromise];
+        let spotMarketsswapMarketsoptionMarketsVariable: Vec<Value> = vec![Value::from(&spotMarketsPromise), Value::from(&swapMarketsPromise), optionMarketsPromise];
         let spotMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
         let swapMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
         let optionMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(2) { std::sync::Arc::clone(__l) } else { Default::default() });
@@ -2264,7 +2264,7 @@ impl Derive {
                 m.insert("instrument_type".to_string(), Value::Str("erc20".into()));
             m
         });
-        let instruments: Option<crate::value::List> = Some(self.get_markets_paginated(Value::Map(request), &[&params]).await);
+        let instruments: Option<crate::value::List> = Some(self.get_markets_paginated(Some(&std::sync::Arc::new(request)), &[&params]).await);
         return self.parse_markets(&instruments);
 }
 
@@ -2279,7 +2279,7 @@ impl Derive {
                 m.insert("instrument_type".to_string(), Value::Str("perp".into()));
             m
         });
-        let instruments: Option<crate::value::List> = Some(self.get_markets_paginated(Value::Map(request), &[&params]).await);
+        let instruments: Option<crate::value::List> = Some(self.get_markets_paginated(Some(&std::sync::Arc::new(request)), &[&params]).await);
         return self.parse_markets(&instruments);
 }
 
@@ -2294,7 +2294,7 @@ impl Derive {
                 m.insert("instrument_type".to_string(), Value::Str("option".into()));
             m
         });
-        let instruments: Option<crate::value::List> = Some(self.get_markets_paginated(Value::Map(request), &[&params]).await);
+        let instruments: Option<crate::value::List> = Some(self.get_markets_paginated(Some(&std::sync::Arc::new(request)), &[&params]).await);
         return self.parse_markets(&instruments);
 }
 
@@ -2307,8 +2307,7 @@ impl Derive {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of raw instrument entries
  */
-    pub async fn get_markets_paginated(&mut self, request: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::List {
-        let request: Value = request.into();
+    pub async fn get_markets_paginated(&mut self, request: Option<&crate::value::Dict>, optional_args: &[&Value]) -> crate::value::List {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2330,7 +2329,7 @@ impl Derive {
                     m.insert("page_size".to_string(), Value::from(pageSize));
                 m
             });
-            let __ws_arg_1 = self.extend(&request, &[Value::Map(requestExtension)]);
+            let __ws_arg_1 = self.extend(&Value::from(request), &[Value::Map(requestExtension)]);
             let requestExtended: crate::value::Dict = self.extend_t(__ws_arg_1, &[&paramsOmitted]); // nested because the csharp base defines extend with two arguments only
             let response: crate::value::Dict = self.public_post_get_all_instruments(&[&Value::Dict(requestExtended)]).await.unwrap_or_default();
             let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
@@ -2673,7 +2672,7 @@ impl Derive {
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let expiries: crate::value::List = self.safe_list_k_t(&result, "expiries");
-        let settlements: crate::value::List = self.parse_settlements(&expiries, None);
+        let settlements: crate::value::List = self.parse_settlements(Some(&expiries), None);
         let sorted: crate::value::List = self.sort_by_t(Value::Arr(settlements), Value::Str("timestamp".into()), &[]);
         return self.filter_by_since_limit(&sorted, since, limit, &[]);
 }
@@ -2733,7 +2732,7 @@ impl Derive {
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let settlements: crate::value::List = self.safe_list_k_t(&result, "settlements");
-        let parsed: crate::value::List = self.parse_settlements(&settlements, market.as_ref());
+        let parsed: crate::value::List = self.parse_settlements(Some(&settlements), market.as_ref());
         let sorted: crate::value::List = self.sort_by_t(Value::Arr(parsed), Value::Str("timestamp".into()), &[]);
         let symbolResolved: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
         return self.filter_by_symbol_since_limit(&sorted, symbolResolved.as_deref(), since, limit, &[]);
@@ -2779,10 +2778,9 @@ impl Derive {
 });
 }
 
-    pub fn parse_settlements(&self, settlements: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::List {
-        let mut settlements: Value = settlements.into();
+    pub fn parse_settlements(&self, settlements: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::List {
         let __settlements_empty = Vec::new();
-        let settlements = settlements.as_array().unwrap_or(&__settlements_empty);
+        let settlements = settlements.map(|__a| __a.as_ref()).unwrap_or(&__settlements_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -2963,20 +2961,19 @@ impl Derive {
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let data: crate::value::List = self.safe_list_k_t(&result, "trades");
-        return Value::Arr(self.parse_trades(&data, market.as_ref(), &[&Value::from(since), &Value::from(limitResolved)]));
+        return Value::Arr(self.parse_trades(Some(&data), market.as_ref(), &[&Value::from(since), &Value::from(limitResolved)]));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_trades(&self, trades: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[&Value]) -> crate::value::List {
-        let trades: Value = trades.into();
+    pub fn parse_trades(&self, trades: Option<&crate::value::List>, market: Option<&crate::types::Market>, optional_args: &[&Value]) -> crate::value::List {
         let since = get_arg(optional_args, 0, Value::Null);
         let limit = get_arg(optional_args, 1, Value::Null);
         let params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        let tradesArray: crate::value::List = self.to_array_t(trades);
+        let tradesArray: crate::value::List = self.to_array_t(trades.map_or(Value::Null, Value::from));
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
@@ -3178,7 +3175,7 @@ impl Derive {
             rates.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), Value::from(&entry));
-                    m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+                    m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&entry, "funding_rate", &[]));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                     m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -3396,7 +3393,7 @@ impl Derive {
         let deriveWalletAddressparamsDeriveWalletAddressVariable = self.handle_derive_wallet_address("createOrder", &paramsMaxFee);
         let deriveWalletAddress: Option<String> = deriveWalletAddressparamsDeriveWalletAddressVariable.0.as_str().map(str::to_owned);
         let paramsDeriveWalletAddress: crate::value::Dict = deriveWalletAddressparamsDeriveWalletAddressVariable.1;
-        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(subaccountId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(TRADE_MODULE_ADDRESS), Value::from(&tradeModuleDataHash), Value::from(signatureExpiry), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), self.walletAddress.clone()];
+        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(subaccountId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(TRADE_MODULE_ADDRESS), Value::from(&tradeModuleDataHash), Value::from(signatureExpiry), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), Value::from(&self.walletAddress)];
         let signature: Option<String> = self.sign_order(Value::from(__yd1), self.privateKey.as_str().unwrap_or_default());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3410,7 +3407,7 @@ impl Derive {
                 m.insert("subaccount_id".to_string(), Value::from(subaccountId));
                 m.insert("signature_expiry_sec".to_string(), Value::from(signatureExpiry));
                 m.insert("referral_code".to_string(), self.safe_string_k(&self.options, "id", &[Value::Str("0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749".into())]));
-                m.insert("signer".to_string(), self.walletAddress.clone());
+                m.insert("signer".to_string(), Value::from(&self.walletAddress));
             m
         });
         if (reduceOnly.is_some()) {
@@ -3577,7 +3574,7 @@ impl Derive {
         let deriveWalletAddressparamsDeriveWalletAddressVariable = self.handle_derive_wallet_address("editOrder", &paramsDeriveSubaccountId);
         let deriveWalletAddress: Option<String> = deriveWalletAddressparamsDeriveWalletAddressVariable.0.as_str().map(str::to_owned);
         let paramsDeriveWalletAddress: crate::value::Dict = deriveWalletAddressparamsDeriveWalletAddressVariable.1;
-        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(subaccountId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(TRADE_MODULE_ADDRESS), Value::from(&tradeModuleDataHash), signatureExpiry.clone(), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), self.walletAddress.clone()];
+        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(subaccountId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(TRADE_MODULE_ADDRESS), Value::from(&tradeModuleDataHash), signatureExpiry.clone(), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), Value::from(&self.walletAddress)];
         let signature: Option<String> = self.sign_order(Value::from(__yd1), self.privateKey.as_str().unwrap_or_default());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3591,7 +3588,7 @@ impl Derive {
                 m.insert("max_fee".to_string(), Value::from(maxFeeString));
                 m.insert("subaccount_id".to_string(), Value::from(subaccountId));
                 m.insert("signature_expiry_sec".to_string(), signatureExpiry);
-                m.insert("signer".to_string(), self.walletAddress.clone());
+                m.insert("signer".to_string(), Value::from(&self.walletAddress));
             m
         });
         if (reduceOnly.is_some()) {
@@ -4348,7 +4345,7 @@ impl Derive {
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let trades: crate::value::List = self.safe_list_k_t(&result, "trades");
-        return Value::Arr(self.parse_trades(&trades, market.as_ref(), &[&Value::from(since), &Value::from(limit), &Value::Dict(paramsDeriveSubaccountId)]));
+        return Value::Arr(self.parse_trades(Some(&trades), market.as_ref(), &[&Value::from(since), &Value::from(limit), &Value::Dict(paramsDeriveSubaccountId)]));
         Value::Null
         }).await?))
     }
@@ -4481,7 +4478,7 @@ impl Derive {
             }
         }
         let trades: crate::value::List = self.safe_list_k_t(&result, "trades");
-        return Value::Arr(self.parse_trades(&trades, market.as_ref(), &[&Value::from(since), &Value::from(limit), &Value::Dict(paramsDeriveSubaccountId)]));
+        return Value::Arr(self.parse_trades(Some(&trades), market.as_ref(), &[&Value::from(since), &Value::from(limit), &Value::Dict(paramsDeriveSubaccountId)]));
         Value::Null
         }).await?))
     }
@@ -4711,7 +4708,7 @@ impl Derive {
             let subaccountResponse: crate::value::Dict = self.private_post_get_subaccount(&[&__ws_arg_29]).await.unwrap_or_default();
             // the result is a single portfolio object shaped exactly like one element of the get_all_portfolios sample below
             let subaccountResult: crate::value::Dict = self.safe_dict_k_t(&subaccountResponse, "result");
-            return Value::Dict(self.parse_balance_list(Value::from(vec![Value::Dict(subaccountResult)])));
+            return Value::Dict(self.parse_balance_list(Some(&std::sync::Arc::new(vec![Value::Dict(subaccountResult)]))));
         }
         let deriveWalletAddressparamsDeriveWalletAddressVariable = self.handle_derive_wallet_address("fetchBalance", params);
         let deriveWalletAddress: Option<String> = deriveWalletAddressparamsDeriveWalletAddressVariable.0.as_str().map(str::to_owned);
@@ -4972,21 +4969,20 @@ impl Derive {
         //     }
         //
         let result: crate::value::List = self.safe_list_k_t(&response, "result");
-        return Value::Dict(self.parse_balance_list(&result));
+        return Value::Dict(self.parse_balance_list(Some(&result)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
         // margin requirements come as negative subaccount-level contributions in usd terms (initial_margin = collaterals_initial_margin + positions_initial_margin, verified on live data), so they are attributed to the usdc settlement currency and clamped by the usdc cash below; other collaterals stay total-only because the shared margin pool cannot be split per currency
         let mut usedUsd: Option<String> = Some("0".to_string());
-        let subaccounts: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let subaccounts: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
@@ -5092,7 +5088,7 @@ impl Derive {
         let deriveWalletAddressparamsDeriveWalletAddressVariable = self.handle_derive_wallet_address("transfer", &paramsOmitted);
         let deriveWalletAddress: Option<String> = deriveWalletAddressparamsDeriveWalletAddressVariable.0.as_str().map(str::to_owned);
         let paramsDeriveWalletAddress: crate::value::Dict = deriveWalletAddressparamsDeriveWalletAddressVariable.1;
-        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(fromId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(TRANSFER_MODULE_ADDRESS), Value::from(&transferModuleDataHash), Value::from(signatureExpiry), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), self.walletAddress.clone()];
+        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(fromId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(TRANSFER_MODULE_ADDRESS), Value::from(&transferModuleDataHash), Value::from(signatureExpiry), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), Value::from(&self.walletAddress)];
         let signature: Option<String> = self.sign_order(Value::from(__yd1), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -5104,7 +5100,7 @@ impl Derive {
                 m.insert("amount".to_string(), Value::from(amountString.as_deref()));
                 m.insert("max_fee_usd".to_string(), Value::from(maxFeeUsd));
                 m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
-                m.insert("signer".to_string(), self.walletAddress.clone());
+                m.insert("signer".to_string(), Value::from(&self.walletAddress));
                 m.insert("signature".to_string(), signature.map(Value::from).unwrap_or(Value::Null));
                 m.insert("signature_expiry_sec".to_string(), Value::from(signatureExpiry));
             m
@@ -5447,7 +5443,7 @@ impl Derive {
         let amountString: Option<String> = self.decimal_to_precision(Value::from(self.number_to_string(amount)), Value::Int(crate::runtime::TRUNCATE), Value::from(decimals), &[Value::Int(crate::runtime::DECIMAL_PLACES)]).as_str().map(str::to_owned);
         // the withdrawal amount is the protocol's only non-e18 action value, it is signed at the native decimals of the underlying erc20
         let one: String = "1".to_string();
-        let scale: Value = Value::Str(format!("{:0<__w$}", one, __w = decimals.map_or(0, |__l| (__l + 1) as usize)).into());
+        let scale: String = format!("{:0<__w$}", one, __w = decimals.map_or(0, |__l| (__l + 1) as usize));
         let amountScaled: Option<String> = crate::precise::Precise::stringMul(&amountString, &scale).as_str().map(str::to_owned);
         let nonce: Option<String> = self.nonce_string();
         let __rd_signatureExpiry: i64 = ((self.seconds()) + 7776000);
@@ -5459,7 +5455,7 @@ impl Derive {
         let deriveWalletAddressparamsDeriveWalletAddressVariable = self.handle_derive_wallet_address("withdraw", &paramsOmitted);
         let deriveWalletAddress: Option<String> = deriveWalletAddressparamsDeriveWalletAddressVariable.0.as_str().map(str::to_owned);
         let paramsDeriveWalletAddress: crate::value::Dict = deriveWalletAddressparamsDeriveWalletAddressVariable.1;
-        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(subaccountId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(WITHDRAWAL_MODULE_ADDRESS), Value::from(&withdrawalModuleDataHash), Value::from(signatureExpiry), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), self.walletAddress.clone()];
+        let __yd1: Vec<Value> = vec![Value::from(&ACTION_TYPEHASH), Value::from(subaccountId), self.convert_to_big_int(Value::from(nonce.as_deref())), Value::from(WITHDRAWAL_MODULE_ADDRESS), Value::from(&withdrawalModuleDataHash), Value::from(signatureExpiry), deriveWalletAddress.map(Value::from).unwrap_or(Value::Null), Value::from(&self.walletAddress)];
         let signature: Option<String> = self.sign_order(Value::from(__yd1), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -5470,7 +5466,7 @@ impl Derive {
                 m.insert("force_batch".to_string(), Value::Bool(forceBatch));
                 m.insert("recipient".to_string(), address.clone());
                 m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
-                m.insert("signer".to_string(), self.walletAddress.clone());
+                m.insert("signer".to_string(), Value::from(&self.walletAddress));
                 m.insert("signature".to_string(), signature.map(Value::from).unwrap_or(Value::Null));
                 m.insert("signature_expiry_sec".to_string(), Value::from(signatureExpiry));
             m
@@ -5702,8 +5698,8 @@ impl Derive {
             return (optionsWallet.map(Value::from).unwrap_or(Value::Null), self.extend_t(&paramsDeriveWalletAddress, &[]));
         }
         // v3 abolished the separate derive wallet: the owner wallet is the user's own EOA, so the walletAddress credential is the default; set deriveWalletAddress explicitly only when signing with a session key registered to another owner wallet
-        if (self.walletAddress != Value::Null) && (self.walletAddress.as_str() != Some("")) {
-            return (self.walletAddress.clone(), self.extend_t(paramsDeriveWalletAddress, &[]));
+        if (self.walletAddress.is_some()) && (self.walletAddress.as_deref() != Some("")) {
+            return (Value::from(&self.walletAddress), self.extend_t(paramsDeriveWalletAddress, &[]));
         }
         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() requires the walletAddress credential, a deriveWalletAddress parameter inside 'params', or exchange.options['deriveWalletAddress'] = ADDRESS.")));
 }

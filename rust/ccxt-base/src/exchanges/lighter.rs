@@ -1653,7 +1653,7 @@ impl Lighter {
         let paramsAccountIndex: crate::value::Dict = accountIndexOptionparamsAccountIndexVariable.1;
         let mut accountIndex: Value = accountIndexOption;
         if (accountIndex == Value::Null) {
-            let mut walletAddress: Value = self.walletAddress.clone();
+            let mut walletAddress: Value = Value::from(&self.walletAddress);
             if (self.privateKey != Value::Null) {
                 if ((self.privateKey.len() as i64) as f64) > ((66i64) as f64) {
                     panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt")));

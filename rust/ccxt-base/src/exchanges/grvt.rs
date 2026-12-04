@@ -462,7 +462,6 @@ impl crate::exchange::DerivedExchange for Grvt {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         //        {
         //            "event_time": "1764863116142428457",
@@ -489,15 +488,15 @@ impl crate::exchange::DerivedExchange for Grvt {
         //            "cross_unrealized_pnl": "0.0"
         //        }
         //
-        let timestamp: Option<i64> = self.safe_integer_product_k(&response, "event_time", Value::Float(0.000001), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_product_k(response, "event_time", Value::Float(0.000001), &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
             m
         });
-        let spotBalances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "spot_balances"));
+        let spotBalances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "spot_balances"));
         let availableBalance: Option<String> = self.safe_string_k_opt(response, "available_balance", &[]);
         {
                         let mut i: i64 = 0;
@@ -1045,7 +1044,7 @@ impl crate::exchange_generated::ExchangeBase for Grvt {
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_transfers" => crate::types::IntoRaw::into_raw(self.fetch_transfers(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "filter_transfers_by_type" => self.filter_transfers_by_type(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()),
+                "filter_transfers_by_type" => self.filter_transfers_by_type(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()),
                 "format_signature_rs" => self.format_signature_rs(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default()),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
@@ -2134,7 +2133,7 @@ impl Grvt {
 
     pub fn uses_private_key(&self) -> bool {
         let privateKeyDefined: bool = (self.privateKey != Value::Null) && (self.privateKey.as_str() != Some(""));
-        let apiKeyDefined: bool = (self.apiKey != Value::Null) && (self.apiKey.as_str() != Some(""));
+        let apiKeyDefined: bool = (self.apiKey.is_some()) && (self.apiKey.as_deref() != Some(""));
         if privateKeyDefined && apiKeyDefined {
             panic!("{}", crate::exchange_errors::exchange_error("You should provide either \"privateKey\" or \"apikey & secret\""));
         }
@@ -2188,7 +2187,7 @@ impl Grvt {
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("api_key".to_string(), self.apiKey.clone());
+                m.insert("api_key".to_string(), Value::from(&self.apiKey));
             m
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[params]);
@@ -2363,7 +2362,7 @@ if _try_result.is_err() {
         //            ...
         //
         let mut promises: Vec<Value> = vec![Value::Dict(marketsPromise)];
-        if !(self.is_empty_string(&self.apiKey).as_bool() == Some(true)) || !(self.is_empty_string(&self.privateKey).as_bool() == Some(true)) {
+        if self.apiKey.as_deref().map_or(false, |__s| !__s.is_empty()) || !(self.is_empty_string(&self.privateKey).as_bool() == Some(true)) {
             promises.push(self.sign_in(&[]).await);
         }
         let results: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promises));
@@ -2393,12 +2392,12 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let request: Value = Value::Map({
+        let request: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("".to_string(), Value::Str("".into()));
             m
         }); // workaround for php [] empty arr
-        let response: crate::value::Dict = self.public_market_post_full_v1_currency(&[&request]).await.unwrap_or_default();
+        let response: crate::value::Dict = self.public_market_post_full_v1_currency(&[&Value::from(&request)]).await.unwrap_or_default();
         //
         //    {
         //        "result": [
@@ -2806,17 +2805,14 @@ if _try_result.is_err() {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_8 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_8 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_account_summary(&[&__ws_arg_8]).await.unwrap_or_default();
         //
         //    {
@@ -2902,7 +2898,7 @@ if _try_result.is_err() {
         if useTransfersEndpoint {
             let __ws_arg_9 = self.extend(&requestUntilOptionString, &[&paramsUntilOptionString]);
             let transfers: crate::value::List = self.internal_fetch_transfers(__ws_arg_9, &[&crate::Value::from(currency.as_ref()), &Value::from(since), &Value::from(limit)]).await;
-            let transactions: crate::value::List = self.get_list_from_object_values(self.safe_list(self.filter_transfers_by_type(&transfers, "deposit", &[&Value::Bool(true)]), Value::Int(0), &[Value::from(vec![])]), Value::Str("info".into()));
+            let transactions: crate::value::List = self.get_list_from_object_values(self.safe_list(self.filter_transfers_by_type(Some(&transfers), "deposit", &[&Value::Bool(true)]), Value::Int(0), &[Value::from(vec![])]), Value::Str("info".into()));
             return Value::Arr(self.parse_transactions(&transactions, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }  else {
             let __ws_arg_10 = self.extend(requestUntilOptionString, &[&paramsUntilOptionString]);
@@ -2980,7 +2976,7 @@ if _try_result.is_err() {
         if useTransfersEndpoint {
             let __ws_arg_11 = self.extend(&requestUntilOptionString, &[&paramsUntilOptionString]);
             let transfers: crate::value::List = self.internal_fetch_transfers(__ws_arg_11, &[&crate::Value::from(currency.as_ref()), &Value::from(since), &Value::from(limit)]).await;
-            let transactions: crate::value::List = self.get_list_from_object_values(self.safe_list(self.filter_transfers_by_type(&transfers, "withdrawal", &[&Value::Bool(true)]), Value::Int(0), &[Value::from(vec![])]), Value::Str("info".into()));
+            let transactions: crate::value::List = self.get_list_from_object_values(self.safe_list(self.filter_transfers_by_type(Some(&transfers), "withdrawal", &[&Value::Bool(true)]), Value::Int(0), &[Value::from(vec![])]), Value::Str("info".into()));
             return Value::Arr(self.parse_transactions(&transactions, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }  else {
             let __ws_arg_12 = self.extend(requestUntilOptionString, &[&paramsUntilOptionString]);
@@ -3137,17 +3133,15 @@ if _try_result.is_err() {
         //
         let rows: crate::value::List = self.safe_list_k_t(&response, "result");
         let transfers: crate::value::List = self.parse_transfers(&rows, Some(&currency), &[Value::from(since), Value::from(limit)]);
-        return self.to_array(self.safe_list(self.filter_transfers_by_type(&transfers, "internal", &[&Value::Bool(false)]), Value::Int(1), &[Value::from(vec![])]));
+        return self.to_array(self.safe_list(self.filter_transfers_by_type(Some(&transfers), "internal", &[&Value::Bool(false)]), Value::Int(1), &[Value::from(vec![])]));
         Value::Null
         }).await?))
     }
 
-    pub fn filter_transfers_by_type(&self, transfers: impl Into<crate::Value>, transferType: &str, optional_args: &[&Value]) -> Value {
-        let mut transfers: Value = transfers.into();
-        let transferType: Value = transferType.into();
+    pub fn filter_transfers_by_type(&self, transfers: Option<&crate::value::List>, transferType: &str, optional_args: &[&Value]) -> Value {
         let onlyMainAccount: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
         let __transfers_empty = Vec::new();
-        let transfers = transfers.as_array().unwrap_or(&__transfers_empty);
+        let transfers = transfers.map(|__a| __a.as_ref()).unwrap_or(&__transfers_empty);
         let mut matchedResults: Vec<Value> = vec![];
         let mut nonMatchedResults: Vec<Value> = vec![];
         {
@@ -3164,7 +3158,7 @@ if _try_result.is_err() {
 })]), "transfer_metadata", &[]);
                 let parsedMetadata: crate::value::Dict = (if let Value::Dict(__m) = self.parse_json_value(metadata.map(Value::from).unwrap_or(Value::Null)) { __m } else { Default::default() });
                 let direction: Option<String> = self.safe_string_k_opt(&parsedMetadata, "direction", &[]);
-                if (direction.as_deref() == Some(transferType.as_str().unwrap_or_default().to_string().as_str())) {
+                if (direction.as_deref() == Some(transferType)) {
                     matchedResults.push(Value::from(&transfer));
                 }  else {
                     nonMatchedResults.push(Value::Dict(transfer));
@@ -3694,10 +3688,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             legs.push(Value::Map(legOrder));
         }
         }
-        let orderSignature: indexmap::IndexMap<String, Value> = (match order.get("signature") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) }).as_map().cloned().unwrap_or_default();
+        let orderSignature: indexmap::IndexMap<String, Value> = order.get("signature").and_then(Value::as_map).cloned().unwrap_or_default();
         let mut returnValue: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("subAccountID".to_string(), order.get("sub_account_id").cloned().unwrap_or(Value::Null));
@@ -3712,7 +3703,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         });
         if (structureType == Some("EIP712_ORDER_WITH_BUILDER_TYPE")) && self.safe_bool_k_opt(&self.options, "builderFee", &[Value::Bool(true)]).unwrap_or(true) {
             returnValue.insert("builder".into(), order.get("builder").cloned().unwrap_or(Value::Null));
-            returnValue.insert("builderFee".into(), Value::from(self.parse_to_int(crate::precise::Precise::stringMul(&Value::from(self.number_to_string(self.fee_amount_multiplier())), &(match order.get("builder_fee") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
+            returnValue.insert("builderFee".into(), Value::from(self.parse_to_int(crate::precise::Precise::stringMul(&Value::from(self.number_to_string(self.fee_amount_multiplier())), &(match order.get("builder_fee") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
                 Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) })))));
         }
         return std::sync::Arc::new(returnValue);
@@ -3824,14 +3815,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbols: Option<Vec<String>> = symbols;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         self.load_markets_and_sign_in().await;
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
@@ -3854,7 +3842,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             request.insert("base".into(), Value::Arr(baseIds));
             request.insert("quote".into(), Value::Arr(quoteIds));
         }
-        let __ws_arg_18 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_18 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_positions(&[&__ws_arg_18]).await.unwrap_or_default();
         //
         //    {
@@ -3904,17 +3892,14 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbols: Option<Vec<String>> = symbols;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_19 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_19 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_get_all_initial_leverage(&[&__ws_arg_19]).await.unwrap_or_default();
         //
         //    {
@@ -3951,10 +3936,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " setLeverage() requires a symbol argument")));
         }
@@ -3962,12 +3944,12 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
                 m.insert("instrument".to_string(), Value::from((market).id.as_deref()));
                 m.insert("leverage".to_string(), Value::from(self.number_to_string(leverage)));
             m
         });
-        let __ws_arg_20 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_20 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_set_initial_leverage(&[&__ws_arg_20]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_leverage(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
@@ -3991,17 +3973,14 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbols: Option<Vec<String>> = symbols;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_21 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_21 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_get_all_initial_leverage(&[&__ws_arg_21]).await.unwrap_or_default();
         //
         //    {
@@ -4235,17 +4214,14 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_24 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_24 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_open_orders(&[&__ws_arg_24]).await.unwrap_or_default();
         //
         //    {
@@ -4478,14 +4454,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         self.load_markets_and_sign_in().await;
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
             m
         });
         if (symbol != Value::Null) {
@@ -4493,7 +4466,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             request.insert("base".into(), Value::from(vec![Value::from((market).base_id.as_deref())]));
             request.insert("quote".into(), Value::from(vec![Value::from((market).quote_id.as_deref())]));
         }
-        let __ws_arg_26 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_26 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_cancel_all_orders(&[&__ws_arg_26]).await.unwrap_or_default();
         //
         //    {
@@ -4644,7 +4617,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let definitions: indexmap::IndexMap<String, Value> = Value::Dict(self.eip_definitions()).as_map().cloned().unwrap_or_default();
         let ethEncodedMessage: crate::value::Bytes = self.eth_encode_structured_data(Value::Dict(domainData), definitions.get(Some(structureType).unwrap_or("")).cloned().unwrap_or(Value::Null), Value::from(&messageData));
         let usesPrivKey: bool = self.uses_private_key(); // py transpiler needs this line separated
-        let secretOrPrivkey: Option<String> = (if usesPrivKey { self.privateKey.as_str().map(str::to_owned) } else { self.secret.as_str().map(str::to_owned) });
+        let secretOrPrivkey: Option<String> = (if usesPrivKey { self.privateKey.as_str().map(str::to_owned) } else { self.secret.as_deref().map(str::to_owned) });
         let privateKeyWithoutZero: Value = self.remove0x_prefix(secretOrPrivkey.map(Value::from).unwrap_or(Value::Null));
         let signature: crate::value::Dict = self.ecdsa(&self.hash(&ethEncodedMessage, "keccak", &[Value::Str("hex".into())]), privateKeyWithoutZero.as_str().unwrap_or(""), "secp256k1", None);
         let rHex: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -4697,7 +4670,6 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
 }
 
     pub fn handle_until_option_string(&self, key: &str, mut request: Value, optional_args: &[&Value]) -> (crate::value::Dict, crate::value::Dict) {
-        let key: Value = key.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m

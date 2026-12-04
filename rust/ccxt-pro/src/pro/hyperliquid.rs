@@ -146,7 +146,7 @@ impl Hyperliquid {
             "handle_tickers_unsubscription" => { self.handle_tickers_unsubscription(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_trades" => { self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_trades_unsubscription" => { self.handle_trades_unsubscription(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_unsubscription" => { self.handle_unsubscription(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_unsubscription" => { self.handle_unsubscription(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).copied().cloned().unwrap_or(crate::Value::Null)).as_ref()); },
             "handle_ws_post" => { self.handle_ws_post(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_ws_tickers" => { self.handle_ws_tickers(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "parse_ws_balance" => { self.parse_ws_balance(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
@@ -350,9 +350,9 @@ impl Hyperliquid {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let orderglobalParamsVariable = self.parent.parse_create_edit_order_args(None, symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Value::from(amount), price, &[&Value::Dict(params)]);
-        let order: Value = Value::Dict(orderglobalParamsVariable.0);
+        let order: crate::value::Dict = orderglobalParamsVariable.0;
         let globalParams: crate::value::Dict = orderglobalParamsVariable.1;
-        let orders: Vec<crate::types::Order> = (match self.create_orders_ws(crate::types::FromRaw::from_raw(Value::from(vec![order])), Value::Dict(globalParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let orders: Vec<crate::types::Order> = (match self.create_orders_ws(crate::types::FromRaw::from_raw(Value::from(vec![Value::from(&order)])), Value::Dict(globalParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let ordersLength: i64 = orders.len() as i64;
         if (ordersLength == 0) {
             return Value::Dict(self.safe_order(Value::Map({
@@ -403,9 +403,9 @@ impl Hyperliquid {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let url: Option<String> = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public").as_str().map(str::to_owned);
         let orderglobalParamsVariable = self.parent.parse_create_edit_order_args(id.as_str(), symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Value::from(amount), price, &[&Value::Dict(params)]);
-        let order: Value = Value::Dict(orderglobalParamsVariable.0);
+        let order: crate::value::Dict = orderglobalParamsVariable.0;
         let globalParams: crate::value::Dict = orderglobalParamsVariable.1;
-        let postRequest: crate::value::Dict = self.parent.edit_orders_request(Value::from(vec![order]), &[&Value::Dict(globalParams)]);
+        let postRequest: crate::value::Dict = self.parent.edit_orders_request(Value::from(vec![Value::from(&order)]), &[&Value::Dict(globalParams)]);
         let wrapped: crate::value::Dict = self.wrap_as_post_action(&postRequest);
         let request: crate::value::Dict = self.safe_dict_k_t(&wrapped, "request");
         let requestId: Option<String> = self.safe_string_k_opt(&wrapped, "requestId", &[]);
@@ -1710,7 +1710,7 @@ impl Hyperliquid {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -1731,7 +1731,7 @@ impl Hyperliquid {
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::Str("candle".into()));
         m.insert("coin".to_string(), Value::from(wireCoin));
-        m.insert("interval".to_string(), timeframe.clone());
+        m.insert("interval".to_string(), Value::from(timeframe));
     m
 }));
             m
@@ -1766,7 +1766,7 @@ impl Hyperliquid {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -1785,7 +1785,7 @@ impl Hyperliquid {
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::Str("candle".into()));
         m.insert("coin".to_string(), Value::from(wireCoin));
-        m.insert("interval".to_string(), timeframe.clone());
+        m.insert("interval".to_string(), Value::from(timeframe));
     m
 }));
             m
@@ -2036,16 +2036,16 @@ impl Hyperliquid {
         let topic: Option<String> = (match __pro_message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let mut rawBalances: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut clearinghouseState: Option<crate::value::Dict> = None;
-        let mut account: Value = Value::Str("".into());
+        let mut account: String = "".to_string();
         let mut timestamp: Option<i64> = None;
         let data: crate::value::Dict = __pro_message.key_dict("data");
         if (topic.as_deref() == Some("spotState")) {
             let spotState: crate::value::Dict = self.safe_dict_k_t(&data, "spotState");
             rawBalances = self.safe_list_k_t(&spotState, "balances");
-            account = Value::Str("spot".into());
+            account = "spot".to_string();
         }
         if (topic.as_deref() == Some("clearinghouseState")) {
-            account = Value::Str("swap".into());
+            account = "swap".to_string();
             clearinghouseState = self.safe_dict_k_o(&data, "clearinghouseState");
             std::sync::Arc::make_mut(&mut rawBalances).push(Value::from(&clearinghouseState));
             timestamp = self.safe_integer_k(&clearinghouseState, "time", &[]).as_i64();
@@ -2058,10 +2058,10 @@ impl Hyperliquid {
             self.parse_ws_balance(self.safe_dict(&rawBalances, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), &[account.clone()]);
+})]), &[Value::from(account.as_str())]);
         }
         }
-        if !(matches!(&account, Value::Str(__k) if self.balance.contains_key(__k.as_ref()))) {
+        if !(matches!(&Value::from(account.as_str()), Value::Str(__k) if self.balance.contains_key(__k.as_ref()))) {
             { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(account.to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2083,7 +2083,7 @@ impl Hyperliquid {
         { let __be_tmp = Value::Dict(self.safe_balance(Value::Map(accountEntry))); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(account.to_string(), __be_tmp); } }
         if (topic.is_some()) {
             let messageHash: String = format!("{}{}", topic.as_deref().unwrap_or("null"), "::balance");
-            client.resolve((if let Some(__k) = account.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
+            client.resolve((if let Some(__k) = Some(account.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
         }
 }
 
@@ -2548,7 +2548,7 @@ impl Hyperliquid {
                 let subscriptionStart: i64 = (if let (Some(__h), Some(__n)) = (Some(ret_msg.as_str()), Some("{")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });
                 let subscription: Value = self.parse_json_value(Value::from(({ let (__l, __b) = (ret_msg.chars().count() as i64, subscriptionStart); ret_msg.chars().skip((if __b < 0 { __l + __b } else { __b }).clamp(0, __l) as usize).collect::<String>() })));
                 if (subscription != Value::Null) {
-                    self.handle_unsubscription(client, subscription);
+                    self.handle_unsubscription(client, <crate::value::Dict as crate::value::EndpointBody>::from_body(subscription).as_ref());
                     return true;
                 }
             }
@@ -2834,35 +2834,34 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let method: Option<String> = self.safe_string_k_opt(&data, "method", &[]);
         if (method.as_deref() == Some("unsubscribe")) {
             let subscription: crate::value::Dict = self.safe_dict_k_t(&data, "subscription");
-            self.handle_unsubscription(client, &subscription);
+            self.handle_unsubscription(client, Some(&subscription));
         }
 }
 
-    pub fn handle_unsubscription(&mut self, client: &mut crate::pro::ws_client::ClientHandle, subscription: impl Into<crate::Value>) {
-        let subscription: Value = subscription.into();
+    pub fn handle_unsubscription(&mut self, client: &mut crate::pro::ws_client::ClientHandle, subscription: Option<&crate::value::Dict>) {
         let __pro_message_empty = indexmap::IndexMap::new();
-        let __pro_message: &indexmap::IndexMap<String, Value> = subscription.as_map().unwrap_or(&__pro_message_empty);
+        let __pro_message: &indexmap::IndexMap<String, Value> = subscription.map(|__d| __d.as_ref()).unwrap_or(&__pro_message_empty);
         let type_var: Option<String> = (match __pro_message.get("type").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
         if (type_var.as_deref() == Some("l2Book")) {
-            self.handle_order_book_unsubscription(client, subscription);
+            self.handle_order_book_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("bbo")) {
-            self.handle_bid_ask_unsubscription(client, subscription);
+            self.handle_bid_ask_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("trades")) {
-            self.handle_trades_unsubscription(client, subscription);
+            self.handle_trades_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("candle")) {
-            self.handle_ohlcv_unsubscription(client, subscription);
+            self.handle_ohlcv_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("orderUpdates")) {
-            self.handle_order_unsubscription(client, subscription);
+            self.handle_order_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("userFills")) {
-            self.handle_my_trades_unsubscription(client, subscription);
+            self.handle_my_trades_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("clearinghouseState")) {
-            self.handle_positions_unsubscription(client, subscription);
+            self.handle_positions_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("spotState")) {
-            self.handle_spot_balance_unsubscription(client, subscription);
+            self.handle_spot_balance_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("activeAssetCtx")) || (type_var.as_deref() == Some("activeSpotAssetCtx")) {
-            self.handle_ticker_unsubscription(client, subscription);
+            self.handle_ticker_unsubscription(client, Value::from(subscription));
         }  else if (type_var.as_deref() == Some("allMids")) {
-            self.handle_tickers_unsubscription(client, subscription);
+            self.handle_tickers_unsubscription(client, Value::from(subscription));
         }
 }
 

@@ -332,12 +332,11 @@ impl crate::exchange::DerivedExchange for Bittrade {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
+        let data: crate::value::Dict = self.safe_dict_k_t(response, "data");
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&data, "list"));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         {
@@ -563,7 +562,7 @@ impl crate::exchange::DerivedExchange for Bittrade {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("SignatureMethod".to_string(), Value::Str("HmacSHA256".into()));
                     m.insert("SignatureVersion".to_string(), Value::Str("2".into()));
-                    m.insert("AccessKeyId".to_string(), self.apiKey.clone());
+                    m.insert("AccessKeyId".to_string(), Value::from(&self.apiKey));
                     m.insert("Timestamp".to_string(), timestamp.map(Value::from).unwrap_or(Value::Null));
                 m
             });

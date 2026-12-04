@@ -335,17 +335,16 @@ impl crate::exchange::DerivedExchange for Deribit {
     None
 }
     fn parse_balance(&self, balance: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut balance: Value = balance.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), balance.clone());
+                m.insert("info".to_string(), Value::from(balance));
             m
         });
         let mut summaries: crate::value::List = std::sync::Arc::new(Vec::new());
-        if (matches!(&balance, Value::Dict(__d) if __d.contains_key("summaries"))) {
+        if (matches!(balance, Some(__d) if __d.contains_key("summaries"))) {
             summaries = self.safe_list_k_t(balance, "summaries");
         }  else {
-            summaries = std::sync::Arc::new(vec![balance]);
+            summaries = std::sync::Arc::new(vec![Value::from(balance)]);
         }
         {
                         let mut i: i64 = 0;
@@ -828,7 +827,7 @@ impl crate::exchange::DerivedExchange for Deribit {
     fn create_expired_option_market(&self, mut symbol: Value) -> Value {
         // support expired option contracts
         let mut quote: String = "USD".to_string();
-        let mut settle: Value = Value::Str("".into());
+        let mut settle: String = "".to_string();
         let optionParts: crate::value::List = crate::value::List::new(if let Some(__s) = symbol.as_str() { __s.split("-").map(Value::from).collect() } else { Vec::new() });
         let symbolBase: crate::value::List = crate::value::List::new(if let Some(__s) = symbol.as_str() { __s.split("/").map(Value::from).collect() } else { Vec::new() });
         let hasSlash: bool = symbol.as_str().unwrap_or("").contains("/");
@@ -850,16 +849,16 @@ impl crate::exchange::DerivedExchange for Deribit {
         if hasSlash && hasUsdc {
             baseSuffix = "_USDC".to_string();
         }
-        let baseResolved: Value = Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), baseSuffix).into());
+        let baseResolved: String = format!("{}{}", base.as_deref().unwrap_or("null"), baseSuffix);
         if hasUsdc {
             quote = "USDC".to_string();
-            settle = Value::Str("USDC".into());
+            settle = "USDC".to_string();
         }  else {
             // no usdc suffix on this path, so the resolved base is the settle currency
-            settle = baseResolved.clone();
+            settle = baseResolved.to_string();
         }
         // the part of the base before the first underscore, or the whole base when it has none
-        let splitBase: String = self.safe_string(Value::Array(if let Some(__s) = baseResolved.as_str() { __s.split("_").map(Value::from).collect() } else { Vec::new() }), Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let splitBase: String = self.safe_string(Value::Array(if let Some(__s) = Some(baseResolved.as_str()) { __s.split("_").map(Value::from).collect() } else { Vec::new() }), Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let strike: String = self.safe_string(&optionParts, Value::Int(2), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let optionType: String = self.safe_string(&optionParts, Value::Int(3), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let datetime: Option<String> = self.convert_expire_date(expiry.as_deref()).as_str().map(str::to_owned);
@@ -872,12 +871,12 @@ impl crate::exchange::DerivedExchange for Deribit {
         m.insert("id".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", baseResolved, "-").into()), idDate.map(Value::from).unwrap_or(Value::Null)).into()), (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "-", strike).into()), "-").into()), optionType).into()))).into()));
         m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", splitBase, "/").into()), quote).into()), ":").into()), settle).into()), "-").into()), expiry.as_deref().unwrap_or("null")).into()),
             (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "-", strike).into()), "-").into()), optionType).into()))).into()));
-        m.insert("base".to_string(), baseResolved.clone());
+        m.insert("base".to_string(), Value::from(baseResolved.as_str()));
         m.insert("quote".to_string(), Value::from(quote.as_str()));
-        m.insert("settle".to_string(), settle.clone());
-        m.insert("baseId".to_string(), baseResolved);
+        m.insert("settle".to_string(), Value::from(settle.as_str()));
+        m.insert("baseId".to_string(), Value::from(baseResolved.as_str()));
         m.insert("quoteId".to_string(), Value::from(quote));
-        m.insert("settleId".to_string(), settle);
+        m.insert("settleId".to_string(), Value::from(settle.as_str()));
         m.insert("active".to_string(), Value::Bool(false));
         m.insert("type".to_string(), Value::Str("option".into()));
         m.insert("linear".to_string(), Value::Null);
@@ -956,8 +955,8 @@ impl crate::exchange::DerivedExchange for Deribit {
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
             let signedHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("Authorization".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "deri-hmac-sha256 id=", self.apiKey).into()), ",ts=").into()), timestamp).into()),
-                        ",sig=").into()), signature).into()), ",").into()), "nonce=").into()), nonce).into()));
+                    m.insert("Authorization".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "deri-hmac-sha256 id=", self.apiKey.as_deref().unwrap_or("null")).into()),
+                        ",ts=").into()), timestamp).into()), ",sig=").into()), signature).into()), ",").into()), "nonce=").into()), nonce).into()));
                 m
             });
             let baseApiUrl: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "rest", &[]);
@@ -1002,7 +1001,7 @@ impl crate::exchange_generated::ExchangeBase for Deribit {
     {
         Box::pin(async move {
             match method {
-                "add_pagination_cursor_to_result" => crate::Value::Arr(self.add_pagination_cursor_to_result(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
+                "add_pagination_cursor_to_result" => crate::Value::Arr(self.add_pagination_cursor_to_result(args.get(0).and_then(crate::Value::as_text).as_deref(), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_deposit_address" => crate::types::IntoRaw::into_raw(self.create_deposit_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -2320,7 +2319,7 @@ impl Deribit {
         let defaultCode: String = self.safe_string_k(&self.options, "code", &[Value::Str("BTC".into())]).as_str().unwrap_or("BTC").to_string();
         let options: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.options.get(methodName.unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let code: Option<String> = self.safe_string_k_opt(&options, "code", &[&defaultCode]);
-        return (match params.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => code.map(Value::from).unwrap_or(Value::Null) }).as_str().map(str::to_owned);
+        return (match params.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => (code.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned) });
 }
 
 /*
@@ -5081,16 +5080,15 @@ impl Deribit {
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let cursor: Option<String> = self.safe_string_k_opt(&result, "continuation", &[]);
         let settlements: crate::value::List = self.safe_list_k_t(&result, "settlements");
-        let settlementsWithCursor: crate::value::List = self.add_pagination_cursor_to_result(cursor.as_deref(), &settlements);
+        let settlementsWithCursor: crate::value::List = self.add_pagination_cursor_to_result(cursor.as_deref(), Some(&settlements));
         return self.parse_liquidations(&settlementsWithCursor, Some(&market), &[Value::from(since), Value::from(limit)]);
         Value::Null
         }).await?))
     }
 
-    pub fn add_pagination_cursor_to_result(&self, cursor: Option<&str>, data: impl Into<crate::Value>) -> crate::value::List {
-        let mut data: Value = data.into();
+    pub fn add_pagination_cursor_to_result(&self, cursor: Option<&str>, data: Option<&crate::value::List>) -> crate::value::List {
         let __data_empty = Vec::new();
-        let data = data.as_array().unwrap_or(&__data_empty);
+        let data = data.map(|__a| __a.as_ref()).unwrap_or(&__data_empty);
         let dataLength: i64 = data.len() as i64;
         let mut withCursor: Vec<Value> = Vec::new();
         {

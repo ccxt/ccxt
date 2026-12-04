@@ -180,7 +180,7 @@ impl crate::exchange::DerivedExchange for Kalshi {
             }
             // effectively-final copies for the object literal below (Java cannot capture a
             // reassigned local into the anonymous inner class it emits for a map literal)
-            let winner: Value = winnerRaw.map(Value::from).unwrap_or(Value::Null);
+            let winner: Option<bool> = winnerRaw;
             let settleFraction: Option<i64> = settleFractionRaw;
             let mut outcomeSuffix: String = "".to_string();
             if oi > 0 {
@@ -195,7 +195,7 @@ impl crate::exchange::DerivedExchange for Kalshi {
                     m.insert("market".to_string(), Value::from(marketSymbol.as_deref()));
                     m.insert("label".to_string(), Value::from(label.as_deref()));
                     m.insert("active".to_string(), Value::Bool(active));
-                    m.insert("winner".to_string(), winner);
+                    m.insert("winner".to_string(), winner.map_or(Value::Null, Value::Bool));
                     m.insert("settleFraction".to_string(), Value::from(settleFraction));
                     m.insert("precision".to_string(), Value::Map(precision.clone()));
                     m.insert("info".to_string(), Value::Map({
@@ -352,11 +352,10 @@ impl crate::exchange::DerivedExchange for Kalshi {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         // Kalshi balance in cents → divide by 100
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let balanceCents: Option<f64> = self.safe_number_k(response, "balance", &[]).as_f64();
@@ -825,14 +824,14 @@ impl crate::exchange::DerivedExchange for Kalshi {
             let tradeApiIndex: i64 = (if let (Some(__h), Some(__n)) = (baseUrl.as_deref(), Some("/trade-api")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });
             let versionPrefix: Option<String> = (if let Some(__s) = baseUrl.as_deref() { Some(({ let (__l, __b) = (__s.chars().count() as i64, tradeApiIndex); __s.chars().skip((if __b < 0 { __l + __b } else { __b }).clamp(0, __l) as usize).collect::<String>() })) } else { None });
             let pathForSigning: String = format!("{}{}", Value::Str(format!("{}{}", versionPrefix.as_deref().unwrap_or("null"), "/").into()), implodedPath);
-            let payload: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", timestamp, method).into()), pathForSigning).into());
+            let payload: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, method).into()), pathForSigning);
             // RSA-PSS SHA-256 signature with the private key PEM
             let keyParts: crate::value::List = crate::value::List::new(if let Some(__s) = self.privateKey.as_str() { __s.split("\\n").map(Value::from).collect() } else { Vec::new() });
-            let cleanPrivateKey: Value = Value::Str(keyParts.iter().map(Value::to_string).collect::<Vec<String>>().join("\n").into());
-            let signature: String = self.rsa(payload.as_str().unwrap_or(""), cleanPrivateKey.as_str().unwrap_or(""), "sha256");
+            let cleanPrivateKey: String = keyParts.iter().map(Value::to_string).collect::<Vec<String>>().join("\n");
+            let signature: String = self.rsa(payload.as_str(), cleanPrivateKey.as_str(), "sha256");
             headersValue = self.extend_t(&headersValue, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("KALSHI-ACCESS-KEY".to_string(), self.apiKey.clone());
+        m.insert("KALSHI-ACCESS-KEY".to_string(), Value::from(&self.apiKey));
         m.insert("KALSHI-ACCESS-SIGNATURE".to_string(), Value::from(signature));
         m.insert("KALSHI-ACCESS-TIMESTAMP".to_string(), Value::from(timestamp));
     m
@@ -1655,17 +1654,17 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             if (response.is_some()) {
                 let rawMarket: Option<crate::value::Dict> = self.safe_dict_k_or_o(&response, "market", Value::from(&response));
-                let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, &rawMarket).map_or(Value::Null, Value::Dict);
+                let parsed: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_market(self, &rawMarket);
                 if (self.markets.is_none()) {
                     { let __t = self.create_safe_dictionary(&[]); self.markets = if let Value::Dict(__m) = __t { Some(__m) } else { None }; }
                 }
-                if (parsed == Value::Null) {
+                if (parsed.is_none()) {
                     panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOutcome() could not resolve parsed")));
                 }
-                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((parsed.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), parsed.clone()); }
+                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((parsed.as_deref().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), Value::from(&parsed)); }
                 // index only the market just fetched, not a full O(markets x outcomes) rebuild of the
                 // whole cache — on-demand fetchOutcome (loadAllOutcomes false) is the hot path here
-                self.index_market_outcomes(parsed);
+                self.index_market_outcomes(Value::from(&parsed));
                 return self.outcome(outcomeSymbol.as_str());
             }
         }  else {
@@ -1764,12 +1763,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_5: bool = true;
                 while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (rawMarkets.len() as i64) } {
-                let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, rawMarkets.get(i as usize).cloned().unwrap_or(Value::Null)).map_or(Value::Null, Value::Dict);
-                if (parsed == Value::Null) {
+                let parsed: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_market(self, rawMarkets.get(i as usize).cloned().unwrap_or(Value::Null));
+                if (parsed.is_none()) {
                     panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOutcomes() could not resolve parsed")));
                 }
-                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((parsed.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), parsed.clone()); }
-                self.index_market_outcomes(parsed);
+                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((parsed.as_deref().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), Value::from(&parsed)); }
+                self.index_market_outcomes(Value::from(&parsed));
             }
             }
         }
@@ -2055,9 +2054,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 tickers.push(Value::from(ticker.as_deref()));
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            let mut grouped: Value = self.safe_list(&outcomesByTicker, Value::from(ticker.as_deref()), &[Value::from(vec![])]);
-            if let Value::Arr(__a) = &mut grouped { std::sync::Arc::make_mut(__a).push(crate::Value::from(outcomeObj.as_ref())); }
-            outcomesByTicker.insert(ticker.as_deref().unwrap_or("null").to_string(), grouped);
+            let mut grouped: crate::value::List = self.safe_list_t(&outcomesByTicker, Value::from(ticker.as_deref()));
+            { let __a = &mut grouped; std::sync::Arc::make_mut(__a).push(crate::Value::from(outcomeObj.as_ref())); }
+            outcomesByTicker.insert(ticker.as_deref().unwrap_or("null").to_string(), Value::from(&grouped));
         }
         }
         let chunkSize: i64 = self.safe_integer_k(&self.options, "fetchTickersBatchSize", &[Value::Int(100)]).as_i64().unwrap_or(100);
@@ -2698,13 +2697,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // the leg the user actually held (kalshi reports separate yes/no counts + costs)
         let yesCount: Value = self.safe_number2(&settlement, Value::Str("yes_count_fp".into()), Value::Str("yes_count".into()), &[Value::Int(0)]);
         let mut noCount: Value = self.safe_number2(&settlement, Value::Str("no_count_fp".into()), Value::Str("no_count".into()), &[Value::Int(0)]);
-        let heldYes: Value = Value::Bool(!(noCount.as_f64().unwrap_or(f64::NAN) > yesCount.as_f64().unwrap_or(f64::NAN)));
+        let heldYes: bool = !(noCount.as_f64().unwrap_or(f64::NAN) > yesCount.as_f64().unwrap_or(f64::NAN));
         let mut heldLabel: String = "NO".to_string();
-        if matches!(&heldYes, Value::Bool(true)) {
+        if heldYes {
             heldLabel = "YES".to_string();
         }
         let tickerMissing: bool = (ticker.is_none());
-        let useHeldYesTicker: bool = matches!(&heldYes, Value::Bool(true)) || tickerMissing;
+        let useHeldYesTicker: bool = heldYes || tickerMissing;
         let mut heldTicker: Option<String> = ticker.clone();
         if !useHeldYesTicker {
             heldTicker = Some(format!("{}{}", self.safe_string_k(&settlement, "ticker", &[Value::Str("".into())]), Value::Str("-NO".into())));
@@ -2721,11 +2720,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let payout: Option<f64> = self.safe_number_k(&settlement, "revenue_dollars", &[Value::from(centsPayout)]).as_f64();
         let mut costKey: String = "no_total_cost".to_string();
-        if matches!(&heldYes, Value::Bool(true)) {
+        if heldYes {
             costKey = "yes_total_cost".to_string();
         }
         let mut costDollarsKey: String = "no_total_cost_dollars".to_string();
-        if matches!(&heldYes, Value::Bool(true)) {
+        if heldYes {
             costDollarsKey = "yes_total_cost_dollars".to_string();
         }
         let costCents: Option<f64> = self.safe_number(&settlement, Value::from(costKey), &[]).as_f64();
@@ -2751,7 +2750,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         m.insert("event".to_string(), Value::Null);
         m.insert("result".to_string(), marketResult.map(Value::from).unwrap_or(Value::Null));
         m.insert("won".to_string(), Value::Bool(won));
-        m.insert("amount".to_string(), (if (heldYes).as_bool() == Some(true) { yesCount } else { noCount }));
+        m.insert("amount".to_string(), (if (Value::Bool(heldYes)).as_bool() == Some(true) { yesCount } else { noCount }));
         m.insert("price".to_string(), (if won { Value::Int(1) } else { Value::Int(0) }));
         m.insert("cost".to_string(), Value::from(cost));
         m.insert("payout".to_string(), Value::from(payout));
@@ -3057,34 +3056,34 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let response: crate::value::Dict = self.kalshi_private_post_portfolio_events_orders(&[&__ws_arg_15]).await.unwrap_or_default();
         // the V2 create response is minimal (order_id, fill_count, remaining_count), so backfill
         // the known order details and resolve the status from the remaining count
-        let mut order: Value = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, Some(&response), outcomeObj.as_ref()).map_or(Value::Null, Value::Dict);
-        if let Value::Dict(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("side".to_string(), side); }
-        if let Value::Dict(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("amount".to_string(), Value::from(amount)); }
-        if let Value::Dict(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("price".to_string(), Value::from(price)); }
+        let mut order: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, Some(&response), outcomeObj.as_ref());
+        if let Some(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("side".to_string(), side); }
+        if let Some(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("amount".to_string(), Value::from(amount)); }
+        if let Some(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("price".to_string(), Value::from(price)); }
         // the minimal create response reports fills as fill_count/remaining_count (not the *_fp keys
         // parsePredictionOrder reads on the fetch path), so backfill filled/remaining from them here —
         // otherwise a fully-filled order would return status 'closed' with filled 0
         let remainingCount: Option<f64> = self.safe_number_k(&response, "remaining_count", &[]).as_f64();
         let filledCount: Option<f64> = self.safe_number_k(&response, "fill_count", &[]).as_f64();
         if (filledCount.is_some()) {
-            if let Value::Dict(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("filled".to_string(), Value::from(filledCount)); }
+            if let Some(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("filled".to_string(), Value::from(filledCount)); }
         }  else if (remainingCount.is_some()) {
-            if let Value::Dict(__rda) = &mut order {
+            if let Some(__rda) = &mut order {
                 std::sync::Arc::make_mut(__rda).insert("filled".to_string(), (match (&(Value::from(amount)), &(Value::from(remainingCount))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
                     Value::Float(y)) => Value::Float(x - y), _ => Value::Null }));
             }
         }
         if (remainingCount.is_some()) {
-            if let Value::Dict(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("remaining".to_string(), Value::from(remainingCount)); }
+            if let Some(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("remaining".to_string(), Value::from(remainingCount)); }
         }
         if (self.safe_string_k(&order, "status", &[]) == Value::Null) {
             let mut resolvedStatus: String = "open".to_string();
             if (remainingCount.is_some()) && (remainingCount == Some(0.0)) {
                 resolvedStatus = "closed".to_string();
             }
-            if let Value::Dict(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("status".to_string(), Value::from(resolvedStatus)); }
+            if let Some(__rda) = &mut order { std::sync::Arc::make_mut(__rda).insert("status".to_string(), Value::from(resolvedStatus)); }
         }
-        return order;
+        return Value::from(&order);
         Value::Null
         }).await?))
     }

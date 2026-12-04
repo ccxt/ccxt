@@ -345,7 +345,6 @@ impl crate::exchange::DerivedExchange for Alpaca {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // crypto holdings live on the positions endpoint, the account endpoint carries only the cash currency
         //
@@ -368,11 +367,11 @@ impl crate::exchange::DerivedExchange for Alpaca {
         //         }
         //     ]
         //
-        let mut account: crate::value::Dict = self.safe_dict_k_t(&response, "account");
-        let positions: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "positions"));
+        let mut account: crate::value::Dict = self.safe_dict_k_t(response, "account");
+        let positions: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "positions"));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let currencyId: Option<String> = self.safe_string_k_opt(&account, "currency", &[]);
@@ -582,8 +581,8 @@ impl crate::exchange::DerivedExchange for Alpaca {
         });
         if (api.get(1).cloned().unwrap_or(Value::Null).as_str() == Some("private")) {
             self.check_required_credentials(&[]);
-            headersValue.insert("APCA-API-KEY-ID".into(), self.apiKey.clone());
-            headersValue.insert("APCA-API-SECRET-KEY".into(), self.secret.clone());
+            headersValue.insert("APCA-API-KEY-ID".into(), Value::from(&self.apiKey));
+            headersValue.insert("APCA-API-SECRET-KEY".into(), Value::from(&self.secret));
         }
         let query: crate::value::Dict = self.omit_t(params, self.extract_params(Value::from(path)), &[]);
         let mut bodyJson: Option<String> = None;
@@ -1873,7 +1872,7 @@ impl Alpaca {
             m
         });
         query = Some(self.omit_t(Value::from(&query), &["loc", "method"], &[]));
-        let mut ohlcvs: Value = Value::Null;
+        let mut ohlcvs: Option<crate::value::List> = None;
         if (method == "marketPublicGetV1beta3CryptoLocBars") {
             if (limit.is_some()) {
                 request.insert("limit".into(), Value::from(limit));
@@ -1922,7 +1921,7 @@ impl Alpaca {
     let m = indexmap::IndexMap::new();
     m
 }));
-            ohlcvs = self.safe_list(&bars, Value::from(marketId.as_deref()), &[Value::from(vec![])]);
+            ohlcvs = Some(self.safe_list_t(&bars, Value::from(marketId.as_deref())));
             if paginate {
                 // the endpoint answers with a server-sized page plus a next_page_token regardless of the requested limit
                 let mut pageToken: Option<String> = self.safe_string_k_opt(&response, "next_page_token", &[]);
@@ -1930,7 +1929,7 @@ impl Alpaca {
                                         let mut i: i64 = 1;
                     let mut __for_first_0: bool = true;
                     while { if !__for_first_0 { i += 1; } __for_first_0 = false; matches!(paginationCalls, Some(__b) if (i as f64) < (__b as f64)) } {
-                    let ohlcvsLength: i64 = ohlcvs.len() as i64;
+                    let ohlcvsLength: i64 = ohlcvs.as_deref().map_or(0, Vec::len) as i64;
                     if (pageToken.is_none()) || ((limit.is_some()) && ((limit.is_some() && Some(ohlcvsLength) >= limit))) {
                         break;
                     }
@@ -1946,7 +1945,7 @@ impl Alpaca {
                     if (pageLength == 0) {
                         break;
                     }
-                    ohlcvs = self.array_concat(ohlcvs, Value::Arr(page));
+                    ohlcvs = Some(self.array_concat_t(Value::from(&ohlcvs), Value::Arr(page)));
                     pageToken = self.safe_string_k_opt(&response, "next_page_token", &[]);
                 }
                 }
@@ -1972,11 +1971,11 @@ impl Alpaca {
             //
             let bars: crate::value::Dict = self.safe_dict_k_t(&response, "bars");
             let bar: crate::value::Dict = (if let Some(Value::Dict(__m)) = bars.get(marketId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
-            ohlcvs = Value::from(vec![Value::Dict(bar)]);
+            ohlcvs = Some(std::sync::Arc::new(vec![Value::Dict(bar)]));
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOHLCV() does not support ").into()), method).into()), ", marketPublicGetV1beta3CryptoLocBars and marketPublicGetV1beta3CryptoLocLatestBars are supported")));
         }
-        return Value::Arr(self.parse_ohlc_vs(ohlcvs, Some(&market), &[timeframe, Value::from(since), Value::from(limit)]));
+        return Value::Arr(self.parse_ohlc_vs(Value::from(&ohlcvs), Some(&market), &[timeframe, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2159,7 +2158,7 @@ impl Alpaca {
         m.insert("id".to_string(), Value::from(random_id));
     m
 }));
-        return (match params.get("clientOrderId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::from(defaultClientId) }).as_str().map(str::to_owned);
+        return (match params.get("clientOrderId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => (Value::from(defaultClientId)).as_str().map(str::to_owned) });
 }
 
 /*
@@ -2793,11 +2792,8 @@ impl Alpaca {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params.clone(), Value::Str("tag".into()), &[]);
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(&params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
         self.check_address(&[&address, &code, &tagWithdrawTag.map(Value::from).unwrap_or(Value::Null)]);
@@ -2805,7 +2801,7 @@ impl Alpaca {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut currency: crate::types::Currency = self.currency(code.as_str());
-        let tagSuffix: String = self.safe_string_k(params, "tag", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let tagSuffix: String = self.safe_string_k(&params, "tag", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let taggedAddress: String = format!("{}{}", Value::Str(format!("{}{}", address, ":").into()), tagSuffix);
         let addressValue: String = (if (tagSuffix != "") { taggedAddress } else { address.as_str().unwrap_or_default().to_string() });
         let request: indexmap::IndexMap<String, Value> = ({
@@ -2836,7 +2832,6 @@ impl Alpaca {
     }
 
     pub async fn fetch_transactions_helper(&mut self, type_var: &str, code: Option<&str>, since: Option<i64>, limit: Option<i64>, mut params: Value) -> crate::value::List {
-        let type_var: Value = type_var.into();
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -2884,7 +2879,7 @@ impl Alpaca {
                 if isIncoming {
                     entryDirection = "INCOMING".to_string();
                 }
-                if (type_var.as_str() == Some("BOTH")) || (entryDirection == type_var.as_str().unwrap_or_default().to_string()) {
+                if (type_var == "BOTH") || (entryDirection == type_var.to_string()) {
                     filtered.push(Value::Dict(entry));
                 }
             }
@@ -2920,9 +2915,9 @@ impl Alpaca {
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (transfers.len() as i64) } {
             let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = transfers.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let direction: Option<String> = self.safe_string_k_opt(&entry, "direction", &[]);
-            if (direction.as_deref() == Some(type_var.as_str().unwrap_or_default().to_string().as_str())) {
+            if (direction.as_deref() == Some(type_var)) {
                 results.push(Value::from(&entry));
-            }  else if (type_var.as_str() == Some("BOTH")) {
+            }  else if (type_var == "BOTH") {
                 results.push(Value::Dict(entry));
             }
         }

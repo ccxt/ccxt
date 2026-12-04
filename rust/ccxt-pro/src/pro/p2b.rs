@@ -68,7 +68,7 @@ impl crate::exchange_generated::ExchangeBase for P2b {
                 "handle_ticker" => crate::Value::Dict(self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_trade" => crate::Value::Dict(self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "ping" => self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null))),
-                "subscribe" => self.subscribe(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..]).await,
+                "subscribe" => self.subscribe(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[3.min(args.len())..]).await,
                 "watch_ohlcv" => crate::types::IntoRaw::into_raw(self.watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
                 "watch_order_book" => crate::types::IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "watch_ticker" => crate::types::IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -199,8 +199,7 @@ impl P2b {
  * @param {object} [params] extra parameters specific to the p2b api
  * @returns {object} data from the websocket stream
  */
-    pub async fn subscribe(&mut self, mut name: Value, mut messageHash: Value, request: impl Into<crate::Value>, optional_args: &[Value]) -> Value {
-        let request: Value = request.into();
+    pub async fn subscribe(&mut self, mut name: Value, mut messageHash: Value, request: Option<&crate::value::List>, optional_args: &[Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -209,7 +208,7 @@ impl P2b {
         let subscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("method".to_string(), name);
-                m.insert("params".to_string(), request);
+                m.insert("params".to_string(), request.map_or(Value::Null, Value::from));
                 m.insert("id".to_string(), Value::Int(self.milliseconds()));
             m
         });
@@ -253,7 +252,7 @@ impl P2b {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: crate::value::List = std::sync::Arc::new(vec![Value::from((market).id.as_deref()), Value::from(channel)]);
         let messageHash: String = format!("{}{}", "kline::", (market).symbol);
-        let mut ohlcv: Option<crate::pro::cache::Cache> = self.subscribe(Value::Str("kline.subscribe".into()), Value::from(messageHash), &request, &[Value::Dict(params)]).await.into();
+        let mut ohlcv: Option<crate::pro::cache::Cache> = self.subscribe(Value::Str("kline.subscribe".into()), Value::from(messageHash), Some(&request), &[Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = ohlcv.get_limit(symbol.as_str(), limit);
@@ -299,7 +298,7 @@ impl P2b {
         tickerSubs.insert(tickerSubId, Value::Bool(true)); // we need to re-subscribe to all tickers upon watching a new ticker
         let request: crate::value::List = crate::value::List::new(tickerSubs.keys().cloned().map(Value::from).collect());
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("tickerSubs".into(), Value::Map(tickerSubs)); }
-        return self.subscribe(Value::Str(format!("{}{}", nameOption.as_deref().unwrap_or("null"), ".subscribe").into()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", nameOption.as_deref().unwrap_or("null"), "::").into()), Value::from((market).symbol.as_str())).into()), &request, &[Value::Dict(paramsName)]).await;
+        return self.subscribe(Value::Str(format!("{}{}", nameOption.as_deref().unwrap_or("null"), ".subscribe").into()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", nameOption.as_deref().unwrap_or("null"), "::").into()), Value::from((market).symbol.as_str())).into()), Some(&request), &[Value::Dict(paramsName)]).await;
         Value::Null
         }).await?))
     }
@@ -473,7 +472,7 @@ impl P2b {
         let interval: String = self.safe_string_k(&params, "interval", &[Value::Str("0.001".into())]).as_str().unwrap_or("0.001").to_string();
         let limitResolved: i64 = limit.unwrap_or(100);
         let request: crate::value::List = std::sync::Arc::new(vec![Value::from((market).id.as_deref()), Value::from(limitResolved), Value::from(interval)]);
-        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(Value::from(name), Value::from(messageHash), &request, &[Value::Dict(params)]).await.into();
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(Value::from(name), Value::from(messageHash), Some(&request), &[Value::Dict(params)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -516,7 +515,7 @@ impl P2b {
             if (stored.is_none()) {
                 let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                 stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
             }
             stored.append(Value::Arr(parsed));
             if (channel.is_some()) {
@@ -557,7 +556,7 @@ impl P2b {
         if (tradesArray.is_none()) {
             let tradesLimit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             tradesArray = Some(ArrayCache::new(Value::from(tradesLimit)));
-            CacheStore::put(&mut self.trades, &symbol, tradesArray.clone());
+            CacheStore::put(&mut self.trades, &symbol, &tradesArray);
         }
         {
                         let mut i: i64 = 0;

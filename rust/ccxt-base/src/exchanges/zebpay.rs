@@ -232,10 +232,9 @@ impl crate::exchange::DerivedExchange for Zebpay {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -544,7 +543,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
             headersSigned = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Referrer".to_string(), Value::Str("ccxt".into()));
-                    m.insert("X-AUTH-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-AUTH-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("X-AUTH-SIGNATURE".to_string(), Value::from(signature));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
                 m
@@ -1656,7 +1655,7 @@ impl Zebpay {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -1677,7 +1676,7 @@ impl Zebpay {
             if (limit.is_none()) {
                 limitResolved = Some(100);
             }
-            request.insert("interval".into(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
+            request.insert("interval".into(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&Value::from(timeframe))));
             if (since.is_some()) {
                 request.insert("startTime".into(), Value::from(since));
             }
@@ -1691,7 +1690,7 @@ impl Zebpay {
             let __ws_arg_6 = self.extend(Value::Map(request), &[&paramsSpot]);
             response = self.public_spot_get_v2_market_klines(&[&__ws_arg_6]).await;
         }  else {
-            request.insert("timeframe".into(), timeframe.clone());
+            request.insert("timeframe".into(), Value::from(timeframe));
             if (limit.is_some()) {
                 request.insert("limit".into(), Value::from(limit));
             }
@@ -1739,7 +1738,7 @@ impl Zebpay {
         //             ]
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_ohlc_vs(&data, Some(&market), &[timeframe, Value::from(since), Value::from(limitResolved)]));
+        return Value::Arr(self.parse_ohlc_vs(&data, Some(&market), &[Value::from(timeframe), Value::from(since), Value::from(limitResolved)]));
         Value::Null
         }).await?))
     }

@@ -747,11 +747,11 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
         }
         let userDataStream: bool = (path == "userDataStream") || (path == "listenKey");
         if userDataStream {
-            if (self.apiKey != Value::Null) && (self.apiKey.as_str() != Some("")) {
+            if (self.apiKey.is_some()) && (self.apiKey.as_deref() != Some("")) {
                 // v1 special case for userDataStream
                 let headersStream: indexmap::IndexMap<String, Value> = ({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("X-MBX-APIKEY".to_string(), self.apiKey.clone());
+                        m.insert("X-MBX-APIKEY".to_string(), Value::from(&self.apiKey));
                         m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
                     m
                 });
@@ -795,7 +795,7 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
             query.push_str(&format!("{}{}", Value::Str(format!("{}{}", "&", "signature=").into()), signature));
             let mut headersSigned: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("X-MBX-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-MBX-APIKEY".to_string(), Value::from(&self.apiKey));
                 m
             });
             let queryInUrl: bool = (method.as_str() == Some("GET")) || (method.as_str() == Some("DELETE")) || (apiName.as_deref() == Some("wapi"));
@@ -2502,10 +2502,7 @@ impl Tokocrypto {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -2516,7 +2513,7 @@ impl Tokocrypto {
         let isMarketOrder: bool = requestedType == "MARKET";
         // GTX is the venue spelling of post only, on top of the two unified spellings
         let isPostOnlyTimeInForce: bool = requestedTimeInForce.as_deref() == Some("GTX");
-        let postOnlyparamsPostOnlyVariable = self.handle_post_only(isMarketOrder, isPostOnlyTimeInForce, &[params.clone()]);
+        let postOnlyparamsPostOnlyVariable = self.handle_post_only(isMarketOrder, isPostOnlyTimeInForce, &[Value::from(&params)]);
         let postOnly: bool = postOnlyparamsPostOnlyVariable.0.as_bool() == Some(true);
         let paramsPostOnly: crate::value::Dict = postOnlyparamsPostOnlyVariable.1;
         // only supported for spot/margin api
@@ -2531,7 +2528,7 @@ impl Tokocrypto {
         }
         let initialUppercaseType: String = typeResolved.to_uppercase();
         let mut uppercaseType: String = initialUppercaseType.clone();
-        let triggerPrice: Value = self.safe_value2(params, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[]);
+        let triggerPrice: Value = self.safe_value2(&params, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[]);
         let mut paramsRequest: Value = self.omit(&paramsPostOnly, &["clientId", "clientOrderId", "timeInForce"], &[]);
         if (triggerPrice != Value::Null) {
             paramsRequest = self.omit(paramsRequest, &["triggerPrice", "stopPrice"], &[]);

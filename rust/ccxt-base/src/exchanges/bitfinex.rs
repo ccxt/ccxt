@@ -149,7 +149,7 @@ impl crate::exchange::DerivedExchange for Bitfinex {
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let __order_empty = indexmap::IndexMap::new();
         let order = order.map(|__d| __d.as_ref()).unwrap_or(&__order_empty);
-        let mut orderList: Option<crate::value::List> = (match order.get("result") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });
+        let mut orderList: Option<crate::value::List> = (match order.get("result") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => None });
         let id: Option<String> = self.safe_string_opt(&orderList, Value::Int(0), &[]);
         let marketId: Option<String> = self.safe_string_opt(&orderList, Value::Int(3), &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
@@ -379,7 +379,7 @@ impl crate::exchange::DerivedExchange for Bitfinex {
         //        }
         //    ]
         //
-        let positionList: Option<crate::value::List> = (match position.get("result") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });
+        let positionList: Option<crate::value::List> = (match position.get("result") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => None });
         let marketId: Option<String> = self.safe_string_opt(&positionList, Value::Int(0), &[]);
         let amount: Option<String> = self.safe_string_opt(&positionList, Value::Int(2), &[]);
         let timestamp: Option<i64> = self.safe_integer(&positionList, Value::Int(12), &[]).as_i64();
@@ -499,7 +499,7 @@ impl crate::exchange::DerivedExchange for Bitfinex {
         //         "1.0 Tether USDt transfered from Exchange to Margin"
         //     ]
         //
-        let mut result: Option<crate::value::List> = (match transfer.get("result") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });
+        let mut result: Option<crate::value::List> = (match transfer.get("result") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => None });
         let timestamp: Option<i64> = self.safe_integer(&result, Value::Int(0), &[]).as_i64();
         let info: crate::value::List = self.safe_list_t(&result, Value::Int(4));
         let fromAccount: Option<String> = self.safe_string_opt(&info, Value::Int(1), &[]);
@@ -561,7 +561,7 @@ impl crate::exchange::DerivedExchange for Bitfinex {
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("bfx-nonce".to_string(), Value::from(nonce));
-                    m.insert("bfx-apikey".to_string(), self.apiKey.clone());
+                    m.insert("bfx-apikey".to_string(), Value::from(&self.apiKey));
                     m.insert("bfx-signature".to_string(), Value::from(signature));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
                 m
@@ -636,23 +636,24 @@ impl crate::exchange_generated::ExchangeBase for Bitfinex {
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "is_fiat" => crate::Value::from(self.is_fiat(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "nonce" => crate::Value::from(self.nonce()),
-                "parse_currencies_custom" => crate::Value::Dict(self.parse_currencies_custom(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null))),
+                "parse_currencies_custom" => crate::Value::Dict(self.parse_currencies_custom(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref(),
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_currency_custom" => Value::Dict(self.parse_currency_custom(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null))),
                 "parse_funding_rate_history_row" => self.parse_funding_rate_history_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_funding_rate_row" => Value::Dict(self.parse_funding_rate_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry_type" => self.parse_ledger_entry_type(args.get(0).and_then(crate::Value::as_text).as_deref()),
                 "parse_liquidation_row" => Value::Dict(self.parse_liquidation_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_margin_modification_row" => crate::Value::Dict(self.parse_margin_modification_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_margin_modification_row" => crate::Value::Dict(self.parse_margin_modification_row(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_market" => Value::Dict(self.parse_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_open_interest_row" => Value::Dict(self.parse_open_interest_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_open_interest_row" => Value::Dict(self.parse_open_interest_row(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order_flags" => self.parse_order_flags(args.get(0).and_then(crate::Value::as_text).as_deref()),
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_ticker_list" => self.parse_ticker_list(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_ticker_list" => self.parse_ticker_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_transaction_row" => self.parse_transaction_row(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()),
+                "parse_transaction_row" => self.parse_transaction_row(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "price_to_precision" => crate::Value::from(self.price_to_precision(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "set_margin" => crate::types::IntoRaw::into_raw(self.set_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
@@ -2090,17 +2091,14 @@ impl Bitfinex {
         }
         }
         let ids: crate::value::List = self.safe_list_t(&response, Value::Int(0));
-        return Value::Dict(self.parse_currencies_custom(&ids, Value::Map(indexed), Value::Map(indexedNetworks)));
+        return Value::Dict(self.parse_currencies_custom(Some(&ids), Some(&std::sync::Arc::new(indexed)), Some(&std::sync::Arc::new(indexedNetworks))));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_currencies_custom(&self, ids: impl Into<crate::Value>, indexed: impl Into<crate::Value>, indexedNetworks: impl Into<crate::Value>) -> crate::value::Dict {
-        let mut ids: Value = ids.into();
-        let indexed: Value = indexed.into();
-        let indexedNetworks: Value = indexedNetworks.into();
+    pub fn parse_currencies_custom(&self, ids: Option<&crate::value::List>, indexed: Option<&crate::value::Dict>, indexedNetworks: Option<&crate::value::Dict>) -> crate::value::Dict {
         let __ids_empty = Vec::new();
-        let ids = ids.as_array().unwrap_or(&__ids_empty);
+        let ids = ids.map(|__a| __a.as_ref()).unwrap_or(&__ids_empty);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -2113,7 +2111,7 @@ impl Bitfinex {
             if (id.ends_with("F0")) {
                 continue;
             }
-            let parsed: crate::value::Dict = self.parse_currency_custom(id.as_str(), indexed.clone(), indexedNetworks.clone());
+            let parsed: crate::value::Dict = self.parse_currency_custom(id.as_str(), Value::from(indexed), Value::from(indexedNetworks));
             let code: String = self.safe_string_k(&parsed, "code", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             result.insert(code, Value::Dict(parsed));
         }
@@ -2456,7 +2454,7 @@ impl Bitfinex {
         let mut asks: Vec<Value> = Vec::new();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+                m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
                 m.insert("nonce".to_string(), Value::Null);
@@ -2486,8 +2484,7 @@ impl Bitfinex {
         }).await?))
     }
 
-    pub fn parse_ticker_list(&self, ticker: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let ticker: Value = ticker.into();
+    pub fn parse_ticker_list(&self, ticker: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> Value {
         //
         // on trading pairs (ex. tBTCUSD)
         //
@@ -2528,12 +2525,12 @@ impl Bitfinex {
         //            FRR_AMOUNT_AVAILABLE
         //     ]
         //
-        let length: i64 = ticker.len() as i64;
+        let length: i64 = ticker.map_or(0, |__a| __a.len()) as i64;
         // the list shapes (fetchTickers) carry the market id in slot 0, the singular
         // shapes (fetchTicker) do not. safeNumber is not a portable discriminator here:
         // in PHP a non numeric string casts to 0.0 instead of undefined, so 'fUSD' would
         // look like a number and the whole array would be read off by one.
-        let firstValue: Option<String> = self.safe_string_opt(&ticker, Value::Int(0), &[]);
+        let firstValue: Option<String> = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0), &[]);
         let hasMarketId: bool = (firstValue.is_some()) && ((firstValue.as_deref().unwrap_or_default().starts_with("t")) || (firstValue.as_deref().unwrap_or_default().starts_with("f")));
         let isFetchTicker: bool = !hasMarketId;
         let mut symbol: Option<String> = None;
@@ -2541,7 +2538,7 @@ impl Bitfinex {
         if isFetchTicker {
             minusIndex = 1;
         }
-        let marketId: Option<String> = self.safe_string_opt(&ticker, Value::Int(0), &[]);
+        let marketId: Option<String> = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0), &[]);
         let mut marketResolved: Option<crate::types::Market> = None;
         if isFetchTicker {
             marketResolved = market.cloned();
@@ -2560,25 +2557,25 @@ impl Bitfinex {
         let mut low: Option<String> = None;
         if isFundingCurrency {
             // per api docs, they are different array type
-            last = self.safe_string_opt(&ticker, Value::Int((10 - minusIndex)), &[]);
-            bid = self.safe_string_opt(&ticker, Value::Int((2 - minusIndex)), &[]);
-            ask = self.safe_string_opt(&ticker, Value::Int((5 - minusIndex)), &[]);
-            change = self.safe_string_opt(&ticker, Value::Int((8 - minusIndex)), &[]);
+            last = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((10 - minusIndex)), &[]);
+            bid = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((2 - minusIndex)), &[]);
+            ask = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((5 - minusIndex)), &[]);
+            change = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((8 - minusIndex)), &[]);
             // funding DAILY_CHANGE_RELATIVE is not change / (last - change), let safeTicker derive percentage
-            volume = self.safe_string_opt(&ticker, Value::Int((11 - minusIndex)), &[]);
-            high = self.safe_string_opt(&ticker, Value::Int((12 - minusIndex)), &[]);
-            low = self.safe_string_opt(&ticker, Value::Int((13 - minusIndex)), &[]);
+            volume = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((11 - minusIndex)), &[]);
+            high = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((12 - minusIndex)), &[]);
+            low = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((13 - minusIndex)), &[]);
         }  else {
             // on trading pairs (ex. tBTCUSD or tHMSTR:USD)
-            last = self.safe_string_opt(&ticker, Value::Int((7 - minusIndex)), &[]);
-            bid = self.safe_string_opt(&ticker, Value::Int((1 - minusIndex)), &[]);
-            ask = self.safe_string_opt(&ticker, Value::Int((3 - minusIndex)), &[]);
-            change = self.safe_string_opt(&ticker, Value::Int((5 - minusIndex)), &[]);
-            percentage = self.safe_string_opt(&ticker, Value::Int((6 - minusIndex)), &[]);
+            last = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((7 - minusIndex)), &[]);
+            bid = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((1 - minusIndex)), &[]);
+            ask = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((3 - minusIndex)), &[]);
+            change = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((5 - minusIndex)), &[]);
+            percentage = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((6 - minusIndex)), &[]);
             percentage = crate::precise::Precise::stringMul(&percentage, &Value::Str("100".into())).as_str().map(str::to_owned);
-            volume = self.safe_string_opt(&ticker, Value::Int((8 - minusIndex)), &[]);
-            high = self.safe_string_opt(&ticker, Value::Int((9 - minusIndex)), &[]);
-            low = self.safe_string_opt(&ticker, Value::Int((10 - minusIndex)), &[]);
+            volume = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((8 - minusIndex)), &[]);
+            high = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((9 - minusIndex)), &[]);
+            low = self.safe_string_opt(ticker.map_or(&[][..], |__a| __a.as_slice()), Value::Int((10 - minusIndex)), &[]);
         }
         return Value::Dict(self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -2601,7 +2598,7 @@ impl Bitfinex {
         m.insert("average".to_string(), Value::Null);
         m.insert("baseVolume".to_string(), volume.map(Value::from).unwrap_or(Value::Null));
         m.insert("quoteVolume".to_string(), Value::Null);
-        m.insert("info".to_string(), ticker);
+        m.insert("info".to_string(), ticker.map_or(Value::Null, Value::from));
     m
 }), marketResolved.as_ref()));
 
@@ -2685,7 +2682,7 @@ impl Bitfinex {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (tickers.len() as i64) } {
-            results.push(self.parse_ticker_list(self.safe_list(&tickers, Value::Int(i), &[Value::from(vec![])]), None));
+            results.push(self.parse_ticker_list(<crate::value::List as crate::value::EndpointBody>::from_body(self.safe_list(&tickers, Value::Int(i), &[Value::from(vec![])])).as_ref(), None));
         }
         }
         return self.filter_by_array_tickers(Value::from(results), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
@@ -2721,7 +2718,7 @@ impl Bitfinex {
         });
         let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
         let ticker: crate::value::List = self.public_get_ticker_symbol(&[&__ws_arg_4]).await.unwrap_or_default();
-        return self.parse_ticker_list(&ticker, Some(&market));
+        return self.parse_ticker_list(Some(&ticker), Some(&market));
         Value::Null
         }).await?))
     }
@@ -3975,8 +3972,7 @@ impl Bitfinex {
         return self.safe_string_opt(&statuses, &status, &[&status]);
 }
 
-    pub fn parse_transaction_row(&self, transaction: impl Into<crate::Value>, optional_args: &[&Value]) -> Value {
-        let transaction: Value = transaction.into();
+    pub fn parse_transaction_row(&self, transaction: Option<&crate::value::List>, optional_args: &[&Value]) -> Value {
         let currency = get_arg(optional_args, 0, Value::Null);
         //
         // withdraw
@@ -4029,7 +4025,7 @@ impl Bitfinex {
         //         "Purchase of 100 pizzas", // WITHDRAW_TRANSACTION_NOTE, might also be: null
         //     ]
         //
-        let transactionLength: i64 = transaction.len() as i64;
+        let transactionLength: i64 = transaction.map_or(0, |__a| __a.len()) as i64;
         let mut timestamp: Option<i64> = None;
         let mut updated: Option<i64> = None;
         let mut code: Option<String> = None;
@@ -4044,8 +4040,8 @@ impl Bitfinex {
         let mut network: Option<String> = None;
         let mut comment: Option<String> = None;
         if (transactionLength == 8) {
-            let data: crate::value::List = self.safe_list_t(&transaction, Value::Int(4));
-            timestamp = self.safe_integer(&transaction, Value::Int(0), &[]).as_i64();
+            let data: crate::value::List = self.safe_list_t(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(4));
+            timestamp = self.safe_integer(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0), &[]).as_i64();
             if (currency != Value::Null) {
                 code = self.safe_string_k_opt(currency, "code", &[]);
             }
@@ -4066,15 +4062,15 @@ impl Bitfinex {
             let networkId: Option<String> = self.safe_string_opt(&data, Value::Int(2), &[]);
             network = self.network_id_to_code(networkId.as_deref().map(str::to_uppercase).as_deref(), code.as_deref()); // withdraw returns in lowercase
         }  else if (transactionLength == 22) {
-            id = self.safe_string(&transaction, Value::Int(0), &[]);
-            let currencyId: Option<String> = self.safe_string_opt(&transaction, Value::Int(1), &[]);
+            id = self.safe_string(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0), &[]);
+            let currencyId: Option<String> = self.safe_string_opt(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(1), &[]);
             code = self.safe_currency_code(currencyId.as_deref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(currency).as_ref());
-            let networkId: Option<String> = self.safe_string_opt(&transaction, Value::Int(2), &[]);
+            let networkId: Option<String> = self.safe_string_opt(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(2), &[]);
             network = self.network_id_to_code(networkId.as_deref(), code.as_deref());
-            timestamp = self.safe_integer(&transaction, Value::Int(5), &[]).as_i64();
-            updated = self.safe_integer(&transaction, Value::Int(6), &[]).as_i64();
-            status = self.parse_transaction_status(self.safe_string(&transaction, Value::Int(9), &[]).as_str());
-            let signedAmount: Option<String> = self.safe_string_opt(&transaction, Value::Int(12), &[]);
+            timestamp = self.safe_integer(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(5), &[]).as_i64();
+            updated = self.safe_integer(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(6), &[]).as_i64();
+            status = self.parse_transaction_status(self.safe_string(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(9), &[]).as_str());
+            let signedAmount: Option<String> = self.safe_string_opt(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(12), &[]);
             amount = crate::precise::Precise::stringAbs(&signedAmount);
             if (signedAmount.is_some()) {
                 if crate::precise::Precise::stringLt(&signedAmount, &Value::Str("0".into())).as_bool() == Some(true) {
@@ -4083,17 +4079,17 @@ impl Bitfinex {
                     type_var = Some("deposit".to_string());
                 }
             }
-            feeCost = self.safe_string_opt(&transaction, Value::Int(13), &[]);
+            feeCost = self.safe_string_opt(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(13), &[]);
             if (feeCost.is_some()) {
                 feeCost = crate::precise::Precise::stringAbs(&feeCost).as_str().map(str::to_owned);
             }
-            addressTo = self.safe_string_opt(&transaction, Value::Int(16), &[]);
-            txid = self.safe_string_opt(&transaction, Value::Int(20), &[]);
-            comment = self.safe_string_opt(&transaction, Value::Int(21), &[]);
+            addressTo = self.safe_string_opt(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(16), &[]);
+            txid = self.safe_string_opt(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(20), &[]);
+            comment = self.safe_string_opt(transaction.map_or(&[][..], |__a| __a.as_slice()), Value::Int(21), &[]);
         }
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transaction);
+        m.insert("info".to_string(), transaction.map_or(Value::Null, Value::from));
         m.insert("id".to_string(), id);
         m.insert("txid".to_string(), txid.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
@@ -4344,7 +4340,7 @@ impl Bitfinex {
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (response.len() as i64) } {
             let row: crate::value::List = self.safe_list_t(&response, Value::Int(i));
-            result.push(self.parse_transaction_row(&row, &[&crate::Value::from(currency.as_ref())]));
+            result.push(self.parse_transaction_row(Some(&row), &[&crate::Value::from(currency.as_ref())]));
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(result), Value::Str("timestamp".into()), &[]);
@@ -4459,7 +4455,7 @@ impl Bitfinex {
         if (text.as_deref() != Some("success")) {
             self.throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(text.as_deref()), text.map(Value::from).unwrap_or(Value::Null));
         }
-        return self.parse_transaction_row(&response, &[&crate::Value::from(Some(&currency))]);
+        return self.parse_transaction_row(Some(&response), &[&crate::Value::from(Some(&currency))]);
         Value::Null
         }).await?))
     }
@@ -5050,7 +5046,7 @@ impl Bitfinex {
             let interestSymbol: Option<String> = self.safe_symbol(self.safe_string(self.safe_list(&interestRows, Value::Int(i), &[Value::from(vec![])]), Value::Int(0), &[]).as_str(), None, &[Value::Null, Value::Str("swap".into())]).as_str().map(str::to_owned);
             if (interestSymbol.is_some()) {
                 let interestRow: crate::value::List = self.safe_list_t(&interestRows, Value::Int(i));
-                openInterests.insert(interestSymbol.as_deref().unwrap_or("null").to_string(), Value::Dict(self.parse_open_interest_row(&interestRow, None)));
+                openInterests.insert(interestSymbol.as_deref().unwrap_or("null").to_string(), Value::Dict(self.parse_open_interest_row(Some(&interestRow), None)));
             }
         }
         }
@@ -5118,7 +5114,7 @@ impl Bitfinex {
         //     ]
         //
         let oi: crate::value::List = self.safe_list_t(&response, Value::Int(0));
-        return Value::Dict(self.parse_open_interest_row(&oi, Some(&market)));
+        return Value::Dict(self.parse_open_interest_row(Some(&oi), Some(&market)));
         Value::Null
         }).await?))
     }
@@ -5210,7 +5206,7 @@ impl Bitfinex {
             let mut __for_first_25: bool = true;
             while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < (historyRows.len() as i64) } {
             let historyRow: crate::value::List = self.safe_list_t(&historyRows, Value::Int(i));
-            interests.push(Value::Dict(self.parse_open_interest_row(&historyRow, Some(&market))));
+            interests.push(Value::Dict(self.parse_open_interest_row(Some(&historyRow), Some(&market))));
         }
         }
         let sortedInterests: crate::value::List = self.sort_by_t(Value::from(interests), Value::Str("timestamp".into()), &[]);
@@ -5219,8 +5215,7 @@ impl Bitfinex {
         }).await?))
     }
 
-    pub fn parse_open_interest_row(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let interest: Value = interest.into();
+    pub fn parse_open_interest_row(&self, interest: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         // fetchOpenInterest:
         //
@@ -5279,18 +5274,18 @@ impl Bitfinex {
         //         0.0025               // funding payment cap
         //     ]
         //
-        let interestLength: i64 = interest.len() as i64;
+        let interestLength: i64 = interest.map_or(0, |__a| __a.len()) as i64;
         let openInterestIndex: i64 = (if (interestLength == 23) { 17 } else { 18 });
-        let timestamp: Option<i64> = self.safe_integer(&interest, Value::Int(1), &[]).as_i64();
-        let marketId: Option<String> = self.safe_string_opt(&interest, Value::Int(0), &[]);
+        let timestamp: Option<i64> = self.safe_integer(interest.map_or(&[][..], |__a| __a.as_slice()), Value::Int(1), &[]).as_i64();
+        let marketId: Option<String> = self.safe_string_opt(interest.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0), &[]);
         return self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Null, Value::Str("swap".into())]));
-        m.insert("openInterestAmount".to_string(), self.safe_number(&interest, Value::from(openInterestIndex), &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_number(interest.map_or(&[][..], |__a| __a.as_slice()), Value::from(openInterestIndex), &[]));
         m.insert("openInterestValue".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), interest.map_or(Value::Null, Value::from));
     m
 }), market);
 
@@ -5473,13 +5468,12 @@ impl Bitfinex {
         //     ]
         //
         let data: Value = self.safe_value(&response, Value::Int(0), &[]);
-        return Value::Dict(self.parse_margin_modification_row(data, Some(&market)));
+        return Value::Dict(self.parse_margin_modification_row(<crate::value::List as crate::value::EndpointBody>::from_body(data).as_ref(), Some(&market)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_margin_modification_row(&self, data: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let data: Value = data.into();
+    pub fn parse_margin_modification_row(&self, data: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         // setMargin
         //
@@ -5489,14 +5483,14 @@ impl Bitfinex {
         //         ]
         //     ]
         //
-        let marginStatusRaw: Option<i64> = self.safe_integer(&data, Value::Int(0), &[]).as_i64();
+        let marginStatusRaw: Option<i64> = self.safe_integer(data.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0), &[]).as_i64();
         let mut marginStatus: String = "failed".to_string();
         if (marginStatusRaw == Some(1)) {
             marginStatus = "ok".to_string();
         }
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), data);
+        m.insert("info".to_string(), data.map_or(Value::Null, Value::from));
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("type".to_string(), Value::Null);
         m.insert("marginMode".to_string(), Value::Str("isolated".into()));

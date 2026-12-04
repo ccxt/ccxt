@@ -362,7 +362,7 @@ impl crate::exchange::DerivedExchange for Bitflyer {
             }
             headersSigned = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-TIMESTAMP".to_string(), Value::from(nonce));
                     m.insert("ACCESS-SIGN".to_string(), Value::from(self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[])));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
@@ -414,7 +414,7 @@ impl crate::exchange_generated::ExchangeBase for Bitflyer {
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_expiry_date" => self.parse_expiry_date(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default()),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1074,18 +1074,17 @@ impl Bitflyer {
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
-            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (response.len() as i64) } {
-            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (response.map_or(0, |__a| __a.len()) as i64) } {
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency_code", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -1123,7 +1122,7 @@ impl Bitflyer {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let response: crate::value::List = self.private_get_getbalance(&[&params]).await.unwrap_or_default();
-        return Value::Dict(self.parse_balance_list(&response));
+        return Value::Dict(self.parse_balance_list(Some(&response)));
         Value::Null
         }).await?))
     }
@@ -1275,7 +1274,7 @@ impl Bitflyer {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
-        m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("maker".to_string(), Value::from(fee));
         m.insert("taker".to_string(), Value::from(fee));
         m.insert("percentage".to_string(), Value::Null);
@@ -1411,7 +1410,7 @@ impl Bitflyer {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Int(100));
+        let limit: i64 = limit.unwrap_or(100);
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchOrders() requires a symbol argument")));
@@ -1423,13 +1422,13 @@ impl Bitflyer {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("product_code".to_string(), Value::from((market).id.as_deref()));
-                m.insert("count".to_string(), limit.clone());
+                m.insert("count".to_string(), Value::from(limit));
             m
         });
         let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.private_get_getchildorders(&[&__ws_arg_6]).await.unwrap_or_default();
         let marketSymbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
-        return Value::Arr(self.filter_by(Value::Arr(self.parse_orders(&response, Some(&market), &[&Value::from(since), &limit])), Value::Str("symbol".into()), marketSymbol.map(Value::from).unwrap_or(Value::Null), &[]));
+        return Value::Arr(self.filter_by(Value::Arr(self.parse_orders(&response, Some(&market), &[&Value::from(since), &Value::from(limit)])), Value::Str("symbol".into()), marketSymbol.map(Value::from).unwrap_or(Value::Null), &[]));
         Value::Null
         }).await?))
     }

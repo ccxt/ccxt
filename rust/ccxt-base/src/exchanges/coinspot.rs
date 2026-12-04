@@ -170,13 +170,12 @@ impl crate::exchange::DerivedExchange for Coinspot {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
-        let balances: Value = self.safe_value2(&response, Value::Str("balance".into()), Value::Str("balances".into()), &[]);
+        let balances: Value = self.safe_value2(response, Value::Str("balance".into()), Value::Str("balances".into()), &[]);
         if (matches!(&balances, Value::Arr(_))) {
             let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list2_t(response, Value::Str("balance".into()), Value::Str("balances".into())));
             let numRows: i64 = rows.len() as i64;
@@ -203,11 +202,8 @@ impl crate::exchange::DerivedExchange for Coinspot {
             }
             }
         }  else {
-            let balancesDict: Value = self.safe_dict2(response, Value::Str("balance".into()), Value::Str("balances".into()), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
-            let currencyIdsMap: Vec<&str> = balancesDict.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+            let balancesDict: crate::value::Dict = self.safe_dict2_t(response, Value::Str("balance".into()), Value::Str("balances".into()));
+            let currencyIdsMap: Vec<&str> = Some(balancesDict.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_2: bool = true;
@@ -264,7 +260,7 @@ impl crate::exchange::DerivedExchange for Coinspot {
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                    m.insert("key".to_string(), self.apiKey.clone());
+                    m.insert("key".to_string(), Value::from(&self.apiKey));
                     m.insert("sign".to_string(), Value::from(self.hmac(self.encode(Value::from(requestBody.as_deref())), self.encode(&self.secret), "sha512", &[])));
                 m
             }));

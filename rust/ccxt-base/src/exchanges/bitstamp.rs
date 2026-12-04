@@ -753,7 +753,7 @@ impl crate::exchange::DerivedExchange for Bitstamp {
             }
         }  else {
             self.check_required_credentials(&[]);
-            let xAuth: String = format!("{}{}", "BITSTAMP ", self.apiKey);
+            let xAuth: String = format!("{}{}", "BITSTAMP ", self.apiKey.as_deref().unwrap_or("null"));
             let xAuthNonce: String = self.uuid(&[]);
             let xAuthTimestamp: String = format!("{}", self.milliseconds());
             let xAuthVersion: String = "v2".to_string();
@@ -778,13 +778,13 @@ impl crate::exchange::DerivedExchange for Bitstamp {
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
             privateHeaders.insert("X-Auth-Signature".into(), Value::from(signature));
         }
-        let requestHeaders: Value = (if (apiName.as_deref() == Some("public")) { Value::Null } else { Value::Map(privateHeaders) });
+        let requestHeaders: Option<crate::value::Dict> = (if (apiName.as_deref() == Some("public")) { None } else { Some(std::sync::Arc::new(privateHeaders)) });
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
-        m.insert("headers".to_string(), requestHeaders);
+        m.insert("headers".to_string(), Value::from(&requestHeaders));
     m
 }));
 
@@ -839,8 +839,8 @@ impl crate::exchange_generated::ExchangeBase for Bitstamp {
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "is_fiat" => crate::Value::from(self.is_fiat(args.get(0).and_then(crate::Value::as_text).as_deref())),
                 "nonce" => crate::Value::from(self.nonce()),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_currencies" => Value::Dict(self.parse_currencies(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
+                "parse_currencies" => Value::Dict(self.parse_currencies(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate_history" => Value::Dict(self.parse_funding_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -849,7 +849,7 @@ impl crate::exchange_generated::ExchangeBase for Bitstamp {
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trading_fee" => Value::Dict(self.parse_trading_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_trading_fees" => crate::Value::Dict(self.parse_trading_fees(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_trading_fees" => crate::Value::Dict(self.parse_trading_fees(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction_fees" => crate::Value::Dict(self.parse_transaction_fees(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2900,13 +2900,12 @@ impl Bitstamp {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let response: Option<crate::value::List> = Some(self.fetch_markets_from_cache(&[Value::Dict(params)]).await);
-        return Value::Dict(self.parse_currencies(&response));
+        return Value::Dict(self.parse_currencies(response.as_ref()));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_currencies(&mut self, rawCurrencies: impl Into<crate::Value>) -> crate::value::Dict {
-        let rawCurrencies: Value = rawCurrencies.into();
+    pub fn parse_currencies(&mut self, rawCurrencies: Option<&crate::value::List>) -> crate::value::Dict {
         // each market row yields two currencies so the accumulation happens
         // in a local dictionary here instead of a temp key inside this.options
         // because the shared scratch key raced between concurrent
@@ -2915,7 +2914,7 @@ impl Bitstamp {
             let m = indexmap::IndexMap::new();
             m
         });
-        let arr: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(rawCurrencies));
+        let arr: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(rawCurrencies.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
@@ -3273,9 +3272,8 @@ impl Bitstamp {
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
-        let finalResponse: Value = response.clone(); // java req
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
+        let finalResponse: Value = response.map_or(Value::Null, Value::from); // java req
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("info".to_string(), finalResponse);
@@ -3283,7 +3281,7 @@ impl Bitstamp {
                 m.insert("datetime".to_string(), Value::Null);
             m
         });
-        let responseEntries: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let responseEntries: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
@@ -3327,7 +3325,7 @@ impl Bitstamp {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let response: crate::value::List = self.private_post_account_balances(&[&params]).await.unwrap_or_default();
-        return Value::Dict(self.parse_balance_list(&response));
+        return Value::Dict(self.parse_balance_list(Some(&response)));
         Value::Null
         }).await?))
     }
@@ -3401,14 +3399,13 @@ impl Bitstamp {
     Default::default()
 }
 
-    pub fn parse_trading_fees(&self, fees: impl Into<crate::Value>) -> crate::value::Dict {
-        let fees: Value = fees.into();
+    pub fn parse_trading_fees(&self, fees: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), fees.clone());
+                m.insert("info".to_string(), fees.map_or(Value::Null, Value::from));
             m
         });
-        let feesList: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(fees));
+        let feesList: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(fees.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
@@ -3446,7 +3443,7 @@ impl Bitstamp {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let response: crate::value::List = self.private_post_fees_trading(&[&params]).await.unwrap_or_default();
-        return Value::Dict(self.parse_trading_fees(&response));
+        return Value::Dict(self.parse_trading_fees(Some(&response)));
         Value::Null
         }).await?))
     }
@@ -4117,8 +4114,8 @@ impl Bitstamp {
         if (code != Value::Null) {
             currency = Some(self.currency(code.as_str()));
         }
-        let transactions: Value = Value::Arr(self.filter_by_array_list(&response, Value::Str("type".into()), Value::from(vec![Value::Str("0".into()), Value::Str("1".into())])));
-        return Value::Arr(self.parse_transactions(transactions, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
+        let transactions: crate::value::List = self.filter_by_array_list(&response, Value::Str("type".into()), Value::from(vec![Value::Str("0".into()), Value::Str("1".into())]));
+        return Value::Arr(self.parse_transactions(Value::from(&transactions), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

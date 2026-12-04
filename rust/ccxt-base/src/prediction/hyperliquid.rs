@@ -398,7 +398,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "action_hash" => self.action_hash(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or(crate::Value::Null)),
                 "amount_to_precision" => crate::Value::from(self.amount_to_precision(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "approve_builder_fee" => self.approve_builder_fee(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()).await,
-                "build_approve_builder_fee_sig" => crate::Value::Dict(self.build_approve_builder_fee_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "build_approve_builder_fee_sig" => crate::Value::Dict(self.build_approve_builder_fee_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "calculate_price_precision" => self.calculate_price_precision(args.get(0).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default()),
                 "calculate_rate_limiter_cost" => self.calculate_rate_limiter_cost(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..]),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
@@ -432,7 +432,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "parse_event" => Value::Dict(self.parse_event(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_outcome_description" => crate::Value::Dict(self.parse_outcome_description(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "parse_outcome_market" => Value::Dict(self.parse_outcome_market(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>())),
+                "parse_outcome_market" => Value::Dict(self.parse_outcome_market(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>())),
                 "parse_prediction_order" => Value::Dict(self.parse_prediction_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_prediction_position" => Value::Dict(self.parse_prediction_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_prediction_ticker" => Value::Dict(self.parse_prediction_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -442,9 +442,9 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_hash" => crate::Value::Dict(self.sign_hash(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_l1_action" => crate::Value::Dict(self.sign_l1_action(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref())),
-                "sign_message" => crate::Value::Dict(self.sign_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_user_signed_action" => crate::Value::Dict(self.sign_user_signed_action(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
+                "sign_l1_action" => crate::Value::Dict(self.sign_l1_action(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref())),
+                "sign_message" => crate::Value::Dict(self.sign_message(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
+                "sign_user_signed_action" => crate::Value::Dict(self.sign_user_signed_action(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 // Prediction Core: fall through to prediction base methods (then Exchange base).
                 _ => self.call_dynamic_prediction_base(method, args).await,
             }
@@ -761,7 +761,7 @@ impl Hyperliquid {
     pub fn build_outcome_symbol(&self, mut desc: Value, mut side: Value, mut outcomeId: Value) -> Option<String> {
         let __desc_empty = indexmap::IndexMap::new();
         let desc = desc.as_map().unwrap_or(&__desc_empty);
-        let underlying: Value = (match desc.get("underlying") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str(format!("{}{}", Value::Str("OUTCOME".into()), Value::Str(format!("{}", outcomeId).into())).into()) });
+        let underlying: Value = (match desc.get("underlying") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str(format!("{}{}", Value::Str("OUTCOME".into()), Value::Str(format!("{}", outcomeId).into())).into()) });
         let targetPrice: String = (match desc.get("targetPrice") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         let expiry: String = (match desc.get("expiry") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         // Parse expiry: "20260503-0600" → "20260503"
@@ -1007,7 +1007,7 @@ impl Hyperliquid {
             let outcomeInfo: crate::value::Dict = outcomesList.get(i as usize).cloned().unwrap_or_default();
             let outcomeId: Value = self.safe_integer_k(&outcomeInfo, "outcome", &[Value::Int(i)]);
             let linkedQuestion: crate::value::Dict = (if let Some(Value::Dict(__m)) = outcomesToQuestions.get(format!("{}", outcomeId).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
-            let market: crate::value::Dict = self.parse_outcome_market(&outcomeInfo, Value::Str(format!("{}", outcomeId).into()), outcomeId, &[&Value::Dict(linkedQuestion)]);
+            let market: crate::value::Dict = self.parse_outcome_market(Some(&outcomeInfo), Value::Str(format!("{}", outcomeId).into()), outcomeId, &[&Value::Dict(linkedQuestion)]);
             markets.push(Value::from(&market));
             // Build outcomes dictionary from market outcomes
             let marketOutcomes: crate::value::List = self.safe_list_k_t(&market, "outcomes");
@@ -1015,17 +1015,14 @@ impl Hyperliquid {
                                 let mut oi: i64 = 0;
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { oi += 1; } __for_first_4 = false; oi < (marketOutcomes.len() as i64) } {
-                let outcome: Value = self.safe_dict(&marketOutcomes, Value::Int(oi), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+                let outcome: crate::value::Dict = self.safe_dict_or(&marketOutcomes, Value::Int(oi), &Value::Null);
                 let outcomeSymbol: Option<String> = self.safe_string2_opt(&outcome, Value::Str("outcome".into()), Value::Str("symbol".into()), &[]);
                 let outcomeId_: Option<String> = self.safe_string2_opt(&outcome, Value::Str("outcomeId".into()), Value::Str("id".into()), &[]);
                 if (outcomeSymbol.is_some()) {
-                    if let Some(__d) = &mut self.exchange.outcomes { std::sync::Arc::make_mut(__d).insert(outcomeSymbol.as_deref().unwrap_or("null").to_string(), outcome.clone()); }
+                    if let Some(__d) = &mut self.exchange.outcomes { std::sync::Arc::make_mut(__d).insert(outcomeSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&outcome)); }
                 }
                 if (outcomeId_.is_some()) {
-                    if let Value::Dict(__d) = &mut self.exchange.outcomes_by_id { std::sync::Arc::make_mut(__d).insert(outcomeId_.as_deref().unwrap_or("null").to_string(), outcome); }
+                    if let Value::Dict(__d) = &mut self.exchange.outcomes_by_id { std::sync::Arc::make_mut(__d).insert(outcomeId_.as_deref().unwrap_or("null").to_string(), Value::from(&outcome)); }
                 }
             }
             }
@@ -1047,15 +1044,14 @@ impl Hyperliquid {
  * @param {object} [question] linked question object from outcomeMeta questions array
  * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
  */
-    pub fn parse_outcome_market(&self, outcomeInfo: impl Into<crate::Value>, mut outcomeKey: Value, mut outcomeId: Value, optional_args: &[&Value]) -> crate::value::Dict {
-        let outcomeInfo: Value = outcomeInfo.into();
+    pub fn parse_outcome_market(&self, outcomeInfo: Option<&crate::value::Dict>, mut outcomeKey: Value, mut outcomeId: Value, optional_args: &[&Value]) -> crate::value::Dict {
         let question = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        let description: String = self.safe_string_k(&outcomeInfo, "description", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let name: String = self.safe_string_k(&outcomeInfo, "name", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let mut sideSpecs: crate::value::List = self.safe_list_k_t(&outcomeInfo, "sideSpecs");
+        let description: String = self.safe_string_k(outcomeInfo, "description", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let name: String = self.safe_string_k(outcomeInfo, "name", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let mut sideSpecs: crate::value::List = self.safe_list_k_t(outcomeInfo, "sideSpecs");
         let desc: crate::value::Dict = self.parse_outcome_description(description.as_str());
         let parentSymbol: Value = self.build_outcome_parent_symbol(&desc, outcomeKey.as_str().unwrap_or_default(), &[&Value::from(name.as_str()), &question]).map(Value::from).unwrap_or(Value::Null);
         let yesEncoding: Value = self.outcome_encoding(outcomeId.as_f64().unwrap_or_default(), Value::Int(0));
@@ -1093,7 +1089,7 @@ impl Hyperliquid {
     let m = indexmap::IndexMap::new();
     m
 })]), Value::Str("name".into()), &[Value::Str("NO".into())]).as_str().unwrap_or("NO").to_string();
-        let quoteCurrency: Option<String> = self.safe_string_k_opt(&outcomeInfo, "quoteToken", &[&self.safe_string_k(&self.options, "outcomeQuoteCurrency", &[Value::Str("USDC".into())])]);
+        let quoteCurrency: Option<String> = self.safe_string_k_opt(outcomeInfo, "quoteToken", &[&self.safe_string_k(&self.options, "outcomeQuoteCurrency", &[Value::Str("USDC".into())])]);
         let szDecimals: String = "4".to_string(); // outcomes use 4 decimal places
         let active: bool = true;
         // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
@@ -1150,7 +1146,7 @@ impl Hyperliquid {
 }));
     m
 })]);
-        let marketRow: Value = Value::Dict(self.safe_market_structure(&[Value::Map({
+        let marketRow: crate::value::Dict = self.safe_market_structure(&[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), outcomeKey.clone());
         m.insert("market".to_string(), parentSymbol.clone());
@@ -1213,7 +1209,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("outcomes".to_string(), Value::Arr(outcomes));
-        m.insert("info".to_string(), self.extend(outcomeInfo, &[Value::Map({
+        m.insert("info".to_string(), self.extend(Value::from(outcomeInfo), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("outcomeId".to_string(), outcomeId);
         m.insert("parentSymbol".to_string(), parentSymbol);
@@ -1223,8 +1219,8 @@ impl Hyperliquid {
 })]));
         m.insert("created".to_string(), Value::Null);
     m
-})]));
-        return self.omit_t(marketRow, Value::Str("symbol".into()), &[]);
+})]);
+        return self.omit_t(&marketRow, Value::Str("symbol".into()), &[]);
 
     Default::default()
 }
@@ -1253,13 +1249,13 @@ impl Hyperliquid {
         if intPartLength <= 5 {
             digitsLeft = (5 - intPartLength);
         }
-        let cappedDecimals: Value = (if ((maxDecimals.is_some() && maxDecimals < Some(digitsLeft))) { Value::from(maxDecimals) } else { Value::from(digitsLeft) });
+        let cappedDecimals: Option<i64> = (if ((maxDecimals.is_some() && maxDecimals < Some(digitsLeft))) { maxDecimals } else { Some(digitsLeft) });
         // appends max (1, cappedDecimals) - 1 zeros
         let mut zeros: String = "".to_string();
         {
                         let mut zi: i64 = 1;
             let mut __for_first_6: bool = true;
-            while { if !__for_first_6 { zi += 1; } __for_first_6 = false; (zi as f64) < cappedDecimals.as_f64().unwrap_or(f64::NAN) } {
+            while { if !__for_first_6 { zi += 1; } __for_first_6 = false; (zi as f64) < cappedDecimals.map_or(f64::NAN, |__n| __n as f64) } {
             zeros = format!("{}{}", zeros, "0");
         }
         }
@@ -1380,10 +1376,7 @@ impl Hyperliquid {
             if (outcomes != Value::Null) && !(matches!(outcomeHandle.as_deref(), Some(__k) if requestedOutcomeSymbols.contains_key(__k))) {
                 continue;
             }
-            let outcomeObj: Value = self.safe_dict(&outcomesMap, Value::from(outcomeHandle.as_deref()), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+            let outcomeObj: crate::value::Dict = self.safe_dict_or(&outcomesMap, Value::from(outcomeHandle.as_deref()), &Value::Null);
             let info: crate::value::Dict = self.safe_dict_k_t(&outcomeObj, "info");
             let coin: Option<String> = self.safe_string_k_opt(&info, "coinName", &[]);
             let mid: Option<f64> = self.safe_number(&mids, coin.map(Value::from).unwrap_or(Value::Null), &[]).as_f64();
@@ -1396,7 +1389,7 @@ impl Hyperliquid {
                     m.insert("levels".to_string(), Value::from(vec![Value::from(vec![]), Value::from(vec![])]));
                     m.insert("mid".to_string(), Value::from(mid));
                 m
-            })).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(outcomeObj).as_ref()).unwrap_or_default();
+            })).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(Value::from(&outcomeObj)).as_ref()).unwrap_or_default();
             tickers.insert(outcomeHandle.as_deref().unwrap_or("null").to_string(), Value::Dict(ticker));
         }
         }
@@ -1604,10 +1597,11 @@ impl Hyperliquid {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
             m
         });
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "balances"));
+        result.insert("info".into(), response);
         {
                         let mut i: i64 = 0;
             let mut __for_first_11: bool = true;
@@ -1753,9 +1747,9 @@ impl Hyperliquid {
                 let mut __for_first_14: bool = true;
                 while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (outcomesList.len() as i64) } {
                 let oc: crate::value::Dict = (if let Some(Value::Dict(__m)) = outcomesList.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
-                let ocSymbol: Value = self.safe_string2(&oc, Value::Str("outcome".into()), Value::Str("symbol".into()), &[Value::Str("".into())]);
+                let ocSymbol: Option<String> = self.safe_string2_opt(&oc, Value::Str("outcome".into()), Value::Str("symbol".into()), &[&Value::Str("".into())]);
                 let ocLabel: Option<String> = self.safe_string_upper_k_opt(&oc, "label", &[]);
-                if (ocLabel == normalizedHint) || (ocSymbol.as_str().zip((Value::Str(format!("{}{}", ":", normalizedHint.as_deref().unwrap_or("null")).into())).as_str()).is_some_and(|(__s, __p)| __s.ends_with(__p))) {
+                if (ocLabel == normalizedHint) || (ocSymbol.as_deref().zip((Value::Str(format!("{}{}", ":", normalizedHint.as_deref().unwrap_or("null")).into())).as_str()).is_some_and(|(__s, __p)| __s.ends_with(__p))) {
                     return oc;
                 }
             }
@@ -1781,13 +1775,12 @@ impl Hyperliquid {
 }
 
     pub fn parse_outcome_input_side_hint(&self, outcomeInput: &str) -> Option<String> {
-        let outcomeInput: Value = outcomeInput.into();
-        if (outcomeInput.as_str() == Some("")) {
+        if (outcomeInput == "") {
             return None;
         }
-        let colonIndex: i64 = (if let (Some(__h), Some(__n)) = (Some(outcomeInput.as_str().unwrap_or_default().to_string().as_str()), Some(":")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });
-        if colonIndex > -1 && colonIndex < ((((outcomeInput.as_str().unwrap_or_default().to_string().chars().count() as i64)) - 1)) {
-            let side: Value = ((match (&(outcomeInput), (match &(Value::Int((colonIndex + 1))) { Value::Int(__n) => Some(*__n), Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None }).unwrap_or(0), (match &(Value::Null) { Value::Int(__n) => Some(*__n),
+        let colonIndex: i64 = (if let (Some(__h), Some(__n)) = (Some(outcomeInput), Some(":")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });
+        if colonIndex > -1 && colonIndex < ((((outcomeInput.to_string().chars().count() as i64)) - 1)) {
+            let side: Value = ((match (&(Value::from(outcomeInput)), (match &(Value::Int((colonIndex + 1))) { Value::Int(__n) => Some(*__n), Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None }).unwrap_or(0), (match &(Value::Null) { Value::Int(__n) => Some(*__n),
                 Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None })) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b,
                 __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } },
@@ -1796,7 +1789,7 @@ impl Hyperliquid {
                 return side.as_str().map(str::to_owned);
             }
         }
-        let lower: String = outcomeInput.as_str().unwrap_or_default().to_string().to_lowercase();
+        let lower: String = outcomeInput.to_string().to_lowercase();
         if (lower.ends_with("-yes")) {
             return Some("YES".to_string());
         }
@@ -1992,7 +1985,7 @@ impl Hyperliquid {
     m
 }));
         }
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(orderAction.clone()), Value::from(nonce), vaultAddress.as_deref());
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(orderAction.clone())), Value::from(nonce), vaultAddress.as_deref());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(orderAction));
@@ -2156,7 +2149,7 @@ impl Hyperliquid {
         cancelAction.insert("cancels".into(), Value::Arr(cancelReq));
         let vaultAddressOption: Option<String> = (self.handle_option_string_and_params(&paramsOmitted, Value::Str("cancelOrders".into()), Value::Str("vaultAddress".into()), &[])).0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(cancelAction.clone()), Value::from(nonce), vaultAddress.as_deref());
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(cancelAction.clone())), Value::from(nonce), vaultAddress.as_deref());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(cancelAction));
@@ -2266,14 +2259,14 @@ impl Hyperliquid {
             })]));
         }
         }
-        let parsed: Value = Value::Arr(self.parse_prediction_orders(Value::from(ordersWithStatus), &[Value::Null, Value::from(since)]));
+        let parsed: crate::value::List = self.parse_prediction_orders(Value::from(ordersWithStatus), &[Value::Null, Value::from(since)]);
         let mut outcomeHandle: Option<String> = None;
         if (outcome != Value::Null) {
             self.load_outcome(outcome.as_str(), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(outcome.as_str());
             outcomeHandle = self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
         }
-        return Value::Arr(self.filter_by_outcome_since_limit(parsed, &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&parsed), &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2342,15 +2335,15 @@ impl Hyperliquid {
             }
         }
         }
-        let dedupedValues: Value = Value::Array(deduped.values().cloned().collect());
-        let parsed: Value = Value::Arr(self.parse_prediction_orders(dedupedValues, &[Value::Null, Value::from(since)]));
+        let dedupedValues: crate::value::List = std::sync::Arc::new(deduped.values().cloned().collect());
+        let parsed: crate::value::List = self.parse_prediction_orders(Value::from(&dedupedValues), &[Value::Null, Value::from(since)]);
         let mut outcomeHandle: Option<String> = None;
         if (outcome != Value::Null) {
             self.load_outcome(outcome.as_str(), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(outcome.as_str());
             outcomeHandle = self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
         }
-        return Value::Arr(self.filter_by_outcome_since_limit(parsed, &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&parsed), &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2851,9 +2844,8 @@ impl Hyperliquid {
 });
 }
 
-    pub fn sign_message(&self, message: impl Into<crate::Value>, privateKey: &str) -> crate::value::Dict {
-        let message: Value = message.into();
-        return self.sign_hash(self.hash_message(message).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
+    pub fn sign_message(&self, message: Option<&crate::value::List>, privateKey: &str) -> crate::value::Dict {
+        return self.sign_hash(self.hash_message(message.map_or(Value::Null, Value::from)).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
 }
 
     pub fn construct_phantom_agent(&self, hash: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::Dict {
@@ -2888,10 +2880,9 @@ impl Hyperliquid {
     Value::Null
 }
 
-    pub fn sign_l1_action(&self, action: impl Into<crate::Value>, mut nonce: Value, vaultAddress: Option<&str>) -> crate::value::Dict {
-        let action: Value = action.into();
+    pub fn sign_l1_action(&self, action: Option<&crate::value::Dict>, mut nonce: Value, vaultAddress: Option<&str>) -> crate::value::Dict {
         self.check_required_credentials(&[]);
-        let hash: Value = self.action_hash(action, vaultAddress, nonce);
+        let hash: Value = self.action_hash(Value::from(action), vaultAddress, nonce);
         let isTestnet: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let phantomAgent: crate::value::Dict = self.construct_phantom_agent(hash, &[&Value::Bool(isTestnet)]);
         let zeroAddress: Option<String> = self.safe_string_k_opt(&self.options, "zeroAddress", &[]);
@@ -2919,11 +2910,10 @@ impl Hyperliquid {
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Dict(phantomAgent));
-        return self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
+        return self.sign_message(Some(&msg.0), self.privateKey.as_str().unwrap_or_default());
 }
 
-    pub fn sign_user_signed_action(&self, messageTypes: impl Into<crate::Value>, mut message: Value) -> crate::value::Dict {
-        let messageTypes: Value = messageTypes.into();
+    pub fn sign_user_signed_action(&self, messageTypes: Option<&crate::value::Dict>, mut message: Value) -> crate::value::Dict {
         let zeroAddress: Option<String> = self.safe_string_k_opt(&self.options, "zeroAddress", &[]);
         let chainId: i64 = 421614;
         let domain: indexmap::IndexMap<String, Value> = ({
@@ -2934,13 +2924,12 @@ impl Hyperliquid {
                 m.insert("version".to_string(), Value::Str("1".into()));
             m
         });
-        let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), messageTypes, message);
-        let signature: crate::value::Dict = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
+        let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::from(messageTypes), message);
+        let signature: crate::value::Dict = self.sign_message(Some(&msg.0), self.privateKey.as_str().unwrap_or_default());
         return signature;
 }
 
-    pub fn build_approve_builder_fee_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_approve_builder_fee_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:ApproveBuilderFee".to_string(), Value::from(vec![Value::Map({
@@ -2966,7 +2955,7 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
 /*
@@ -2989,7 +2978,7 @@ impl Hyperliquid {
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Value::Map(payload.clone()));
+        let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Some(&std::sync::Arc::new(payload.clone())));
         let action: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
@@ -3051,8 +3040,8 @@ if _try_result.is_err() {
         if (user.is_some()) && (user.as_deref() != Some("")) {
             return (user.map(Value::from).unwrap_or(Value::Null), paramsAddress);
         }
-        if (self.walletAddress != Value::Null) && (self.walletAddress.as_str() != Some("")) {
-            return (self.walletAddress.clone(), paramsAddress);
+        if (self.walletAddress.is_some()) && (self.walletAddress.as_deref() != Some("")) {
+            return (Value::from(&self.walletAddress), paramsAddress);
         }
         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() requires a user parameter or walletAddress to be set")));
 }
@@ -3119,7 +3108,7 @@ if _try_result.is_err() {
                 }
             }
         }
-        return (match config.get("cost") { Some(__v) if !matches!(__v, Value::Null) && !matches!(__v, Value::Str(__s) if __s.is_empty()) => __v.clone(), _ => Value::Int(1) });
+        return config.get("cost").filter(|__v| !matches!(*__v, Value::Null) && !matches!(*__v, Value::Str(__s) if __s.is_empty())).cloned().unwrap_or(Value::Int(1));
 
     Value::Null
 }

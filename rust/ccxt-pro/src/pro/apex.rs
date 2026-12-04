@@ -83,7 +83,9 @@ impl crate::exchange_generated::ExchangeBase for Apex {
                 "watch_positions" => crate::types::IntoRaw::into_raw(self.watch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_ticker" => crate::types::IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_tickers" => crate::types::IntoRaw::into_raw(self.watch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
-                "watch_topics" => self.watch_topics(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "watch_topics" => self.watch_topics(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(),
+            <crate::value::List as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "watch_trades" => crate::types::IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_trades_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_trades_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 // Go-style inheritance: an un-overridden method dispatches to the parent core.
@@ -108,13 +110,13 @@ impl Apex {
             "handle_deltas" => { self.handle_deltas(crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()); },
             "handle_error_message" => { self.handle_error_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_message" => { self.handle_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
-            "handle_my_trades" => { self.handle_my_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_my_trades" => { self.handle_my_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).copied().cloned().unwrap_or(crate::Value::Null)).as_ref()); },
             "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).copied().cloned().unwrap_or(crate::Value::Null)).as_ref()); },
             "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_ping" => { self.handle_ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_pong" => { self.handle_pong(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
-            "handle_positions" => { self.handle_positions(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_positions" => { self.handle_positions(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).copied().cloned().unwrap_or(crate::Value::Null)).as_ref()); },
             "handle_subscription_status" => { self.handle_subscription_status(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_ticker" => { self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_trades" => { self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -287,7 +289,7 @@ impl Apex {
             messageHashes.push(Value::from(messageHash));
         }
         }
-        let mut trades: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Value::from(topics), &[&Value::Dict(params)]).await.into();
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Some(&std::sync::Arc::new(topics)), &[&Value::Dict(params)]).await.into();
         let first: crate::value::Dict = (if let Value::Dict(__m) = crate::pro::cache::CacheSlot::row(&trades, 0) { __m } else { Default::default() });
         let tradeSymbol: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
         let mut limitResolved: Option<i64> = limit;
@@ -330,7 +332,7 @@ impl Apex {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         let length: i64 = trades.len() as i64;
         {
@@ -462,20 +464,19 @@ impl Apex {
             messageHashes.push(Value::from(messageHash));
         }
         }
-        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Value::from(topics), &[&Value::Dict(params)]).await.into();
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Some(&std::sync::Arc::new(topics)), &[&Value::Dict(params)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
     }
 
-    pub async fn watch_topics(&mut self, url: &str, messageHashes: &[crate::Value], topics: impl Into<crate::Value>, optional_args: &[&Value]) -> Value {
-        let mut topics: Value = topics.into();
+    pub async fn watch_topics(&mut self, url: &str, messageHashes: &[crate::Value], topics: Option<&crate::value::List>, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
         let __topics_empty = Vec::new();
-        let topics = topics.as_array().unwrap_or(&__topics_empty);
+        let topics = topics.map(|__a| __a.as_ref()).unwrap_or(&__topics_empty);
         // apex's server rejects a subscribe whose args include any
         // already-subscribed topic ("topic:already subscribed ..."). Since the
         // connection is now reused across watch* calls, filter to only the
@@ -639,7 +640,7 @@ impl Apex {
         let messageHash: String = format!("{}{}", "ticker:", symbolValue);
         let marketId: String = self.safe_string_k(&market, "id2", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let topics: crate::value::List = std::sync::Arc::new(vec![Value::Str(format!("{}{}", Value::Str(format!("{}{}", "instrumentInfo", ".H.").into()), marketId).into())]);
-        return self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], &topics, &[&Value::Dict(params)]).await;
+        return self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], Some(&topics), &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -680,7 +681,7 @@ impl Apex {
             messageHashes.push(Value::from(messageHash));
         }
         }
-        let ticker: Value = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Value::from(topics), &[&Value::Dict(params)]).await;
+        let ticker: Value = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Some(&std::sync::Arc::new(topics)), &[&Value::Dict(params)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -827,7 +828,7 @@ impl Apex {
             messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", (market).symbol).into()), "::").into()), unfiedTimeframe).into()));
         }
         }
-        let symboltimeframestoredVariable: Vec<Value> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Value::from(rawHashes), &[&Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
+        let symboltimeframestoredVariable: Vec<Value> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Some(&std::sync::Arc::new(rawHashes)), &[&Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
         let symbol: Value = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
         let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
         let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
@@ -883,7 +884,7 @@ impl Apex {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
         }
         {
                         let mut i: i64 = 0;
@@ -935,7 +936,7 @@ impl Apex {
         }
         let url: Option<String> = self.get_ws_private_url();
         self.authenticate(url.as_deref().unwrap_or_default(), &[]).await;
-        let mut trades: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], Value::from(vec![Value::Str("myTrades".into())]), &[&Value::Dict(params)]).await.into();
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], Some(&std::sync::Arc::new(vec![Value::Str("myTrades".into())])), &[&Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(symbolResolved.as_deref(), limit);
@@ -970,26 +971,26 @@ impl Apex {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut messageHash: String = "".to_string();
-        let symbolsNormalized2: Value = self.market_symbols(&[&symbols]).map_or(Value::Null, Value::Arr);
+        let symbolsNormalized2: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         if !(self.is_empty(symbols).as_bool() == Some(true)) {
-            messageHash = format!("{}{}", Value::Str("::".into()), Value::Str(symbolsNormalized2.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
+            messageHash = format!("{}{}", Value::Str("::".into()), Value::Str(symbolsNormalized2.as_deref().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
         }
         let url: Option<String> = self.get_ws_private_url();
         messageHash = format!("{}{}", "positions", messageHash);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         self.authenticate(url.as_deref().unwrap_or_default(), &[]).await;
-        self.set_positions_cache(client.as_value(), &[symbolsNormalized2.clone()]);
+        self.set_positions_cache(client.as_value(), &[Value::from(&symbolsNormalized2)]);
         let cache: Option<crate::pro::cache::Cache> = self.positions.clone();
         if (cache.is_none()) {
             let snapshot: Option<crate::pro::cache::Cache> = crate::exchange_stubs::ws_await_flight(&client.future(Value::Str("fetchPositionsSnapshot".into()))).await.into();
-            return Value::Arr(self.filter_by_symbols_since_limit(&snapshot, symbolsNormalized2, since, limit, &[Value::Bool(true)]));
+            return Value::Arr(self.filter_by_symbols_since_limit(&snapshot, Value::from(&symbolsNormalized2), since, limit, &[Value::Bool(true)]));
         }
         let topics: crate::value::List = std::sync::Arc::new(vec![Value::Str("positions".into())]);
-        let newPositions: Value = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], &topics, &[&Value::Dict(params)]).await;
+        let newPositions: Value = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], Some(&topics), &[&Value::Dict(params)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return newPositions;
         }
-        return Value::Arr(self.filter_by_symbols_since_limit(&cache, symbolsNormalized2, since, limit, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbols_since_limit(&cache, Value::from(&symbolsNormalized2), since, limit, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1027,7 +1028,7 @@ impl Apex {
         let url: Option<String> = self.get_ws_private_url();
         self.authenticate(url.as_deref().unwrap_or_default(), &[]).await;
         let topics: crate::value::List = std::sync::Arc::new(vec![Value::Str("orders".into())]);
-        let mut orders: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], &topics, &[&Value::Dict(params)]).await.into();
+        let mut orders: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], Some(&topics), &[&Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
@@ -1037,10 +1038,9 @@ impl Apex {
         }).await?))
     }
 
-    pub fn handle_my_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, lists: impl Into<crate::Value>) {
-        let mut lists: Value = lists.into();
+    pub fn handle_my_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, lists: Option<&crate::value::List>) {
         let __lists_empty = Vec::new();
-        let lists = lists.as_array().unwrap_or(&__lists_empty);
+        let lists = lists.map(|__a| __a.as_ref()).unwrap_or(&__lists_empty);
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -1094,10 +1094,9 @@ impl Apex {
         client.resolve(Value::from(&self.myTrades), messageHash.as_str());
 }
 
-    pub fn handle_order(&mut self, client: &crate::pro::ws_client::ClientHandle, lists: impl Into<crate::Value>) {
-        let mut lists: Value = lists.into();
+    pub fn handle_order(&mut self, client: &crate::pro::ws_client::ClientHandle, lists: Option<&crate::value::List>) {
         let __lists_empty = Vec::new();
-        let lists = lists.as_array().unwrap_or(&__lists_empty);
+        let lists = lists.map(|__a| __a.as_ref()).unwrap_or(&__lists_empty);
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -1195,10 +1194,9 @@ impl Apex {
         }
 }
 
-    pub fn handle_positions(&mut self, client: &crate::pro::ws_client::ClientHandle, lists: impl Into<crate::Value>) {
-        let mut lists: Value = lists.into();
+    pub fn handle_positions(&mut self, client: &crate::pro::ws_client::ClientHandle, lists: Option<&crate::value::List>) {
         let __lists_empty = Vec::new();
-        let lists = lists.as_array().unwrap_or(&__lists_empty);
+        let lists = lists.map(|__a| __a.as_ref()).unwrap_or(&__lists_empty);
         //
         // [
         //     {
@@ -1279,7 +1277,7 @@ impl Apex {
         let request_path: String = "/ws/accounts".to_string();
         let http_method: String = "GET".to_string();
         let messageString: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, http_method).into()), request_path);
-        let signature: String = self.hmac(self.encode(Value::from(messageString)), self.encode(Value::from(self.string_to_base64(self.secret.clone(), &[]))), "sha256", &[Value::Str("base64".into())]);
+        let signature: String = self.hmac(self.encode(Value::from(messageString)), self.encode(Value::from(self.string_to_base64(&self.secret, &[]))), "sha256", &[Value::Str("base64".into())]);
         let messageHash: String = "authenticated".to_string();
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url));
         let future: crate::pro::ws_client::Flight = client.reusable_future(messageHash.as_str());
@@ -1295,7 +1293,7 @@ impl Apex {
         m.insert("topics".to_string(), Value::from(vec![Value::Str("ws_zk_accounts_v3".into())]));
         m.insert("httpMethod".to_string(), Value::from(http_method));
         m.insert("requestPath".to_string(), Value::from(request_path));
-        m.insert("apiKey".to_string(), self.apiKey.clone());
+        m.insert("apiKey".to_string(), Value::from(&self.apiKey));
         m.insert("passphrase".to_string(), self.password.clone());
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("signature".to_string(), Value::from(signature));
@@ -1356,13 +1354,17 @@ impl Apex {
         //   }
         //
         let code: Option<String> = self.safe_string_n_opt(&message, Value::from(vec![Value::Str("code".into()), Value::Str("ret_code".into()), Value::Str("retCode".into())]), &[]);
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
+        let _try_result: Result<bool, String> = ('__try: {
             if (code.is_some()) && (code.as_deref() != Some("0")) {
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-                self.throw_exactly_matched_exception(self.exceptions.at("exact"), &code, feedback.as_str());
+                if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &code, feedback.as_str()) {
+                    break '__try Err(__e);
+                }
                 let msg: Option<String> = self.safe_string2_opt(&message, Value::Str("retMsg".into()), Value::Str("ret_msg".into()), &[]);
-                self.throw_broadly_matched_exception(self.exceptions.at("broad"), &msg, feedback.as_str());
-                panic!("{}", crate::exchange_errors::exchange_error(feedback));
+                if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &msg, feedback.as_str()) {
+                    break '__try Err(__e);
+                }
+                break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
             }
             let mut success: Option<bool> = (match __pro_message.get("success").cloned() { Some(__v) if matches!(__v, Value::Bool(_)) => __v, _ => Value::Null }).as_bool();
             if (success.is_some()) && (!(success == Some(true))) {
@@ -1376,17 +1378,17 @@ impl Apex {
                 // messageHash)` rejects every in-flight future on the connection
                 // because apex doesn't echo a `reqId` on these warnings.
                 if (true) && ret_msg.contains("already subscribed") {
-                    return false;
+                    break '__try Ok(false);
                 }
                 if (op.as_deref() == Some("auth")) {
-                    panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", "Authentication failed: ", ret_msg)));
+                    break '__try Err(crate::exchange_errors::authentication_error(format!("{}{}", "Authentication failed: ", ret_msg)).to_string());
                 }  else {
-                    panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), ret_msg)));
+                    break '__try Err(crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), ret_msg)).to_string());
                 }
             }
-            return false;
-        }));
-        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            break '__try Ok(false);
+        });
+        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             if error.is_instance_of("AuthenticationError") {
                 let messageHash: String = "authenticated".to_string();
                 client.reject(error, messageHash.as_str());
@@ -1455,8 +1457,8 @@ impl Apex {
 }
 
     pub fn ping(&self, client: &crate::pro::ws_client::ClientHandle) -> Value {
-        let timeStamp: Value = Value::Int(self.milliseconds());
-        client.set_last_pong(&timeStamp);
+        let timeStamp: i64 = self.milliseconds();
+        client.set_last_pong(&Value::Int(timeStamp));
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("args".to_string(), Value::from(vec![Value::Str(format!("{}", timeStamp).into())]));
@@ -1512,15 +1514,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let contents: crate::value::Dict = message.key_dict("contents");
         let fills: crate::value::List = self.safe_list_k_t(&contents, "fills");
         if (true) {
-            self.handle_my_trades(client, &fills);
+            self.handle_my_trades(client, Some(&fills));
         }
         let positions: crate::value::List = self.safe_list_k_t(&contents, "positions");
         if (true) {
-            self.handle_positions(client, &positions);
+            self.handle_positions(client, Some(&positions));
         }
         let orders: crate::value::List = self.safe_list_k_t(&contents, "orders");
         if (true) {
-            self.handle_order(client, &orders);
+            self.handle_order(client, Some(&orders));
         }
 }
 

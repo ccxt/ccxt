@@ -236,10 +236,9 @@ impl crate::exchange::DerivedExchange for Coincheck {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let codes: Vec<Value> = Value::Array(self.currencies.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
@@ -250,12 +249,12 @@ impl crate::exchange::DerivedExchange for Coincheck {
             let code: Option<&str> = codes.get(i as usize).and_then(Value::as_str);
             let mut currency: crate::types::Currency = self.currency(code.as_deref());
             let currencyId: Option<String> = crate::value::KeyRead::key_read(&&currency, "id").as_str().map(str::to_owned);
-            let free: Option<String> = self.safe_string_opt(&response, Value::from(currencyId.as_deref()), &[]);
+            let free: Option<String> = self.safe_string_opt(response, Value::from(currencyId.as_deref()), &[]);
             if (free.is_some()) {
                 let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
                 let reserved: String = format!("{}{}", currencyId.as_deref().unwrap_or("null"), "_reserved");
                 account.insert("free".into(), free.map(Value::from).unwrap_or(Value::Null));
-                account.insert("used".into(), self.safe_string(&response, &reserved, &[]));
+                account.insert("used".into(), self.safe_string(response, &reserved, &[]));
                 result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
             }
         }
@@ -377,7 +376,7 @@ impl crate::exchange::DerivedExchange for Coincheck {
             headersSigned = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
-                    m.insert("ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-NONCE".to_string(), Value::from(nonce));
                     m.insert("ACCESS-SIGNATURE".to_string(), Value::from(self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[])));
                 m
@@ -1288,15 +1287,15 @@ impl Coincheck {
             let m = indexmap::IndexMap::new();
             m
         });
-        let symbols: Value = Value::from(&self.symbols);
-        if (symbols == Value::Null) {
+        let symbols: crate::value::List = self.symbols.clone();
+        if (false) {
             return Value::Map(result);
         }
         {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (symbols.len() as i64) } {
-            let symbol: Option<String> = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let symbol: Option<String> = Some(symbols.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let fee: crate::value::Dict = (if let Some(Value::Dict(__m)) = fees.get((market).id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({

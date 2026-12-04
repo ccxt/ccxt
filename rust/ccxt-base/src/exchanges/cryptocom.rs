@@ -301,13 +301,12 @@ impl crate::exchange::DerivedExchange for Cryptocom {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let responseResult: crate::value::Dict = self.safe_dict_k_t(&response, "result");
+        let responseResult: crate::value::Dict = self.safe_dict_k_t(response, "result");
         let data: crate::value::List = self.safe_list_k_t(&responseResult, "data");
         let positionBalances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(self.safe_dict(&data, Value::Int(0), &[]), Value::Str("position_balances".into())));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         {
@@ -770,7 +769,7 @@ impl crate::exchange::DerivedExchange for Cryptocom {
             }), &[&params]);
             let paramsKeys: Vec<Value> = Value::Array(requestParams.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             let strSortKey: String = self.params_to_string(&requestParams, Value::Int(0));
-            let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(path), nonce.as_deref().unwrap_or("null")).into()), self.apiKey).into()), strSortKey).into()), nonce.as_deref().unwrap_or("null"));
+            let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(path), nonce.as_deref().unwrap_or("null")).into()), self.apiKey.as_deref().unwrap_or("null")).into()), strSortKey).into()), nonce.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[]);
             let paramsKeysLength: i64 = paramsKeys.len() as i64;
             let mut jsonBody: Option<String> = self.json(Value::Map({
@@ -778,7 +777,7 @@ impl crate::exchange::DerivedExchange for Cryptocom {
         m.insert("id".to_string(), Value::from(nonce.as_deref()));
         m.insert("method".to_string(), Value::from(path));
         m.insert("params".to_string(), params);
-        m.insert("api_key".to_string(), self.apiKey.clone());
+        m.insert("api_key".to_string(), Value::from(&self.apiKey));
         m.insert("sig".to_string(), Value::from(signature));
         m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
     m
@@ -880,11 +879,11 @@ impl crate::exchange_generated::ExchangeBase for Cryptocom {
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_settlement" => crate::Value::Dict(self.parse_settlement(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_settlements" => Value::Arr(self.parse_settlements(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_settlements" => Value::Arr(self.parse_settlements(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trading_fee" => Value::Dict(self.parse_trading_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_trading_fees" => Value::Dict(self.parse_trading_fees(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_trading_fees" => Value::Dict(self.parse_trading_fees(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "withdraw" => crate::types::IntoRaw::into_raw(self.withdraw(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or_default()).await),
@@ -4489,7 +4488,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let data: crate::value::List = self.safe_list_k_t(&result, "data");
-        let settlements: crate::value::List = self.parse_settlements(&data, market.as_ref());
+        let settlements: crate::value::List = self.parse_settlements(Some(&data), market.as_ref());
         let sorted: crate::value::List = self.sort_by_t(Value::Arr(settlements), Value::Str("timestamp".into()), &[]);
         return self.filter_by_symbol_since_limit(&sorted, symbol, since, limit, &[]);
 }
@@ -4516,10 +4515,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 });
 }
 
-    pub fn parse_settlements(&self, settlements: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::List {
-        let mut settlements: Value = settlements.into();
+    pub fn parse_settlements(&self, settlements: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::List {
         let __settlements_empty = Vec::new();
-        let settlements = settlements.as_array().unwrap_or(&__settlements_empty);
+        let settlements = settlements.map(|__a| __a.as_ref()).unwrap_or(&__settlements_empty);
         //
         //     [
         //         {
@@ -4865,8 +4863,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let m = indexmap::IndexMap::new();
             m
         }), &[object]);
-        let objectKeys: Value = Value::Array(objectDict.keys().cloned().map(Value::from).collect());
-        let paramsKeys: Value = Value::Arr(self.sort(objectKeys, &[]));
+        let objectKeys: crate::value::List = std::sync::Arc::new(objectDict.keys().cloned().map(Value::from).collect());
+        let paramsKeys: crate::value::List = self.sort(Value::from(&objectKeys), &[]);
         {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
@@ -5015,11 +5013,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //        }
         //    }
         //
-        let data: Value = self.safe_dict_k(&response, "result", &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]);
-        return Value::Dict(self.parse_trading_fee(data, Some(&market)));
+        let data: crate::value::Dict = self.safe_dict_k_t(&response, "result");
+        return Value::Dict(self.parse_trading_fee(Value::from(&data), Some(&market)));
         Value::Null
         }).await?))
     }
@@ -5062,13 +5057,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //   }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        return Value::Dict(self.parse_trading_fees(&result));
+        return Value::Dict(self.parse_trading_fees(Some(&result)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_trading_fees(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_trading_fees(&self, response: Option<&crate::value::Dict>) -> crate::value::Dict {
         //
         // {
         //         "spot_tier": "3",
@@ -5083,7 +5077,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let m = indexmap::IndexMap::new();
             m
         });
-        result.insert("info".into(), response.clone());
+        result.insert("info".into(), Value::from(response));
         {
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;
@@ -5101,10 +5095,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             let tradingFee: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("info".to_string(), response.clone());
+                    m.insert("info".to_string(), Value::from(response));
                     m.insert("symbol".to_string(), Value::from(symbol.as_str()));
-                    m.insert("maker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string(&response, &makerFeeKey, &[]), &Value::Str("10000".into())), &[]));
-                    m.insert("taker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string(&response, &takerFeeKey, &[]), &Value::Str("10000".into())), &[]));
+                    m.insert("maker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string(response, &makerFeeKey, &[]), &Value::Str("10000".into())), &[]));
+                    m.insert("taker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string(response, &takerFeeKey, &[]), &Value::Str("10000".into())), &[]));
                     m.insert("percentage".to_string(), Value::Null);
                     m.insert("tierBased".to_string(), Value::Null);
                 m

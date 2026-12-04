@@ -737,7 +737,7 @@ impl crate::exchange::DerivedExchange for Bithumb {
                 });
                 let mut request: crate::value::Dict = std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("access_key".to_string(), self.apiKey.clone());
+                        m.insert("access_key".to_string(), Value::from(&self.apiKey));
                         m.insert("nonce".to_string(), Value::from(self.uuid(&[])));
                         m.insert("timestamp".to_string(), Value::Int(self.milliseconds()));
                     m
@@ -747,10 +747,10 @@ impl crate::exchange::DerivedExchange for Bithumb {
                     requestHeaders.insert("Content-Type".into(), Value::Str("application/json".into()));
                     if hasQuery {
                         requestBody = json_stringify(&query).as_str().map(str::to_owned);
-                        auth = self.urlencode_with_array_brackets(&query);
+                        auth = self.urlencode_with_array_brackets(Some(&query));
                     }
                 }  else if hasQuery {
-                    auth = self.urlencode_with_array_brackets(&query);
+                    auth = self.urlencode_with_array_brackets(Some(&query));
                     url = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.implode_hostname(apiUrl.map(Value::from).unwrap_or(Value::Null)), endpoint).into()), "?").into()), auth.as_deref().unwrap_or("null"));
                 }
                 if hasQuery {
@@ -777,7 +777,7 @@ impl crate::exchange::DerivedExchange for Bithumb {
                     let mut m = indexmap::IndexMap::new();
                         m.insert("Accept".to_string(), Value::Str("application/json".into()));
                         m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
-                        m.insert("Api-Key".to_string(), self.apiKey.clone());
+                        m.insert("Api-Key".to_string(), Value::from(&self.apiKey));
                         m.insert("Api-Sign".to_string(), Value::from(signature64));
                         m.insert("Api-Nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
                         m.insert("OPEN-API-PARTNER".to_string(), Value::Str("CCXT".into()));
@@ -844,7 +844,7 @@ impl crate::exchange_generated::ExchangeBase for Bithumb {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "nonce" => crate::Value::from(self.nonce()),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1791,7 +1791,7 @@ impl Bithumb {
                             active = false;
                         }
                     }
-                    let entry: Value = self.deep_extend(Value::Map({
+                    let entry: crate::value::Dict = self.deep_extend_t(Value::Map({
                         let mut m = indexmap::IndexMap::new();
                             m.insert("id".to_string(), Value::from(currencyId.as_deref()));
                             m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()));
@@ -1852,7 +1852,7 @@ impl Bithumb {
                             m.insert("info".to_string(), market);
                         m
                     }), &[&extension]);
-                    result.push(entry);
+                    result.push(Value::from(&entry));
                 }
                 }
             }
@@ -1863,8 +1863,7 @@ impl Bithumb {
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::Dict>) -> crate::value::Dict {
         //
         // generation 1
         //
@@ -1892,7 +1891,7 @@ impl Bithumb {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let balances: Option<crate::value::Dict> = self.safe_dict_k_o(response, "data");
@@ -1985,7 +1984,7 @@ impl Bithumb {
         });
         let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsGeneration]);
         let response: crate::value::Dict = self.private_post_info_balance(&[&__ws_arg_2]).await.unwrap_or_default();
-        return Value::Dict(self.parse_balance_list(&response));
+        return Value::Dict(self.parse_balance_list(Some(&response)));
         Value::Null
         }).await?))
     }
@@ -2022,7 +2021,7 @@ impl Bithumb {
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut data: Value = Value::Null;
+        let mut data: Option<crate::value::Dict> = None;
         let mut timestamp: Option<i64> = None;
         if (generation == Some(2)) {
             request.insert("markets".into(), self.get_gen2_market_id(Some(&market)).map(Value::from).unwrap_or(Value::Null));
@@ -2070,12 +2069,12 @@ impl Bithumb {
                 }));
             }
             }
-            data = Value::Map({
+            data = Some(std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("bids".to_string(), Value::from(bids));
                     m.insert("asks".to_string(), Value::from(asks));
                 m
-            });
+            }));
         }  else {
             request.insert("baseId".into(), Value::from((market).base_id.as_deref()));
             request.insert("quoteId".into(), Value::from((market).quote_id.as_deref()));
@@ -2104,13 +2103,10 @@ impl Bithumb {
             //         }
             //     }
             //
-            data = self.safe_dict_k(&response, "data", &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]);
+            data = Some(self.safe_dict_k_t(&response, "data"));
             timestamp = self.safe_integer_k(&data, "timestamp", &[]).as_i64();
         }
-        return Value::Dict(self.parse_order_book(data, symbol, &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into()), Value::Str("price".into()), Value::Str("quantity".into())]));
+        return Value::Dict(self.parse_order_book(Value::from(&data), symbol, &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into()), Value::Str("price".into()), Value::Str("quantity".into())]));
         Value::Null
         }).await?))
     }
@@ -2292,7 +2288,7 @@ impl Bithumb {
             }
         }  else {
             let quoteCurrencies: crate::value::Dict = self.safe_dict_k_t(&self.options, "quoteCurrencies");
-            let mut quotes: Value = Value::Array(quoteCurrencies.keys().cloned().map(Value::from).collect());
+            let mut quotes: crate::value::List = std::sync::Arc::new(quoteCurrencies.keys().cloned().map(Value::from).collect());
             if (symbols != Value::Null) {
                 let mut requiredQuotes: indexmap::IndexMap<String, Value> = ({
                     let m = indexmap::IndexMap::new();
@@ -2310,10 +2306,10 @@ impl Bithumb {
                     }
                 }
                 }
-                let requiredQuoteIds: Value = Value::Array(requiredQuotes.keys().cloned().map(Value::from).collect());
+                let requiredQuoteIds: crate::value::List = std::sync::Arc::new(requiredQuotes.keys().cloned().map(Value::from).collect());
                 let populatedQuotes: Option<String> = self.safe_string_opt(&requiredQuoteIds, Value::Int(0), &[]);
                 if (populatedQuotes.is_some()) {
-                    quotes = requiredQuoteIds;
+                    quotes = std::sync::Arc::clone(&requiredQuoteIds);
                 }
             }
             let mut promises: Vec<Value> = Vec::new();
@@ -2321,7 +2317,7 @@ impl Bithumb {
                                 let mut i: i64 = 0;
                 let mut __for_first_13: bool = true;
                 while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (quotes.len() as i64) } {
-                request.insert("quoteId".into(), quotes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+                request.insert("quoteId".into(), Some(quotes.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
                 let __ws_arg_6 = self.extend(&request, &[&paramsGeneration]);
                 promises.push(self.public_get_public_ticker_all_quote_id(&[&__ws_arg_6]).await);
             }
@@ -2331,15 +2327,15 @@ impl Bithumb {
                                 let mut i: i64 = 0;
                 let mut __for_first_15: bool = true;
                 while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (quotes.len() as i64) } {
-                let quote: Option<String> = quotes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                let quote: Option<String> = Some(quotes.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let data: indexmap::IndexMap<String, Value> = self.safe_dict_k(&response, "data", &[Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
                 })]).as_map().cloned().unwrap_or_default();
                 let timestamp: Option<i64> = self.safe_integer_k(&data, "date", &[]).as_i64();
-                let tickers: Value = self.omit(Value::Map(data.clone()), Value::Str("date".into()), &[]);
-                let currencyIds: Vec<&str> = tickers.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+                let tickers: crate::value::Dict = self.omit_t(Value::Map(data.clone()), Value::Str("date".into()), &[]);
+                let currencyIds: Vec<&str> = Some(tickers.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
                 {
                                         let mut j: i64 = 0;
                     let mut __for_first_14: bool = true;
@@ -2840,9 +2836,9 @@ impl Bithumb {
         let postOnly: bool = postOnlyparamsPostOnlyVariable.0.as_bool() == Some(true);
         let paramsPostOnly: crate::value::Dict = postOnlyparamsPostOnlyVariable.1;
         let isPostOnly: bool = postOnly || (timeInForce.as_deref() == Some("PO"));
-        let mut paramsOrder: Value = Value::from(&paramsPostOnly);
+        let mut paramsOrder: crate::value::Dict = std::sync::Arc::clone(&paramsPostOnly);
         if isPostOnly {
-            paramsOrder = self.omit(&paramsPostOnly, Value::Str("postOnly".into()), &[]);
+            paramsOrder = self.omit_t(&paramsPostOnly, Value::Str("postOnly".into()), &[]);
         }
         if isPostOnly {
             request.insert("time_in_force".into(), Value::Str("post_only".into()));
@@ -2861,10 +2857,10 @@ impl Bithumb {
                 typeRequest = Some("price".to_string());
                 // for market buy it requires the amount of quote currency to spend
                 let costParam: Option<String> = self.safe_string_k_opt(&paramsOrder, "cost", &[]);
-                let createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable = self.handle_option_bool_and_params(self.omit(paramsOrder, Value::Str("cost".into()), &[]), Value::Str("createOrder".into()), Value::Str("createMarketBuyOrderRequiresPrice".into()), &[Value::Bool(true)]);
+                let createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable = self.handle_option_bool_and_params(self.omit(&paramsOrder, Value::Str("cost".into()), &[]), Value::Str("createOrder".into()), Value::Str("createMarketBuyOrderRequiresPrice".into()), &[Value::Bool(true)]);
                 let createMarketBuyOrderRequiresPrice: bool = createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable.0 == Some(true);
                 let paramsRequiresPrice: crate::value::Dict = createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable.1;
-                paramsOrder = Value::Dict(paramsRequiresPrice);
+                paramsOrder = paramsRequiresPrice;
                 let amountString: Option<String> = self.number_to_string(amount);
                 let mut cost: Option<String> = (if (costParam.is_none()) { amountString.clone() } else { costParam.clone() });
                 if createMarketBuyOrderRequiresPrice {
@@ -2884,8 +2880,8 @@ impl Bithumb {
         if (clientOrderId.is_some()) {
             request.insert("client_order_id".into(), Value::from(clientOrderId.as_deref()));
         }
-        let paramsRequest: Value = (if (clientOrderId.is_some()) { self.omit(&paramsOrder, Value::Str("clientOrderId".into()), &[]) } else { paramsOrder });
-        return self.extend_t(Value::Map(request), &[paramsRequest]);
+        let paramsRequest: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&paramsOrder, Value::Str("clientOrderId".into()), &[]) } else { std::sync::Arc::clone(&paramsOrder) });
+        return self.extend_t(Value::Map(request), &[Value::from(&paramsRequest)]);
 }
 
 /*
@@ -2937,8 +2933,8 @@ impl Bithumb {
             request = std::sync::Arc::unwrap_or_clone(self.create_order_request(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Value::from(amount), price, &[&Value::from(&paramsGeneration)]));
             response = self.private_post_v2_orders(&[&Value::Map(request)]).await;
         }  else {
-            request.insert("order_currency".into(), Value::from((market).base.clone()));
-            request.insert("payment_currency".into(), Value::from((market).quote.clone()));
+            request.insert("order_currency".into(), Value::from((market).base.as_str()));
+            request.insert("payment_currency".into(), Value::from((market).quote.as_str()));
             request.insert("units".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
             if (type_var.as_str() == Some("limit")) {
                 request.insert("price".into(), Value::from(self.price_to_precision(symbol.as_str(), price)));
@@ -3371,15 +3367,15 @@ impl Bithumb {
         });
         let twap: bool = self.safe_bool_k_opt(&paramsGeneration, "twap", &[Value::Bool(false)]).unwrap_or(false);
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsGeneration, Value::Str("twap".into()), &[]);
-        let mut clientOrderIds: Value = Value::Null;
+        let mut clientOrderIds: Option<crate::value::List> = None;
         if twap {
-            clientOrderIds = Value::Null;
+            clientOrderIds = None;
         }  else {
-            clientOrderIds = self.safe_list2(&paramsOmitted, Value::Str("client_order_ids".into()), Value::Str("clientOrderIds".into()), &[]);
+            clientOrderIds = self.safe_list2_o(&paramsOmitted, Value::Str("client_order_ids".into()), Value::Str("clientOrderIds".into()));
         }
-        let paramsRequest: crate::value::Dict = (if (clientOrderIds != Value::Null) { self.omit_t(&paramsOmitted, &["clientOrderIds"], &[]) } else { paramsOmitted });
-        if (clientOrderIds != Value::Null) {
-            request.insert("client_order_ids".into(), clientOrderIds);
+        let paramsRequest: crate::value::Dict = (if (clientOrderIds.is_some()) { self.omit_t(&paramsOmitted, &["clientOrderIds"], &[]) } else { paramsOmitted });
+        if (clientOrderIds.is_some()) {
+            request.insert("client_order_ids".into(), Value::from(&clientOrderIds));
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -4266,12 +4262,11 @@ impl Bithumb {
         return self.milliseconds();
 }
 
-    pub fn urlencode_with_array_brackets(&self, query: impl Into<crate::Value>) -> Option<String> {
-        let query: Value = query.into();
+    pub fn urlencode_with_array_brackets(&self, query: Option<&crate::value::Dict>) -> Option<String> {
         let queryCopy: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[&query]);
+        }), &[&Value::from(query)]);
         let mut keys: Vec<Value> = Value::Array(queryCopy.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let mut result: String = "".to_string();
         {
@@ -4279,7 +4274,7 @@ impl Bithumb {
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let value: Option<crate::value::List> = self.safe_list_o(&query, Value::from(key.as_deref()));
+            let value: Option<crate::value::List> = self.safe_list_o(query, Value::from(key.as_deref()));
             if (value.is_some()) {
                 let encodedKey: String = format!("{}{}", self.encode_uri_component(Value::from(key.as_deref())), Value::Str("[]".into()));
                 {
@@ -4302,7 +4297,7 @@ impl Bithumb {
                     result.push_str("&");
                 }
                 let encodedKey: Option<String> = self.encode_uri_component(Value::from(key.as_deref())).as_str().map(str::to_owned);
-                let valueString: Option<String> = self.safe_string_opt(&query, Value::from(key.as_deref()), &[]);
+                let valueString: Option<String> = self.safe_string_opt(query, Value::from(key.as_deref()), &[]);
                 let encodedValue: Option<String> = self.encode_uri_component(valueString.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
                 result.push_str(&format!("{}{}", Value::Str(format!("{}{}", encodedKey.as_deref().unwrap_or("null"), "=").into()), encodedValue.as_deref().unwrap_or("null")));
             }

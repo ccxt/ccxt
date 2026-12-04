@@ -361,11 +361,10 @@ impl crate::exchange::DerivedExchange for Btcturk {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "data"));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -426,10 +425,10 @@ impl crate::exchange::DerivedExchange for Btcturk {
             self.check_required_credentials(&[]);
             let mut nonce: String = format!("{}", <Self as crate::exchange_generated::ExchangeBase>::nonce(self));
             let secret: crate::value::Bytes = self.base64_to_binary(&self.secret, &[]);
-            let auth: String = format!("{}{}", self.apiKey, nonce);
+            let auth: String = format!("{}{}", self.apiKey.as_deref().unwrap_or("null"), nonce);
             privateHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("X-PCK".to_string(), self.apiKey.clone());
+                    m.insert("X-PCK".to_string(), Value::from(&self.apiKey));
                     m.insert("X-Stamp".to_string(), Value::from(nonce));
                     m.insert("X-Signature".to_string(), Value::from(self.hmac(self.encode(Value::from(auth)), &secret, "sha256", &[Value::Str("base64".into())])));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
@@ -477,7 +476,7 @@ impl crate::exchange_generated::ExchangeBase for Btcturk {
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_market" => Value::Dict(self.parse_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_ohlc_vs" => Value::Arr(self.parse_ohlc_vs(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
+                "parse_ohlc_vs" => Value::Arr(self.parse_ohlc_vs(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1281,18 +1280,17 @@ impl Btcturk {
             }));
         }
         }
-        return Value::Arr(self.parse_ohlc_vs(Value::from(rows), Some(&market), &[timeframe, Value::from(since), Value::from(limitResolved)]));
+        return Value::Arr(self.parse_ohlc_vs(Some(&std::sync::Arc::new(rows)), Some(&market), &[timeframe, Value::from(since), Value::from(limitResolved)]));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_ohlc_vs(&self, ohlcvs: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::List {
-        let ohlcvs: Value = ohlcvs.into();
+    pub fn parse_ohlc_vs(&self, ohlcvs: Option<&crate::value::List>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::List {
         let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
         let tail = get_arg(optional_args, 3, Value::Bool(false));
-        let rows: crate::value::List = self.to_array_t(ohlcvs);
+        let rows: crate::value::List = self.to_array_t(ohlcvs.map_or(Value::Null, Value::from));
         let mut results: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;

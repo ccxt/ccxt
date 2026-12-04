@@ -593,7 +593,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             self.check_required_credentials(&[]);
             let preHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}", timestamp).into()), method).into()), fullPath).into()), signatureQuery).into()), bodyToSignature.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(preHash)), self.encode(&self.secret), "sha256", &[Value::Str("hex".into())]);
-            headersValue.insert("X-FB-ACCESS-KEY".into(), self.apiKey.clone());
+            headersValue.insert("X-FB-ACCESS-KEY".into(), Value::from(&self.apiKey));
             headersValue.insert("X-FB-ACCESS-TIMESTAMP".into(), Value::Str(format!("{}", timestamp).into()));
             headersValue.insert("X-FB-ACCESS-SIGNATURE".into(), Value::from(signature));
         }
@@ -1598,7 +1598,7 @@ impl Foxbit {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 1, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -1609,9 +1609,9 @@ impl Foxbit {
                 m.insert("market".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        if (limit != Value::Null) {
-            request.insert("page_size".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((200i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("page_size".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((200i64) as f64) {
                 request.insert("page_size".into(), Value::Int(200));
             }
         }
@@ -1627,7 +1627,7 @@ impl Foxbit {
         let __ws_arg_2 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v3_public_get_markets_market_trades_history(&[&__ws_arg_2]).await.unwrap_or_default();
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_trades(&data, Some(&market), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_trades(&data, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -1653,7 +1653,7 @@ impl Foxbit {
         let optional_args: &[Value] = &__optional_args;
         let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -1669,15 +1669,15 @@ impl Foxbit {
         if (since.is_some()) {
             request.insert("start_time".into(), self.iso8601(&Value::from(since)));
         }
-        if (limit != Value::Null) {
-            request.insert("limit".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((500i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("limit".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((500i64) as f64) {
                 request.insert("limit".into(), Value::Int(500));
             }
         }
         let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.v3_public_get_markets_market_candlesticks(&[&__ws_arg_3]).await.unwrap_or_default();
-        return Value::Arr(self.parse_ohlc_vs(self.to_array(&response), Some(&market), &[interval.map(Value::from).unwrap_or(Value::Null), Value::from(since), limit]));
+        return Value::Arr(self.parse_ohlc_vs(self.to_array(&response), Some(&market), &[interval.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2176,7 +2176,7 @@ impl Foxbit {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2193,9 +2193,9 @@ impl Foxbit {
         if (since.is_some()) {
             request.insert("start_time".into(), self.iso8601(&Value::from(since)));
         }
-        if (limit != Value::Null) {
-            request.insert("page_size".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("page_size".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((100i64) as f64) {
                 request.insert("page_size".into(), Value::Int(100));
             }
         }
@@ -2225,7 +2225,7 @@ impl Foxbit {
         //     ]
         // }
         let list: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_orders(&list, market.as_ref(), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_orders(&list, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2249,7 +2249,7 @@ impl Foxbit {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires a symbol argument")));
@@ -2266,9 +2266,9 @@ impl Foxbit {
         if (since.is_some()) {
             request.insert("start_time".into(), self.iso8601(&Value::from(since)));
         }
-        if (limit != Value::Null) {
-            request.insert("page_size".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("page_size".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((100i64) as f64) {
                 request.insert("page_size".into(), Value::Int(100));
             }
         }
@@ -2289,7 +2289,7 @@ impl Foxbit {
         //     ]
         // }
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_trades(&data, Some(&market), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_trades(&data, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2356,7 +2356,7 @@ impl Foxbit {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2369,9 +2369,9 @@ impl Foxbit {
         if (code != Value::Null) {
             currency = Some(self.currency(code.as_str()));
         }
-        if (limit != Value::Null) {
-            request.insert("page_size".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("page_size".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((100i64) as f64) {
                 request.insert("page_size".into(), Value::Int(100));
             }
         }
@@ -2397,7 +2397,7 @@ impl Foxbit {
         //     ]
         // }
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_transactions(&data, currency.as_ref(), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_transactions(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2421,7 +2421,7 @@ impl Foxbit {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2434,9 +2434,9 @@ impl Foxbit {
         if (code != Value::Null) {
             currency = Some(self.currency(code.as_str()));
         }
-        if (limit != Value::Null) {
-            request.insert("page_size".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("page_size".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((100i64) as f64) {
                 request.insert("page_size".into(), Value::Int(100));
             }
         }
@@ -2477,7 +2477,7 @@ impl Foxbit {
         //     ]
         // }
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_transactions(&data, currency.as_ref(), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_transactions(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2503,12 +2503,9 @@ impl Foxbit {
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let withdrawals: Vec<crate::types::Transaction> = (match self.fetch_withdrawals(code.as_str(), since, limit, params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let deposits: Vec<crate::types::Transaction> = (match self.fetch_deposits(code.as_str(), since, limit, params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
+        let withdrawals: Vec<crate::types::Transaction> = (match self.fetch_withdrawals(code.as_str(), since, limit, Value::from(&params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let deposits: Vec<crate::types::Transaction> = (match self.fetch_deposits(code.as_str(), since, limit, Value::Dict(params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let allTransactions: crate::value::List = self.array_concat_t(crate::types::IntoRaw::into_raw(withdrawals), crate::types::IntoRaw::into_raw(deposits));
         let result: crate::value::List = self.sort_by_t(Value::Arr(allTransactions), Value::Str("timestamp".into()), &[]);
         return Value::Arr(result);
@@ -2730,7 +2727,7 @@ impl Foxbit {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2742,9 +2739,9 @@ impl Foxbit {
         if (code == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchLedger() requires a code argument")));
         }
-        if (limit != Value::Null) {
-            request.insert("page_size".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("page_size".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((100i64) as f64) {
                 request.insert("page_size".into(), Value::Int(100));
             }
         }
@@ -2756,7 +2753,7 @@ impl Foxbit {
         let __ws_arg_17 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v3_private_get_accounts_symbol_transactions(&[&__ws_arg_17]).await.unwrap_or_default();
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_ledger(&data, Some(&currency), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_ledger(&data, Some(&currency), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

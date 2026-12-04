@@ -195,10 +195,7 @@ impl Bittrade {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -230,18 +227,18 @@ impl Bittrade {
             let mut m = indexmap::IndexMap::new();
                 m.insert("id".to_string(), Value::Str(format!("{}", requestId).into()));
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
-                m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
-                m.insert("params".to_string(), params.clone());
+                m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let __ws_arg_0 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_0 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         return self.watch(url.as_str(), &messageHash[..], __ws_arg_0, &messageHash[..], Value::Map(subscription)).await;
         Value::Null
         }).await?))
     }
 
     pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) -> Value {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         //
         //     {
@@ -299,10 +296,7 @@ impl Bittrade {
         let optional_args: &[Value] = &__optional_args;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 2, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -336,10 +330,10 @@ impl Bittrade {
                 m.insert("id".to_string(), Value::Str(format!("{}", requestId).into()));
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
                 m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let __ws_arg_1 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_1 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let mut trades: Option<crate::pro::cache::Cache> = self.watch(url.as_str(), &messageHash[..], __ws_arg_1, &messageHash[..], Value::Map(subscription)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
@@ -386,7 +380,7 @@ impl Bittrade {
         if (tradesCache.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             tradesCache = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, tradesCache.clone());
+            CacheStore::put(&mut self.trades, &symbol, &tradesCache);
         }
         {
                         let mut i: i64 = 0;
@@ -424,10 +418,7 @@ impl Bittrade {
         let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -462,10 +453,10 @@ impl Bittrade {
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
                 m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
                 m.insert("timeframe".to_string(), timeframe);
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let __ws_arg_2 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_2 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_str(), &messageHash[..], __ws_arg_2, &messageHash[..], Value::Map(subscription)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
@@ -508,7 +499,7 @@ impl Bittrade {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
         }
         let mut tick: Option<crate::value::Dict> = self.safe_dict_k_o(&message, "tick");
         let parsed: crate::value::List = self.parse_ohlcv(tick.map_or(Value::Null, Value::Dict), Some(&market));
@@ -533,10 +524,7 @@ impl Bittrade {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let mut limit = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (limit != Value::Null) && (limit.as_f64() != Some(150.0)) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " watchOrderBook accepts limit = 150 only")));
         }
@@ -575,11 +563,11 @@ impl Bittrade {
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
                 m.insert("symbol".to_string(), Value::from(symbolValue));
                 m.insert("limit".to_string(), Value::from(limitValue));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
                 m.insert("method".to_string(), Value::Str("handleOrderBookSubscription".into()));
             m
         });
-        let __ws_arg_3 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_3 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_str(), &messageHash[..], __ws_arg_3, &messageHash[..], Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null
@@ -927,12 +915,16 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let errorCode: Option<String> = (match __pro_message.get("err-code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 let errorMessage: Option<String> = (match __pro_message.get("err-msg") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-                let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
-                    self.throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, feedback.as_str());
-                    self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str());
-                    panic!("{}", crate::exchange_errors::exchange_error(feedback));
-                }));
-                match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+                let _try_result: Result<bool, String> = ('__try: {
+                    if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, feedback.as_str()) {
+                        break '__try Err(__e);
+                    }
+                    if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str()) {
+                        break '__try Err(__e);
+                    }
+                    break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
+                });
+                match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
                     let messageHash: Option<String> = self.safe_string_k_opt(&subscription, "messageHash", &[]);
                     client.reject(e.clone(), messageHash.as_deref());
                     client.reject(e, id.as_deref());

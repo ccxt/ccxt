@@ -105,7 +105,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
             return std::sync::Arc::new(vec![singleQuery.map(Value::from).unwrap_or(Value::Null)]);
         }
         // every element must be a string (a number is stringified like safeString does), so all ports see string[]
-        let rawQueries: crate::value::List = self.to_array_t((match params.get("queries") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::from(vec![]) }));
+        let rawQueries: crate::value::List = self.to_array_t((match params.get("queries") { Some(Value::Arr(__a)) => Value::from(__a), _ => Value::from(vec![]) }));
         let rawQueriesLength: i64 = rawQueries.len() as i64;
         let mut queries: Vec<Value> = Vec::new();
         {
@@ -194,8 +194,8 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
             }
             result = Value::Arr(filtered);
         }
-        result = self.filter_events_by_status(result, &[(match params.get("status") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null })]);
-        result = self.filter_events_by_tags(result, &[(match params.get("tags") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null })]);
+        result = self.filter_events_by_status(result, &[(match params.get("status") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null })]);
+        result = self.filter_events_by_tags(result, &[(match params.get("tags") { Some(Value::Arr(__a)) => Value::from(__a), _ => Value::Null })]);
         // own-line length read so the regex transpiler treats `queries` as an array (count())
         // and not a string (strlen()); guard undefined since the default is undefined
         let mut queriesLength: i64 = 0;
@@ -203,7 +203,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
             queriesLength = queries.len() as i64;
         }
         if queriesLength > 0 {
-            result = self.filter_events_by_search_in(result, &[queries, (match params.get("searchIn") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null })]);
+            result = self.filter_events_by_search_in(result, &[queries, (match params.get("searchIn") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null })]);
         }
         let sort: Option<String> = (match params.get("sort") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (sort.is_some()) {
@@ -491,18 +491,18 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         let mut i: i64 = 0;
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (events.len() as i64) } {
-            let event: Value = self.safe_dict(&events, Value::Int(i), &[]);
+            let event: Option<crate::value::Dict> = self.safe_dict_or_o(&events, Value::Int(i), &Value::Null);
             let id: Option<String> = self.safe_string_k_opt(&event, "id", &[]);
             let slug: Option<String> = self.safe_string_k_opt(&event, "slug", &[]);
             let handle: Option<String> = self.safe_string_k_opt(&event, "event", &[]);
             if (id.is_some()) {
-                if let Value::Dict(__d) = &mut self.pred_mut().events { std::sync::Arc::make_mut(__d).insert(id.as_deref().unwrap_or("null").to_string(), event.clone()); }
+                if let Value::Dict(__d) = &mut self.pred_mut().events { std::sync::Arc::make_mut(__d).insert(id.as_deref().unwrap_or("null").to_string(), Value::from(&event)); }
             }
             if (handle.is_some()) {
-                if let Value::Dict(__d) = &mut self.pred_mut().events { std::sync::Arc::make_mut(__d).insert(handle.as_deref().unwrap_or("null").to_string(), event.clone()); }
+                if let Value::Dict(__d) = &mut self.pred_mut().events { std::sync::Arc::make_mut(__d).insert(handle.as_deref().unwrap_or("null").to_string(), Value::from(&event)); }
             }
             if (slug.is_some()) {
-                if let Value::Dict(__d) = &mut self.pred_mut().events_by_slug { std::sync::Arc::make_mut(__d).insert(slug.as_deref().unwrap_or("null").to_string(), event); }
+                if let Value::Dict(__d) = &mut self.pred_mut().events_by_slug { std::sync::Arc::make_mut(__d).insert(slug.as_deref().unwrap_or("null").to_string(), Value::from(&event)); }
             }
         }
         }
@@ -863,17 +863,17 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         let mut j: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { j += 1; } __for_first_20 = false; j < (outcomesList.len() as i64) } {
-            let mut oc: Value = self.safe_dict(&outcomesList, Value::Int(j), &[]);
-            if (oc == Value::Null) {
+            let mut oc: Option<crate::value::Dict> = self.safe_dict_or_o(&outcomesList, Value::Int(j), &Value::Null);
+            if (oc.is_none()) {
                 continue;
             }
             let mut ocSymbol: Option<String> = self.safe_string2_opt(&oc, Value::Str("outcome".into()), Value::Str("symbol".into()), &[]);
-            let ocId: Value = self.safe_string2(&oc, Value::Str("outcomeId".into()), Value::Str("id".into()), &[]);
+            let ocId: Option<String> = self.safe_string2_opt(&oc, Value::Str("outcomeId".into()), Value::Str("id".into()), &[]);
             // assign unconditionally — safeString2 keeps the canonical key when present
             // and falls back to the legacy one, so this never clobbers and avoids a
             // missing-key access that throws in Python/PHP, unlike TS undefined
-            if let Value::Dict(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("outcomeId".into(), ocId.clone()); }
-            { let __be_tmp = self.safe_string2(&oc, Value::Str("market".into()), Value::Str("marketSymbol".into()), &[]); if let Value::Dict(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("market".into(), __be_tmp); } }
+            if let Some(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("outcomeId".into(), Value::from(&ocId)); }
+            { let __be_tmp = self.safe_string2(&oc, Value::Str("market".into()), Value::Str("marketSymbol".into()), &[]); if let Some(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("market".into(), __be_tmp); } }
             if (ocSymbol.is_some()) {
                 // shortenSlug is lossy, so two different markets can produce the same handle.
                 // on a real collision of same handle but different outcomeId, disambiguate the
@@ -882,11 +882,11 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                 let existing: Option<crate::value::Dict> = (if let Some(__d) = &self.pred().outcomes { if let Some(Value::Dict(__m)) = __d.get(ocSymbol.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 if (existing.is_some()) {
                     let existingId: Option<String> = self.safe_string_k_opt(&existing, "outcomeId", &[]);
-                    if (existingId.is_some()) && (ocId != Value::Null) && ((existingId.as_deref() != ocId.as_str())) {
-                        let idLen: i64 = ocId.len() as i64;
-                        let mut suffix: Value = ocId.clone();
+                    if (existingId.is_some()) && (ocId.is_some()) && ((existingId.as_deref() != ocId.as_deref())) {
+                        let idLen: i64 = ocId.as_deref().map_or(0, |__s| __s.chars().count()) as i64;
+                        let mut suffix: Value = Value::from(&ocId);
                         if idLen > 6 {
-                            suffix = (match (&(ocId), (match &(Value::Int((idLen - 6))) { Value::Int(__n) => Some(*__n), Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None }).unwrap_or(0), (match &(Value::Null) { Value::Int(__n) => Some(*__n),
+                            suffix = (match (&(Value::from(&ocId)), (match &(Value::Int((idLen - 6))) { Value::Int(__n) => Some(*__n), Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None }).unwrap_or(0), (match &(Value::Null) { Value::Int(__n) => Some(*__n),
                                 Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None })) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b,
                                 __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null });
@@ -894,13 +894,13 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         ocSymbol = Some(format!("{}{}", Value::Str(format!("{}{}", ocSymbol.as_deref().unwrap_or("null"), "_").into()), (if let Some(__s) = suffix.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null })));
                     }
                 }
-                if let Value::Dict(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("outcome".into(), Value::from(ocSymbol.as_deref())); }
-                if let Some(__d) = &mut self.pred_mut().outcomes { std::sync::Arc::make_mut(__d).insert(ocSymbol.as_deref().unwrap_or("null").to_string(), oc.clone()); }
+                if let Some(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("outcome".into(), Value::from(ocSymbol.as_deref())); }
+                if let Some(__d) = &mut self.pred_mut().outcomes { std::sync::Arc::make_mut(__d).insert(ocSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&oc)); }
             }  else {
-                if let Value::Dict(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("outcome".into(), ocSymbol.map(Value::from).unwrap_or(Value::Null)); }
+                if let Some(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("outcome".into(), ocSymbol.map(Value::from).unwrap_or(Value::Null)); }
             }
-            if (ocId != Value::Null) {
-                if let Value::Dict(__d) = &mut self.pred_mut().outcomes_by_id { std::sync::Arc::make_mut(__d).insert(ocId.to_string(), oc); }
+            if (ocId.is_some()) {
+                if let Value::Dict(__d) = &mut self.pred_mut().outcomes_by_id { std::sync::Arc::make_mut(__d).insert(Value::from(&ocId).to_string(), Value::from(&oc)); }
             }
         }
         }
@@ -2078,11 +2078,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 cost = crate::precise::Precise::stringMul(&filled, &multiplyPrice).as_str().map(str::to_owned);
             }
         }
-        let mut fee: Value = self.safe_dict_k(&outcomeOrder, "fee", &[]);
+        let mut fee: Option<crate::value::Dict> = self.safe_dict_k_o(&outcomeOrder, "fee");
         // own-line length reads so the regex transpiler emits count() (array), not strlen()
         let feeListLength: i64 = feeList.len() as i64;
-        if (fee == Value::Null) && (feeListLength > 0) {
-            fee = self.safe_dict(Value::Arr(self.reduce_fees_by_currency(Value::from(feeList))), Value::Int(0), &[]);
+        if (fee.is_none()) && (feeListLength > 0) {
+            fee = self.safe_dict_or_o(Value::Arr(self.reduce_fees_by_currency(Value::from(feeList))), Value::Int(0), &Value::Null);
         }
         // derive timeInForce/postOnly the same way the crypto safeOrder does (prediction has no
         // trigger orders, so the isTriggerOrSLTp guard collapses): a market order defaults to IOC
@@ -2124,7 +2124,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("filled".to_string(), self.parse_number(filled.map(Value::from).unwrap_or(Value::Null), &[]));
                 m.insert("remaining".to_string(), self.parse_number(remaining.map(Value::from).unwrap_or(Value::Null), &[]));
                 m.insert("cost".to_string(), self.parse_number(cost.map(Value::from).unwrap_or(Value::Null), &[]));
-                m.insert("fee".to_string(), fee);
+                m.insert("fee".to_string(), Value::from(&fee));
                 m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(&outcomeOrder, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
                 m.insert("postOnly".to_string(), (if (postOnlyValue.is_some()) { postOnlyValue.map_or(Value::Null, Value::Bool) } else { derivedPostOnly }));
                 m.insert("trades".to_string(), Value::Arr(trades));
@@ -2373,11 +2373,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_29: bool = true;
             while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (rows.len() as i64) } {
-            let parsed: Value = Value::Dict(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_trade(self, self.safe_dict(&rows, Value::Int(i), &[Value::Map({
+            let parsed: crate::value::Dict = <Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_trade(self, self.safe_dict(&rows, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(outcomeObj.clone()).as_ref()));
-            let trade: crate::value::Dict = self.extend_t(parsed, &[&params]);
+})]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(outcomeObj.clone()).as_ref());
+            let trade: crate::value::Dict = self.extend_t(&parsed, &[&params]);
             std::sync::Arc::make_mut(&mut results).push(Value::Dict(trade));
         }
         }
@@ -2413,11 +2413,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_30: bool = true;
             while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (rows.len() as i64) } {
-            let parsed: Value = Value::Dict(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_order(self, self.safe_dict(&rows, Value::Int(i), &[Value::Map({
+            let parsed: crate::value::Dict = <Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_order(self, self.safe_dict(&rows, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(outcomeObj.clone()).as_ref()));
-            let order: crate::value::Dict = self.extend_t(parsed, &[&params]);
+})]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(outcomeObj.clone()).as_ref());
+            let order: crate::value::Dict = self.extend_t(&parsed, &[&params]);
             std::sync::Arc::make_mut(&mut results).push(Value::Dict(order));
         }
         }
@@ -2450,11 +2450,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_31: bool = true;
             while { if !__for_first_31 { i += 1; } __for_first_31 = false; i < (rows.len() as i64) } {
-            let parsed: Value = Value::Dict(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_position(self, self.safe_dict(&rows, Value::Int(i), &[Value::Map({
+            let parsed: crate::value::Dict = <Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_position(self, self.safe_dict(&rows, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), None));
-            let position: crate::value::Dict = self.extend_t(parsed, &[&params]);
+})]), None);
+            let position: crate::value::Dict = self.extend_t(&parsed, &[&params]);
             results.push(position);
         }
         }

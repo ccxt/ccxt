@@ -81,7 +81,7 @@ impl crate::exchange_generated::ExchangeBase for Coinbaseinternational {
                 "handle_heartbeat" => self.handle_heartbeat(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default())).await,
                 "handle_message" => { self.handle_message(args.get(0).cloned().unwrap_or(crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "logout_ws" => { self.logout_ws(&args[..].iter().collect::<Vec<_>>()).await; crate::Value::Null },
-                "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_ohlcv" => Value::Arr(self.parse_ws_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "ping" => self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null))),
                 "request_id" => crate::Value::from(self.request_id()),
@@ -169,7 +169,7 @@ impl Coinbaseinternational {
             "handle_ticker" => { self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_trades" => { self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "logout_ws" => crate::exchange_stubs::enqueue_spawn("logout_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "parse_ws_bid_ask" => { Value::Dict(self.parse_ws_bid_ask(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
+            "parse_ws_bid_ask" => { Value::Dict(self.parse_ws_bid_ask(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ohlcv" => { Value::Arr(self.parse_ws_ohlcv(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "ping" => { self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null))); },
             "request_id" => { self.request_id(); },
@@ -370,8 +370,8 @@ impl Coinbaseinternational {
             let mut params: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("grant_type".to_string(), Value::Str("client_credentials".into()));
-                    m.insert("client_id".to_string(), self.apiKey.clone());
-                    m.insert("client_secret".to_string(), self.secret.clone());
+                    m.insert("client_id".to_string(), Value::from(&self.apiKey));
+                    m.insert("client_secret".to_string(), Value::from(&self.secret));
                 m
             });
             if (self.parent.is_native_deribit_credentials().as_bool() == Some(false)) {
@@ -1527,29 +1527,28 @@ impl Coinbaseinternational {
     pub fn handle_bid_ask(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         let params: crate::value::Dict = message.key_dict("params");
         let data: crate::value::Dict = self.safe_dict_k_t(&params, "data");
-        let ticker: crate::value::Dict = self.parse_ws_bid_ask(&data, None);
+        let ticker: crate::value::Dict = self.parse_ws_bid_ask(Some(&data), None);
         let symbol: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
         if let Value::Dict(__d) = &mut self.bidsasks { std::sync::Arc::make_mut(__d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::from(&ticker)); }
         let channel: Option<String> = self.safe_string_k_opt(&params, "channel", &[]);
         client.resolve(Value::Dict(ticker), channel.as_deref());
 }
 
-    pub fn parse_ws_bid_ask(&self, ticker: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let ticker: Value = ticker.into();
-        let marketId: Option<String> = self.safe_string_k_opt(&ticker, "instrument_name", &[]);
+    pub fn parse_ws_bid_ask(&self, ticker: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
+        let marketId: Option<String> = self.safe_string_k_opt(ticker, "instrument_name", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&ticker, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(ticker, "timestamp", &[]).as_i64();
         return self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("bid".to_string(), self.safe_string_k(&ticker, "best_bid_price", &[]));
-        m.insert("bidVolume".to_string(), self.safe_string_k(&ticker, "best_bid_amount", &[]));
-        m.insert("ask".to_string(), self.safe_string_k(&ticker, "best_ask_price", &[]));
-        m.insert("askVolume".to_string(), self.safe_string_k(&ticker, "best_ask_amount", &[]));
-        m.insert("info".to_string(), ticker);
+        m.insert("bid".to_string(), self.safe_string_k(ticker, "best_bid_price", &[]));
+        m.insert("bidVolume".to_string(), self.safe_string_k(ticker, "best_bid_amount", &[]));
+        m.insert("ask".to_string(), self.safe_string_k(ticker, "best_ask_price", &[]));
+        m.insert("askVolume".to_string(), self.safe_string_k(ticker, "best_ask_amount", &[]));
+        m.insert("info".to_string(), Value::from(ticker));
     m
 }), Some(&marketResolved));
 
@@ -2194,7 +2193,7 @@ impl Coinbaseinternational {
         orderbook.set_book_meta("nonce", self.safe_integer_k(&data, "change_id", &[]));
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(timestamp));
-        CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
+        CacheStore::put(&mut self.orderbooks, &symbol, &orderbook);
         if (channel.is_some()) {
             client.resolve(Value::from(&orderbook), channel.as_deref());
         }
@@ -2265,12 +2264,16 @@ impl Coinbaseinternational {
         let errorCode: Option<String> = self.safe_string_k_opt(&error, "code", &[]);
         let errorMessage: Option<String> = self.safe_string_k_opt(&error, "message", &[]);
         let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str());
-            self.throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, feedback.as_str());
-            panic!("{}", crate::exchange_errors::exchange_error(feedback));
-        }));
-        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+        let _try_result: Result<bool, String> = ('__try: {
+            if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
+        });
+        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             let requestId: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             let authRequestId: Option<String> = self.safe_string_k_opt(&self.options, "wsAuthRequestId", &[]);
             let messageHash: Option<String> = (if (requestId == authRequestId) { Some("authenticated".to_string()) } else { requestId });
@@ -2383,9 +2386,9 @@ impl Coinbaseinternational {
         let expiresIn: i64 = self.safe_integer_k(&result, "expires_in", &[Value::Int(900)]).as_i64().unwrap_or(900);
         let ratio: Option<f64> = self.safe_number_k(&self.options, "wsAuthRefreshRatio", &[]).as_f64();
         let refreshRatio: f64 = ratio.unwrap_or(0.8);
-        let now: Value = Value::Int(self.milliseconds());
-        { let __be_tmp = self.sum(&[now.clone(), Value::from(self.parse_to_int(Value::Float(((((expiresIn * 1000)) as f64) * refreshRatio))))]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("wsAuthRefreshAt".into(), __be_tmp); } }
-        client.set_last_pong(&now);
+        let now: i64 = self.milliseconds();
+        { let __be_tmp = self.sum(&[Value::Int(now), Value::from(self.parse_to_int(Value::Float(((((expiresIn * 1000)) as f64) * refreshRatio))))]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("wsAuthRefreshAt".into(), __be_tmp); } }
+        client.set_last_pong(&Value::Int(now));
         client.resolve(&result, "authenticated");
 }
 
@@ -2425,8 +2428,8 @@ impl Coinbaseinternational {
             let mut paramsAuth: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("grant_type".to_string(), Value::Str("client_credentials".into()));
-                    m.insert("client_id".to_string(), self.apiKey.clone());
-                    m.insert("client_secret".to_string(), self.secret.clone());
+                    m.insert("client_id".to_string(), Value::from(&self.apiKey));
+                    m.insert("client_secret".to_string(), Value::from(&self.secret));
                 m
             });
             if (self.parent.is_native_deribit_credentials().as_bool() == Some(false)) {

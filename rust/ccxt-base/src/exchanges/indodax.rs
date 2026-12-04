@@ -230,14 +230,13 @@ impl crate::exchange::DerivedExchange for Indodax {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let balances: crate::value::Dict = self.safe_dict_k_t(&response, "return");
+        let balances: crate::value::Dict = self.safe_dict_k_t(response, "return");
         let free: crate::value::Dict = self.safe_dict_k_t(&balances, "balance");
         let used: crate::value::Dict = self.safe_dict_k_t(&balances, "balance_hold");
         let timestamp: Option<i64> = self.safe_timestamp_k(&balances, "server_time", &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
             m
@@ -382,7 +381,7 @@ impl crate::exchange::DerivedExchange for Indodax {
             privateHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
-                    m.insert("Key".to_string(), self.apiKey.clone());
+                    m.insert("Key".to_string(), Value::from(&self.apiKey));
                     m.insert("Sign".to_string(), Value::from(self.hmac(self.encode(Value::from(privateBody.as_deref())), self.encode(&self.secret), "sha512", &[])));
                 m
             }));

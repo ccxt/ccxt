@@ -256,8 +256,8 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         let marketId: Option<String> = self.safe_string_k_opt(order, "instId", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let mut timestamp: Option<i64> = self.safe_integer_k(order, "cTime", &[]).as_i64();
-        let timestampString: Value = self.safe_string_k(order, "cTime", &[Value::Str("".into())]);
-        if ((timestampString.len() as i64) as f64) < ((13i64) as f64) {
+        let timestampString: Option<String> = self.safe_string_k_opt(order, "cTime", &[&Value::Str("".into())]);
+        if ((timestampString.as_deref().map_or(0, |__s| __s.chars().count()) as i64) as f64) < ((13i64) as f64) {
             timestamp = self.safe_timestamp_k(order, "cTime", &[]).as_i64();
         }
         let state: Option<String> = self.safe_string_k_opt(order, "state", &[]);
@@ -466,7 +466,6 @@ impl crate::exchange::DerivedExchange for Deepcoin {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         //     {
         //         "code": "0",
@@ -483,7 +482,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -816,7 +815,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
             let mut payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", dateTime.as_deref().unwrap_or("null"), method).into()), "/").into()), requestPath);
             let mut privateHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("DC-ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("DC-ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("DC-ACCESS-TIMESTAMP".to_string(), dateTime.map(Value::from).unwrap_or(Value::Null));
                     m.insert("DC-ACCESS-PASSPHRASE".to_string(), self.password.clone());
                     m.insert("appid".to_string(), Value::Str("200103".into()));
@@ -1800,15 +1799,12 @@ impl Deepcoin {
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (symbols.len() as i64) } {
             let symbol: Option<&str> = symbols.get(i as usize).and_then(Value::as_str);
-            let market: Value = self.safe_dict(&result, Value::from(symbol.as_deref()), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+            let market: crate::value::Dict = self.safe_dict_or(&result, Value::from(symbol.as_deref()), &Value::Null);
             let isSwap: bool = self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false);
             if isSwap {
                 let additionalId: String = format!("{}{}", self.safe_string_k(&market, "baseId", &[Value::Str("".into())]), self.safe_string_k(&market, "quoteId", &[Value::Str("".into())]));
                 if (self.markets_by_id.is_some()) {
-                    if let Some(__d) = &mut self.markets_by_id { std::sync::Arc::make_mut(__d).insert(additionalId.to_string(), Value::from(vec![market])); }; // some endpoints return swap market id as base+quote
+                    if let Some(__d) = &mut self.markets_by_id { std::sync::Arc::make_mut(__d).insert(additionalId.to_string(), Value::from(vec![Value::from(&market)])); }; // some endpoints return swap market id as base+quote
                 }
             }
         }
@@ -2787,7 +2783,7 @@ impl Deepcoin {
         }  else if !isMarketOrder {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " createOrder() requires a price argument for limit orders")));
         }
-        let mut paramsRequest: Value = Value::Null;
+        let mut paramsRequest: Option<crate::value::Dict> = None;
         if (market).spot {
             let cost: Option<String> = self.safe_string_k_opt(&paramsOrderType, "cost", &[]);
             if (cost.is_some()) {
@@ -2803,7 +2799,7 @@ impl Deepcoin {
             }
             request.insert("side".into(), Value::from(side));
             request.insert("tdMode".into(), Value::Str("cash".into()));
-            paramsRequest = self.omit(&paramsOrderType, Value::from(keysToOmit.clone()), &[]);
+            paramsRequest = Some(self.omit_t(&paramsOrderType, Value::from(keysToOmit.clone()), &[]));
         }  else {
             request.insert("sz".into(), Value::from(self.amount_to_precision(symbol, Value::from(amount))));
             let paramsOmitted: crate::value::Dict = self.omit_t(&paramsOrderType, Value::from(keysToOmit), &[]);
@@ -2814,7 +2810,7 @@ impl Deepcoin {
             let mrgPositionparamsMrgPositionVariable = self.handle_option_string_and_params(&paramsMarginMode, Value::Str("createOrder".into()), Value::Str("mrgPosition".into()), &[Value::Str("merge".into())]);
             let mrgPosition: Option<String> = mrgPositionparamsMrgPositionVariable.0.as_str().map(str::to_owned);
             let paramsMrgPosition: crate::value::Dict = mrgPositionparamsMrgPositionVariable.1;
-            paramsRequest = Value::from(&paramsMrgPosition);
+            paramsRequest = Some(std::sync::Arc::clone(&paramsMrgPosition));
             request.insert("mrgPosition".into(), mrgPosition.map(Value::from).unwrap_or(Value::Null));
             let mut posSide: Option<String> = None;
             let reduceOnly: bool = self.safe_bool_k_opt(&paramsMrgPosition, "reduceOnly", &[Value::Bool(false)]).unwrap_or(false);
@@ -2833,7 +2829,7 @@ impl Deepcoin {
             }
             request.insert("posSide".into(), posSide.map(Value::from).unwrap_or(Value::Null));
         }
-        return self.extend_t(Value::Map(request), &[paramsRequest]);
+        return self.extend_t(Value::Map(request), &[Value::from(&paramsRequest)]);
 }
 
     pub fn create_trigger_order_request(&self, symbol: Option<&str>, type_var: Option<&str>, side: Option<&str>, amount: Option<f64>, price: Option<f64>, optional_args: &[&Value]) -> crate::value::Dict {
@@ -4419,8 +4415,8 @@ impl Deepcoin {
             self.throw_broadly_matched_exception(self.exceptions.at("broad"), &msg, feedback.as_str());
             panic!("{}", crate::exchange_errors::exchange_error(feedback));
         }  else {
-            let list: Value = self.safe_list_k(&data, "list", &[Value::from(vec![])]);
-            if (data.contains_key("list")) && (list == Value::Null) {
+            let list: crate::value::List = self.safe_list_k_t(&data, "list");
+            if (data.contains_key("list")) && (false) {
                 panic!("{}", crate::exchange_errors::null_response(feedback));
             }
         }

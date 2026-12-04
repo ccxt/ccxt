@@ -358,7 +358,7 @@ impl Bithumb {
     }
 
     pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         //
         // generation 1
@@ -1102,8 +1102,9 @@ impl Bithumb {
             }
         }
         }
-        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), message.clone()); }
-        let timestamp: Option<i64> = self.safe_integer_k(message, "timestamp", &[]).as_i64();
+        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), Value::Null); }
+        let timestamp: Option<i64> = self.safe_integer_k(&message, "timestamp", &[]).as_i64();
+        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), message); }
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(timestamp)); }
         { let __be_tmp = self.iso8601(timestamp); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __be_tmp); } }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
@@ -1127,24 +1128,21 @@ impl Bithumb {
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let mut subscriptions: Value = self.safe_dict_k(&wsOptions, "gen2Subscriptions", &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]);
-        if let Value::Dict(__d) = &mut subscriptions { std::sync::Arc::make_mut(__d).insert(subscriptionType.to_string(), subscription); }
-        wsOptions.insert("gen2Subscriptions".into(), subscriptions.clone());
+        let mut subscriptions: crate::value::Dict = self.safe_dict_k_t(&wsOptions, "gen2Subscriptions");
+        { let __d = &mut subscriptions; std::sync::Arc::make_mut(__d).insert(subscriptionType.to_string(), subscription); }
+        wsOptions.insert("gen2Subscriptions".into(), Value::from(&subscriptions));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), Value::Map(wsOptions)); }
         let mut request: Vec<Value> = vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("ticket".to_string(), Value::Str("ccxt".into()));
     m
 })];
-        let mut keys: Vec<&str> = subscriptions.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let mut keys: Vec<&str> = Some(subscriptions.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (keys.len() as i64) } {
-            request.push((if let (Some(__m), Some(__k)) = (subscriptions.as_map(), keys.get(i as usize).copied()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }));
+            request.push((if let (Some(__m), Some(__k)) = (Some(subscriptions.as_ref()), keys.get(i as usize).copied()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }));
         }
         }
         return std::sync::Arc::new(request);
@@ -1164,7 +1162,7 @@ impl Bithumb {
         if (authenticated.is_none()) {
             let payload: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("access_key".to_string(), self.apiKey.clone());
+                    m.insert("access_key".to_string(), Value::from(&self.apiKey));
                     m.insert("nonce".to_string(), Value::from(self.uuid(&[])));
                     m.insert("timestamp".to_string(), Value::Int(self.milliseconds()));
                 m

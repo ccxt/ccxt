@@ -114,7 +114,7 @@ impl Onetrading {
             "parse_trading_order" => { Value::Dict(self.parse_trading_order(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ticker" => { Value::Dict(self.parse_ws_ticker(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref(),
                 args.get(2).copied().cloned().unwrap_or(crate::Value::Null), args.get(3).copied().cloned().unwrap_or(crate::Value::Null))); },
-            "update_balance" => { self.update_balance(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "update_balance" => { self.update_balance(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref()); },
             "watch_balance" => crate::exchange_stubs::enqueue_spawn("watch_balance", args.iter().copied().cloned().collect::<Vec<_>>()),
             "watch_many" => crate::exchange_stubs::enqueue_spawn("watch_many", args.iter().copied().cloned().collect::<Vec<_>>()),
             "watch_my_trades" => crate::exchange_stubs::enqueue_spawn("watch_my_trades", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -400,8 +400,8 @@ impl Onetrading {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let symbolsNormalized: Value = self.market_symbols(&[&symbols]).map_or(Value::Null, Value::Arr);
-        let symbolsList: Value = (if (symbolsNormalized == Value::Null) { Value::from(vec![]) } else { symbolsNormalized });
+        let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
+        let symbolsList: Option<crate::value::List> = (if (symbolsNormalized.is_none()) { Some(std::sync::Arc::new(vec![])) } else { symbolsNormalized.as_ref().map(std::sync::Arc::clone) });
         let subscriptionHash: String = "MARKET_TICKER".to_string();
         let messageHash: String = "tickers".to_string();
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -415,8 +415,8 @@ impl Onetrading {
 })]));
             m
         });
-        let tickers: Value = self.watch_many(messageHash.as_str(), &mut request, subscriptionHash.as_str(), &[&symbolsList, &Value::Dict(params)]).await;
-        return Value::Dict(self.filter_by_array_dict(tickers, Value::Str("symbol".into()), symbolsList));
+        let tickers: Value = self.watch_many(messageHash.as_str(), &mut request, subscriptionHash.as_str(), &[&Value::from(&symbolsList), &Value::Dict(params)]).await;
+        return Value::Dict(self.filter_by_array_dict(tickers, Value::Str("symbol".into()), Value::from(&symbolsList)));
         Value::Null
         }).await?))
     }
@@ -1300,7 +1300,7 @@ impl Onetrading {
             if (updateType.as_deref() == Some("ORDER_CLOSED")) && crate::precise::Precise::stringEq(&filled, &Value::Str("0".into())).as_bool() == Some(true) {
                 status = Value::Str("canceled".into());
             }
-            let orderObject: Value = Value::Map({
+            let orderObject: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
@@ -1309,7 +1309,7 @@ impl Onetrading {
                     m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
                 m
             });
-            self.orders.append(orderObject);
+            self.orders.append(Value::from(&orderObject));
         }  else {
             let parsed: crate::value::Dict = self.parse_order(Value::from(&update), None);
             symbol = self.safe_string_k_opt(&parsed, "symbol", &[&Value::Str("".into())]);
@@ -1325,7 +1325,7 @@ impl Onetrading {
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (balanceKeys.len() as i64) } {
             let newBalance: Option<crate::value::Dict> = (if let Some(__k) = balanceKeys.get(i as usize).and_then(Value::as_str) { if let Some(Value::Dict(__m)) = update.get(__k) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             if (newBalance.is_some()) {
-                self.update_balance(&newBalance);
+                self.update_balance(newBalance.as_ref());
             }
         }
         }
@@ -1351,8 +1351,7 @@ impl Onetrading {
         return self.safe_string_opt(&statuses, &status, &[&status]);
 }
 
-    pub fn update_balance(&mut self, balance: impl Into<crate::Value>) {
-        let mut balance: Value = balance.into();
+    pub fn update_balance(&mut self, balance: Option<&crate::value::Dict>) {
         //
         //     {
         //         "currency_code": "EUR",
@@ -1361,10 +1360,10 @@ impl Onetrading {
         //         "new_locked": "0.15949533"
         //     }
         //
-        let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency_code", &[]);
+        let currencyId: Option<String> = self.safe_string_k_opt(balance, "currency_code", &[]);
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
         let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
-        account.insert("free".into(), self.safe_string_k(&balance, "new_available", &[]));
+        account.insert("free".into(), self.safe_string_k(balance, "new_available", &[]));
         account.insert("used".into(), self.safe_string_k(balance, "new_locked", &[]));
         if (code.is_some()) {
             { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account)); }
@@ -1391,7 +1390,7 @@ impl Onetrading {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params = get_arg(optional_args, 3, Value::Map({
@@ -1406,12 +1405,12 @@ impl Onetrading {
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let timeframes: crate::value::Dict = self.safe_dict_k_t(&self.options, "timeframes");
-        let timeframeId: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = timeframes.get(timeframe.as_str().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
+        let timeframeId: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = timeframes.get(Some(timeframe).unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (timeframeId.is_none()) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " this interval is not supported, please provide one of the supported timeframes")));
         }
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv.", symbolValue).into()), ".").into()), timeframe);
-        let subscriptionHash: Value = Value::Str("CANDLESTICKS".into());
+        let subscriptionHash: String = "CANDLESTICKS".to_string();
         let client: Value = self.safe_value(self.clients.clone(), Value::from(url.as_deref()), &[]);
         let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let mut type_var: String = "SUBSCRIBE".to_string();
@@ -1420,13 +1419,13 @@ impl Onetrading {
             m
         });
         if (client != Value::Null) {
-            subscription = self.safe_dict(&__ch.subscriptions, subscriptionHash.clone(), &[]);
+            subscription = self.safe_dict(&__ch.subscriptions, Value::from(subscriptionHash.as_str()), &[]);
             if (subscription != Value::Null) {
                 let ohlcvMarket: crate::value::Dict = (if let Value::Dict(__d) = &subscription { if let Some(Value::Dict(__m)) = __d.get(marketId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
-                let marketSubscribed: bool = self.safe_bool_opt(&ohlcvMarket, timeframe.clone(), &[Value::Bool(false)]).unwrap_or(false);
+                let marketSubscribed: bool = self.safe_bool_opt(&ohlcvMarket, timeframe, &[Value::Bool(false)]).unwrap_or(false);
                 if !marketSubscribed {
                     type_var = "UPDATE_SUBSCRIPTION".to_string();
-                    __ch.add_subscription(&subscriptionHash, Value::Null);
+                    __ch.add_subscription(&Value::from(subscriptionHash.as_str()), Value::Null);
                 }
             }  else {
                 subscription = Value::Map({
@@ -1465,7 +1464,7 @@ impl Onetrading {
                                 let mut ii: i64 = 0;
                 let mut __for_first_6: bool = true;
                 while { if !__for_first_6 { ii += 1; } __for_first_6 = false; ii < (marketIdtimeframes.len() as i64) } {
-                let marketTimeframeId: indexmap::IndexMap<String, Value> = self.safe_dict(&timeframes, timeframe.clone(), &[]).as_map().cloned().unwrap_or_default();
+                let marketTimeframeId: indexmap::IndexMap<String, Value> = self.safe_dict(&timeframes, Value::from(timeframe), &[]).as_map().cloned().unwrap_or_default();
                 let property: indexmap::IndexMap<String, Value> = ({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("instrument_code".to_string(), marketIds.get(i as usize).cloned().unwrap_or(Value::Null));
@@ -1489,7 +1488,7 @@ impl Onetrading {
             m
         });
         let __ws_arg_0 = self.deep_extend(Value::Map(request), &[params]);
-        let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_0, &subscriptionHash, subscription).await.into();
+        let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_0, &Value::from(subscriptionHash.as_str()), subscription).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = ohlcv.get_limit(Some(symbolValue.as_str()), limit);
@@ -1553,7 +1552,7 @@ impl Onetrading {
         }
         stored.append(Value::Arr(parsed));
         if (symbol.is_some()) && (timeframe.is_some()) {
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
         }
         client.resolve(Value::from(&stored), channel.as_str());
 }
@@ -1720,14 +1719,14 @@ impl Onetrading {
             let m = indexmap::IndexMap::new();
             m
         }), &[&subscription]);
-        let instrumentCodes: Value = Value::Array(subscribed.keys().cloned().map(Value::from).collect());
+        let instrumentCodes: crate::value::List = std::sync::Arc::new(subscribed.keys().cloned().map(Value::from).collect());
         let __ws_arg_1 = self.safe_dict(self.safe_list(&*request, Value::Str("channels".into()), &[Value::from(vec![])]), Value::Int(0), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]);
         let channel: crate::value::Dict = self.extend_t(__ws_arg_1, &[Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("instrument_codes".to_string(), instrumentCodes);
+                m.insert("instrument_codes".to_string(), Value::from(&instrumentCodes));
             m
         })]);
         request.insert("channels".into(), Value::from(vec![Value::Dict(channel)]));
@@ -1752,7 +1751,7 @@ impl Onetrading {
             let request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("type".to_string(), Value::Str("AUTHENTICATE".into()));
-                    m.insert("api_token".to_string(), self.apiKey.clone());
+                    m.insert("api_token".to_string(), Value::from(&self.apiKey));
                 m
             });
             let __ws_arg_3 = self.extend(Value::Map(request), &[params]);

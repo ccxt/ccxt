@@ -374,7 +374,7 @@ impl Ndax {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -396,7 +396,7 @@ impl Ndax {
             let mut m = indexmap::IndexMap::new();
                 m.insert("OMSId".to_string(), Value::from(omsId));
                 m.insert("InstrumentId".to_string(), self.safe_integer_k(&market, "id", &[]));
-                m.insert("Interval".to_string(), Value::from(self.parse_to_int(self.safe_string(&self.timeframes, timeframe.clone(), &[timeframe]))));
+                m.insert("Interval".to_string(), Value::from(self.parse_to_int(self.safe_string(&self.timeframes, timeframe, &[Value::from(timeframe)]))));
                 m.insert("IncludeLastCount".to_string(), Value::Int(100));
             m
         });
@@ -480,7 +480,7 @@ impl Ndax {
                 if (stored.is_none()) {
                     let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                     stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
                 }
                 let length: i64 = Value::Int(CacheSlot::size(&stored)).as_i64().unwrap_or_default();
                 let previous: Value = self.safe_value(Value::from(&stored), Value::Int((length - 1)), &[]);
@@ -568,10 +568,7 @@ impl Ndax {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let mut limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         let omsId: i64 = self.safe_integer_k(&self.options, "omsId", &[Value::Int(1)]).as_i64().unwrap_or(1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -611,10 +608,10 @@ impl Ndax {
                 m.insert("marketId".to_string(), Value::from((market).id.as_deref()));
                 m.insert("method".to_string(), Value::Str("handle_order_book_subscription".into()));
                 m.insert("limit".to_string(), Value::from(limitValue));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
+        let message: crate::value::Dict = self.extend_t(Value::Map(request), &[Value::Dict(params)]);
         let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null

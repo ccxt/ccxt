@@ -274,11 +274,10 @@ impl crate::exchange::DerivedExchange for Luno {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let wallets: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "balance"));
+        let wallets: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "balance"));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -430,7 +429,7 @@ impl crate::exchange::DerivedExchange for Luno {
         }
         if (apiName.as_deref() == Some("private")) || (apiName.as_deref() == Some("exchangePrivate")) {
             self.check_required_credentials(&[]);
-            let auth: String = self.string_to_base64(Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.apiKey, ":").into()), self.secret).into()), &[]);
+            let auth: String = self.string_to_base64(Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.apiKey.as_deref().unwrap_or("null"), ":").into()), self.secret.as_deref().unwrap_or("null")).into()), &[]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Authorization".to_string(), Value::Str(format!("{}{}", "Basic ", auth).into()));

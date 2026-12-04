@@ -512,7 +512,6 @@ impl crate::exchange::DerivedExchange for Bitrue {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // spot
         //
@@ -561,10 +560,10 @@ impl crate::exchange::DerivedExchange for Bitrue {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
-        let timestamp: Option<i64> = self.safe_integer_k(&response, "updateTime", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(response, "updateTime", &[]).as_i64();
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list2_t(response, Value::Str("balances".into()), Value::Str("account".into())));
         {
                         let mut i: i64 = 0;
@@ -972,14 +971,14 @@ impl crate::exchange::DerivedExchange for Bitrue {
                     url.push_str(&format!("{}{}", "?", signedQuery));
                     requestHeaders = Some(crate::value::Dict::new({
                         let mut m = indexmap::IndexMap::new();
-                            m.insert("X-MBX-APIKEY".to_string(), self.apiKey.clone());
+                            m.insert("X-MBX-APIKEY".to_string(), Value::from(&self.apiKey));
                         m
                     }));
                 }  else {
                     requestBody = Some(signedQuery);
                     requestHeaders = Some(crate::value::Dict::new({
                         let mut m = indexmap::IndexMap::new();
-                            m.insert("X-MBX-APIKEY".to_string(), self.apiKey.clone());
+                            m.insert("X-MBX-APIKEY".to_string(), Value::from(&self.apiKey));
                             m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
                         m
                     }));
@@ -1000,7 +999,7 @@ impl crate::exchange::DerivedExchange for Bitrue {
                     let signature: String = self.hmac(self.encode(Value::from(signMessage.as_str())), self.encode(&self.secret), "sha256", &[]);
                     requestHeaders = Some(crate::value::Dict::new({
                         let mut m = indexmap::IndexMap::new();
-                            m.insert("X-CH-APIKEY".to_string(), self.apiKey.clone());
+                            m.insert("X-CH-APIKEY".to_string(), Value::from(&self.apiKey));
                             m.insert("X-CH-SIGN".to_string(), Value::from(signature));
                             m.insert("X-CH-TS".to_string(), Value::from(timestamp.as_str()));
                         m
@@ -1018,7 +1017,7 @@ impl crate::exchange::DerivedExchange for Bitrue {
                     requestHeaders = Some(crate::value::Dict::new({
                         let mut m = indexmap::IndexMap::new();
                             m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                            m.insert("X-CH-APIKEY".to_string(), self.apiKey.clone());
+                            m.insert("X-CH-APIKEY".to_string(), Value::from(&self.apiKey));
                             m.insert("X-CH-SIGN".to_string(), Value::from(signature));
                             m.insert("X-CH-TS".to_string(), Value::from(timestamp));
                         m
@@ -4125,7 +4124,7 @@ impl Bitrue {
             }
             }
         }
-        return (match config.get("cost") { Some(__v) if !matches!(__v, Value::Null) && !matches!(__v, Value::Str(__s) if __s.is_empty()) => __v.clone(), _ => Value::Int(1) });
+        return config.get("cost").filter(|__v| !matches!(*__v, Value::Null) && !matches!(*__v, Value::Str(__s) if __s.is_empty())).cloned().unwrap_or(Value::Int(1));
 
     Value::Null
 }

@@ -1214,7 +1214,7 @@ impl crate::exchange::DerivedExchange for Weex {
             let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("base64".into())]);
             requestHeaders = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-SIGN".to_string(), Value::from(signature));
                     m.insert("ACCESS-PASSPHRASE".to_string(), self.password.clone());
                     m.insert("ACCESS-TIMESTAMP".to_string(), timestamp.map(Value::from).unwrap_or(Value::Null));
@@ -3507,11 +3507,12 @@ impl Weex {
         let response: Value = response.into();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
             m
         });
         let sandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_or(&response, "balances", &response));
+        result.insert("info".into(), response);
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
@@ -3787,10 +3788,7 @@ impl Weex {
 }
 
     pub fn create_contract_order_request(&self, symbol: Option<&str>, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, optional_args: &[&Value]) -> crate::value::Dict {
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let mut params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if (false) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " requires a type argument")));
         }
@@ -3813,7 +3811,7 @@ impl Weex {
         if !isMarketOrder {
             request.insert("price".into(), Value::from(self.price_to_precision(symbol, Value::from(price))));
         }
-        let triggerPricestopLossPricetakeProfitPricequeryVariable = self.handle_trigger_prices_and_params(Value::from(symbol), params.clone(), &[]);
+        let triggerPricestopLossPricetakeProfitPricequeryVariable = self.handle_trigger_prices_and_params(Value::from(symbol), &params, &[]);
         let triggerPrice: Option<String> = triggerPricestopLossPricetakeProfitPricequeryVariable.0;
         let stopLossPrice: Option<String> = triggerPricestopLossPricetakeProfitPricequeryVariable.1;
         let takeProfitPrice: Option<String> = triggerPricestopLossPricetakeProfitPricequeryVariable.2;
@@ -3862,11 +3860,11 @@ impl Weex {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " createOrder() cannot use the timeInForce parameter with trigger orders")));
             }
             request.insert("clientAlgoId".into(), Value::from(clientOrderId.as_deref()));
-            if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("triggerPrice".into(), Value::from(self.price_to_precision(symbol, triggerPrice.map(Value::from).unwrap_or(Value::Null)))); }
+            std::sync::Arc::make_mut(&mut params).insert("triggerPrice".into(), Value::from(self.price_to_precision(symbol, triggerPrice.map(Value::from).unwrap_or(Value::Null))));
             if isMarketOrder {
-                if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("STOP_MARKET".into())); }
+                std::sync::Arc::make_mut(&mut params).insert("type".into(), Value::Str("STOP_MARKET".into()));
             }  else {
-                if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("STOP".into())); }
+                std::sync::Arc::make_mut(&mut params).insert("type".into(), Value::Str("STOP".into()));
             }
             // conditional orders attach take profit / stop loss through the preset* fields instead of tpTriggerPrice/slTriggerPrice
             if hasStopLoss {
@@ -3874,7 +3872,7 @@ impl Weex {
                 request.insert("presetStopLossPrice".into(), Value::from(self.price_to_precision(symbol, stopLossTriggerPrice)));
                 let stopLossPriceType: Option<String> = self.safe_string_k_opt(&stopLoss, "triggerPriceType", &[]);
                 if (stopLossPriceType.is_some()) {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("SlWorkingType".into(), self.encode_trigger_price_type(stopLossPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null)); }
+                    std::sync::Arc::make_mut(&mut params).insert("SlWorkingType".into(), self.encode_trigger_price_type(stopLossPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null));
                 }
             }
             if hasTakeProfit {
@@ -3882,7 +3880,7 @@ impl Weex {
                 request.insert("presetTakeProfitPrice".into(), Value::from(self.price_to_precision(symbol, takeProfitTriggerPrice)));
                 let takeProfitPriceType: Option<String> = self.safe_string_k_opt(&takeProfit, "triggerPriceType", &[]);
                 if (takeProfitPriceType.is_some()) {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("TpWorkingType".into(), self.encode_trigger_price_type(takeProfitPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null)); }
+                    std::sync::Arc::make_mut(&mut params).insert("TpWorkingType".into(), self.encode_trigger_price_type(takeProfitPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null));
                 }
             }
         }  else if isStopLoss || isTakeProfit {
@@ -3902,24 +3900,24 @@ impl Weex {
             if isStopLoss {
                 let stopLossPriceType: Option<String> = self.safe_string2_opt(&params, Value::Str("stopLossPriceType".into()), Value::Str("triggerPriceType".into()), &[]);
                 if (stopLossPriceType.is_some()) {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("SlWorkingType".into(), self.encode_trigger_price_type(stopLossPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null)); }
+                    std::sync::Arc::make_mut(&mut params).insert("SlWorkingType".into(), self.encode_trigger_price_type(stopLossPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null));
                 }
-                if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("triggerPrice".into(), Value::from(self.price_to_precision(symbol, stopLossPrice.map(Value::from).unwrap_or(Value::Null)))); }
+                std::sync::Arc::make_mut(&mut params).insert("triggerPrice".into(), Value::from(self.price_to_precision(symbol, stopLossPrice.map(Value::from).unwrap_or(Value::Null))));
                 if isMarketOrder {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("STOP_MARKET".into())); }
+                    std::sync::Arc::make_mut(&mut params).insert("type".into(), Value::Str("STOP_MARKET".into()));
                 }  else {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("STOP".into())); }
+                    std::sync::Arc::make_mut(&mut params).insert("type".into(), Value::Str("STOP".into()));
                 }
             }  else if isTakeProfit {
                 let takeProfitPriceType: Option<String> = self.safe_string2_opt(&params, Value::Str("takeProfitPriceType".into()), Value::Str("triggerPriceType".into()), &[]);
                 if (takeProfitPriceType.is_some()) {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("TpWorkingType".into(), self.encode_trigger_price_type(takeProfitPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null)); }
+                    std::sync::Arc::make_mut(&mut params).insert("TpWorkingType".into(), self.encode_trigger_price_type(takeProfitPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null));
                 }
-                if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("triggerPrice".into(), Value::from(self.price_to_precision(symbol, takeProfitPrice.map(Value::from).unwrap_or(Value::Null)))); }
+                std::sync::Arc::make_mut(&mut params).insert("triggerPrice".into(), Value::from(self.price_to_precision(symbol, takeProfitPrice.map(Value::from).unwrap_or(Value::Null))));
                 if isMarketOrder {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("TAKE_PROFIT_MARKET".into())); }
+                    std::sync::Arc::make_mut(&mut params).insert("type".into(), Value::Str("TAKE_PROFIT_MARKET".into()));
                 }  else {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("TAKE_PROFIT".into())); }
+                    std::sync::Arc::make_mut(&mut params).insert("type".into(), Value::Str("TAKE_PROFIT".into()));
                 }
             }
         }  else {
@@ -3932,7 +3930,7 @@ impl Weex {
                 request.insert("slTriggerPrice".into(), Value::from(self.price_to_precision(symbol, stopLossTriggerPrice)));
                 let stopLossPriceType: Option<String> = self.safe_string_k_opt(&stopLoss, "triggerPriceType", &[]);
                 if (stopLossPriceType.is_some()) {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("SlWorkingType".into(), self.encode_trigger_price_type(stopLossPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null)); }
+                    std::sync::Arc::make_mut(&mut params).insert("SlWorkingType".into(), self.encode_trigger_price_type(stopLossPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null));
                 }
             }
             if hasTakeProfit {
@@ -3940,7 +3938,7 @@ impl Weex {
                 request.insert("tpTriggerPrice".into(), Value::from(self.price_to_precision(symbol, takeProfitTriggerPrice)));
                 let takeProfitPriceType: Option<String> = self.safe_string_k_opt(&takeProfit, "triggerPriceType", &[]);
                 if (takeProfitPriceType.is_some()) {
-                    if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("TpWorkingType".into(), self.encode_trigger_price_type(takeProfitPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null)); }
+                    std::sync::Arc::make_mut(&mut params).insert("TpWorkingType".into(), self.encode_trigger_price_type(takeProfitPriceType.as_deref()).map(Value::from).unwrap_or(Value::Null));
                 }
             }
         }

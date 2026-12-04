@@ -1242,13 +1242,13 @@ impl crate::exchange::DerivedExchange for Mexc {
                 }
                 url = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", apiUrl.as_deref().unwrap_or("null"), "/api/").into()), self.version).into()), "/").into()), pathValue);
             }
-            let mut urlParams: Value = self.extend(&paramsValue, &[Value::Map({
+            let mut urlParams: crate::value::Dict = self.extend_t(&paramsValue, &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             })]);
             if (access.as_deref() == Some("private")) {
                 if (section.as_deref() == Some("broker")) && ((method.as_str() == Some("POST")) || (method.as_str() == Some("PUT")) || (method.as_str() == Some("DELETE"))) {
-                    urlParams = Value::Map({
+                    urlParams = std::sync::Arc::new({
                         let mut m = indexmap::IndexMap::new();
                             m.insert("timestamp".to_string(), Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
                             m.insert("recvWindow".to_string(), self.safe_integer_k(&self.options, "recvWindow", &[Value::Int(5000)]));
@@ -1256,13 +1256,13 @@ impl crate::exchange::DerivedExchange for Mexc {
                     });
                     requestBody = json_stringify(&paramsValue).as_str().map(str::to_owned);
                 }  else {
-                    if let Value::Dict(__d) = &mut urlParams { std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self))); }
-                    if let Value::Dict(__d) = &mut urlParams { std::sync::Arc::make_mut(__d).insert("recvWindow".into(), self.safe_integer_k(&self.options, "recvWindow", &[Value::Int(5000)])); }
+                    { let __d = &mut urlParams; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self))); }
+                    { let __d = &mut urlParams; std::sync::Arc::make_mut(__d).insert("recvWindow".into(), self.safe_integer_k(&self.options, "recvWindow", &[Value::Int(5000)])); }
                 }
             }
             let mut paramsEncoded: String = "".to_string();
-            if ((Value::Array(urlParams.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
-                paramsEncoded = self.urlencode(urlParams, &[]);
+            if ((Value::Array(Some(urlParams.as_ref()).map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+                paramsEncoded = self.urlencode(&urlParams, &[]);
                 url = format!("{}{}", Value::Str(format!("{}{}", url, "?").into()), paramsEncoded);
             }
             if (access.as_deref() == Some("private")) {
@@ -1271,7 +1271,7 @@ impl crate::exchange::DerivedExchange for Mexc {
                 url = format!("{}{}", Value::Str(format!("{}{}", url, "&signature=").into()), signature);
                 requestHeaders = Some(crate::value::Dict::new({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("X-MEXC-APIKEY".to_string(), self.apiKey.clone());
+                        m.insert("X-MEXC-APIKEY".to_string(), Value::from(&self.apiKey));
                         m.insert("source".to_string(), self.safe_string_k(&self.options, "broker", &[Value::Str("CCXT".into())]));
                     m
                 }));
@@ -1310,11 +1310,11 @@ impl crate::exchange::DerivedExchange for Mexc {
                         url.push_str(&format!("{}{}", "?", payload.as_deref().unwrap_or("null")));
                     }
                 }
-                let auth: String = format!("{}{}", Value::Str(format!("{}{}", self.apiKey, timestamp).into()), payload.as_deref().unwrap_or("null"));
+                let auth: String = format!("{}{}", Value::Str(format!("{}{}", self.apiKey.as_deref().unwrap_or("null"), timestamp).into()), payload.as_deref().unwrap_or("null"));
                 let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
                 requestHeaders = Some(crate::value::Dict::new({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("ApiKey".to_string(), self.apiKey.clone());
+                        m.insert("ApiKey".to_string(), Value::from(&self.apiKey));
                         m.insert("Request-Time".to_string(), Value::from(timestamp));
                         m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
                         m.insert("source".to_string(), self.safe_string_k(&self.options, "broker", &[Value::Str("CCXT".into())]));
@@ -1363,8 +1363,8 @@ impl crate::exchange_generated::ExchangeBase for Mexc {
                     args.get(3).and_then(crate::Value::as_f64), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_text).as_deref(), &args[6.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_swap_order" => self.create_swap_order(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(0).cloned().unwrap_or_default()).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_f64),
                     args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_text).as_deref(), &args[6.min(args.len())..].iter().collect::<Vec<_>>()).await,
-                "custom_parse_balance" => self.custom_parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref()),
-                "fetch_account_helper" => self.fetch_account_helper(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null)).await,
+                "custom_parse_balance" => self.custom_parse_balance(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref()),
+                "fetch_account_helper" => self.fetch_account_helper(args.get(0).and_then(crate::Value::as_text).as_deref(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()).await,
                 "fetch_accounts" => crate::types::IntoRaw::into_raw(self.fetch_accounts(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_bids_asks" => crate::types::IntoRaw::into_raw(self.fetch_bids_asks(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
@@ -1419,7 +1419,7 @@ impl crate::exchange_generated::ExchangeBase for Mexc {
                 "parse_deposit_withdraw_fee" => Value::Dict(self.parse_deposit_withdraw_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_leverage" => Value::Dict(self.parse_leverage(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_leverage_list" => self.parse_leverage_list(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_leverage_list" => self.parse_leverage_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_market_leverage_tiers" => Value::Arr(self.parse_market_leverage_tiers(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1429,7 +1429,7 @@ impl crate::exchange_generated::ExchangeBase for Mexc {
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction_fee" => crate::Value::Dict(self.parse_transaction_fee(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
-                "parse_transaction_fees" => crate::Value::Dict(self.parse_transaction_fees(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
+                "parse_transaction_fees" => crate::Value::Dict(self.parse_transaction_fees(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "reduce_margin" => crate::types::IntoRaw::into_raw(self.reduce_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
@@ -4120,7 +4120,7 @@ impl Mexc {
         let optional_args: &[Value] = &__optional_args;
         let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -4131,7 +4131,7 @@ impl Mexc {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit.as_i64(), timeframe.as_str(), &[&Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit, timeframe.as_str(), &[&Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "timeframes");
         let timeframes: crate::value::Dict = (if let Some(Value::Dict(__m)) = options.get((market).market_type.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
@@ -4162,15 +4162,15 @@ impl Mexc {
                 request.insert("endTime".into(), (if ((since.is_some() && since < Some(latestStart))) { Value::from((if let Some(__m0) = since { Some((__m0 + spotWindow)) } else { None })) } else { Value::from(now) }));
             }
             if omitUntil && (until.is_some()) {
-                if (limit != Value::Null) && (limit != Value::Null) && (limit.as_f64() != Some(0.0)) {
-                    request.insert("startTime".into(), Value::from((if let (Some(__l), Some(__r)) = (until, ((if let Some(__l) = limit.as_i64() { Some(__l * duration) } else { None }))) { Some(__l - __r) } else { None })));
+                if (limit.is_some()) && (limit.is_some()) && (limit.map(|__n| __n as f64) != Some(0.0)) {
+                    request.insert("startTime".into(), Value::from((if let (Some(__l), Some(__r)) = (until, ((if let Some(__l) = limit { Some(__l * duration) } else { None }))) { Some(__l - __r) } else { None })));
                 }  else {
                     let spotWindow: i64 = (500 * duration); // maxLimit is 500 for spot
                     request.insert("startTime".into(), Value::from((if let Some(__l) = until { Some(__l - spotWindow) } else { None })));
                 }
             }
-            if (limit != Value::Null) {
-                request.insert("limit".into(), limit.clone());
+            if (limit.is_some()) {
+                request.insert("limit".into(), Value::from(limit));
             }
             if (until.is_some()) {
                 request.insert("endTime".into(), Value::from((if let Some(__l) = until { Some(__l + 1) } else { None }))); // mexc's endTime is not inclusive, so we add 1 ms to avoid missing the last candle in the results
@@ -4199,8 +4199,8 @@ impl Mexc {
             if (until.is_some()) {
                 request.insert("end".into(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })))));
                 if (since.is_none()) {
-                    if (limit != Value::Null) && (limit != Value::Null) && (limit.as_f64() != Some(0.0)) {
-                        request.insert("start".into(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = ((if let (Some(__l), Some(__r)) = (until, ((if let Some(__l) = limit.as_i64() { Some(__l * duration) } else { None }))) { Some(__l - __r) } else { None })) { Some((__l as f64) / 1000.0) } else { None })))));
+                    if (limit.is_some()) && (limit.is_some()) && (limit.map(|__n| __n as f64) != Some(0.0)) {
+                        request.insert("start".into(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = ((if let (Some(__l), Some(__r)) = (until, ((if let Some(__l) = limit { Some(__l * duration) } else { None }))) { Some(__l - __r) } else { None })) { Some((__l as f64) / 1000.0) } else { None })))));
                     }  else {
                         let swapWindow: i64 = (2000 * duration); // maxLimit is 2000 for swap
                         request.insert("start".into(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = ((if let Some(__l) = until { Some(__l - swapWindow) } else { None })) { Some((__l as f64) / 1000.0) } else { None })))));
@@ -4240,7 +4240,7 @@ impl Mexc {
             let data: Option<crate::value::Dict> = self.safe_dict_k_o(&swapResponse, "data");
             candles = self.convert_trading_view_to_ohlcv(&data, &[Value::Str("time".into()), Value::Str("open".into()), Value::Str("high".into()), Value::Str("low".into()), Value::Str("close".into()), Value::Str("vol".into())]);
         }
-        return Value::Arr(self.parse_ohlc_vs(&candles, Some(&market), &[timeframe, Value::from(since), limit]));
+        return Value::Arr(self.parse_ohlc_vs(&candles, Some(&market), &[timeframe, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -4776,7 +4776,7 @@ impl Mexc {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " createSwapOrder() marginMode parameter should be either \"cross\" or \"isolated\"")));
             }
         }
-        if (type_var.as_str() != Some("limit")) && (type_var.as_str() != Some("market")) && (!self.in_array(type_var.clone(), Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3), Value::Int(4), Value::Int(5), Value::Int(6)]))) {
+        if (type_var.as_str() != Some("limit")) && (type_var.as_str() != Some("market")) && (!self.in_array(&type_var, Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3), Value::Int(4), Value::Int(5), Value::Int(6)]))) {
             panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createSwapOrder() order type must either limit, market, or 1 for limit orders, 2 for post-only orders, 3 for IOC orders, 4 for FOK orders, 5 for market orders or 6 to convert market price to current price")));
         }
         let mut orderType: Option<i64> = Some(0); // typed seed, every branch below assigns it
@@ -5828,12 +5828,11 @@ impl Mexc {
         return self.safe_string_opt(&statuses, &orderType, &[&orderType]);
 }
 
-    pub async fn fetch_account_helper(&mut self, type_var: Option<&str>, params: impl Into<crate::Value>) -> Value {
-        let params: Value = params.into();
+    pub async fn fetch_account_helper(&mut self, type_var: Option<&str>, params: Option<&crate::value::Dict>) -> Value {
         if (type_var == Some("spot")) {
-            return self.spot_private_get_account(&[&params]).await;
+            return self.spot_private_get_account(&[&Value::from(params)]).await;
         }  else if (type_var == Some("swap")) {
-            let response: crate::value::Dict = self.contract_private_get_account_assets(&[&params]).await.unwrap_or_default();
+            let response: crate::value::Dict = self.contract_private_get_account_assets(&[&Value::from(params)]).await.unwrap_or_default();
             return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("balances".to_string(), self.safe_list_k(&response, "data", &[Value::from(vec![])]));
@@ -5871,7 +5870,7 @@ impl Mexc {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let response: crate::value::Dict = (if let Value::Dict(__d) = self.fetch_account_helper(marketType.as_deref(), &query).await { __d } else { Default::default() });
+        let response: crate::value::Dict = (if let Value::Dict(__d) = self.fetch_account_helper(marketType.as_deref(), Some(&query)).await { __d } else { Default::default() });
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "balances"));
         let mut result: Vec<Value> = Vec::new();
         {
@@ -5953,8 +5952,7 @@ impl Mexc {
         }).await?))
     }
 
-    pub fn custom_parse_balance(&self, response: impl Into<crate::Value>, marketType: Option<&str>) -> Value {
-        let response: Value = response.into();
+    pub fn custom_parse_balance(&self, response: Option<&crate::value::Dict>, marketType: Option<&str>) -> Value {
         //
         // spot
         //
@@ -6019,15 +6017,15 @@ impl Mexc {
         let isSwapType: bool = marketType == Some("swap");
         let mut wallet: Option<crate::value::List> = None;
         if isMarginType {
-            wallet = self.safe_list_k_or_o(&response, "assets", Value::from(vec![]));
+            wallet = self.safe_list_k_or_o(response, "assets", Value::from(vec![]));
         }  else if isSwapType {
-            wallet = self.safe_list_k_or_o(&response, "data", Value::from(vec![]));
+            wallet = self.safe_list_k_or_o(response, "data", Value::from(vec![]));
         }  else {
-            wallet = self.safe_list_k_or_o(&response, "balances", Value::from(vec![]));
+            wallet = self.safe_list_k_or_o(response, "balances", Value::from(vec![]));
         }
         let mut result: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         if isMarginType {
@@ -6090,9 +6088,9 @@ impl Mexc {
 
     pub fn parse_balance_helper(&self, entry: &indexmap::IndexMap<String, Value>) -> crate::value::Dict {
         let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
-        account.insert("used".into(), (match entry.get("locked") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        account.insert("free".into(), (match entry.get("free") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        account.insert("total".into(), (match entry.get("totalAsset") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        account.insert("used".into(), (match entry.get("locked") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        account.insert("free".into(), (match entry.get("free") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        account.insert("total".into(), (match entry.get("totalAsset") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         let debt: Option<String> = (match entry.get("borrowed") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let interest: Option<String> = (match entry.get("interest") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         account.insert("debt".into(), crate::precise::Precise::stringAdd(&debt, &interest));
@@ -6164,7 +6162,7 @@ impl Mexc {
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchBalance() not support this method")));
         }
-        return self.custom_parse_balance(&response, marketType.as_deref());
+        return self.custom_parse_balance(response.as_ref(), marketType.as_deref());
         Value::Null
         }).await?))
     }
@@ -6494,7 +6492,7 @@ impl Mexc {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let symbol = get_arg(optional_args, 0, Value::Null);
+        let symbol: Option<&str> = symbol;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -6506,8 +6504,8 @@ impl Mexc {
             let m = indexmap::IndexMap::new();
             m
         });
-        if (symbol != Value::Null) {
-            market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        if (symbol.is_some()) {
+            market = Some(match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
         }
         if (limit.is_some()) {
@@ -6559,7 +6557,7 @@ impl Mexc {
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), Value::from(&entry));
-                    m.insert("symbol".to_string(), symbol.clone());
+                    m.insert("symbol".to_string(), Value::from(symbol));
                     m.insert("code".to_string(), Value::Null);
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                     m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -7049,7 +7047,7 @@ impl Mexc {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -7076,16 +7074,16 @@ impl Mexc {
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
         }
-        if (limit != Value::Null) {
-            if limit.as_f64().unwrap_or(f64::NAN) > ((1000i64) as f64) {
+        if (limit.is_some()) {
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((1000i64) as f64) {
                 panic!("{}", crate::exchange_errors::exchange_error("This exchange supports a maximum limit of 1000"));
             }
-            request.insert("limit".into(), limit.clone());
+            request.insert("limit".into(), Value::from(limit));
         }
         let paramsOmitted: crate::value::Dict = (if (rawNetwork.is_some()) { self.omit_t(&params, Value::Str("network".into()), &[]) } else { params });
         let __ws_arg_54 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::List = self.spot_private_get_capital_deposit_hisrec(&[&__ws_arg_54]).await.unwrap_or_default();
-        return Value::Arr(self.parse_transactions(&response, currency.as_ref(), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_transactions(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -7109,7 +7107,7 @@ impl Mexc {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -7126,15 +7124,15 @@ impl Mexc {
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
         }
-        if (limit != Value::Null) {
-            if limit.as_f64().unwrap_or(f64::NAN) > ((1000i64) as f64) {
+        if (limit.is_some()) {
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((1000i64) as f64) {
                 panic!("{}", crate::exchange_errors::exchange_error("This exchange supports a maximum limit of 1000"));
             }
-            request.insert("limit".into(), limit.clone());
+            request.insert("limit".into(), Value::from(limit));
         }
         let __ws_arg_55 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.spot_private_get_capital_withdraw_history(&[&__ws_arg_55]).await.unwrap_or_default();
-        return Value::Arr(self.parse_transactions(&response, currency.as_ref(), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_transactions(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -7382,7 +7380,7 @@ impl Mexc {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -7430,25 +7428,25 @@ impl Mexc {
             if (since.is_some()) {
                 request.insert("startTime".into(), Value::from(since));
             }
-            if (limit != Value::Null) {
-                if limit.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64) {
+            if (limit.is_some()) {
+                if limit.map_or(f64::NAN, |__n| __n as f64) > ((100i64) as f64) {
                     panic!("{}", crate::exchange_errors::exchange_error("This exchange supports a maximum limit of 50"));
                 }
-                request.insert("size".into(), limit.clone());
+                request.insert("size".into(), Value::from(limit));
             }
             let __ws_arg_58 = self.extend(Value::Map(request), &[&paramsToAccountType]);
             let response: crate::value::Dict = self.spot_private_get_capital_transfer(&[&__ws_arg_58]).await.unwrap_or_default();
-            return Value::Arr(self.parse_transfers(self.safe_list_k(&response, "rows", &[Value::from(vec![])]), currency.as_ref(), &[Value::from(since), limit]));
+            return Value::Arr(self.parse_transfers(self.safe_list_k(&response, "rows", &[Value::from(vec![])]), currency.as_ref(), &[Value::from(since), Value::from(limit)]));
         }  else if (marketType.as_deref() == Some("swap")) {
-            if (limit != Value::Null) {
-                request.insert("page_size".into(), limit.clone());
+            if (limit.is_some()) {
+                request.insert("page_size".into(), Value::from(limit));
             }
             let __ws_arg_59 = self.extend(Value::Map(request), &[&paramsToAccountType]);
             let response: crate::value::Dict = self.contract_private_get_account_transfer_record(&[&__ws_arg_59]).await.unwrap_or_default();
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-            return Value::Arr(self.parse_transfers(self.safe_list_k(&data, "resultList", &[Value::from(vec![])]), currency.as_ref(), &[Value::from(since), limit]));
+            return Value::Arr(self.parse_transfers(self.safe_list_k(&data, "resultList", &[Value::from(vec![])]), currency.as_ref(), &[Value::from(since), Value::from(limit)]));
         }
-        return Value::Arr(self.parse_transfers(Value::from(vec![]), currency.as_ref(), &[Value::from(since), limit]));
+        return Value::Arr(self.parse_transfers(Value::from(vec![]), currency.as_ref(), &[Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -7734,13 +7732,12 @@ impl Mexc {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let response: crate::value::List = self.spot_private_get_capital_config_getall(&[&params]).await.unwrap_or_default();
-        return Value::Dict(self.parse_transaction_fees(&response, &[&Value::from(codes)]));
+        return Value::Dict(self.parse_transaction_fees(Some(&response), &[&Value::from(codes)]));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_transaction_fees(&self, response: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_transaction_fees(&self, response: Option<&crate::value::List>, optional_args: &[&Value]) -> crate::value::Dict {
         let codes = get_arg(optional_args, 0, Value::Null);
         let mut withdrawFees: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -7749,8 +7746,8 @@ impl Mexc {
         {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
-            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (response.len() as i64) } {
-            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (response.map_or(0, |__a| __a.len()) as i64) } {
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&entry, "coin", &[]);
             let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
             let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
@@ -7766,7 +7763,7 @@ impl Mexc {
     let m = indexmap::IndexMap::new();
     m
 }));
-        m.insert("info".to_string(), response);
+        m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
     m
 });
 }
@@ -7907,22 +7904,21 @@ impl Mexc {
         //     }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_leverage_list(&data, Some(&market));
+        return self.parse_leverage_list(Some(&data), Some(&market));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_leverage_list(&self, leverages: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let leverages: Value = leverages.into();
+    pub fn parse_leverage_list(&self, leverages: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> Value {
         let mut marginMode: Option<String> = None;
         let mut longLeverage: Option<i64> = None;
         let mut shortLeverage: Option<i64> = None;
-        let numLeverages: i64 = leverages.len() as i64;
+        let numLeverages: i64 = leverages.map_or(0, |__a| __a.len()) as i64;
         {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < numLeverages } {
-            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = leverages.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = leverages.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let openType: Option<i64> = self.safe_integer_k(&entry, "openType", &[]).as_i64();
             let positionType: Option<i64> = self.safe_integer_k(&entry, "positionType", &[]).as_i64();
             if (positionType == Some(1)) {
@@ -7935,7 +7931,7 @@ impl Mexc {
         }
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), leverages);
+        m.insert("info".to_string(), leverages.map_or(Value::Null, Value::from));
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("marginMode".to_string(), marginMode.map(Value::from).unwrap_or(Value::Null));
         m.insert("longLeverage".to_string(), Value::from(longLeverage));

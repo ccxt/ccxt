@@ -251,7 +251,7 @@ impl Hollaex {
             let mut orderbook: Option<crate::pro::order_book::Book> = None;
             if !(self.orderbooks.has(&symbol)) {
                 orderbook = Some(self.order_book(&[Value::from(&snapshot)]));
-                CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
+                CacheStore::put(&mut self.orderbooks, &symbol, &orderbook);
             }  else {
                 orderbook = self.orderbooks.at(&symbol);
                 if (orderbook.is_none()) {
@@ -330,7 +330,7 @@ impl Hollaex {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         let data: crate::value::List = __pro_message.key_list("data");
         let parsedTrades: crate::value::List = self.parse_trades(&data, Some(&market), &[]);
@@ -564,7 +564,7 @@ impl Hollaex {
         //
         let channel: Option<String> = (match message.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let mut dataDict: Option<crate::value::Dict> = self.safe_dict_k_o(&message, "data");
-        let mut rawOrders: crate::value::List = (match message.get("data") { Some(Value::Arr(__a)) => __a.clone(), _ => std::sync::Arc::new(Vec::new()) });
+        let mut rawOrders: crate::value::List = (match message.get("data") { Some(Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => std::sync::Arc::new(Vec::new()) });
         if (dataDict.is_some()) {
             rawOrders = std::sync::Arc::new(vec![dataDict.map_or(Value::Null, Value::Dict)]);
         }
@@ -703,23 +703,23 @@ impl Hollaex {
     m
 }));
         self.check_required_credentials(&[]);
-        let mut expires: Value = self.safe_string_k(&self.options, "ws-expires", &[Value::Str("".into())]);
-        if (expires.as_str() == Some("")) {
+        let mut expires: Option<String> = self.safe_string_k_opt(&self.options, "ws-expires", &[&Value::Str("".into())]);
+        if (expires.as_deref() == Some("")) {
             let timeoutMs: Option<i64> = self.parse_to_int(self.timeout.clone());
             let timeout: Option<i64> = self.parse_to_int(Value::from((if let Some(__l) = timeoutMs { Some((__l as f64) / 1000.0) } else { None })));
-            expires = Value::from(self.number_to_string(Value::from(self.parse_to_int(Value::from((if let Some(__m1) = timeout { Some(((self.seconds()) + __m1)) } else { None }))))));
+            expires = self.number_to_string(Value::from(self.parse_to_int(Value::from((if let Some(__m1) = timeout { Some(((self.seconds()) + __m1)) } else { None })))));
             // we need to memoize these values to avoid generating a new url on each method execution
             // that would trigger a new connection on each received message
-            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws-expires".into(), expires.clone()); }
+            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws-expires".into(), Value::from(&expires)); }
         }
         let url: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let auth: String = format!("{}{}", Value::Str(format!("{}{}", "CONNECT", "/stream").into()), expires);
+        let auth: String = format!("{}{}", Value::Str(format!("{}{}", "CONNECT", "/stream").into()), Value::from(&expires));
         let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
         let authParams: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("api-key".to_string(), self.apiKey.clone());
+                m.insert("api-key".to_string(), Value::from(&self.apiKey));
                 m.insert("api-signature".to_string(), Value::from(signature));
-                m.insert("api-expires".to_string(), expires);
+                m.insert("api-expires".to_string(), Value::from(&expires));
             m
         });
         let signedUrl: String = format!("{}{}", Value::Str(format!("{}{}", url, "?").into()), self.urlencode(Value::Map(authParams), &[]));
@@ -742,13 +742,15 @@ impl Hollaex {
         //     { error: "Error: wrong input" }
         //
         let error: Option<i64> = (match __pro_message.get("error") { Some(Value::Int(__n)) => Some(*__n), Some(Value::Float(__f)) => Some(*__f as i64), Some(Value::Str(__s)) if !__s.is_empty() => match __s.parse::<i64>() { Ok(__n) => Some(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Some(__f as i64), _ => None } }, _ => None });
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _try_result: Result<Value, String> = '__try: {
             if (error.is_some()) {
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-                self.throw_exactly_matched_exception(self.exceptions.at("ws").at("exact"), (match __pro_message.get("error").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }), Value::from(feedback));
+                if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("ws").at("exact"), (match __pro_message.get("error").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }), Value::from(feedback)) {
+                    break '__try Err(__e);
+                }
             }
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             if e.is_instance_of("AuthenticationError") {
                 return false;
             }

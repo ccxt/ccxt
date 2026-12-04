@@ -354,12 +354,9 @@ impl crate::exchange::DerivedExchange for Extended {
         let maxCost: Option<f64> = self.safe_number_k(&tradingConfig, "maxLimitOrderValue", &[]).as_f64();
         let created: Option<i64> = self.safe_integer_k(&market, "createdAt", &[]).as_i64();
         let category: Option<String> = self.safe_string_lower_k_opt(&market, "category", &[]);
-        let mut takerFees: Value = Value::from(&self.fees);
+        let mut takerFees: crate::value::Dict = self.fees.clone();
         if (category.as_deref() == Some("rwa")) {
-            takerFees = self.safe_dict_k(&self.fees, "rwa", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+            takerFees = self.safe_dict_k_t(&self.fees, "rwa");
         }
         let mut settleId: Option<String> = None;
         let mut settle: Option<String> = None;
@@ -833,12 +830,12 @@ impl crate::exchange::DerivedExchange for Extended {
         }
         if (accessibility.as_deref() == Some("private")) {
             // this.checkRequiredCredentials ();
-            if (self.apiKey == Value::Null) {
+            if (self.apiKey.is_none()) {
                 panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " sign() requires an apiKey for private endpoints")));
             }
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("X-Api-Key".to_string(), self.apiKey.clone());
+                    m.insert("X-Api-Key".to_string(), Value::from(&self.apiKey));
                 m
             }));
             if ((method.as_str() == Some("POST")) || (method.as_str() == Some("PATCH"))) && !queryPost {
@@ -882,10 +879,12 @@ impl crate::exchange_generated::ExchangeBase for Extended {
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "create_order_settlement_data" => crate::Value::Dict(self.create_order_settlement_data(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>())),
-                "create_transfer_settlement_data" => crate::Value::Dict(self.create_transfer_settlement_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null),
-                    args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[5.min(args.len())..].iter().collect::<Vec<_>>())),
+                "create_transfer_settlement_data" => crate::Value::Dict(self.create_transfer_settlement_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null),
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[5.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_withdrawal_settlement_data" => crate::Value::Dict(self.create_withdrawal_settlement_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null),
-                    args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..].iter().collect::<Vec<_>>())),
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(3).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , &args[4.min(args.len())..].iter().collect::<Vec<_>>())),
                 "edit_order" => crate::types::IntoRaw::into_raw(self.edit_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_f64), args.get(6).cloned().unwrap_or_default()).await),
                 "fetch_account" => self.fetch_account(&args[..].iter().collect::<Vec<_>>()).await.map_or(Value::Null, Value::Dict),
@@ -929,9 +928,9 @@ impl crate::exchange_generated::ExchangeBase for Extended {
                 "index_by_stringified_numeric_id" => self.index_by_stringified_numeric_id(args.get(0).cloned().unwrap_or(crate::Value::Null)),
                 "load_markets" => crate::types::IntoRaw::into_raw(self.load_markets(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).cloned().unwrap_or_default()).await),
                 "parse_account" => Value::Dict(self.parse_account(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_funding_histories" => crate::Value::Arr(self.parse_funding_histories(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
+                "parse_funding_histories" => crate::Value::Arr(self.parse_funding_histories(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
                 "parse_funding_history" => crate::Value::Dict(self.parse_funding_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate_history" => Value::Dict(self.parse_funding_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2308,7 +2307,7 @@ impl Extended {
             result.push(Value::Dict(entry));
         }
         }
-        return Value::Arr(self.parse_funding_histories(Value::from(result), market.as_ref(), &[Value::from(since), Value::from(limit)]));
+        return Value::Arr(self.parse_funding_histories(Some(&std::sync::Arc::new(result)), market.as_ref(), &[Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2347,12 +2346,11 @@ impl Extended {
 });
 }
 
-    pub fn parse_funding_histories(&self, histories: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::List {
-        let mut histories: Value = histories.into();
+    pub fn parse_funding_histories(&self, histories: Option<&crate::value::List>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::List {
         let since = get_arg(optional_args, 0, Value::Null);
         let limit = get_arg(optional_args, 1, Value::Null);
         let __histories_empty = Vec::new();
-        let histories = histories.as_array().unwrap_or(&__histories_empty);
+        let histories = histories.map(|__a| __a.as_ref()).unwrap_or(&__histories_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -2661,23 +2659,22 @@ impl Extended {
         //     }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Dict(self.parse_balance_list(&data));
+        return Value::Dict(self.parse_balance_list(Some(&data)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
         {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
-            while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (response.len() as i64) } {
-            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (response.map_or(0, |__a| __a.len()) as i64) } {
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "asset", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -3045,7 +3042,7 @@ impl Extended {
         let account: crate::value::Dict = self.fetch_extended_account(&[]).await;
         let amountString: Option<String> = self.currency_to_precision(code.as_str(), Value::from(amount), &[]);
         let accountId: Option<String> = self.safe_string_k_opt(&account, "accountId", &[]);
-        let settlement: indexmap::IndexMap<String, Value> = Value::Dict(self.create_withdrawal_settlement_data(address, amountString.as_deref().unwrap_or_default(), crate::Value::from(Some(&currency)), &account, &[&Value::from(&paramsWithdrawTag)])).as_map().cloned().unwrap_or_default();
+        let settlement: indexmap::IndexMap<String, Value> = Value::Dict(self.create_withdrawal_settlement_data(address, amountString.as_deref().unwrap_or_default(), crate::Value::from(Some(&currency)), Some(&account), &[&Value::from(&paramsWithdrawTag)])).as_map().cloned().unwrap_or_default();
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("accountId".to_string(), accountId.map(Value::from).unwrap_or(Value::Null));
@@ -3201,7 +3198,7 @@ impl Extended {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " transfer() requires a toAccount argument and params[\"toVault\"] and params[\"toL2Key\"]")));
         }
         let amountString: Option<String> = self.currency_to_precision(code.as_str(), Value::from(amount), &[]);
-        let settlement: indexmap::IndexMap<String, Value> = Value::Dict(self.create_transfer_settlement_data(amountString.as_deref().unwrap_or_default(), crate::Value::from(Some(&currency)), &account, toVault.as_deref().unwrap_or_default(), toL2Key.as_deref().unwrap_or_default(), &[&Value::from(&params)])).as_map().cloned().unwrap_or_default();
+        let settlement: indexmap::IndexMap<String, Value> = Value::Dict(self.create_transfer_settlement_data(amountString.as_deref().unwrap_or_default(), crate::Value::from(Some(&currency)), Some(&account), toVault.as_deref().unwrap_or_default(), toL2Key.as_deref().unwrap_or_default(), &[&Value::from(&params)])).as_map().cloned().unwrap_or_default();
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("fromAccount".to_string(), Value::from(currentAccountId.as_str()));
@@ -3762,7 +3759,7 @@ impl Extended {
                 m.insert("salt".to_string(), Value::from(nonce));
             m
         });
-        let msgHash: Option<String> = self.get_extended_order_msg_hash(Value::Map(settlement.clone()));
+        let msgHash: Option<String> = self.get_extended_order_msg_hash(Some(&std::sync::Arc::new(settlement.clone())));
         let sig: Value = crate::serde_json::from_str::<crate::serde_json::Value>(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone())).map(Value::from).unwrap_or(Value::Null);
         let r: Option<String> = self.get_extended_signature_hex(self.safe_string(&sig, Value::Int(0), &[Value::Str("0".into())]).as_str().unwrap_or_default());
         let s: Option<String> = self.get_extended_signature_hex(self.safe_string(&sig, Value::Int(1), &[Value::Str("0".into())]).as_str().unwrap_or_default());
@@ -3771,8 +3768,7 @@ impl Extended {
         return std::sync::Arc::new(settlement);
 }
 
-    pub fn create_withdrawal_settlement_data(&self, address: &str, amountString: &str, mut currency: Value, account: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::Dict {
-        let mut account: Value = account.into();
+    pub fn create_withdrawal_settlement_data(&self, address: &str, amountString: &str, mut currency: Value, account: Option<&crate::value::Dict>, optional_args: &[&Value]) -> crate::value::Dict {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3780,7 +3776,7 @@ impl Extended {
         let __currency_empty = indexmap::IndexMap::new();
         let currency = currency.as_map().unwrap_or(&__currency_empty);
         let __account_empty = indexmap::IndexMap::new();
-        let account = account.as_map().unwrap_or(&__account_empty);
+        let account = account.map(|__d| __d.as_ref()).unwrap_or(&__account_empty);
         let now: i64 = self.milliseconds();
         let settlementExpiration: Value = self.safe_integer_k(&params, "settlementExpiration", &[(match (&((match (&(Value::from(self.parse_to_int(Value::Float(((((now + 999)) as f64) / 1000.0))))), &(Value::Int(1209600))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y),
             (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null })), &(Value::Int(60))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x),
@@ -3811,7 +3807,7 @@ impl Extended {
                 m.insert("salt".to_string(), Value::from(nonce));
             m
         });
-        let msgHash: Option<String> = self.get_extended_withdrawal_msg_hash(Value::Map(settlement.clone()), starkKey.as_deref().unwrap_or_default());
+        let msgHash: Option<String> = self.get_extended_withdrawal_msg_hash(Some(&std::sync::Arc::new(settlement.clone())), starkKey.as_deref().unwrap_or_default());
         let sig: Value = crate::serde_json::from_str::<crate::serde_json::Value>(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone())).map(Value::from).unwrap_or(Value::Null);
         settlement.insert("signature".into(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -3822,8 +3818,7 @@ impl Extended {
         return std::sync::Arc::new(settlement);
 }
 
-    pub fn create_transfer_settlement_data(&self, amountString: &str, mut currency: Value, account: impl Into<crate::Value>, toVault: &str, toL2Key: &str, optional_args: &[&Value]) -> crate::value::Dict {
-        let mut account: Value = account.into();
+    pub fn create_transfer_settlement_data(&self, amountString: &str, mut currency: Value, account: Option<&crate::value::Dict>, toVault: &str, toL2Key: &str, optional_args: &[&Value]) -> crate::value::Dict {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3831,7 +3826,7 @@ impl Extended {
         let __currency_empty = indexmap::IndexMap::new();
         let currency = currency.as_map().unwrap_or(&__currency_empty);
         let __account_empty = indexmap::IndexMap::new();
-        let account = account.as_map().unwrap_or(&__account_empty);
+        let account = account.map(|__d| __d.as_ref()).unwrap_or(&__account_empty);
         let now: i64 = self.milliseconds();
         let settlementExpiration: Value = self.safe_integer_k(&params, "settlementExpiration", &[(match (&(Value::from(self.parse_to_int(Value::Float(((((now + 999)) as f64) / 1000.0))))), &(Value::Int(1814400))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x),
             Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null })]);
@@ -3859,7 +3854,7 @@ impl Extended {
                 m.insert("senderPublicKey".to_string(), fromL2Key.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let msgHash: Option<String> = self.get_extended_transfer_msg_hash(Value::Map(settlement.clone()));
+        let msgHash: Option<String> = self.get_extended_transfer_msg_hash(Some(&std::sync::Arc::new(settlement.clone())));
         let sig: Value = crate::serde_json::from_str::<crate::serde_json::Value>(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone())).map(Value::from).unwrap_or(Value::Null);
         settlement.insert("signature".into(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -4313,7 +4308,7 @@ impl Extended {
         if (symbol != Value::Null) {
             let symbolMarket: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             market = Some(crate::types::Market::clone(&symbolMarket));
-            orderSymbol = Value::from((symbolMarket).symbol.clone());
+            orderSymbol = Value::from((symbolMarket).symbol.as_str());
         }
         let mut response: Option<crate::value::Dict> = None;
         let clientOrderId: Option<String> = self.safe_string2_opt(&params, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
@@ -4847,21 +4842,20 @@ impl Extended {
     Value::Null
 }
 
-    pub fn get_extended_order_msg_hash(&self, settlement: impl Into<crate::Value>) -> Option<String> {
-        let settlement: Value = settlement.into();
+    pub fn get_extended_order_msg_hash(&self, settlement: Option<&crate::value::Dict>) -> Option<String> {
         let orderTypeHash: Value =
             self.convert_to_big_int(self.extended_starknet_get_selector_from_name(Value::Str("\"Order\"(\"position_id\":\"felt\",\"base_asset_id\":\"AssetId\",\"base_amount\":\"i64\",\"quote_asset_id\":\"AssetId\",\"quote_amount\":\"i64\",\"fee_asset_id\":\"AssetId\",\"fee_amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")".into())));
         let domainHash: Value = self.get_extended_domain_hash();
         // Order fields
-        let positionId: Value = self.convert_to_big_int(self.safe_string_k(&settlement, "collateralPosition", &[Value::Str("0".into())]));
-        let baseAssetId: String = self.safe_string_k(&settlement, "baseAssetId", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
-        let baseAmount: Value = self.convert_to_big_int(self.safe_string_k(&settlement, "baseAmount", &[Value::Str("0".into())]));
-        let quoteAssetId: String = self.safe_string_k(&settlement, "quoteAssetId", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
-        let quoteAmount: Value = self.convert_to_big_int(self.safe_string_k(&settlement, "quoteAmount", &[Value::Str("0".into())]));
-        let feeAssetId: String = self.safe_string_k(&settlement, "feeAssetId", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
-        let feeAmount: Value = self.convert_to_big_int(self.safe_string_k(&settlement, "feeAmount", &[Value::Str("0".into())]));
-        let expiration: Value = self.convert_to_big_int(self.safe_string2(&settlement, Value::Str("expiration".into()), Value::Str("expirationTimestamp".into()), &[Value::Str("0".into())]));
-        let salt: Value = self.convert_to_big_int(self.safe_string2(&settlement, Value::Str("salt".into()), Value::Str("nonce".into()), &[Value::Str("0".into())]));
+        let positionId: Value = self.convert_to_big_int(self.safe_string_k(settlement, "collateralPosition", &[Value::Str("0".into())]));
+        let baseAssetId: String = self.safe_string_k(settlement, "baseAssetId", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
+        let baseAmount: Value = self.convert_to_big_int(self.safe_string_k(settlement, "baseAmount", &[Value::Str("0".into())]));
+        let quoteAssetId: String = self.safe_string_k(settlement, "quoteAssetId", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
+        let quoteAmount: Value = self.convert_to_big_int(self.safe_string_k(settlement, "quoteAmount", &[Value::Str("0".into())]));
+        let feeAssetId: String = self.safe_string_k(settlement, "feeAssetId", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
+        let feeAmount: Value = self.convert_to_big_int(self.safe_string_k(settlement, "feeAmount", &[Value::Str("0".into())]));
+        let expiration: Value = self.convert_to_big_int(self.safe_string2(settlement, Value::Str("expiration".into()), Value::Str("expirationTimestamp".into()), &[Value::Str("0".into())]));
+        let salt: Value = self.convert_to_big_int(self.safe_string2(settlement, Value::Str("salt".into()), Value::Str("nonce".into()), &[Value::Str("0".into())]));
         let starkKey: Value = self.convert_to_big_int(self.safe_string_k(settlement, "starkKey", &[Value::Str("0".into())]));
         // Order struct hash
         let __yd0: Vec<Value> = vec![orderTypeHash, positionId, self.convert_to_big_int(Value::from(baseAssetId)), self.get_extended_encode_i64(baseAmount), self.convert_to_big_int(Value::from(quoteAssetId)), self.get_extended_encode_i64(quoteAmount), self.convert_to_big_int(Value::from(feeAssetId)), feeAmount, expiration, salt];
@@ -4869,30 +4863,27 @@ impl Extended {
         return self.extended_starknet_compute_poseidon_hash_on_elements(Value::from(vec![self.get_extended_string_to_felt("StarkNet Message"), domainHash, starkKey, orderHash])).as_str().map(str::to_owned);
 }
 
-    pub fn get_extended_withdrawal_msg_hash(&self, settlement: impl Into<crate::Value>, starkKey: &str) -> Option<String> {
-        let mut settlement: Value = settlement.into();
+    pub fn get_extended_withdrawal_msg_hash(&self, settlement: Option<&crate::value::Dict>, starkKey: &str) -> Option<String> {
         let __settlement_empty = indexmap::IndexMap::new();
-        let settlement = settlement.as_map().unwrap_or(&__settlement_empty);
+        let settlement = settlement.map(|__d| __d.as_ref()).unwrap_or(&__settlement_empty);
         let withdrawalTypeHash: Value = self.convert_to_big_int(self.extended_starknet_get_selector_from_name(Value::Str("\"Withdrawal\"(\"recipient\":\"felt\",\"position_id\":\"PositionId\",\"collateral_id\":\"AssetId\",\"amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")".into())));
         let domainHash: Value = self.get_extended_domain_hash();
         let expiration: crate::value::Dict = settlement.key_dict("expiration");
-        let withdrawalHash: Value = self.convert_to_big_int(self.extended_starknet_compute_poseidon_hash_on_elements(Value::from(vec![withdrawalTypeHash, self.convert_to_big_int((match settlement.get("recipient") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
-            Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) })), self.convert_to_big_int((match settlement.get("positionId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
-            Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) })), self.convert_to_big_int((match settlement.get("collateralId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
-            Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) })), self.convert_to_big_int((match settlement.get("amount") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()),
-            _ => Value::Str("0".into()) })), self.convert_to_big_int(self.safe_string_k(&expiration, "seconds", &[Value::Str("0".into())])), self.convert_to_big_int((match settlement.get("salt") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
-            Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) }))])));
+        let withdrawalHash: Value = self.convert_to_big_int(self.extended_starknet_compute_poseidon_hash_on_elements(Value::from(vec![withdrawalTypeHash, self.convert_to_big_int((match settlement.get("recipient") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
+            Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) })), self.convert_to_big_int((match settlement.get("positionId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()),
+            _ => Value::Str("0".into()) })), self.convert_to_big_int((match settlement.get("collateralId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) })),
+            self.convert_to_big_int((match settlement.get("amount") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) })), self.convert_to_big_int(self.safe_string_k(&expiration, "seconds",
+            &[Value::Str("0".into())])), self.convert_to_big_int((match settlement.get("salt") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("0".into()) }))])));
         return self.extended_starknet_compute_poseidon_hash_on_elements(Value::from(vec![self.get_extended_string_to_felt("StarkNet Message"), domainHash, self.convert_to_big_int(Value::from(starkKey)), withdrawalHash])).as_str().map(str::to_owned);
 }
 
-    pub fn get_extended_transfer_msg_hash(&self, settlement: impl Into<crate::Value>) -> Option<String> {
-        let settlement: Value = settlement.into();
+    pub fn get_extended_transfer_msg_hash(&self, settlement: Option<&crate::value::Dict>) -> Option<String> {
         let transferTypeHash: Value =
             self.convert_to_big_int(self.extended_starknet_get_selector_from_name(Value::Str("\"Transfer\"(\"sender_position_id\":\"PositionId\",\"receiver_position_id\":\"PositionId\",\"asset_id\":\"AssetId\",\"amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")".into())));
         let domainHash: Value = self.get_extended_domain_hash();
-        let senderPublicKey: Value = self.convert_to_big_int(self.safe_string_k(&settlement, "senderPublicKey", &[Value::Str("0".into())]));
-        let transferHash: Value = self.convert_to_big_int(self.extended_starknet_compute_poseidon_hash_on_elements(Value::from(vec![transferTypeHash, self.convert_to_big_int(self.safe_string_k(&settlement, "senderPositionId", &[Value::Str("0".into())])), self.convert_to_big_int(self.safe_string_k(&settlement, "receiverPositionId",
-            &[Value::Str("0".into())])), self.convert_to_big_int(self.safe_string_k(&settlement, "assetId", &[Value::Str("0".into())])), self.convert_to_big_int(self.safe_string_k(&settlement, "amount", &[Value::Str("0".into())])), self.convert_to_big_int(self.safe_string_k(&settlement, "expirationTimestamp", &[Value::Str("0".into())])),
+        let senderPublicKey: Value = self.convert_to_big_int(self.safe_string_k(settlement, "senderPublicKey", &[Value::Str("0".into())]));
+        let transferHash: Value = self.convert_to_big_int(self.extended_starknet_compute_poseidon_hash_on_elements(Value::from(vec![transferTypeHash, self.convert_to_big_int(self.safe_string_k(settlement, "senderPositionId", &[Value::Str("0".into())])), self.convert_to_big_int(self.safe_string_k(settlement, "receiverPositionId", &[Value::Str("0".into())])),
+            self.convert_to_big_int(self.safe_string_k(settlement, "assetId", &[Value::Str("0".into())])), self.convert_to_big_int(self.safe_string_k(settlement, "amount", &[Value::Str("0".into())])), self.convert_to_big_int(self.safe_string_k(settlement, "expirationTimestamp", &[Value::Str("0".into())])),
             self.convert_to_big_int(self.safe_string_k(settlement, "nonce", &[Value::Str("0".into())]))])));
         return self.extended_starknet_compute_poseidon_hash_on_elements(Value::from(vec![self.get_extended_string_to_felt("StarkNet Message"), domainHash, senderPublicKey, transferHash])).as_str().map(str::to_owned);
 }

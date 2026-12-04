@@ -83,7 +83,7 @@ impl crate::exchange::DerivedExchange for P2b {
         //    }
         //
         let timestamp: Option<i64> = self.safe_integer_product_k(ticker, "at", Value::Int(1000), &[]).as_i64();
-        let tickerInner: Value = self.safe_dict_k(ticker, "ticker", &[Value::from(ticker)]);
+        let tickerInner: Option<crate::value::Dict> = self.safe_dict_k_or_o(ticker, "ticker", Value::from(ticker));
         let last: Option<String> = self.safe_string_k_opt(&tickerInner, "last", &[]);
         return Some(self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -106,7 +106,7 @@ impl crate::exchange::DerivedExchange for P2b {
         m.insert("average".to_string(), Value::Null);
         m.insert("baseVolume".to_string(), self.safe_string2(&tickerInner, Value::Str("vol".into()), Value::Str("volume".into()), &[]));
         m.insert("quoteVolume".to_string(), self.safe_string_k(&tickerInner, "deal", &[]));
-        m.insert("info".to_string(), tickerInner);
+        m.insert("info".to_string(), Value::from(&tickerInner));
     m
 }), market));
 
@@ -346,7 +346,6 @@ impl crate::exchange::DerivedExchange for P2b {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         //    {
         //        "USDT": {
@@ -361,16 +360,16 @@ impl crate::exchange::DerivedExchange for P2b {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
-        let mut keys: Vec<&str> = response.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let mut keys: Vec<&str> = response.map(|__d| __d.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (keys.len() as i64) } {
             let currencyId: Option<&str> = keys.get(i as usize).copied();
-            let balance: crate::value::Dict = (if let Value::Dict(__d) = &response { if let Some(Value::Dict(__m)) = __d.get(currencyId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
+            let balance: crate::value::Dict = (if let Some(__d) = response { if let Some(Value::Dict(__m)) = __d.get(currencyId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let used: Option<String> = self.safe_string_k_opt(&balance, "freeze", &[]);
             let available: Option<String> = self.safe_string_k_opt(&balance, "available", &[]);
@@ -423,7 +422,7 @@ impl crate::exchange::DerivedExchange for P2b {
             let headersSigned: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                    m.insert("X-TXC-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-TXC-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("X-TXC-PAYLOAD".to_string(), Value::from(payload.as_str()));
                     m.insert("X-TXC-SIGNATURE".to_string(), Value::from(self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha512", &[])));
                 m
@@ -1254,7 +1253,7 @@ impl P2b {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -1265,7 +1264,7 @@ impl P2b {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("market".to_string(), Value::from((market).id.as_deref()));
-                m.insert("interval".to_string(), timeframe.clone());
+                m.insert("interval".to_string(), Value::from(timeframe));
             m
         });
         if (limit.is_some()) {
@@ -1296,7 +1295,7 @@ impl P2b {
         //    }
         //
         let result: crate::value::List = self.safe_list_k_t(&response, "result");
-        return Value::Arr(self.parse_ohlc_vs(&result, Some(&market), &[timeframe, Value::from(since), Value::from(limit)]));
+        return Value::Arr(self.parse_ohlc_vs(&result, Some(&market), &[Value::from(timeframe), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }

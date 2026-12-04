@@ -260,12 +260,11 @@ impl crate::exchange::DerivedExchange for Bitso {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let payload: crate::value::Dict = self.safe_dict_k_t(&response, "payload");
+        let payload: crate::value::Dict = self.safe_dict_k_t(response, "payload");
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&payload, "balances"));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -557,7 +556,7 @@ impl crate::exchange::DerivedExchange for Bitso {
                 }
             }
             let signature: String = self.hmac(self.encode(Value::from(request)), self.encode(&self.secret), "sha256", &[]);
-            let auth: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.apiKey, ":").into()), nonce).into()), ":").into()), signature);
+            let auth: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.apiKey.as_deref().unwrap_or("null"), ":").into()), nonce).into()), ":").into()), signature);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Authorization".to_string(), Value::Str(format!("{}{}", "Bitso ", auth).into()));
@@ -1771,7 +1770,7 @@ impl Bitso {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Int(25));
+        let limit: i64 = limit.unwrap_or(25);
         let params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1802,13 +1801,13 @@ impl Bitso {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("book".to_string(), Value::from((market).id.as_deref()));
-                m.insert("limit".to_string(), limit.clone());
+                m.insert("limit".to_string(), Value::from(limit));
             m
         });
         let __ws_arg_7 = self.extend(Value::Map(request), &[&paramsMarker]);
         let response: crate::value::Dict = self.private_get_user_trades(&[&__ws_arg_7]).await.unwrap_or_default();
         let payload: crate::value::List = self.safe_list_k_t(&response, "payload");
-        return Value::Arr(self.parse_trades(&payload, Some(&market), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_trades(&payload, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2058,7 +2057,7 @@ impl Bitso {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Int(25));
+        let limit: i64 = limit.unwrap_or(25);
         let params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2089,13 +2088,13 @@ impl Bitso {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("book".to_string(), Value::from((market).id.as_deref()));
-                m.insert("limit".to_string(), limit.clone());
+                m.insert("limit".to_string(), Value::from(limit));
             m
         });
         let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsMarker]);
         let response: crate::value::Dict = self.call_method_t("private_get_open_orders", &[&__ws_arg_12]).await;
         let payload: crate::value::List = self.safe_list_k_t(&response, "payload");
-        return Value::Arr(self.parse_orders(&payload, Some(&market), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_orders(&payload, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2649,7 +2648,7 @@ impl Bitso {
             let currencyId: Option<&str> = withdrawalKeys.get(i as usize).and_then(Value::as_str);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             if (code.is_some()) && ((codes == Value::Null) || self.in_array(&code, &codes)) {
-                let withdrawFee: Value = self.parse_number(crate::value::KeyRead::read(&&withdrawalResponse, &Value::from(currencyId)), &[]);
+                let withdrawFee: Option<f64> = self.parse_number(crate::value::KeyRead::read(&&withdrawalResponse, &Value::from(currencyId)), &[]).as_f64();
                 let resultValue: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = result.get(code.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
                 if (resultValue.is_none()) {
                     let mut newInfo: indexmap::IndexMap<String, Value> = ({
@@ -2662,7 +2661,7 @@ impl Bitso {
     let mut m = indexmap::IndexMap::new();
         m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), withdrawFee);
+        m.insert("fee".to_string(), Value::from(withdrawFee));
         m.insert("percentage".to_string(), Value::Null);
     m
 }));
@@ -2680,7 +2679,7 @@ impl Bitso {
                     })]);
                     let withdraw: crate::value::Dict = self.extend_t(__ws_arg_17, &[Value::Map({
                         let mut m = indexmap::IndexMap::new();
-                            m.insert("fee".to_string(), withdrawFee);
+                            m.insert("fee".to_string(), Value::from(withdrawFee));
                         m
                     })]);
                     let __ws_arg_18 = self.safe_dict_k(&resultValue, "info", &[Value::Map({

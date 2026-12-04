@@ -456,10 +456,9 @@ impl crate::exchange::DerivedExchange for Woo {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "holding"));
@@ -630,7 +629,7 @@ impl crate::exchange::DerivedExchange for Woo {
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(fundingRate));
-        m.insert("symbol".to_string(), Value::from((marketResolved).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((marketResolved).symbol.as_str()));
         m.insert("markPrice".to_string(), Value::Null);
         m.insert("indexPrice".to_string(), Value::Null);
         m.insert("interestRate".to_string(), self.parse_number(Value::Str("0".into()), &[]));
@@ -1186,7 +1185,7 @@ impl crate::exchange::DerivedExchange for Woo {
             url = format!("{}{}", urlPrefix, pathWithParams);
             let mut signedHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("x-api-key".to_string(), self.apiKey.clone());
+                    m.insert("x-api-key".to_string(), Value::from(&self.apiKey));
                     m.insert("x-api-timestamp".to_string(), Value::from(ts.as_str()));
                 m
             });
@@ -2972,15 +2971,15 @@ impl Woo {
             let m = indexmap::IndexMap::new();
             m
         });
-        let symbols: Value = Value::from(&self.symbols);
-        if (symbols == Value::Null) {
+        let symbols: crate::value::List = self.symbols.clone();
+        if (false) {
             return Value::Map(result);
         }
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbols.len() as i64) } {
-            let symbol: Option<String> = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let symbol: Option<String> = Some(symbols.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&response));
@@ -4692,7 +4691,7 @@ impl Woo {
         let networkCode: Option<String> = self.network_id_to_code(networkCodeRaw.as_deref(), Some(currencyCode.as_str()));
         let networkEntry: Option<crate::value::Dict> = (if (networkCode.is_none()) { None } else { (if let Some(Value::Dict(__m)) = networks.get(networkCode.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
         if (networkEntry.is_none()) {
-            let supportedNetworks: Value = Value::Array(networks.keys().cloned().map(Value::from).collect());
+            let supportedNetworks: crate::value::List = std::sync::Arc::new(networks.keys().cloned().map(Value::from).collect());
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", self.id, "  can not determine a network code, please provide unified \"network\" param, one from the following: ").into()), json_stringify(&supportedNetworks))));
         }
         let currentyNetworkId: Option<String> = self.safe_string_k_opt(&networkEntry, "currencyNetworkId", &[]);

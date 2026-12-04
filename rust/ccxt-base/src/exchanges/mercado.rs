@@ -246,12 +246,11 @@ impl crate::exchange::DerivedExchange for Mercado {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let data: crate::value::Dict = self.safe_dict_k_t(&response, "response_data");
+        let data: crate::value::Dict = self.safe_dict_k_t(response, "response_data");
         let balances: crate::value::Dict = self.safe_dict_k_t(&data, "balance");
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let currencyIds: Vec<Value> = Value::Array(balances.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
@@ -358,7 +357,7 @@ impl crate::exchange::DerivedExchange for Mercado {
             privateHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
-                    m.insert("TAPI-ID".to_string(), self.apiKey.clone());
+                    m.insert("TAPI-ID".to_string(), Value::from(&self.apiKey));
                     m.insert("TAPI-MAC".to_string(), Value::from(self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha512", &[])));
                 m
             }));
@@ -1009,7 +1008,7 @@ impl Mercado {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("coin".to_string(), Value::from((market).base.clone()));
+                m.insert("coin".to_string(), Value::from((market).base.as_str()));
             m
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[&params]);
@@ -1042,7 +1041,7 @@ impl Mercado {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("coin".to_string(), Value::from((market).base.clone()));
+                m.insert("coin".to_string(), Value::from((market).base.as_str()));
             m
         });
         let __ws_arg_1 = self.extend(Value::Map(request), &[&params]);
@@ -1080,7 +1079,7 @@ impl Mercado {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("coin".to_string(), Value::from((market).base.clone()));
+                m.insert("coin".to_string(), Value::from((market).base.as_str()));
             m
         });
         if (since.is_some()) {

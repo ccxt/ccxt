@@ -875,7 +875,7 @@ impl Derive {
             let signature: Option<String> = self.parent.sign_message(now.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
             let configuredWalletAddress: Option<String> = self.safe_string_k_opt(&self.options, "deriveWalletAddress", &[]);
             // v3: the owner wallet is the user's own EOA
-            let deriveWalletAddress: Option<String> = (if ((configuredWalletAddress.is_none()) || (configuredWalletAddress.as_deref() == Some(""))) { self.walletAddress.as_str().map(str::to_owned) } else { configuredWalletAddress });
+            let deriveWalletAddress: Option<String> = (if ((configuredWalletAddress.is_none()) || (configuredWalletAddress.as_deref() == Some(""))) { self.walletAddress.as_deref().map(str::to_owned) } else { configuredWalletAddress });
             let request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), Value::from(requestId));
@@ -1040,7 +1040,7 @@ impl Derive {
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (rawOrders.len() as i64) } {
             let data: crate::value::Dict = rawOrders.get(i as usize).cloned().unwrap_or_default();
-            let mut parsed: Value = Value::Dict(self.parse_order(Value::Dict(data), None));
+            let mut parsed: crate::value::Dict = self.parse_order(Value::Dict(data), None);
             let symbol: Option<String> = self.safe_string_k_opt(&parsed, "symbol", &[]);
             let orderId: Option<String> = self.safe_string_k_opt(&parsed, "id", &[]);
             if (symbol.is_some()) {
@@ -1053,17 +1053,17 @@ impl Derive {
                 if (order.is_some()) {
                     let mut fee: Option<crate::value::Dict> = self.safe_dict_k_o(&order, "fee");
                     if (fee.is_some()) {
-                        if let Value::Dict(__rda) = &mut parsed { std::sync::Arc::make_mut(__rda).insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict)); }
+                        { let __rda = &mut parsed; std::sync::Arc::make_mut(__rda).insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict)); }
                     }
                     let mut fees: Option<crate::value::List> = self.safe_list_k_o(&order, "fees");
                     if (fees.is_some()) {
-                        if let Value::Dict(__rda) = &mut parsed { std::sync::Arc::make_mut(__rda).insert("fees".to_string(), fees.map_or(Value::Null, Value::Arr)); }
+                        { let __rda = &mut parsed; std::sync::Arc::make_mut(__rda).insert("fees".to_string(), fees.map_or(Value::Null, Value::Arr)); }
                     }
-                    if let Value::Dict(__rda) = &mut parsed { std::sync::Arc::make_mut(__rda).insert("trades".to_string(), self.safe_list_k(&order, "trades", &[])); }
-                    if let Value::Dict(__rda) = &mut parsed { std::sync::Arc::make_mut(__rda).insert("timestamp".to_string(), self.safe_integer_k(&order, "timestamp", &[])); }
-                    if let Value::Dict(__rda) = &mut parsed { std::sync::Arc::make_mut(__rda).insert("datetime".to_string(), self.safe_string_k(&order, "datetime", &[])); }
+                    { let __rda = &mut parsed; std::sync::Arc::make_mut(__rda).insert("trades".to_string(), self.safe_list_k(&order, "trades", &[])); }
+                    { let __rda = &mut parsed; std::sync::Arc::make_mut(__rda).insert("timestamp".to_string(), self.safe_integer_k(&order, "timestamp", &[])); }
+                    { let __rda = &mut parsed; std::sync::Arc::make_mut(__rda).insert("datetime".to_string(), self.safe_string_k(&order, "datetime", &[])); }
                 }
-                self.orders.append(parsed);
+                self.orders.append(Value::from(&parsed));
                 if (topic.is_some()) {
                     let messageHashSymbol: String = format!("{}{}", Value::Str(format!("{}{}", topic.as_deref().unwrap_or("null"), ":").into()), symbol.as_deref().unwrap_or("null"));
                     client.resolve(Value::from(&self.orders), messageHashSymbol.as_str());
@@ -1537,16 +1537,16 @@ impl Derive {
             if (code.is_none()) {
                 continue;
             }
-            let mut account: Value = self.safe_dict(&subBalance, Value::from(code.as_deref()), &[]);
-            if (account == Value::Null) {
-                account = Value::Dict(self.account());
+            let mut account: Option<crate::value::Dict> = self.safe_dict_or_o(&subBalance, Value::from(code.as_deref()), &Value::Null);
+            if (account.is_none()) {
+                account = Some(self.account());
             }
             // the channel and the balance state are both subaccount-scoped, so the streamed new_balance is the authoritative absolute total
-            if let Value::Dict(__d) = &mut account { std::sync::Arc::make_mut(__d).insert("total".into(), self.safe_string_k(&entry, "new_balance", &[])); }
+            if let Some(__d) = &mut account { std::sync::Arc::make_mut(__d).insert("total".into(), self.safe_string_k(&entry, "new_balance", &[])); }
             // the margin requirements the rest free/used model needs are not part of the stream, so stale snapshot values are dropped instead of reporting free + used != total
-            if let Value::Dict(__d) = &mut account { std::sync::Arc::make_mut(__d).insert("free".into(), Value::Null); }
-            if let Value::Dict(__d) = &mut account { std::sync::Arc::make_mut(__d).insert("used".into(), Value::Null); }
-            subBalance.insert(code.as_deref().unwrap_or("null").to_string(), account);
+            if let Some(__d) = &mut account { std::sync::Arc::make_mut(__d).insert("free".into(), Value::Null); }
+            if let Some(__d) = &mut account { std::sync::Arc::make_mut(__d).insert("used".into(), Value::Null); }
+            subBalance.insert(code.as_deref().unwrap_or("null").to_string(), Value::from(&account));
             updated = true;
         }
         }
@@ -1573,15 +1573,17 @@ impl Derive {
         }
         let errorMessage: crate::value::Dict = __pro_message.key_dict("error");
         let errorCode: Option<String> = self.safe_string_k_opt(&errorMessage, "code", &[]);
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
+        let _try_result: Result<bool, String> = ('__try: {
             if (errorCode.is_some()) {
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-                self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str());
-                panic!("{}", crate::exchange_errors::exchange_error(feedback));
+                if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str()) {
+                    break '__try Err(__e);
+                }
+                break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
             }
-            return false;
-        }));
-        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            break '__try Ok(false);
+        });
+        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             if error.is_instance_of("AuthenticationError") {
                 let messageHash: String = "authenticated".to_string();
                 client.reject(error, messageHash.as_str());

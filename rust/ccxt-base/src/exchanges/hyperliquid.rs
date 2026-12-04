@@ -258,10 +258,10 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         //
         let error: Option<String> = self.safe_string_k_opt(order, "error", &[]);
         if (error.is_some()) {
-            let finalOrder: Value = Value::from(order); // java req
+            let finalOrder: Option<&crate::value::Dict> = order; // java req
             return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), finalOrder);
+        m.insert("info".to_string(), Value::from(finalOrder));
         m.insert("status".to_string(), Value::Str("rejected".into()));
     m
 }), None));
@@ -282,7 +282,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&entry, "timestamp", &[]).as_i64();
         let status: Option<String> = self.safe_string2_opt(order, Value::Str("status".into()), Value::Str("ccxtStatus".into()), &[]);
-        let orderOmitted: Value = self.omit(Value::from(order), &["ccxtStatus"], &[]);
+        let orderOmitted: Option<crate::value::Dict> = self.omit_o(Value::from(order), &["ccxtStatus"], &[]);
         let mut side: Option<String> = self.safe_string_k_opt(&entry, "side", &[]);
         if (side.is_some()) {
             side = (if (side.as_deref() == Some("A")) { Some("sell".to_string()) } else { Some("buy".to_string()) });
@@ -318,7 +318,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         }
         return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Null);
+        m.insert("info".to_string(), Value::from(&orderOmitted));
         m.insert("id".to_string(), self.safe_string_k(&entry, "oid", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&entry, "cloid", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -343,7 +343,6 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         m.insert("status".to_string(), self.parse_order_status(status.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::Null);
-        m.insert("info".to_string(), orderOmitted);
     m
 }), marketResolved.as_ref()));
 
@@ -1210,14 +1209,14 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "amount_to_precision" => crate::Value::from(self.amount_to_precision(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "approve_agent" => self.approve_agent(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..]).await,
                 "approve_builder_fee" => self.approve_builder_fee(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()).await,
-                "build_approve_agent_sig" => crate::Value::Dict(self.build_approve_agent_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "build_approve_builder_fee_sig" => crate::Value::Dict(self.build_approve_builder_fee_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "build_send_asset_sig" => crate::Value::Dict(self.build_send_asset_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "build_usd_class_send_sig" => crate::Value::Dict(self.build_usd_class_send_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "build_approve_agent_sig" => crate::Value::Dict(self.build_approve_agent_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
+                "build_approve_builder_fee_sig" => crate::Value::Dict(self.build_approve_builder_fee_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
+                "build_send_asset_sig" => crate::Value::Dict(self.build_send_asset_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
+                "build_usd_class_send_sig" => crate::Value::Dict(self.build_usd_class_send_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "build_usd_send_sig" => crate::Value::Dict(self.build_usd_send_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "build_user_abstraction_sig" => crate::Value::Dict(self.build_user_abstraction_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "build_user_dex_abstraction_sig" => crate::Value::Dict(self.build_user_dex_abstraction_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "build_withdraw_sig" => crate::Value::Dict(self.build_withdraw_sig(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "build_user_abstraction_sig" => crate::Value::Dict(self.build_user_abstraction_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
+                "build_user_dex_abstraction_sig" => crate::Value::Dict(self.build_user_dex_abstraction_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
+                "build_withdraw_sig" => crate::Value::Dict(self.build_withdraw_sig(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "calculate_price_precision" => self.calculate_price_precision(args.get(0).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_i64).unwrap_or_default()),
                 "calculate_rate_limiter_cost" => self.calculate_rate_limiter_cost(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..]),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
@@ -1244,7 +1243,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "edit_orders" => crate::types::IntoRaw::into_raw(self.edit_orders(crate::types::FromRaw::from_raw(args.get(0).cloned().unwrap_or_default()), args.get(1).cloned().unwrap_or_default()).await),
                 "edit_orders_request" => crate::Value::Dict(self.edit_orders_request(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "enable_user_dex_abstraction" => self.enable_user_dex_abstraction(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
-                "extract_type_from_delta" => Value::Arr(self.extract_type_from_delta(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "extract_type_from_delta" => Value::Arr(self.extract_type_from_delta(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "fetch_accounts" => crate::types::IntoRaw::into_raw(self.fetch_accounts(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_approved_builders" => crate::Value::Arr(self.fetch_approved_builders(&args[..]).await),
                 "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
@@ -1325,9 +1324,12 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "parse_trading_fee" => Value::Dict(self.parse_trading_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "post_l1_action" => self.post_l1_action(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_i64), &args[2.min(args.len())..]).await,
-                "post_user_signed_action" => self.post_user_signed_action(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null),
-                    args.get(4).cloned().unwrap_or(crate::Value::Null), &args[5.min(args.len())..]).await,
+                "post_l1_action" => self.post_l1_action(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_i64), &args[2.min(args.len())..]).await,
+                "post_user_signed_action" => self.post_user_signed_action(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
+            <crate::value::List as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            ,
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(3).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(4).cloned().unwrap_or(crate::Value::Null), &args[5.min(args.len())..]).await,
                 "price_to_precision" => crate::Value::from(self.price_to_precision(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "reduce_margin" => crate::types::IntoRaw::into_raw(self.reduce_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "reserve_request_weight" => crate::Value::Dict(self.reserve_request_weight(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
@@ -1339,9 +1341,9 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "set_user_abstraction" => self.set_user_abstraction(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_hash" => crate::Value::Dict(self.sign_hash(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_l1_action" => crate::Value::Dict(self.sign_l1_action(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).and_then(crate::Value::as_i64))),
-                "sign_message" => crate::Value::Dict(self.sign_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_user_signed_action" => crate::Value::Dict(self.sign_user_signed_action(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
+                "sign_l1_action" => crate::Value::Dict(self.sign_l1_action(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).and_then(crate::Value::as_i64))),
+                "sign_message" => crate::Value::Dict(self.sign_message(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
+                "sign_user_signed_action" => crate::Value::Dict(self.sign_user_signed_action(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "spot_send" => self.spot_send(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..]).await,
                 "staking_deposit" => self.staking_deposit(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
                 "staking_withdraw" => self.staking_withdraw(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
@@ -2631,11 +2633,12 @@ impl Hyperliquid {
         }
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
                 m.insert("USDC".to_string(), Value::Map(usdcBalance));
             m
         });
         let timestamp: Option<i64> = self.safe_integer_k(&response, "time", &[]).as_i64();
+        result.insert("info".into(), response);
         result.insert("timestamp".into(), Value::from(timestamp));
         result.insert("datetime".into(), self.iso8601(timestamp));
         return Value::Dict(self.safe_balance(Value::Map(result)));
@@ -3137,9 +3140,8 @@ impl Hyperliquid {
 });
 }
 
-    pub fn sign_message(&self, message: impl Into<crate::Value>, privateKey: &str) -> crate::value::Dict {
-        let message: Value = message.into();
-        return self.sign_hash(self.hash_message(message).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
+    pub fn sign_message(&self, message: Option<&crate::value::List>, privateKey: &str) -> crate::value::Dict {
+        return self.sign_hash(self.hash_message(message.map_or(Value::Null, Value::from)).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
 }
 
     pub fn construct_phantom_agent(&self, hash: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::Dict {
@@ -3172,10 +3174,9 @@ impl Hyperliquid {
     Value::Null
 }
 
-    pub fn sign_l1_action(&self, action: impl Into<crate::Value>, nonce: impl Into<crate::Value>, vaultAdress: Option<&str>, expiresAfter: Option<i64>) -> crate::value::Dict {
-        let action: Value = action.into();
+    pub fn sign_l1_action(&self, action: Option<&crate::value::Dict>, nonce: impl Into<crate::Value>, vaultAdress: Option<&str>, expiresAfter: Option<i64>) -> crate::value::Dict {
         let nonce: Value = nonce.into();
-        let hash: Value = self.action_hash(action, vaultAdress, nonce, expiresAfter);
+        let hash: Value = self.action_hash(Value::from(action), vaultAdress, nonce, expiresAfter);
         let isTestnet: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let phantomAgent: crate::value::Dict = self.construct_phantom_agent(hash, &[&Value::Bool(isTestnet)]);
         // const data: Dict = {
@@ -3226,12 +3227,11 @@ impl Hyperliquid {
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Dict(phantomAgent));
-        let signature: crate::value::Dict = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
+        let signature: crate::value::Dict = self.sign_message(Some(&msg.0), self.privateKey.as_str().unwrap_or_default());
         return signature;
 }
 
-    pub fn sign_user_signed_action(&self, messageTypes: impl Into<crate::Value>, mut message: Value) -> crate::value::Dict {
-        let messageTypes: Value = messageTypes.into();
+    pub fn sign_user_signed_action(&self, messageTypes: Option<&crate::value::Dict>, mut message: Value) -> crate::value::Dict {
         let zeroAddress: Option<String> = self.safe_string_k_opt(&self.options, "zeroAddress", &[]);
         let chainId: i64 = 421614; // check this out
         let domain: indexmap::IndexMap<String, Value> = ({
@@ -3242,8 +3242,8 @@ impl Hyperliquid {
                 m.insert("version".to_string(), Value::Str("1".into()));
             m
         });
-        let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), messageTypes, message);
-        let signature: crate::value::Dict = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
+        let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::from(messageTypes), message);
+        let signature: crate::value::Dict = self.sign_message(Some(&msg.0), self.privateKey.as_str().unwrap_or_default());
         return signature;
 }
 
@@ -3273,11 +3273,10 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), message);
 }
 
-    pub fn build_usd_class_send_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_usd_class_send_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:UsdClassTransfer".to_string(), Value::from(vec![Value::Map({
@@ -3303,11 +3302,10 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
-    pub fn build_send_asset_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_send_asset_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:SendAsset".to_string(), Value::from(vec![Value::Map({
@@ -3353,11 +3351,10 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
-    pub fn build_withdraw_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_withdraw_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:Withdraw".to_string(), Value::from(vec![Value::Map({
@@ -3383,11 +3380,10 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
-    pub fn build_user_dex_abstraction_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_user_dex_abstraction_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:UserDexAbstraction".to_string(), Value::from(vec![Value::Map({
@@ -3413,11 +3409,10 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
-    pub fn build_user_abstraction_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_user_abstraction_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:UserSetAbstraction".to_string(), Value::from(vec![Value::Map({
@@ -3443,11 +3438,10 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
-    pub fn build_approve_builder_fee_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_approve_builder_fee_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:ApproveBuilderFee".to_string(), Value::from(vec![Value::Map({
@@ -3473,7 +3467,7 @@ impl Hyperliquid {
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
     pub async fn set_ref(&mut self, optional_args: &[Value]) -> Value {
@@ -3488,7 +3482,7 @@ impl Hyperliquid {
             m
         });
         let nonce: i64 = self.incrementing_nonce();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), None, None);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), None, None);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(action));
@@ -3520,7 +3514,7 @@ if _try_result.is_err() {
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Value::Map(payload.clone()));
+        let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Some(&std::sync::Arc::new(payload.clone())));
         let action: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
@@ -3607,15 +3601,15 @@ if _try_result.is_err() {
     m
 }));
         let mut publicAddress: Option<String> = None;
-        let mut paramsPublicAddress: Value = Value::Map({
+        let mut paramsPublicAddress: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
         if (address.is_none()) {
-            { let __destr_tmp = self.handle_public_address("isUnifiedEnabled", params.clone()); publicAddress = __destr_tmp.0.as_str().map(str::to_owned); paramsPublicAddress = Value::Dict(__destr_tmp.1); }
+            { let __destr_tmp = self.handle_public_address("isUnifiedEnabled", params.clone()); publicAddress = __destr_tmp.0.as_str().map(str::to_owned); paramsPublicAddress = __destr_tmp.1; }
         }
         let userAddress: Option<String> = (if (address.is_some()) { address.map(str::to_owned) } else { publicAddress });
-        let paramsAddress: Value = (if (address.is_some()) { params } else { paramsPublicAddress });
+        let paramsAddress: Value = (if (address.is_some()) { params } else { Value::from(&paramsPublicAddress) });
         let enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable = self.handle_option_bool_and_params(paramsAddress, Value::from(method), Value::Str("enableUnifiedMargin".into()), &[]);
         let mut enableUnifiedMarginOption: Option<bool> = enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable.0;
         let paramsEnableUnifiedMargin: crate::value::Dict = enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable.1;
@@ -3684,7 +3678,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        let sig: crate::value::Dict = self.build_user_abstraction_sig(Value::Map(payload.clone()));
+        let sig: crate::value::Dict = self.build_user_abstraction_sig(Some(&std::sync::Arc::new(payload.clone())));
         let action: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
@@ -3736,7 +3730,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        let sig: crate::value::Dict = self.build_user_dex_abstraction_sig(Value::Map(payload.clone()));
+        let sig: crate::value::Dict = self.build_user_dex_abstraction_sig(Some(&std::sync::Arc::new(payload.clone())));
         let action: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
@@ -3785,7 +3779,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("abstraction".to_string(), Value::from(abstraction));
             m
         });
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), None, None);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), None, None);
         request.insert("action".into(), Value::Map(action));
         request.insert("signature".into(), Value::Dict(signature));
         let __ws_arg_20 = self.extend(Value::Map(request), &[params]);
@@ -3863,9 +3857,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_21).as_ref(), Some(&trailingMarket)).map_or(Value::Null, Value::Dict);
         }
         let orderglobalParamsVariable = self.parse_create_edit_order_args(None, symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Value::from(amount), price, &[&Value::Dict(params)]);
-        let order: Value = Value::Dict(orderglobalParamsVariable.0);
+        let order: crate::value::Dict = orderglobalParamsVariable.0;
         let globalParams: crate::value::Dict = orderglobalParamsVariable.1;
-        let orders: Vec<crate::types::Order> = (match self.create_orders(crate::types::FromRaw::from_raw(Value::from(vec![order])), Value::Dict(globalParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let orders: Vec<crate::types::Order> = (match self.create_orders(crate::types::FromRaw::from_raw(Value::from(vec![Value::from(&order)])), Value::Dict(globalParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut created: Option<crate::value::Dict> = (match orders.get(0) { Some(__row) => match &__row.raw { Value::Dict(__m) => Some(std::sync::Arc::clone(__m)), _ => None }, None => None });
         return created.map_or(Value::Null, Value::Dict);
         Value::Null
@@ -3928,7 +3922,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             action.insert("activationPx".into(), Value::from(self.price_to_precision(Some(symbol), trailingTriggerPrice.map(Value::from).unwrap_or(Value::Null))));
         }
         let expiresAfter: Option<i64> = self.safe_integer_k(&paramsVault, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(action));
@@ -4003,7 +3997,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         let expiresAfter: Option<i64> = self.safe_integer_k(&paramsVault, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(orderAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(orderAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(orderAction));
@@ -4396,7 +4390,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }));
         }
         let expiresAfter: Option<i64> = self.safe_integer_k(&params2, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(orderAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(orderAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(orderAction));
@@ -4563,7 +4557,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         });
         let nonce: i64 = self.incrementing_nonce();
         let expiresAfter: Option<i64> = self.safe_integer_k(&params2, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(action));
@@ -4677,7 +4671,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddressOption: Option<String> = vaultAddressOptionVariable.0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         let expiresAfter: Option<i64> = self.safe_integer_k(&params2, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(cancelAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(cancelAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         request.insert("action".into(), Value::Map(cancelAction));
         request.insert("signature".into(), Value::Dict(signature));
         if (expiresAfter.is_some()) {
@@ -4770,7 +4764,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddressOption: Option<String> = (self.handle_option_string_and_params2(&params, Value::Str("cancelOrdersForSymbols".into()), Value::Str("vaultAddress".into()), Value::Str("subAccountAddress".into()), &[])).0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         let expiresAfter: Option<i64> = self.safe_integer_k(&params, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(cancelAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(cancelAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         request.insert("action".into(), Value::Map(cancelAction));
         request.insert("signature".into(), Value::Dict(signature));
         if (expiresAfter.is_some()) {
@@ -4830,7 +4824,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddressOption: Option<String> = vaultAddressOptionVariable.0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         let expiresAfter: Option<i64> = self.safe_integer_k(&params2, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(cancelAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(cancelAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         request.insert("action".into(), Value::Map(cancelAction));
         request.insert("signature".into(), Value::Dict(signature));
         if (expiresAfter.is_some()) {
@@ -4993,7 +4987,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddressOption: Option<String> = vaultAddressOptionVariable.0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         let expiresAfter: Option<i64> = self.safe_integer_k(&params2, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(modifyAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(modifyAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(modifyAction));
@@ -5050,9 +5044,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " editOrder() requires an id argument")));
         }
         let orderglobalParamsVariable = self.parse_create_edit_order_args(id.as_str(), symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Value::from(amount), price, &[&Value::Dict(params)]);
-        let order: Value = Value::Dict(orderglobalParamsVariable.0);
+        let order: crate::value::Dict = orderglobalParamsVariable.0;
         let globalParams: crate::value::Dict = orderglobalParamsVariable.1;
-        let orders: Vec<crate::types::Order> = (match self.edit_orders(crate::types::FromRaw::from_raw(Value::from(vec![order])), Value::Dict(globalParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let orders: Vec<crate::types::Order> = (match self.edit_orders(crate::types::FromRaw::from_raw(Value::from(vec![Value::from(&order)])), Value::Dict(globalParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut edited: Option<crate::value::Dict> = (match orders.get(0) { Some(__row) => match &__row.raw { Value::Dict(__m) => Some(std::sync::Arc::clone(__m)), _ => None }, None => None });
         return edited.map_or(Value::Null, Value::Dict);
         Value::Null
@@ -5161,7 +5155,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), None, None);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), None, None);
         request.insert("action".into(), Value::Map(action));
         request.insert("signature".into(), Value::Dict(signature));
         let __ws_arg_24 = self.extend(Value::Map(request), &[params]);
@@ -5707,7 +5701,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let __ws_arg_29 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let myFillsResponse: Value = self.public_post_info(&[&__ws_arg_29]).await;
-        let myFills: Value = Value::Arr(Self::info_list(myFillsResponse));
+        let myFills: crate::value::List = Self::info_list(myFillsResponse);
         //
         //     [
         //         {
@@ -5758,7 +5752,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_32: bool = true;
                 while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < (myFills.len() as i64) } {
-                let twapFill: crate::value::Dict = (if let Some(Value::Dict(__m)) = myFills.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                let twapFill: crate::value::Dict = (if let Some(Value::Dict(__m)) = Some(myFills.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let fill: crate::value::Dict = self.safe_dict_k_t(&twapFill, "fill");
                 let __ws_arg_30 = self.safe_string_k(&twapFill, "twapId", &[]);
                 twapFills.push(self.extend(fill, &[Value::Map({
@@ -5770,7 +5764,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             return Value::Arr(self.parse_trades(Value::from(twapFills), market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }
-        return Value::Arr(self.parse_trades(myFills, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
+        return Value::Arr(self.parse_trades(Value::from(&myFills), market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -6089,7 +6083,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddressOption: Option<String> = vaultAddressOptionVariable.0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         let expiresAfter: Option<i64> = self.safe_integer_k(&params2, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(updateAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(updateAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(updateAction));
@@ -6131,13 +6125,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let symbolsNormalized: Value = self.market_symbols(&[&symbols]).map_or(Value::Null, Value::Arr);
+        let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("meta".into()));
             m
         });
-        let dexName: Option<String> = self.get_dex_from_symbols("fetchLeverageTiers", &[&symbolsNormalized]);
+        let dexName: Option<String> = self.get_dex_from_symbols("fetchLeverageTiers", &[&Value::from(&symbolsNormalized)]);
         if (dexName.is_some()) {
             request.insert("dex".into(), dexName.map(Value::from).unwrap_or(Value::Null));
         }
@@ -6183,8 +6177,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         }
         let mut symbolsLength: i64 = 0;
-        if (symbolsNormalized != Value::Null) {
-            symbolsLength = symbolsNormalized.len() as i64;
+        if (symbolsNormalized.is_some()) {
+            symbolsLength = symbolsNormalized.as_deref().map_or(0, Vec::len) as i64;
         }
         let mut tiers: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -6197,12 +6191,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let asset: crate::value::Dict = universe.get(i as usize).cloned().unwrap_or_default();
             // the coin name resolves to the unified symbol, delisted assets have no market
             let marketId: Option<String> = self.coin_to_market_id(self.safe_string_k(&asset, "name", &[]).as_str());
-            let market: Value = self.safe_dict(&self.markets, marketId.map(Value::from).unwrap_or(Value::Null), &[]);
-            if (market == Value::Null) {
+            let market: Option<crate::value::Dict> = self.safe_dict_or_o(&self.markets, marketId.map(Value::from).unwrap_or(Value::Null), &Value::Null);
+            if (market.is_none()) {
                 continue;
             }
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            if (symbolsLength > 0) && !self.in_array(&symbol, &symbolsNormalized) {
+            if (symbolsLength > 0) && !self.in_array(&symbol, &Value::from(&symbolsNormalized)) {
                 continue;
             }
             let assetTable: crate::value::Dict = (if let Some(Value::Dict(__m)) = tablesById.get(self.safe_string_k(&asset, "marginTableId", &[]).as_str().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
@@ -6221,7 +6215,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         m.insert("marginTiers".to_string(), marginTiers.map_or(Value::Null, Value::Arr));
     m
 })]);
-            tiers.insert(symbol, <Self as crate::exchange::DerivedExchange>::parse_market_leverage_tiers(self, __ws_arg_34, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market).as_ref()).map_or(Value::Null, Value::Arr));
+            tiers.insert(symbol, <Self as crate::exchange::DerivedExchange>::parse_market_leverage_tiers(self, __ws_arg_34, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(Value::from(&market)).as_ref()).map_or(Value::Null, Value::Arr));
         }
         }
         return Value::Map(tiers);
@@ -6324,7 +6318,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddressOption: Option<String> = vaultAddressOptionVariable.0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         let expiresAfter: Option<i64> = self.safe_integer_k(&params2, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(updateAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(updateAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(updateAction));
@@ -6400,10 +6394,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub async fn modify_margin_helper(&mut self, symbol: &str, amount: Option<f64>, type_var: &str, optional_args: &[&Value]) -> crate::value::Dict {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -6420,10 +6411,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("ntli".to_string(), Value::from(sz));
             m
         });
-        let vaultAddressOption: Option<String> = (self.handle_option_string_and_params2(params.clone(), Value::Str("modifyMargin".into()), Value::Str("vaultAddress".into()), Value::Str("subAccountAddress".into()), &[])).0.as_str().map(str::to_owned);
+        let vaultAddressOption: Option<String> = (self.handle_option_string_and_params2(&params, Value::Str("modifyMargin".into()), Value::Str("vaultAddress".into()), Value::Str("subAccountAddress".into()), &[])).0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
-        let expiresAfter: Option<i64> = self.safe_integer_k(params, "expiresAfter", &[]).as_i64();
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(updateAction.clone()), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
+        let expiresAfter: Option<i64> = self.safe_integer_k(&params, "expiresAfter", &[]).as_i64();
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(updateAction.clone())), Value::from(nonce), vaultAddress.as_deref(), expiresAfter);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Map(updateAction));
@@ -6505,7 +6496,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("nonce".to_string(), Value::from(nonce));
                 m
             });
-            let transferSig: crate::value::Dict = self.build_usd_class_send_sig(Value::Map(transferPayload.clone()));
+            let transferSig: crate::value::Dict = self.build_usd_class_send_sig(Some(&std::sync::Arc::new(transferPayload.clone())));
             let transferRequest: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Map({
@@ -6552,15 +6543,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let masterAddressparamsAddressVariable = self.handle_public_address("transfer", Value::Dict(paramsMethod));
         let masterAddress: Option<String> = masterAddressparamsAddressVariable.0.as_str().map(str::to_owned);
         let paramsAddress: crate::value::Dict = masterAddressparamsAddressVariable.1;
-        let mut query: Value = Value::Dict(paramsAddress);
+        let mut query: crate::value::Dict = paramsAddress;
         let mut useSendAsset: bool = transferMethod.as_deref() == Some("sendAsset");
         if (transferMethod.is_none()) {
             let mut isUnified: Option<bool> = None;
-            { let __destr_tmp = self.is_unified_enabled("transfer", masterAddress.as_deref(), &[&Value::Bool(false), &query]).await; isUnified = __destr_tmp.0; query = Value::Dict(__destr_tmp.1); }
+            { let __destr_tmp = self.is_unified_enabled("transfer", masterAddress.as_deref(), &[&Value::Bool(false), &Value::from(&query)]).await; isUnified = __destr_tmp.0; query = __destr_tmp.1; }
             useSendAsset = (isUnified == Some(true));
         }
         if useSendAsset {
-            let paramsSendAsset: Value = query;
+            let paramsSendAsset: crate::value::Dict = std::sync::Arc::clone(&query);
             let sendAssetCurrency: crate::types::Currency = self.currency(code.as_str());
             let sendAssetCurrencyInfo: crate::value::Dict = self.safe_dict_k_t(&sendAssetCurrency, "info");
             let sendAssetToken: String = format!("{}{}", Value::Str(format!("{}{}", self.safe_string_k(&sendAssetCurrencyInfo, "name", &[Value::Str("".into())]), Value::Str(":".into())).into()), self.safe_string_k(&sendAssetCurrencyInfo, "tokenId", &[Value::Str("".into())]));
@@ -6585,7 +6576,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 sendAssetPayload.insert("destination".into(), Value::from(subAccountAddress.as_deref()));
                 sendAssetPayload.insert("fromSubAccount".into(), Value::Str("".into()));
             }
-            let sendAssetSig: crate::value::Dict = self.build_send_asset_sig(Value::Map(sendAssetPayload.clone()));
+            let sendAssetSig: crate::value::Dict = self.build_send_asset_sig(Some(&std::sync::Arc::new(sendAssetPayload.clone())));
             let sendAssetRequest: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Map({
@@ -6624,15 +6615,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("usd".to_string(), Value::from(usd));
                 m
             });
-            let sig: crate::value::Dict = self.sign_l1_action(&action, Value::from(nonce), None, None);
-            let request: Value = Value::Map({
+            let sig: crate::value::Dict = self.sign_l1_action(Some(&action), Value::from(nonce), None, None);
+            let request: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Dict(action));
                     m.insert("nonce".to_string(), Value::from(nonce));
                     m.insert("signature".to_string(), Value::Dict(sig));
                 m
             });
-            let response: crate::value::Dict = self.call_method_t("private_post_exchange", &[&request]).await;
+            let response: crate::value::Dict = self.call_method_t("private_post_exchange", &[&Value::from(&request)]).await;
             return <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&response), Some(&self.safe_currency(code.as_str(), &[]))).map_or(Value::Null, Value::Dict);
         }  else {
             // Transfer spot tokens (including spot USDC) with subAccountSpotTransfer - the api
@@ -6651,15 +6642,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("amount".to_string(), Value::from(self.number_to_string(amount)));
                 m
             });
-            let sig: crate::value::Dict = self.sign_l1_action(&action, Value::from(nonce), None, None);
-            let request: Value = Value::Map({
+            let sig: crate::value::Dict = self.sign_l1_action(Some(&action), Value::from(nonce), None, None);
+            let request: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Dict(action));
                     m.insert("nonce".to_string(), Value::from(nonce));
                     m.insert("signature".to_string(), Value::Dict(sig));
                 m
             });
-            let response: crate::value::Dict = self.call_method_t("private_post_exchange", &[&request]).await;
+            let response: crate::value::Dict = self.call_method_t("private_post_exchange", &[&Value::from(&request)]).await;
             return <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
         }
         Value::Null
@@ -6716,7 +6707,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("usd".to_string(), Value::from(self.parse_to_int(crate::precise::Precise::stringMul(&Value::from(self.number_to_string(amount)), &Value::Str("1000000".into())))));
                 m
             });
-            sig = Some(self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), None, None));
+            sig = Some(self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), None, None));
         }  else {
             let isSandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
             let payload: indexmap::IndexMap<String, Value> = ({
@@ -6727,7 +6718,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("time".to_string(), Value::from(nonce));
                 m
             });
-            sig = Some(self.build_withdraw_sig(Value::Map(payload.clone())));
+            sig = Some(self.build_withdraw_sig(Some(&std::sync::Arc::new(payload.clone()))));
             action = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
@@ -7027,13 +7018,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     }
         // ]
         //
-        let records: crate::value::List = self.extract_type_from_delta(&depositLedger);
+        let records: crate::value::List = self.extract_type_from_delta(Some(&depositLedger));
         let vaultAddressOptionVariable = self.handle_option_string_and_params(&params2, Value::Str("fetchDepositsWithdrawals".into()), Value::Str("vaultAddress".into()), &[]);
         let vaultAddressOption: Option<String> = vaultAddressOptionVariable.0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         if (vaultAddress.is_none()) {
-            let filtered: Value = Value::Arr(self.filter_by_array_list(&records, Value::Str("type".into()), Value::from(vec![Value::Str("deposit".into())])));
-            return Value::Arr(self.parse_transactions(filtered, None, &[&Value::from(since), &Value::from(limit)]));
+            let filtered: crate::value::List = self.filter_by_array_list(&records, Value::Str("type".into()), Value::from(vec![Value::Str("deposit".into())]));
+            return Value::Arr(self.parse_transactions(Value::from(&filtered), None, &[&Value::from(since), &Value::from(limit)]));
         }
         let mut deposits: Vec<Value> = Vec::new();
         {
@@ -7116,13 +7107,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     }
         // ]
         //
-        let records: crate::value::List = self.extract_type_from_delta(&withdrawalLedger);
+        let records: crate::value::List = self.extract_type_from_delta(Some(&withdrawalLedger));
         let vaultAddressOptionVariable = self.handle_option_string_and_params(&params2, Value::Str("fetchDepositsWithdrawals".into()), Value::Str("vaultAddress".into()), &[]);
         let vaultAddressOption: Option<String> = vaultAddressOptionVariable.0.as_str().map(str::to_owned);
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         if (vaultAddress.is_none()) {
-            let filtered: Value = Value::Arr(self.filter_by_array_list(&records, Value::Str("type".into()), Value::from(vec![Value::Str("withdraw".into())])));
-            return Value::Arr(self.parse_transactions(filtered, None, &[&Value::from(since), &Value::from(limit)]));
+            let filtered: crate::value::List = self.filter_by_array_list(&records, Value::Str("type".into()), Value::from(vec![Value::Str("withdraw".into())]));
+            return Value::Arr(self.parse_transactions(Value::from(&filtered), None, &[&Value::from(since), &Value::from(limit)]));
         }
         let mut withdrawals: Vec<Value> = Vec::new();
         {
@@ -7292,7 +7283,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("weight".to_string(), weight);
             m
         });
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), None, None);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), None, None);
         request.insert("action".into(), Value::Map(action));
         request.insert("signature".into(), Value::Dict(signature));
         let __ws_arg_43 = self.extend(Value::Map(request), &[params]);
@@ -7300,8 +7291,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         return response;
 }
 
-    pub fn build_approve_agent_sig(&self, message: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
+    pub fn build_approve_agent_sig(&self, message: Option<&crate::value::Dict>) -> crate::value::Dict {
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("HyperliquidTransaction:ApproveAgent".to_string(), Value::from(vec![Value::Map({
@@ -7327,7 +7317,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 })]));
             m
         });
-        return self.sign_user_signed_action(Value::Map(messageTypes), message);
+        return self.sign_user_signed_action(Some(&std::sync::Arc::new(messageTypes)), Value::from(message));
 }
 
 /*
@@ -7358,7 +7348,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        let sig: crate::value::Dict = self.build_approve_agent_sig(Value::Map(payload));
+        let sig: crate::value::Dict = self.build_approve_agent_sig(Some(&std::sync::Arc::new(payload)));
         let mut action: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("hyperliquidChain".to_string(), Value::from(hyperliquidChain));
@@ -7413,7 +7403,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("type".to_string(), Value::Str("noop".into()));
             m
         });
-        return self.post_l1_action(Value::Map(action), nonce, &[params]).await;
+        return self.post_l1_action(Some(&std::sync::Arc::new(action)), nonce, &[params]).await;
 
     Value::Null
 }
@@ -7436,7 +7426,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("type".to_string(), Value::Str("claimRewards".into()));
             m
         });
-        return self.post_l1_action(Value::Map(action), None, &[params]).await;
+        return self.post_l1_action(Some(&std::sync::Arc::new(action)), None, &[params]).await;
 
     Value::Null
 }
@@ -7452,8 +7442,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @param {string} [params.vaultAddress] the vault or sub-account address to send the action for
  * @returns {object} a response object
  */
-    pub async fn post_l1_action(&mut self, action: impl Into<crate::Value>, nonce: Option<i64>, optional_args: &[Value]) -> Value {
-        let action: Value = action.into();
+    pub async fn post_l1_action(&mut self, action: Option<&crate::value::Dict>, nonce: Option<i64>, optional_args: &[Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -7463,10 +7452,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddressOption: Option<String> = vaultAddressOptionparamsVaultVariable.0.as_str().map(str::to_owned);
         let paramsVault: crate::value::Dict = vaultAddressOptionparamsVaultVariable.1;
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
-        let signature: crate::value::Dict = self.sign_l1_action(action.clone(), Value::from(requestNonce), vaultAddress.as_deref(), None);
+        let signature: crate::value::Dict = self.sign_l1_action(action, Value::from(requestNonce), vaultAddress.as_deref(), None);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("action".to_string(), action);
+                m.insert("action".to_string(), Value::from(action));
                 m.insert("nonce".to_string(), Value::from(requestNonce));
                 m.insert("signature".to_string(), Value::Dict(signature));
             m
@@ -7535,7 +7524,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("time".to_string(), Value::from(nonce));
             m
         });
-        return self.post_user_signed_action("usdSend", "HyperliquidTransaction:UsdSend", &messageTypes, Value::Map(message), Value::from(nonce), &[params]).await;
+        return self.post_user_signed_action("usdSend", "HyperliquidTransaction:UsdSend", Some(&messageTypes), Some(&std::sync::Arc::new(message)), Value::from(nonce), &[params]).await;
 
     Value::Null
 }
@@ -7598,7 +7587,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("time".to_string(), Value::from(nonce));
             m
         });
-        return self.post_user_signed_action("spotSend", "HyperliquidTransaction:SpotSend", &messageTypes, Value::Map(message), Value::from(nonce), &[params]).await;
+        return self.post_user_signed_action("spotSend", "HyperliquidTransaction:SpotSend", Some(&messageTypes), Some(&std::sync::Arc::new(message)), Value::from(nonce), &[params]).await;
 
     Value::Null
 }
@@ -7641,7 +7630,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        return self.post_user_signed_action("cDeposit", "HyperliquidTransaction:CDeposit", &messageTypes, Value::Map(message), Value::from(nonce), &[params]).await;
+        return self.post_user_signed_action("cDeposit", "HyperliquidTransaction:CDeposit", Some(&messageTypes), Some(&std::sync::Arc::new(message)), Value::from(nonce), &[params]).await;
 
     Value::Null
 }
@@ -7684,7 +7673,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        return self.post_user_signed_action("cWithdraw", "HyperliquidTransaction:CWithdraw", &messageTypes, Value::Map(message), Value::from(nonce), &[params]).await;
+        return self.post_user_signed_action("cWithdraw", "HyperliquidTransaction:CWithdraw", Some(&messageTypes), Some(&std::sync::Arc::new(message)), Value::from(nonce), &[params]).await;
 
     Value::Null
 }
@@ -7743,7 +7732,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
         });
-        return self.post_user_signed_action("tokenDelegate", "HyperliquidTransaction:TokenDelegate", &messageTypes, Value::Map(message), Value::from(nonce), &[params]).await;
+        return self.post_user_signed_action("tokenDelegate", "HyperliquidTransaction:TokenDelegate", Some(&messageTypes), Some(&std::sync::Arc::new(message)), Value::from(nonce), &[params]).await;
 
     Value::Null
 }
@@ -7787,9 +7776,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a response object
  */
-    pub async fn post_user_signed_action(&mut self, actionType: &str, primaryType: &str, messageTypes: impl Into<crate::Value>, message: impl Into<crate::Value>, mut nonce: Value, optional_args: &[Value]) -> Value {
-        let messageTypes: Value = messageTypes.into();
-        let message: Value = message.into();
+    pub async fn post_user_signed_action(&mut self, actionType: &str, primaryType: &str, messageTypes: Option<&crate::value::List>, message: Option<&crate::value::Dict>, mut nonce: Value, optional_args: &[Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -7798,9 +7785,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let m = indexmap::IndexMap::new();
             m
         });
-        types.insert(primaryType.to_string(), messageTypes);
-        let signature: crate::value::Dict = self.sign_user_signed_action(Value::Map(types), message.clone());
-        let action: crate::value::Dict = self.extend_t(message, &[Value::Map({
+        types.insert(primaryType.to_string(), messageTypes.map_or(Value::Null, Value::from));
+        let signature: crate::value::Dict = self.sign_user_signed_action(Some(&std::sync::Arc::new(types)), Value::from(message));
+        let action: crate::value::Dict = self.extend_t(Value::from(message), &[Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
                 m.insert("type".to_string(), Value::from(actionType));
@@ -7838,12 +7825,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {string[]} a list of builder addresses
  */
     pub async fn fetch_approved_builders(&mut self, optional_args: &[Value]) -> crate::value::List {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchApprovedBuilders", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchApprovedBuilders", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchApprovedBuilders", Value::from(&params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchApprovedBuilders", Value::Dict(params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("approvedBuilders".into()));
@@ -7908,12 +7892,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object[]} a list of delegations as returned by the exchange
  */
     pub async fn fetch_staking_delegations(&mut self, optional_args: &[Value]) -> Value {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingDelegations", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingDelegations", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingDelegations", Value::from(&params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingDelegations", Value::Dict(params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegations".into()));
@@ -7937,12 +7918,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object} the staking summary as returned by the exchange
  */
     pub async fn fetch_staking_summary(&mut self, optional_args: &[Value]) -> Value {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingSummary", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingSummary", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingSummary", Value::from(&params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingSummary", Value::Dict(params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegatorSummary".into()));
@@ -7966,12 +7944,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object[]} a list of staking events as returned by the exchange
  */
     pub async fn fetch_staking_history(&mut self, optional_args: &[Value]) -> Value {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingHistory", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingHistory", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingHistory", Value::from(&params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingHistory", Value::Dict(params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegatorHistory".into()));
@@ -7995,12 +7970,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object[]} a list of staking rewards as returned by the exchange
  */
     pub async fn fetch_staking_rewards(&mut self, optional_args: &[Value]) -> Value {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingRewards", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingRewards", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingRewards", Value::from(&params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingRewards", Value::Dict(params)); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegatorRewards".into()));
@@ -8336,7 +8308,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (expiresAfter.is_some()) {
             request.insert("expiresAfter".into(), Value::from(expiresAfter));
         }
-        let signature: crate::value::Dict = self.sign_l1_action(Value::Map(action.clone()), Value::from(nonce), None, expiresAfter);
+        let signature: crate::value::Dict = self.sign_l1_action(Some(&std::sync::Arc::new(action.clone())), Value::from(nonce), None, expiresAfter);
         request.insert("action".into(), Value::Map(action));
         request.insert("signature".into(), Value::Dict(signature));
         let __ws_arg_60 = self.extend(Value::Map(request), &[self.omit(params, Value::Str("expiresAfter".into()), &[])]);
@@ -8346,10 +8318,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     Value::Null
 }
 
-    pub fn extract_type_from_delta(&self, data: impl Into<crate::Value>) -> crate::value::List {
-        let mut data: Value = data.into();
+    pub fn extract_type_from_delta(&self, data: Option<&crate::value::List>) -> crate::value::List {
         let __data_empty = Vec::new();
-        let data = data.as_array().unwrap_or(&__data_empty);
+        let data = data.map(|__a| __a.as_ref()).unwrap_or(&__data_empty);
         let mut records: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -8387,8 +8358,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (user.is_some()) && (user.as_deref() != Some("")) {
             return (user.map(Value::from).unwrap_or(Value::Null), paramsAddress);
         }
-        if (self.walletAddress != Value::Null) && (self.walletAddress.as_str() != Some("")) {
-            return (self.walletAddress.clone(), paramsAddress);
+        if (self.walletAddress.is_some()) && (self.walletAddress.as_deref() != Some("")) {
+            return (Value::from(&self.walletAddress), paramsAddress);
         }
         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() requires a user parameter inside 'params' or the wallet address set")));
 }

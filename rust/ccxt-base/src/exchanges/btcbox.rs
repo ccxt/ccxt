@@ -262,10 +262,9 @@ impl crate::exchange::DerivedExchange for Btcbox {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let codes: Vec<Value> = Value::Array(self.currencies.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
@@ -277,12 +276,12 @@ impl crate::exchange::DerivedExchange for Btcbox {
             let mut currency: crate::types::Currency = self.currency(code.as_deref());
             let currencyId: String = self.safe_string_k(&currency, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let free: String = format!("{}{}", currencyId, "_balance");
-            let freeValue: Option<String> = self.safe_string_opt(&response, &free, &[]);
+            let freeValue: Option<String> = self.safe_string_opt(response, &free, &[]);
             if (freeValue.is_some()) {
                 let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
                 let used: String = format!("{}{}", currencyId, "_lock");
                 account.insert("free".into(), freeValue.map(Value::from).unwrap_or(Value::Null));
-                account.insert("used".into(), self.safe_string(&response, &used, &[]));
+                account.insert("used".into(), self.safe_string(response, &used, &[]));
                 result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
             }
         }
@@ -317,7 +316,7 @@ impl crate::exchange::DerivedExchange for Btcbox {
             let mut nonce: Option<String> = self.number_to_string(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
             let mut query: crate::value::Dict = self.extend_t(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("key".to_string(), self.apiKey.clone());
+                    m.insert("key".to_string(), Value::from(&self.apiKey));
                     m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
                 m
             }), &[params]);

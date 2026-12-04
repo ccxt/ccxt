@@ -915,14 +915,14 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         let api = api.as_array().unwrap_or(&__api_empty);
         let access: Option<&str> = api.get(0).and_then(Value::as_str);
         let rpcMethod: String = format!("{}{}", Value::Str(format!("{}{}", access.as_deref().unwrap_or("null"), "/").into()), Value::from(path));
-        let mut requestParams: Value = Value::Dict(self.handle_route_and_params("sign", &[&params]));
+        let mut requestParams: crate::value::Dict = self.handle_route_and_params("sign", &[&params]);
         let isNativeDeribit: bool = self.is_native_deribit_credentials().as_bool() == Some(true);
         let mut baseApiUrl: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("rest".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if isNativeDeribit {
             baseApiUrl = "https://www.deribit.com/api/v2".to_string();
         }
         let url: String = format!("{}{}", Value::Str(format!("{}{}", baseApiUrl, "/").into()), rpcMethod);
-        let mut requestHeaders: Value = Value::Map({
+        let mut requestHeaders: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
@@ -932,38 +932,38 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         if (access.as_deref() == Some("public")) && (path == "auth") {
             self.check_required_credentials(&[]);
             if isNativeDeribit {
-                requestParams = self.extend(Value::Map({
+                requestParams = self.extend_t(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("grant_type".to_string(), Value::Str("client_credentials".into()));
-                        m.insert("client_id".to_string(), self.apiKey.clone());
-                        m.insert("client_secret".to_string(), self.secret.clone());
+                        m.insert("client_id".to_string(), Value::from(&self.apiKey));
+                        m.insert("client_secret".to_string(), Value::from(&self.secret));
                     m
-                }), &[&requestParams]);
+                }), &[&Value::from(&requestParams)]);
             }  else {
                 let __ws_arg_23 = self.create_auth_token(Value::Int(self.seconds()), method.as_str(), Some(url.as_str()), &[&self.is_eddsa_secret()]);
-                requestParams = self.extend(Value::Map({
+                requestParams = self.extend_t(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("grant_type".to_string(), Value::Str("coinbase_cdp".into()));
                         m.insert("token".to_string(), __ws_arg_23);
                     m
-                }), &[&requestParams]);
+                }), &[&Value::from(&requestParams)]);
             }
         }  else if (access.as_deref() == Some("private")) && isNativeDeribit {
             self.check_required_credentials(&[]);
             let timestamp: String = format!("{}", self.milliseconds());
             let mut nonce: Option<String> = self.number_to_string(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
             let mut signedRequest: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "/", "api/").into()), self.version).into()), "/").into()), access.as_deref().unwrap_or("null")).into()), "/").into()), Value::from(path));
-            if ((Value::Array(requestParams.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(Some(requestParams.as_ref()).map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 signedRequest.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&requestParams, &[])));
             }
             let requestData: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", method, "\n").into()), signedRequest).into()), "\n").into()), "\n"); // eslint-disable-line quotes
             let auth: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", timestamp, "\n").into()), nonce.as_deref().unwrap_or("null")).into()), "\n").into()), requestData); // eslint-disable-line quotes
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
-            requestHeaders = Value::Map({
+            requestHeaders = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                    m.insert("Authorization".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "deri-hmac-sha256 id=", self.apiKey).into()), ",ts=").into()), timestamp).into()), ",sig=").into()),
-                        signature).into()), ",nonce=").into()), nonce.map(Value::from).unwrap_or(Value::Null)).into()));
+                    m.insert("Authorization".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "deri-hmac-sha256 id=", self.apiKey.as_deref().unwrap_or("null")).into()), ",ts=").into()), timestamp).into()),
+                        ",sig=").into()), signature).into()), ",nonce=").into()), nonce.map(Value::from).unwrap_or(Value::Null)).into()));
                 m
             });
         }  else if (access.as_deref() == Some("private")) {
@@ -971,7 +971,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             if (accessToken.is_none()) || (accessToken.as_deref() == Some("")) {
                 panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " requires an access token from public/auth")));
             }
-            requestHeaders = Value::Map({
+            requestHeaders = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
                     m.insert("Authorization".to_string(), Value::Str(format!("{}{}", "Bearer ", accessToken.as_deref().unwrap_or("null")).into()));
@@ -980,7 +980,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         }
         if (method.as_str() == Some("GET")) {
             let mut requestUrl: String = url.clone();
-            if ((Value::Array(requestParams.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(Some(requestParams.as_ref()).map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 requestUrl.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&requestParams, &[])));
             }
             return Some(std::sync::Arc::new({
@@ -988,7 +988,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         m.insert("url".to_string(), Value::from(requestUrl));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), Value::Null);
-        m.insert("headers".to_string(), requestHeaders);
+        m.insert("headers".to_string(), Value::from(&requestHeaders));
     m
 }));
         }
@@ -997,21 +997,21 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("id".to_string(), Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
                 m.insert("method".to_string(), Value::from(rpcMethod));
-                m.insert("params".to_string(), requestParams);
+                m.insert("params".to_string(), Value::from(&requestParams));
             m
         });
         let requestBody: Option<String> = json_stringify(&Value::Map(request)).as_str().map(str::to_owned);
-        requestHeaders = self.extend(Value::Map({
+        requestHeaders = self.extend_t(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
             m
-        }), &[&requestHeaders]);
+        }), &[&Value::from(&requestHeaders)]);
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
-        m.insert("headers".to_string(), requestHeaders);
+        m.insert("headers".to_string(), Value::from(&requestHeaders));
     m
 }));
 
@@ -2642,7 +2642,7 @@ impl Coinbaseinternational {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let limit = get_arg(optional_args, 0, Value::Null);
+        let limit: Option<i64> = limit;
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2657,18 +2657,18 @@ impl Coinbaseinternational {
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        if (limit != Value::Null) {
-            request.insert("depth".into(), limit.clone());
+        if (limit.is_some()) {
+            request.insert("depth".into(), Value::from(limit));
             if self.is_native_deribit_credentials().as_bool() == Some(true) {
                 let depths: crate::value::List = std::sync::Arc::new(vec![Value::Int(1), Value::Int(5), Value::Int(10), Value::Int(20), Value::Int(50), Value::Int(100), Value::Int(1000), Value::Int(10000)]);
-                if (limit.as_f64().unwrap_or(f64::NAN) < ((1i64) as f64)) || (limit.as_f64().unwrap_or(f64::NAN) > ((10000i64) as f64)) {
+                if (limit.map_or(f64::NAN, |__n| __n as f64) < ((1i64) as f64)) || (limit.map_or(f64::NAN, |__n| __n as f64) > ((10000i64) as f64)) {
                     panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchOrderBook() limit must be between 1 and 10000")));
                 }
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_2: bool = true;
                     while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (depths.len() as i64) } {
-                    if limit.as_f64().unwrap_or(f64::NAN) <= Value::from(self.parse_to_int(depths.get(i as usize).cloned().unwrap_or(Value::Null))).as_f64().unwrap_or(f64::NAN) {
+                    if limit.map_or(f64::NAN, |__n| __n as f64) <= Value::from(self.parse_to_int(depths.get(i as usize).cloned().unwrap_or(Value::Null))).as_f64().unwrap_or(f64::NAN) {
                         request.insert("depth".into(), self.safe_integer(&depths, Value::Int(i), &[Value::Int(0)]));
                         break;
                     }
@@ -4461,7 +4461,7 @@ impl Coinbaseinternational {
         let mut request: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("aud".to_string(), Value::from(vec![Value::from(aud)]));
-                m.insert("sub".to_string(), self.apiKey.clone());
+                m.insert("sub".to_string(), Value::from(&self.apiKey));
                 m.insert("iss".to_string(), Value::from(iss));
                 m.insert("nbf".to_string(), seconds.clone());
                 m.insert("exp".to_string(), (match (&(Value::from(self.parse_to_int(&seconds))), &(Value::Int(120))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }));
@@ -4480,7 +4480,7 @@ impl Coinbaseinternational {
             let seed: crate::value::Bytes = crate::value::Bytes(std::sync::Arc::new(byteArray.0.iter().take(32).cloned().collect()));
             return Value::from(self.jwt(&request, &seed, "sha256", false, Some(&({
     let mut m = indexmap::IndexMap::new();
-        m.insert("kid".to_string(), self.apiKey.clone());
+        m.insert("kid".to_string(), Value::from(&self.apiKey));
         m.insert("nonce".to_string(), Value::from(nonce.as_str()));
         m.insert("alg".to_string(), Value::Str("EdDSA".into()));
     m
@@ -4488,7 +4488,7 @@ impl Coinbaseinternational {
         }
         return Value::from(self.jwt(&request, self.encode(&self.secret), "sha256", false, Some(&({
     let mut m = indexmap::IndexMap::new();
-        m.insert("kid".to_string(), self.apiKey.clone());
+        m.insert("kid".to_string(), Value::from(&self.apiKey));
         m.insert("nonce".to_string(), Value::from(nonce));
         m.insert("alg".to_string(), Value::Str("ES256".into()));
     m
@@ -4576,12 +4576,12 @@ impl Coinbaseinternational {
  * @returns {boolean} true for Ed25519 keys
  */
     pub fn is_eddsa_secret(&self) -> Value {
-        let secretIsPem: bool = self.secret.as_str().unwrap_or("").contains("BEGIN");
+        let secretIsPem: bool = self.secret.as_deref().unwrap_or("").contains("BEGIN");
         if secretIsPem {
             return Value::Bool(false);
         }
         let useV2CloudApiKey: bool = self.safe_bool_k_opt(&self.options, "v2CloudAPiKey", &[Value::Bool(false)]).unwrap_or(false);
-        return Value::Bool((Value::Int(self.secret.len() as i64).as_f64() == Some(88.0)) || useV2CloudApiKey || (self.secret.as_str().unwrap_or("").ends_with("=")));
+        return Value::Bool((Value::Int(self.secret.as_deref().map_or(0, |__s| __s.chars().count()) as i64).as_f64() == Some(88.0)) || useV2CloudApiKey || (self.secret.as_deref().unwrap_or("").ends_with("=")));
 
     Value::Null
 }
@@ -4662,13 +4662,13 @@ impl Coinbaseinternational {
         if (route != Value::Null) && (route.as_str() != Some("auto")) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " route must be auto, deribit, or coinbase")));
         }
-        if (self.apiKey == Value::Null) || (self.apiKey.as_str() == Some("")) || (self.secret == Value::Null) || (self.secret.as_str() == Some("")) {
+        if (self.apiKey.is_none()) || (self.apiKey.as_deref() == Some("")) || (self.secret.is_none()) || (self.secret.as_deref() == Some("")) {
             return Value::Bool(false);
         }
-        if (self.apiKey.as_str().unwrap_or("").contains("organizations/")) || (self.secret.as_str().unwrap_or("").contains("BEGIN")) || self.is_eddsa_secret().as_bool() == Some(true) {
+        if (self.apiKey.as_deref().unwrap_or("").contains("organizations/")) || (self.secret.as_deref().unwrap_or("").contains("BEGIN")) || self.is_eddsa_secret().as_bool() == Some(true) {
             return Value::Bool(false);
         }
-        return Value::Bool((Value::Int(self.apiKey.len() as i64).as_f64() == Some(8.0)) && (Value::Int(self.secret.len() as i64).as_f64() == Some(43.0)));
+        return Value::Bool((Value::Int(self.apiKey.as_deref().map_or(0, |__s| __s.chars().count()) as i64).as_f64() == Some(8.0)) && (Value::Int(self.secret.as_deref().map_or(0, |__s| __s.chars().count()) as i64).as_f64() == Some(43.0)));
 
     Value::Null
 }

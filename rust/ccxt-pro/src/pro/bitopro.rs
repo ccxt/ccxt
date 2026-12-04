@@ -349,7 +349,7 @@ impl Bitopro {
             tradesCache.append(trade.map_or(Value::Null, Value::Dict));
         }
         }
-        CacheStore::put(&mut self.trades, &symbol, tradesCache.clone());
+        CacheStore::put(&mut self.trades, &symbol, &tradesCache);
         if (event.is_some()) {
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", event.as_deref().unwrap_or("null"), ":").into()), symbol);
             client.resolve(Value::from(&tradesCache), messageHash.as_str());
@@ -652,7 +652,7 @@ impl Bitopro {
         let headers: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("X-BITOPRO-API".to_string(), Value::Str("ccxt".into()));
-                m.insert("X-BITOPRO-APIKEY".to_string(), self.apiKey.clone());
+                m.insert("X-BITOPRO-APIKEY".to_string(), Value::from(&self.apiKey));
                 m.insert("X-BITOPRO-PAYLOAD".to_string(), Value::from(payload));
                 m.insert("X-BITOPRO-SIGNATURE".to_string(), Value::from(signature));
             m

@@ -139,7 +139,7 @@ impl Cryptocom {
             "parse_ws_bid_ask" => { Value::Dict(self.parse_ws_bid_ask(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ticker" => { Value::Dict(self.parse_ws_ticker(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "pong" => crate::exchange_stubs::enqueue_spawn("pong", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "set_positions_cache" => { self.set_positions_cache(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
+            "set_positions_cache" => { self.set_positions_cache(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[2.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
             "un_watch_ohlcv" => crate::exchange_stubs::enqueue_spawn("un_watch_ohlcv", args.iter().copied().cloned().collect::<Vec<_>>()),
             "un_watch_order_book" => crate::exchange_stubs::enqueue_spawn("un_watch_order_book", args.iter().copied().cloned().collect::<Vec<_>>()),
             "un_watch_order_book_for_symbols" => crate::exchange_stubs::enqueue_spawn("un_watch_order_book_for_symbols", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -615,7 +615,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         self.handle_deltas(crate::pro::order_book::Side::of(orderbook.book_field("asks")), (self.safe_list_k(&books, "asks", &[Value::from(vec![])])).as_array().map(Vec::as_slice).unwrap_or_default());
         self.handle_deltas(crate::pro::order_book::Side::of(orderbook.book_field("bids")), (self.safe_list_k(&books, "bids", &[Value::from(vec![])])).as_array().map(Vec::as_slice).unwrap_or_default());
         orderbook.set_book_meta("nonce", Value::from(nonce));
-        CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
+        CacheStore::put(&mut self.orderbooks, &symbol, &orderbook);
         let messageHash: String = format!("{}{}", "orderbook:", symbol);
         client.resolve(Value::from(&orderbook), messageHash.as_str());
 }
@@ -801,7 +801,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         let data: crate::value::List = message.key_list("data");
         let dataLength: i64 = data.len() as i64;
@@ -919,7 +919,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let subMessageHash: String = format!("{}{}", Value::Str("ticker.".into()), Value::from((market).id.as_deref().unwrap_or("")));
         let messageHash: String = format!("{}{}", "unsubscribe:ticker:", (market).symbol);
-        return self.un_watch_public_multiple("ticker", Value::from(vec![Value::from((market).symbol.clone())]), Value::from(vec![Value::from(messageHash)]), Value::from(vec![Value::from(subMessageHash.as_str())]), Value::from(vec![Value::from(subMessageHash.as_str())]), &[&params]).await;
+        return self.un_watch_public_multiple("ticker", Value::from(vec![Value::from((market).symbol.as_str())]), Value::from(vec![Value::from(messageHash)]), Value::from(vec![Value::from(subMessageHash.as_str())]), Value::from(vec![Value::from(subMessageHash.as_str())]), &[&params]).await;
         Value::Null
         }).await?))
     }
@@ -1287,10 +1287,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "unsubscribe:ohlcv:", (market).symbol).into()), ":").into()), timeframe);
         let subExtend: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbolsAndTimeframes".to_string(), Value::from(vec![Value::from(vec![Value::from((market).symbol.clone()), timeframe])]));
+                m.insert("symbolsAndTimeframes".to_string(), Value::from(vec![Value::from(vec![Value::from((market).symbol.as_str()), timeframe])]));
             m
         });
-        return self.un_watch_public_multiple("ohlcv", Value::from(vec![Value::from((market).symbol.clone())]), Value::from(vec![Value::from(messageHash)]), Value::from(vec![Value::from(subMessageHash.as_str())]), Value::from(vec![Value::from(subMessageHash.as_str())]), &[&params, &Value::Map(subExtend)]).await;
+        return self.un_watch_public_multiple("ohlcv", Value::from(vec![Value::from((market).symbol.as_str())]), Value::from(vec![Value::from(messageHash)]), Value::from(vec![Value::from(subMessageHash.as_str())]), Value::from(vec![Value::from(subMessageHash.as_str())]), &[&params, &Value::Map(subExtend)]).await;
         Value::Null
         }).await?))
     }
@@ -1318,7 +1318,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
             if (symbol.is_some()) && (timeframe.is_some()) {
-                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
             }
         }
         let data: crate::value::List = message.key_list("data");
@@ -1484,7 +1484,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             messageHash = format!("{}{}", Value::Str("positions::".into()), Value::Str(symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
         }
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
-        self.set_positions_cache(client.as_value(), Value::from(&symbolsNormalized), &[]);
+        self.set_positions_cache(client.as_value(), symbolsNormalized.as_ref(), &[]);
         let fetchPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("fetchPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
         let awaitPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("awaitPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
         if (fetchPositionsSnapshot == Some(true)) && (awaitPositionsSnapshot == Some(true)) && (self.positions.is_none()) {
@@ -1501,8 +1501,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }).await?))
     }
 
-    pub fn set_positions_cache(&mut self, mut client: Value, type_var: impl Into<crate::Value>, optional_args: &[Value]) {
-        let type_var: Value = type_var.into();
+    pub fn set_positions_cache(&mut self, mut client: Value, type_var: Option<&crate::value::List>, optional_args: &[Value]) {
         let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let symbols = get_arg(optional_args, 0, Value::Null);
         let fetchPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("fetchPositionsSnapshot".into()), &[Value::Bool(false)]).as_bool();
@@ -2033,19 +2032,23 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //
         let id: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let errorCode: Option<String> = (match __pro_message.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
+        let _try_result: Result<bool, String> = ('__try: {
             if ((errorCode.is_some()) && (errorCode.as_deref() != Some(""))) && (errorCode.as_deref() != Some("0")) {
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-                self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str());
+                if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str()) {
+                    break '__try Err(__e);
+                }
                 let messageString: Option<String> = (match __pro_message.get("message") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 if (messageString.is_some()) {
-                    self.throw_broadly_matched_exception(self.exceptions.at("broad"), &messageString, feedback.as_str());
+                    if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &messageString, feedback.as_str()) {
+                        break '__try Err(__e);
+                    }
                 }
-                panic!("{}", crate::exchange_errors::exchange_error(feedback));
+                break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
             }
-            return false;
-        }));
-        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            break '__try Ok(false);
+        });
+        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             if e.is_instance_of("AuthenticationError") {
                 let messageHash: String = "authenticated".to_string();
                 client.reject(e, messageHash.as_str());
@@ -2073,22 +2076,19 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("user.position_balance".to_string(), Value::Str("handle_positions".into()));
             m
         });
-        let result: Value = self.safe_dict2(&message, Value::Str("result".into()), Value::Str("info".into()), &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]);
+        let result: crate::value::Dict = self.safe_dict2_t(&message, Value::Str("result".into()), Value::Str("info".into()));
         let channel: Option<String> = self.safe_string_k_opt(&result, "channel", &[]);
         if (channel.is_some()) && channel.as_deref().unwrap_or_default().contains("user.trade") {
             // channel might be user.trade.BTC_USDT
-            self.handle_trades(client, &result);
+            self.handle_trades(client, &Value::from(&result));
         }
         if (channel.is_some()) && (channel.as_deref().unwrap_or_default().starts_with("user.order")) {
             // channel might be user.order.BTC_USDT
-            self.handle_orders(client, result.clone(), &[]);
+            self.handle_orders(client, Value::from(&result), &[]);
         }
         let method: Option<String> = self.safe_value(&methods, channel.map(Value::from).unwrap_or(Value::Null), &[]).as_str().map(str::to_owned);
         if (method.is_some()) {
-            self.dispatch_ws_handler(&method, &[client, &result]);
+            self.dispatch_ws_handler(&method, &[client, &Value::from(&result)]);
         }
 }
 
@@ -2166,14 +2166,14 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let method: String = "public/auth".to_string();
             let nonceValue: i64 = self.incrementing_nonce();
             let nonce: Option<String> = self.number_to_string(Value::from(nonceValue));
-            let auth: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", method, nonce.as_deref().unwrap_or("null")).into()), self.apiKey).into()), nonce.as_deref().unwrap_or("null"));
+            let auth: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", method, nonce.as_deref().unwrap_or("null")).into()), self.apiKey.as_deref().unwrap_or("null")).into()), nonce.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
             let request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), Value::from(nonce.as_deref()));
                     m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
                     m.insert("method".to_string(), Value::from(method));
-                    m.insert("api_key".to_string(), self.apiKey.clone());
+                    m.insert("api_key".to_string(), Value::from(&self.apiKey));
                     m.insert("sig".to_string(), Value::from(signature));
                 m
             });

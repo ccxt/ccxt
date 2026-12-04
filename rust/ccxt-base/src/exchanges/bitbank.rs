@@ -262,10 +262,9 @@ impl crate::exchange::DerivedExchange for Bitbank {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -396,7 +395,7 @@ impl crate::exchange::DerivedExchange for Bitbank {
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                    m.insert("ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-SIGNATURE".to_string(), Value::from(self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[])));
                 m
             }));
@@ -1133,7 +1132,7 @@ impl Bitbank {
             let marketId: Option<String> = self.safe_string_k_opt(&pair, "name", &[]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            result.insert(symbol.clone(), Value::Map({
+            { let __v = Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&pair));
         m.insert("symbol".to_string(), Value::from(symbol.as_str()));
@@ -1142,7 +1141,7 @@ impl Bitbank {
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("tierBased".to_string(), Value::Bool(false));
     m
-}));
+}); result.insert(symbol, __v); }
         }
         }
         return Value::Map(result);
@@ -1599,15 +1598,12 @@ impl Bitbank {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        let tagAndParams = self.handle_param_string(params.clone(), Value::Str("tag".into()), &[]);
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let tagAndParams = self.handle_param_string(&params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagAndParams.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagAndParams.1;
         self.check_address(&[&address, &code, &tagWithdrawTag.map(Value::from).unwrap_or(Value::Null)]);
-        if !(matches!(&params, Value::Dict(__d) if __d.contains_key("uuid"))) {
+        if !(params.contains_key("uuid")) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " uuid is required for withdrawal")));
         }
         if (self.markets.is_none()) {

@@ -328,11 +328,11 @@ impl Bit2me {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let messageHash: String = format!("{}{}", "trades:", (market).symbol);
         let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_public("public-trades", symbol.as_str().unwrap_or_default(), messageHash.as_str(), &[&params]).await.into();
-        let mut finalLimit: Value = limit.clone();
+        let mut finalLimit: Option<i64> = limit.as_i64();
         if self.newUpdates.as_bool() == Some(true) {
-            finalLimit = Value::from(trades.get_limit(Some((market).symbol.as_str()), limit.as_i64()));
+            finalLimit = trades.get_limit(Some((market).symbol.as_str()), limit.as_i64());
         }
-        return Value::Arr(self.filter_by_since_limit(&trades, since.as_i64(), finalLimit.as_i64(), &[Value::Str("timestamp".into()), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&trades, since.as_i64(), finalLimit, &[Value::Str("timestamp".into()), Value::Bool(true)]));
 
     Value::Null
 }
@@ -468,11 +468,11 @@ impl Bit2me {
             unifiedSymbol = Some(marketSymbol);
         }
         let mut orders: Option<crate::pro::cache::Cache> = self.subscribe_private("my-orders", messageHash.as_str(), &[params]).await.into();
-        let mut finalLimit: Value = limit.clone();
+        let mut finalLimit: Option<i64> = limit.as_i64();
         if self.newUpdates.as_bool() == Some(true) {
-            finalLimit = Value::from(orders.get_limit(unifiedSymbol.as_deref(), limit.as_i64()));
+            finalLimit = orders.get_limit(unifiedSymbol.as_deref(), limit.as_i64());
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(&orders, unifiedSymbol.as_deref(), since.as_i64(), finalLimit.as_i64(), &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&orders, unifiedSymbol.as_deref(), since.as_i64(), finalLimit, &[Value::Bool(true)]));
 
     Value::Null
 }
@@ -612,11 +612,11 @@ impl Bit2me {
             unifiedSymbol = Some(marketSymbol);
         }
         let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_private("my-trades", messageHash.as_str(), &[params]).await.into();
-        let mut finalLimit: Value = limit.clone();
+        let mut finalLimit: Option<i64> = limit.as_i64();
         if self.newUpdates.as_bool() == Some(true) {
-            finalLimit = Value::from(trades.get_limit(unifiedSymbol.as_deref(), limit.as_i64()));
+            finalLimit = trades.get_limit(unifiedSymbol.as_deref(), limit.as_i64());
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(&trades, unifiedSymbol.as_deref(), since.as_i64(), finalLimit.as_i64(), &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, unifiedSymbol.as_deref(), since.as_i64(), finalLimit, &[Value::Bool(true)]));
 
     Value::Null
 }
@@ -1097,14 +1097,18 @@ impl Bit2me {
         let error: crate::value::Dict = __pro_message.key_dict("error");
         let code: Option<String> = self.safe_string_k_opt(&error, "code", &[]);
         let errorMessage: Option<String> = self.safe_string_k_opt(&error, "message", &[]);
-        let feedback: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message)).into());
+        let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
         let mut exception: Value = Value::Null;
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), &code, &feedback);
-            self.throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, &feedback);
-            exception = Value::from(crate::exchange_errors::exchange_error(feedback));
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+        let _try_result: Result<Value, String> = '__try: {
+            if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &code, &Value::from(feedback.as_str())) {
+                break '__try Err(__e);
+            }
+            if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, &Value::from(feedback.as_str())) {
+                break '__try Err(__e);
+            }
+            exception = Value::from(crate::exchange_errors::exchange_error(Value::from(feedback.as_str())));
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             exception = Value::from(&e);
         }
         if (event.as_deref() == Some("added-order")) {

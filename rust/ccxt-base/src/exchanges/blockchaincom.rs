@@ -309,7 +309,7 @@ impl crate::exchange::DerivedExchange for Blockchaincom {
         let isPrivatePost: bool = (isPrivate && (method.as_str() != Some("GET")));
         let mut privateHeaders: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("X-API-Token".to_string(), self.secret.clone());
+                m.insert("X-API-Token".to_string(), Value::from(&self.secret));
             m
         });
         if isPrivatePost {

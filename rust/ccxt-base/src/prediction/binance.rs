@@ -341,7 +341,7 @@ impl crate::exchange::DerivedExchange for Binance {
         let querystring: String = format!("{}{}", Value::Str(format!("{}{}", cleanQuery, "&signature=").into()), signature);
         let mut headersValue: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("X-MBX-APIKEY".to_string(), self.apiKey.clone());
+                m.insert("X-MBX-APIKEY".to_string(), Value::from(&self.apiKey));
             m
         });
         let mut bodyValue: Option<String> = None;
@@ -377,7 +377,7 @@ impl crate::exchange_generated::ExchangeBase for Binance {
                 "amount_to_precision" => crate::Value::from(self.amount_to_precision(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "complete_raw_topics" => crate::Value::Arr(self.complete_raw_topics(args.get(0).cloned().unwrap_or(crate::Value::Null)).await),
+                "complete_raw_topics" => crate::Value::Arr(self.complete_raw_topics(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref()).await),
                 "create_market_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(3).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
@@ -861,10 +861,9 @@ impl Binance {
  * @param {object[]} rawTopics raw market topic objects
  * @returns {object[]} raw market topic objects with usable nested markets
  */
-    pub async fn complete_raw_topics(&mut self, rawTopics: impl Into<crate::Value>) -> crate::value::List {
-        let mut rawTopics: Value = rawTopics.into();
+    pub async fn complete_raw_topics(&mut self, rawTopics: Option<&crate::value::List>) -> crate::value::List {
         let __rawTopics_empty = Vec::new();
-        let rawTopics = rawTopics.as_array().unwrap_or(&__rawTopics_empty);
+        let rawTopics = rawTopics.map(|__a| __a.as_ref()).unwrap_or(&__rawTopics_empty);
         let mut result: Vec<Value> = Vec::new();
         let rawTopicsLength: i64 = rawTopics.len() as i64;
         {
@@ -996,7 +995,7 @@ impl Binance {
             }
             let __ws_arg_3 = self.extend(Value::Map(listingRequest), &[&rest]);
             let listed: crate::value::List = self.fetch_raw_topics(Value::from(fetchCap), &[&__ws_arg_3]).await;
-            rawTopics = self.complete_raw_topics(&listed).await;
+            rawTopics = self.complete_raw_topics(Some(&listed)).await;
         }
         let rawTopicsLength: i64 = rawTopics.len() as i64;
         let mut result: Vec<Value> = Vec::new();
@@ -1108,12 +1107,12 @@ impl Binance {
             }
         }
         }
-        let mut capped: Value = Value::from(&collected);
+        let mut capped: crate::value::List = std::sync::Arc::clone(&collected);
         let collectedLength: i64 = collected.len() as i64;
         if (limitResolved.is_some() && Some(collectedLength) > limitResolved) {
-            capped = Value::Arr(self.array_slice(Value::from(&collected), Value::Int(0), &[Value::from(limitResolved)]));
+            capped = self.array_slice(Value::from(&collected), Value::Int(0), &[Value::from(limitResolved)]);
         }
-        return self.complete_raw_topics(capped).await;
+        return self.complete_raw_topics(Some(&capped)).await;
 }
 
 /*
@@ -1331,7 +1330,7 @@ impl Binance {
         m.insert("marketId".to_string(), Value::from(marketId.as_deref()));
         m.insert("marketTopicId".to_string(), Value::from(topicId.as_deref()));
         m.insert("vendor".to_string(), Value::from(vendor.as_deref()));
-        m.insert("chainId".to_string(), (match rawTopic.get("chainId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("chainId".to_string(), (match rawTopic.get("chainId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         m.insert("slug".to_string(), Value::from(topicSlug.as_deref()));
         m.insert("marketTitle".to_string(), Value::from(title.as_deref()));
         m.insert("outcomeLabel".to_string(), Value::from(label.as_deref()));
@@ -1340,7 +1339,7 @@ impl Binance {
         m.insert("chance".to_string(), self.safe_string_k(&rawOutcome, "chance", &[]));
         m.insert("collateral".to_string(), Value::from(collateral.as_str()));
         m.insert("feeRateBps".to_string(), Value::from(feeRateBps.as_str()));
-        m.insert("slippageBps".to_string(), (match rawTopic.get("slippageBps") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("slippageBps".to_string(), (match rawTopic.get("slippageBps") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         m.insert("conditionId".to_string(), self.safe_string_k(&rawMarket, "conditionId", &[]));
         m.insert("externalId".to_string(), self.safe_string_k(&rawMarket, "externalId", &[]));
     m
@@ -1763,8 +1762,8 @@ impl Binance {
         // }
         //
         let orders: crate::value::List = self.safe_list_k_t(&response, "orders");
-        let parsedOrders: Value = Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]));
-        return Value::Arr(self.filter_by_outcome_since_limit(parsedOrders, &[outcome, Value::from(since), Value::from(limit)]));
+        let parsedOrders: crate::value::List = self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&parsedOrders), &[outcome, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -1870,8 +1869,8 @@ impl Binance {
         // }
         //
         let orders: crate::value::List = self.safe_list_k_t(&response, "orders");
-        let parsedOrders: Value = Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]));
-        return Value::Arr(self.filter_by_outcome_since_limit(parsedOrders, &[outcome, Value::from(since), Value::from(limit)]));
+        let parsedOrders: crate::value::List = self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&parsedOrders), &[outcome, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2027,7 +2026,7 @@ impl Binance {
         //
         let positions: crate::value::List = self.safe_list_k_t(&response, "positions");
         let parsedPositions: crate::value::List = std::sync::Arc::new(self.parse_prediction_positions(Value::Arr(positions), &[]).into_iter().map(Value::Dict).collect());
-        let filteredPositions: Value = Value::Arr(self.filter_by_outcome_since_limit(Value::Arr(parsedPositions), &[outcome, Value::Null, Value::Null]));
+        let filteredPositions: crate::value::List = self.filter_by_outcome_since_limit(Value::Arr(parsedPositions), &[outcome, Value::Null, Value::Null]);
         return self.safe_dict(&filteredPositions, Value::Int(0), &[]);
         Value::Null
         }).await?))
@@ -2179,7 +2178,7 @@ impl Binance {
         if (cachedWallet.is_some()) {
             return cachedWallet;
         }
-        let walletAddress: Option<String> = (self.handle_option_string_and_params(params, Value::from(methodName), Value::Str("walletAddress".into()), &[self.walletAddress.clone()])).0.as_str().map(str::to_owned);
+        let walletAddress: Option<String> = (self.handle_option_string_and_params(params, Value::from(methodName), Value::Str("walletAddress".into()), &[Value::from(&self.walletAddress)])).0.as_str().map(str::to_owned);
         let response: crate::value::Dict = self.sapi_private_get_wallet_list(&[]).await.unwrap_or_default();
         //
         // {

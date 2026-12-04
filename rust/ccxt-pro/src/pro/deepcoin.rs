@@ -424,9 +424,9 @@ impl Deepcoin {
                 if (listenKey.is_none()) {
                     panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " authenticate() received an empty listenKey")));
                 }
-                let newExpiryTimestamp: Value = self.safe_timestamp_k(&data, "expire_time", &[]);
+                let newExpiryTimestamp: Option<i64> = self.safe_timestamp_k(&data, "expire_time", &[]).as_i64();
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKey".into(), Value::from(listenKey.as_deref())); }
-                { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKeyExpiryTimestamp".into(), newExpiryTimestamp); }
+                { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKeyExpiryTimestamp".into(), Value::from(newExpiryTimestamp)); }
             }
             // settle the flight: client.resolve wakes every waiter and drops
             // the future from the registry under the client's own lock, so the
@@ -1736,12 +1736,16 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = subscriptionsById.get((if let Some(__k) = requestId { __k.to_string() } else { "null".to_string() }).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let messageHash: Option<String> = self.safe_string_k_opt(&subscription, "subHash", &[]);
         let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(messageText.as_str()), feedback.as_str());
-            self.throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(messageText), feedback.as_str());
-            panic!("{}", crate::exchange_errors::exchange_error(feedback));
-        }));
-        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+        let _try_result: Result<bool, String> = ('__try: {
+            if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(messageText.as_str()), feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(messageText), feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
+        });
+        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             client.reject(e, messageHash.as_deref());
         } }
         return false;

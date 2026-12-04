@@ -564,7 +564,7 @@ impl crate::exchange::DerivedExchange for Latoken {
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha512", &[]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("X-LA-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-LA-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("X-LA-SIGNATURE".to_string(), Value::from(signature));
                     m.insert("X-LA-DIGEST".to_string(), Value::Str("HMAC-SHA512".into()));
                 m
@@ -1929,7 +1929,7 @@ impl Latoken {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&response));
-        m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("maker".to_string(), self.safe_number_k(&response, "makerFee", &[]));
         m.insert("taker".to_string(), self.safe_number_k(&response, "takerFee", &[]));
         m.insert("percentage".to_string(), Value::Null);
@@ -1960,7 +1960,7 @@ impl Latoken {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&response));
-        m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("maker".to_string(), self.safe_number_k(&response, "makerFee", &[]));
         m.insert("taker".to_string(), self.safe_number_k(&response, "takerFee", &[]));
         m.insert("percentage".to_string(), Value::Null);

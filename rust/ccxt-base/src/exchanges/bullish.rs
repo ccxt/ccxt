@@ -1045,17 +1045,17 @@ impl crate::exchange::DerivedExchange for Bullish {
         if (apiName.as_deref() == Some("private")) {
             self.check_required_credentials(&[]);
             let nonce: String = format!("{}", self.microseconds());
-            let timestamp: Value = Value::Str(format!("{}", self.get_timestamp()).into());
-            let mut headers: Value = Value::Map({
+            let timestamp: String = format!("{}", self.get_timestamp());
+            let mut headers: crate::value::Dict = std::sync::Arc::new({
                 let m = indexmap::IndexMap::new();
                 m
             });
             if (method.as_str() == Some("GET")) {
                 let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", timestamp, nonce).into()), method).into()), "/trading-api/").into()), Value::from(path));
                 let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("hex".into())]);
-                headers = Value::Map({
+                headers = std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("BX-TIMESTAMP".to_string(), timestamp);
+                        m.insert("BX-TIMESTAMP".to_string(), Value::from(timestamp.as_str()));
                         m.insert("BX-NONCE".to_string(), Value::from(nonce.as_str()));
                         m.insert("BX-SIGNATURE".to_string(), Value::from(signature));
                     m
@@ -1064,9 +1064,9 @@ impl crate::exchange::DerivedExchange for Bullish {
                 requestBody = json_stringify(&params).as_str().map(str::to_owned);
                 let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", timestamp, nonce).into()), method).into()), "/trading-api/").into()), Value::from(path)).into()), requestBody.as_deref().unwrap_or("null"));
                 let signature: String = self.hmac(self.encode(Value::from(self.hash(self.encode(Value::from(payload)), "sha256", &[Value::Str("hex".into())]))), self.encode(&self.secret), "sha256", &[Value::Str("hex".into())]);
-                headers = Value::Map({
+                headers = std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("BX-TIMESTAMP".to_string(), timestamp);
+                        m.insert("BX-TIMESTAMP".to_string(), Value::from(timestamp.as_str()));
                         m.insert("BX-NONCE".to_string(), Value::from(nonce));
                         m.insert("BX-SIGNATURE".to_string(), Value::from(signature));
                         m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
@@ -1074,18 +1074,18 @@ impl crate::exchange::DerivedExchange for Bullish {
                 });
                 let rateLimitToken: Option<String> = self.safe_string_k_opt(&request, "rateLimitToken", &[]);
                 if (rateLimitToken.is_some()) {
-                    if let Value::Dict(__d) = &mut headers { std::sync::Arc::make_mut(__d).insert("BX-RATE-LIMIT-TOKEN".into(), rateLimitToken.map(Value::from).unwrap_or(Value::Null)); }
+                    { let __d = &mut headers; std::sync::Arc::make_mut(__d).insert("BX-RATE-LIMIT-TOKEN".into(), rateLimitToken.map(Value::from).unwrap_or(Value::Null)); }
                 }
             }
             if (path == "v1/users/hmac/login") {
-                if let Value::Dict(__d) = &mut headers { std::sync::Arc::make_mut(__d).insert("BX-PUBLIC-KEY".into(), self.apiKey.clone()); }
+                { let __d = &mut headers; std::sync::Arc::make_mut(__d).insert("BX-PUBLIC-KEY".into(), Value::from(&self.apiKey)); }
             }  else {
                 if (self.token == Value::Null) || (self.token.as_str() == Some("")) {
                     panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " requires a token, please call signIn() first")));
                 }
-                if let Value::Dict(__d) = &mut headers { std::sync::Arc::make_mut(__d).insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", self.token).into())); }
+                { let __d = &mut headers; std::sync::Arc::make_mut(__d).insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", self.token).into())); }
             }
-            requestHeaders = headers;
+            requestHeaders = Value::from(&headers);
         }
         if (method.as_str() == Some("GET")) {
             let mut query: String = self.urlencode(&request, &[]);
@@ -2486,11 +2486,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let symbol = get_arg(optional_args, 0, Value::Null);
+        let symbol: Option<&str> = symbol;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
-        if (symbol == Value::Null) {
+        if (symbol.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchFundingRateHistory() requires a symbol argument")));
         }
         if (self.markets.is_none()) {
@@ -2502,9 +2502,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             let paramsPagination: crate::value::Dict = self.handle_pagination_params("fetchFundingRateHistory", since, &[&Value::from(&paramsPaginate)]);
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
         }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if !(market).swap {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchFundingRateHistory() supports swap markets only")));
         }
@@ -2542,7 +2542,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             rates.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), Value::from(&entry));
-                    m.insert("symbol".to_string(), symbol.clone());
+                    m.insert("symbol".to_string(), Value::from(symbol));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&entry, "fundingRate", &[]));
                     m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
                     m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
@@ -2719,8 +2719,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             timeParams.insert(untilKey.to_string(), self.iso8601(until));
         }
         let merged: crate::value::Dict = self.extend_t(params, &[Value::Map(timeParams)]);
-        let paramsResult: Value = (if sinceFromUntil { self.omit(&merged, Value::Str("until".into()), &[]) } else { Value::from(&merged) });
-        return if let Value::Dict(__d) = paramsResult { __d } else { Default::default() }
+        let paramsResult: crate::value::Dict = (if sinceFromUntil { self.omit_t(&merged, Value::Str("until".into()), &[]) } else { std::sync::Arc::clone(&merged) });
+        return std::sync::Arc::clone(&paramsResult)
 }
 
     pub fn get_closest_limit(&self, limit: Option<i64>) -> Value {
@@ -3448,10 +3448,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         //
         let safeResponse: crate::value::List = self.to_array_t(&response);
         let length: i64 = safeResponse.len() as i64;
-        let mut data: Value = self.safe_dict(&safeResponse, Value::Int(0), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+        let mut data: crate::value::Dict = self.safe_dict_or(&safeResponse, Value::Int(0), &Value::Null);
         let networkAndParams = self.handle_network_code_and_params(params);
         let networkParam: Option<String> = networkAndParams.0.as_str().map(str::to_owned);
         let networkDefinedByUser: bool = networkParam.is_some();
@@ -3474,13 +3471,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     let networkId: Option<String> = self.safe_string_k_opt(&entry, "network", &[]);
                     let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_str());
                     if (network == networkCode) {
-                        data = Value::Dict(entry);
+                        data = entry;
                         break;
                     }
                 }
                 }
                 if networkDefinedByUser {
-                    data = Value::Map({
+                    data = std::sync::Arc::new({
                         let m = indexmap::IndexMap::new();
                         m
                     }); // return an empty structure if the user-defined network was not found
@@ -3490,7 +3487,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let __ws_arg_22 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[data]);
+}), &[Value::from(&data)]);
         return <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_22).as_ref(), Some(&currency)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))

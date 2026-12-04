@@ -732,7 +732,7 @@ impl crate::exchange_generated::ExchangeBase for Polymarket {
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_hash" => crate::Value::from(self.sign_hash(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "sign_message" => crate::Value::from(self.sign_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_perps_op" => crate::Value::Dict(self.sign_perps_op(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
+                "sign_perps_op" => crate::Value::Dict(self.sign_perps_op(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "withdraw" => crate::types::IntoRaw::into_raw(self.withdraw(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or_default()).await),
                 // Fall through to the base-only methods (cancelOrderWithClientOrderId, …).
                 _ => self.call_dynamic_base(method, args).await,
@@ -1549,12 +1549,12 @@ impl Polymarket {
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolResolved: String = (market).symbol.clone();
+        let symbolResolved: &str = &(market).symbol;
         // the tickers and statistics endpoints ignore the documented
         // instrument_id filter and always answer with every instrument, so
         // the single-market call reuses the bulk fetch and selects one row
-        let tickers: crate::types::Tickers = (match self.fetch_tickers((Value::from(vec![Value::from(symbolResolved.as_str())])).to_opt_str_vec(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut ticker: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&tickers, Value::from(symbolResolved.as_str()));
+        let tickers: crate::types::Tickers = (match self.fetch_tickers((Value::from(vec![Value::from(symbolResolved)])).to_opt_str_vec(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut ticker: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&tickers, Value::from(symbolResolved));
         if (ticker.is_none()) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchTicker() could not find a ticker for ").into()), symbolResolved)));
         }
@@ -1910,12 +1910,12 @@ impl Polymarket {
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolResolved: String = (market).symbol.clone();
+        let symbolResolved: &str = &(market).symbol;
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        let fundingRates: crate::types::FundingRates = (match self.fetch_funding_rates((Value::from(vec![Value::from(symbolResolved.as_str())])).to_opt_str_vec(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut fundingRate: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&fundingRates, Value::from(symbolResolved.as_str()));
+        let fundingRates: crate::types::FundingRates = (match self.fetch_funding_rates((Value::from(vec![Value::from(symbolResolved)])).to_opt_str_vec(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut fundingRate: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&fundingRates, Value::from(symbolResolved));
         if (fundingRate.is_none()) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchFundingRate() could not find the funding rate for ").into()), symbolResolved)));
         }
@@ -2024,7 +2024,7 @@ impl Polymarket {
             rates.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), Value::from(&entry));
-                    m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+                    m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&entry, "funding_rate", &[]));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                     m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -2060,12 +2060,12 @@ impl Polymarket {
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolResolved: String = (market).symbol.clone();
+        let symbolResolved: &str = &(market).symbol;
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        let openInterests: crate::types::OpenInterests = (match self.fetch_open_interests((Value::from(vec![Value::from(symbolResolved.as_str())])).to_opt_str_vec(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut openInterest: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&openInterests, Value::from(symbolResolved.as_str()));
+        let openInterests: crate::types::OpenInterests = (match self.fetch_open_interests((Value::from(vec![Value::from(symbolResolved)])).to_opt_str_vec(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut openInterest: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&openInterests, Value::from(symbolResolved));
         if (openInterest.is_none()) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOpenInterest() could not find the open interest for ").into()), symbolResolved)));
         }
@@ -2164,7 +2164,7 @@ impl Polymarket {
             let mut market: crate::types::Market = (match self.market(symbol.as_str()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let category: Option<String> = self.safe_string_k_opt(crate::value::KeyRead::key_read(&&market, "info"), "category", &[]);
             let entry: crate::value::Dict = self.safe_dict_or(&byCategory, category.map(Value::from).unwrap_or(Value::Null), Value::from(&fallback));
-            result.insert(symbol.clone(), Value::Map({
+            { let __v = Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&entry));
         m.insert("symbol".to_string(), Value::from(symbol.as_str()));
@@ -2173,7 +2173,7 @@ impl Polymarket {
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("tierBased".to_string(), Value::Bool(true));
     m
-}));
+}); result.insert(symbol, __v); }
         }
         }
         return Value::Map(result);
@@ -2309,22 +2309,19 @@ impl Polymarket {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        let order: Value = Value::Map({
+        let order: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), symbol);
                 m.insert("type".to_string(), type_var);
                 m.insert("side".to_string(), side);
                 m.insert("amount".to_string(), Value::from(amount));
                 m.insert("price".to_string(), Value::from(price));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let orders: Vec<crate::types::Order> = (match self.create_orders(crate::types::FromRaw::from_raw(Value::from(vec![order])), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let orders: Vec<crate::types::Order> = (match self.create_orders(crate::types::FromRaw::from_raw(Value::from(vec![Value::from(&order)])), Value::Dict(params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(0).map(|__r| &__r.raw) { std::sync::Arc::clone(__m) } else { Default::default() });
         let firstStatus: Option<String> = self.safe_string_k_opt(&first, "status", &[]);
         if (firstStatus.as_deref() == Some("rejected")) {
@@ -2390,7 +2387,7 @@ impl Polymarket {
                 m.insert("args".to_string(), Value::from(entries));
             m
         });
-        let signed: crate::value::Dict = self.sign_perps_op(&signable, Value::Map(bodyOp), &[&Value::Dict(params)]).await;
+        let signed: crate::value::Dict = self.sign_perps_op(Some(&signable), Some(&std::sync::Arc::new(bodyOp)), &[&Value::Dict(params)]).await;
         let response: Vec<crate::value::Dict> = crate::value::dict_rows(self.trade_post_trade_orders(&[&Value::Dict(signed)]).await.unwrap_or_default());
         //
         //     [
@@ -2485,26 +2482,26 @@ impl Polymarket {
         let __ids_empty = Vec::new();
         let ids = ids.as_array().unwrap_or(&__ids_empty);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        let mut clientOrderIds: Value = self.safe_list2(&params, Value::Str("clientOrderIds".into()), Value::Str("clientOrderId".into()), &[]);
-        if (clientOrderIds == Value::Null) {
+        let mut clientOrderIds: Option<crate::value::List> = self.safe_list2_o(&params, Value::Str("clientOrderIds".into()), Value::Str("clientOrderId".into()));
+        if (clientOrderIds.is_none()) {
             let clientOrderId: Option<String> = self.safe_string_k_opt(&params, "clientOrderId", &[]);
             if (clientOrderId.is_some()) {
-                clientOrderIds = Value::from(vec![clientOrderId.map(Value::from).unwrap_or(Value::Null)]);
+                clientOrderIds = Some(std::sync::Arc::new(vec![clientOrderId.map(Value::from).unwrap_or(Value::Null)]));
             }
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["clientOrderIds", "clientOrderId"], &[]);
         let mut signable: Option<crate::value::List> = None;
-        let mut bodyOp: Value = Value::Null;
+        let mut bodyOp: Option<crate::value::Dict> = None;
         let mut response: Option<crate::value::List> = None;
-        if (clientOrderIds != Value::Null) {
-            signable = Some(std::sync::Arc::new(vec![Value::Str("cancelOrdersCOID".into()), clientOrderIds.clone()]));
-            bodyOp = Value::Map({
+        if (clientOrderIds.is_some()) {
+            signable = Some(std::sync::Arc::new(vec![Value::Str("cancelOrdersCOID".into()), Value::from(&clientOrderIds)]));
+            bodyOp = Some(std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("type".to_string(), Value::Str("cancelOrdersCOID".into()));
-                    m.insert("args".to_string(), clientOrderIds);
+                    m.insert("args".to_string(), Value::from(&clientOrderIds));
                 m
-            });
-            let signed: crate::value::Dict = self.sign_perps_op(Value::from(&signable), bodyOp, &[&Value::from(&paramsOmitted)]).await;
+            }));
+            let signed: crate::value::Dict = self.sign_perps_op(signable.as_ref(), bodyOp.as_ref(), &[&Value::from(&paramsOmitted)]).await;
             response = self.trade_delete_trade_orders_coid(&[&Value::Dict(signed)]).await;
         }  else {
             let mut numericIds: crate::value::List = std::sync::Arc::new(vec![]);
@@ -2516,13 +2513,13 @@ impl Polymarket {
             }
             }
             signable = Some(std::sync::Arc::new(vec![Value::Str("cancelOrders".into()), Value::from(&numericIds)]));
-            bodyOp = Value::Map({
+            bodyOp = Some(std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("type".to_string(), Value::Str("cancelOrders".into()));
                     m.insert("args".to_string(), Value::from(&numericIds));
                 m
-            });
-            let signed: crate::value::Dict = self.sign_perps_op(Value::from(&signable), bodyOp, &[&Value::Dict(paramsOmitted)]).await;
+            }));
+            let signed: crate::value::Dict = self.sign_perps_op(signable.as_ref(), bodyOp.as_ref(), &[&Value::Dict(paramsOmitted)]).await;
             response = self.trade_delete_trade_orders(&[&Value::Dict(signed)]).await;
         }
         //
@@ -2595,7 +2592,7 @@ impl Polymarket {
                 m.insert("args".to_string(), Value::Map(args));
             m
         });
-        let signed: crate::value::Dict = self.sign_perps_op(&signable, Value::Map(bodyOp), &[]).await;
+        let signed: crate::value::Dict = self.sign_perps_op(Some(&signable), Some(&std::sync::Arc::new(bodyOp)), &[]).await;
         let response: crate::value::Dict = self.trade_delete_trade_orders_all(&[&Value::Dict(signed)]).await.unwrap_or_default();
         return Value::from(vec![Value::Dict(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -2642,7 +2639,7 @@ impl Polymarket {
 }));
             m
         });
-        let signed: crate::value::Dict = self.sign_perps_op(&signable, Value::Map(bodyOp), &[]).await;
+        let signed: crate::value::Dict = self.sign_perps_op(Some(&signable), Some(&std::sync::Arc::new(bodyOp)), &[]).await;
         let response: crate::value::Dict = self.trade_patch_trade_auto_cancel(&[&Value::Dict(signed)]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
@@ -2696,7 +2693,7 @@ impl Polymarket {
 })]));
             m
         });
-        let signed: crate::value::Dict = self.sign_perps_op(&signable, Value::Map(bodyOp), &[&Value::Dict(params)]).await;
+        let signed: crate::value::Dict = self.sign_perps_op(Some(&signable), Some(&std::sync::Arc::new(bodyOp)), &[&Value::Dict(params)]).await;
         let response: Vec<crate::value::Dict> = crate::value::dict_rows(self.trade_patch_trade_orders(&[&Value::Dict(signed)]).await.unwrap_or_default());
         //
         //     [
@@ -3558,7 +3555,7 @@ impl Polymarket {
 }));
             m
         });
-        let signed: crate::value::Dict = self.sign_perps_op(&signable, Value::Map(bodyOp), &[]).await;
+        let signed: crate::value::Dict = self.sign_perps_op(Some(&signable), Some(&std::sync::Arc::new(bodyOp)), &[]).await;
         let response: crate::value::Dict = self.trade_patch_trade_leverage(&[&Value::Dict(signed)]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
@@ -3643,12 +3640,12 @@ impl Polymarket {
 }));
             m
         });
-        let signed: crate::value::Dict = self.sign_perps_op(&signable, Value::Map(bodyOp), &[]).await;
+        let signed: crate::value::Dict = self.sign_perps_op(Some(&signable), Some(&std::sync::Arc::new(bodyOp)), &[]).await;
         let response: crate::value::Dict = self.trade_patch_trade_margin(&[&Value::Dict(signed)]).await.unwrap_or_default();
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
-        m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("type".to_string(), Value::from(type_var));
         m.insert("marginMode".to_string(), Value::Str("isolated".into()));
         m.insert("amount".to_string(), self.parse_number(amountString.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -3869,9 +3866,7 @@ impl Polymarket {
  * @param {object} bodyOp the structured operation object transmitted to the venue
  * @returns {object} the signed request body with the op, sig, salt and ts fields
  */
-    pub async fn sign_perps_op(&mut self, signable: impl Into<crate::Value>, bodyOp: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::Dict {
-        let signable: Value = signable.into();
-        let bodyOp: Value = bodyOp.into();
+    pub async fn sign_perps_op(&mut self, signable: Option<&crate::value::List>, bodyOp: Option<&crate::value::Dict>, optional_args: &[&Value]) -> crate::value::Dict {
         let mut params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3879,7 +3874,7 @@ impl Polymarket {
         let __params_empty = indexmap::IndexMap::new();
         let params = params.as_map().unwrap_or(&__params_empty);
         let credentials: crate::value::Dict = self.load_proxy_credentials(&[]).await;
-        let packed: crate::value::Bytes = self.packb(signable, &[]);
+        let packed: crate::value::Bytes = self.packb(signable.map_or(Value::Null, Value::from), &[]);
         let dataHash: Option<String> = self.hash_message(Value::from(&packed));
         let ts: i64 = self.milliseconds();
         let salt: i64 = self.rand_number(Value::Int(9));
@@ -3923,7 +3918,7 @@ impl Polymarket {
         let signature: Option<String> = self.sign_message(Value::from(&encoded), proxyPrivateKey.as_str());
         let mut envelope: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("op".to_string(), bodyOp);
+                m.insert("op".to_string(), Value::from(bodyOp));
                 m.insert("sig".to_string(), signature.map(Value::from).unwrap_or(Value::Null));
                 m.insert("salt".to_string(), Value::from(salt));
                 m.insert("ts".to_string(), Value::from(ts));

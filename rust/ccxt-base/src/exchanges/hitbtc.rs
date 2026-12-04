@@ -875,7 +875,7 @@ impl crate::exchange::DerivedExchange for Hitbtc {
             let timestamp: Option<String> = self.number_to_string(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
             let payloadString: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", method, "/api/3/").into()), implodedPath).into()), getRequest).into()), bodyString.as_deref().unwrap_or("null")).into()), timestamp.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(payloadString)), self.encode(&self.secret), "sha256", &[Value::Str("hex".into())]);
-            let secondPayload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.apiKey, ":").into()), signature).into()), ":").into()), timestamp.as_deref().unwrap_or("null"));
+            let secondPayload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.apiKey.as_deref().unwrap_or("null"), ":").into()), signature).into()), ":").into()), timestamp.as_deref().unwrap_or("null"));
             headersValue.insert("Authorization".into(), Value::Str(format!("{}{}", Value::Str("HS256 ".into()), self.string_to_base64(Value::from(secondPayload), &[])).into()));
         }
         return Some(std::sync::Arc::new({
@@ -964,7 +964,7 @@ impl crate::exchange_generated::ExchangeBase for Hitbtc {
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "reduce_margin" => crate::types::IntoRaw::into_raw(self.reduce_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
@@ -2518,7 +2518,7 @@ impl Hitbtc {
         let response: Value = response.into();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
             m
         });
         {
@@ -2536,6 +2536,7 @@ impl Hitbtc {
             }
         }
         }
+        result.insert("info".into(), response);
         return self.safe_balance(Value::Map(result));
 
     Default::default()
@@ -3051,8 +3052,7 @@ impl Hitbtc {
         }).await?))
     }
 
-    pub fn parse_trading_fee(&self, fee: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let fee: Value = fee.into();
+    pub fn parse_trading_fee(&self, fee: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         //     {
         //         "symbol":"ARVUSDT", // returned from fetchTradingFees only
@@ -3060,13 +3060,13 @@ impl Hitbtc {
         //         "make_rate":"0.0009"
         //     }
         //
-        let taker: Option<f64> = self.safe_number_k(&fee, "take_rate", &[]).as_f64();
-        let maker: Option<f64> = self.safe_number_k(&fee, "make_rate", &[]).as_f64();
-        let marketId: Option<String> = self.safe_string_k_opt(&fee, "symbol", &[]);
+        let taker: Option<f64> = self.safe_number_k(fee, "take_rate", &[]).as_f64();
+        let maker: Option<f64> = self.safe_number_k(fee, "make_rate", &[]).as_f64();
+        let marketId: Option<String> = self.safe_string_k_opt(fee, "symbol", &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee);
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("taker".to_string(), Value::from(taker));
         m.insert("maker".to_string(), Value::from(maker));
@@ -3115,7 +3115,7 @@ impl Hitbtc {
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchTradingFee() not support this market type")));
         }
-        return Value::Dict(self.parse_trading_fee(&response, Some(&market)));
+        return Value::Dict(self.parse_trading_fee(response.as_ref(), Some(&market)));
         Value::Null
         }).await?))
     }
@@ -3177,7 +3177,7 @@ impl Hitbtc {
     let m = indexmap::IndexMap::new();
     m
 })])]);
-            let fee: crate::value::Dict = self.parse_trading_fee(__ws_arg_15, None);
+            let fee: crate::value::Dict = self.parse_trading_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_15).as_ref(), None);
             let symbol: Option<String> = self.safe_string_k_opt(&fee, "symbol", &[]);
             if (symbol.is_some()) {
                 result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Dict(fee));
@@ -4132,10 +4132,10 @@ impl Hitbtc {
         let networks: crate::value::Dict = self.safe_dict_k_t(&self.options, "networks");
         let fromNetworkUpper: String = Some(fromNetwork).map(str::to_uppercase).unwrap_or_default();
         let toNetworkUpper: String = Some(toNetwork).map(str::to_uppercase).unwrap_or_default();
-        let fromNetworkValue: Value = self.safe_string(&self.networkAliases, Value::from(fromNetworkUpper.clone()), &[Value::from(fromNetworkUpper)]);
-        let toNetworkValue: Value = self.safe_string(&self.networkAliases, Value::from(toNetworkUpper.clone()), &[Value::from(toNetworkUpper)]);
-        let fromNetworkValue2: Value = self.safe_string(&networks, fromNetworkValue, &[]); // unified code to exchange id
-        let toNetworkValue2: Value = self.safe_string(&networks, toNetworkValue, &[]); // unified code to exchange id
+        let fromNetworkValue: Option<String> = self.safe_string_opt(&self.networkAliases, Value::from(fromNetworkUpper.clone()), &[&Value::from(fromNetworkUpper)]);
+        let toNetworkValue: Option<String> = self.safe_string_opt(&self.networkAliases, Value::from(toNetworkUpper.clone()), &[&Value::from(toNetworkUpper)]);
+        let fromNetworkValue2: Value = self.safe_string(&networks, Value::from(&fromNetworkValue), &[]); // unified code to exchange id
+        let toNetworkValue2: Value = self.safe_string(&networks, Value::from(&toNetworkValue), &[]); // unified code to exchange id
         if (fromNetworkValue2 == toNetworkValue2) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " convertCurrencyNetwork() fromNetwork cannot be the same as toNetwork")));
         }

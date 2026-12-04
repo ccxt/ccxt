@@ -558,7 +558,7 @@ impl crate::exchange::DerivedExchange for Bitopro {
             if (method.as_str() == Some("POST")) || (method.as_str() == Some("PUT")) {
                 let payload: String = self.string_to_base64(signedBody.map(Value::from).unwrap_or(Value::Null), &[]);
                 let signature: String = self.hmac(self.encode(&Value::from(payload.as_str())), self.encode(&self.secret), "sha384", &[]);
-                requestHeaders.insert("X-BITOPRO-APIKEY".into(), self.apiKey.clone());
+                requestHeaders.insert("X-BITOPRO-APIKEY".into(), Value::from(&self.apiKey));
                 requestHeaders.insert("X-BITOPRO-PAYLOAD".into(), Value::from(payload.as_str()));
                 requestHeaders.insert("X-BITOPRO-SIGNATURE".into(), Value::from(signature));
             }  else if (method.as_str() == Some("GET")) || (method.as_str() == Some("DELETE")) {
@@ -574,7 +574,7 @@ impl crate::exchange::DerivedExchange for Bitopro {
                 let data: Option<String> = json_stringify(&Value::Map(rawData)).as_str().map(str::to_owned);
                 let payload: String = self.string_to_base64(data.map(Value::from).unwrap_or(Value::Null), &[]);
                 let signature: String = self.hmac(self.encode(&Value::from(payload.as_str())), self.encode(&self.secret), "sha384", &[]);
-                requestHeaders.insert("X-BITOPRO-APIKEY".into(), self.apiKey.clone());
+                requestHeaders.insert("X-BITOPRO-APIKEY".into(), Value::from(&self.apiKey));
                 requestHeaders.insert("X-BITOPRO-PAYLOAD".into(), Value::from(payload.as_str()));
                 requestHeaders.insert("X-BITOPRO-SIGNATURE".into(), Value::from(signature));
             }
@@ -636,8 +636,8 @@ impl crate::exchange_generated::ExchangeBase for Bitopro {
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "insert_missing_candles" => self.insert_missing_candles(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_f64).unwrap_or_default()),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "insert_missing_candles" => self.insert_missing_candles(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_f64).unwrap_or_default()),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_cancel_orders" => crate::Value::Arr(self.parse_cancel_orders(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_withdraw_fee" => Value::Dict(self.parse_deposit_withdraw_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1548,39 +1548,38 @@ impl Bitopro {
         //     }
         //
         let sparse: crate::value::List = self.parse_ohlc_vs(&data, Some(&market), &[timeframe, Value::from(since), Value::from(limitResolved)]);
-        return self.insert_missing_candles(&sparse, Value::from(timeframeInMilliseconds), alignedSince, Value::from(limitResolved).as_f64().unwrap_or_default());
+        return self.insert_missing_candles(Some(&sparse), Value::from(timeframeInMilliseconds), alignedSince, Value::from(limitResolved).as_f64().unwrap_or_default());
         Value::Null
         }).await?))
     }
 
-    pub fn insert_missing_candles(&self, candles: impl Into<crate::Value>, mut distanceInMs: Value, since: Option<i64>, limit: f64) -> Value {
-        let candles: Value = candles.into();
+    pub fn insert_missing_candles(&self, candles: Option<&crate::value::List>, mut distanceInMs: Value, since: Option<i64>, limit: f64) -> Value {
         // the exchange doesn't send zero volume candles so we emulate them instead
         // otherwise sending a limit arg leads to unexpected results
-        let length: i64 = candles.len() as i64;
+        let length: i64 = candles.map_or(0, |__a| __a.len()) as i64;
         if (length == 0) {
-            return candles;
+            return candles.map_or(Value::Null, Value::from);
         }
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
-        let firstCandle: crate::value::List = self.safe_list_t(&candles, Value::Int(0));
+        let firstCandle: crate::value::List = self.safe_list_t(candles.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0));
         let mut copyFrom: Value = Value::from(&firstCandle);
         let mut timestamp: Option<i64> = Some(0);
         if (since.is_none()) {
             let firstTimestamp: Option<i64> = self.safe_integer(&firstCandle, Value::Int(0), &[]).as_i64();
             if (firstTimestamp.is_none()) {
-                return candles;
+                return candles.map_or(Value::Null, Value::from);
             }
             timestamp = self.parse_to_int(Value::from(firstTimestamp));
         }  else {
             timestamp = self.parse_to_int(Value::from(since));
         }
         let mut i: i64 = 0;
-        let candleLength: i64 = candles.len() as i64;
+        let candleLength: i64 = candles.map_or(0, |__a| __a.len()) as i64;
         let mut resultLength: i64 = 0;
         while ((resultLength as f64) < Some(limit).unwrap_or_default()) && (i < candleLength) {
-            let candleTimestamp: Option<i64> = self.safe_integer(self.safe_list(&candles, Value::from(i), &[Value::from(vec![])]), Value::Int(0), &[]).as_i64();
+            let candleTimestamp: Option<i64> = self.safe_integer(self.safe_list(candles.map_or(&[][..], |__a| __a.as_slice()), Value::from(i), &[Value::from(vec![])]), Value::Int(0), &[]).as_i64();
             if (candleTimestamp == timestamp) {
-                std::sync::Arc::make_mut(&mut result).push(self.safe_list(&candles, Value::from(i), &[Value::from(vec![])]));
+                std::sync::Arc::make_mut(&mut result).push(self.safe_list(candles.map_or(&[][..], |__a| __a.as_slice()), Value::from(i), &[Value::from(vec![])]));
                 i = (i + 1);
             }  else {
                 // set open, high, low to close
@@ -1596,8 +1595,7 @@ impl Bitopro {
     Value::Null
 }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         //
         //     [{
         //         "currency":"twd",
@@ -1609,10 +1607,10 @@ impl Bitopro {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
-        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
@@ -1661,7 +1659,7 @@ impl Bitopro {
         }
         let response: crate::value::Dict = self.private_get_accounts_balance(&[&params]).await.unwrap_or_default();
         let balances: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Dict(self.parse_balance_list(&balances));
+        return Value::Dict(self.parse_balance_list(Some(&balances)));
         Value::Null
         }).await?))
     }

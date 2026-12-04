@@ -399,7 +399,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         // per access level - a key-less request is answered with a 401 by the API gateway.
         // the testnet is the exception, it is served without an API key at all
         let sandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
-        let apiKey: Value = self.apiKey.clone();
+        let apiKey: Value = Value::from(&self.apiKey);
         if (apiKey == Value::Null) && !sandboxMode {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " sign() requires the \"apiKey\" credential for all endpoints")));
         }
@@ -512,7 +512,7 @@ impl crate::exchange_generated::ExchangeBase for Predictfun {
                 "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_evm_transaction" => crate::Value::from(self.sign_evm_transaction(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_predictfun_order" => crate::Value::Dict(self.sign_predictfun_order(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_bool).unwrap_or(false), args.get(2).and_then(crate::Value::as_bool).unwrap_or(false))),
+                "sign_predictfun_order" => crate::Value::Dict(self.sign_predictfun_order(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_bool).unwrap_or(false), args.get(2).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "un_watch_my_trades" => crate::types::IntoRaw::into_raw(self.un_watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_order_book" => crate::types::IntoRaw::into_raw(self.un_watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_orders" => crate::types::IntoRaw::into_raw(self.un_watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
@@ -1254,8 +1254,8 @@ impl Predictfun {
             //         "success": true
             //     }
             //
-            let mut data: Value = self.safe_list_k(&rawTopicsResponse, "data", &[Value::from(vec![])]);
-            rawTopics = self.array_concat_t(Value::Arr(rawTopics), data.clone());
+            let mut data: crate::value::List = self.safe_list_k_t(&rawTopicsResponse, "data");
+            rawTopics = self.array_concat_t(Value::Arr(rawTopics), Value::from(&data));
             let mut topicsLength: i64 = rawTopics.len() as i64;
             while Some(topicsLength) < fetchCap {
                 let nextPageToken: Option<String> = self.safe_string_k_opt(&rawTopicsResponse, "cursor", &[]);
@@ -1264,8 +1264,8 @@ impl Predictfun {
                 }
                 std::sync::Arc::make_mut(&mut extendedRequest).insert("after".into(), nextPageToken.map(Value::from).unwrap_or(Value::Null));
                 rawTopicsResponse = self.predictfun_get_v1_categories(&[&Value::from(&extendedRequest)]).await;
-                data = self.safe_list_k(&rawTopicsResponse, "data", &[Value::from(vec![])]);
-                rawTopics = self.array_concat_t(Value::Arr(rawTopics), data.clone());
+                data = self.safe_list_k_t(&rawTopicsResponse, "data");
+                rawTopics = self.array_concat_t(Value::Arr(rawTopics), Value::from(&data));
                 topicsLength = rawTopics.len() as i64;
             }
             if (fetchCap.is_some() && Some(topicsLength) > fetchCap) {
@@ -2592,7 +2592,7 @@ impl Predictfun {
     let m = indexmap::IndexMap::new();
     m
 }));
-        if (self.walletAddress == Value::Null) || (self.privateKey == Value::Null) {
+        if (self.walletAddress.is_none()) || (self.privateKey == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " authenticate() requires a walletAddress and a privateKey")));
         }
         let now: i64 = self.milliseconds();
@@ -2615,7 +2615,7 @@ impl Predictfun {
         let signature: Option<String> = self.sign_hash(self.hash_message(message.as_deref().unwrap_or_default()).as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("signer".to_string(), self.walletAddress.clone());
+                m.insert("signer".to_string(), Value::from(&self.walletAddress));
                 m.insert("message".to_string(), message.map(Value::from).unwrap_or(Value::Null));
                 m.insert("signature".to_string(), signature.map(Value::from).unwrap_or(Value::Null));
             m
@@ -2649,8 +2649,7 @@ impl Predictfun {
  * @param {bool} isYieldBearing whether the market settles through the yield bearing exchange
  * @returns {object} a dictionary with the order hash and the signature
  */
-    pub fn sign_predictfun_order(&self, order: impl Into<crate::Value>, isNegRisk: bool, isYieldBearing: bool) -> crate::value::Dict {
-        let order: Value = order.into();
+    pub fn sign_predictfun_order(&self, order: Option<&crate::value::Dict>, isNegRisk: bool, isYieldBearing: bool) -> crate::value::Dict {
         // chainIdValue, not chainId - the php regex transpiler rewrites the substring "chainId"
         // inside the domain literal to a local var, which would corrupt the domain type hash
         let chainIdValue: i64 = self.safe_integer_k(&self.options, "chainId", &[Value::Int(56)]).as_i64().unwrap_or(56);
@@ -2730,7 +2729,7 @@ impl Predictfun {
             let mut m = indexmap::IndexMap::new();
                 m.insert("Order".to_string(), Value::Arr(orderStruct));
             m
-        }), order);
+        }), Value::from(order));
         // ethEncodeStructuredData returns the 0x1901 || domainSeparator || structHash preimage,
         // the digest that gets signed - and that the venue indexes the order by - is its keccak
         let mut hash: String = format!("{}{}", Value::Str("0x".into()), self.hash(&encoded, "keccak", &[Value::Str("hex".into())]));
@@ -2871,8 +2870,8 @@ impl Predictfun {
         let contractOrder: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("salt".to_string(), salt.map(Value::from).unwrap_or(Value::Null));
-                m.insert("maker".to_string(), self.walletAddress.clone());
-                m.insert("signer".to_string(), self.walletAddress.clone());
+                m.insert("maker".to_string(), Value::from(&self.walletAddress));
+                m.insert("signer".to_string(), Value::from(&self.walletAddress));
                 m.insert("taker".to_string(), takerOption.map(Value::from).unwrap_or(Value::Null));
                 m.insert("tokenId".to_string(), tokenId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("makerAmount".to_string(), self.decimal_to_precision(makerAmount, Value::Int(crate::runtime::TRUNCATE), Value::Int(0), &[Value::Int(crate::runtime::DECIMAL_PLACES)]));
@@ -2884,7 +2883,7 @@ impl Predictfun {
                 m.insert("signatureType".to_string(), Value::Int(0));
             m
         });
-        let signed: crate::value::Dict = self.sign_predictfun_order(Value::Map(contractOrder.clone()), isNegRisk, isYieldBearing);
+        let signed: crate::value::Dict = self.sign_predictfun_order(Some(&std::sync::Arc::new(contractOrder.clone())), isNegRisk, isYieldBearing);
         let __ws_arg_8 = self.safe_string_k(&signed, "hash", &[]);
         let __ws_arg_9 = self.safe_string_k(&signed, "signature", &[]);
         let orderPayload: crate::value::Dict = self.extend_t(Value::Map(contractOrder), &[Value::Map({
@@ -3944,8 +3943,8 @@ impl Predictfun {
             __ch.remove_subscription(subscribeHash.as_deref());
         }
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
-        if ((match subscription.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str() != Some("walletEvents")) {
-            messageHashes = (match subscription.get("messageHashes") { Some(Value::Arr(__a)) => __a.clone(), _ => std::sync::Arc::new(Vec::new()) });
+        if ((match subscription.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => &**__s != "walletEvents", Some(Value::Int(__n)) => __n.to_string() != "walletEvents", Some(Value::Float(__f)) => __f.to_string() != "walletEvents", _ => true })) {
+            messageHashes = (match subscription.get("messageHashes") { Some(Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => std::sync::Arc::new(Vec::new()) });
         }  else {
             // watch () registers the wallet subscription once, for whichever watcher came first, so
             // its list is a snapshot of that moment - a narrowed watcher that joined later is known
@@ -3975,7 +3974,7 @@ impl Predictfun {
  * @param {object} subscription the subscription the acknowledged request id belongs to
  */
     pub fn handle_un_subscription(&mut self, client: &mut crate::pro::ws_client::ClientHandle, mut subscription: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &subscription { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &subscription { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         let messageHashes: Option<crate::value::List> = self.safe_string_list(&subscription, Value::from(vec![Value::Str("messageHashes".into())]));
         let subMessageHashes: crate::value::List = __pro_message.key_list("subMessageHashes");
@@ -4313,10 +4312,10 @@ impl Predictfun {
         if (base.is_none()) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " does not have a sandbox websocket endpoint")));
         }
-        if (self.apiKey == Value::Null) {
+        if (self.apiKey.is_none()) {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " requires an apiKey for all methods - the venue answers the socket handshake with a 401 without one")));
         }
-        return Some(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "?apiKey=").into()), self.apiKey));
+        return Some(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "?apiKey=").into()), self.apiKey.as_deref().unwrap_or("null")));
 }
 
 /*
@@ -4439,7 +4438,7 @@ impl Predictfun {
         // every message carries the whole book - the venue publishes no deltas - and the levels
         // arrive already sorted, best first
         let mut yesBids: crate::value::List = std::sync::Arc::new(vec![]);
-        let mut yesAsks: Value = Value::from(vec![]);
+        let mut yesAsks: crate::value::List = std::sync::Arc::new(vec![]);
         let mut noBids: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut noAsks: crate::value::List = std::sync::Arc::new(Vec::new());
         let bidsLength: i64 = rawBids.len() as i64;
@@ -4463,7 +4462,7 @@ impl Predictfun {
             let ask: crate::value::List = self.safe_list_t(&rawAsks, Value::Int(i));
             let askPrice: Option<String> = self.safe_string_opt(&ask, Value::Int(0), &[]);
             let askSize: Option<f64> = self.parse_number(self.safe_string(&ask, Value::Int(1), &[]), &[]).as_f64();
-            if let Value::Arr(__a) = &mut yesAsks { std::sync::Arc::make_mut(__a).push(Value::from(vec![self.parse_number(Value::from(askPrice.as_deref()), &[]), Value::from(askSize)])); }
+            { let __a = &mut yesAsks; std::sync::Arc::make_mut(__a).push(Value::from(vec![self.parse_number(Value::from(askPrice.as_deref()), &[]), Value::from(askSize)])); }
             std::sync::Arc::make_mut(&mut noBids).push(Value::from(vec![self.parse_number(crate::precise::Precise::stringSub(&Value::Str("1".into()), &askPrice), &[]), Value::from(askSize)]));
         }
         }
@@ -4486,7 +4485,7 @@ impl Predictfun {
                 }
                 let mut orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.at(&outcomeHandle);
                 let mut bids: Value = Value::from(&yesBids);
-                let mut asks: Value = yesAsks.clone();
+                let mut asks: Value = Value::from(&yesAsks);
                 if !isYesOutcome {
                     bids = self.sort_by(Value::from(&noBids), Value::Int(0), &[Value::Bool(true)]);
                     asks = self.sort_by(Value::from(&noAsks), Value::Int(0), &[]);
@@ -4579,7 +4578,7 @@ impl Predictfun {
  * @param {object} order the parsed order
  */
     pub fn handle_wallet_event_order(&mut self, client: &crate::pro::ws_client::ClientHandle, mut order: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &order { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &order { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         if (self.orders.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
@@ -4828,12 +4827,12 @@ impl Predictfun {
         m.insert("order".to_string(), self.safe_string_k(&event, "orderHash", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("outcome".to_string(), (match order.get("outcome") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        m.insert("outcomeId".to_string(), (match order.get("outcomeId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        m.insert("label".to_string(), (match order.get("label") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        m.insert("market".to_string(), (match order.get("market") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        m.insert("type".to_string(), (match order.get("type") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        m.insert("side".to_string(), (match order.get("side") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("outcome".to_string(), (match order.get("outcome") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("outcomeId".to_string(), (match order.get("outcomeId") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("label".to_string(), (match order.get("label") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("market".to_string(), (match order.get("market") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("type".to_string(), (match order.get("type") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        m.insert("side".to_string(), (match order.get("side") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), self.parse_number(price.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("amount".to_string(), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[]));

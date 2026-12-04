@@ -579,7 +579,7 @@ impl Bitstamp {
         if (tradesArray.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             tradesArray = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, tradesArray.clone());
+            CacheStore::put(&mut self.trades, &symbol, &tradesArray);
         }
         tradesArray.append(Value::Dict(trade));
         client.resolve(Value::from(&tradesArray), messageHash.as_str());
@@ -673,10 +673,7 @@ impl Bitstamp {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchOrders() requires a symbol argument")));
         }
@@ -691,10 +688,10 @@ impl Bitstamp {
                 m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
                 m.insert("limit".to_string(), Value::from(limit));
                 m.insert("type".to_string(), Value::from(channel.as_str()));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe_private(&mut subscription, Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, "_").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), &[params]).await.into();
+        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe_private(&mut subscription, Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, "_").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), &[Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(Some(symbolValue.as_str()), limit);
@@ -760,10 +757,7 @@ impl Bitstamp {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchMyTrades() requires a symbol argument")));
         }
@@ -779,10 +773,10 @@ impl Bitstamp {
                 m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
                 m.insert("limit".to_string(), Value::from(limit));
                 m.insert("type".to_string(), Value::from(channel));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_private(&mut subscription, Value::from(messageHash), &[params]).await.into();
+        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_private(&mut subscription, Value::from(messageHash), &[Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(Some(symbolValue.as_str()), limit);
@@ -945,10 +939,7 @@ impl Bitstamp {
         //     }
         //
         let channel: Option<String> = (match message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let mut order: indexmap::IndexMap<String, Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) }).as_map().cloned().unwrap_or_default();
+        let mut order: indexmap::IndexMap<String, Value> = message.get("data").and_then(Value::as_map).cloned().unwrap_or_default();
         let subscription: Option<crate::value::Dict> = (if (channel.is_none()) { None } else { (if let Some(Value::Dict(__m)) = (client).subscriptions.get(channel.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
         let symbol: Option<String> = self.safe_string_k_opt(&subscription, "symbol", &[]);
         if (symbol.is_none()) {
@@ -959,7 +950,7 @@ impl Bitstamp {
             self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        order.insert("event".into(), (match message.get("event") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
+        order.insert("event".into(), (match message.get("event") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         let parsed: crate::value::Dict = self.parse_ws_order(<crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Map(order)).as_ref(), Some(&market));
         self.orders.append(Value::Dict(parsed));
         client.resolve(Value::from(&self.orders), channel.as_deref());
@@ -1116,8 +1107,8 @@ impl Bitstamp {
             return;
         }
         let unsubHash: String = format!("{}{}", "unsubscribe:", channel.as_deref().unwrap_or("null"));
-        let subscription: Value = self.safe_dict(&(client).subscriptions, Value::from(unsubHash.as_str()), &[]);
-        if (subscription == Value::Null) {
+        let subscription: Option<crate::value::Dict> = self.safe_dict_or_o(&(client).subscriptions, Value::from(unsubHash.as_str()), &Value::Null);
+        if (subscription.is_none()) {
             return;
         }
         let subHash: Option<String> = self.safe_string_k_opt(&subscription, "subHash", &[]);
@@ -1138,7 +1129,7 @@ impl Bitstamp {
             self.prune_cached_by_symbols(&mut freshTradesCache, Value::from(&self.myTrades), &symbols);
             self.myTrades = Some(freshTradesCache);
         }  else {
-            self.clean_cache(subscription);
+            self.clean_cache(Value::from(&subscription));
         }
         self.clean_unsubscription(&client.as_value(), subHash.map(Value::from).unwrap_or(Value::Null), Value::from(unsubHash), &[]);
 }

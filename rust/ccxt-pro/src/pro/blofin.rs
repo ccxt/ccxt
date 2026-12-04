@@ -62,7 +62,7 @@ impl crate::exchange_generated::ExchangeBase for Blofin {
         Box::pin(async move {
             match method {
                 "authenticate" => self.authenticate(&args[..].iter().collect::<Vec<_>>()).await,
-                "get_subscription_request" => crate::Value::Dict(self.get_subscription_request(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "get_subscription_request" => crate::Value::Dict(self.get_subscription_request(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
                 "handle_text_message" => { self.handle_text_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "parse_ws_balance" => Value::Dict(self.parse_ws_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -104,7 +104,7 @@ impl Blofin {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
             "authenticate" => crate::exchange_stubs::enqueue_spawn("authenticate", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "get_subscription_request" => { Value::Dict(self.get_subscription_request(args.get(0).copied().cloned().unwrap_or(crate::Value::Null))); },
+            "get_subscription_request" => { Value::Dict(self.get_subscription_request(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref())); },
             "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_bid_ask" => { self.handle_bid_ask(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_funding_rate" => { self.handle_funding_rate(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -377,7 +377,7 @@ impl Blofin {
         //
         let arg: crate::value::Dict = message.key_dict("arg");
         let channelName: Option<String> = self.safe_string_k_opt(&arg, "channel", &[]);
-        let data: Option<crate::value::List> = (match message.get("data") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });
+        let data: Option<crate::value::List> = (match message.get("data") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => None });
         if (data.is_none()) {
             return;
         }
@@ -392,7 +392,7 @@ impl Blofin {
             if (stored.is_none()) {
                 let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                 stored = Some(ArrayCache::new(Value::from(limit)));
-                CacheStore::put(&mut self.trades, &symbol, stored.clone());
+                CacheStore::put(&mut self.trades, &symbol, &stored);
             }
             stored.append(Value::Dict(trade));
             if (channelName.is_some()) {
@@ -525,7 +525,7 @@ impl Blofin {
             orderbook.set_book_meta("timestamp", Value::from(timestamp));
             orderbook.set_book_meta("datetime", self.iso8601(timestamp));
         }
-        CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
+        CacheStore::put(&mut self.orderbooks, &symbol, &orderbook);
         if (channelName.is_some()) {
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", channelName.as_deref().unwrap_or("null"), ":").into()), symbol.as_deref().unwrap_or("null"));
             client.resolve(Value::from(&orderbook), messageHash.as_str());
@@ -683,7 +683,7 @@ impl Blofin {
             }));
         }
         }
-        let request: crate::value::Dict = self.get_subscription_request(Value::from(args));
+        let request: crate::value::Dict = self.get_subscription_request(Some(&std::sync::Arc::new(args)));
         let __ws_arg_1 = self.deep_extend(request, &[&paramsMarketType]);
         let ticker: Value = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
@@ -703,7 +703,7 @@ impl Blofin {
     }
 
     pub fn handle_bid_ask(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
-        let data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null }).as_array().cloned().unwrap_or_default();
+        let data: Vec<Value> = message.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
@@ -886,7 +886,7 @@ impl Blofin {
         //
         let arg: crate::value::Dict = message.key_dict("arg");
         let channelName: Option<String> = self.safe_string_k_opt(&arg, "channel", &[]);
-        let data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null }).as_array().cloned().unwrap_or_default();
+        let data: Vec<Value> = message.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
         let marketId: Option<String> = self.safe_string_k_opt(&arg, "instId", &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -897,7 +897,7 @@ impl Blofin {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &unifiedTimeframe, stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &unifiedTimeframe, &stored);
         }
         {
                         let mut i: i64 = 0;
@@ -947,7 +947,7 @@ impl Blofin {
                 m.insert("channel".to_string(), Value::Str("account".into()));
             m
         });
-        let request: crate::value::Dict = self.get_subscription_request(Value::from(vec![Value::Map(sub)]));
+        let request: crate::value::Dict = self.get_subscription_request(Some(&std::sync::Arc::new(vec![Value::Map(sub)])));
         let typeUrls: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.urls.get("api") { if let Some(Value::Dict(__p2)) = __p1.get("ws") { if let Some(Value::Dict(__m)) = __p2.get(marketType.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() } } else { Default::default() });
         let url: Option<String> = self.safe_string_k_opt(&typeUrls, "private", &[]);
         let __ws_arg_2 = self.deep_extend(request, &[&paramsMarketType]);
@@ -1130,7 +1130,7 @@ impl Blofin {
         }
         let arg: crate::value::Dict = message.key_dict("arg");
         let channelName: Option<String> = self.safe_string_k_opt(&arg, "channel", &[]);
-        let data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null }).as_array().cloned().unwrap_or_default();
+        let data: Vec<Value> = message.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
         let mut symbols: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
@@ -1214,7 +1214,7 @@ impl Blofin {
         }
         let arg: crate::value::Dict = message.key_dict("arg");
         let channelName: Option<String> = self.safe_string_k_opt(&arg, "channel", &[]);
-        let data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null }).as_array().cloned().unwrap_or_default();
+        let data: Vec<Value> = message.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
         let mut newPositions: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -1267,7 +1267,7 @@ impl Blofin {
                 m.insert("instId".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let request: crate::value::Dict = self.get_subscription_request(Value::from(vec![Value::Map(requestParams)]));
+        let request: crate::value::Dict = self.get_subscription_request(Some(&std::sync::Arc::new(vec![Value::Map(requestParams)])));
         let typeUrls: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.urls.get("api") { if let Some(Value::Dict(__p2)) = __p1.get("ws") { if let Some(Value::Dict(__m)) = __p2.get(marketType.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() } } else { Default::default() });
         let url: Option<String> = self.safe_string_k_opt(&typeUrls, "public", &[]);
         let __ws_arg_4 = self.deep_extend(request, &[&paramsMarketType]);
@@ -1377,7 +1377,7 @@ impl Blofin {
     m
 })]);
         }
-        let request: crate::value::Dict = self.get_subscription_request(&rawSubscriptions);
+        let request: crate::value::Dict = self.get_subscription_request(Some(&rawSubscriptions));
         let mut privateOrPublic: String = "private".to_string();
         if (Some(isPublic) == Some(true)) {
             privateOrPublic = "public".to_string();
@@ -1495,12 +1495,11 @@ impl Blofin {
         }
 }
 
-    pub fn get_subscription_request(&self, args: impl Into<crate::Value>) -> crate::value::Dict {
-        let args: Value = args.into();
+    pub fn get_subscription_request(&self, args: Option<&crate::value::List>) -> crate::value::Dict {
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("op".to_string(), Value::Str("subscribe".into()));
-        m.insert("args".to_string(), args);
+        m.insert("args".to_string(), args.map_or(Value::Null, Value::from));
     m
 });
 }
@@ -1589,7 +1588,7 @@ impl Blofin {
                     m.insert("op".to_string(), Value::Str("login".into()));
                     m.insert("args".to_string(), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("apiKey".to_string(), self.apiKey.clone());
+        m.insert("apiKey".to_string(), Value::from(&self.apiKey));
         m.insert("passphrase".to_string(), self.password.clone());
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("nonce".to_string(), Value::from(nonce));

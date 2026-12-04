@@ -339,7 +339,7 @@ impl Gemini {
         if (stored.is_none()) {
             stored = Some(ArrayCache::new(Value::from(tradesLimit)));
             if (symbol.is_some()) {
-                CacheStore::put(&mut self.trades, &symbol, stored.clone());
+                CacheStore::put(&mut self.trades, &symbol, &stored);
             }
         }
         stored.append(Value::from(&trade));
@@ -395,7 +395,7 @@ impl Gemini {
             let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
             if (stored.is_none()) {
                 stored = Some(ArrayCache::new(Value::from(tradesLimit)));
-                CacheStore::put(&mut self.trades, &symbol, stored.clone());
+                CacheStore::put(&mut self.trades, &symbol, &stored);
             }
             {
                                 let mut i: i64 = 0;
@@ -430,7 +430,7 @@ impl Gemini {
             let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
             if (stored.is_none()) {
                 stored = Some(ArrayCache::new(Value::from(tradesLimit)));
-                CacheStore::put(&mut self.trades, &symbol, stored.clone());
+                CacheStore::put(&mut self.trades, &symbol, &stored);
             }
             stored.append(Value::Dict(trade));
             storesForSymbols.insert(symbol, Value::from(&stored));
@@ -551,7 +551,7 @@ impl Gemini {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
             if (symbol.is_some()) && (timeframe.is_some()) {
-                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
             }
         }
         let changesLength: i64 = changes.len() as i64;
@@ -760,14 +760,14 @@ impl Gemini {
         let firstBidAsk: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawBidAskChanges.as_array().and_then(|__arr| __arr.get(0)) { std::sync::Arc::clone(__m) } else { Default::default() });
         let marketId: String = self.safe_string_k(&firstBidAsk, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_lowercase();
         let market: crate::types::Market = self.safe_market(Some(marketId.as_str()), None, &[]);
-        let symbol: Value = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]);
+        let symbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[&Value::Str("".into())]);
         // read-modify-write: the cached entry is copied out, updated, and stored back whole
         let mut currentBidAsk: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
-        if (matches!((&self.bidsasks, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            let cachedBidAsk: Value = (if let (Some(__m), Some(__k)) = (self.bidsasks.as_map(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+        if (matches!((&self.bidsasks, &Value::from(&symbol)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+            let cachedBidAsk: Value = (if let (Some(__m), Some(__k)) = (self.bidsasks.as_map(), symbol.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             currentBidAsk = self.extend_t(Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -778,9 +778,9 @@ impl Gemini {
     m
 }), None));
             currentBidAsk = self.extend_t(__ws_arg_0, &[]);
-            std::sync::Arc::make_mut(&mut currentBidAsk).insert("symbol".to_string(), Value::from(symbol.clone()));
+            std::sync::Arc::make_mut(&mut currentBidAsk).insert("symbol".to_string(), Value::from(&symbol));
         }
-        let messageHash: String = format!("{}{}", "bidsasks:", symbol);
+        let messageHash: String = format!("{}{}", "bidsasks:", Value::from(&symbol));
         {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
@@ -809,8 +809,8 @@ impl Gemini {
             let m = indexmap::IndexMap::new();
             m
         });
-        bidsAsksDict.insert(symbol.to_string(), Value::from(&currentBidAsk));
-        if let Value::Dict(__d) = &mut self.bidsasks { std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::Dict(currentBidAsk)); }
+        bidsAsksDict.insert(Value::from(&symbol).to_string(), Value::from(&currentBidAsk));
+        if let Value::Dict(__d) = &mut self.bidsasks { std::sync::Arc::make_mut(__d).insert(Value::from(&symbol).to_string(), Value::Dict(currentBidAsk)); }
         client.resolve(Value::Map(bidsAsksDict), messageHash.as_str());
 }
 
@@ -1287,20 +1287,20 @@ impl Gemini {
 }));
         let __params_empty = indexmap::IndexMap::new();
         let params = params.as_map().unwrap_or(&__params_empty);
-        let url: Value = (match params.get("url") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null });
-        if (url == Value::Null) {
+        let url: Option<String> = self.safe_string_k_opt(&params, "url", &[]);
+        if (url.is_none()) {
             return Value::Null;
         }
-        if (self.clients != Value::Null) && (matches!((&self.clients, &url), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+        if (self.clients != Value::Null) && (matches!((&self.clients, &Value::from(&url)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
             return Value::Null;
         }
         self.check_required_credentials(&[]);
         let mut wsBaseUrl: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let startIndex: i64 = (((wsBaseUrl.chars().count() as i64)) - 0);
-        let urlParamsIndex: i64 = url.as_str().and_then(|__s| __s.find("?")).map(|__i| __i as i64).unwrap_or(-1);
-        let urlLength: Value = (match (&(Value::Int(url.len() as i64)), &(Value::Int(0))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null });
+        let urlParamsIndex: i64 = url.as_deref().and_then(|__s| __s.find("?")).map(|__i| __i as i64).unwrap_or(-1);
+        let urlLength: Value = (match (&(Value::Int(url.as_deref().map_or(0, |__s| __s.chars().count()) as i64)), &(Value::Int(0))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null });
         let endIndex: Value = (if (urlParamsIndex >= 0) { Value::from(urlParamsIndex) } else { urlLength });
-        let request: Value = (match (&(url), startIndex, (match &(endIndex) { Value::Int(__n) => Some(*__n), Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None })) { (Value::Str(__sv), __b,
+        let request: Value = (match (&(Value::from(&url)), startIndex, (match &(endIndex) { Value::Int(__n) => Some(*__n), Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None })) { (Value::Str(__sv), __b,
             __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
             __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b, __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
             Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null });
@@ -1333,7 +1333,7 @@ impl Gemini {
         let wsOptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "ws");
         let headers: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("X-GEMINI-APIKEY".to_string(), self.apiKey.clone());
+                m.insert("X-GEMINI-APIKEY".to_string(), Value::from(&self.apiKey));
                 m.insert("X-GEMINI-PAYLOAD".to_string(), Value::from(b64));
                 m.insert("X-GEMINI-SIGNATURE".to_string(), Value::from(signature));
             m
@@ -1348,7 +1348,7 @@ impl Gemini {
         m.insert("options".to_string(), __ws_arg_1);
     m
 })]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), __be_tmp); } }
-        self.client(&url);
+        self.client(&Value::from(&url));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), Value::Dict(wsOptions)); }
 
     Value::Null

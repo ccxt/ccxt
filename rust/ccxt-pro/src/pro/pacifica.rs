@@ -88,7 +88,7 @@ impl crate::exchange_generated::ExchangeBase for Pacifica {
                 "watch_ticker" => crate::types::IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_tickers" => crate::types::IntoRaw::into_raw(self.watch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_trades" => crate::types::IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "wrap_as_post_action" => crate::Value::Dict(self.wrap_as_post_action(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
+                "wrap_as_post_action" => crate::Value::Dict(self.wrap_as_post_action(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
@@ -141,7 +141,7 @@ impl Pacifica {
             "watch_ticker" => crate::exchange_stubs::enqueue_spawn("watch_ticker", args.iter().copied().cloned().collect::<Vec<_>>()),
             "watch_tickers" => crate::exchange_stubs::enqueue_spawn("watch_tickers", args.iter().copied().cloned().collect::<Vec<_>>()),
             "watch_trades" => crate::exchange_stubs::enqueue_spawn("watch_trades", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "wrap_as_post_action" => { Value::Dict(self.wrap_as_post_action(args.get(0).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).copied().cloned().unwrap_or(crate::Value::Null))); },
+            "wrap_as_post_action" => { Value::Dict(self.wrap_as_post_action(args.get(0).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).copied().cloned().unwrap_or(crate::Value::Null)).as_ref())); },
             _ => {}
         }
     }
@@ -324,7 +324,7 @@ impl Pacifica {
         if (url.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " has no websocket url for this endpoint")));
         }
-        let wsRequest: crate::value::Dict = self.wrap_as_post_action(operationType.as_deref().unwrap_or_default(), Value::Dict(request));
+        let wsRequest: crate::value::Dict = self.wrap_as_post_action(operationType.as_deref().unwrap_or_default(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
         if (operationType.as_deref() == Some("create_stop_order")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " createOrderWs() do not support stop order type of order. Check provided arguments correctly!")));
@@ -432,7 +432,7 @@ impl Pacifica {
         if (url.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " has no websocket url for this endpoint")));
         }
-        let wsRequest: crate::value::Dict = self.wrap_as_post_action(batchOperationType.as_str(), &request);
+        let wsRequest: crate::value::Dict = self.wrap_as_post_action(batchOperationType.as_str(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
         let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         // {
@@ -518,7 +518,7 @@ impl Pacifica {
         if (url.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " has no websocket url for this endpoint")));
         }
-        let wsRequest: crate::value::Dict = self.wrap_as_post_action(batchOperationType.as_str(), &request);
+        let wsRequest: crate::value::Dict = self.wrap_as_post_action(batchOperationType.as_str(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
         let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         //
@@ -623,7 +623,7 @@ impl Pacifica {
         if (url.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " has no websocket url for this endpoint")));
         }
-        let wsRequest: crate::value::Dict = self.wrap_as_post_action(operationType.as_str(), &request);
+        let wsRequest: crate::value::Dict = self.wrap_as_post_action(operationType.as_str(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
         let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         //
@@ -703,7 +703,7 @@ impl Pacifica {
         if (url.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " has no websocket url for this endpoint")));
         }
-        let wsRequest: crate::value::Dict = self.wrap_as_post_action(operationType.as_str(), &request);
+        let wsRequest: crate::value::Dict = self.wrap_as_post_action(operationType.as_str(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
         let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         return Value::from(vec![Value::Dict(self.safe_order(Value::Map({
@@ -1584,7 +1584,7 @@ impl Pacifica {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -1609,7 +1609,7 @@ impl Pacifica {
     let mut m = indexmap::IndexMap::new();
         m.insert("source".to_string(), Value::Str("candle".into()));
         m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-        m.insert("interval".to_string(), timeframe.clone());
+        m.insert("interval".to_string(), Value::from(timeframe));
     m
 }));
             m
@@ -1656,7 +1656,7 @@ impl Pacifica {
         if (ohlcv.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             ohlcv = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, ohlcv.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &ohlcv);
         }
         let parsed: crate::value::List = self.parse_ohlcv(Value::Dict(data), None);
         ohlcv.append(Value::Arr(parsed));
@@ -2096,8 +2096,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         return self.parse_to_int(Value::Str(format!("{}{}", ts, randomPart).into())).unwrap_or_default();
 }
 
-    pub fn wrap_as_post_action(&self, operationType: &str, request: impl Into<crate::Value>) -> crate::value::Dict {
-        let request: Value = request.into();
+    pub fn wrap_as_post_action(&self, operationType: &str, request: Option<&crate::value::Dict>) -> crate::value::Dict {
         if (operationType == "") {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, "postAction() requires a \"operationType\" argument!")));
         }
@@ -2110,7 +2109,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         postParams.insert(operationType.to_string(), self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[request]));
+}), &[Value::from(request)]));
         let payload: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("id".to_string(), Value::from(requestId));

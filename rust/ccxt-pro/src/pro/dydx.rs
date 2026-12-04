@@ -268,7 +268,7 @@ impl Dydx {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         let parsedTrades: crate::value::List = self.parse_trades(&rawTrades, Some(&market), &[]);
         {
@@ -603,7 +603,7 @@ impl Dydx {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
         }
         stored.append(Value::Arr(parsed));
         client.resolve(Value::from(&stored), messageHash.as_str());

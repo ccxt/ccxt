@@ -411,10 +411,9 @@ impl crate::exchange::DerivedExchange for Woofipro {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "holding"));
@@ -532,7 +531,7 @@ impl crate::exchange::DerivedExchange for Woofipro {
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(fundingRate));
-        m.insert("symbol".to_string(), Value::from((marketResolved).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((marketResolved).symbol.as_str()));
         m.insert("markPrice".to_string(), Value::Null);
         m.insert("indexPrice".to_string(), Value::Null);
         m.insert("interestRate".to_string(), self.parse_number(Value::Str("0".into()), &[]));
@@ -902,8 +901,8 @@ impl crate::exchange::DerivedExchange for Woofipro {
             let mut auth: String = "".to_string();
             let ts: String = format!("{}", <Self as crate::exchange_generated::ExchangeBase>::nonce(self));
             url.push_str(&pathWithParams);
-            let hasKeyPrefix: bool = self.apiKey.as_str().unwrap_or("").contains("ed25519:");
-            let apiKey: Option<String> = (if (hasKeyPrefix) { self.apiKey.as_str().map(str::to_owned) } else { Some(format!("{}{}", "ed25519:", self.apiKey)) });
+            let hasKeyPrefix: bool = self.apiKey.as_deref().unwrap_or("").contains("ed25519:");
+            let apiKey: Option<String> = (if (hasKeyPrefix) { self.apiKey.as_deref().map(str::to_owned) } else { Some(format!("{}{}", "ed25519:", self.apiKey.as_deref().unwrap_or("null"))) });
             let mut authHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("orderly-account-id".to_string(), self.accountId.clone());
@@ -926,9 +925,9 @@ impl crate::exchange::DerivedExchange for Woofipro {
                     requestBody = Some("".to_string());
                 }
             }
-            let mut secret: Value = self.secret.clone();
-            if self.secret.as_str().unwrap_or("").contains("ed25519:") {
-                let parts: Vec<Value> = Value::Array(if let Some(__s) = self.secret.as_str() { __s.split("ed25519:").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
+            let mut secret: Value = Value::from(&self.secret);
+            if self.secret.as_deref().unwrap_or("").contains("ed25519:") {
+                let parts: Vec<Value> = Value::Array(if let Some(__s) = self.secret.as_deref() { __s.split("ed25519:").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
                 secret = parts.get(1).cloned().unwrap_or(Value::Null);
             }
             let signature: String = self.eddsa(self.encode(Value::from(auth)), self.base58_to_binary(secret, &[]), "ed25519");
@@ -4637,9 +4636,8 @@ impl Woofipro {
         return Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("0x".into()), Value::from(format!("{:0>64}", r))).into()), Value::from(format!("{:0>64}", s))).into()), v));
 }
 
-    pub fn sign_message(&self, message: impl Into<crate::Value>, privateKey: &str) -> Option<String> {
-        let message: Value = message.into();
-        return self.sign_hash(self.hash_message(message).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
+    pub fn sign_message(&self, message: Option<&crate::value::List>, privateKey: &str) -> Option<String> {
+        return self.sign_hash(self.hash_message(message.map_or(Value::Null, Value::from)).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
 }
 
 /*
@@ -4743,7 +4741,7 @@ impl Woofipro {
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(withdrawRequest.clone()));
-        let signature: Option<String> = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_message(Some(&msg.0), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("signature".to_string(), signature.map(Value::from).unwrap_or(Value::Null));
@@ -4841,7 +4839,7 @@ impl Woofipro {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let marketSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let marginModes: crate::types::MarginModes = (match self.fetch_margin_modes((Value::from(vec![Value::from(marketSymbol)])).to_opt_str_vec(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut marginMode: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&marginModes, Value::from((market).symbol.clone()));
+        let mut marginMode: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&marginModes, Value::from((market).symbol.as_str()));
         if (marginMode.is_none()) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchMarginMode() did not return a margin mode for ").into()), (market).symbol)));
         }

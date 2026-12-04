@@ -87,7 +87,9 @@ impl crate::exchange_generated::ExchangeBase for Bitvavo {
                 "handle_unsubscription_status" => crate::Value::Dict(self.handle_unsubscription_status(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "request_id" => crate::Value::from(self.request_id()),
-                "un_watch_channels" => self.un_watch_channels(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).and_then(crate::Value::as_map).unwrap_or(&Default::default()), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "un_watch_channels" => self.un_watch_channels(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
+            <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).and_then(crate::Value::as_map).unwrap_or(&Default::default()), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "un_watch_ohlcv" => crate::types::IntoRaw::into_raw(self.un_watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "un_watch_ohlcv_for_symbols" => crate::types::IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(|r| r.as_array().into_iter().flatten().map(ToString::to_string).collect()).collect(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_order_book" => crate::types::IntoRaw::into_raw(self.un_watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -708,7 +710,7 @@ impl Bitvavo {
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
             m
         });
-        return self.un_watch_channels("trades", &channels, Value::from(subMessageHashes), &subscriptionArgs, &[&Value::Dict(params)]).await;
+        return self.un_watch_channels("trades", Some(&channels), Value::from(subMessageHashes), &subscriptionArgs, &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -809,7 +811,7 @@ impl Bitvavo {
         let interval: String = (match message.get("interval") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         // use a reverse lookup in a static map instead
         let timeframe: Option<String> = self.find_timeframe(Value::from(interval.as_str()), &[]);
-        let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), (match message.get("market") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
+        let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), (match message.get("market") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()),
             Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) })).into()), "_").into()), interval);
         let candles: crate::value::List = message.key_list("candle");
         CacheShelves::ensure(&mut self.ohlcvs, &symbol);
@@ -817,7 +819,7 @@ impl Bitvavo {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
         }
         {
                         let mut i: i64 = 0;
@@ -871,17 +873,17 @@ impl Bitvavo {
             let symbolAndTimeframe: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let mut market: crate::types::Market = (match self.market((self.safe_string(&symbolAndTimeframe, Value::Int(0), &[Value::Str("".into())])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let timeframeString: String = self.safe_string(&symbolAndTimeframe, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            let interval: Value = self.safe_string(&self.timeframes, Value::from(timeframeString.as_str()), &[Value::from(timeframeString)]);
-            if (interval == Value::Null) {
+            let interval: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(timeframeString.as_str()), &[&Value::from(timeframeString)]);
+            if (interval.is_none()) {
                 continue;
             }
-            if !(matches!(&interval, Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
-                marketIdsByInterval.insert(interval.to_string(), Value::from(vec![]));
+            if !(matches!(&Value::from(&interval), Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
+                marketIdsByInterval.insert(Value::from(&interval).to_string(), Value::from(vec![]));
             }
-            let mut intervalIds: Value = marketIdsByInterval.get(interval.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
+            let mut intervalIds: Value = marketIdsByInterval.get(interval.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
             if let Value::Arr(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
-            if let Some(__k) = interval.as_str() { marketIdsByInterval.insert(__k.to_string(), intervalIds); }
-            std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "multi:", name).into()), "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), interval).into()));
+            if let Some(__k) = interval.as_deref() { marketIdsByInterval.insert(__k.to_string(), intervalIds); }
+            std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "multi:", name).into()), "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), Value::from(&interval)).into()));
         }
         }
         let mut channels: Vec<Value> = Vec::new();
@@ -982,19 +984,19 @@ impl Bitvavo {
             let symbolAndTimeframe: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let mut market: crate::types::Market = (match self.market((self.safe_string(&symbolAndTimeframe, Value::Int(0), &[Value::Str("".into())])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let timeframeString: String = self.safe_string(&symbolAndTimeframe, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            let interval: Value = self.safe_string(&self.timeframes, Value::from(timeframeString.as_str()), &[Value::from(timeframeString)]);
-            if (interval == Value::Null) {
+            let interval: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(timeframeString.as_str()), &[&Value::from(timeframeString)]);
+            if (interval.is_none()) {
                 continue;
             }
-            if !(matches!(&interval, Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
-                marketIdsByInterval.insert(interval.to_string(), Value::from(vec![]));
+            if !(matches!(&Value::from(&interval), Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
+                marketIdsByInterval.insert(Value::from(&interval).to_string(), Value::from(vec![]));
             }
-            let mut intervalIds: Value = marketIdsByInterval.get(interval.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
+            let mut intervalIds: Value = marketIdsByInterval.get(interval.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
             if let Value::Arr(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
-            if let Some(__k) = interval.as_str() { marketIdsByInterval.insert(__k.to_string(), intervalIds); }
+            if let Some(__k) = interval.as_deref() { marketIdsByInterval.insert(__k.to_string(), intervalIds); }
             // both the single-symbol and the multi-symbol watch hashes must be released
-            subMessageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), interval).into()));
-            subMessageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "multi:", name).into()), "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), interval).into()));
+            subMessageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), Value::from(&interval)).into()));
+            subMessageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "multi:", name).into()), "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), Value::from(&interval)).into()));
         }
         }
         let mut channels: Vec<Value> = Vec::new();
@@ -1018,7 +1020,7 @@ impl Bitvavo {
                 m.insert("symbolsAndTimeframes".to_string(), symbolsAndTimeframes);
             m
         });
-        return self.un_watch_channels("ohlcv", Value::from(channels), Value::from(subMessageHashes), &subscriptionArgs, &[&Value::Dict(params)]).await;
+        return self.un_watch_channels("ohlcv", Some(&std::sync::Arc::new(channels)), Value::from(subMessageHashes), &subscriptionArgs, &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -1040,10 +1042,7 @@ impl Bitvavo {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let mut limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1071,10 +1070,10 @@ impl Bitvavo {
                 m.insert("marketId".to_string(), Value::from((market).id.as_deref()));
                 m.insert("method".to_string(), Value::Str("handle_order_book_subscription".into()));
                 m.insert("limit".to_string(), Value::from(limit));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
+        let message: crate::value::Dict = self.extend_t(Value::Map(request), &[Value::Dict(params)]);
         let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null
@@ -1099,10 +1098,7 @@ impl Bitvavo {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let mut limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1138,10 +1134,10 @@ impl Bitvavo {
                 m.insert("name".to_string(), Value::from(name));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("limit".to_string(), Value::from(limit));
-                m.insert("params".to_string(), params.clone());
+                m.insert("params".to_string(), Value::from(&params));
             m
         });
-        let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
+        let message: crate::value::Dict = self.extend_t(Value::Map(request), &[Value::Dict(params)]);
         let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multiple(url.as_deref(), &messageHashes, &message, &messageHashes, Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null
@@ -1217,7 +1213,7 @@ impl Bitvavo {
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
             m
         });
-        return self.un_watch_channels("orderbook", &channels, Value::from(subMessageHashes), &subscriptionArgs, &[&Value::Dict(params)]).await;
+        return self.un_watch_channels("orderbook", Some(&channels), Value::from(subMessageHashes), &subscriptionArgs, &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -1292,10 +1288,7 @@ impl Bitvavo {
             return;
         }
         if (self.safe_integer_k(Value::from(&orderbook), "nonce", &[]) == Value::Null) {
-            let mut subscription: Value = self.safe_dict(&__ch.subscriptions, Value::from(messageHash.as_str()), &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]);
+            let mut subscription: crate::value::Dict = self.safe_dict_or(&__ch.subscriptions, Value::from(messageHash.as_str()), &Value::Null);
             // multi-symbol watches share one subscription object, so the
             // snapshot-in-flight flag must be tracked per market
             let flagKey: String = format!("{}{}", Value::Str("watchingOrderBookSnapshot@".into()), (match __pro_message.get("market").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }));
@@ -1306,12 +1299,12 @@ impl Bitvavo {
                     m
                 });
                 flagged.insert(flagKey, Value::Bool(true));
-                subscription = self.extend(subscription, &[Value::Map(flagged)]);
-                __ch.add_subscription(messageHash.as_str(), subscription.clone());
+                subscription = self.extend_t(&subscription, &[Value::Map(flagged)]);
+                __ch.add_subscription(messageHash.as_str(), Value::from(&subscription));
                 let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "watchOrderBookSnapshot");
                 let mut delay: Value = self.safe_integer_k(&options, "delay", &[self.rateLimit.clone()]);
                 // fetch the snapshot in a separate async call after a warmup delay
-                self.delay(delay, &[Value::Str("watch_order_book_snapshot".into()), client.clone(), message.clone(), subscription]).await;
+                self.delay(delay, &[Value::Str("watch_order_book_snapshot".into()), client.clone(), message.clone(), Value::from(&subscription)]).await;
             }
             orderbook.cache_push(message);
         }  else {
@@ -1440,13 +1433,10 @@ impl Bitvavo {
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[Value::Str("-".into())]).as_str().map(str::to_owned);
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), self.safe_string(marketIds, Value::Int(i), &[Value::Str("".into())]));
             if !(self.orderbooks.has(&symbol)) {
-                let subscription: Value = self.safe_dict(&__ch.subscriptions, Value::from(messageHash.as_str()), &[Value::Map({
-                    let m = indexmap::IndexMap::new();
-                    m
-                })]);
+                let subscription: crate::value::Dict = self.safe_dict_or(&__ch.subscriptions, Value::from(messageHash.as_str()), &Value::Null);
                 let method: Option<String> = self.safe_value_k(&subscription, "method", &[]).as_str().map(str::to_owned);
                 if (method.is_some()) {
-                    self.dispatch_ws_handler(&method, &[client, message, &subscription]);
+                    self.dispatch_ws_handler(&method, &[client, message, &Value::from(&subscription)]);
                 }  else if (self.safe_value(&__ch.subscriptions, Value::from(messageHash), &[]) != Value::Null) {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
@@ -1461,8 +1451,7 @@ impl Bitvavo {
         }
 }
 
-    pub async fn un_watch_channels(&mut self, topic: &str, channels: impl Into<crate::Value>, mut subMessageHashes: Value, subscriptionArgs: &indexmap::IndexMap<String, Value>, optional_args: &[&Value]) -> Value {
-        let channels: Value = channels.into();
+    pub async fn un_watch_channels(&mut self, topic: &str, channels: Option<&crate::value::List>, mut subMessageHashes: Value, subscriptionArgs: &indexmap::IndexMap<String, Value>, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1471,7 +1460,7 @@ impl Bitvavo {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("action".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("channels".to_string(), channels);
+                m.insert("channels".to_string(), channels.map_or(Value::Null, Value::from));
             m
         });
         let mut unsubHashes: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -2618,7 +2607,7 @@ impl Bitvavo {
             let request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::from(action));
-                    m.insert("key".to_string(), self.apiKey.clone());
+                    m.insert("key".to_string(), Value::from(&self.apiKey));
                     m.insert("signature".to_string(), Value::from(signature));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                 m

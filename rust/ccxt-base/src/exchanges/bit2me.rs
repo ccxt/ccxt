@@ -551,7 +551,7 @@ impl crate::exchange::DerivedExchange for Bit2me {
             let signature: String = self.hmac(&digest, self.encode(&self.secret), "sha512", &[Value::Str("base64".into())]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("x-api-key".to_string(), self.apiKey.clone());
+                    m.insert("x-api-key".to_string(), Value::from(&self.apiKey));
                     m.insert("x-nonce".to_string(), Value::from(nonce));
                     m.insert("api-signature".to_string(), Value::from(signature));
                 m
@@ -1563,7 +1563,7 @@ impl Bit2me {
         let response: Value = response.into();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
             m
         });
         {
@@ -1582,6 +1582,7 @@ impl Bit2me {
             }
         }
         }
+        result.insert("info".into(), response);
         return self.safe_balance(Value::Map(result));
 
     Default::default()

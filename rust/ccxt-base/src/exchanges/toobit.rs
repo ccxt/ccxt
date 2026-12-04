@@ -821,7 +821,7 @@ impl crate::exchange::DerivedExchange for Toobit {
             let privateHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Referrer".to_string(), Value::Str("CCXT".into()));
-                    m.insert("X-BB-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-BB-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("X-BB-API-PLATFORM".to_string(), self.safe_string_k(&self.options, "brokerId", &[Value::Str("177321641268789".into())]));
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
                 m
@@ -901,7 +901,7 @@ impl crate::exchange_generated::ExchangeBase for Toobit {
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_bid_ask_custom" => crate::Value::Dict(self.parse_bid_ask_custom(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_bids_asks_custom" => self.parse_bids_asks_custom(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null)),
+                "parse_bids_asks_custom" => self.parse_bids_asks_custom(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref()),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2316,12 +2316,12 @@ impl Toobit {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (all.len() as i64) } {
-            let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, self.safe_dict(&all, Value::Int(i), &[Value::Map({
+            let parsed: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_market(self, self.safe_dict(&all, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})])).map_or(Value::Null, Value::Dict);
-            if (parsed != Value::Null) {
-                result.push(parsed);
+})]));
+            if (parsed.is_some()) {
+                result.push(Value::from(&parsed));
             }
         }
         }
@@ -2696,26 +2696,24 @@ impl Toobit {
         }
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.common_get_quote_v1_ticker_book_ticker(&[&__ws_arg_8]).await.unwrap_or_default();
-        return self.parse_bids_asks_custom(&response, symbolsNormalized.map_or(Value::Null, Value::Arr), Value::Map({
+        return self.parse_bids_asks_custom(Some(&response), symbolsNormalized.map_or(Value::Null, Value::Arr), Some(&std::sync::Arc::new({
     let m = indexmap::IndexMap::new();
     m
-}));
+})));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_bids_asks_custom(&self, tickers: impl Into<crate::Value>, mut symbols: Value, params: impl Into<crate::Value>) -> Value {
-        let mut tickers: Value = tickers.into();
-        let params: Value = params.into();
+    pub fn parse_bids_asks_custom(&self, tickers: Option<&crate::value::List>, mut symbols: Value, params: Option<&crate::value::Dict>) -> Value {
         let __tickers_empty = Vec::new();
-        let tickers = tickers.as_array().unwrap_or(&__tickers_empty);
+        let tickers = tickers.map(|__a| __a.as_ref()).unwrap_or(&__tickers_empty);
         let mut results: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (tickers.len() as i64) } {
             let parsedTicker: crate::value::Dict = self.parse_bid_ask_custom(tickers.get(i as usize).cloned().unwrap_or(Value::Null));
-            let ticker: crate::value::Dict = self.extend_t(parsedTicker, &[&params]);
+            let ticker: crate::value::Dict = self.extend_t(parsedTicker, &[&Value::from(params)]);
             results.push(Value::Dict(ticker));
         }
         }
@@ -2875,12 +2873,13 @@ impl Toobit {
         let response: Value = response.into();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
         });
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_or(&response, "balances", &response));
+        result.insert("info".into(), response);
         {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;

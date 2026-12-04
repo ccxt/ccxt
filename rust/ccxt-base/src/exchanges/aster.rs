@@ -926,7 +926,7 @@ impl crate::exchange::DerivedExchange for Aster {
             });
             // Build v3 params: original endpoint params + nonce (microseconds) + user + signer
             // Note: timestamp and recvWindow are not used for v3; nonce replaces timestamp
-            let mut finalParams: Value = self.extend(Value::Map({
+            let mut finalParams: crate::value::Dict = self.extend_t(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("nonce".to_string(), Value::Str(format!("{}", nonce).into()));
                     m.insert("user".to_string(), walletAddress.map(Value::from).unwrap_or(Value::Null));
@@ -973,11 +973,11 @@ impl crate::exchange::DerivedExchange for Aster {
 })]));
                     m
                 });
-                if let Value::Dict(__d) = &mut finalParams { std::sync::Arc::make_mut(__d).shift_remove("signer"); }; // signer is not needed for approveBuilder endpoint
-                paramString = self.encode_values_with_json(finalParams.clone());
-                paramsToEncode = Some(self.capitalize_keys(finalParams));
+                { let __d = &mut finalParams; std::sync::Arc::make_mut(__d).shift_remove("signer"); }; // signer is not needed for approveBuilder endpoint
+                paramString = self.encode_values_with_json(Some(&finalParams));
+                paramsToEncode = Some(self.capitalize_keys(Some(&finalParams)));
             }  else {
-                paramString = self.encode_values_with_json(finalParams);
+                paramString = self.encode_values_with_json(Some(&finalParams));
                 paramsToEncode = Some(std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("msg".to_string(), Value::from(paramString.as_deref()));
@@ -985,7 +985,7 @@ impl crate::exchange::DerivedExchange for Aster {
                 }));
             }
             let encodedMessage: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::from(&paramsToEncode));
-            let mut signature: Option<String> = self.sign_message(Value::from(&encodedMessage), self.privateKey.as_str().unwrap_or_default());
+            let mut signature: Option<String> = self.sign_message(Some(&encodedMessage.0), self.privateKey.as_str().unwrap_or_default());
             let queryString: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", paramString.as_deref().unwrap_or("null"), "&").into()), "signature=").into()), signature.as_deref().unwrap_or("null"));
             if (method.as_str() == Some("GET")) {
                 url.push_str(&format!("{}{}", "?", queryString));
@@ -1032,7 +1032,7 @@ impl crate::exchange_generated::ExchangeBase for Aster {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "capitalize_keys" => crate::Value::Dict(self.capitalize_keys(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "capitalize_keys" => crate::Value::Dict(self.capitalize_keys(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "create_order_request" => crate::Value::Dict(self.create_order_request(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..].iter().collect::<Vec<_>>())),
@@ -1077,7 +1077,7 @@ impl crate::exchange_generated::ExchangeBase for Aster {
                 "modify_margin_helper" => crate::Value::Dict(self.modify_margin_helper(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "parse_account_position" => Value::Dict(self.parse_account_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_account_positions" => Value::Arr(self.parse_account_positions(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate_history" => Value::Dict(self.parse_funding_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -3581,19 +3581,18 @@ impl Aster {
             response = self.sapi_private_get_v3_account(&[&Value::Dict(paramsMarketType)]).await;
             data = self.safe_list_k_t(&response, "balances");
         }
-        return Value::Dict(self.parse_balance_list(&data));
+        return Value::Dict(self.parse_balance_list(Some(&data)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
-        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
@@ -5469,15 +5468,13 @@ impl Aster {
         return Some(format!("{}{}", Value::Str("0x".into()), self.hash(message, "keccak", &[Value::Str("hex".into())])));
 }
 
-    pub fn sign_message(&self, message: impl Into<crate::Value>, privateKey: &str) -> Option<String> {
-        let message: Value = message.into();
-        return self.sign_hash(self.keccak_message(message).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
+    pub fn sign_message(&self, message: Option<&crate::value::List>, privateKey: &str) -> Option<String> {
+        return self.sign_hash(self.keccak_message(message.map_or(Value::Null, Value::from)).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
 }
 
-    pub fn sign_withdraw_payload(&self, withdrawPayload: impl Into<crate::Value>, network: impl Into<crate::Value>) -> Option<String> {
-        let withdrawPayload: Value = withdrawPayload.into();
+    pub fn sign_withdraw_payload(&self, withdrawPayload: Option<&crate::value::Dict>, network: impl Into<crate::Value>) -> Option<String> {
         let network: Value = network.into();
-        let chainId: Option<i64> = self.safe_integer_k(&withdrawPayload, "chainId", &[]).as_i64();
+        let chainId: Option<i64> = self.safe_integer_k(withdrawPayload, "chainId", &[]).as_i64();
         let domain: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("chainId".to_string(), Value::from(chainId));
@@ -5534,17 +5531,17 @@ impl Aster {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("Withdraw".into()));
-                m.insert("destination".to_string(), self.safe_string_k(&withdrawPayload, "receiver", &[]));
+                m.insert("destination".to_string(), self.safe_string_k(withdrawPayload, "receiver", &[]));
                 m.insert("destination Chain".to_string(), network);
-                m.insert("token".to_string(), self.safe_string_k(&withdrawPayload, "asset", &[]));
-                m.insert("amount".to_string(), self.safe_string_k(&withdrawPayload, "amount", &[]));
-                m.insert("fee".to_string(), self.safe_string_k(&withdrawPayload, "fee", &[]));
+                m.insert("token".to_string(), self.safe_string_k(withdrawPayload, "asset", &[]));
+                m.insert("amount".to_string(), self.safe_string_k(withdrawPayload, "amount", &[]));
+                m.insert("fee".to_string(), self.safe_string_k(withdrawPayload, "fee", &[]));
                 m.insert("nonce".to_string(), self.safe_integer_k(withdrawPayload, "userNonce", &[]));
                 m.insert("aster chain".to_string(), Value::Str("Mainnet".into()));
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(request));
-        let signature: Option<String> = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_message(Some(&msg.0), self.privateKey.as_str().unwrap_or_default());
         return signature;
 }
 
@@ -5612,7 +5609,7 @@ impl Aster {
         request.insert("fee".into(), fee.map(Value::from).unwrap_or(Value::Null));
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsWithdrawTag, &["chainId", "network", "fee"], &[]);
         request.insert("amount".into(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[Value::from(network.as_deref())])));
-        { let __be_tmp = self.sign_withdraw_payload(Value::Map(request.clone()), network.map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null); request.insert("userSignature".into(), __be_tmp); }
+        { let __be_tmp = self.sign_withdraw_payload(Some(&std::sync::Arc::new(request.clone())), network.map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null); request.insert("userSignature".into(), __be_tmp); }
         let __ws_arg_46 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.sapi_private_post_v3_aster_user_withdraw(&[&__ws_arg_46]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
@@ -5704,23 +5701,22 @@ impl Aster {
 }
 
 
-    pub fn encode_values_with_json(&self, values: impl Into<crate::Value>) -> Option<String> {
-        let values: Value = values.into();
+    pub fn encode_values_with_json(&self, values: Option<&crate::value::Dict>) -> Option<String> {
         let mut encodedString: String = "".to_string();
-        let mut keys: Vec<&str> = values.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let mut keys: Vec<&str> = values.map(|__d| __d.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).copied();
-            let value: Value = (if let (Some(__m), Some(__k)) = (values.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+            let value: Value = (if let (Some(__m), Some(__k)) = (values.map(|__d| __d.as_ref()), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let isObj: bool = (matches!(&value, Value::Arr(_))) || (matches!(&value, Value::Dict(_)));
-            let isBool: bool = self.safe_bool_opt(&values, Value::from(key.as_deref()), &[]).is_some();
+            let isBool: bool = self.safe_bool_opt(values, Value::from(key.as_deref()), &[]).is_some();
             let mut valueJsonified: Option<String> = Some("".to_string());
             if isObj || isBool {
                 valueJsonified = json_stringify(&value).as_str().map(str::to_owned);
             }  else {
-                valueJsonified = self.safe_string_opt(&values, Value::from(key.as_deref()), &[&Value::Str("".into())]);
+                valueJsonified = self.safe_string_opt(values, Value::from(key.as_deref()), &[&Value::Str("".into())]);
             }
             let encoded: Option<String> = self.encode_uri_component(valueJsonified.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
             encodedString.push_str(&format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", key.as_deref().unwrap_or("null"), "=").into()), encoded.as_deref().unwrap_or("null")).into()), "&"));
@@ -5729,10 +5725,9 @@ impl Aster {
         return Value::from(({ let (__l, __b, __e) = (encodedString.chars().count() as i64, 0, -1); let (__i, __j) = ((if __b < 0 { __l + __b } else { __b }).clamp(0, __l), (if __e < 0 { __l + __e } else { __e }).clamp(0, __l)); encodedString.chars().skip(__i as usize).take((__j - __i).max(0) as usize).collect::<String>() })).as_str().map(str::to_owned);
 }
 
-    pub fn capitalize_keys(&self, dict: impl Into<crate::Value>) -> crate::value::Dict {
-        let mut dict: Value = dict.into();
+    pub fn capitalize_keys(&self, dict: Option<&crate::value::Dict>) -> crate::value::Dict {
         let __dict_empty = indexmap::IndexMap::new();
-        let dict = dict.as_map().unwrap_or(&__dict_empty);
+        let dict = dict.map(|__d| __d.as_ref()).unwrap_or(&__dict_empty);
         let mut capitalized: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -5771,7 +5766,7 @@ impl Aster {
     m
 }));
         if self.is_empty_string(&self.privateKey).as_bool() == Some(true) {
-            if !(self.is_empty_string(&self.apiKey).as_bool() == Some(true)) || !(self.is_empty_string(&self.secret).as_bool() == Some(true)) {
+            if self.apiKey.as_deref().map_or(false, |__s| !__s.is_empty()) || self.secret.as_deref().map_or(false, |__s| !__s.is_empty()) {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, "after the latest upgrade (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials.")));
             }
             return Value::Bool(false);

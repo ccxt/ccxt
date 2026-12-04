@@ -475,7 +475,6 @@ impl crate::exchange::DerivedExchange for Blofin {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // "data" similar for REST & WS
         //
@@ -508,7 +507,7 @@ impl crate::exchange::DerivedExchange for Blofin {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let data: crate::value::Dict = self.safe_dict_k_t(response, "data");
@@ -1043,7 +1042,7 @@ impl crate::exchange::DerivedExchange for Blofin {
             let timestamp: String = format!("{}", self.milliseconds());
             let mut signedHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-PASSPHRASE".to_string(), self.password.clone());
                     m.insert("ACCESS-TIMESTAMP".to_string(), Value::from(timestamp.as_str()));
                     m.insert("ACCESS-NONCE".to_string(), Value::from(timestamp.as_str()));
@@ -1148,7 +1147,7 @@ impl crate::exchange_generated::ExchangeBase for Blofin {
                 "network_code_to_chain_id" => self.network_code_to_chain_id(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()),
                 "parse_adl_rank" => Value::Dict(self.parse_adl_rank(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_balance_by_type" => self.parse_balance_by_type(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+                "parse_balance_by_type" => self.parse_balance_by_type(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref()),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_balance" => self.parse_funding_balance(args.get(0).cloned().unwrap_or(crate::Value::Null)),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2661,7 +2660,7 @@ impl Blofin {
             rates.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), Value::from(&rate));
-                    m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+                    m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&rate, "fundingRate", &[]));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                     m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -2727,13 +2726,12 @@ impl Blofin {
         }).await?))
     }
 
-    pub fn parse_balance_by_type(&self, response: impl Into<crate::Value>) -> Value {
-        let response: Value = response.into();
-        let data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
+    pub fn parse_balance_by_type(&self, response: Option<&crate::value::Dict>) -> Value {
+        let data: Option<crate::value::List> = self.safe_list_k_o(response, "data");
         if (data.is_some()) {
-            return self.parse_funding_balance(response);
+            return self.parse_funding_balance(Value::from(response));
         }  else {
-            return <Self as crate::exchange::DerivedExchange>::parse_balance(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(response).as_ref()).map_or(Value::Null, Value::Dict);
+            return <Self as crate::exchange::DerivedExchange>::parse_balance(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(response)).as_ref()).map_or(Value::Null, Value::Dict);
         }
 
     Value::Null
@@ -2758,10 +2756,11 @@ impl Blofin {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
             m
         });
-        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "data"));
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        result.insert("info".into(), response);
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
@@ -2835,7 +2834,7 @@ impl Blofin {
             let __ws_arg_8 = self.extend(Value::Map(request), &[&paramsAccountType]);
             response = self.private_get_account_balance(&[&__ws_arg_8]).await;
         }
-        return self.parse_balance_by_type(&response);
+        return self.parse_balance_by_type(response.as_ref());
         Value::Null
         }).await?))
     }

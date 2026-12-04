@@ -68,7 +68,7 @@ impl crate::exchange_generated::ExchangeBase for Bingx {
                 "handle_subscription_status" => crate::Value::Dict(self.handle_subscription_status(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_text_message" => { self.handle_text_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "keep_alive_listen_key" => { self.keep_alive_listen_key(&args[..]).await; crate::Value::Null },
-                "load_balance_snapshot" => { self.load_balance_snapshot(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
+                "load_balance_snapshot" => { self.load_balance_snapshot(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_str), args.get(3).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
                 "load_positions_snapshot" => { self.load_positions_snapshot(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
                 "parse_ws_ohlcv" => Value::Arr(self.parse_ws_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_position" => Value::Dict(self.parse_ws_position(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -365,7 +365,7 @@ impl Bingx {
         if (marketType.as_deref() == Some("swap")) {
             url = self.safe_string_opt(self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null), subType.map(Value::from).unwrap_or(Value::Null), &[]);
         }
-        let messageHash: Option<String> = self.get_message_hash("ticker", &[&Value::from((market).symbol.clone())]);
+        let messageHash: Option<String> = self.get_message_hash("ticker", &[&Value::from((market).symbol.as_str())]);
         let mut uuid: String = self.uuid(&[]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -412,7 +412,7 @@ impl Bingx {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let dataType: String = format!("{}{}", Value::from((market).id.as_deref().unwrap_or("")), Value::Str("@ticker".into()));
-        let subMessageHash: Option<String> = self.get_message_hash("ticker", &[&Value::from((market).symbol.clone())]);
+        let subMessageHash: Option<String> = self.get_message_hash("ticker", &[&Value::from((market).symbol.as_str())]);
         let messageHash: String = format!("{}{}", "unsubscribe::", subMessageHash.as_deref().unwrap_or("null"));
         let topic: String = "ticker".to_string();
         let methodName: String = "unWatchTicker".to_string();
@@ -489,11 +489,11 @@ impl Bingx {
         // the Coin-M stream is a distinct endpoint, so it identifies an inverse
         // ticker even when the market id could not be resolved
         let inverseUrl: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null), "inverse", &[]);
-        let isInverse: Value = Value::Bool((inverseUrl.is_some()) && (Value::Int(((client).url).as_str().zip(inverseUrl.as_deref()).and_then(|(__s, __n)| __s.find(__n)).map(|__i| __i as i64).unwrap_or(-1)).as_f64() == Some(0.0)));
-        let ticker: crate::value::Dict = self.parse_ws_ticker(&data, Some(&market), &[isInverse]);
+        let isInverse: bool = (inverseUrl.is_some()) && (Value::Int(((client).url).as_str().zip(inverseUrl.as_deref()).and_then(|(__s, __n)| __s.find(__n)).map(|__i| __i as i64).unwrap_or(-1)).as_f64() == Some(0.0));
+        let ticker: crate::value::Dict = self.parse_ws_ticker(&data, Some(&market), &[Value::Bool(isInverse)]);
         { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&ticker)); }
         client.resolve(Value::from(&ticker), &self.get_message_hash("ticker", &[&Value::from(symbol)]).map(Value::from).unwrap_or(Value::Null));
-        if ((match message.get("dataType") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str() == Some("all@ticker")) {
+        if ((match message.get("dataType") { Some(Value::Str(__s)) if !__s.is_empty() => &**__s == "all@ticker", Some(Value::Int(__n)) => __n.to_string() == "all@ticker", Some(Value::Float(__f)) => __f.to_string() == "all@ticker", _ => false })) {
             client.resolve(Value::Dict(ticker), &self.get_message_hash("ticker", &[]).map(Value::from).unwrap_or(Value::Null));
         }
 }
@@ -653,18 +653,18 @@ impl Bingx {
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(Some(symbolValue.as_str()), limit);
         }
-        let result: Value = Value::Arr(self.filter_by_since_limit(&trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
+        let result: crate::value::List = self.filter_by_since_limit(&trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]);
         let ignoreDuplicatesVariable = self.handle_option_bool_and_params(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), Value::Str("watchTrades".into()), Value::Str("ignoreDuplicates".into()), &[Value::Bool(true)]);
         let ignoreDuplicates: bool = ignoreDuplicatesVariable.0 == Some(true);
         if ignoreDuplicates {
-            let mut filtered: Value = self.remove_repeated_trades_from_array(result.clone());
+            let mut filtered: Value = self.remove_repeated_trades_from_array(Value::from(&result));
             filtered = self.sort_by(filtered, Value::Str("timestamp".into()), &[]);
             return filtered;
         }
-        return result;
+        return Value::from(&result);
         Value::Null
         }).await?))
     }
@@ -693,7 +693,7 @@ impl Bingx {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let subMessageHash: Option<String> = self.get_message_hash("trade", &[&Value::from((market).symbol.clone())]);
+        let subMessageHash: Option<String> = self.get_message_hash("trade", &[&Value::from((market).symbol.as_str())]);
         let messageHash: String = format!("{}{}", "unsubscribe::", subMessageHash.as_deref().unwrap_or("null"));
         let topic: String = "trades".to_string();
         let methodName: String = "unWatchTrades".to_string();
@@ -796,26 +796,26 @@ impl Bingx {
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::from(marketType)]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", "trade::", symbol);
-        let mut trades: Value = Value::Null;
-        if ((match message.get("data") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Null }) == Value::Null) {
-            trades = Value::Arr(self.parse_trades(&dataList, Some(&market), &[]));
+        let mut trades: Option<crate::value::List> = None;
+        if (!matches!(message.get("data"), Some(Value::Dict(_)))) {
+            trades = Some(self.parse_trades(&dataList, Some(&market), &[]));
         }  else {
-            trades = Value::from(vec![Value::Dict(self.parse_trade((match message.get("data") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
+            trades = Some(std::sync::Arc::new(vec![Value::Dict(self.parse_trade((match message.get("data") { Some(Value::Dict(__d)) => Value::from(__d), _ => Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}) }), Some(&market)))]);
+}) }), Some(&market)))]));
         }
         let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         {
                         let mut j: i64 = 0;
             let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (trades.len() as i64) } {
-            stored.append(trades.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null));
+            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (trades.as_deref().map_or(0, Vec::len) as i64) } {
+            stored.append(trades.as_deref().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null));
         }
         }
         client.resolve(Value::from(&stored), messageHash.as_str());
@@ -1140,7 +1140,7 @@ impl Bingx {
         let parts: crate::value::List = crate::value::List::new(dataType.split("@").map(Value::from).collect());
         let firstPart: Option<String> = self.safe_string_opt(&parts, Value::Int(0), &[]);
         let isAllEndpoint: bool = firstPart.as_deref() == Some("all");
-        let marketId: Option<String> = (match message.get("s") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => firstPart.map(Value::from).unwrap_or(Value::Null) }).as_str().map(str::to_owned);
+        let marketId: Option<String> = (match message.get("s") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => (firstPart.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned) });
         let mut marketType: String = "spot".to_string();
         if isSwap {
             marketType = "swap".to_string();
@@ -1149,12 +1149,12 @@ impl Bingx {
         let mut candles: Option<crate::value::List> = None;
         if isSwap {
             if ((market).inverse == Some(true)) {
-                candles = Some(std::sync::Arc::new(vec![(match message.get("data") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
+                candles = Some(std::sync::Arc::new(vec![(match message.get("data") { Some(Value::Dict(__d)) => Value::from(__d), _ => Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }) })]));
             }  else {
-                candles = (match message.get("data") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => Some(std::sync::Arc::new(Vec::new())) });
+                candles = (match message.get("data") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => Some(std::sync::Arc::new(Vec::new())) });
             }
         }  else {
             let data: crate::value::Dict = message.key_dict("data");
@@ -1250,7 +1250,7 @@ impl Bingx {
         let options: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.options.get(marketType.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let timeframes: crate::value::Dict = self.safe_dict_k_t(&options, "timeframes");
         let rawTimeframe: Option<String> = self.safe_string_opt(&timeframes, &timeframe, &[&timeframe]);
-        let messageHash: Option<String> = self.get_message_hash("ohlcv", &[&Value::from((market).symbol.clone()), &timeframe]);
+        let messageHash: Option<String> = self.get_message_hash("ohlcv", &[&Value::from((market).symbol.as_str()), &timeframe]);
         let subscriptionHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from((market).id.as_deref().unwrap_or("")), Value::Str("@kline_".into())).into()), rawTimeframe.as_deref().unwrap_or("null"));
         let mut uuid: String = self.uuid(&[]);
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -1317,7 +1317,7 @@ impl Bingx {
         let messageHash: String = format!("{}{}", "unsubscribe::", subMessageHash);
         let topic: String = "ohlcv".to_string();
         let methodName: String = "unWatchOHLCV".to_string();
-        let symbolsAndTimeframes: crate::value::List = std::sync::Arc::new(vec![Value::from(vec![Value::from((market).symbol.clone()), timeframe])]);
+        let symbolsAndTimeframes: crate::value::List = std::sync::Arc::new(vec![Value::from(vec![Value::from((market).symbol.as_str()), timeframe])]);
         if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("symbolsAndTimeframes".into(), Value::Arr(symbolsAndTimeframes)); }
         return self.un_watch(messageHash.as_str(), subMessageHash.clone().as_str(), messageHash.as_str(), Value::from(subMessageHash.as_str()), topic.as_str(), Some(&market), methodName.as_str(), &[params]).await;
         Value::Null
@@ -1631,24 +1631,24 @@ impl Bingx {
         }
 }
 
-    pub async fn load_balance_snapshot(&mut self, client: &Value, messageHash: &str, mut type_var: Value, mut subType: Value) {
+    pub async fn load_balance_snapshot(&mut self, client: &Value, messageHash: &str, type_var: Option<&str>, mut subType: Value) {
         let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let response: crate::types::Balances = (match self.fetch_balance(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("type".to_string(), type_var.clone());
+        m.insert("type".to_string(), Value::from(type_var));
         m.insert("subType".to_string(), subType);
     m
 })).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let __ws_arg_5 = self.balance.get(type_var.to_string().as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
+        let __ws_arg_5 = self.balance.get(type_var.unwrap_or("null")).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        { let __be_tmp = self.extend(crate::types::IntoRaw::into_raw(response), &[__ws_arg_5]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.to_string(), __be_tmp); } }
+        { let __be_tmp = self.extend(crate::types::IntoRaw::into_raw(response), &[__ws_arg_5]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.unwrap_or("null").to_string(), __be_tmp); } }
         // don't remove the future from the .futures cache
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            __ch.resolve((if let Some(__k) = type_var.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":balance").into())));
+            __ch.resolve((if let Some(__k) = type_var { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var.unwrap_or("null"), ":balance").into())));
         }
 }
 
@@ -1921,13 +1921,15 @@ impl Bingx {
         //     "timestamp": 1696245842307
         // }
         let code: Option<String> = (match __pro_message.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _try_result: Result<Value, String> = '__try: {
             if (code.is_some()) {
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
-                self.throw_exactly_matched_exception(self.exceptions.at("exact"), &code, Value::from(feedback));
+                if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &code, Value::from(feedback)) {
+                    break '__try Err(__e);
+                }
             }
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             client.reject(e, None);
         }
         return true;

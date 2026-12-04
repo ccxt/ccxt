@@ -243,8 +243,8 @@ impl crate::exchange::DerivedExchange for Revolutx {
         let id: Option<String> = self.safe_string_k_opt(&market, "id", &[]);
         let base: String = self.safe_string_k(&market, "base", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let quote: String = self.safe_string_k(&market, "quote", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let baseId: String = base.clone();
-        let quoteId: String = quote.clone();
+        let baseId: &str = base.as_str();
+        let quoteId: &str = quote.as_str();
         let baseStep: Option<String> = self.safe_string_k_opt(&market, "base_step", &[]);
         let quoteStep: Option<String> = self.safe_string_k_opt(&market, "quote_step", &[]);
         let minOrderSize: Option<String> = self.safe_string_k_opt(&market, "min_order_size", &[]);
@@ -257,8 +257,8 @@ impl crate::exchange::DerivedExchange for Revolutx {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::from(symbol));
-        m.insert("base".to_string(), Value::from(base));
-        m.insert("quote".to_string(), Value::from(quote));
+        m.insert("base".to_string(), Value::from(base.as_str()));
+        m.insert("quote".to_string(), Value::from(quote.as_str()));
         m.insert("baseId".to_string(), Value::from(baseId));
         m.insert("quoteId".to_string(), Value::from(quoteId));
         m.insert("active".to_string(), Value::Bool(active));
@@ -469,7 +469,7 @@ impl crate::exchange::DerivedExchange for Revolutx {
             let signature: String = self.eddsa(self.encode(Value::from(message)), &self.privateKey, "ed25519");
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("X-Revx-API-Key".to_string(), self.apiKey.clone());
+                    m.insert("X-Revx-API-Key".to_string(), Value::from(&self.apiKey));
                     m.insert("X-Revx-Timestamp".to_string(), Value::from(timestamp));
                     m.insert("X-Revx-Signature".to_string(), Value::from(signature));
                 m
@@ -526,7 +526,8 @@ impl crate::exchange_generated::ExchangeBase for Revolutx {
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "create_trigger_leg_request" => crate::Value::Dict(self.create_trigger_leg_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_f64), args.get(3).and_then(crate::Value::as_text).as_deref(),
-                    args.get(4).cloned().unwrap_or(crate::Value::Null), args.get(5).and_then(crate::Value::as_bool).unwrap_or(false))),
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(4).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(5).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "edit_order" => crate::types::IntoRaw::into_raw(self.edit_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_f64), args.get(6).cloned().unwrap_or_default()).await),
                 "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
@@ -1585,10 +1586,10 @@ impl Revolutx {
                 m
             });
             if hasTakeProfit {
-                tpslConfig.insert("take_profit".into(), Value::Dict(self.create_trigger_leg_request(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), price, takeProfitPrice.as_deref(), &takeProfit, singleLeg)));
+                tpslConfig.insert("take_profit".into(), Value::Dict(self.create_trigger_leg_request(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), price, takeProfitPrice.as_deref(), takeProfit.as_ref(), singleLeg)));
             }
             if hasStopLoss {
-                tpslConfig.insert("stop_loss".into(), Value::Dict(self.create_trigger_leg_request(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), price, stopLossPrice.as_deref(), &stopLoss, singleLeg)));
+                tpslConfig.insert("stop_loss".into(), Value::Dict(self.create_trigger_leg_request(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), price, stopLossPrice.as_deref(), stopLoss.as_ref(), singleLeg)));
             }
             orderConfiguration.insert("tpsl".into(), Value::Map(tpslConfig));
         }  else if (type_var.as_str() == Some("limit")) {
@@ -1682,9 +1683,8 @@ impl Revolutx {
  * @param {boolean} singleLeg whether the order has only this leg
  * @returns {object} the leg request
  */
-    pub fn create_trigger_leg_request(&self, symbol: &str, type_var: &str, price: Option<f64>, triggerPrice: Option<&str>, leg: impl Into<crate::Value>, singleLeg: bool) -> crate::value::Dict {
-        let leg: Value = leg.into();
-        let legTriggerPrice: Option<String> = self.safe_string2_opt(&leg, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[&triggerPrice]);
+    pub fn create_trigger_leg_request(&self, symbol: &str, type_var: &str, price: Option<f64>, triggerPrice: Option<&str>, leg: Option<&crate::value::Dict>, singleLeg: bool) -> crate::value::Dict {
+        let legTriggerPrice: Option<String> = self.safe_string2_opt(leg, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[&triggerPrice]);
         if (legTriggerPrice.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " createOrder() requires a triggerPrice for each stopLoss and takeProfit leg")));
         }

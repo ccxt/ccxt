@@ -821,7 +821,6 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // cashAccount
         //
@@ -884,10 +883,10 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
         //       "type": "multiCollateralMarginAccount"
         //    }
         //
-        let accountType: Option<String> = self.safe_string2_opt(&response, Value::Str("accountType".into()), Value::Str("type".into()), &[]);
+        let accountType: Option<String> = self.safe_string2_opt(response, Value::Str("accountType".into()), Value::Str("type".into()), &[]);
         let isFlex: bool = accountType.as_deref() == Some("multiCollateralMarginAccount");
         let isCash: bool = accountType.as_deref() == Some("cashAccount");
-        let balances: crate::value::Dict = self.safe_dict2_t(&response, Value::Str("balances".into()), Value::Str("currencies".into()));
+        let balances: crate::value::Dict = self.safe_dict2_t(response, Value::Str("balances".into()), Value::Str("currencies".into()));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -916,7 +915,7 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
                 account.insert("used".into(), Value::Str("0.0".into()));
                 account.insert("total".into(), balance);
             }  else {
-                let auxiliary: crate::value::Dict = self.safe_dict_k_t(&response, "auxiliary");
+                let auxiliary: crate::value::Dict = self.safe_dict_k_t(response, "auxiliary");
                 account.insert("free".into(), self.safe_string_k(&auxiliary, "af", &[]));
                 account.insert("total".into(), self.safe_string_k(&auxiliary, "pv", &[]));
             }
@@ -1395,7 +1394,7 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
                     m.insert("Accept".to_string(), Value::Str("application/json".into()));
-                    m.insert("APIKey".to_string(), self.apiKey.clone());
+                    m.insert("APIKey".to_string(), Value::from(&self.apiKey));
                     m.insert("Authent".to_string(), Value::from(signature));
                 m
             }));
@@ -3046,15 +3045,15 @@ impl Krakenfutures {
             request.insert("reduceOnly".into(), Value::Bool(true));
         }
         request.insert("orderType".into(), Value::from(typeValue.as_deref()));
-        let priceValue: Value = self.parse_number(price, &[]); // some callers pass null instead of undefined, normalize it
+        let priceValue: Option<f64> = self.parse_number(price, &[]).as_f64(); // some callers pass null instead of undefined, normalize it
         let isLimitOrder: bool = (typeValue.as_deref() == Some("lmt")) || (typeValue.as_deref() == Some("post")) || (typeValue.as_deref() == Some("ioc"));
         let limitPriceParam: Option<String> = self.safe_string_k_opt(&paramsPostOnly, "limitPrice", &[]); // the venue's own field name, forwarded as-is by this.extend below
-        if isLimitOrder && (priceValue == Value::Null) && (limitPriceParam.is_none()) {
+        if isLimitOrder && (priceValue.is_none()) && (limitPriceParam.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " createOrder () requires a price argument for ").into()), typeValue.as_deref().unwrap_or("null")).into()), " orders")));
         }
         let isMarketOrder: bool = typeValue.as_deref() == Some("mkt");
-        if (priceValue != Value::Null) && !isMarketOrder {
-            request.insert("limitPrice".into(), Value::from(self.price_to_precision(symbolValue.as_deref(), priceValue)));
+        if (priceValue.is_some()) && !isMarketOrder {
+            request.insert("limitPrice".into(), Value::from(self.price_to_precision(symbolValue.as_deref(), Value::from(priceValue))));
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsPostOnly, &["clientOrderId", "timeInForce", "triggerPrice", "stopLossPrice", "takeProfitPrice"], &[]);
         return self.extend_t(Value::Map(request), &[&paramsOmitted]);
@@ -4406,17 +4405,17 @@ impl Krakenfutures {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let symbol = get_arg(optional_args, 0, Value::Null);
+        let symbol: Option<&str> = symbol;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
-        if (symbol == Value::Null) {
+        if (symbol.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchFundingRateHistory() requires a symbol argument")));
         }
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if !(market).swap {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchFundingRateHistory() supports swap contracts only")));
         }
@@ -4450,7 +4449,7 @@ impl Krakenfutures {
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), Value::from(&item));
-                    m.insert("symbol".to_string(), symbol.clone());
+                    m.insert("symbol".to_string(), Value::from(symbol));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&item, "relativeFundingRate", &[]));
                     m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
                     m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
@@ -4459,7 +4458,7 @@ impl Krakenfutures {
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(result), Value::Str("timestamp".into()), &[]);
-        return Value::Arr(self.filter_by_symbol_since_limit(&sorted, symbol.as_str(), since, limit, &[]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&sorted, symbol, since, limit, &[]));
         Value::Null
         }).await?))
     }
@@ -4710,7 +4709,7 @@ impl Krakenfutures {
 
 
     pub fn parse_kraken_account_name(&self, account: &str) -> Value {
-        let accountByType: Value = Value::Map({
+        let accountByType: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("main".to_string(), Value::Str("cash".into()));
                 m.insert("funding".to_string(), Value::Str("cash".into()));
@@ -4722,7 +4721,7 @@ impl Krakenfutures {
                 m.insert("multiCollateralMargin".to_string(), Value::Str("flex".into()));
             m
         });
-        if (matches!((&accountByType, &Value::from(account)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+        if (matches!((&Value::from(&accountByType), &Value::from(account)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
             let accountName: String = self.safe_string(&accountByType, Value::from(account), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             return Value::from(accountName);
         }  else if (self.markets.is_some()) && (matches!((&self.markets, &Value::from(account)), (Some(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {

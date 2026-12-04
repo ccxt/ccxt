@@ -104,7 +104,7 @@ impl Coinbase {
             "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_order_book_helper" => { self.handle_order_book_helper(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_order_book_helper" => { self.handle_order_book_helper(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).copied().cloned().unwrap_or(crate::Value::Null)).as_ref()); },
             "handle_subscription_status" => { self.handle_subscription_status(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_tickers" => { self.handle_tickers(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_trade" => { self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -455,15 +455,15 @@ impl Coinbase {
         });
         let timestamp: Option<String> = self.number_to_string(Value::Int(self.seconds()));
         self.check_required_credentials(&[]);
-        let isCloudAPiKey: bool = (self.apiKey.as_str().unwrap_or("").contains("organizations/")) || (self.secret.as_str().unwrap_or("").starts_with("-----BEGIN"));
+        let isCloudAPiKey: bool = (self.apiKey.as_deref().unwrap_or("").contains("organizations/")) || (self.secret.as_deref().unwrap_or("").starts_with("-----BEGIN"));
         let isV2CloudAPiKey: bool = self.parent.is_eddsa_api_key().as_bool().unwrap_or_default();
         let auth: String = format!("{}{}", Value::Str(format!("{}{}", timestamp.as_deref().unwrap_or("null"), name).into()), productIdsJoined);
         if !isCloudAPiKey && !isV2CloudAPiKey {
-            subscribe.insert("api_key".into(), self.apiKey.clone());
+            subscribe.insert("api_key".into(), Value::from(&self.apiKey));
             subscribe.insert("timestamp".into(), timestamp.map(Value::from).unwrap_or(Value::Null));
             subscribe.insert("signature".into(), Value::from(self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[])));
         }  else {
-            if isCloudAPiKey && (self.apiKey.as_str().unwrap_or("").starts_with("-----BEGIN")) {
+            if isCloudAPiKey && (self.apiKey.as_deref().unwrap_or("").starts_with("-----BEGIN")) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " apiKey should contain the name (eg: organizations/3b910e93....) and not the public key")));
             }
             let currentToken: Option<String> = self.safe_string_k_opt(&self.options, "wsToken", &[]);
@@ -875,7 +875,7 @@ impl Coinbase {
                 if (stored.is_none()) {
                     let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                     stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
                 }
                 stored.append(Value::Arr(parsed));
                 let messageHash: String = format!("{}{}", "candles::", symbol.as_deref().unwrap_or("null"));
@@ -1032,7 +1032,7 @@ impl Coinbase {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let symbol = get_arg(optional_args, 0, Value::Null);
+        let symbol: Option<&str> = symbol;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -1040,10 +1040,10 @@ impl Coinbase {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let name: String = "user".to_string();
-        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(name.as_str(), &[Value::Bool(true), symbol.clone(), Value::Dict(params)]).await.into();
+        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(name.as_str(), &[Value::Bool(true), Value::from(symbol), Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = orders.get_limit(symbol.as_str(), limit);
+            limitResolved = orders.get_limit(symbol, limit);
         }
         return Value::Arr(self.filter_by_since_limit(&orders, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
         Value::Null
@@ -1193,7 +1193,7 @@ impl Coinbase {
         //        ]
         //    }
         //
-        let events: Option<crate::value::List> = (match message.get("events") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });
+        let events: Option<crate::value::List> = (match message.get("events") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => None });
         if (events.is_none()) {
             return;
         }
@@ -1207,7 +1207,7 @@ impl Coinbase {
         if (tradesArray.is_none()) {
             let tradesLimit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             tradesArray = Some(ArrayCacheBySymbolById::new(Value::from(tradesLimit)));
-            CacheStore::put(&mut self.trades, &symbol, tradesArray.clone());
+            CacheStore::put(&mut self.trades, &symbol, &tradesArray);
         }
         {
                         let mut i: i64 = 0;
@@ -1265,7 +1265,7 @@ impl Coinbase {
         //        ]
         //    }
         //
-        let events: Option<crate::value::List> = (match message.get("events") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });
+        let events: Option<crate::value::List> = (match message.get("events") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => None });
         if (events.is_none()) {
             return;
         }
@@ -1376,10 +1376,9 @@ impl Coinbase {
     Default::default()
 }
 
-    pub fn handle_order_book_helper(&self, mut orderbook: Value, updates: impl Into<crate::Value>) {
-        let mut updates: Value = updates.into();
+    pub fn handle_order_book_helper(&self, mut orderbook: Value, updates: Option<&crate::value::List>) {
         let __updates_empty = Vec::new();
-        let updates = updates.as_array().unwrap_or(&__updates_empty);
+        let updates = updates.map(|__a| __a.as_ref()).unwrap_or(&__updates_empty);
         {
                         let mut i: i64 = 0;
             let mut __for_first_11: bool = true;
@@ -1462,7 +1461,7 @@ impl Coinbase {
                     m
                 }));
             }
-            self.handle_order_book_helper(Value::from(&orderbook), &updates);
+            self.handle_order_book_helper(Value::from(&orderbook), Some(&updates));
             orderbook.set_book_meta("timestamp", Value::from(self.parse8601(Value::from(datetime.as_deref()))));
             orderbook.set_book_meta("datetime", Value::from(datetime.as_deref()));
             orderbook.set_book_meta("symbol", Value::from(symbol));

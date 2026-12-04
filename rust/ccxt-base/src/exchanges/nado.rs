@@ -413,7 +413,6 @@ impl crate::exchange::DerivedExchange for Nado {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         //     {
         //         "subaccount": "0x8d7d64d6cf1d4f018dd101482ac71ad49e30c56064656661756c740000000000",
@@ -431,7 +430,7 @@ impl crate::exchange::DerivedExchange for Nado {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "spot_balances"));
@@ -1555,7 +1554,7 @@ impl Nado {
         let nonce: Option<String> = self.create_order_nonce(recvWindow);
         let requestId: Option<i64> = self.safe_integer_k(&paramsRecvWindow, "id", &[]).as_i64();
         let mut spotLeverage: Option<bool> = self.safe_bool2_opt(Value::from(&paramsRecvWindow), Value::Str("spotLeverage".into()), Value::Str("spot_leverage".into()), &[]);
-        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let mut order: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sender".to_string(), sender.map(Value::from).unwrap_or(Value::Null));
@@ -1646,7 +1645,7 @@ impl Nado {
         order.insert("appendix".into(), rawAppendix.map(Value::from).unwrap_or(Value::Null));
         let contracts: crate::value::Dict = self.query_contracts(&[]).await;
         let chainId: Option<String> = self.safe_string_k_opt(&contracts, "chain_id", &[]);
-        let signature: Option<String> = self.sign_order(Value::Map(order.clone()), productId, chainId.as_deref());
+        let signature: Option<String> = self.sign_order(Some(&std::sync::Arc::new(order.clone())), productId, chainId.as_deref());
         placeOrder.insert("order".into(), Value::Map(order));
         placeOrder.insert("signature".into(), signature.map(Value::from).unwrap_or(Value::Null));
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsRecvWindow, &["expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "triggerPrice", "stopPrice", "triggerDirection", "stopLossPrice", "takeProfitPrice"], &[]);
@@ -1781,7 +1780,7 @@ impl Nado {
         let mut spotLeverage: Option<bool> = self.safe_bool2_opt(Value::from(&paramsRecvWindow), Value::Str("spotLeverage".into()), Value::Str("spot_leverage".into()), &[]);
         let mut placeRequiresUnfilled: Option<bool> = self.safe_bool2(Value::from(&paramsRecvWindow), Value::Str("placeRequiresUnfilled".into()), Value::Str("place_requires_unfilled".into()), &[self.safe_bool_k(&editOrderOptions, "placeRequiresUnfilled", &[Value::Bool(true)])]).as_bool();
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsRecvWindow, &["expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "placeRequiresUnfilled", "place_requires_unfilled"], &[]);
-        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let cancelTx: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sender".to_string(), Value::from(sender.as_deref()));
@@ -1806,8 +1805,8 @@ impl Nado {
         if (endpointAddress.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " editOrder() requires endpoint_addr from contracts query")));
         }
-        let cancelSignature: Option<String> = self.sign_cancellation(Value::Map(cancelTx.clone()), chainId.as_deref(), endpointAddress.as_deref());
-        let orderSignature: Option<String> = self.sign_order(Value::Map(order.clone()), productId, chainId.as_deref());
+        let cancelSignature: Option<String> = self.sign_cancellation(Some(&std::sync::Arc::new(cancelTx.clone())), chainId.as_deref(), endpointAddress.as_deref());
+        let orderSignature: Option<String> = self.sign_order(Some(&std::sync::Arc::new(order.clone())), productId, chainId.as_deref());
         let mut placeOrder: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("product_id".to_string(), Value::from(productId));
@@ -1943,7 +1942,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("cancelAllOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let recvWindowparamsRecvWindowVariable = self.handle_option_integer_and_params(&paramsSubaccount, Value::Str("cancelAllOrders".into()), Value::Str("recvWindow".into()), &[Value::Int(5000)]);
         let recvWindow: Option<i64> = recvWindowparamsRecvWindowVariable.0;
         let paramsRecvWindow: crate::value::Dict = recvWindowparamsRecvWindowVariable.1;
@@ -1961,7 +1960,7 @@ impl Nado {
         if (endpointAddress.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " cancelAllOrders() requires endpoint_addr from contracts query")));
         }
-        let signature: Option<String> = self.sign_cancellation_products(Value::Map(tx.clone()), chainId.as_deref(), endpointAddress.as_deref());
+        let signature: Option<String> = self.sign_cancellation_products(Some(&std::sync::Arc::new(tx.clone())), chainId.as_deref(), endpointAddress.as_deref());
         let requestId: Option<i64> = self.safe_integer_k(&paramsRecvWindow, "id", &[]).as_i64();
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsRecvWindow, &["id"], &[]);
         let mut cancelProductOrders: indexmap::IndexMap<String, Value> = ({
@@ -2056,7 +2055,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("cancelOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let mut productIds: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -2083,7 +2082,7 @@ impl Nado {
         if (endpointAddress.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " cancelOrders() requires endpoint_addr from contracts query")));
         }
-        let signature: Option<String> = self.sign_cancellation(Value::Map(tx.clone()), chainId.as_deref(), endpointAddress.as_deref());
+        let signature: Option<String> = self.sign_cancellation(Some(&std::sync::Arc::new(tx.clone())), chainId.as_deref(), endpointAddress.as_deref());
         let requestId: Option<i64> = self.safe_integer_k(&paramsRecvWindow, "id", &[]).as_i64();
         let requiredUnfilledAmountRaw: Option<String> = self.safe_string_k_opt(&paramsRecvWindow, "required_unfilled_amount", &[]);
         let requiredUnfilledAmount: Option<String> = self.safe_string_k_opt(&paramsRecvWindow, "requiredUnfilledAmount", &[]);
@@ -2201,7 +2200,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("fetchOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsSubaccount), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsSubaccount, &["stop", "trigger"], &[]);
         if (trigger != Some(true)) {
@@ -2229,7 +2228,7 @@ impl Nado {
         let contracts: crate::value::Dict = self.query_contracts(&[]).await;
         let chainId: Option<String> = self.safe_string_k_opt(&contracts, "chain_id", &[]);
         let endpointAddress: Option<String> = self.safe_string_k_opt(&contracts, "endpoint_addr", &[]);
-        let signature: Option<String> = self.sign_fetch_trigger_orders(Value::Map(tx), chainId.as_deref(), endpointAddress.as_deref());
+        let signature: Option<String> = self.sign_fetch_trigger_orders(Some(&std::sync::Arc::new(tx)), chainId.as_deref(), endpointAddress.as_deref());
         request.insert("signature".into(), signature.map(Value::from).unwrap_or(Value::Null));
         let __ws_arg_5 = self.extend(Value::Map(request), &[&paramsRecvWindow]);
         let response: crate::value::Dict = self.trigger_private_post_query(&[&__ws_arg_5]).await.unwrap_or_default();
@@ -2293,14 +2292,14 @@ impl Nado {
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchOpenOrders() requires walletAddress")));
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("fetchOpenOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsSubaccount), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
         if (trigger == Some(true)) {
             let __ws_arg_6 = self.extend(&paramsSubaccount, &[Value::Map({
@@ -2386,7 +2385,7 @@ impl Nado {
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchClosedOrders() requires walletAddress")));
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2397,7 +2396,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("fetchClosedOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsSubaccount), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
         if (trigger == Some(true)) {
             let __ws_arg_8 = self.extend(&paramsSubaccount, &[Value::Map({
@@ -2560,7 +2559,7 @@ impl Nado {
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires walletAddress")));
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2573,7 +2572,7 @@ impl Nado {
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
         let mut matchesRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
+                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
             m
         });
         if (market.is_some()) {
@@ -2654,7 +2653,7 @@ impl Nado {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchBalance() requires walletAddress")));
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2664,7 +2663,7 @@ impl Nado {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("subaccount_info".into()));
-                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsSubaccount]);
@@ -2755,7 +2754,7 @@ impl Nado {
     let m = indexmap::IndexMap::new();
     m
 }));
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() requires walletAddress")));
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2776,7 +2775,7 @@ impl Nado {
         }
         let mut eventsRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
+                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
                 m.insert("event_types".to_string(), Value::from(vec![Value::from(eventType)]));
                 m.insert("limit".to_string(), Value::Map(limitRequest));
             m
@@ -2849,13 +2848,13 @@ impl Nado {
                 }
             }
             }
-            let mut transaction: Value = self.extend(Value::Map({
+            let mut transaction: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             }), &[tx]);
-            transaction = self.extend(&transaction, &[&event]);
-            if let Value::Dict(__rda) = &mut transaction { std::sync::Arc::make_mut(__rda).insert("transaction_type".to_string(), Value::from(transactionType)); }
-            transactions.push(<Self as crate::exchange::DerivedExchange>::parse_transaction(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(transaction).as_ref(), currency.as_ref()).map_or(Value::Null, Value::Dict));
+            transaction = self.extend_t(&transaction, &[&event]);
+            { let __rda = &mut transaction; std::sync::Arc::make_mut(__rda).insert("transaction_type".to_string(), Value::from(transactionType)); }
+            transactions.push(<Self as crate::exchange::DerivedExchange>::parse_transaction(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&transaction)).as_ref(), currency.as_ref()).map_or(Value::Null, Value::Dict));
         }
         }
         return Value::Arr(self.filter_by_currency_since_limit(Value::from(transactions), code, since, limit, &[]));
@@ -2881,7 +2880,7 @@ impl Nado {
         let optional_args: &[Value] = &__optional_args;
         let symbols = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchPositions() requires walletAddress")));
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2892,7 +2891,7 @@ impl Nado {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("subaccount_info".into()));
-                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsSubaccount]);
@@ -3462,7 +3461,7 @@ impl Nado {
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchFundingHistory() requires a symbol argument")));
         }
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchFundingHistory() requires walletAddress")));
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -3475,7 +3474,7 @@ impl Nado {
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
         let mut fundingRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
                 m.insert("product_ids".to_string(), Value::from(vec![Value::from(self.parse_to_int(Value::from((market).id.as_deref())))]));
                 m.insert("limit".to_string(), Value::Int(100));
             m
@@ -4055,8 +4054,7 @@ impl Nado {
         return Value::from(({ let (__l, __b, __e) = (paddedRight.chars().count() as i64, 0, end); let (__i, __j) = ((if __b < 0 { __l + __b } else { __b }).clamp(0, __l), (if __e < 0 { __l + __e } else { __e }).clamp(0, __l)); paddedRight.chars().skip(__i as usize).take((__j - __i).max(0) as usize).collect::<String>() })).as_str().map(str::to_owned);
 }
 
-    pub fn sign_order(&self, order: impl Into<crate::Value>, productId: Option<i64>, chainId: Option<&str>) -> Option<String> {
-        let order: Value = order.into();
+    pub fn sign_order(&self, order: Option<&crate::value::Dict>, productId: Option<i64>, chainId: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("name".to_string(), Value::Str("Nado".into()));
@@ -4100,12 +4098,11 @@ impl Nado {
 })]));
             m
         });
-        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), order);
+        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::from(order));
         return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
-    pub fn sign_cancellation(&self, cancellation: impl Into<crate::Value>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
-        let cancellation: Value = cancellation.into();
+    pub fn sign_cancellation(&self, cancellation: Option<&crate::value::Dict>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("name".to_string(), Value::Str("Nado".into()));
@@ -4139,12 +4136,11 @@ impl Nado {
 })]));
             m
         });
-        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), cancellation);
+        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::from(cancellation));
         return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
-    pub fn sign_cancellation_products(&self, cancellation: impl Into<crate::Value>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
-        let cancellation: Value = cancellation.into();
+    pub fn sign_cancellation_products(&self, cancellation: Option<&crate::value::Dict>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("name".to_string(), Value::Str("Nado".into()));
@@ -4173,12 +4169,11 @@ impl Nado {
 })]));
             m
         });
-        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), cancellation);
+        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::from(cancellation));
         return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
-    pub fn sign_fetch_trigger_orders(&self, tx: impl Into<crate::Value>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
-        let tx: Value = tx.into();
+    pub fn sign_fetch_trigger_orders(&self, tx: Option<&crate::value::Dict>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("name".to_string(), Value::Str("Nado".into()));
@@ -4202,7 +4197,7 @@ impl Nado {
 })]));
             m
         });
-        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), tx);
+        let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::from(tx));
         return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
@@ -4283,7 +4278,7 @@ impl Nado {
             let rowCount: i64 = self.safe_integer_k(params, "limit", &[Value::Int(100)]).as_i64().unwrap_or(100); // the v2 default page
             return Value::from((if let Some(__m1) = self.parse_to_int((match ((Value::from(rowCount)).as_f64(), (Value::from(rowsDivisor)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })) { Some((rowsBaseWeight + __m1)) } else { None }));
         }
-        return (match config.get("cost") { Some(__v) if !matches!(__v, Value::Null) && !matches!(__v, Value::Str(__s) if __s.is_empty()) => __v.clone(), _ => Value::Int(1) });
+        return config.get("cost").filter(|__v| !matches!(*__v, Value::Null) && !matches!(*__v, Value::Str(__s) if __s.is_empty())).cloned().unwrap_or(Value::Int(1));
 
     Value::Null
 }

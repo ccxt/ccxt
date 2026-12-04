@@ -363,7 +363,6 @@ impl crate::exchange::DerivedExchange for Bingx {
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         //
         // spot
         // createOrder, createOrders, cancelOrder
@@ -646,8 +645,8 @@ impl crate::exchange::DerivedExchange for Bingx {
         //         "workingType": ""
         //     }
         //
-        let newOrder: Value = self.safe_dict2(&order, Value::Str("newOrderResponse".into()), Value::Str("orderOpenResponse".into()), &[]);
-        let orderData: Value = (if (newOrder != Value::Null) { newOrder } else { order.clone() });
+        let newOrder: Option<crate::value::Dict> = self.safe_dict2_o(order, Value::Str("newOrderResponse".into()), Value::Str("orderOpenResponse".into()));
+        let orderData: Value = (if (newOrder.is_some()) { Value::from(&newOrder) } else { Value::from(order) });
         let positionSide: Option<String> = self.safe_string2_opt(&orderData, Value::Str("positionSide".into()), Value::Str("ps".into()), &[]);
         let mut marketType: String = "swap".to_string();
         if (positionSide.is_none()) {
@@ -661,8 +660,8 @@ impl crate::exchange::DerivedExchange for Bingx {
         let marketResolved: crate::types::Market = self.safe_market(marketIdOrUndefined.as_deref(), market, &[Value::Null, Value::from(marketType.as_str())]);
         let side: Option<String> = self.safe_string_lower2_opt(&orderData, Value::Str("side".into()), Value::Str("S".into()), &[]);
         let mut timestamp: Option<i64> = self.safe_integer_n(&orderData, Value::from(vec![Value::Str("time".into()), Value::Str("transactTime".into()), Value::Str("E".into()), Value::Str("createdTime".into())]), &[]).as_i64();
-        let transactTime: Value = self.safe_string_k(&orderData, "transactTime", &[Value::Str("".into())]);
-        if (Value::Int(transactTime.len() as i64).as_f64() == Some(10.0)) {
+        let transactTime: Option<String> = self.safe_string_k_opt(&orderData, "transactTime", &[&Value::Str("".into())]);
+        if (Value::Int(transactTime.as_deref().map_or(0, |__s| __s.chars().count()) as i64).as_f64() == Some(10.0)) {
             // spot conditional orders are created with transactTime in seconds
             timestamp = self.safe_timestamp_k(&orderData, "transactTime", &[]).as_i64();
         }
@@ -719,7 +718,7 @@ impl crate::exchange::DerivedExchange for Bingx {
         }
         return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_n(&orderData, Value::from(vec![Value::Str("orderId".into()), Value::Str("i".into()), Value::Str("mainOrderId".into())]), &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_n(&orderData, Value::from(vec![Value::Str("clientOrderID".into()), Value::Str("clientOrderId".into()), Value::Str("origClientOrderId".into()), Value::Str("c".into())]), &[]));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), Some(&marketResolved), &[Value::Str("-".into()), Value::from(marketType)]));
@@ -928,7 +927,6 @@ impl crate::exchange::DerivedExchange for Bingx {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // standard
         //
@@ -1009,10 +1007,10 @@ impl crate::exchange::DerivedExchange for Bingx {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
-        let contractBalances: Vec<Value> = self.safe_list_k(&response, "data", &[]).as_array().cloned().unwrap_or_default();
+        let contractBalances: Vec<Value> = self.safe_list_k(response, "data", &[]).as_array().cloned().unwrap_or_default();
         let firstContractBalances: Option<crate::value::Dict> = (match contractBalances.get(0) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
         let isContract: bool = firstContractBalances.is_some();
         let spotData: crate::value::Dict = self.safe_dict_k_t(response, "data");
@@ -1884,16 +1882,16 @@ impl crate::exchange::DerivedExchange for Bingx {
             let mut parsedParams: Option<crate::value::Dict> = None;
             let mut encodeRequest: Option<String> = None;
             if isJsonContentType {
-                encodeRequest = self.custom_encode(&paramsSorted).as_str().map(str::to_owned);
+                encodeRequest = self.custom_encode(Some(&paramsSorted)).as_str().map(str::to_owned);
             }  else {
-                parsedParams = Some(self.parse_params(&paramsSorted));
+                parsedParams = Some(self.parse_params(Some(&paramsSorted)));
                 encodeRequest = Some(self.rawencode(&Value::from(&parsedParams), &[Value::Bool(true)]));
             }
             let encodeRequestSafe: Option<String> = (if (encodeRequest.is_none()) { Some("".to_string()) } else { encodeRequest });
             let mut signature: String = self.hmac(self.encode(encodeRequestSafe.map(Value::from).unwrap_or(Value::Null)), self.encode(&self.secret), "sha256", &[]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("X-BX-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-BX-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("X-SOURCE-KEY".to_string(), self.safe_string_k(&self.options, "broker", &[Value::Str("CCXT".into())]));
                 m
             }));
@@ -1948,7 +1946,7 @@ impl crate::exchange_generated::ExchangeBase for Bingx {
                 "create_order_request" => crate::Value::Dict(self.create_order_request(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).cloned().unwrap_or(crate::Value::Null), args.get(4).and_then(crate::Value::as_f64),
                     &args[5.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_orders" => crate::types::IntoRaw::into_raw(self.create_orders(crate::types::FromRaw::from_raw(args.get(0).cloned().unwrap_or_default()), args.get(1).cloned().unwrap_or_default()).await),
-                "custom_encode" => self.custom_encode(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+                "custom_encode" => self.custom_encode(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref()),
                 "edit_order" => crate::types::IntoRaw::into_raw(self.edit_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_f64), args.get(6).cloned().unwrap_or_default()).await),
                 "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
@@ -2012,7 +2010,7 @@ impl crate::exchange_generated::ExchangeBase for Bingx {
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_open_interest" => Value::Dict(self.parse_open_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_params" => crate::Value::Dict(self.parse_params(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_params" => crate::Value::Dict(self.parse_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -5736,9 +5734,9 @@ impl Bingx {
         }  else if (timeInForce.as_deref() == Some("GTC")) {
             request.insert("timeInForce".into(), Value::Str("GTC".into()));
         }
-        let mut paramsOrder: Value = Value::Null;
+        let mut paramsOrder: Option<crate::value::Dict> = None;
         if isSpot {
-            paramsOrder = self.omit(&paramsPostOnly, &["cost", "quoteOrderQty"], &[]);
+            paramsOrder = Some(self.omit_t(&paramsPostOnly, &["cost", "quoteOrderQty"], &[]));
             if (cost.is_some()) {
                 request.insert("quoteOrderQty".into(), self.parse_to_numeric(Value::from(self.cost_to_precision(symbol, Value::from(cost.as_deref())))));
             }  else {
@@ -5807,9 +5805,9 @@ impl Bingx {
             if hasStopLoss {
                 paramsStopLoss = self.omit_t(&paramsPostOnly, Value::Str("stopLoss".into()), &[]);
             }
-            let mut paramsTakeProfit: Value = Value::from(&paramsStopLoss);
+            let mut paramsTakeProfit: crate::value::Dict = std::sync::Arc::clone(&paramsStopLoss);
             if hasTakeProfit {
-                paramsTakeProfit = self.omit(&paramsStopLoss, Value::Str("takeProfit".into()), &[]);
+                paramsTakeProfit = self.omit_t(&paramsStopLoss, Value::Str("takeProfit".into()), &[]);
             }
             if ((typeValue.as_deref() == Some("LIMIT")) || (typeValue.as_deref() == Some("TRIGGER_LIMIT")) || (typeValue.as_deref() == Some("STOP")) || (typeValue.as_deref() == Some("TAKE_PROFIT"))) && !isTrailing {
                 request.insert("price".into(), self.parse_to_numeric(Value::from(self.price_to_precision(symbol, Value::from(price)))));
@@ -5913,7 +5911,7 @@ impl Bingx {
             }
             let mut positionSide: Option<String> = None;
             let hedged: bool = self.safe_bool_k_opt(&paramsTakeProfit, "hedged", &[Value::Bool(false)]).unwrap_or(false);
-            paramsOrder = (if hedged { self.omit(&paramsTakeProfit, Value::Str("reduceOnly".into()), &[]) } else { paramsTakeProfit });
+            paramsOrder = (if hedged { Some(self.omit_t(&paramsTakeProfit, Value::Str("reduceOnly".into()), &[])) } else { Some(std::sync::Arc::clone(&paramsTakeProfit)) });
             if hedged {
                 if reduceOnly {
                     positionSide = (if (side == Some("buy")) { Some("SHORT".to_string()) } else { Some("LONG".to_string()) });
@@ -5935,7 +5933,7 @@ impl Bingx {
                 request.insert("quantity".into(), amountReq); // precision not available for inverse contracts
             }
         }
-        let paramsRequest: crate::value::Dict = self.omit_t(paramsOrder, &["hedged", "triggerPrice", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingType", "trailingTriggerPrice", "activationPrice", "clientOrderId", "cost", "quoteOrderQty", "triggerPriceType", "workingType"], &[]);
+        let paramsRequest: crate::value::Dict = self.omit_t(&paramsOrder, &["hedged", "triggerPrice", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingType", "trailingTriggerPrice", "activationPrice", "clientOrderId", "cost", "quoteOrderQty", "triggerPriceType", "workingType"], &[]);
         return self.extend_t(Value::Map(request), &[&paramsRequest]);
 }
 
@@ -6097,7 +6095,7 @@ impl Bingx {
             let parsedResponse: Value = self.parse_json_value(response);
             response = parsedResponse;
         }
-        let data: crate::value::Dict = self.safe_dict_k_t(response.clone(), "data");
+        let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let mut result: Value = Value::Map({
             let m = indexmap::IndexMap::new();
             m
@@ -8066,12 +8064,12 @@ impl Bingx {
         });
         let mut fills: Option<crate::value::List> = None;
         let mut response: Option<crate::value::Dict> = None;
-        let mut paramsTrades: Value = Value::Null;
+        let mut paramsTrades: Option<crate::value::Dict> = None;
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("fetchMyTrades".into()), Some(&market), &[&params]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
         if (subType.as_deref() == Some("inverse")) {
-            paramsTrades = self.omit(&paramsSubType, Value::Str("orderId".into()), &[]);
+            paramsTrades = Some(self.omit_t(&paramsSubType, Value::Str("orderId".into()), &[]));
             let orderId: Option<String> = self.safe_string_k_opt(&paramsSubType, "orderId", &[]);
             if (orderId.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires an orderId argument for inverse swap trades")));
@@ -8109,14 +8107,14 @@ impl Bingx {
                 if (limit.is_some()) {
                     request.insert("limit".into(), Value::from(limit)); // default 500, maximum 1000
                 }
-                paramsTrades = Value::from(&paramsUntil);
+                paramsTrades = Some(std::sync::Arc::clone(&paramsUntil));
                 let __ws_arg_70 = self.extend(Value::Map(request), &[&paramsUntil]);
                 response = self.spot_v1_private_get_trade_my_trades(&[&__ws_arg_70]).await;
                 let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
                 fills = self.safe_list_k_or_o(&data, "fills", Value::from(vec![]));
             }  else {
                 let tradingUnit: String = self.safe_string_upper_k(&paramsUntil, "tradingUnit", &[Value::Str("COIN".into())]).as_str().unwrap_or("COIN").to_string();
-                paramsTrades = self.omit(&paramsUntil, Value::Str("tradingUnit".into()), &[]);
+                paramsTrades = Some(self.omit_t(&paramsUntil, Value::Str("tradingUnit".into()), &[]));
                 request.insert("tradingUnit".into(), Value::from(tradingUnit));
                 let __ws_arg_71 = self.extend(Value::Map(request), &[&paramsTrades]);
                 response = self.swap_v2_private_get_trade_all_fill_orders(&[&__ws_arg_71]).await;
@@ -8124,7 +8122,7 @@ impl Bingx {
                 fills = self.safe_list_k_or_o(&data, "fill_orders", Value::from(vec![]));
             }
         }
-        return Value::Arr(self.parse_trades(&fills, Some(&market), &[&Value::from(since), &Value::from(limit), &paramsTrades]));
+        return Value::Arr(self.parse_trades(&fills, Some(&market), &[&Value::from(since), &Value::from(limit), &Value::from(&paramsTrades)]));
         Value::Null
         }).await?))
     }
@@ -8247,13 +8245,12 @@ impl Bingx {
         }).await?))
     }
 
-    pub fn parse_params(&self, params: impl Into<crate::Value>) -> crate::value::Dict {
-        let params: Value = params.into();
-        let mut copied: Value = self.extend(Value::Map({
+    pub fn parse_params(&self, params: Option<&crate::value::Dict>) -> crate::value::Dict {
+        let mut copied: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[&params]);
-        let sortedParams: indexmap::IndexMap<String, Value> = self.keysort(params, &[]).as_map().cloned().unwrap_or_default();
+        }), &[&Value::from(params)]);
+        let sortedParams: indexmap::IndexMap<String, Value> = self.keysort(Value::from(params), &[]).as_map().cloned().unwrap_or_default();
         let rawKeys: Vec<Value> = Value::Array(sortedParams.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let rawKeysLength: i64 = rawKeys.len() as i64;
         {
@@ -8276,11 +8273,11 @@ impl Bingx {
                 }
                 }
                 arrStr.push_str("]");
-                if let Value::Dict(__d) = &mut copied { std::sync::Arc::make_mut(__d).insert(key.as_deref().unwrap_or("null").to_string(), Value::from(arrStr)); }
+                { let __d = &mut copied; std::sync::Arc::make_mut(__d).insert(key.as_deref().unwrap_or("null").to_string(), Value::from(arrStr)); }
             }
         }
         }
-        return if let Value::Dict(__d) = copied { __d } else { Default::default() }
+        return std::sync::Arc::clone(&copied)
 }
 
 /*
@@ -8857,9 +8854,8 @@ impl Bingx {
     Default::default()
 }
 
-    pub fn custom_encode(&self, params: impl Into<crate::Value>) -> Value {
-        let params: Value = params.into();
-        let sortedParams: indexmap::IndexMap<String, Value> = self.keysort(params, &[]).as_map().cloned().unwrap_or_default();
+    pub fn custom_encode(&self, params: Option<&crate::value::Dict>) -> Value {
+        let sortedParams: indexmap::IndexMap<String, Value> = self.keysort(Value::from(params), &[]).as_map().cloned().unwrap_or_default();
         let rawKeys: Vec<Value> = Value::Array(sortedParams.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let rawKeysLength: i64 = rawKeys.len() as i64;
         let mut result: String = "".to_string();

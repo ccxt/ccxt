@@ -226,7 +226,7 @@ impl crate::exchange::DerivedExchange for Bigone {
                 m.insert("price".to_string(), priceString.map(Value::from).unwrap_or(Value::Null));
                 m.insert("amount".to_string(), amountString.map(Value::from).unwrap_or(Value::Null));
                 m.insert("cost".to_string(), Value::Null);
-                m.insert("info".to_string(), trade.clone());
+                m.insert("info".to_string(), Value::Null);
             m
         });
         let mut makerCurrencyCode: Option<String> = None;
@@ -259,7 +259,8 @@ impl crate::exchange::DerivedExchange for Bigone {
             }
         }
         let makerFeeCost: Option<String> = self.safe_string_k_opt(&trade, "maker_fee", &[]);
-        let takerFeeCost: Option<String> = self.safe_string_k_opt(trade, "taker_fee", &[]);
+        let takerFeeCost: Option<String> = self.safe_string_k_opt(&trade, "taker_fee", &[]);
+        result.insert("info".into(), trade);
         if (makerFeeCost.is_some()) {
             let makerCode: Option<String> = makerCurrencyCode;
             if (takerFeeCost.is_some()) {
@@ -380,10 +381,9 @@ impl crate::exchange::DerivedExchange for Bigone {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -663,7 +663,7 @@ impl crate::exchange::DerivedExchange for Bigone {
             let request: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("type".to_string(), Value::Str("OpenAPIV2".into()));
-                    m.insert("sub".to_string(), self.apiKey.clone());
+                    m.insert("sub".to_string(), Value::from(&self.apiKey));
                     m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
                 m
             });
@@ -730,7 +730,7 @@ impl crate::exchange_generated::ExchangeBase for Bigone {
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_contract_bids_asks" => Value::Arr(self.parse_contract_bids_asks(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
-                "parse_contract_order_book" => self.parse_contract_order_book(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_i64)),
+                "parse_contract_order_book" => self.parse_contract_order_book(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_i64)),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1985,7 +1985,7 @@ impl Bigone {
             });
             let __ws_arg_2 = self.extend(request, &[&params]);
             response = self.contract_public_get_depth_symbol_snapshot(&[&__ws_arg_2]).await;
-            return self.parse_contract_order_book(&response, Some((market).symbol.as_str()).unwrap_or_default(), limit);
+            return self.parse_contract_order_book(response.as_ref(), Some((market).symbol.as_str()).unwrap_or_default(), limit);
         }  else {
             let mut request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
@@ -2033,10 +2033,9 @@ impl Bigone {
         return std::sync::Arc::new(result);
 }
 
-    pub fn parse_contract_order_book(&self, orderbook: impl Into<crate::Value>, symbol: &str, limit: Option<i64>) -> Value {
-        let mut orderbook: Value = orderbook.into();
+    pub fn parse_contract_order_book(&self, orderbook: Option<&crate::value::Dict>, symbol: &str, limit: Option<i64>) -> Value {
         let __orderbook_empty = indexmap::IndexMap::new();
-        let orderbook = orderbook.as_map().unwrap_or(&__orderbook_empty);
+        let orderbook = orderbook.map(|__d| __d.as_ref()).unwrap_or(&__orderbook_empty);
         let responseBids: crate::value::Dict = orderbook.key_dict("bids");
         let responseAsks: crate::value::Dict = orderbook.key_dict("asks");
         let bids: crate::value::List = self.parse_contract_bids_asks(&responseBids);

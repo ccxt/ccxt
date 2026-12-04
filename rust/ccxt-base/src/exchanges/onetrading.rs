@@ -510,11 +510,10 @@ impl crate::exchange::DerivedExchange for Onetrading {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "balances"));
+        let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "balances"));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         {
@@ -602,7 +601,7 @@ impl crate::exchange::DerivedExchange for Onetrading {
             let mut headersSigned: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Accept".to_string(), Value::Str("application/json".into()));
-                    m.insert("Authorization".to_string(), Value::Str(format!("{}{}", "Bearer ", self.apiKey).into()));
+                    m.insert("Authorization".to_string(), Value::Str(format!("{}{}", "Bearer ", self.apiKey.as_deref().unwrap_or("null")).into()));
                 m
             });
             let bodyJson: Option<String> = (if (method.as_str() == Some("POST")) { json_stringify(&query).as_str().map(str::to_owned) } else { None });
@@ -670,7 +669,7 @@ impl crate::exchange_generated::ExchangeBase for Onetrading {
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_fee_tiers" => crate::Value::Dict(self.parse_fee_tiers(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_fee_tiers" => crate::Value::Dict(self.parse_fee_tiers(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_market" => Value::Dict(self.parse_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1420,16 +1419,10 @@ impl Onetrading {
         let futuresFees: crate::value::Dict = response.get(1).cloned().unwrap_or_default();
         let spotFeeTiers: crate::value::List = self.safe_list_k_t(&spotFees, "fee_tiers");
         let futuresFeeTiers: crate::value::List = self.safe_list_k_t(&futuresFees, "fee_tiers");
-        let spotTiers: crate::value::Dict = self.parse_fee_tiers(&spotFeeTiers, None);
-        let futuresTiers: crate::value::Dict = self.parse_fee_tiers(&futuresFeeTiers, None);
-        let firstSpotTier: Value = self.safe_dict(&spotTiers, Value::Int(0), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
-        let firstFuturesTier: Value = self.safe_dict(&futuresTiers, Value::Int(0), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+        let spotTiers: crate::value::Dict = self.parse_fee_tiers(Some(&spotFeeTiers), None);
+        let futuresTiers: crate::value::Dict = self.parse_fee_tiers(Some(&futuresFeeTiers), None);
+        let firstSpotTier: crate::value::Dict = self.safe_dict_or(&spotTiers, Value::Int(0), &Value::Null);
+        let firstFuturesTier: crate::value::Dict = self.safe_dict_or(&futuresTiers, Value::Int(0), &Value::Null);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1441,7 +1434,7 @@ impl Onetrading {
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbols.len() as i64) } {
             let symbol: Option<String> = symbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let tierObject: crate::value::Dict = (if (market).spot { (if let Value::Dict(__d) = &firstSpotTier { std::sync::Arc::clone(__d) } else { Default::default() }) } else { (if let Value::Dict(__d) = &firstFuturesTier { std::sync::Arc::clone(__d) } else { Default::default() }) });
+            let tierObject: crate::value::Dict = (if (market).spot { (std::sync::Arc::clone(&firstSpotTier)) } else { (std::sync::Arc::clone(&firstFuturesTier)) });
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&spotFees));
@@ -1540,10 +1533,9 @@ impl Onetrading {
         return std::sync::Arc::new(result);
 }
 
-    pub fn parse_fee_tiers(&self, feeTiers: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let mut feeTiers: Value = feeTiers.into();
+    pub fn parse_fee_tiers(&self, feeTiers: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         let __feeTiers_empty = Vec::new();
-        let feeTiers = feeTiers.as_array().unwrap_or(&__feeTiers_empty);
+        let feeTiers = feeTiers.map(|__a| __a.as_ref()).unwrap_or(&__feeTiers_empty);
         let mut takerFees: Vec<Value> = Vec::new();
         let mut makerFees: Vec<Value> = Vec::new();
         {
@@ -1958,9 +1950,9 @@ impl Onetrading {
         if (clientOrderId.is_some()) {
             request.insert("client_id".into(), Value::from(clientOrderId.as_deref()));
         }
-        let triggerKeys: Value = (if (triggerPrice.is_some()) { Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("trigger_price".into()), Value::Str("stopPrice".into())]) } else { Value::from(vec![]) });
-        let clientOrderIdKeys: Value = (if (clientOrderId.is_some()) { Value::from(vec![Value::Str("clientOrderId".into()), Value::Str("client_id".into())]) } else { Value::from(vec![]) });
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, self.array_concat(self.array_concat(triggerKeys, clientOrderIdKeys), Value::from(vec![Value::Str("timeInForce".into())])), &[]);
+        let triggerKeys: crate::value::List = (if (triggerPrice.is_some()) { std::sync::Arc::new(vec![Value::Str("triggerPrice".into()), Value::Str("trigger_price".into()), Value::Str("stopPrice".into())]) } else { std::sync::Arc::new(vec![]) });
+        let clientOrderIdKeys: crate::value::List = (if (clientOrderId.is_some()) { std::sync::Arc::new(vec![Value::Str("clientOrderId".into()), Value::Str("client_id".into())]) } else { std::sync::Arc::new(vec![]) });
+        let paramsOmitted: crate::value::Dict = self.omit_t(&params, self.array_concat(self.array_concat(Value::from(&triggerKeys), Value::from(&clientOrderIdKeys)), Value::from(vec![Value::Str("timeInForce".into())])), &[]);
         let timeInForce: String = self.safe_string2(params, Value::Str("timeInForce".into()), Value::Str("time_in_force".into()), &[Value::Str("GOOD_TILL_CANCELLED".into())]).as_str().unwrap_or("GOOD_TILL_CANCELLED").to_string();
         request.insert("time_in_force".into(), Value::from(timeInForce));
         let __ws_arg_3 = self.extend(Value::Map(request), &[&paramsOmitted]);

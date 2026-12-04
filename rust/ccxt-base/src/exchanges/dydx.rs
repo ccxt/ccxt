@@ -290,12 +290,11 @@ impl crate::exchange::DerivedExchange for Dydx {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
-        account.insert("free".into(), self.safe_string_k(&response, "freeCollateral", &[]));
+        account.insert("free".into(), self.safe_string_k(response, "freeCollateral", &[]));
         let result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("USDC".to_string(), Value::Map(account));
             m
         });
@@ -584,7 +583,7 @@ impl crate::exchange_generated::ExchangeBase for Dydx {
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "create_order_request" => self.create_order_request(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_f64),
                     args.get(4).and_then(crate::Value::as_f64), &args[5.min(args.len())..].iter().collect::<Vec<_>>()),
-                "estimate_tx_fee" => crate::Value::Dict(self.estimate_tx_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or(crate::Value::Null)).await),
+                "estimate_tx_fee" => crate::Value::Dict(self.estimate_tx_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref()).await),
                 "fetch_accounts" => crate::types::IntoRaw::into_raw(self.fetch_accounts(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_closed_orders" => crate::types::IntoRaw::into_raw(self.fetch_closed_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -627,7 +626,7 @@ impl crate::exchange_generated::ExchangeBase for Dydx {
                 "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_hash" => crate::Value::Dict(self.sign_hash(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_message" => crate::Value::Dict(self.sign_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
+                "sign_message" => crate::Value::Dict(self.sign_message(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "sign_onboarding_action" => self.sign_onboarding_action(),
                 "transfer" => crate::types::IntoRaw::into_raw(self.transfer(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).cloned().unwrap_or_default()).await),
@@ -1725,8 +1724,8 @@ impl Dydx {
         if (user.is_some()) && (user.as_deref() != Some("")) {
             return (user.map(Value::from).unwrap_or(Value::Null), paramsAddress);
         }
-        if (self.walletAddress != Value::Null) && (self.walletAddress.as_str() != Some("")) {
-            return (self.walletAddress.clone(), paramsAddress);
+        if (self.walletAddress.is_some()) && (self.walletAddress.as_deref() != Some("")) {
+            return (Value::from(&self.walletAddress), paramsAddress);
         }
         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() requires a user parameter inside 'params' or the walletAddress set")));
 }
@@ -2037,9 +2036,8 @@ impl Dydx {
 });
 }
 
-    pub fn sign_message(&self, message: impl Into<crate::Value>, privateKey: &str) -> crate::value::Dict {
-        let message: Value = message.into();
-        return self.sign_hash(self.hash_message(message).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
+    pub fn sign_message(&self, message: Option<&crate::value::List>, privateKey: &str) -> crate::value::Dict {
+        return self.sign_hash(self.hash_message(message.map_or(Value::Null, Value::from)).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
 }
 
     pub fn sign_onboarding_action(&self) -> Value {
@@ -2069,17 +2067,16 @@ impl Dydx {
         if (self.privateKey == Value::Null) || (self.privateKey.as_str() == Some("")) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " signOnboardingAction() requires a privateKey to be set.")));
         }
-        let signature: crate::value::Dict = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
+        let signature: crate::value::Dict = self.sign_message(Some(&msg.0), self.privateKey.as_str().unwrap_or_default());
         return Value::Dict(signature);
 
     Value::Null
 }
 
-    pub fn sign_dydx_tx(&self, privateKey: &str, message: impl Into<crate::Value>, memo: Option<&str>, chainId: Option<&str>, account: impl Into<crate::Value>, mut authenticators: Value, optional_args: &[&Value]) -> Option<String> {
+    pub fn sign_dydx_tx(&self, privateKey: &str, message: impl Into<crate::Value>, memo: Option<&str>, chainId: Option<&str>, account: Option<&crate::value::Dict>, mut authenticators: Value, optional_args: &[&Value]) -> Option<String> {
         let message: Value = message.into();
-        let account: Value = account.into();
         let fee = get_arg(optional_args, 0, Value::Null);
-        let encodedTxsignDocVariable: Vec<Value> = self.encode_dydx_tx_for_signing(message, Value::from(memo), Value::from(chainId), account, authenticators, &[fee]).as_array().cloned().unwrap_or_default();
+        let encodedTxsignDocVariable: Vec<Value> = self.encode_dydx_tx_for_signing(message, Value::from(memo), Value::from(chainId), Value::from(account), authenticators, &[fee]).as_array().cloned().unwrap_or_default();
         let encodedTx: Option<String> = encodedTxsignDocVariable.get(0).and_then(Value::as_str).map(str::to_owned);
         let signDoc: Value = encodedTxsignDocVariable.get(1).cloned().unwrap_or(Value::Null);
         let signature: crate::value::Dict = self.sign_hash(encodedTx.as_deref().unwrap_or_default(), privateKey);
@@ -2121,15 +2118,15 @@ impl Dydx {
         if (dydxAccount.is_some()) {
             return self.safe_dict_k_t(&self.options, "dydxAccount");
         }
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchDydxAccount() requires the walletAddress to be set using the dydx chain address eg: dydx1cpb4tedmwq304c2kc9pwzjwq0sc6z2a4tasxrz")));
         }
-        if !(self.walletAddress.as_str().unwrap_or("").starts_with("dydx")) {
+        if !(self.walletAddress.as_deref().unwrap_or("").starts_with("dydx")) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchDydxAccount() requires a valid dydx chain address, starting with dydx, not the l1 address.")));
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("dydxAddress".to_string(), self.walletAddress.clone());
+                m.insert("dydxAddress".to_string(), Value::from(&self.walletAddress));
             m
         });
         //
@@ -2441,7 +2438,7 @@ impl Dydx {
         let orderRequest: Value = orderRequestRes.get(1).cloned().unwrap_or(Value::Null);
         let chainName: Option<String> = self.safe_string_k_opt(&self.options, "chainName", &[]);
         let privateKey: String = self.safe_string_k(&credentials, "privateKey", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), orderRequest.clone(), Some(""), chainName.as_deref(), &account, Value::Null, &[]);
+        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), orderRequest.clone(), Some(""), chainName.as_deref(), Some(&account), Value::Null, &[]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("tx".to_string(), signedTx.map(Value::from).unwrap_or(Value::Null));
@@ -2581,7 +2578,7 @@ impl Dydx {
         });
         let chainName: Option<String> = self.safe_string_k_opt(&self.options, "chainName", &[]);
         let privateKey: String = self.safe_string_k(&credentials, "privateKey", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), Some(""), chainName.as_deref(), &account, Value::Null, &[]);
+        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), Some(""), chainName.as_deref(), Some(&account), Value::Null, &[]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("tx".to_string(), signedTx.map(Value::from).unwrap_or(Value::Null));
@@ -2680,7 +2677,7 @@ impl Dydx {
         });
         let chainName: Option<String> = self.safe_string_k_opt(&self.options, "chainName", &[]);
         let privateKey: String = self.safe_string_k(&credentials, "privateKey", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), Some(""), chainName.as_deref(), &account, Value::Null, &[]);
+        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), Some(""), chainName.as_deref(), Some(&account), Value::Null, &[]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("tx".to_string(), signedTx.map(Value::from).unwrap_or(Value::Null));
@@ -2796,13 +2793,11 @@ impl Dydx {
         }).await?))
     }
 
-    pub async fn estimate_tx_fee(&mut self, message: impl Into<crate::Value>, memo: Option<&str>, account: impl Into<crate::Value>) -> crate::value::Dict {
-        let message: Value = message.into();
-        let mut account: Value = account.into();
+    pub async fn estimate_tx_fee(&mut self, message: Option<&crate::value::Dict>, memo: Option<&str>, account: Option<&crate::value::Dict>) -> crate::value::Dict {
         let __account_empty = indexmap::IndexMap::new();
-        let account = account.as_map().unwrap_or(&__account_empty);
-        let txBytes: Option<String> = self.encode_dydx_tx_for_simulation(message, Value::from(memo), (match account.get("sequence") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }),
-            (match account.get("pub_key") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
+        let account = account.map(|__d| __d.as_ref()).unwrap_or(&__account_empty);
+        let txBytes: Option<String> = self.encode_dydx_tx_for_simulation(Value::from(message), Value::from(memo), (match account.get("sequence") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }),
+            (match account.get("pub_key") { Some(Value::Dict(__d)) => Value::from(__d), _ => Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }) })).as_str().map(str::to_owned);
@@ -2972,10 +2967,10 @@ impl Dydx {
                 m
             });
         }
-        let txFee: crate::value::Dict = self.estimate_tx_fee(Value::Map(signingPayload.clone()), Some(""), &account).await;
+        let txFee: crate::value::Dict = self.estimate_tx_fee(Some(&std::sync::Arc::new(signingPayload.clone())), Some(""), Some(&account)).await;
         let chainName: Option<String> = self.safe_string_k_opt(&self.options, "chainName", &[]);
         let privateKey: String = self.safe_string_k(&credentials, "privateKey", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), Some(""), chainName.as_deref(), &account, Value::Null, &[&Value::Dict(txFee)]);
+        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), Some(""), chainName.as_deref(), Some(&account), Value::Null, &[&Value::Dict(txFee)]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("tx".to_string(), signedTx.map(Value::from).unwrap_or(Value::Null));
@@ -3086,10 +3081,10 @@ impl Dydx {
                 m.insert("value".to_string(), Value::Map(payload));
             m
         });
-        let txFee: crate::value::Dict = self.estimate_tx_fee(Value::Map(signingPayload.clone()), tag.as_deref(), &account).await;
+        let txFee: crate::value::Dict = self.estimate_tx_fee(Some(&std::sync::Arc::new(signingPayload.clone())), tag.as_deref(), Some(&account)).await;
         let chainName: Option<String> = self.safe_string_k_opt(&self.options, "chainName", &[]);
         let privateKey: String = self.safe_string_k(&credentials, "privateKey", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), tag.as_deref(), chainName.as_deref(), &account, Value::Null, &[&Value::Dict(txFee)]);
+        let signedTx: Option<String> = self.sign_dydx_tx(privateKey.as_str(), Value::Map(signingPayload), tag.as_deref(), chainName.as_deref(), Some(&account), Value::Null, &[&Value::Dict(txFee)]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("tx".to_string(), signedTx.map(Value::from).unwrap_or(Value::Null));
@@ -3483,8 +3478,8 @@ impl Dydx {
 }
 
     pub fn get_wallet_address(&self) -> Value {
-        if (self.walletAddress != Value::Null) && (self.walletAddress.as_str() != Some("")) {
-            return self.walletAddress.clone();
+        if (self.walletAddress.is_some()) && (self.walletAddress.as_deref() != Some("")) {
+            return Value::from(&self.walletAddress);
         }
         let dydxAccount: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "dydxAccount");
         if (dydxAccount.is_some()) {

@@ -79,7 +79,7 @@ impl crate::exchange_generated::ExchangeBase for Hitbtc {
                 "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_ohlcv" => Value::Arr(self.parse_ws_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_order" => Value::Dict(self.parse_ws_order(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_ws_order_trade" => Value::Dict(self.parse_ws_order_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_ws_order_trade" => Value::Dict(self.parse_ws_order_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_ticker" => Value::Dict(self.parse_ws_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_trade" => Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_trades" => self.parse_ws_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..]),
@@ -135,7 +135,7 @@ impl Hitbtc {
             "parse_ws_bid_ask" => { Value::Dict(self.parse_ws_bid_ask(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ohlcv" => { Value::Arr(self.parse_ws_ohlcv(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_order" => { Value::Dict(self.parse_ws_order(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
-            "parse_ws_order_trade" => { Value::Dict(self.parse_ws_order_trade(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
+            "parse_ws_order_trade" => { Value::Dict(self.parse_ws_order_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ticker" => { Value::Dict(self.parse_ws_ticker(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_trades" => { self.parse_ws_trades(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
@@ -296,7 +296,7 @@ impl Hitbtc {
                     m.insert("params".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::Str("HS256".into()));
-        m.insert("api_key".to_string(), self.apiKey.clone());
+        m.insert("api_key".to_string(), Value::from(&self.apiKey));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("signature".to_string(), Value::from(signature));
     m
@@ -1091,10 +1091,10 @@ impl Hitbtc {
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("topic".to_string(), Value::Str("trades".into()));
-                m.insert("symbols".to_string(), Value::from(vec![Value::from((market).symbol.clone())]));
+                m.insert("symbols".to_string(), Value::from(vec![Value::from((market).symbol.as_str())]));
             m
         });
-        return self.un_subscribe_public("trades", "trades", Value::from(vec![Value::from((market).symbol.clone())]), &subscription, &[&Value::Dict(params)]).await;
+        return self.un_subscribe_public("trades", "trades", Value::from(vec![Value::from((market).symbol.as_str())]), &subscription, &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -1152,7 +1152,7 @@ impl Hitbtc {
             let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
             if (stored.is_none()) {
                 stored = Some(ArrayCache::new(Value::from(tradesLimit)));
-                CacheStore::put(&mut self.trades, &symbol, stored.clone());
+                CacheStore::put(&mut self.trades, &symbol, &stored);
             }
             let trades: Vec<Value> = self.parse_ws_trades(self.safe_list(&data, Value::from(marketId.as_deref()), &[Value::from(vec![])]), Some(&market), &[]).as_array().cloned().unwrap_or_default();
             {
@@ -1305,10 +1305,10 @@ impl Hitbtc {
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("topic".to_string(), Value::Str("ohlcv".into()));
-                m.insert("symbolsAndTimeframes".to_string(), Value::from(vec![Value::from(vec![Value::from((market).symbol.clone()), timeframe])]));
+                m.insert("symbolsAndTimeframes".to_string(), Value::from(vec![Value::from(vec![Value::from((market).symbol.as_str()), timeframe])]));
             m
         });
-        return self.un_subscribe_public(name.as_str(), name.as_str(), Value::from(vec![Value::from((market).symbol.clone())]), &subscription, &[&Value::Dict(params)]).await;
+        return self.un_subscribe_public(name.as_str(), name.as_str(), Value::from(vec![Value::from((market).symbol.as_str())]), &subscription, &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -1369,7 +1369,7 @@ impl Hitbtc {
             if (stored.is_none()) {
                 let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                 stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+                CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
             }
             // parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
             let rawOhlcvs: crate::value::List = self.safe_list_t(&data, Value::from(marketId.as_deref()));
@@ -1552,8 +1552,7 @@ impl Hitbtc {
         }
 }
 
-    pub fn parse_ws_order_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let trade: Value = trade.into();
+    pub fn parse_ws_order_trade(&self, trade: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         //    {
         //        "id": 584244931496,
@@ -1580,30 +1579,30 @@ impl Hitbtc {
         //        "report_type": "new"                          // "trade", "status" (snapshot)
         //    }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(&trade, "created_at", &[]).as_i64();
-        let marketId: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
+        let timestamp: Option<i64> = self.safe_integer_k(trade, "created_at", &[]).as_i64();
+        let marketId: Option<String> = self.safe_string_k_opt(trade, "symbol", &[]);
         return self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Null);
-        m.insert("id".to_string(), self.safe_string_k(&trade, "trade_id", &[]));
-        m.insert("order".to_string(), self.safe_string_k(&trade, "id", &[]));
+        m.insert("id".to_string(), self.safe_string_k(trade, "trade_id", &[]));
+        m.insert("order".to_string(), self.safe_string_k(trade, "id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::types::IntoRaw::into_raw(self.safe_market(marketId.as_deref(), market, &[])));
         m.insert("type".to_string(), Value::Null);
-        m.insert("side".to_string(), self.safe_string_k(&trade, "side", &[]));
-        m.insert("takerOrMaker".to_string(), self.safe_string_k(&trade, "trade_taker", &[]));
-        m.insert("price".to_string(), self.safe_string_k(&trade, "trade_price", &[]));
-        m.insert("amount".to_string(), self.safe_string_k(&trade, "trade_quantity", &[]));
+        m.insert("side".to_string(), self.safe_string_k(trade, "side", &[]));
+        m.insert("takerOrMaker".to_string(), self.safe_string_k(trade, "trade_taker", &[]));
+        m.insert("price".to_string(), self.safe_string_k(trade, "trade_price", &[]));
+        m.insert("amount".to_string(), self.safe_string_k(trade, "trade_quantity", &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), self.safe_string_k(&trade, "trade_fee", &[]));
+        m.insert("cost".to_string(), self.safe_string_k(trade, "trade_fee", &[]));
         m.insert("currency".to_string(), Value::Null);
         m.insert("rate".to_string(), Value::Null);
     m
 }));
-        m.insert("info".to_string(), trade);
+        m.insert("info".to_string(), Value::from(trade));
     m
 }), market);
 
@@ -1643,7 +1642,7 @@ impl Hitbtc {
         let tradeId: Option<String> = self.safe_string_k_opt(order, "trade_id", &[]);
         let mut trades: Option<crate::value::List> = None;
         if (tradeId.is_some()) {
-            let trade: crate::value::Dict = self.parse_ws_order_trade(Value::from(order), Some(&marketResolved));
+            let trade: crate::value::Dict = self.parse_ws_order_trade(order, Some(&marketResolved));
             trades = Some(std::sync::Arc::new(vec![Value::Dict(trade)]));
         }
         let rawStatus: Option<String> = self.safe_string_k_opt(order, "status", &[]);
@@ -2106,7 +2105,7 @@ impl Hitbtc {
             if (clientOrderId.is_some()) {
                 self.handle_order_request(client, message);
             }
-            if ((match &(result) { Value::Bool(__x) => *__x == true, __v => matches!((match __v { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), Some(__y) if __y == 1.0) })) && !(__pro_message.contains_key("id")) {
+            if ((result.as_bool() == Some(true))) && !(__pro_message.contains_key("id")) {
                 self.handle_authenticate(client, message);
             }
             let rows: Option<crate::value::List> = (match __pro_message.get("result").cloned() { Some(Value::Arr(__l)) => Some(__l), _ => None });
@@ -2201,16 +2200,20 @@ impl Hitbtc {
         //
         let error: Option<crate::value::Dict> = self.safe_dict_k_o(&message, "error");
         if (error.is_some()) {
-            let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _try_result: Result<Value, String> = '__try: {
                 let code: Option<String> = self.safe_string_k_opt(&error, "code", &[]);
                 let errorMessage: Option<String> = self.safe_string_k_opt(&error, "message", &[]);
                 let description: Option<String> = self.safe_string_k_opt(&error, "description", &[]);
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), description.as_deref().unwrap_or("null"));
-                self.throw_exactly_matched_exception(self.exceptions.at("exact"), &code, feedback.as_str());
-                self.throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, feedback.as_str());
-                panic!("{}", crate::exchange_errors::exchange_error(feedback));
-             #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+                if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &code, feedback.as_str()) {
+                    break '__try Err(__e);
+                }
+                if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, feedback.as_str()) {
+                    break '__try Err(__e);
+                }
+                break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
+             #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
                 let id: Option<String> = (match message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 if e.is_instance_of("AuthenticationError") {
                     let messageHash: String = "authenticated".to_string();

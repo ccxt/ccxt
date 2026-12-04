@@ -51,7 +51,6 @@ impl Lbank {
 
 impl crate::exchange::DerivedExchange for Lbank {
     fn parse_ticker(&self, ticker: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let ticker: Value = ticker.into();
         //
         // spot: fetchTicker, fetchTickers
         //
@@ -83,15 +82,15 @@ impl crate::exchange::DerivedExchange for Lbank {
         //         "lastPrice": "29387.0"
         //     }
         //
-        let mut timestamp: Option<i64> = self.safe_integer_k(&ticker, "timestamp", &[]).as_i64();
+        let mut timestamp: Option<i64> = self.safe_integer_k(ticker, "timestamp", &[]).as_i64();
         if (timestamp.is_none()) {
-            timestamp = self.safe_timestamp_k(&ticker, "lastTime", &[]).as_i64();
+            timestamp = self.safe_timestamp_k(ticker, "lastTime", &[]).as_i64();
         }
-        let marketId: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(ticker, "symbol", &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
-        let tickerData: crate::value::Dict = self.safe_dict_k_t(&ticker, "ticker");
+        let tickerData: crate::value::Dict = self.safe_dict_k_t(ticker, "ticker");
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let data: Value = (if (marketResolved).contract { ticker.clone() } else { Value::Dict(tickerData) });
+        let data: Value = (if (marketResolved).contract { Value::from(ticker) } else { Value::Dict(tickerData) });
         return Some(self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -113,7 +112,7 @@ impl crate::exchange::DerivedExchange for Lbank {
         m.insert("average".to_string(), Value::Null);
         m.insert("baseVolume".to_string(), self.safe_string2(&data, Value::Str("vol".into()), Value::Str("volume".into()), &[]));
         m.insert("quoteVolume".to_string(), self.safe_string_k(&data, "turnover", &[]));
-        m.insert("info".to_string(), ticker);
+        m.insert("info".to_string(), Value::from(ticker));
     m
 }), Some(&marketResolved)));
 
@@ -384,7 +383,6 @@ impl crate::exchange::DerivedExchange for Lbank {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // spotPrivatePostUserInfo
         //
@@ -462,10 +460,10 @@ impl crate::exchange::DerivedExchange for Lbank {
         //          }, ...
         //      ]
         //
-        let timestamp: Option<i64> = self.safe_integer_k(&response, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(response, "ts", &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
             m
@@ -772,11 +770,11 @@ impl crate::exchange::DerivedExchange for Lbank {
             let echostr: String = format!("{}{}", self.uuid22(&[]), self.uuid16(&[]));
             let mut signedQuery: crate::value::Dict = self.extend_t(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("api_key".to_string(), self.apiKey.clone());
+                    m.insert("api_key".to_string(), Value::from(&self.apiKey));
                 m
             }), &[&paramsOmitted]);
             let mut signatureMethod: Option<String> = None;
-            if ((self.secret.len() as i64) as f64) > ((32i64) as f64) {
+            if ((self.secret.as_deref().map_or(0, |__s| __s.chars().count()) as i64) as f64) > ((32i64) as f64) {
                 signatureMethod = Some("RSA".to_string());
             }  else {
                 signatureMethod = Some("HmacSHA256".to_string());
@@ -800,7 +798,7 @@ impl crate::exchange::DerivedExchange for Lbank {
                 if cacheSecretAsPem && (cachedPem.is_some()) {
                     pem = cachedPem.map(Value::from).unwrap_or(Value::Null);
                 }  else {
-                    pem = self.convert_secret_to_pem(self.secret.as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
+                    pem = self.convert_secret_to_pem(self.secret.as_deref().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
                     if cacheSecretAsPem {
                         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pem".into(), pem.clone()); }
                     }
@@ -895,7 +893,7 @@ impl crate::exchange_generated::ExchangeBase for Lbank {
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_public_deposit_withdraw_fees" => self.parse_public_deposit_withdraw_fees(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()),
+                "parse_public_deposit_withdraw_fees" => self.parse_public_deposit_withdraw_fees(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trading_fee" => Value::Dict(self.parse_trading_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2056,17 +2054,14 @@ impl Lbank {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let marketSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if (market).swap {
-            let responseForSwap: crate::types::Tickers = (match self.fetch_tickers((Value::from(vec![Value::from(marketSymbol.as_str())])).to_opt_str_vec(), params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let responseForSwap: crate::types::Tickers = (match self.fetch_tickers((Value::from(vec![Value::from(marketSymbol.as_str())])).to_opt_str_vec(), Value::from(&params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let mut swapTicker: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&responseForSwap, Value::from(marketSymbol));
             return swapTicker.map_or(Value::Null, Value::Dict);
         }
@@ -2075,7 +2070,7 @@ impl Lbank {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_1 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_1 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let response: crate::value::Dict = self.call_method_t("spot_public_get_ticker24hr", &[&__ws_arg_1]).await;
         //
         //     {
@@ -2302,7 +2297,7 @@ impl Lbank {
         let orderbook: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let timestamp: i64 = self.milliseconds();
         if (market).swap {
-            return Value::Dict(self.parse_order_book(&orderbook, Value::from((market).symbol.clone()), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into()), Value::Str("price".into()), Value::Str("volume".into())]));
+            return Value::Dict(self.parse_order_book(&orderbook, Value::from((market).symbol.as_str()), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into()), Value::Str("price".into()), Value::Str("volume".into())]));
         }
         return Value::Dict(self.parse_order_book(&orderbook, Value::from((market).symbol), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into())]));
         Value::Null
@@ -2552,7 +2547,7 @@ impl Lbank {
         }
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "fetchBalance");
         let defaultMethod: String = self.safe_string_k(&options, "method", &[Value::Str("spotPrivatePostSupplementUserInfo".into())]).as_str().unwrap_or("spotPrivatePostSupplementUserInfo").to_string();
-        let method: Option<String> = (match params.get("method") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::from(defaultMethod) }).as_str().map(str::to_owned);
+        let method: Option<String> = (match params.get("method") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => (Value::from(defaultMethod)).as_str().map(str::to_owned) });
         let mut response: Option<crate::value::Dict> = None;
         if (method.as_deref() == Some("spotPrivatePostSupplementUserInfoAccount")) {
             response = self.spot_private_post_supplement_user_info_account(&[]).await;
@@ -3350,8 +3345,7 @@ impl Lbank {
         }).await?))
     }
 
-    pub fn get_network_code_for_currency(&self, currencyCode: Option<&str>, params: impl Into<crate::Value>) -> Option<String> {
-        let params: Value = params.into();
+    pub fn get_network_code_for_currency(&self, currencyCode: Option<&str>, params: Option<&crate::value::Dict>) -> Option<String> {
         let defaultNetworks: crate::value::Dict = self.safe_dict_k_t(&self.options, "defaultNetworks");
         let defaultNetwork: Option<String> = self.safe_string_upper_opt(&defaultNetworks, Value::from(currencyCode), &[]);
         let networks: crate::value::Dict = self.safe_dict_k_t(&self.options, "networks");
@@ -3410,7 +3404,7 @@ impl Lbank {
                 m.insert("assetCode".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
-        let network: Option<String> = self.get_network_code_for_currency(Some(code), params.clone());
+        let network: Option<String> = self.get_network_code_for_currency(Some(code), <crate::value::Dict as crate::value::EndpointBody>::from_body(params.clone()).as_ref());
         let paramsOmitted: crate::value::Dict = (if (network.is_some()) { self.omit_t(&params, Value::Str("network".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (network.is_some()) {
             request.insert("netWork".into(), network.map(Value::from).unwrap_or(Value::Null)); // ... yes, really lol
@@ -4098,16 +4092,15 @@ impl Lbank {
         //    }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_public_deposit_withdraw_fees(&data, &[&codes]);
+        return self.parse_public_deposit_withdraw_fees(Some(&data), &[&codes]);
 
     Value::Null
 }
 
-    pub fn parse_public_deposit_withdraw_fees(&self, response: impl Into<crate::Value>, optional_args: &[&Value]) -> Value {
-        let mut response: Value = response.into();
+    pub fn parse_public_deposit_withdraw_fees(&self, response: Option<&crate::value::List>, optional_args: &[&Value]) -> Value {
         let codes = get_arg(optional_args, 0, Value::Null);
         let __response_empty = Vec::new();
-        let response = response.as_array().unwrap_or(&__response_empty);
+        let response = response.map(|__a| __a.as_ref()).unwrap_or(&__response_empty);
         //
         //    [
         //        {

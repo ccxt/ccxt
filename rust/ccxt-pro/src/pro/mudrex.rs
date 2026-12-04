@@ -197,7 +197,7 @@ impl Mudrex {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
+        let symbolValue: &str = &(market).symbol;
         let messageHash: String = format!("{}{}", "ticker:", symbolValue);
         let url: Option<String> = self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
         self.set_broker_headers();
@@ -291,7 +291,7 @@ impl Mudrex {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
+        let symbolValue: &str = &(market).symbol;
         let priceType: Option<String> = self.safe_string_k_opt(&params, "price", &[]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("price".into()), &[]);
         let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&timeframe]);
@@ -319,7 +319,7 @@ impl Mudrex {
         let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = ohlcv.get_limit(Some(symbolValue.as_str()), limit);
+            limitResolved = ohlcv.get_limit(Some(symbolValue), limit);
         }
         return Value::Arr(self.filter_by_since_limit(&ohlcv, since, limitResolved, &[Value::Int(0), Value::Bool(true)]));
         Value::Null
@@ -379,7 +379,7 @@ impl Mudrex {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
             if (symbol.is_some()) && (tf.is_some()) {
-                CacheShelves::put2(&mut self.ohlcvs, &symbol, &tf, stored.clone());
+                CacheShelves::put2(&mut self.ohlcvs, &symbol, &tf, &stored);
             }
         }
         stored.append(Value::Arr(parsed));
@@ -399,12 +399,12 @@ impl Mudrex {
                 continue;
             }
             let market: crate::types::Market = self.safe_market((s.as_deref().map(str::to_uppercase).map(Value::from).unwrap_or(Value::Null)).as_str(), None, &[]);
-            let symbol: Value = crate::value::KeyRead::key_read(&&market, "symbol");
+            let symbol: &str = &(market).symbol;
             let timestamp: i64 = self.milliseconds();
             let last: Option<f64> = self.safe_number_k(&t, "p", &[]).as_f64();
             let result: crate::value::Dict = self.safe_ticker(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("symbol".to_string(), symbol.clone());
+                    m.insert("symbol".to_string(), Value::from(symbol));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                     m.insert("datetime".to_string(), self.iso8601(timestamp));
                     m.insert("last".to_string(), Value::from(last));

@@ -630,7 +630,7 @@ impl Cex {
             let mut m = indexmap::IndexMap::new();
                 m.insert("e".to_string(), Value::Str("ticker".into()));
                 m.insert("oid".to_string(), Value::from(messageHash.as_str()));
-                m.insert("data".to_string(), Value::from(vec![Value::from((market).base.clone()), Value::from((market).quote.clone())]));
+                m.insert("data".to_string(), Value::from(vec![Value::from((market).base.as_str()), Value::from((market).quote.as_str())]));
             m
         }), &[&params]);
         return self.watch(url.as_str(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
@@ -868,7 +868,7 @@ impl Cex {
         m.insert("pair".to_string(), Value::from(vec![Value::from((market).base_id.as_deref()), Value::from((market).quote_id.as_deref())]));
     m
 }));
-                m.insert("oid".to_string(), Value::from((market).symbol.clone()));
+                m.insert("oid".to_string(), Value::from((market).symbol.as_str()));
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(message), &[params]);
@@ -1088,7 +1088,7 @@ impl Cex {
         //     }
         //
         let data: crate::value::Dict = message.key_dict("data");
-        let isTransaction: bool = (match message.get("e") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str() == Some("tx");
+        let isTransaction: bool = (match message.get("e") { Some(Value::Str(__s)) if !__s.is_empty() => &**__s == "tx", Some(Value::Int(__n)) => __n.to_string() == "tx", Some(Value::Float(__f)) => __f.to_string() == "tx", _ => false });
         let orderId: Option<String> = self.safe_string2_opt(&data, Value::Str("id".into()), Value::Str("order".into()), &[]);
         let remainsPrecision: Option<String> = self.safe_string_k_opt(&data, "remains", &[]);
         let mut baseId: Option<String> = self.safe_string_k_opt(&data, "symbol", &[]);
@@ -1598,7 +1598,7 @@ impl Cex {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &(Value::Str("unknown".into())), stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &(Value::Str("unknown".into())), &stored);
         }
         let sorted: Vec<Value> = self.sort_by(Value::Arr(data), Value::Int(0), &[]).as_array().cloned().unwrap_or_default();
         {
@@ -2041,16 +2041,20 @@ impl Cex {
 }
 
     pub fn handle_error_message(&self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) -> bool {
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
+        let _try_result: Result<bool, String> = ('__try: {
             let data: crate::value::Dict = message.key_dict("data");
             let error: Option<String> = self.safe_string_k_opt(&data, "error", &[]);
             let event: String = (match message.get("e") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), event).into()), " ").into()), error.as_deref().unwrap_or("null"));
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(error.as_deref()), feedback.as_str());
-            self.throw_broadly_matched_exception(self.exceptions.at("broad"), &error, feedback.as_str());
-            panic!("{}", crate::exchange_errors::exchange_error(feedback));
-        }));
-        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(error.as_deref()), feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &error, feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
+        });
+        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             let messageHash: Option<String> = (match message.get("oid") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             let future: crate::pro::ws_client::Flight = client.get_future(messageHash.as_deref());
             if ((future != crate::pro::ws_client::Flight::default())) {
@@ -2131,14 +2135,14 @@ impl Cex {
         if (!authenticated) {
             self.check_required_credentials(&[]);
             let nonce: String = format!("{}", self.seconds());
-            let auth: String = format!("{}{}", nonce, self.apiKey);
+            let auth: String = format!("{}{}", nonce, self.apiKey.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
             let request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("e".to_string(), Value::Str("auth".into()));
                     m.insert("auth".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("key".to_string(), self.apiKey.clone());
+        m.insert("key".to_string(), Value::from(&self.apiKey));
         m.insert("signature".to_string(), Value::from(signature.to_uppercase()));
         m.insert("timestamp".to_string(), Value::from(nonce));
     m

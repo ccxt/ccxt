@@ -533,7 +533,7 @@ impl Kraken {
                 m.insert("order_type".to_string(), Value::from(type_var));
                 m.insert("side".to_string(), side);
                 m.insert("order_qty".to_string(), self.parse_to_numeric(Value::from(self.amount_to_precision(symbol.as_str(), &Value::from(amount)))));
-                m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+                m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
                 m.insert("token".to_string(), token.map(Value::from).unwrap_or(Value::Null));
             m
         });
@@ -896,7 +896,7 @@ impl Kraken {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let parsed: crate::value::List = self.parse_trades(&data, Some(&market), &[]);
@@ -948,7 +948,7 @@ impl Kraken {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
         }
         let ohlcvsLength: i64 = data.len() as i64;
         {
@@ -1300,7 +1300,7 @@ impl Kraken {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params = get_arg(optional_args, 3, Value::Map({
@@ -1310,18 +1310,18 @@ impl Kraken {
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let name: String = "ohlc".to_string();
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
+        let symbolValue: &str = &(market).symbol;
         let url: Option<String> = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "publicV2").as_str().map(str::to_owned);
         let requestId: i64 = self.request_id();
-        let messageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), None, &[&Value::from(symbolValue.as_str())]);
+        let messageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), None, &[&Value::from(symbolValue)]);
         let subscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("method".to_string(), Value::Str("subscribe".into()));
                 m.insert("params".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("channel".to_string(), Value::from(name));
-        m.insert("symbol".to_string(), Value::from(vec![Value::from(symbolValue.as_str())]));
-        m.insert("interval".to_string(), self.safe_value(&self.timeframes, timeframe.clone(), &[timeframe]));
+        m.insert("symbol".to_string(), Value::from(vec![Value::from(symbolValue)]));
+        m.insert("interval".to_string(), self.safe_value(&self.timeframes, timeframe, &[Value::from(timeframe)]));
     m
 }));
                 m.insert("req_id".to_string(), Value::from(requestId));
@@ -1331,7 +1331,7 @@ impl Kraken {
         let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), (&messageHash).as_deref(), &request, (&messageHash).as_deref(), Value::Null).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = ohlcv.get_limit(Some(symbolValue.as_str()), limit);
+            limitResolved = ohlcv.get_limit(Some(symbolValue), limit);
         }
         return Value::Arr(self.filter_by_since_limit(&ohlcv, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
         Value::Null
@@ -1355,16 +1355,16 @@ impl Kraken {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
-        let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&timeframe]);
-        let unsubMessageHash: String = format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("ohlcv".into()), interval.as_deref(), &[&Value::from(symbolValue.as_str())]).map(Value::from).unwrap_or(Value::Null));
+        let symbolValue: &str = &(market).symbol;
+        let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&Value::from(timeframe)]);
+        let unsubMessageHash: String = format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("ohlcv".into()), interval.as_deref(), &[&Value::from(symbolValue)]).map(Value::from).unwrap_or(Value::Null));
         let unsubscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("method".to_string(), Value::Str("unsubscribe".into()));
@@ -1372,7 +1372,7 @@ impl Kraken {
     let mut m = indexmap::IndexMap::new();
         m.insert("channel".to_string(), Value::Str("ohlc".into()));
         m.insert("symbol".to_string(), Value::from(vec![Value::from(symbolValue)]));
-        m.insert("interval".to_string(), self.safe_value(&self.timeframes, timeframe.clone(), &[timeframe]));
+        m.insert("interval".to_string(), self.safe_value(&self.timeframes, timeframe, &[Value::from(timeframe)]));
     m
 }));
                 m.insert("req_id".to_string(), Value::Int(self.request_id()));
@@ -1397,12 +1397,12 @@ impl Kraken {
     m
 }));
         let markets: Value = crate::types::IntoRaw::into_raw(self.parent.load_markets(reload.as_bool().unwrap_or_default(), params).await);
-        let mut marketsByWsName: Value = self.safe_dict_k(&self.options, "marketsByWsName", &[]);
-        if (marketsByWsName == Value::Null) || reload.as_bool() == Some(true) {
-            marketsByWsName = Value::Map({
+        let mut marketsByWsName: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "marketsByWsName");
+        if (marketsByWsName.is_none()) || reload.as_bool() == Some(true) {
+            marketsByWsName = Some(std::sync::Arc::new({
                 let m = indexmap::IndexMap::new();
                 m
-            });
+            }));
             let symbols: &crate::value::List = &self.symbols; // do not cast `as string[]`: this.symbols is List<Object> in Java, and List<Object>->List<String> is an illegal cast
             if (true) {
                 {
@@ -1413,11 +1413,11 @@ impl Kraken {
                     let mut market: Value = crate::types::IntoRaw::into_raw(self.market(symbol.as_deref().unwrap_or_default()));
                     let info: crate::value::Dict = self.safe_dict_k_t(&market, "info");
                     let wsName: Option<String> = self.safe_string_k_opt(&info, "wsname", &[]);
-                    if let Value::Dict(__d) = &mut marketsByWsName { std::sync::Arc::make_mut(__d).insert(wsName.as_deref().unwrap_or("null").to_string(), market); }
+                    if let Some(__d) = &mut marketsByWsName { std::sync::Arc::make_mut(__d).insert(wsName.as_deref().unwrap_or("null").to_string(), market); }
                 }
                 }
             }
-            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("marketsByWsName".into(), marketsByWsName); }
+            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("marketsByWsName".into(), Value::from(&marketsByWsName)); }
         }
         return markets;
         Value::Null
@@ -2236,7 +2236,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn handle_balance(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         //
         //     {
@@ -2415,11 +2415,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let requestId: Option<String> = self.safe_string2_opt(&message, Value::Str("reqid".into()), Value::Str("req_id".into()), &[]);
             if (requestId.is_some()) {
                 let broad: Value = self.exceptions.as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("broad")).cloned().unwrap_or(Value::Null);
-                let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
-                    self.throw_broadly_matched_exception(broad, Value::from(errorMessage.as_deref()), Value::from(errorMessage.as_deref()));
-                    panic!("{}", crate::exchange_errors::exchange_error(errorMessage.map(Value::from).unwrap_or(Value::Null)));
-                }));
-                match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+                let _try_result: Result<bool, String> = ('__try: {
+                    if let Err(__e) = self.try_throw_broadly_matched_exception(broad, Value::from(errorMessage.as_deref()), Value::from(errorMessage.as_deref())) {
+                        break '__try Err(__e);
+                    }
+                    break '__try Err(crate::exchange_errors::exchange_error(errorMessage.map(Value::from).unwrap_or(Value::Null)).to_string());
+                });
+                match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
                     client.reject(e, requestId.as_deref());
                 } }
             }

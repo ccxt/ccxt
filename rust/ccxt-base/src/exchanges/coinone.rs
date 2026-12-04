@@ -315,13 +315,12 @@ impl crate::exchange::DerivedExchange for Coinone {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
-        let balances: crate::value::Dict = self.omit_t(response, &["errorCode", "result", "normalWallets"], &[]);
+        let balances: crate::value::Dict = self.omit_t(Value::from(response), &["errorCode", "result", "normalWallets"], &[]);
         let currencyIds: Vec<Value> = Value::Array(balances.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
@@ -446,14 +445,14 @@ impl crate::exchange::DerivedExchange for Coinone {
             }
             let __ws_arg_10 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("access_token".to_string(), self.apiKey.clone());
+        m.insert("access_token".to_string(), Value::from(&self.apiKey));
         m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
     m
 }), &[params]);
             let mut json: Option<String> = self.json(__ws_arg_10).as_str().map(str::to_owned);
             let payload: String = self.string_to_base64(json.map(Value::from).unwrap_or(Value::Null), &[]);
             requestBody = Some(payload.clone());
-            let signature: String = self.hmac(self.encode(Value::from(payload.as_str())), self.encode((if let Some(__s) = self.secret.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null })), "sha512", &[]);
+            let signature: String = self.hmac(self.encode(Value::from(payload.as_str())), self.encode((if let Some(__s) = self.secret.as_deref() { Value::Str(__s.to_uppercase().into()) } else { Value::Null })), "sha512", &[]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
@@ -1371,8 +1370,8 @@ impl Coinone {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("quote_currency".to_string(), Value::from((market).quote.clone()));
-                m.insert("target_currency".to_string(), Value::from((market).base.clone()));
+                m.insert("quote_currency".to_string(), Value::from((market).quote.as_str()));
+                m.insert("target_currency".to_string(), Value::from((market).base.as_str()));
             m
         });
         if (limit.is_some()) {
@@ -1511,8 +1510,8 @@ impl Coinone {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("quote_currency".to_string(), Value::from((market).quote.clone()));
-                m.insert("target_currency".to_string(), Value::from((market).base.clone()));
+                m.insert("quote_currency".to_string(), Value::from((market).quote.as_str()));
+                m.insert("target_currency".to_string(), Value::from((market).base.as_str()));
             m
         });
         let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
@@ -1586,8 +1585,8 @@ impl Coinone {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("quote_currency".to_string(), Value::from((market).quote.clone()));
-                m.insert("target_currency".to_string(), Value::from((market).base.clone()));
+                m.insert("quote_currency".to_string(), Value::from((market).quote.as_str()));
+                m.insert("target_currency".to_string(), Value::from((market).base.as_str()));
             m
         });
         if (limit.is_some()) {

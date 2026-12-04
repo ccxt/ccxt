@@ -219,12 +219,12 @@ impl Luno {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
+        let symbolValue: &str = &(market).symbol;
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let subscriptionHash: String = format!("{}{}", "/stream/", marketId);
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
+                m.insert("symbol".to_string(), Value::from(symbolValue));
             m
         });
         let wsUrl: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
@@ -235,15 +235,15 @@ impl Luno {
         let messageHash: String = format!("{}{}", "trades:", symbolValue);
         let subscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("api_key_id".to_string(), self.apiKey.clone());
-                m.insert("api_key_secret".to_string(), self.secret.clone());
+                m.insert("api_key_id".to_string(), Value::from(&self.apiKey));
+                m.insert("api_key_secret".to_string(), Value::from(&self.secret));
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(subscribe), &[params]);
         let mut trades: Option<crate::pro::cache::Cache> = self.watch(url.as_str(), messageHash.as_str(), &request, subscriptionHash.as_str(), Value::Map(subscription)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = trades.get_limit(Some(symbolValue.as_str()), limit);
+            limitResolved = trades.get_limit(Some(symbolValue), limit);
         }
         return Value::Arr(self.filter_by_since_limit(&trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
         Value::Null
@@ -279,7 +279,7 @@ impl Luno {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbolValue, stored.clone());
+            CacheStore::put(&mut self.trades, &symbolValue, &stored);
         }
         {
                         let mut i: i64 = 0;
@@ -324,12 +324,12 @@ impl Luno {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
+        let symbolValue: &str = &(market).symbol;
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let subscriptionHash: String = format!("{}{}", "/stream/", marketId);
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
+                m.insert("symbol".to_string(), Value::from(symbolValue));
             m
         });
         let wsUrl: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
@@ -340,8 +340,8 @@ impl Luno {
         let messageHash: String = format!("{}{}", "orderbook:", symbolValue);
         let subscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("api_key_id".to_string(), self.apiKey.clone());
-                m.insert("api_key_secret".to_string(), self.secret.clone());
+                m.insert("api_key_id".to_string(), Value::from(&self.apiKey));
+                m.insert("api_key_secret".to_string(), Value::from(&self.secret));
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(subscribe), &[params]);

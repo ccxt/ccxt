@@ -126,7 +126,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), Value::Null);
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(transactionTimestamp));
         m.insert("datetime".to_string(), self.iso8601(transactionTimestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&transactionMarket, "symbol"));
@@ -138,6 +138,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         m.insert("amount".to_string(), crate::precise::Precise::stringAbs(&qty));
         m.insert("cost".to_string(), crate::precise::Precise::stringAbs(&self.safe_string_k(&trade, "amt", &[])));
         m.insert("fee".to_string(), Value::Null);
+        m.insert("info".to_string(), trade);
     m
 }), Some(&transactionMarket)));
         }
@@ -578,7 +579,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         let isStock: bool = assetClass.as_deref() == Some("STK");
         let isBond: bool = assetClass.as_deref() == Some("BOND");
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "fetchMarkets");
-        let baseTickerId: Value = self.safe_string2(&market, Value::Str("ticker".into()), Value::Str("symbol".into()), &[]);
+        let baseTickerId: Option<String> = self.safe_string2_opt(&market, Value::Str("ticker".into()), Value::Str("symbol".into()), &[]);
         let mut listingExchange: String = self.safe_string2(&market, Value::Str("listingExchange".into()), Value::Str("exchange".into()), &[Value::Str("default".into())]).as_str().unwrap_or("default").to_string();
         if isBond {
             // bonds trade across many venues (BONDDESKG, TRADEWEBG, ...) and are routed by SMART, the listing exchange is an arbitrary one of them
@@ -624,16 +625,16 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         let cryptoCmeFutureSymbols: crate::value::Dict = self.safe_dict_k_t(&options, "cryptoCmeFutureSymbols");
         let cryptoCboeFutureSymbols: crate::value::Dict = self.safe_dict_k_t(&options, "cryptoCboeFutureSymbols");
         let mut microNanoPrefix: String = "".to_string();
-        let mut base: Value = self.safe_currency_code(baseTickerId.as_str(), None).map(Value::from).unwrap_or(Value::Null);
+        let mut base: Value = self.safe_currency_code(baseTickerId.as_deref(), None).map(Value::from).unwrap_or(Value::Null);
         let mut contractSize: Option<String> = None;
         let mut expiry: Option<i64> = None;
         if isFut {
             if isCoinbaseDerivatives {
-                base = self.safe_string(&cryptoCoinbasePerpSymbols, &baseTickerId, &[baseTickerId.clone()]);
+                base = self.safe_string(&cryptoCoinbasePerpSymbols, &Value::from(&baseTickerId), &[Value::from(&baseTickerId)]);
             }  else if isCme {
-                base = self.safe_string(&cryptoCmeFutureSymbols, &baseTickerId, &[baseTickerId.clone()]);
+                base = self.safe_string(&cryptoCmeFutureSymbols, &Value::from(&baseTickerId), &[Value::from(&baseTickerId)]);
             }  else if isCfe {
-                base = self.safe_string(&cryptoCboeFutureSymbols, &baseTickerId, &[baseTickerId.clone()]);
+                base = self.safe_string(&cryptoCboeFutureSymbols, &Value::from(&baseTickerId), &[Value::from(&baseTickerId)]);
             }
         }
         if isPerp && !isCfd {
@@ -658,7 +659,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             }
         }  else if isBond {
             // every bond of an issuer has the same ticker, the coupon and the maturity tell them apart, US-T-4.125-270131 (US-T-270114 without a coupon)
-            base = baseTickerId.clone();
+            base = Value::from(&baseTickerId);
             let coupon: String = self.safe_string_k(&market, "coupon", &[Value::Str("".into())]).as_str().unwrap_or("").to_string(); // "No Coupon" for bills and strips
             if (coupon != "") && (!coupon.contains(" ")) {
                 base = Value::Str(format!("{}{}", Value::Str(format!("{}{}", base, "-").into()), coupon).into());
@@ -669,7 +670,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             }
         }  else if isStock || isCfd {
             // stock and cfd tickers are not currencies, skip commonCurrencies remapping, 'BRK B' -> 'BRK.B'
-            let tickerParts: crate::value::List = crate::value::List::new(if let Some(__s) = baseTickerId.as_str() { __s.split(" ").map(Value::from).collect() } else { Vec::new() });
+            let tickerParts: crate::value::List = crate::value::List::new(if let Some(__s) = baseTickerId.as_deref() { __s.split(" ").map(Value::from).collect() } else { Vec::new() });
             base = Value::Str(tickerParts.iter().map(Value::to_string).collect::<Vec<String>>().join(".").into());
             if isCfd {
                 contractSize = Some("1".to_string()); // one cfd is one share or index point, the multiplier is reported as 0 or 1
@@ -703,7 +704,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
         m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
         m.insert("base".to_string(), base);
-        m.insert("baseId".to_string(), baseTickerId);
+        m.insert("baseId".to_string(), Value::from(&baseTickerId));
         m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
         m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), Value::from(marketType));
@@ -768,7 +769,6 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         //     {
         //         "ledger": { "USD": { "cashbalance": 1000.0, ... }, "BASE": { "timestamp": 1702582321, ... } },
@@ -776,12 +776,12 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         //         "orders": [ { "conid": 479624278, "side": "BUY", "status": "Submitted", "price": "80000", "remainingQuantity": 0.001, "cashCcy": "USD", ... } ]
         //     }
         //
-        let ledger: crate::value::Dict = self.safe_dict_k_or(&response, "ledger", &response);
-        let positions: crate::value::List = self.safe_list_k_t(&response, "positions");
-        let orders: crate::value::List = self.safe_list_k_t(&response, "orders");
+        let ledger: crate::value::Dict = self.safe_dict_k_or(response, "ledger", &Value::from(response));
+        let positions: crate::value::List = self.safe_list_k_t(response, "positions");
+        let orders: crate::value::List = self.safe_list_k_t(response, "orders");
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         // cash, from the ledger
@@ -894,7 +894,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         }
         }
         // every currency of the ledger and the positions gets a 'used' when the open orders were fetched, so that 'free' is computed
-        if (matches!(&response, Value::Dict(__d) if __d.contains_key("orders"))) {
+        if (matches!(response, Some(__d) if __d.contains_key("orders"))) {
             let codes: Vec<Value> = Value::Array(result.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             {
                                 let mut i: i64 = 0;
@@ -1045,13 +1045,10 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
         let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
-        let params = get_arg(optional_args, 2, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         let __api_empty = Vec::new();
         let api = api.as_array().unwrap_or(&__api_empty);
-        let implodedPath: Option<String> = self.ibkr_implode_path(path, params.clone());
+        let implodedPath: Option<String> = self.ibkr_implode_path(path, &params);
         let apiBase: Option<&str> = api.get(0).and_then(Value::as_str);
         let apiUrl: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::from(apiBase.as_deref()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let baseUrl: String = format!("{}{}", apiUrl, implodedPath.as_deref().unwrap_or("null"));
@@ -1090,7 +1087,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
 }));
         }
         self.ibkr_check_oauth_credentials();
-        let mut oauthParams: crate::value::Dict = self.ibkr_oauth_base(self.options.get("consumer_key").cloned().unwrap_or(Value::Null), self.apiKey.as_str().unwrap_or_default());
+        let mut oauthParams: crate::value::Dict = self.ibkr_oauth_base(self.options.get("consumer_key").cloned().unwrap_or(Value::Null), self.apiKey.as_deref().unwrap_or_default());
         if isLiveSessionTokenRequest {
             // the live session token request is signed with RSA-SHA256,
             // its parameters (diffie_hellman_challenge) are sent as oauth parameters in the Authorization header
@@ -1098,12 +1095,12 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             let signatureKey: Value = self.read_file(self.options.get("signaturePemPath").cloned().unwrap_or(Value::Null));
             std::sync::Arc::make_mut(&mut oauthParams).insert("oauth_signature_method".into(), Value::Str("RSA-SHA256".into()));
             let mut authParams: crate::value::Dict = self.extend_t(&oauthParams, &[&query]);
-            let auth: Value = self.ibkr_base_string(method.as_str().unwrap_or_default(), baseUrl.as_str(), &authParams, &[Value::from(accessTokenSecretHex)]).map(Value::from).unwrap_or(Value::Null);
+            let auth: Value = self.ibkr_base_string(method.as_str().unwrap_or_default(), baseUrl.as_str(), Some(&authParams), &[Value::from(accessTokenSecretHex)]).map(Value::from).unwrap_or(Value::Null);
             let signature: String = self.rsa(auth.as_str().unwrap_or(""), signatureKey.as_str().unwrap_or(""), "sha256");
             std::sync::Arc::make_mut(&mut authParams).insert("oauth_signature".into(), self.ibkr_encrypt(signature.as_str()).map(Value::from).unwrap_or(Value::Null));
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("Authorization".to_string(), self.ibkr_auth_header(&authParams).map(Value::from).unwrap_or(Value::Null));
+                    m.insert("Authorization".to_string(), self.ibkr_auth_header(Some(&authParams)).map(Value::from).unwrap_or(Value::Null));
                     m.insert("User-Agent".to_string(), Value::Str("ccxt".into()));
                 m
             }));
@@ -1124,12 +1121,12 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             }  else if hasQuery {
                 requestBody = json_stringify(&query).as_str().map(str::to_owned);
             }
-            let auth: Option<String> = self.ibkr_base_string(method.as_str().unwrap_or_default(), baseUrl.as_str(), Value::from(&signingParams), &[]);
+            let auth: Option<String> = self.ibkr_base_string(method.as_str().unwrap_or_default(), baseUrl.as_str(), Some(&signingParams), &[]);
             let signature: String = self.hmac(self.encode(auth.map(Value::from).unwrap_or(Value::Null)), self.base64_to_binary(liveSessionToken.map(Value::from).unwrap_or(Value::Null), &[]), "sha256", &[Value::Str("base64".into())]);
             std::sync::Arc::make_mut(&mut oauthParams).insert("oauth_signature".into(), self.ibkr_encrypt(signature.as_str()).map(Value::from).unwrap_or(Value::Null));
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("Authorization".to_string(), self.ibkr_auth_header(&oauthParams).map(Value::from).unwrap_or(Value::Null));
+                    m.insert("Authorization".to_string(), self.ibkr_auth_header(Some(&oauthParams)).map(Value::from).unwrap_or(Value::Null));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
                     m.insert("User-Agent".to_string(), Value::Str("ccxt".into()));
                 m
@@ -1195,7 +1192,7 @@ impl crate::exchange_generated::ExchangeBase for Interactivebrokers {
                 "fetch_portfolio_accounts" => crate::Value::Arr(self.fetch_portfolio_accounts(&args[..]).await),
                 "fetch_positions" => crate::types::IntoRaw::into_raw(self.fetch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_positions_for_symbol" => crate::types::IntoRaw::into_raw(self.fetch_positions_for_symbol(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_sec_with_details" => crate::Value::Arr(self.fetch_sec_with_details(args.get(0).cloned().unwrap_or(crate::Value::Null)).await),
+                "fetch_sec_with_details" => crate::Value::Arr(self.fetch_sec_with_details(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref()).await),
                 "fetch_service_accounts" => crate::Value::Dict(self.fetch_service_accounts(&args[..]).await),
                 "fetch_status" => crate::types::IntoRaw::into_raw(self.fetch_status(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_stock_markets" => self.fetch_stock_markets(&args[..]).await,
@@ -1221,7 +1218,7 @@ impl crate::exchange_generated::ExchangeBase for Interactivebrokers {
                 "ibkr_is_gateway_request" => self.ibkr_is_gateway_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default()),
                 "ibkr_oauth_base" => crate::Value::Dict(self.ibkr_oauth_base(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "ibkr_path_params" => crate::Value::Arr(self.ibkr_path_params(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "ibkr_snapshot_ready" => self.ibkr_snapshot_ready(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()),
+                "ibkr_snapshot_ready" => self.ibkr_snapshot_ready(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()),
                 "load_account_id" => { let __t = self.load_account_id(&args[..]).await; Value::from(vec![__t.0, Value::Dict(__t.1)]) },
                 "load_markets" => crate::types::IntoRaw::into_raw(self.load_markets(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).cloned().unwrap_or_default()).await),
                 "markets_endpoint_call" => self.markets_endpoint_call(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..]).await,
@@ -2728,7 +2725,7 @@ impl Interactivebrokers {
         let encryptionKey: Value = self.read_file(Value::from(encryptionPemPath));
         let dhPrime: Value = self.convert_to_big_int(Value::Str(format!("{}{}", Value::Str("0x".into()), self.read_dh_param(Value::from(dhParamPemPath))).into()));
         // the access token secret is encrypted with the consumer's public encryption key
-        let decrypted: Value = self.decrypt_private_key(encryptionKey, self.secret.clone());
+        let decrypted: Value = self.decrypt_private_key(encryptionKey, Value::from(&self.secret));
         let accessTokenSecretHex: String = self.binary_to_base16(decrypted, &[]);
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("accessTokenSecretHex".into(), Value::from(accessTokenSecretHex.as_str())); }; // prepended to the signature base string in sign ()
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("serviceAccountsLoaded".into(), Value::Bool(false)); }; // a new brokerage session needs iserver/accounts again
@@ -3390,8 +3387,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             promises.push(self.fetch_bond_markets(&[Value::Dict(params)]).await);
         }
         let results: Value = Value::from(promises);
-        let markets: Value = Value::Arr(self.arrays_concat(results));
-        return self.ibkr_disambiguate_contract_symbols(markets);
+        let markets: crate::value::List = self.arrays_concat(results);
+        return self.ibkr_disambiguate_contract_symbols(Value::from(&markets));
         Value::Null
         }).await?))
     }
@@ -3416,7 +3413,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (markets.len() as i64) } {
-            let mut market: Value = self.extend(Value::Map({
+            let mut market: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             }), &[markets.get(i as usize).cloned().unwrap_or(Value::Null)]);
@@ -3443,7 +3440,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     base = format!("{}{}", Value::Str(format!("{}{}", marketBase, ".").into()), marketId);
                     newSymbol = format!("{}{}", base, quoteAndSettle);
                 }
-                market = self.extend(market, &[Value::Map({
+                market = self.extend_t(&market, &[Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("symbol".to_string(), Value::from(newSymbol));
                         m.insert("base".to_string(), Value::from(base));
@@ -3452,7 +3449,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             let finalSymbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
             seen.insert(finalSymbol.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
-            result.push(market);
+            result.push(Value::from(&market));
         }
         }
         return Value::from(result);
@@ -3460,9 +3457,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     Value::Null
 }
 
-    pub async fn fetch_sec_with_details(&mut self, plainEntries: impl Into<crate::Value>) -> crate::value::List {
-        let plainEntries: Value = plainEntries.into();
-        let detailIds: Vec<Value> = Value::Array(plainEntries.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+    pub async fn fetch_sec_with_details(&mut self, plainEntries: Option<&crate::value::Dict>) -> crate::value::List {
+        let detailIds: Vec<Value> = Value::Array(plainEntries.map(|__d| __d.as_ref()).map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         let mut entries: Vec<Value> = Vec::new();
         let numDetails: i64 = detailIds.len() as i64;
         if (numDetails == 0) {
@@ -3504,7 +3500,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 while { if !__for_first_8 { j += 1; } __for_first_8 = false; j < (secdefs.len() as i64) } {
                 let secdef: Value = secdefs.get(j as usize).cloned().unwrap_or(Value::Null);
                 let conid: String = self.safe_string_k(&secdef, "conid", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-                let entry: crate::value::Dict = (if let Value::Dict(__d) = &plainEntries { if let Some(Value::Dict(__m)) = __d.get(conid.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
+                let entry: crate::value::Dict = (if let Some(__d) = plainEntries { if let Some(Value::Dict(__m)) = __d.get(conid.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 entries.push(self.extend(entry, &[secdef]));
             }
             }
@@ -3563,7 +3559,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let detailMarkets: crate::value::List = self.fetch_sec_with_details(Value::Map(entries)).await;
+        let detailMarkets: crate::value::List = self.fetch_sec_with_details(Some(&std::sync::Arc::new(entries))).await;
         return Value::Arr(self.parse_markets(&detailMarkets));
 
     Value::Null
@@ -3626,7 +3622,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let detailMarkets: crate::value::List = self.fetch_sec_with_details(Value::Map(entries)).await;
+        let detailMarkets: crate::value::List = self.fetch_sec_with_details(Some(&std::sync::Arc::new(entries))).await;
         return Value::Arr(self.parse_markets(&detailMarkets));
 
     Value::Null
@@ -3724,9 +3720,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         })]).as_map().cloned().unwrap_or_default();
         let coinbaseDerivSymbols: crate::value::List = self.fetch_coinbase_derivatives_symbols().await;
-        let cmeSymbols: Value = Value::Array(cryptoCmeFutureSymbols.keys().cloned().map(Value::from).collect());
-        let cfeSymbols: Value = Value::Array(cryptoCboeFutureSymbols.keys().cloned().map(Value::from).collect());
-        let targetSymbols: Value = Value::Arr(self.arrays_concat(Value::from(vec![Value::Arr(coinbaseDerivSymbols), cmeSymbols, cfeSymbols])));
+        let cmeSymbols: crate::value::List = std::sync::Arc::new(cryptoCmeFutureSymbols.keys().cloned().map(Value::from).collect());
+        let cfeSymbols: crate::value::List = std::sync::Arc::new(cryptoCboeFutureSymbols.keys().cloned().map(Value::from).collect());
+        let targetSymbols: Value = Value::Arr(self.arrays_concat(Value::from(vec![Value::Arr(coinbaseDerivSymbols), Value::from(&cmeSymbols), Value::from(&cfeSymbols)])));
         let mut symbols: crate::value::List = std::sync::Arc::new(Vec::new());
         let targetSymbolsLength: i64 = targetSymbols.len() as i64;
         {
@@ -3789,7 +3785,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let details: crate::value::List = self.fetch_sec_with_details(Value::Map(entries)).await;
+        let details: crate::value::List = self.fetch_sec_with_details(Some(&std::sync::Arc::new(entries))).await;
         // generic tickers (e.g. SOL, XRP, ADA, XLM) are queried by bare symbol, so trsrv/futures can return
         // unrelated contracts listed on other venues (e.g. EUREX), only the crypto futures venues are kept
         let allowedVenues: crate::value::List = std::sync::Arc::new(vec![Value::Str("CME".into()), Value::Str("CFE".into()), Value::Str("COINDERIV".into())]);
@@ -3877,7 +3873,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let detailMarkets: Value = Value::Arr(self.fetch_sec_with_details(Value::Map(entries)).await);
+        let detailMarkets: crate::value::List = self.fetch_sec_with_details(Some(&std::sync::Arc::new(entries))).await;
         // keep the order of options.fetchMarkets.cfdExchanges, the first exchange wins the plain symbol on collisions
         let mut result: Vec<Value> = Vec::new();
         let detailMarketsLength: i64 = detailMarkets.len() as i64;
@@ -3890,7 +3886,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut j: i64 = 0;
                 let mut __for_first_27: bool = true;
                 while { if !__for_first_27 { j += 1; } __for_first_27 = false; j < detailMarketsLength } {
-                let listingExchange: String = self.safe_string_k(detailMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null), "listingExchange", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                let listingExchange: String = self.safe_string_k(Some(detailMarkets.as_ref()).map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null), "listingExchange", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 if (listingExchange == cfdExchange) {
                     result.push(self.safe_dict(&detailMarkets, Value::Int(j), &[]));
                 }
@@ -4005,7 +4001,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let detailMarkets: crate::value::List = self.fetch_sec_with_details(Value::Map(entries)).await;
+        let detailMarkets: crate::value::List = self.fetch_sec_with_details(Some(&std::sync::Arc::new(entries))).await;
         let markets: Vec<Value> = self.parse_markets(&detailMarkets).to_vec();
         // bonds sharing the issuer, coupon and maturity (e.g. a bill and a strip) are told apart by the conid, e.g. US-T-270215-265342934.SMART/USD
         let mut seen: indexmap::IndexMap<String, Value> = ({
@@ -4017,7 +4013,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_36: bool = true;
             while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < (markets.len() as i64) } {
-            let mut market: Value = self.extend(Value::Map({
+            let mut market: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             }), &[markets.get(i as usize).cloned().unwrap_or(Value::Null)]);
@@ -4030,7 +4026,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let listingExchange: String = self.safe_string_k(&marketInfo, "exchange", &[Value::Str("SMART".into())]).as_str().unwrap_or("SMART").to_string();
                 let base: String = format!("{}{}", Value::Str(format!("{}{}", marketBase, "-").into()), marketId);
                 symbol = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base, ".").into()), listingExchange).into()), "/").into()), marketQuote);
-                market = self.extend(market, &[Value::Map({
+                market = self.extend_t(&market, &[Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("symbol".to_string(), Value::from(symbol.as_str()));
                         m.insert("base".to_string(), Value::from(base));
@@ -4038,7 +4034,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 })]);
             }
             seen.insert(symbol, Value::Bool(true));
-            result.push(market);
+            result.push(Value::from(&market));
         }
         }
         return Value::from(result);
@@ -4084,7 +4080,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let markets: crate::value::List = self.fetch_sec_with_details(Value::Map(entries)).await;
+        let markets: crate::value::List = self.fetch_sec_with_details(Some(&std::sync::Arc::new(entries))).await;
         return Value::Arr(self.parse_markets(&markets));
 
     Value::Null
@@ -4225,7 +4221,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             while { if !__for_first_41 { i += 1; } __for_first_41 = false; i <= retries } {
             let __ws_arg_9 = self.extend(&request, &[&params]);
             response = self.webapi_get_v1_api_iserver_marketdata_snapshot(&[&__ws_arg_9]).await.unwrap_or_default();
-            if self.ibkr_snapshot_ready(&response, readyFields).as_bool() == Some(true) {
+            if self.ibkr_snapshot_ready(Some(&response), readyFields).as_bool() == Some(true) {
                 break;
             }
             if i < retries {
@@ -4236,11 +4232,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         return response;
 }
 
-    pub fn ibkr_snapshot_ready(&self, response: impl Into<crate::Value>, fieldIds: &[crate::Value]) -> Value {
-        let response: Value = response.into();
+    pub fn ibkr_snapshot_ready(&self, response: Option<&crate::value::List>, fieldIds: &[crate::Value]) -> Value {
         let numFields: i64 = fieldIds.len() as i64;
-        if (matches!(&response, Value::Arr(_))) {
-            let numItems: i64 = response.len() as i64;
+        if (response.is_some()) {
+            let numItems: i64 = response.map_or(0, |__a| __a.len()) as i64;
             if (numItems == 0) {
                 return Value::Bool(false);
             }
@@ -4253,7 +4248,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                         let mut j: i64 = 0;
                     let mut __for_first_42: bool = true;
                     while { if !__for_first_42 { j += 1; } __for_first_42 = false; j < numFields } {
-                    if (self.safe_string(response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), fieldIds.get(j as usize).cloned().unwrap_or(Value::Null), &[]) != Value::Null) {
+                    if (self.safe_string(response.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), fieldIds.get(j as usize).cloned().unwrap_or(Value::Null), &[]) != Value::Null) {
                         found = true;
                         break;
                     }
@@ -5725,7 +5720,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
         //         }
         //     ]
         //
-        let positions: crate::value::List = (if (response.is_some()) { response.clone().unwrap_or_default() } else { Default::default() });
+        let positions: crate::value::List = (if (response.is_some()) { response.unwrap_or_default() } else { Default::default() });
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -5756,16 +5751,14 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
         return Value::from(encoded.chars().skip(2).collect::<String>()).as_str().map(str::to_owned);
 }
 
-    pub fn ibkr_base_string(&self, method: &str, url: &str, params: impl Into<crate::Value>, optional_args: &[Value]) -> Option<String> {
-        let params: Value = params.into();
+    pub fn ibkr_base_string(&self, method: &str, url: &str, params: Option<&crate::value::Dict>, optional_args: &[Value]) -> Option<String> {
         let prepend = get_arg(optional_args, 0, Value::Str("".into()));
-        let query: String = self.rawencode(self.keysort(params, &[]), &[]);
+        let query: String = self.rawencode(self.keysort(Value::from(params), &[]), &[]);
         return Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", prepend, Value::from(method)).into()), "&").into()), self.ibkr_encrypt(url).map(Value::from).unwrap_or(Value::Null)).into()), "&").into()), self.ibkr_encrypt(query.as_str()).map(Value::from).unwrap_or(Value::Null)));
 }
 
-    pub fn ibkr_auth_header(&self, params: impl Into<crate::Value>) -> Option<String> {
-        let params: Value = params.into();
-        let sorted: Value = self.keysort(params, &[]);
+    pub fn ibkr_auth_header(&self, params: Option<&crate::value::Dict>) -> Option<String> {
+        let sorted: Value = self.keysort(Value::from(params), &[]);
         let mut keys: Vec<&str> = sorted.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         let mut parts: Vec<Value> = Vec::new();
         {
@@ -5876,10 +5869,10 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
  * @returns {boolean} true if the oauth credentials are set
  */
     pub fn ibkr_check_oauth_credentials(&self) -> Value {
-        if (self.apiKey == Value::Null) || (self.apiKey.as_str() == Some("")) {
+        if (self.apiKey.is_none()) || (self.apiKey.as_deref() == Some("")) {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " requires \"apiKey\" credential (the oauth access token), or set options[\"useGateway\"] to use the client portal gateway")));
         }
-        if (self.secret == Value::Null) || (self.secret.as_str() == Some("")) {
+        if (self.secret.is_none()) || (self.secret.as_deref() == Some("")) {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " requires \"secret\" credential (the encrypted oauth access token secret), or set options[\"useGateway\"] to use the client portal gateway")));
         }
         let consumerKey: Option<String> = self.safe_string_k_opt(&self.options, "consumer_key", &[]);
@@ -5932,10 +5925,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
     pub async fn request(&mut self, mut path: Value, optional_args: &[Value]) -> Value {
         let api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
-        let params = get_arg(optional_args, 2, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         let config = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -5962,7 +5952,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
             let mut __for_first_53: bool = true;
             while { if !__for_first_53 { i += 1; } __for_first_53 = false; i <= retries } {
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-                return self.fetch2(path.clone(), &[api.clone(), method.clone(), params.clone(), config.clone()]).await;
+                return self.fetch2(path.clone(), &[api.clone(), method.clone(), Value::from(&params), config.clone()]).await;
              #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
                 let message: Option<String> = self.exception_message(e.clone(), &[Value::Bool(false)]).as_str().map(str::to_owned);

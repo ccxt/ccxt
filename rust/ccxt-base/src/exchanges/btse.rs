@@ -871,7 +871,7 @@ impl crate::exchange::DerivedExchange for Btse {
             let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha384", &[]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("request-api".to_string(), self.apiKey.clone());
+                    m.insert("request-api".to_string(), Value::from(&self.apiKey));
                     m.insert("request-nonce".to_string(), Value::from(self.number_to_string(Value::from(nonce))));
                     m.insert("request-sign".to_string(), Value::from(signature));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
@@ -947,7 +947,7 @@ impl crate::exchange_generated::ExchangeBase for Btse {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "nonce" => crate::Value::from(self.nonce()),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate_history" => Value::Dict(self.parse_funding_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2219,16 +2219,15 @@ impl Btse {
             let __ws_arg_3 = self.extend(Value::Map(request), &[&paramsWallet]);
             response = self.private_get_futures_api_v23_user_wallet(&[&__ws_arg_3]).await.unwrap_or_default();
         }
-        return Value::Dict(self.parse_balance_list(&response));
+        return Value::Dict(self.parse_balance_list(Some(&response)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
         let mut totals: indexmap::IndexMap<String, Value> = ({
@@ -2246,8 +2245,8 @@ impl Btse {
         {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
-            while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (response.len() as i64) } {
-            let row: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (response.map_or(0, |__a| __a.len()) as i64) } {
+            let row: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let assets: Option<crate::value::List> = self.safe_list_k_o(&row, "assets");
             if (assets.is_some()) {
                 // futures wallet row: per-currency totals in assets, locked amounts in assetsInUse
@@ -2437,8 +2436,8 @@ impl Btse {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchMarketLeverageTiers() supports contract markets only")));
         }
         let result: crate::types::LeverageTiers = (match self.fetch_leverage_tiers(Some(vec![symbol.to_string()]), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let tiers: Value = self.safe_list(crate::types::IntoRaw::into_raw(result), symbol, &[]);
-        return tiers;
+        let tiers: Option<crate::value::List> = self.safe_list_o(crate::types::IntoRaw::into_raw(result), symbol);
+        return Value::from(&tiers);
         Value::Null
         }).await?))
     }
@@ -3875,8 +3874,8 @@ impl Btse {
         }
         // the endpoints have no server side time filters, accept a bare array
         // and a data envelope and filter client-side
-        let rows: Value = self.safe_list_k(&response, "data", &[Value::from(&response)]);
-        return Value::Arr(self.parse_orders(rows, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
+        let rows: crate::value::List = self.safe_list_k_or(&response, "data", Value::from(&response));
+        return Value::Arr(self.parse_orders(Value::from(&rows), market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

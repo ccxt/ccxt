@@ -287,11 +287,10 @@ impl crate::exchange::DerivedExchange for Bitbns {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let timestamp: Option<i64> = None;
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(Value::from(timestamp)));
             m
@@ -424,7 +423,7 @@ impl crate::exchange::DerivedExchange for Bitbns {
             m
         });
         if (apiName.as_deref() != Some("www")) {
-            requestHeaders.insert("X-BITBNS-APIKEY".into(), self.apiKey.clone());
+            requestHeaders.insert("X-BITBNS-APIKEY".into(), Value::from(&self.apiKey));
         }
         let baseUrl: Option<String> = self.implode_hostname(baseApiUrl.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", baseUrl.as_deref().unwrap_or("null"), "/").into()), self.implode_params(Value::from(path), &params));

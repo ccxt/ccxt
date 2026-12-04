@@ -62,7 +62,7 @@ impl crate::exchange::DerivedExchange for Kucoin {
     fn parse_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let trade: Value = trade.into();
         if (self.safe_string_k(&trade, "liquidityRole", &[]) != Value::Null) {
-            return Some(self.parse_my_uta_trade(trade.clone(), market));
+            return Some(self.parse_my_uta_trade(trade, market));
         }
         let marketId: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
@@ -483,7 +483,7 @@ impl crate::exchange::DerivedExchange for Kucoin {
         //
         let mut referenceId: Option<String> = None;
         if (context.is_some()) && (context.as_deref() != Some("")) {
-            let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _try_result: Result<Value, String> = '__try: {
                 let parsed: Value = crate::serde_json::from_str::<crate::serde_json::Value>(context.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null);
                 let orderId: Option<String> = self.safe_string_k_opt(&parsed, "orderId", &[]);
                 let tradeId: Option<String> = self.safe_string_k_opt(&parsed, "tradeId", &[]);
@@ -493,7 +493,7 @@ impl crate::exchange::DerivedExchange for Kucoin {
                 }  else {
                     referenceId = orderId;
                 }
-             #[allow(unreachable_code)] { Value::Null }}));
+             #[allow(unreachable_code)] { Ok(Value::Null) }};
 if _try_result.is_err() {
                 referenceId = context;
             }
@@ -1412,7 +1412,7 @@ if _try_result.is_err() {
         }
         let query: Value = self.omit(paramsOmitted, self.extract_params(Value::from(path)), &[]);
         let mut endpart: Option<String> = Some("".to_string());
-        let mut headersBase: Value = Value::Map({
+        let mut headersBase: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
@@ -1431,10 +1431,10 @@ if _try_result.is_err() {
                 }
                 endpart = json_stringify(&query).as_str().map(str::to_owned);
                 bodyJson = endpart.clone();
-                if let Value::Dict(__d) = &mut headersBase { std::sync::Arc::make_mut(__d).insert("Content-Type".into(), Value::Str("application/json".into())); }
+                { let __d = &mut headersBase; std::sync::Arc::make_mut(__d).insert("Content-Type".into(), Value::Str("application/json".into())); }
             }
         }
-        let mut headersResult: Value = headersBase.clone();
+        let mut headersResult: Value = Value::from(&headersBase);
         let isFuturePrivate: bool = apiName.as_deref() == Some("futuresPrivate");
         let isPrivate: bool = apiName.as_deref() == Some("private");
         let isBroker: bool = apiName.as_deref() == Some("broker");
@@ -1442,23 +1442,23 @@ if _try_result.is_err() {
         if isPrivate || isFuturePrivate || isBroker || isEarn || isUtaPrivate {
             self.check_required_credentials(&[]);
             let timestamp: String = format!("{}", <Self as crate::exchange_generated::ExchangeBase>::nonce(self));
-            let mut headersSigned: Value = self.extend(Value::Map({
+            let mut headersSigned: crate::value::Dict = self.extend_t(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("KC-API-KEY-VERSION".to_string(), Value::Str("2".into()));
-                    m.insert("KC-API-KEY".to_string(), self.apiKey.clone());
+                    m.insert("KC-API-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("KC-API-TIMESTAMP".to_string(), Value::from(timestamp.as_str()));
                 m
-            }), &[headersBase]);
+            }), &[Value::from(&headersBase)]);
             let apiKeyVersion: Option<String> = self.safe_string_k_opt(&headersSigned, "KC-API-KEY-VERSION", &[]);
             if (apiKeyVersion.as_deref() == Some("2")) {
                 let passphrase: String = self.hmac(self.encode(self.password.clone()), self.encode(&self.secret), "sha256", &[Value::Str("base64".into())]);
-                if let Value::Dict(__d) = &mut headersSigned { std::sync::Arc::make_mut(__d).insert("KC-API-PASSPHRASE".into(), Value::from(passphrase)); }
+                { let __d = &mut headersSigned; std::sync::Arc::make_mut(__d).insert("KC-API-PASSPHRASE".into(), Value::from(passphrase)); }
             }  else {
-                if let Value::Dict(__d) = &mut headersSigned { std::sync::Arc::make_mut(__d).insert("KC-API-PASSPHRASE".into(), self.password.clone()); }
+                { let __d = &mut headersSigned; std::sync::Arc::make_mut(__d).insert("KC-API-PASSPHRASE".into(), self.password.clone()); }
             }
             let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", timestamp, method).into()), endpoint).into()), endpart.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("base64".into())]);
-            if let Value::Dict(__d) = &mut headersSigned { std::sync::Arc::make_mut(__d).insert("KC-API-SIGN".into(), Value::from(signature)); }
+            { let __d = &mut headersSigned; std::sync::Arc::make_mut(__d).insert("KC-API-SIGN".into(), Value::from(signature)); }
             let mut partner: Value = self.safe_dict_k(&self.options, "partner", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1469,19 +1469,19 @@ if _try_result.is_err() {
             let partnerId: Option<String> = self.safe_string_k_opt(&partner, "id", &[]);
             let partnerSecret: Option<String> = self.safe_string2_opt(&partner, Value::Str("secret".into()), Value::Str("key".into()), &[]);
             if (partnerId.is_some()) && (partnerSecret.is_some()) {
-                let partnerPayload: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, partnerId.as_deref().unwrap_or("null")).into()), self.apiKey);
+                let partnerPayload: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, partnerId.as_deref().unwrap_or("null")).into()), self.apiKey.as_deref().unwrap_or("null"));
                 let partnerSignature: String = self.hmac(self.encode(Value::from(partnerPayload)), self.encode(partnerSecret.map(Value::from).unwrap_or(Value::Null)), "sha256", &[Value::Str("base64".into())]);
-                if let Value::Dict(__d) = &mut headersSigned { std::sync::Arc::make_mut(__d).insert("KC-API-PARTNER-SIGN".into(), Value::from(partnerSignature)); }
-                if let Value::Dict(__d) = &mut headersSigned { std::sync::Arc::make_mut(__d).insert("KC-API-PARTNER".into(), partnerId.map(Value::from).unwrap_or(Value::Null)); }
-                if let Value::Dict(__d) = &mut headersSigned { std::sync::Arc::make_mut(__d).insert("KC-API-PARTNER-VERIFY".into(), Value::Str("true".into())); }
+                { let __d = &mut headersSigned; std::sync::Arc::make_mut(__d).insert("KC-API-PARTNER-SIGN".into(), Value::from(partnerSignature)); }
+                { let __d = &mut headersSigned; std::sync::Arc::make_mut(__d).insert("KC-API-PARTNER".into(), partnerId.map(Value::from).unwrap_or(Value::Null)); }
+                { let __d = &mut headersSigned; std::sync::Arc::make_mut(__d).insert("KC-API-PARTNER-VERIFY".into(), Value::Str("true".into())); }
             }
             if isBroker {
                 let brokerName: Option<String> = self.safe_string_k_opt(&partner, "name", &[]);
                 if (brokerName.is_some()) {
-                    if let Value::Dict(__d) = &mut headersSigned { std::sync::Arc::make_mut(__d).insert("KC-BROKER-NAME".into(), brokerName.map(Value::from).unwrap_or(Value::Null)); }
+                    { let __d = &mut headersSigned; std::sync::Arc::make_mut(__d).insert("KC-BROKER-NAME".into(), brokerName.map(Value::from).unwrap_or(Value::Null)); }
                 }
             }
-            headersResult = headersSigned;
+            headersResult = Value::from(&headersSigned);
         }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
@@ -1615,7 +1615,7 @@ impl crate::exchange_generated::ExchangeBase for Kucoin {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "handle_hf_and_params" => { let __t = self.handle_hf_and_params(&args[..].iter().collect::<Vec<_>>()); Value::from(vec![__t.0.map_or(Value::Null, Value::Bool), Value::Dict(__t.1)]) },
-                "is_futures_method" => self.is_futures_method(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)),
+                "is_futures_method" => self.is_futures_method(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()),
                 "is_hf_or_mining" => self.is_hf_or_mining(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref()),
                 "is_uta_enabled" => self.is_uta_enabled(&args[..]).await,
                 "load_migration_status" => self.load_migration_status(&args[..].iter().collect::<Vec<_>>()).await,
@@ -1625,7 +1625,7 @@ impl crate::exchange_generated::ExchangeBase for Kucoin {
                 "parse_balance_helper" => Value::Dict(self.parse_balance_helper(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_borrow_rate_histories" => crate::Value::Dict(self.parse_borrow_rate_histories(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64))),
+                "parse_borrow_rate_histories" => crate::Value::Dict(self.parse_borrow_rate_histories(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64))),
                 "parse_contract_order" => Value::Dict(self.parse_contract_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_contract_ticker" => Value::Dict(self.parse_contract_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_contract_trade" => Value::Dict(self.parse_contract_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -5770,10 +5770,9 @@ impl Kucoin {
     }
 
 
-    pub fn is_futures_method(&self, methodName: &str, params: impl Into<crate::Value>) -> Value {
-        let mut params: Value = params.into();
+    pub fn is_futures_method(&self, methodName: &str, params: Option<&crate::value::Dict>) -> Value {
         let __params_empty = indexmap::IndexMap::new();
-        let params = params.as_map().unwrap_or(&__params_empty);
+        let params = params.map(|__d| __d.as_ref()).unwrap_or(&__params_empty);
         //
         // Helper
         // @methodName (string): The name of the method
@@ -5781,7 +5780,7 @@ impl Kucoin {
         // @return: true if the method used is meant for futures trading, false otherwise
         //
         let defaultType: String = self.safe_string2(&self.options, Value::from(methodName), Value::Str("defaultType".into()), &[Value::Str("trade".into())]).as_str().unwrap_or("trade").to_string();
-        let requestedType: Option<String> = (match params.get("type") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::from(defaultType) }).as_str().map(str::to_owned);
+        let requestedType: Option<String> = (match params.get("type") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => (Value::from(defaultType)).as_str().map(str::to_owned) });
         let accountsByType: crate::value::Dict = self.safe_dict_k_t(&self.options, "accountsByType");
         let type_var: Option<String> = self.safe_string_opt(&accountsByType, requestedType.map(Value::from).unwrap_or(Value::Null), &[]);
         if (type_var.is_none()) {
@@ -6716,7 +6715,7 @@ impl Kucoin {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -6728,7 +6727,7 @@ impl Kucoin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_deterministic("fetchContractOHLCV", symbol.as_str(), since, limit, timeframe.as_str(), &[&Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_deterministic("fetchContractOHLCV", symbol.as_str(), since, limit, Some(timeframe), &[&Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -6742,7 +6741,7 @@ impl Kucoin {
         if (parsedTimeframe.is_some()) {
             request.insert("granularity".into(), Value::from(parsedTimeframe));
         }  else {
-            request.insert("granularity".into(), timeframe.clone());
+            request.insert("granularity".into(), Value::from(timeframe));
         }
         let duration: i64 = ((self.parse_timeframe(&timeframe)) * 1000);
         let now: i64 = self.milliseconds(); // required param
@@ -6775,7 +6774,7 @@ impl Kucoin {
         //    }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_ohlc_vs(&data, Some(&market), &[timeframe, Value::from(sinceResolved), Value::from(limitResolved)]));
+        return Value::Arr(self.parse_ohlc_vs(&data, Some(&market), &[Value::from(timeframe), Value::from(sinceResolved), Value::from(limitResolved)]));
         Value::Null
         }).await?))
     }
@@ -7083,7 +7082,7 @@ impl Kucoin {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let limit = get_arg(optional_args, 0, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -7106,10 +7105,10 @@ impl Kucoin {
         let paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.1;
         if utaOption {
             // the endpoint returns a single level when limit is omitted and rejects values above 1000, so request the full book instead
-            if (limit == Value::Null) || (limit.as_f64().unwrap_or(f64::NAN) > ((1000i64) as f64)) {
+            if (limit.is_none()) || (limit.map_or(f64::NAN, |__n| __n as f64) > ((1000i64) as f64)) {
                 request.insert("limit".into(), Value::Str("FULL".into()));
             }  else {
-                request.insert("limit".into(), limit);
+                request.insert("limit".into(), Value::from(limit));
             }
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
             if (type_var.as_deref() == Some("spot")) || (type_var.as_deref() == Some("margin")) {
@@ -7123,13 +7122,13 @@ impl Kucoin {
             if (level != 2) && (true) {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchOrderBook() can only return level 2")));
             }
-            if (limit == Value::Null) {
+            if (limit.is_none()) {
                 // full L2 snapshot - required for correct ws diff-sync: the futures delta
                 // stream covers the whole book while depth20/depth100 truncate the snapshot,
                 // see https://github.com/ccxt/ccxt/issues/22063
                 let __ws_arg_23 = self.extend(Value::Map(request), &[&paramsMarketType]);
                 response = self.futures_public_get_level2_snapshot(&[&__ws_arg_23]).await;
-            }  else if (limit.as_f64() == Some(20.0)) {
+            }  else if (limit.map(|__n| __n as f64) == Some(20.0)) {
                 //
                 //     {
                 //         "code": "200000",
@@ -7150,23 +7149,23 @@ impl Kucoin {
                 //
                 let __ws_arg_24 = self.extend(Value::Map(request), &[&paramsMarketType]);
                 response = self.futures_public_get_level2_depth20(&[&__ws_arg_24]).await;
-            }  else if (limit.as_f64() == Some(100.0)) {
+            }  else if (limit.map(|__n| __n as f64) == Some(100.0)) {
                 let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsMarketType]);
                 response = self.futures_public_get_level2_depth100(&[&__ws_arg_25]).await;
             }  else {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchOrderBook() limit argument must be 20 or 100")));
             }
-        }  else if !isAuthenticated || (limit != Value::Null) {
+        }  else if !isAuthenticated || (limit.is_some()) {
             if (level == 2) {
                 request.insert("level".into(), Value::from(level));
-                if (limit != Value::Null) {
-                    if (limit.as_f64() == Some(20.0)) || (limit.as_f64() == Some(100.0)) {
-                        request.insert("limit".into(), limit.clone());
+                if (limit.is_some()) {
+                    if (limit.map(|__n| __n as f64) == Some(20.0)) || (limit.map(|__n| __n as f64) == Some(100.0)) {
+                        request.insert("limit".into(), Value::from(limit));
                     }  else {
                         panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOrderBook() limit argument must be 20 or 100")));
                     }
                 }
-                request.insert("limit".into(), (if (limit != Value::Null) { limit } else { Value::Int(100) }));
+                request.insert("limit".into(), (if (limit.is_some()) { Value::from(limit) } else { Value::Int(100) }));
             }
             let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsMarketType]);
             response = self.public_get_market_orderbook_level_level_limit(&[&__ws_arg_26]).await;
@@ -9617,24 +9616,24 @@ impl Kucoin {
         let mut uta: bool = self.is_uta_enabled(&[]).await.as_bool().unwrap_or_default();
         let mut paramsRequest: Option<crate::value::Dict> = None;
         { let __destr_tmp = self.handle_option_bool_and_params(params, Value::Str("fetchOrder".into()), Value::Str("uta".into()), &[Value::Bool(uta)]); uta = __destr_tmp.0 == Some(true); paramsRequest = Some(__destr_tmp.1); }
-        let mut paramsOmitted: Value = Value::from(&paramsRequest);
+        let mut paramsOmitted: Option<crate::value::Dict> = paramsRequest.as_ref().map(std::sync::Arc::clone);
         if uta {
-            paramsOmitted = self.omit(Value::from(&paramsRequest), Value::Str("uta".into()), &[]);
+            paramsOmitted = self.omit_o(Value::from(&paramsRequest), Value::Str("uta".into()), &[]);
         }
         if uta {
-            return self.fetch_uta_order(id.as_str(), symbol.as_str(), &[&paramsOmitted]).await;
+            return self.fetch_uta_order(id.as_str(), symbol.as_str(), &[&Value::from(&paramsOmitted)]).await;
         }
         let mut marketType: Option<String> = None;
         if (symbol == Value::Null) {
-            { let __destr_tmp = self.handle_market_type_and_params(Value::Str("fetchOrder".into()), None, &[&paramsOmitted]); marketType = __destr_tmp.0.as_str().map(str::to_owned); paramsOmitted = Value::Dict(__destr_tmp.1); }
+            { let __destr_tmp = self.handle_market_type_and_params(Value::Str("fetchOrder".into()), None, &[&Value::from(&paramsOmitted)]); marketType = __destr_tmp.0.as_str().map(str::to_owned); paramsOmitted = Some(__destr_tmp.1); }
         }  else {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             marketType = Some((market).market_type.clone());
         }
         if (marketType.as_deref() == Some("spot")) || (marketType.as_deref() == Some("margin")) {
-            return self.fetch_spot_order(id.as_str().unwrap_or_default(), symbol.as_str(), &[&paramsOmitted]).await;
+            return self.fetch_spot_order(id.as_str().unwrap_or_default(), symbol.as_str(), &[&Value::from(&paramsOmitted)]).await;
         }  else {
-            return self.fetch_contract_order(id.as_str(), symbol.as_str(), &[&paramsOmitted]).await;
+            return self.fetch_contract_order(id.as_str(), symbol.as_str(), &[&Value::from(&paramsOmitted)]).await;
         }
         Value::Null
         }).await?))
@@ -9964,7 +9963,7 @@ impl Kucoin {
 }));
         let __params_empty = indexmap::IndexMap::new();
         let params = params.as_map().unwrap_or(&__params_empty);
-        let mut tradeType: Value = (match params.get("tradeType") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null });
+        let mut tradeType: Value = (match params.get("tradeType") { Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null });
         if (tradeType == Value::Null) {
             if isContractMarket {
                 tradeType = Value::Str("FUTURES".into());
@@ -11543,7 +11542,7 @@ impl Kucoin {
         let transaction: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&data), Some(&currency)).unwrap_or_default();
         // the response only has the withdrawalId
         let __ws_arg_104 = self.parse_number(amountString.map(Value::from).unwrap_or(Value::Null), &[]);
-        let withdrawal: Value = self.extend(transaction, &[Value::Map({
+        let withdrawal: crate::value::Dict = self.extend_t(transaction, &[Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("withdrawal".into()));
                 m.insert("amount".to_string(), __ws_arg_104);
@@ -11551,7 +11550,7 @@ impl Kucoin {
                 m.insert("addressTo".to_string(), Value::from(address));
             m
         })]);
-        return withdrawal;
+        return Value::from(&withdrawal);
         Value::Null
         }).await?))
     }
@@ -11595,7 +11594,7 @@ impl Kucoin {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -11606,12 +11605,12 @@ impl Kucoin {
         let accountsByType: crate::value::Dict = self.safe_dict_k_t(&self.options, "accountsByType");
         let accountId: Option<String> = self.safe_string_opt(&accountsByType, Value::from(accountType.as_deref()), &[&accountType]);
         if (accountId.as_deref() == Some("contract")) {
-            return self.fetch_contract_deposits(code.as_str(), since.as_i64(), limit.as_i64(), &[&Value::from(&paramsRequest)]).await;
+            return self.fetch_contract_deposits(code.as_str(), since.as_i64(), limit, &[&Value::from(&paramsRequest)]).await;
         }
         let mut paginate: bool = false;
         { let __destr_tmp = self.handle_option_bool_and_params(&paramsRequest, Value::Str("fetchDeposits".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsRequest = __destr_tmp.1; }
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchDeposits".into()), &[&code, &since, &limit, &Value::from(&paramsRequest)]).await;
+            return self.fetch_paginated_call_dynamic(Value::Str("fetchDeposits".into()), &[&code, &since, &Value::from(limit), &Value::from(&paramsRequest)]).await;
         }
         let mut request: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
@@ -11622,11 +11621,11 @@ impl Kucoin {
             currency = Some(self.currency(code.as_str()));
             std::sync::Arc::make_mut(&mut request).insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
-        if (limit != Value::Null) {
-            if limit.as_f64().unwrap_or(f64::NAN) < ((10i64) as f64) {
+        if (limit.is_some()) {
+            if limit.map_or(f64::NAN, |__n| __n as f64) < ((10i64) as f64) {
                 std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::Int(10)); // minimum page size, the result is trimmed to the limit
             }  else {
-                std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), limit.clone());
+                std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::from(limit));
             }
         }
         { let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), request, &paramsRequest, &[]); request = __until0; paramsRequest = __until1; }
@@ -11683,7 +11682,7 @@ impl Kucoin {
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let items: crate::value::List = self.safe_list_k_t(&data, "items");
-        return Value::Arr(self.parse_transactions(&items, currency.as_ref(), &[&since, &limit, &Value::Map({
+        return Value::Arr(self.parse_transactions(&items, currency.as_ref(), &[&since, &Value::from(limit), &Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::Str("deposit".into()));
     m
@@ -11788,7 +11787,7 @@ impl Kucoin {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -11799,13 +11798,13 @@ impl Kucoin {
         let accountsByType: crate::value::Dict = self.safe_dict_k_t(&self.options, "accountsByType");
         let accountId: Option<String> = self.safe_string_opt(&accountsByType, Value::from(accountType.as_deref()), &[&accountType]);
         if (accountId.as_deref() == Some("contract")) {
-            return self.fetch_contract_withdrawals(code.as_str(), since.as_i64(), limit.as_i64(), &[&Value::from(&paramsRequest)]).await;
+            return self.fetch_contract_withdrawals(code.as_str(), since.as_i64(), limit, &[&Value::from(&paramsRequest)]).await;
         }
         let maxLimit: i64 = 500;
         let mut paginate: bool = false;
         { let __destr_tmp = self.handle_option_bool_and_params(&paramsRequest, Value::Str("fetchWithdrawals".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsRequest = __destr_tmp.1; }
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchWithdrawals".into()), &[&code, &since, &limit, &Value::from(&paramsRequest), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic(Value::Str("fetchWithdrawals".into()), &[&code, &since, &Value::from(limit), &Value::from(&paramsRequest), &Value::from(maxLimit)]).await;
         }
         let mut request: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
@@ -11816,11 +11815,11 @@ impl Kucoin {
             currency = Some(self.currency(code.as_str()));
             std::sync::Arc::make_mut(&mut request).insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
-        if (limit != Value::Null) {
-            if limit.as_f64().unwrap_or(f64::NAN) < ((10i64) as f64) {
+        if (limit.is_some()) {
+            if limit.map_or(f64::NAN, |__n| __n as f64) < ((10i64) as f64) {
                 std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::Int(10)); // minimum page size, the result is trimmed to the limit
             }  else {
-                std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), limit.clone());
+                std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::from(limit));
             }
         }
         { let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), request, &paramsRequest, &[]); request = __until0; paramsRequest = __until1; }
@@ -11878,7 +11877,7 @@ impl Kucoin {
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let items: crate::value::List = self.safe_list_k_t(&data, "items");
-        return Value::Arr(self.parse_transactions(&items, currency.as_ref(), &[&since, &limit, &Value::Map({
+        return Value::Arr(self.parse_transactions(&items, currency.as_ref(), &[&since, &Value::from(limit), &Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::Str("withdrawal".into()));
     m
@@ -12794,7 +12793,7 @@ impl Kucoin {
         let optional_args: &[Value] = &__optional_args;
         let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -12838,7 +12837,7 @@ impl Kucoin {
         let mut paginate: bool = false;
         { let __destr_tmp = self.handle_option_bool_and_params(&paramsRequest, Value::Str("fetchLedger".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsRequest = __destr_tmp.1; }
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &limit, &Value::from(&paramsRequest), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsRequest), &Value::from(maxLimit)]).await;
         }
         let mut request: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
@@ -12854,16 +12853,16 @@ impl Kucoin {
             std::sync::Arc::make_mut(&mut request).insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
         { let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), request, &paramsRequest, &[]); request = __until0; paramsRequest = __until1; }
-        if (limit != Value::Null) {
+        if (limit.is_some()) {
             if (type_var.as_deref() == Some("contract")) {
-                std::sync::Arc::make_mut(&mut request).insert("maxCount".into(), limit.clone());
+                std::sync::Arc::make_mut(&mut request).insert("maxCount".into(), Value::from(limit));
             }  else if (hf == Some(true)) {
-                std::sync::Arc::make_mut(&mut request).insert("limit".into(), limit.clone());
+                std::sync::Arc::make_mut(&mut request).insert("limit".into(), Value::from(limit));
             }  else {
-                if limit.as_f64().unwrap_or(f64::NAN) < ((10i64) as f64) {
+                if limit.map_or(f64::NAN, |__n| __n as f64) < ((10i64) as f64) {
                     std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::Int(10)); // minimum page size, the result is trimmed to the limit
                 }  else {
-                    std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), limit.clone());
+                    std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::from(limit));
                 }
             }
         }
@@ -12947,11 +12946,11 @@ impl Kucoin {
         //
         let dataList: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
         if (dataList.is_some()) {
-            return Value::Arr(self.parse_ledger(&dataList, currency.as_ref(), &[&Value::from(since), &limit]));
+            return Value::Arr(self.parse_ledger(&dataList, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let items: crate::value::List = self.safe_list2_t(&data, Value::Str("items".into()), Value::Str("dataList".into()));
-        return Value::Arr(self.parse_ledger(&items, currency.as_ref(), &[&Value::from(since), &limit]));
+        return Value::Arr(self.parse_ledger(&items, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -13148,7 +13147,7 @@ impl Kucoin {
     pub async fn fetch_borrow_rate_histories(&mut self, optional_args: &[&Value]) -> crate::value::Dict {
         let codes = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let limit: Option<i64> = optional_args.get(2).and_then(|__v| __v.as_i64());
         let params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -13166,8 +13165,8 @@ impl Kucoin {
         if (since != Value::Null) {
             request.insert("startTime".into(), since.clone());
         }
-        if (limit != Value::Null) {
-            request.insert("pageSize".into(), limit.clone()); // default:50, min:10, max:500
+        if (limit.is_some()) {
+            request.insert("pageSize".into(), Value::from(limit)); // default:50, min:10, max:500
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
@@ -13196,7 +13195,7 @@ impl Kucoin {
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let rows: crate::value::List = self.safe_list_k_t(&data, "items");
-        return self.parse_borrow_rate_histories(&rows, codes, since.as_i64(), limit.as_i64());
+        return self.parse_borrow_rate_histories(Some(&rows), codes, since.as_i64(), limit);
 }
 
 /*
@@ -13265,10 +13264,9 @@ impl Kucoin {
         return self.parse_borrow_rate_history(&rows, Value::from(code), Value::from(since), Value::from(limit));
 }
 
-    pub fn parse_borrow_rate_histories(&self, response: impl Into<crate::Value>, mut codes: Value, since: Option<i64>, limit: Option<i64>) -> crate::value::Dict {
-        let mut response: Value = response.into();
+    pub fn parse_borrow_rate_histories(&self, response: Option<&crate::value::List>, mut codes: Value, since: Option<i64>, limit: Option<i64>) -> crate::value::Dict {
         let __response_empty = Vec::new();
-        let response = response.as_array().unwrap_or(&__response_empty);
+        let response = response.map(|__a| __a.as_ref()).unwrap_or(&__response_empty);
         //
         //     [
         //         {
@@ -13870,7 +13868,7 @@ impl Kucoin {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), response.map_or(Value::Null, Value::Dict));
-        m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("marginMode".to_string(), Value::Null);
         m.insert("longLeverage".to_string(), leverageNum.clone());
         m.insert("shortLeverage".to_string(), leverageNum);
@@ -14881,7 +14879,7 @@ impl Kucoin {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
-        m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("type".to_string(), Value::Str("reduce".into()));
         m.insert("marginMode".to_string(), Value::Str("isolated".into()));
         m.insert("amount".to_string(), self.parse_number(amountString.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -15267,13 +15265,13 @@ impl Kucoin {
                         let mut i: i64 = 0;
             let mut __for_first_23: bool = true;
             while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (tiers.len() as i64) } {
-            let tier: Value = self.safe_dict(&tiers, Value::Int(i), &[]);
+            let tier: Option<crate::value::Dict> = self.safe_dict_or_o(&tiers, Value::Int(i), &Value::Null);
             let mut symbol: Option<String> = self.safe_string_k_opt(&tier, "symbol", &[]);
             if (symbol.is_some()) {
                 if !(matches!(symbol.as_deref(), Some(__k) if result.contains_key(__k))) {
                     result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::from(vec![]));
                 }
-                if let Some(__k) = symbol.as_deref() { if let Value::Arr(__a) = result.entry(__k.to_string()).or_insert_with(|| Value::Array(Vec::new())) { std::sync::Arc::make_mut(__a).push(tier); } }
+                if let Some(__k) = symbol.as_deref() { if let Value::Arr(__a) = result.entry(__k.to_string()).or_insert_with(|| Value::Array(Vec::new())) { std::sync::Arc::make_mut(__a).push(Value::from(&tier)); } }
             }
         }
         }

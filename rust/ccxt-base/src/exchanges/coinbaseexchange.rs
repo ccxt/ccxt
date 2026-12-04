@@ -601,16 +601,16 @@ impl crate::exchange::DerivedExchange for Coinbaseexchange {
             }
             let what: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", nonce, method).into()), request).into()), payload.as_deref().unwrap_or("null"));
             let mut secret: Value = Value::Null;
-            let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _try_result: Result<Value, String> = '__try: {
                 secret = Value::from(self.base64_to_binary(&self.secret, &[]));
-             #[allow(unreachable_code)] { Value::Null }}));
+             #[allow(unreachable_code)] { Ok(Value::Null) }};
 if _try_result.is_err() {
                 panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " sign() invalid base64 secret")));
             }
             let signature: String = self.hmac(self.encode(Value::from(what)), secret, "sha256", &[Value::Str("base64".into())]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("CB-ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("CB-ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("CB-ACCESS-SIGN".to_string(), Value::from(signature));
                     m.insert("CB-ACCESS-TIMESTAMP".to_string(), Value::from(nonce));
                     m.insert("CB-ACCESS-PASSPHRASE".to_string(), self.password.clone());
@@ -671,7 +671,7 @@ impl crate::exchange_generated::ExchangeBase for Coinbaseexchange {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "parse_account" => Value::Dict(self.parse_account(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1862,14 +1862,13 @@ impl Coinbaseexchange {
     }
 
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
-        let rawBalances: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let rawBalances: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
@@ -1913,7 +1912,7 @@ impl Coinbaseexchange {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let response: crate::value::List = self.private_get_accounts(&[&params]).await.unwrap_or_default();
-        return Value::Dict(self.parse_balance_list(&response));
+        return Value::Dict(self.parse_balance_list(Some(&response)));
         Value::Null
         }).await?))
     }
@@ -2293,7 +2292,7 @@ impl Coinbaseexchange {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -2304,7 +2303,7 @@ impl Coinbaseexchange {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit, timeframe.as_str(), &[&Value::from(&paramsPaginate), &Value::Int(300)]).await;
+            return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit, Some(timeframe), &[&Value::from(&paramsPaginate), &Value::Int(300)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let parsedTimeframe: Option<i64> = self.safe_integer(&self.timeframes, &timeframe, &[]).as_i64();
@@ -2316,7 +2315,7 @@ impl Coinbaseexchange {
         if (parsedTimeframe.is_some()) {
             request.insert("granularity".into(), Value::from(parsedTimeframe));
         }  else {
-            request.insert("granularity".into(), timeframe.clone());
+            request.insert("granularity".into(), Value::from(timeframe));
         }
         let until: Option<i64> = self.safe_integer2(Value::from(&paramsPaginate), Value::Str("until".into()), Value::Str("end".into()), &[]).as_i64();
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsPaginate, &["until"], &[]);
@@ -2347,7 +2346,7 @@ impl Coinbaseexchange {
         }
         let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::List = self.public_get_products_id_candles(&[&__ws_arg_11]).await.unwrap_or_default();
-        return Value::Arr(self.parse_ohlc_vs(self.to_array(&response), Some(&market), &[timeframe, Value::from(since), Value::from(limitResolved)]));
+        return Value::Arr(self.parse_ohlc_vs(self.to_array(&response), Some(&market), &[Value::from(timeframe), Value::from(since), Value::from(limitResolved)]));
         Value::Null
         }).await?))
     }
@@ -2983,7 +2982,7 @@ impl Coinbaseexchange {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let mut response: Value = Value::Null;
+        let mut response: Option<crate::value::List> = None;
         if (id.is_none()) {
             let __ws_arg_26 = self.extend(Value::Map(request), &[&params]);
             let transfers: crate::value::List = self.private_get_transfers(&[&__ws_arg_26]).await.unwrap_or_default();
@@ -3016,7 +3015,7 @@ impl Coinbaseexchange {
             //    ]
             //
             let transferRows: crate::value::List = self.to_array_t(&transfers);
-            response = Value::from(vec![]);
+            response = Some(std::sync::Arc::new(vec![]));
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_6: bool = true;
@@ -3028,7 +3027,7 @@ impl Coinbaseexchange {
                 let account_id: Option<String> = self.safe_string_k_opt(&row, "account_id", &[]);
                 let account: crate::value::Dict = (if let Value::Dict(__d) = &self.accountsById { if let Some(Value::Dict(__m)) = __d.get(account_id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 std::sync::Arc::make_mut(&mut row).insert("currency".into(), self.safe_string_k(&account, "code", &[]));
-                if let Value::Arr(__a) = &mut response { std::sync::Arc::make_mut(__a).push(Value::Dict(row)); };
+                if let Some(__a) = &mut response { std::sync::Arc::make_mut(__a).push(Value::Dict(row)); };
             }
             }
         }  else {
@@ -3061,7 +3060,7 @@ impl Coinbaseexchange {
             //    ]
             //
             let transferRows: crate::value::List = self.to_array_t(&accountTransfers);
-            response = Value::from(vec![]);
+            response = Some(std::sync::Arc::new(vec![]));
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_7: bool = true;
@@ -3071,11 +3070,11 @@ impl Coinbaseexchange {
                     m
                 }), &[crate::value::KeyRead::read(&&transferRows, &Value::Int(i))]);
                 std::sync::Arc::make_mut(&mut row).insert("currency".into(), code.clone());
-                if let Value::Arr(__a) = &mut response { std::sync::Arc::make_mut(__a).push(Value::Dict(row)); };
+                if let Some(__a) = &mut response { std::sync::Arc::make_mut(__a).push(Value::Dict(row)); };
             }
             }
         }
-        return Value::Arr(self.parse_transactions(response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
+        return Value::Arr(self.parse_transactions(Value::from(&response), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

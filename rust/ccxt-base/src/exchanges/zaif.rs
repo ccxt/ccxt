@@ -278,12 +278,11 @@ impl crate::exchange::DerivedExchange for Zaif {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let balances: crate::value::Dict = self.safe_dict_k_t(&response, "return");
+        let balances: crate::value::Dict = self.safe_dict_k_t(response, "return");
         let mut deposit: Option<crate::value::Dict> = self.safe_dict_k_o(&balances, "deposit");
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -406,7 +405,7 @@ impl crate::exchange::DerivedExchange for Zaif {
             let headersSigned: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
-                    m.insert("Key".to_string(), self.apiKey.clone());
+                    m.insert("Key".to_string(), Value::from(&self.apiKey));
                     m.insert("Sign".to_string(), Value::from(self.hmac(self.encode(Value::from(bodyEncoded.as_str())), self.encode(&self.secret), "sha512", &[])));
                 m
             });
@@ -1066,11 +1065,8 @@ impl Zaif {
         let mut trades: Value = self.to_array(&response);
         let numTrades: i64 = trades.len() as i64;
         if (numTrades == 1) {
-            let firstTrade: Value = self.safe_dict(&trades, Value::Int(0), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
-            if (Value::Int(Value::Array(firstTrade.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64).as_f64() == Some(0.0)) {
+            let firstTrade: crate::value::Dict = self.safe_dict_or(&trades, Value::Int(0), &Value::Null);
+            if (Value::Int(Value::Array(Some(firstTrade.as_ref()).map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64).as_f64() == Some(0.0)) {
                 trades = Value::from(vec![]);
             }
         }

@@ -338,7 +338,7 @@ impl Bullish {
 }
 
     pub fn handle_un_subscription(&mut self, client: &mut crate::pro::ws_client::ClientHandle, mut subscription: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &subscription { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &subscription { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         //
         //     {
@@ -418,10 +418,7 @@ impl Bullish {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         let url: Option<String> = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "private").as_str().map(str::to_owned);
         let token: Option<String> = self.parent.handle_token(&[]).await.as_str().map(str::to_owned);
         let cookies: indexmap::IndexMap<String, Value> = ({
@@ -436,7 +433,7 @@ impl Bullish {
         wsDict.insert("cookies".into(), Value::Map(cookies));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), Value::Map(wsDict)); }
         let tradingAccountId: Option<String> = self.safe_string_k_opt(&params, "tradingAccountId", &[]);
-        let mut paramsOmitted: Value = params.clone();
+        let mut paramsOmitted: Value = Value::from(&params);
         let mut requestParams: Value = request.clone();
         if (tradingAccountId.is_some()) {
             let accountRequest: indexmap::IndexMap<String, Value> = ({
@@ -605,7 +602,7 @@ impl Bullish {
             tradesArray.append(tradesList.get(i as usize).cloned().unwrap_or(Value::Null));
         }
         }
-        CacheStore::put(&mut self.trades, &symbol, tradesArray.clone());
+        CacheStore::put(&mut self.trades, &symbol, &tradesArray);
         let messageHash: String = format!("{}{}", Value::Str("trades::".into()), Value::from((market).symbol.as_str()));
         client.resolve(Value::from(&tradesArray), messageHash.as_str());
 }
@@ -995,7 +992,7 @@ impl Bullish {
             let data: crate::value::Dict = message.key_dict("data");
             std::sync::Arc::make_mut(&mut rawOrders).push(Value::Dict(data)); // update is a single order
         }  else {
-            rawOrders = (match message.get("data") { Some(Value::Arr(__a)) => __a.clone(), _ => std::sync::Arc::new(Vec::new()) }); // snapshot is a list of orders
+            rawOrders = (match message.get("data") { Some(Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => std::sync::Arc::new(Vec::new()) }); // snapshot is a list of orders
         }
         let numRawOrders: i64 = rawOrders.len() as i64; // hoisted - inline .length within conditionals becomes strlen for php, fatal on arrays
         if numRawOrders > 0 {
@@ -1167,7 +1164,7 @@ impl Bullish {
             let data: crate::value::Dict = message.key_dict("data");
             std::sync::Arc::make_mut(&mut rawTrades).push(Value::Dict(data)); // update is a single trade
         }  else {
-            rawTrades = (match message.get("data") { Some(Value::Arr(__a)) => __a.clone(), _ => std::sync::Arc::new(Vec::new()) }); // snapshot is a list of trades
+            rawTrades = (match message.get("data") { Some(Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => std::sync::Arc::new(Vec::new()) }); // snapshot is a list of trades
         }
         let numRawTrades: i64 = rawTrades.len() as i64; // hoisted - inline .length within conditionals becomes strlen for php, fatal on arrays
         if numRawTrades > 0 {
@@ -1249,7 +1246,7 @@ impl Bullish {
     }
 
     pub fn handle_balance(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         //
         // snapshot
@@ -1432,7 +1429,7 @@ impl Bullish {
             let data: crate::value::Dict = message.key_dict("data");
             std::sync::Arc::make_mut(&mut rawPositions).push(Value::Dict(data));
         }  else {
-            rawPositions = (match message.get("data") { Some(Value::Arr(__a)) => __a.clone(), _ => std::sync::Arc::new(Vec::new()) });
+            rawPositions = (match message.get("data") { Some(Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => std::sync::Arc::new(Vec::new()) });
         }
         if (self.positions.is_none()) {
             self.positions = Some(ArrayCacheBySymbolBySide::new(Value::Null));
@@ -1482,14 +1479,18 @@ impl Bullish {
         //
         let data: crate::value::Dict = message.key_dict("data");
         let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(&data));
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
+        let _try_result: Result<bool, String> = ('__try: {
             let errorCode: Option<String> = self.safe_string_k_opt(&data, "errorCode", &[]);
             let errorCodeName: Option<String> = self.safe_string_k_opt(&data, "errorCodeName", &[]);
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str());
-            self.throw_broadly_matched_exception(self.exceptions.at("broad"), &errorCodeName, feedback.as_str());
-            panic!("{}", crate::exchange_errors::exchange_error(feedback));
-        }));
-        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &errorCodeName, feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
+        });
+        match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             client.reject(e, None);
         } }
         return false;
@@ -1520,14 +1521,18 @@ impl Bullish {
         let unsubHash: Option<String> = self.safe_string_k_opt(&subscription, "messageHash", &[]);
         let errorResponse: crate::value::Dict = message.key_dict("error");
         let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(&errorResponse));
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _try_result: Result<Value, String> = '__try: {
             let errorCode: Option<String> = self.safe_string_k_opt(&errorResponse, "errorCode", &[]);
             let errorCodeName: Option<String> = self.safe_string_k_opt(&errorResponse, "errorCodeName", &[]);
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str());
-            self.throw_broadly_matched_exception(self.exceptions.at("broad"), &errorCodeName, feedback.as_str());
-            panic!("{}", crate::exchange_errors::exchange_error(feedback));
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &errorCodeName, feedback.as_str()) {
+                break '__try Err(__e);
+            }
+            break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             client.reject(e, unsubHash.as_deref());
         }
 }
@@ -1544,9 +1549,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             let messageId: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             if (messageId.is_some()) && (client.has_subscription((&messageId).as_deref())) {
-                let subscription: Value = self.safe_dict(&(client).subscriptions, messageId.map(Value::from).unwrap_or(Value::Null), &[]);
-                if (subscription != Value::Null) && self.safe_bool_k_opt(&subscription, "unsubscribe", &[Value::Bool(false)]).unwrap_or(false) {
-                    self.handle_un_subscription(client, subscription);
+                let subscription: Option<crate::value::Dict> = self.safe_dict_or_o(&(client).subscriptions, messageId.map(Value::from).unwrap_or(Value::Null), &Value::Null);
+                if (subscription.is_some()) && self.safe_bool_k_opt(&subscription, "unsubscribe", &[Value::Bool(false)]).unwrap_or(false) {
+                    self.handle_un_subscription(client, Value::from(&subscription));
                 }
             }
         }  else if (errorResponse.is_some()) {

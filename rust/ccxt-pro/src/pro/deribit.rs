@@ -986,7 +986,7 @@ impl Deribit {
         storedOrderBook.set_book_meta("timestamp", Value::from(timestamp));
         storedOrderBook.set_book_meta("datetime", self.iso8601(timestamp));
         storedOrderBook.set_book_meta("symbol", Value::from(symbol.as_deref()));
-        CacheStore::put(&mut self.orderbooks, &symbol, storedOrderBook.clone());
+        CacheStore::put(&mut self.orderbooks, &symbol, &storedOrderBook);
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "book|", symbol.as_deref().unwrap_or("null")).into()), "|").into()), descriptor);
         client.resolve(Value::from(&storedOrderBook), messageHash.as_str());
 }
@@ -1084,8 +1084,8 @@ impl Deribit {
                 m.insert("id".to_string(), Value::Int(self.request_id()));
             m
         });
-        let request: Value = self.deep_extend(Value::Map(message), &[&paramsOmitted]);
-        let mut orders: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &channel[..], request.clone(), &channel[..], request).await.into();
+        let request: crate::value::Dict = self.deep_extend_t(Value::Map(message), &[&paramsOmitted]);
+        let mut orders: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &channel[..], Value::from(&request), &channel[..], Value::from(&request)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
@@ -1270,7 +1270,7 @@ impl Deribit {
         // data contains a single OHLCV candle
         let parsed: crate::value::List = self.parse_ws_ohlcv(Value::Dict(ohlcv), Some(&market));
         stored.append(Value::Arr(parsed));
-        CacheShelves::put2(&mut self.ohlcvs, &symbol, &unifiedTimeframe, stored.clone());
+        CacheShelves::put2(&mut self.ohlcvs, &symbol, &unifiedTimeframe, &stored);
         let resolveData: crate::value::List = std::sync::Arc::new(vec![Value::from(symbol.as_str()), unifiedTimeframe.map(Value::from).unwrap_or(Value::Null), Value::from(&stored)]);
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "chart.trades|", symbol).into()), "|").into()), self.safe_string(&parts, Value::Int(3), &[Value::Str("".into())]));
         client.resolve(Value::Arr(resolveData), messageHash.as_str());
@@ -1338,19 +1338,19 @@ impl Deribit {
                 m.insert("id".to_string(), Value::Int(self.request_id()));
             m
         });
-        let extendedRequest: Value = self.deep_extend(Value::Map(request), &[params]);
+        let extendedRequest: crate::value::Dict = self.deep_extend_t(Value::Map(request), &[params]);
         let maxMessageByteLimit: i64 = 32767; // 'Message Too Big: limit 32768B'
         let jsonedText: Option<String> = json_stringify(&extendedRequest).as_str().map(str::to_owned);
         if ((jsonedText.as_deref().unwrap_or_default().chars().count() as i64)) >= maxMessageByteLimit {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " requested subscription length over limit, try to reduce symbols amount")));
         }
-        return self.watch_multiple(url.as_deref(), Value::from(messageHashes), extendedRequest, Value::from(rawSubscriptions), Value::Null).await;
+        return self.watch_multiple(url.as_deref(), Value::from(messageHashes), Value::from(&extendedRequest), Value::from(rawSubscriptions), Value::Null).await;
 
     Value::Null
 }
 
     pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
+        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { std::sync::Arc::clone(__d) } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         //
         // error
@@ -1500,7 +1500,7 @@ impl Deribit {
                     m.insert("params".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("grant_type".to_string(), Value::Str("client_signature".into()));
-        m.insert("client_id".to_string(), self.apiKey.clone());
+        m.insert("client_id".to_string(), Value::from(&self.apiKey));
         m.insert("timestamp".to_string(), Value::from(time));
         m.insert("signature".to_string(), Value::from(signature));
         m.insert("nonce".to_string(), timeString.map(Value::from).unwrap_or(Value::Null));

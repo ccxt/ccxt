@@ -1038,7 +1038,7 @@ impl crate::exchange::DerivedExchange for Digifinex {
             }
             let privateHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-SIGN".to_string(), Value::from(signature));
                     m.insert("ACCESS-TIMESTAMP".to_string(), Value::from(nonce));
                 m
@@ -1128,13 +1128,13 @@ impl crate::exchange_generated::ExchangeBase for Digifinex {
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "handle_margin_mode_and_params" => { let __t = self.handle_margin_mode_and_params(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
                 "modify_margin_helper" => crate::Value::Dict(self.modify_margin_helper(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64), args.get(2).and_then(crate::Value::as_i64), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_borrow_rates" => crate::Value::Dict(self.parse_borrow_rates(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "parse_cancel_orders" => crate::Value::Arr(self.parse_cancel_orders(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),
+                "parse_borrow_rates" => crate::Value::Dict(self.parse_borrow_rates(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
+                "parse_cancel_orders" => crate::Value::Arr(self.parse_cancel_orders(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[1.min(args.len())..])),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_deposit_withdraw_fees" => self.parse_deposit_withdraw_fees(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
+                "parse_deposit_withdraw_fees" => self.parse_deposit_withdraw_fees(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), &args[1.min(args.len())..]),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_income" => Value::Dict(self.parse_income(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2185,17 +2185,17 @@ impl Digifinex {
                 }
             }
             }
-            let parsed: Value = Value::Dict(self.safe_currency_structure(Value::Map({
+            let parsed: crate::value::Dict = self.safe_currency_structure(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
                     m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
                     m.insert("info".to_string(), Value::Arr(networkEntries));
                     m.insert("networks".to_string(), Value::Map(networks));
                 m
-            })));
+            }));
             let parsedCode: Option<String> = self.safe_string_k_opt(&parsed, "code", &[]);
             if (parsedCode.is_some()) {
-                result.insert(parsedCode.as_deref().unwrap_or("null").to_string(), parsed);
+                result.insert(parsedCode.as_deref().unwrap_or("null").to_string(), Value::from(&parsed));
             }
         }
         }
@@ -2531,8 +2531,7 @@ impl Digifinex {
     Value::Null
 }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         //
         // spot and margin
         //
@@ -2559,10 +2558,10 @@ impl Digifinex {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
-        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
@@ -2666,7 +2665,7 @@ impl Digifinex {
             balanceRequest = "data".to_string();
         }
         let balances: crate::value::List = self.safe_list_t(&response, Value::from(balanceRequest));
-        return Value::Dict(self.parse_balance_list(&balances));
+        return Value::Dict(self.parse_balance_list(Some(&balances)));
         Value::Null
         }).await?))
     }
@@ -3179,7 +3178,7 @@ impl Digifinex {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
+        let timeframe: &str = timeframe.unwrap_or("1m");
         let since: Option<i64> = since;
         let limit = get_arg(optional_args, 2, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -3194,7 +3193,7 @@ impl Digifinex {
         let mut response: Option<crate::value::Dict> = None;
         if (market).swap {
             request.insert("instrument_id".into(), Value::from((market).id.as_deref()));
-            request.insert("granularity".into(), timeframe.clone());
+            request.insert("granularity".into(), Value::from(timeframe));
             if (limit != Value::Null) {
                 request.insert("limit".into(), Value::from((if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, 100)) } else { None })));
             }
@@ -3203,7 +3202,7 @@ impl Digifinex {
         }  else {
             let until: Option<i64> = self.safe_integer_k(&params, "until", &[]).as_i64();
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
-            request.insert("period".into(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
+            request.insert("period".into(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&Value::from(timeframe))));
             let duration: i64 = self.parse_timeframe(&timeframe);
             if (since.is_some()) || (limit != Value::Null) || (until.is_some()) {
                 let endTime: Option<i64> = (if (until.is_some()) { until } else { Some(self.milliseconds()) });
@@ -3266,7 +3265,7 @@ impl Digifinex {
         }  else {
             candles = self.safe_list_k_or_o(&response, "data", Value::from(vec![]));
         }
-        return Value::Arr(self.parse_ohlc_vs(&candles, Some(&market), &[timeframe, Value::from(since), limit]));
+        return Value::Arr(self.parse_ohlc_vs(&candles, Some(&market), &[Value::from(timeframe), Value::from(since), limit]));
         Value::Null
         }).await?))
     }
@@ -3340,7 +3339,7 @@ impl Digifinex {
             panic!("{}", crate::exchange_errors::null_response(format!("{}{}", self.id, " createOrder() returned empty response")));
         }
         let mut order: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, response.as_ref(), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
-        order.insert("symbol".into(), Value::from((market).symbol.clone()));
+        order.insert("symbol".into(), Value::from((market).symbol.as_str()));
         order.insert("type".into(), type_var);
         order.insert("side".into(), side);
         order.insert("amount".into(), Value::from(amount));
@@ -3726,7 +3725,7 @@ impl Digifinex {
             if (numCanceledOrders != 1) {
                 panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " cancelOrder() ").into()), idValue.as_deref().unwrap_or("null")).into()), " not found")));
             }
-            let orders: Vec<crate::value::Dict> = crate::value::dict_rows(self.parse_cancel_orders(&response, &[]));
+            let orders: Vec<crate::value::Dict> = crate::value::dict_rows(self.parse_cancel_orders(response.as_ref(), &[]));
             let canceled: crate::value::Dict = orders.get(0).cloned().unwrap_or_default();
             return Value::Dict(canceled);
         }  else {
@@ -3741,14 +3740,13 @@ impl Digifinex {
         }).await?))
     }
 
-    pub fn parse_cancel_orders(&self, response: impl Into<crate::Value>, optional_args: &[Value]) -> crate::value::List {
-        let mut response: Value = response.into();
+    pub fn parse_cancel_orders(&self, response: Option<&crate::value::Dict>, optional_args: &[Value]) -> crate::value::List {
         let symbolsById = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
         let __response_empty = indexmap::IndexMap::new();
-        let response = response.as_map().unwrap_or(&__response_empty);
+        let response = response.map(|__d| __d.as_ref()).unwrap_or(&__response_empty);
         let success: crate::value::List = response.key_list("success");
         let error: crate::value::List = response.key_list("error");
         let mut result: Vec<Value> = Vec::new();
@@ -3848,7 +3846,7 @@ impl Digifinex {
         });
         let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_spot_post_spot_order_cancel(&[&__ws_arg_15]).await.unwrap_or_default();
-        return Value::Arr(self.parse_cancel_orders(&response, &[]));
+        return Value::Arr(self.parse_cancel_orders(Some(&response), &[]));
         Value::Null
         }).await?))
     }
@@ -3907,8 +3905,8 @@ impl Digifinex {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " cancelOrdersForSymbols() requires all orders to be of the same market type (spot or swap)")));
             }
             ids.push(Value::from(id.as_deref()));
-            std::sync::Arc::make_mut(&mut symbols).push(Value::from((market).symbol.clone()));
-            symbolsById.insert(id.as_deref().unwrap_or("null").to_string(), Value::from((market).symbol.clone()));
+            std::sync::Arc::make_mut(&mut symbols).push(Value::from((market).symbol.as_str()));
+            symbolsById.insert(id.as_deref().unwrap_or("null").to_string(), Value::from((market).symbol.as_str()));
         }
         }
         if (marketType.as_deref() == Some("swap")) {
@@ -3975,7 +3973,7 @@ impl Digifinex {
         });
         let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsRequest]);
         let response: crate::value::Dict = self.private_spot_post_spot_order_cancel(&[&__ws_arg_16]).await.unwrap_or_default();
-        return Value::Arr(self.parse_cancel_orders(&response, &[Value::Map(symbolsById)]));
+        return Value::Arr(self.parse_cancel_orders(Some(&response), &[Value::Map(symbolsById)]));
         Value::Null
         }).await?))
     }
@@ -5115,16 +5113,15 @@ impl Digifinex {
         //     }
         //
         let result: crate::value::List = self.safe_list_k_t(&response, "list");
-        return Value::Dict(self.parse_borrow_rates(&result, "currency"));
+        return Value::Dict(self.parse_borrow_rates(Some(&result), "currency"));
         Value::Null
         }).await?))
     }
 
 
-    pub fn parse_borrow_rates(&self, info: impl Into<crate::Value>, codeKey: &str) -> crate::value::Dict {
-        let mut info: Value = info.into();
+    pub fn parse_borrow_rates(&self, info: Option<&crate::value::List>, codeKey: &str) -> crate::value::Dict {
         let __info_empty = Vec::new();
-        let info = info.as_array().unwrap_or(&__info_empty);
+        let info = info.map(|__a| __a.as_ref()).unwrap_or(&__info_empty);
         //
         //     {
         //         "valuation_rate": 1,
@@ -6005,13 +6002,12 @@ impl Digifinex {
         //   }
         //
         let data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
-        return self.parse_deposit_withdraw_fees(&data, &[Value::from(codes)]);
+        return self.parse_deposit_withdraw_fees(data.as_ref(), &[Value::from(codes)]);
         Value::Null
         }).await?))
     }
 
-    pub fn parse_deposit_withdraw_fees(&self, response: impl Into<crate::Value>, optional_args: &[Value]) -> Value {
-        let response: Value = response.into();
+    pub fn parse_deposit_withdraw_fees(&self, response: Option<&crate::value::List>, optional_args: &[Value]) -> Value {
         let codes = get_arg(optional_args, 0, Value::Null);
         let currencyIdKey = get_arg(optional_args, 1, Value::Null);
         //
@@ -6045,7 +6041,7 @@ impl Digifinex {
             m
         });
         let codesValue: Option<crate::value::List> = self.market_codes(&[codes]);
-        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
@@ -6344,7 +6340,7 @@ impl Digifinex {
         if (codeError.is_none()) {
             panic!("{}", crate::exchange_errors::bad_response(feedback));
         }
-        let message: Value = self.safe_string(Value::Map({
+        let message: Option<String> = self.safe_string_opt(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("10001".to_string(), Value::Str("Wrong request method, please check it's a GET ot POST request".into()));
                 m.insert("10002".to_string(), Value::Str("Invalid ApiKey".into()));
@@ -6395,8 +6391,8 @@ impl Digifinex {
                 m.insert("20042".to_string(), Value::Str("Current trading pair does not support API trading".into()));
                 m.insert("400002".to_string(), Value::Str("Invalid Parameter".into()));
             m
-        }), Value::from(codeError.as_deref()), &[Value::from(feedback)]);
-        self.throw_exactly_matched_exception(&self.exceptions, &codeError, &message);
-        panic!("{}", crate::exchange_errors::exchange_error(message));
+        }), Value::from(codeError.as_deref()), &[&Value::from(feedback)]);
+        self.throw_exactly_matched_exception(&self.exceptions, &codeError, &Value::from(&message));
+        panic!("{}", crate::exchange_errors::exchange_error(Value::from(&message)));
 }
 }

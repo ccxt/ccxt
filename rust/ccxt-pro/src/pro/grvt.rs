@@ -842,10 +842,10 @@ impl Grvt {
         let limitOptionparamsLimitOptionVariable = self.handle_option_integer_and_params(&paramsChannel, Value::Str("watchOrderBook".into()), Value::Str("limit".into()), &[Value::Int(100)]);
         let limitOption: Option<i64> = limitOptionparamsLimitOptionVariable.0;
         let paramsLimitOption: crate::value::Dict = limitOptionparamsLimitOptionVariable.1;
-        let mut limitString: Value = Value::from(format!("{}", Value::from(limitOption)));
+        let mut limitString: String = format!("{}", Value::from(limitOption));
         let mut paramsLimit: crate::value::Dict = paramsLimitOption;
         if (limit.is_some()) {
-            limitString = Value::Str(format!("{}", Value::from(limit)).into());
+            limitString = format!("{}", Value::from(limit));
             paramsLimit = paramsChannel;
         }
         let intervalparamsIntervalVariable = self.handle_option_integer_and_params(&paramsLimit, Value::Str("watchOrderBook".into()), Value::Str("interval".into()), &[Value::Int(500)]);
@@ -1014,15 +1014,12 @@ impl Grvt {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         self.authenticate(&[]).await;
-        let subAccountId: Option<String> = self.parent.get_sub_account_id(params.clone());
+        let subAccountId: Option<String> = self.parent.get_sub_account_id(&params);
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut rawHashes: Vec<Value> = Vec::new();
         if (symbol != Value::Null) {
@@ -1039,7 +1036,7 @@ impl Grvt {
                 m.insert("selectors".to_string(), Value::from(rawHashes));
             m
         });
-        let __ws_arg_8 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_8 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_multiple(&messageHashes, __ws_arg_8, &messageHashes, &[&Value::Bool(false)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
@@ -1123,15 +1120,12 @@ impl Grvt {
         let symbols: Option<Vec<String>> = symbols;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         self.authenticate(&[]).await;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let subAccountId: Option<String> = self.parent.get_sub_account_id(params.clone());
+        let subAccountId: Option<String> = self.parent.get_sub_account_id(&params);
         let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
         let mut rawHashes: Vec<Value> = Vec::new();
         let mut messageHashes: Vec<Value> = Vec::new();
@@ -1156,7 +1150,7 @@ impl Grvt {
                 m.insert("selectors".to_string(), Value::from(rawHashes.clone()));
             m
         });
-        let __ws_arg_9 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_9 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let newPositions: Value = self.subscribe_multiple(&messageHashes, __ws_arg_9, &rawHashes, &[&Value::Bool(false)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return newPositions;
@@ -1227,15 +1221,12 @@ impl Grvt {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 3, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         self.authenticate(&[]).await;
-        let subAccountId: Value = self.parent.get_sub_account_id(params.clone()).map(Value::from).unwrap_or(Value::Null);
+        let subAccountId: Value = self.parent.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null);
         let mut messageHashes: Vec<Value> = Vec::new();
         let mut rawHashes: Vec<Value> = Vec::new();
         if (symbol == Value::Null) {
@@ -1252,7 +1243,7 @@ impl Grvt {
                 m.insert("selectors".to_string(), Value::from(rawHashes.clone()));
             m
         });
-        let __ws_arg_10 = self.extend(Value::Map(request), &[params]);
+        let __ws_arg_10 = self.extend(Value::Map(request), &[Value::Dict(params)]);
         let mut orders: Option<crate::pro::cache::Cache> = self.subscribe_multiple(&messageHashes, __ws_arg_10, &rawHashes, &[&Value::Bool(false)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {

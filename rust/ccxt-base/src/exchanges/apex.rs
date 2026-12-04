@@ -349,7 +349,6 @@ impl crate::exchange::DerivedExchange for Apex {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // {
         //     "totalEquityValue": "100.000000",
@@ -366,14 +365,14 @@ impl crate::exchange::DerivedExchange for Apex {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
         });
         let code: String = "USDT".to_string();
         let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
-        account.insert("free".into(), self.safe_string_k(&response, "availableBalance", &[]));
+        account.insert("free".into(), self.safe_string_k(response, "availableBalance", &[]));
         account.insert("total".into(), self.safe_string_k(response, "totalEquityValue", &[]));
         result.insert(code, Value::Map(account));
         return Some(self.safe_balance(Value::Map(result)));
@@ -725,9 +724,9 @@ impl crate::exchange::DerivedExchange for Apex {
             if (signBody.is_some()) {
                 messageString = format!("{}{}", messageString, signBody.as_deref().unwrap_or("null"));
             }
-            let signature: String = self.hmac(self.encode(Value::from(messageString)), self.encode(Value::from(self.string_to_base64(self.secret.clone(), &[]))), "sha256", &[Value::Str("base64".into())]);
+            let signature: String = self.hmac(self.encode(Value::from(messageString)), self.encode(Value::from(self.string_to_base64(&self.secret, &[]))), "sha256", &[Value::Str("base64".into())]);
             headersValue.insert("APEX-SIGNATURE".into(), Value::from(signature));
-            headersValue.insert("APEX-API-KEY".into(), self.apiKey.clone());
+            headersValue.insert("APEX-API-KEY".into(), Value::from(&self.apiKey));
             headersValue.insert("APEX-TIMESTAMP".into(), Value::from(timestamp));
             headersValue.insert("APEX-PASSPHRASE".into(), self.password.clone());
         }
@@ -2319,7 +2318,7 @@ impl Apex {
         let finalNonce: String = nonce; // java req
         let ethAddress: String = self.safe_string_k(&accountData, "ethereumAddress", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let accountId: String = self.safe_string_k(&accountData, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let mut currency: Value = Value::Map({
+        let mut currency: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
@@ -2335,7 +2334,7 @@ impl Apex {
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < numAssets } {
             let asset: crate::value::Dict = (if let Some(Value::Dict(__m)) = assets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (self.safe_string_k(&asset, "token", &[Value::Str("".into())]).as_str() == Some(code)) {
-                currency = Value::Dict(asset);
+                currency = asset;
             }
         }
         }
@@ -2354,7 +2353,7 @@ impl Apex {
             let formattedUint32: String = "4294967295".to_string();
             let zkSignAccountId: Option<String> = crate::precise::Precise::stringMod(&accountId, &formattedUint32).as_str().map(str::to_owned);
             let expireTime: Option<i64> = (if let Some(__l) = timestampSeconds { Some(__l + ((((3600 * 24)) * 28))) } else { None });
-            let orderToSign: Value = Value::Map({
+            let orderToSign: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("zkAccountId".to_string(), zkSignAccountId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("receiverAddress".to_string(), Value::from(ethAddress.as_str()));
@@ -2368,7 +2367,7 @@ impl Apex {
                     m.insert("isContract".to_string(), Value::Bool(true));
                 m
             });
-            let signature: Value = self.get_zk_transfer_signature_obj(self.remove0x_prefix(self.get_seeds().map(Value::from).unwrap_or(Value::Null)), &[orderToSign]).await;
+            let signature: Value = self.get_zk_transfer_signature_obj(self.remove0x_prefix(self.get_seeds().map(Value::from).unwrap_or(Value::Null)), &[Value::from(&orderToSign)]).await;
             let request: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("amount".to_string(), Value::from(amount));
@@ -2396,7 +2395,7 @@ impl Apex {
     m
 })]);
         }  else {
-            let orderToSign: Value = Value::Map({
+            let orderToSign: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("zkAccountId".to_string(), Value::from(zkAccountId.as_str()));
                     m.insert("receiverAddress".to_string(), Value::from(receiverAddress.as_str()));
@@ -2409,7 +2408,7 @@ impl Apex {
                     m.insert("timestampSeconds".to_string(), Value::from(timestampSeconds));
                 m
             });
-            let signature: Value = self.get_zk_transfer_signature_obj(self.remove0x_prefix(self.get_seeds().map(Value::from).unwrap_or(Value::Null)), &[orderToSign]).await;
+            let signature: Value = self.get_zk_transfer_signature_obj(self.remove0x_prefix(self.get_seeds().map(Value::from).unwrap_or(Value::Null)), &[Value::from(&orderToSign)]).await;
             let ts: Option<i64> = timestampSeconds; // java req
             let request: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();

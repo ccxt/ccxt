@@ -680,7 +680,7 @@ impl Okx {
             let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
             if (stored.is_none()) {
                 stored = Some(ArrayCache::new(Value::from(tradesLimit)));
-                CacheStore::put(&mut self.trades, &symbol, stored.clone());
+                CacheStore::put(&mut self.trades, &symbol, &stored);
             }
             stored.append(Value::Dict(trade));
             if (channel.is_some()) {
@@ -852,13 +852,13 @@ impl Okx {
         let channel: Option<String> = channelparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = channelparamsChannelVariable.1;
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
+        let symbolValue: &str = &(market).symbol;
         let __ws_arg_0 = self.extend(paramsChannel, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("channel".to_string(), channel.map(Value::from).unwrap_or(Value::Null));
     m
 })]);
-        let ticker: crate::types::Tickers = (match self.watch_tickers((Value::from(vec![Value::from(symbolValue.as_str())])).to_opt_str_vec(), __ws_arg_0).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let ticker: crate::types::Tickers = (match self.watch_tickers((Value::from(vec![Value::from(symbolValue)])).to_opt_str_vec(), __ws_arg_0).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         return self.safe_value(crate::types::IntoRaw::into_raw(ticker), Value::from(symbolValue), &[]);
         Value::Null
         }).await?))
@@ -949,13 +949,13 @@ impl Okx {
         let channel: Option<String> = channelparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = channelparamsChannelVariable.1;
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let symbolValue: String = (market).symbol.clone();
+        let symbolValue: &str = &(market).symbol;
         let __ws_arg_1 = self.extend(paramsChannel, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("channel".to_string(), channel.map(Value::from).unwrap_or(Value::Null));
     m
 })]);
-        let ticker: crate::types::Tickers = (match self.watch_mark_prices((Value::from(vec![Value::from(symbolValue.as_str())])).to_opt_str_vec(), __ws_arg_1).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let ticker: crate::types::Tickers = (match self.watch_mark_prices((Value::from(vec![Value::from(symbolValue)])).to_opt_str_vec(), __ws_arg_1).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         return self.safe_value(crate::types::IntoRaw::into_raw(ticker), Value::from(symbolValue), &[]);
         Value::Null
         }).await?))
@@ -1942,7 +1942,7 @@ impl Okx {
                 let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                 stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
                 if (symbol.is_some()) && (timeframe.is_some()) {
-                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
+                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
                 }
             }
             stored.append(Value::Arr(parsed));
@@ -2467,7 +2467,7 @@ impl Okx {
                     m.insert("op".to_string(), Value::from(operation));
                     m.insert("args".to_string(), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("apiKey".to_string(), self.apiKey.clone());
+        m.insert("apiKey".to_string(), Value::from(&self.apiKey));
         m.insert("passphrase".to_string(), self.password.clone());
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("sign".to_string(), Value::from(signature));
@@ -3255,12 +3255,12 @@ impl Okx {
         let opparamsOpVariable = self.handle_option_string_and_params(params, Value::Str("createOrderWs".into()), Value::Str("op".into()), &[Value::Str("batch-orders".into())]);
         let op: Option<String> = opparamsOpVariable.0.as_str().map(str::to_owned);
         let paramsOp: crate::value::Dict = opparamsOpVariable.1;
-        let mut args: Value = Value::Dict(self.parent.create_order_request(symbol.as_str(), type_var.as_str(), side.as_str(), Value::from(amount), &[&Value::from(price), &Value::Dict(paramsOp)]));
+        let mut args: crate::value::Dict = self.parent.create_order_request(symbol.as_str(), type_var.as_str(), side.as_str(), Value::from(amount), &[&Value::from(price), &Value::Dict(paramsOp)]);
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let instIdCode: Option<i64> = self.safe_integer_k(&market, "instIdCode", &[]).as_i64();
         if (instIdCode.is_some()) {
-            if let Value::Dict(__d) = &mut args { std::sync::Arc::make_mut(__d).shift_remove("instId"); };
-            if let Value::Dict(__rda) = &mut args { std::sync::Arc::make_mut(__rda).insert("instIdCode".to_string(), Value::from(instIdCode)); }
+            { let __d = &mut args; std::sync::Arc::make_mut(__d).shift_remove("instId"); };
+            { let __rda = &mut args; std::sync::Arc::make_mut(__rda).insert("instIdCode".to_string(), Value::from(instIdCode)); }
         }
         let ordType: Option<String> = self.safe_string_k_opt(&args, "ordType", &[]);
         if (ordType.as_deref() == Some("trigger")) || (ordType.as_deref() == Some("conditional")) || (type_var.as_str() == Some("oco")) || (type_var.as_str() == Some("move_order_stop")) || (type_var.as_str() == Some("iceberg")) || (type_var.as_str() == Some("twap")) {
@@ -3273,7 +3273,7 @@ impl Okx {
             let mut m = indexmap::IndexMap::new();
                 m.insert("id".to_string(), Value::from(messageHash.as_str()));
                 m.insert("op".to_string(), op.map(Value::from).unwrap_or(Value::Null));
-                m.insert("args".to_string(), Value::from(vec![args]));
+                m.insert("args".to_string(), Value::from(vec![Value::from(&args)]));
             m
         });
         return self.watch(url.as_deref(), &messageHash[..], Value::Map(request), &messageHash[..], Value::Null).await;
@@ -3302,16 +3302,16 @@ impl Okx {
         //    }
         //
         let messageHash: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let mut args: Value = (match __pro_message.get("data").cloned() { Some(__v) if matches!(__v, Value::Arr(_)) => __v, _ => Value::from(vec![]) });
+        let mut args: crate::value::List = __pro_message.get("data").and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None }).unwrap_or_default();
         // filter out partial errors
-        args = Value::Arr(self.filter_by(args, Value::Str("sCode".into()), Value::Str("0".into()), &[]));
+        args = self.filter_by(Value::from(&args), Value::Str("sCode".into()), Value::Str("0".into()), &[]);
         // if empty means request failed and handle error
         if self.is_empty(&args).as_bool() == Some(true) {
             let method: Option<String> = (match __pro_message.get("op") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             let stringMsg: Option<String> = json_stringify(message).as_str().map(str::to_owned);
             self.handle_errors(1, "", (Value::from(client.url())).as_str().unwrap_or_default(), method.as_deref().unwrap_or_default(), &indexmap::IndexMap::new(), stringMsg.as_deref().unwrap_or_default(), Value::from(message), Some(&indexmap::IndexMap::new()), None);
         }
-        let orders: crate::value::List = self.parse_orders(args, None, &[&Value::Null, &Value::Null]);
+        let orders: crate::value::List = self.parse_orders(Value::from(&args), None, &[&Value::Null, &Value::Null]);
         let first: Option<crate::value::Dict> = self.safe_dict_or_o(&orders, Value::Int(0), Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3354,18 +3354,18 @@ impl Okx {
         let opparamsOpVariable = self.handle_option_string_and_params(params, Value::Str("editOrderWs".into()), Value::Str("op".into()), &[Value::Str("amend-order".into())]);
         let op: Option<String> = opparamsOpVariable.0.as_str().map(str::to_owned);
         let paramsOp: crate::value::Dict = opparamsOpVariable.1;
-        let mut args: Value = Value::Dict(self.parent.edit_order_request(id.as_str(), symbol.as_str(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), amount, price, &[&Value::from(&paramsOp)]));
+        let mut args: crate::value::Dict = self.parent.edit_order_request(id.as_str(), symbol.as_str(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), amount, price, &[&Value::from(&paramsOp)]);
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let instIdCode: Option<i64> = self.safe_integer_k(&market, "instIdCode", &[]).as_i64();
         if (instIdCode.is_some()) {
-            if let Value::Dict(__d) = &mut args { std::sync::Arc::make_mut(__d).shift_remove("instId"); };
-            if let Value::Dict(__rda) = &mut args { std::sync::Arc::make_mut(__rda).insert("instIdCode".to_string(), Value::from(instIdCode)); }
+            { let __d = &mut args; std::sync::Arc::make_mut(__d).shift_remove("instId"); };
+            { let __rda = &mut args; std::sync::Arc::make_mut(__rda).insert("instIdCode".to_string(), Value::from(instIdCode)); }
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("id".to_string(), Value::from(messageHash.as_str()));
                 m.insert("op".to_string(), op.map(Value::from).unwrap_or(Value::Null));
-                m.insert("args".to_string(), Value::from(vec![args]));
+                m.insert("args".to_string(), Value::from(vec![Value::from(&args)]));
             m
         });
         let __ws_arg_7 = self.extend(Value::Map(request), &[&paramsOp]);
@@ -3566,14 +3566,14 @@ impl Okx {
         //    }
         //
         let messageHash: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let mut args: Value = (match __pro_message.get("data").cloned() { Some(__v) if matches!(__v, Value::Arr(_)) => __v, _ => Value::from(vec![]) });
-        args = Value::Arr(self.filter_by(args, Value::Str("sCode".into()), Value::Str("0".into()), &[]));
+        let mut args: crate::value::List = __pro_message.get("data").and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None }).unwrap_or_default();
+        args = self.filter_by(Value::from(&args), Value::Str("sCode".into()), Value::Str("0".into()), &[]);
         if self.is_empty(&args).as_bool() == Some(true) {
             let method: Option<String> = (match __pro_message.get("op") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             let stringMsg: Option<String> = json_stringify(message).as_str().map(str::to_owned);
             self.handle_errors(1, "", (Value::from(client.url())).as_str().unwrap_or_default(), method.as_deref().unwrap_or_default(), &indexmap::IndexMap::new(), stringMsg.as_deref().unwrap_or_default(), Value::from(message), Some(&indexmap::IndexMap::new()), None);
         }
-        let orders: crate::value::List = self.parse_orders(args, None, &[&Value::Null, &Value::Null]);
+        let orders: crate::value::List = self.parse_orders(Value::from(&args), None, &[&Value::Null, &Value::Null]);
         client.resolve(Value::Arr(orders), messageHash.as_deref());
 }
 
@@ -3592,7 +3592,7 @@ impl Okx {
         //    }
         //
         let messageHash: Option<String> = (match message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let data: Option<crate::value::List> = (match message.get("data") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => Some(std::sync::Arc::new(Vec::new())) });
+        let data: Option<crate::value::List> = (match message.get("data") { Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)), _ => Some(std::sync::Arc::new(Vec::new())) });
         client.resolve(&data, messageHash.as_deref());
 }
 
@@ -3626,15 +3626,19 @@ impl Okx {
         //     {"event":"error","msg":"Illegal request: {\\"id\\":\\"17321173472466905\\",\\"op\\":\\"amend-order\\",\\"args\\":[{\\"instId\\":\\"ETH-USDC\\",\\"ordId\\":\\"2000345622407479296\\",\\"newSz\\":\\"0.050857\\",\\"newPx\\":\\"2949.4\\",\\"postOnly\\":true}],\\"postOnly\\":true}","code":"60012","connId":"0808af6c"}
         //
         let mut errorCode: Option<String> = (match __pro_message.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _try_result: Result<Value, String> = '__try: {
             if ((errorCode.is_some()) && (errorCode.as_deref() != Some(""))) && (errorCode.as_deref() != Some("0")) {
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
                 if (errorCode.as_deref() != Some("1")) {
-                    self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(errorCode.as_deref()), feedback.as_str());
+                    if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(errorCode.as_deref()), feedback.as_str()) {
+                        break '__try Err(__e);
+                    }
                 }
                 let mut messageString: Option<String> = (match __pro_message.get("msg") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 if (messageString.is_some()) {
-                    self.throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(messageString.as_deref()), feedback.as_str());
+                    if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(messageString.as_deref()), feedback.as_str()) {
+                        break '__try Err(__e);
+                    }
                 }  else {
                     let data: Vec<crate::value::Dict> = crate::value::dict_rows(__pro_message.key_list("data"));
                     {
@@ -3644,19 +3648,23 @@ impl Okx {
                         let d: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
                         errorCode = self.safe_string_k_opt(&d, "sCode", &[]);
                         if (errorCode.is_some()) {
-                            self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(errorCode.as_deref()), feedback.as_str());
+                            if let Err(__e) = self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(errorCode.as_deref()), feedback.as_str()) {
+                                break '__try Err(__e);
+                            }
                         }
                         messageString = self.safe_string_k_opt(&d, "sMsg", &[]);
                         if (messageString.is_some()) {
-                            self.throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(messageString.as_deref()), feedback.as_str());
+                            if let Err(__e) = self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(messageString.as_deref()), feedback.as_str()) {
+                                break '__try Err(__e);
+                            }
                         }
                     }
                     }
                 }
-                panic!("{}", crate::exchange_errors::exchange_error(feedback));
+                break '__try Err(crate::exchange_errors::exchange_error(feedback).to_string());
             }
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             // if the message contains an id, it means it is a response to a request
             // so we only reject that promise, instead of deleting all futures, destroying the authentication future
             let mut id: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });

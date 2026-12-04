@@ -71,10 +71,9 @@ impl crate::exchange::DerivedExchange for Polymarket {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         // 'balance' is the raw USDC collateral in 6-decimal units (e.g. "8992211" = 8.992211 USDC)
@@ -389,13 +388,13 @@ impl crate::exchange::DerivedExchange for Polymarket {
             let paramsListLength: i64 = paramsList.len() as i64;
             isArrayBody = paramsListLength > 0;
         }
-        let mut query: Value = Value::Map({
+        let mut query: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
         if !isArrayBody {
             let __ws_arg_34 = self.omit(&params, self.extract_params(Value::from(path)), &[]);
-            query = self.extend(Value::Map({
+            query = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             }), &[__ws_arg_34]);
@@ -406,21 +405,21 @@ impl crate::exchange::DerivedExchange for Polymarket {
             // comma-joined ids); scalar-only queries keep the plain encoder — the repeat
             // encoder capitalizes booleans ("False") under the C# base
             let mut hasArrayParam: bool = false;
-            let queryKeys: crate::value::List = crate::value::List::new(query.as_map().map(|__m| __m.keys().map(|__k| Value::from(__k.as_str())).collect()).unwrap_or_default());
+            let queryKeys: crate::value::List = crate::value::List::new(Some(query.as_ref()).map(|__m| __m.keys().map(|__k| Value::from(__k.as_str())).collect()).unwrap_or_default());
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_43: bool = true;
                 while { if !__for_first_43 { i += 1; } __for_first_43 = false; i < (queryKeys.len() as i64) } {
-                if (matches!(&(if let (Some(__m), Some(__k)) = (query.as_map(), queryKeys.get(i as usize).and_then(Value::as_str)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Arr(_))) {
+                if (matches!(&(if let (Some(__m), Some(__k)) = (Some(query.as_ref()), queryKeys.get(i as usize).and_then(Value::as_str)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Arr(_))) {
                     hasArrayParam = true;
                 }
             }
             }
             let mut querystring: Option<String> = None;
             if hasArrayParam {
-                querystring = Some(self.urlencode_with_array_repeat(query));
+                querystring = Some(self.urlencode_with_array_repeat(Value::from(&query)));
             }  else {
-                querystring = Some(self.urlencode(query, &[]));
+                querystring = Some(self.urlencode(&query, &[]));
             }
             if (querystring.as_deref() != Some("")) {
                 url.push_str(&format!("{}{}", "?", querystring.as_deref().unwrap_or("null")));
@@ -428,7 +427,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         }  else if isArrayBody {
             bodyValue = json_stringify(&params).as_str().map(str::to_owned);
         }  else {
-            let queryKeys: crate::value::List = crate::value::List::new(query.as_map().map(|__m| __m.keys().map(|__k| Value::from(__k.as_str())).collect()).unwrap_or_default());
+            let queryKeys: crate::value::List = crate::value::List::new(Some(query.as_ref()).map(|__m| __m.keys().map(|__k| Value::from(__k.as_str())).collect()).unwrap_or_default());
             let queryKeysLength: i64 = queryKeys.len() as i64;
             if queryKeysLength > 0 {
                 bodyValue = json_stringify(&query).as_str().map(str::to_owned);
@@ -482,7 +481,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
                 if (self.privateKey != Value::Null) {
                     address = self.eth_checksum_address(self.eth_get_address_from_private_key(&self.privateKey, &[]).as_str()).map(Value::from).unwrap_or(Value::Null);
                 }  else {
-                    address = self.walletAddress.clone();
+                    address = Value::from(&self.walletAddress);
                 }
                 let timestamp: String = format!("{}", self.seconds());
                 // the L2 HMAC signs only the request path (no query string), matching
@@ -593,7 +592,7 @@ impl crate::exchange_generated::ExchangeBase for Polymarket {
                 "set_api_credentials" => crate::Value::Dict(self.set_api_credentials(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_hash" => crate::Value::Dict(self.sign_hash(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "sign_message" => crate::Value::Dict(self.sign_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
+                "sign_message" => crate::Value::Dict(self.sign_message(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "subscribe_user_channel" => self.subscribe_user_channel(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "watch_my_trades" => crate::types::IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_order_book" => crate::types::IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
@@ -1627,38 +1626,38 @@ impl Polymarket {
             if (eventsStatus.is_some()) {
                 baseRequest.insert("events_status".into(), Value::from(eventsStatus.as_deref()));
             }
-            let mut firstRequest: Value = Value::Map({
+            let mut firstRequest: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("page".to_string(), Value::Int(1));
                 m
             });
-            let __ws_arg_1 = self.extend(firstRequest, &[&baseRequest]);
-            firstRequest = self.extend(__ws_arg_1, &[&rest]);
-            let first: crate::value::Dict = self.call_method_t("gamma_public_get_public_search", &[&firstRequest]).await;
+            let __ws_arg_1 = self.extend(&firstRequest, &[&baseRequest]);
+            firstRequest = self.extend_t(__ws_arg_1, &[&rest]);
+            let first: crate::value::Dict = self.call_method_t("gamma_public_get_public_search", &[&Value::from(&firstRequest)]).await;
             let firstEvents: crate::value::List = self.safe_list_k_t(&first, "events");
             let firstEventsLength: i64 = firstEvents.len() as i64;
             let pagination: crate::value::Dict = self.safe_dict_k_t(&first, "pagination");
             let totalResults: Option<i64> = self.safe_integer_k(&pagination, "totalResults", &[Value::from(firstEventsLength)]).as_i64();
-            let mut totalPages: Value = Value::from(self.parse_to_int(((match ((Value::from(totalResults)).as_f64(), (Value::from(pageSize)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.ceil())).unwrap_or(Value::Null)));
+            let mut totalPages: Option<i64> = self.parse_to_int(((match ((Value::from(totalResults)).as_f64(), (Value::from(pageSize)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.ceil())).unwrap_or(Value::Null));
             // only page as far as `limit` needs (applyEventFetchParams slices to it afterwards);
             // with no limit, cap the fan-out at options.maxSearchPages so a broad query stays bounded
             if (resultLimit.is_some()) {
                 let limitPages: Option<i64> = self.parse_to_int(((match ((Value::from(resultLimit)).as_f64(), (Value::from(pageSize)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.ceil())).unwrap_or(Value::Null));
-                if limitPages.map_or(f64::NAN, |__n| __n as f64) < totalPages.as_f64().unwrap_or(f64::NAN) {
-                    totalPages = Value::from(limitPages);
+                if limitPages.map_or(f64::NAN, |__n| __n as f64) < totalPages.map_or(f64::NAN, |__n| __n as f64) {
+                    totalPages = limitPages;
                 }
             }  else {
                 let optionMaxPages: i64 = self.safe_integer_k(&self.options, "maxSearchPages", &[Value::Int(5)]).as_i64().unwrap_or(5);
                 let maxSearchPages: Option<i64> = self.parse_to_int(self.safe_integer_k(&params, "maxSearchPages", &[Value::from(optionMaxPages)]));
-                if maxSearchPages.map_or(f64::NAN, |__n| __n as f64) < totalPages.as_f64().unwrap_or(f64::NAN) {
-                    totalPages = Value::from(maxSearchPages);
+                if maxSearchPages.map_or(f64::NAN, |__n| __n as f64) < totalPages.map_or(f64::NAN, |__n| __n as f64) {
+                    totalPages = maxSearchPages;
                 }
             }
             let mut remainingPages: Vec<Value> = Vec::new();
             {
                                 let mut p: i64 = 2;
                 let mut __for_first_2: bool = true;
-                while { if !__for_first_2 { p += 1; } __for_first_2 = false; (p as f64) <= totalPages.as_f64().unwrap_or(f64::NAN) } {
+                while { if !__for_first_2 { p += 1; } __for_first_2 = false; (p as f64) <= totalPages.map_or(f64::NAN, |__n| __n as f64) } {
                 remainingPages.push(Value::Int(p));
             }
             }
@@ -1916,7 +1915,7 @@ impl Polymarket {
         let __event_empty = indexmap::IndexMap::new();
         let event = event.as_map().unwrap_or(&__event_empty);
         let __rd_eventSlug: Option<String> = (match event.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let eventSlug: Option<String> = (match event.get("slug") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::from(__rd_eventSlug) }).as_str().map(str::to_owned);
+        let eventSlug: Option<String> = (match event.get("slug") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => (Value::from(__rd_eventSlug)).as_str().map(str::to_owned) });
         let rawMarkets: Vec<crate::value::Dict> = crate::value::dict_rows(event.key_list("markets"));
         let mut result: Vec<Value> = Vec::new();
         {
@@ -1993,7 +1992,7 @@ impl Polymarket {
                 }
                 // effectively-final copies: Java emits the object literal below as an anonymous
                 // inner class, which cannot capture a reassigned local
-                let winner: Value = winnerRaw.map(Value::from).unwrap_or(Value::Null);
+                let winner: Option<bool> = winnerRaw;
                 let settleFraction: Option<i64> = settleFractionRaw;
                 outcomes.push(Value::Map({
                     let mut m = indexmap::IndexMap::new();
@@ -2003,7 +2002,7 @@ impl Polymarket {
                         m.insert("label".to_string(), outcomeLabel.map(Value::from).unwrap_or(Value::Null));
                         m.insert("price".to_string(), Value::from(outcomePrice));
                         m.insert("active".to_string(), Value::Bool((active && !(closed))));
-                        m.insert("winner".to_string(), winner);
+                        m.insert("winner".to_string(), winner.map_or(Value::Null, Value::Bool));
                         m.insert("settleFraction".to_string(), Value::from(settleFraction));
                         m.insert("precision".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -2144,11 +2143,11 @@ impl Polymarket {
                                         let mut i: i64 = 0;
                     let mut __for_first_19: bool = true;
                     while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < ccxtMarketsLength } {
-                    let mkt: Value = self.safe_dict(&ccxtMarkets, Value::Int(i), &[]);
-                    if (mkt == Value::Null) {
+                    let mkt: Option<crate::value::Dict> = self.safe_dict_or_o(&ccxtMarkets, Value::Int(i), &Value::Null);
+                    if (mkt.is_none()) {
                         panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOutcome() could not resolve mkt")));
                     }
-                    if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((mkt.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), mkt); }
+                    if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((mkt.as_deref().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), Value::from(&mkt)); }
                 }
                 }
                 self.populate_outcomes();
@@ -2215,21 +2214,21 @@ impl Polymarket {
         m.insert("limit".to_string(), Value::from(chunkSize));
     m
 })]).await;
-                let rawMarkets: Value = (if (response.is_some()) { response.map_or(Value::Null, Value::Arr) } else { Value::from(vec![]) });
+                let rawMarkets: Option<crate::value::List> = (if (response.is_some()) { response } else { Some(std::sync::Arc::new(vec![])) });
                 let ccxtMarkets: Vec<Value> = self.parse_event_to_markets(Value::Map({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("markets".to_string(), rawMarkets);
+                        m.insert("markets".to_string(), Value::from(&rawMarkets));
                     m
                 })).to_vec();
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_22: bool = true;
                     while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (ccxtMarkets.len() as i64) } {
-                    let mkt: Value = self.safe_dict(&ccxtMarkets, Value::Int(i), &[]);
-                    if (mkt == Value::Null) {
+                    let mkt: Option<crate::value::Dict> = self.safe_dict_or_o(&ccxtMarkets, Value::Int(i), &Value::Null);
+                    if (mkt.is_none()) {
                         panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOutcomes() could not resolve mkt")));
                     }
-                    if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((mkt.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), mkt); }
+                    if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((mkt.as_deref().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), Value::from(&mkt)); }
                 }
                 }
                 startIndex = (startIndex + chunkSize);
@@ -2563,7 +2562,7 @@ impl Polymarket {
         if resolutionMs <= 0 {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchOHLCV() invalid timeframe resolution")));
         }
-        let mut buckets: Value = Value::Map({
+        let mut buckets: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
@@ -2585,11 +2584,11 @@ impl Polymarket {
             if (vol.is_none()) {
                 vol = self.safe_number_k(&item, "v", &[]).as_f64();
             }
-            let bucketKey: Value = Value::from(format!("{}", Value::from(snappedMs)));
-            if !(matches!((&buckets, &bucketKey), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-                if let Value::Dict(__d) = &mut buckets { std::sync::Arc::make_mut(__d).insert(bucketKey.to_string(), Value::from(vec![Value::from(snappedMs), Value::from(price), Value::from(price), Value::from(price), Value::from(price), Value::from(vol)])); }
+            let bucketKey: String = format!("{}", Value::from(snappedMs));
+            if !(matches!((&Value::from(&buckets), &Value::from(bucketKey.as_str())), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+                { let __d = &mut buckets; std::sync::Arc::make_mut(__d).insert(bucketKey.to_string(), Value::from(vec![Value::from(snappedMs), Value::from(price), Value::from(price), Value::from(price), Value::from(price), Value::from(vol)])); }
             }  else {
-                let prevVol: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (buckets.as_map(), bucketKey.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(5), &[]).as_f64();
+                let prevVol: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (Some(buckets.as_ref()), Some(bucketKey.as_str())) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(5), &[]).as_f64();
                 let mut candleVol: Option<f64> = prevVol;
                 if (vol.is_some()) {
                     if (prevVol.is_none()) {
@@ -2598,29 +2597,29 @@ impl Polymarket {
                         candleVol = (if let (Some(__m0), Some(__m1)) = (prevVol, vol) { Some((__m0 + __m1)) } else { None });
                     }
                 }
-                let open: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (buckets.as_map(), bucketKey.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(1), &[]).as_f64();
+                let open: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (Some(buckets.as_ref()), Some(bucketKey.as_str())) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(1), &[]).as_f64();
                 let mut high: Option<f64> = price;
-                let prevHigh: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (buckets.as_map(), bucketKey.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(2), &[]).as_f64();
+                let prevHigh: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (Some(buckets.as_ref()), Some(bucketKey.as_str())) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(2), &[]).as_f64();
                 if (prevHigh.is_some()) && (price.is_some()) && ((prevHigh.is_some() && price.is_some() && prevHigh > price)) {
                     high = prevHigh;
                 }
                 let mut low: Option<f64> = price;
-                let prevLow: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (buckets.as_map(), bucketKey.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(3), &[]).as_f64();
+                let prevLow: Option<f64> = self.safe_number((if let (Some(__m), Some(__k)) = (Some(buckets.as_ref()), Some(bucketKey.as_str())) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Int(3), &[]).as_f64();
                 if (prevLow.is_some()) && (price.is_some()) && ((price.is_some() && prevLow.is_some() && price > prevLow)) {
                     low = prevLow;
                 }
                 // close is the last tick
-                if let Value::Dict(__d) = &mut buckets { std::sync::Arc::make_mut(__d).insert(bucketKey.to_string(), Value::from(vec![Value::from(snappedMs), Value::from(open), Value::from(high), Value::from(low), Value::from(price), Value::from(candleVol)])); }
+                { let __d = &mut buckets; std::sync::Arc::make_mut(__d).insert(bucketKey.to_string(), Value::from(vec![Value::from(snappedMs), Value::from(open), Value::from(high), Value::from(low), Value::from(price), Value::from(candleVol)])); }
             }
         }
         }
-        let bucketKeys: Vec<Value> = Value::Array(buckets.as_map().map(|__m| __m.keys().map(|__k| Value::from(__k.as_str())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let bucketKeys: Vec<Value> = Value::Array(Some(buckets.as_ref()).map(|__m| __m.keys().map(|__k| Value::from(__k.as_str())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         let mut unsortedCandles: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_28: bool = true;
             while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (bucketKeys.len() as i64) } {
-            unsortedCandles.push(buckets.as_map().and_then(|__m| bucketKeys.get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null));
+            unsortedCandles.push(Some(buckets.as_ref()).and_then(|__m| bucketKeys.get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null));
         }
         }
         let candles: crate::value::List = self.sort_by_t(Value::from(unsortedCandles), Value::Int(0), &[]);
@@ -2881,8 +2880,8 @@ impl Polymarket {
         }
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
         let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.clob_private_get_data_trades(&[&__ws_arg_8]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
-        let rawTrades: Value = (if (response.is_some()) { response.clone().map_or(Value::Null, Value::Arr) } else { self.safe_list_k(&response__map, "data", &[Value::from(vec![])]) });
-        return Value::Arr(self.parse_prediction_trades(rawTrades, &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
+        let rawTrades: Option<crate::value::List> = (if (response.is_some()) { response.clone() } else { Some(self.safe_list_k_t(&response__map, "data")) });
+        return Value::Arr(self.parse_prediction_trades(Value::from(&rawTrades), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -3021,12 +3020,12 @@ impl Polymarket {
         }
         // no bulk warm-up on the unfiltered path: the positions request is self-contained and
         // labels resolve cache-only via safeOutcome (raw token ids when the cache is cold)
-        if (self.walletAddress == Value::Null) {
+        if (self.walletAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " walletAddress is required to fetchPositions")));
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("user".to_string(), self.walletAddress.clone());
+                m.insert("user".to_string(), Value::from(&self.walletAddress));
             m
         });
         let __ws_arg_10 = self.extend(Value::Map(request), &[&params]);
@@ -3427,7 +3426,7 @@ impl Polymarket {
         let signatureType: Option<i64> = self.safe_integer2(&params, Value::Str("signatureType".into()), Value::Str("signature_type".into()), &[self.safe_integer_k(&self.options, "signatureType", &[Value::Int(3)])]).as_i64();
         // the signer/owner is the EOA behind the privateKey; the funder/maker is the proxy or deposit wallet (walletAddress)
         let eoa: Option<String> = self.eth_checksum_address(self.eth_get_address_from_private_key(&self.privateKey, &[]).as_str());
-        let funderAddress: Option<String> = self.safe_string2_opt(&params, Value::Str("funder".into()), Value::Str("maker".into()), &[&self.safe_string_k(&self.options, "funder", &[self.walletAddress.clone()])]);
+        let funderAddress: Option<String> = self.safe_string2_opt(&params, Value::Str("funder".into()), Value::Str("maker".into()), &[&self.safe_string_k(&self.options, "funder", &[Value::from(&self.walletAddress)])]);
         let funder: Value = self.eth_checksum_address(funderAddress.as_deref().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
         // the salt defaults to a strictly-increasing millisecond value and the timestamp to the current time; both can be pinned via params for idempotency
         let defaultSalt: i64 = self.incrementing_nonce(); // hoisted to a named local: nesting the &mut self call inside numberToString breaks the Rust borrow checker
@@ -3661,7 +3660,7 @@ impl Polymarket {
         let chainIdValue: i64 = self.safe_integer_k(&self.options, "chainId", &[Value::Int(137)]).as_i64().unwrap_or(137);
         let domainName: String = self.safe_string_k(&self.options, "ctfExchangeName", &[Value::Str("Polymarket CTF Exchange".into())]).as_str().unwrap_or("Polymarket CTF Exchange").to_string();
         let mut orderTypeString: String = "Order(uint256 salt,address maker,address signer,uint256 tokenId,uint256 makerAmount,uint256 takerAmount,uint8 side,uint8 signatureType,uint256 timestamp,bytes32 metadata,bytes32 builder)".to_string();
-        let orderStruct: Value = Value::from(vec![Value::Map({
+        let orderStruct: crate::value::List = std::sync::Arc::new(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("name".to_string(), Value::Str("salt".into()));
         m.insert("type".to_string(), Value::Str("uint256".into()));
@@ -3731,10 +3730,10 @@ impl Polymarket {
             // standard EOA EIP-712 order signature
             let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(orderDomain.clone()), Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("Order".to_string(), orderStruct.clone());
+                    m.insert("Order".to_string(), Value::from(&orderStruct));
                 m
             }), message.clone());
-            let eoaSig: indexmap::IndexMap<String, Value> = Value::Dict(self.sign_message(Value::from(&encoded), self.privateKey.as_str().unwrap_or_default())).as_map().cloned().unwrap_or_default();
+            let eoaSig: indexmap::IndexMap<String, Value> = Value::Dict(self.sign_message(Some(&encoded.0), self.privateKey.as_str().unwrap_or_default())).as_map().cloned().unwrap_or_default();
             // lowercase: intToBase16 emits uppercase hex in some target languages, but the
             // signature is case-insensitive bytes and the rest of the hex is lowercase
             let eoaSignature: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("0x".into()), self.remove0x_prefix(self.safe_string_k(&eoaSig, "r", &[]))).into()), self.remove0x_prefix(self.safe_string_k(&eoaSig, "s", &[]))).into()), self.int_to_base16(eoaSig.get("v").cloned().unwrap_or(Value::Null), &[]));
@@ -3802,10 +3801,10 @@ impl Polymarket {
         let innerEncoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(orderDomain), Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("TypedDataSign".to_string(), Value::Arr(typedDataSignStruct));
-                m.insert("Order".to_string(), orderStruct);
+                m.insert("Order".to_string(), Value::from(&orderStruct));
             m
         }), Value::Map(innerValue));
-        let innerSigObj: indexmap::IndexMap<String, Value> = Value::Dict(self.sign_message(Value::from(&innerEncoded), self.privateKey.as_str().unwrap_or_default())).as_map().cloned().unwrap_or_default();
+        let innerSigObj: indexmap::IndexMap<String, Value> = Value::Dict(self.sign_message(Some(&innerEncoded.0), self.privateKey.as_str().unwrap_or_default())).as_map().cloned().unwrap_or_default();
         let mut innerSig: String = format!("{}{}", Value::Str(format!("{}{}", self.remove0x_prefix(self.safe_string_k(&innerSigObj, "r", &[])), self.remove0x_prefix(self.safe_string_k(&innerSigObj, "s", &[]))).into()), self.int_to_base16(innerSigObj.get("v").cloned().unwrap_or(Value::Null), &[]));
         // innerSig(65) || appDomainSep(32) || contentsHash(32) || contentsType || uint16_BE(len)
         // orderTypeString.length is used inline (not via a `const n = str.length;` statement) so the
@@ -4046,7 +4045,7 @@ impl Polymarket {
             let mut __for_first_40: bool = true;
             while { if !__for_first_40 { rei += 1; } __for_first_40 = false; rei < (rawEvents.len() as i64) } {
             let mut rawEvent: Value = rawEvents.get(rei as usize).cloned().unwrap_or(Value::Null);
-            let mut ccxtMarkets: Value = Value::Arr(self.parse_event_to_markets(rawEvent.clone()));
+            let mut ccxtMarkets: crate::value::List = self.parse_event_to_markets(rawEvent.clone());
             let ccxtMarketsLength: i64 = ccxtMarkets.len() as i64;
             if (ccxtMarketsLength == 0) {
                 // search results may omit the nested markets, fall back to the detail endpoint
@@ -4068,18 +4067,18 @@ impl Polymarket {
                 }
                 if (detailedEvent.is_some()) {
                     rawEvent = self.safe_dict_k(&detailedEvent, "event", &[Value::from(&detailedEvent)]);
-                    ccxtMarkets = Value::Arr(self.parse_event_to_markets(rawEvent.clone()));
+                    ccxtMarkets = self.parse_event_to_markets(rawEvent.clone());
                 }
             }
             {
                                 let mut mi: i64 = 0;
                 let mut __for_first_39: bool = true;
                 while { if !__for_first_39 { mi += 1; } __for_first_39 = false; mi < (ccxtMarkets.len() as i64) } {
-                let m: Value = self.safe_dict(&ccxtMarkets, Value::Int(mi), &[]);
-                if (m == Value::Null) {
+                let m: Option<crate::value::Dict> = self.safe_dict_or_o(&ccxtMarkets, Value::Int(mi), &Value::Null);
+                if (m.is_none()) {
                     panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchEvents() missing m")));
                 }
-                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((m.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), m); }
+                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((m.as_deref().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), Value::from(&m)); }
             }
             }
             let __ws_arg_18 = self.extend(Value::Map({
@@ -4393,9 +4392,8 @@ impl Polymarket {
 });
 }
 
-    pub fn sign_message(&self, message: impl Into<crate::Value>, privateKey: &str) -> crate::value::Dict {
-        let message: Value = message.into();
-        return self.sign_hash(self.hash_message(message).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
+    pub fn sign_message(&self, message: Option<&crate::value::List>, privateKey: &str) -> crate::value::Dict {
+        return self.sign_hash(self.hash_message(message.map_or(Value::Null, Value::from)).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
 }
 
     pub fn sign_clob_auth(&self, address: &str, timestamp: &str, mut nonce: Value) -> Option<String> {
@@ -4441,7 +4439,7 @@ impl Polymarket {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(messageData));
-        let sig: indexmap::IndexMap<String, Value> = Value::Dict(self.sign_message(Value::from(&encoded), self.privateKey.as_str().unwrap_or_default())).as_map().cloned().unwrap_or_default();
+        let sig: indexmap::IndexMap<String, Value> = Value::Dict(self.sign_message(Some(&encoded.0), self.privateKey.as_str().unwrap_or_default())).as_map().cloned().unwrap_or_default();
         return Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("0x".into()), self.remove0x_prefix(self.safe_string_k(&sig, "r", &[]))).into()), self.remove0x_prefix(self.safe_string_k(&sig, "s", &[]))).into()), self.int_to_base16(sig.get("v").cloned().unwrap_or(Value::Null), &[])));
 }
 
@@ -4543,8 +4541,8 @@ if _try_result.is_err() {
             }
             return;
         }
-        let apiKey: Option<String> = (if (self.apiKey != Value::Null) { self.apiKey.as_str().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2ApiKey", &[]) });
-        let secret: Option<String> = (if (self.secret != Value::Null) { self.secret.as_str().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2Secret", &[]) });
+        let apiKey: Option<String> = (if (self.apiKey.is_some()) { self.apiKey.as_deref().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2ApiKey", &[]) });
+        let secret: Option<String> = (if (self.secret.is_some()) { self.secret.as_deref().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2Secret", &[]) });
         let passphrase: Option<String> = (if (self.password != Value::Null) { self.password.as_str().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2Passphrase", &[]) });
         let hasL2: bool = (apiKey.is_some()) && (secret.is_some()) && (passphrase.is_some());
         if hasL2 {
@@ -4714,7 +4712,7 @@ if _try_result.is_err() {
         let price: Option<f64> = (match __pro_message.get("price") { Some(Value::Float(__f)) => Some(*__f), Some(Value::Int(__n)) => Some(*__n as f64), Some(Value::Str(__s)) if !__s.is_empty() => __s.parse::<f64>().ok(), _ => None });
         let amount: Option<f64> = (match __pro_message.get("size") { Some(Value::Float(__f)) => Some(*__f), Some(Value::Int(__n)) => Some(*__n as f64), Some(Value::Str(__s)) if !__s.is_empty() => __s.parse::<f64>().ok(), _ => None });
         let market: Option<crate::types::Market> = self.safe_outcome(tokenId.as_deref(), None);
-        let trade: Value = Value::Dict(self.safe_prediction_trade(Value::Map({
+        let trade: crate::value::Dict = self.safe_prediction_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), (match __pro_message.get("transaction_hash").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         m.insert("info".to_string(), event.clone());
@@ -4733,7 +4731,7 @@ if _try_result.is_err() {
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
     m
-}), &[crate::Value::from(market.as_ref())]));
+}), &[crate::Value::from(market.as_ref())]);
         if (false) {
             self.trades = crate::pro::cache::CacheMap::new();
         }
@@ -4741,9 +4739,9 @@ if _try_result.is_err() {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &outcome, stored.clone());
+            CacheStore::put(&mut self.trades, &outcome, &stored);
         }
-        stored.append(trade);
+        stored.append(Value::from(&trade));
         __ch.resolve(Value::from(&stored), &(Value::Str(format!("{}{}", "trades::", outcome).into())));
 }
 
@@ -5016,10 +5014,10 @@ if _try_result.is_err() {
     m
 }));
         // the user channel authenticates inside the subscribe frame, not via HMAC headers
-        let apiKey: Option<String> = (if (self.apiKey != Value::Null) { self.apiKey.as_str().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2ApiKey", &[]) });
+        let apiKey: Option<String> = (if (self.apiKey.is_some()) { self.apiKey.as_deref().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2ApiKey", &[]) });
         let mut secret: Value = Value::Null;
-        if (self.secret != Value::Null) {
-            secret = self.secret.clone();
+        if (self.secret.is_some()) {
+            secret = Value::from(&self.secret);
         }  else {
             secret = self.safe_string_k(&self.options, "l2Secret", &[]);
         }

@@ -315,10 +315,9 @@ impl crate::exchange::DerivedExchange for Bit2c {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -333,9 +332,9 @@ impl crate::exchange::DerivedExchange for Bit2c {
             let mut currency: crate::types::Currency = self.currency(code.as_deref());
             let currencyId: String = self.safe_string_k(&currency, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let uppercase: String = currencyId.to_uppercase();
-            if (self.safe_string(&response, &uppercase, &[]) != Value::Null) {
-                account.insert("free".into(), self.safe_string(&response, Value::Str(format!("{}{}", "AVAILABLE_", uppercase).into()), &[]));
-                account.insert("total".into(), self.safe_string(&response, &uppercase, &[]));
+            if (self.safe_string(response, &uppercase, &[]) != Value::Null) {
+                account.insert("free".into(), self.safe_string(response, Value::Str(format!("{}{}", "AVAILABLE_", uppercase).into()), &[]));
+                account.insert("total".into(), self.safe_string(response, &uppercase, &[]));
             }
             result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
         }
@@ -405,7 +404,7 @@ impl crate::exchange::DerivedExchange for Bit2c {
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/x-www-form-urlencoded".into()));
-                    m.insert("key".to_string(), self.apiKey.clone());
+                    m.insert("key".to_string(), Value::from(&self.apiKey));
                     m.insert("sign".to_string(), Value::from(signature));
                 m
             }));

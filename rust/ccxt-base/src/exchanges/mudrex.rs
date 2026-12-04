@@ -307,12 +307,11 @@ impl crate::exchange::DerivedExchange for Mudrex {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        let currency: String = self.safe_string_k(&response, "currency", &[Value::Str("USDT".into())]).as_str().unwrap_or("USDT").to_string();
+        let data: crate::value::Dict = self.safe_dict_k_t(response, "data");
+        let currency: String = self.safe_string_k(response, "currency", &[Value::Str("USDT".into())]).as_str().unwrap_or("USDT").to_string();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -416,7 +415,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         let methodUpper: Value = (if let Some(__s) = method.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null });
         if (apiName.as_deref() == Some("private")) {
             self.check_required_credentials(&[]);
-            requestHeaders.insert("X-Authentication".into(), self.secret.clone());
+            requestHeaders.insert("X-Authentication".into(), Value::from(&self.secret));
             if (methodUpper.as_str() == Some("POST")) || (methodUpper.as_str() == Some("PATCH")) || (methodUpper.as_str() == Some("DELETE")) {
                 requestHeaders.insert("Content-Type".into(), Value::Str("application/json".into()));
                 // is_symbol is a query-string flag even on write requests
@@ -1868,10 +1867,7 @@ impl Mudrex {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let side = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1879,8 +1875,8 @@ impl Mudrex {
         let mut positionId: Option<String> = self.safe_string_k_opt(&params, "position_id", &[]);
         let amount: Option<String> = self.safe_string_k_opt(&params, "amount", &[]);
         if (positionId.is_none()) {
-            let positions: Vec<crate::types::Position> = (match self.fetch_positions(Some(vec![symbol.to_string()]), params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let mut candidates: crate::value::List = self.filter_by(crate::types::IntoRaw::into_raw(positions), Value::Str("symbol".into()), Value::from((market).symbol.clone()), &[]);
+            let positions: Vec<crate::types::Position> = (match self.fetch_positions(Some(vec![symbol.to_string()]), Value::from(&params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let mut candidates: crate::value::List = self.filter_by(crate::types::IntoRaw::into_raw(positions), Value::Str("symbol".into()), Value::from((market).symbol.as_str()), &[]);
             if (side != Value::Null) {
                 candidates = self.filter_by(Value::Arr(candidates), Value::Str("side".into()), side, &[]);
             }
@@ -1948,16 +1944,13 @@ impl Mudrex {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut positionId: Option<String> = self.safe_string_k_opt(&params, "position_id", &[]);
         if (positionId.is_none()) {
-            let positions: Vec<crate::types::Position> = (match self.fetch_positions(Some(vec![symbol.to_string()]), params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let positions: Vec<crate::types::Position> = (match self.fetch_positions(Some(vec![symbol.to_string()]), Value::from(&params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let matches: Vec<crate::value::Dict> = crate::value::dict_rows(self.filter_by(crate::types::IntoRaw::into_raw(positions), Value::Str("symbol".into()), Value::from(symbol), &[]));
             let numMatches: i64 = matches.len() as i64;
             if numMatches > 0 {
@@ -2091,7 +2084,7 @@ impl Mudrex {
             }
         }
         // a REBATE row is a partial refund of one fill's TRANSACTION fee, matched by symbol, time and notional - each rebate is consumed once, so equal fills sharing a key net exactly one refund apiece
-        let mut rebateKeys: Value = Value::from(vec![]);
+        let mut rebateKeys: crate::value::List = std::sync::Arc::new(vec![]);
         let mut rebateAmounts: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut transactions: Vec<Value> = Vec::new();
         let mut transactionKeys: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -2106,7 +2099,7 @@ impl Mudrex {
                 transactions.push(Value::from(&entry));
                 std::sync::Arc::make_mut(&mut transactionKeys).push(Value::from(pairKey.as_str()));
             }  else if (feeType.as_deref() == Some("REBATE")) {
-                if let Value::Arr(__a) = &mut rebateKeys { std::sync::Arc::make_mut(__a).push(Value::from(pairKey)); }
+                { let __a = &mut rebateKeys; std::sync::Arc::make_mut(__a).push(Value::from(pairKey)); }
                 std::sync::Arc::make_mut(&mut rebateAmounts).push(self.safe_string_k(&entry, "fee_amount", &[Value::Str("0".into())]));
             }
         }
@@ -2125,7 +2118,7 @@ impl Mudrex {
                 if ((transactionKey.as_deref() == self.safe_string(&rebateKeys, Value::Int(j), &[]).as_str())) {
                     rebate = self.safe_string_opt(&rebateAmounts, Value::Int(j), &[]);
                     // blank the consumed key so the next equal fill matches the next rebate, never the same one twice
-                    if let Value::Arr(__rla) = &mut rebateKeys { std::sync::Arc::make_mut(__rla)[j as usize] = Value::Str("".into()); }
+                    { let __rla = &mut rebateKeys; std::sync::Arc::make_mut(__rla)[j as usize] = Value::Str("".into()); }
                     break;
                 }
             }

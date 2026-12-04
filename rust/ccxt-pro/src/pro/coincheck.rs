@@ -62,7 +62,7 @@ impl crate::exchange_generated::ExchangeBase for Coincheck {
         Box::pin(async move {
             match method {
                 "handle_list_message" => { self.handle_list_message(args.get(0).cloned().unwrap_or(crate::Value::Null), match args.get(1) { Some(crate::Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => Default::default() }); crate::Value::Null },
-                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "watch_order_book" => crate::types::IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "watch_trades" => crate::types::IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 // Go-style inheritance: an un-overridden method dispatches to the parent core.
@@ -80,7 +80,7 @@ impl Coincheck {
         match __n {
             "handle_order_book" => { self.handle_order_book(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_trades" => { self.handle_trades(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
+            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "watch_order_book" => crate::exchange_stubs::enqueue_spawn("watch_order_book", args.iter().copied().cloned().collect::<Vec<_>>()),
             "watch_trades" => crate::exchange_stubs::enqueue_spawn("watch_trades", args.iter().copied().cloned().collect::<Vec<_>>()),
             _ => {}
@@ -217,7 +217,7 @@ impl Coincheck {
         let timestamp: Option<i64> = self.safe_timestamp_k(&data, "last_update_at", &[]).as_i64();
         let snapshot: crate::value::Dict = self.parse_order_book(&data, Value::from(symbol.as_str()), &[Value::from(timestamp)]);
         let orderbook: crate::pro::order_book::Book = self.order_book(&[Value::Dict(snapshot)]);
-        CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
+        CacheStore::put(&mut self.orderbooks, &symbol, &orderbook);
         let messageHash: String = format!("{}{}", "orderbook:", symbol);
         __ch.resolve(Value::from(&orderbook), messageHash.as_str());
 }
@@ -290,14 +290,14 @@ impl Coincheck {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (message.len() as i64) } {
             let data: Value = self.safe_value(message, Value::Int(i), &[]);
-            let trade: crate::value::Dict = self.parse_ws_trade(data, None);
+            let trade: crate::value::Dict = self.parse_ws_trade(<crate::value::List as crate::value::EndpointBody>::from_body(data).as_ref(), None);
             stored.append(Value::Dict(trade));
         }
         }
@@ -305,8 +305,7 @@ impl Coincheck {
         __ch.resolve(Value::from(&stored), messageHash.as_str());
 }
 
-    pub fn parse_ws_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let trade: Value = trade.into();
+    pub fn parse_ws_trade(&self, trade: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         //     [
         //         "1663318663", // transaction timestamp (unix time)
@@ -319,15 +318,15 @@ impl Coincheck {
         //         "2078767" // ID of the Maker
         //     ]
         //
-        let mut symbol: String = self.symbol(self.safe_string(&trade, Value::Int(2), &[]).as_str());
-        let timestamp: Option<i64> = self.safe_timestamp(&trade, Value::Int(0), &[]).as_i64();
-        let side: Option<String> = self.safe_string_opt(&trade, Value::Int(5), &[]);
-        let priceString: Option<String> = self.safe_string_opt(&trade, Value::Int(3), &[]);
-        let amountString: Option<String> = self.safe_string_opt(&trade, Value::Int(4), &[]);
+        let mut symbol: String = self.symbol(self.safe_string(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(2), &[]).as_str());
+        let timestamp: Option<i64> = self.safe_timestamp(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0), &[]).as_i64();
+        let side: Option<String> = self.safe_string_opt(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(5), &[]);
+        let priceString: Option<String> = self.safe_string_opt(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(3), &[]);
+        let amountString: Option<String> = self.safe_string_opt(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(4), &[]);
         return self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), self.safe_string(&trade, Value::Int(1), &[]));
-        m.insert("info".to_string(), trade);
+        m.insert("id".to_string(), self.safe_string(trade.map_or(&[][..], |__a| __a.as_slice()), Value::Int(1), &[]));
+        m.insert("info".to_string(), trade.map_or(Value::Null, Value::from));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("order".to_string(), Value::Null);

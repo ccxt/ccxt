@@ -718,7 +718,7 @@ impl crate::exchange::DerivedExchange for Bitvavo {
             let accessWindow: String = self.safe_string2(&self.options, Value::Str("recvWindow".into()), Value::Str("BITVAVO-ACCESS-WINDOW".into()), &[Value::Str("10000".into())]).as_str().unwrap_or("10000").to_string();
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("BITVAVO-ACCESS-KEY".to_string(), self.apiKey.clone());
+                    m.insert("BITVAVO-ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("BITVAVO-ACCESS-SIGNATURE".to_string(), Value::from(signature));
                     m.insert("BITVAVO-ACCESS-TIMESTAMP".to_string(), Value::from(timestamp));
                     m.insert("BITVAVO-ACCESS-WINDOW".to_string(), Value::from(accessWindow));
@@ -1546,10 +1546,7 @@ impl Bitvavo {
         let __markets_empty = Vec::new();
         let markets = markets.as_array().unwrap_or(&__markets_empty);
         let mut result: Vec<Value> = Vec::new();
-        let defaultFees: Value = self.safe_dict_k(&self.fees, "trading", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+        let defaultFees: crate::value::Dict = self.safe_dict_k_t(&self.fees, "trading");
         let feesByCategory: crate::value::Dict = self.safe_dict_k_t(&self.fees, "byCategory");
         {
                         let mut i: i64 = 0;
@@ -1566,7 +1563,7 @@ impl Bitvavo {
             }
             let status: Option<String> = self.safe_string_k_opt(&market, "status", &[]);
             let feeCategory: Option<String> = self.safe_string_k_opt(&market, "feeCategory", &[]);
-            let fees: crate::value::Dict = self.safe_dict_or(&feesByCategory, feeCategory.map(Value::from).unwrap_or(Value::Null), &defaultFees);
+            let fees: crate::value::Dict = self.safe_dict_or(&feesByCategory, feeCategory.map(Value::from).unwrap_or(Value::Null), &Value::from(&defaultFees));
             result.push(Value::Dict(self.safe_market_structure(&[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
@@ -1834,7 +1831,7 @@ impl Bitvavo {
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (self.symbols.len() as i64) } {
             let symbol: String = self.safe_string(&self.symbols, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            result.insert(symbol.clone(), Value::Map({
+            { let __v = Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), fees.clone());
         m.insert("symbol".to_string(), Value::from(symbol.as_str()));
@@ -1843,7 +1840,7 @@ impl Bitvavo {
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("tierBased".to_string(), Value::Bool(true));
     m
-}));
+}); result.insert(symbol, __v); }
         }
         }
         return std::sync::Arc::new(result);
@@ -2033,7 +2030,7 @@ impl Bitvavo {
         let response: Value = response.into();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::Null);
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
@@ -2053,6 +2050,7 @@ impl Bitvavo {
             }
         }
         }
+        result.insert("info".into(), response);
         return self.safe_balance(Value::Map(result));
 
     Default::default()

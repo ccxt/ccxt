@@ -447,7 +447,7 @@ impl Alpaca {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &(Value::Str("1m".into())), stored.clone());
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &(Value::Str("1m".into())), &stored);
         }
         let parsed: crate::value::List = self.parse_ohlcv(Value::from(message), None);
         stored.append(Value::Arr(parsed));
@@ -614,7 +614,7 @@ impl Alpaca {
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCache::new(Value::from(limit)));
-            CacheStore::put(&mut self.trades, &symbol, stored.clone());
+            CacheStore::put(&mut self.trades, &symbol, &stored);
         }
         let parsed: crate::value::Dict = self.parse_trade(Value::Dict(std::sync::Arc::clone(message)), None);
         stored.append(Value::Dict(parsed));
@@ -855,11 +855,11 @@ impl Alpaca {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             myTrades = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
-        let trade: Value = <Self as crate::exchange::DerivedExchange>::parse_my_trade(self, Some(&rawOrder), None).map_or(Value::Null, Value::Dict);
-        if (trade == Value::Null) {
+        let trade: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_my_trade(self, Some(&rawOrder), None);
+        if (trade.is_none()) {
             return;
         }
-        myTrades.append(trade.clone());
+        myTrades.append(Value::from(&trade));
         let tradeSymbol: String = self.safe_string_k(&trade, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let mut messageHash: String = format!("{}{}", "myTrades:", tradeSymbol);
         client.resolve(Value::from(&myTrades), messageHash.as_str());
@@ -882,8 +882,8 @@ impl Alpaca {
             let mut request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Str("auth".into()));
-                    m.insert("key".to_string(), self.apiKey.clone());
-                    m.insert("secret".to_string(), self.secret.clone());
+                    m.insert("key".to_string(), Value::from(&self.apiKey));
+                    m.insert("secret".to_string(), Value::from(&self.secret));
                 m
             });
             let tradingUrl: Option<String> = self.safe_string_k_opt(self.safe_dict(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[]), "trading", &[]);
@@ -894,8 +894,8 @@ impl Alpaca {
                         m.insert("action".to_string(), Value::Str("authenticate".into()));
                         m.insert("data".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("key_id".to_string(), self.apiKey.clone());
-        m.insert("secret_key".to_string(), self.secret.clone());
+        m.insert("key_id".to_string(), Value::from(&self.apiKey));
+        m.insert("secret_key".to_string(), Value::from(&self.secret));
     m
 }));
                     m

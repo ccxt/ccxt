@@ -374,7 +374,7 @@ impl crate::exchange::DerivedExchange for Cryptomus {
                 }
             }
             let jsonParamsBase64: String = self.string_to_base64(Value::from(jsonParams.as_deref()), &[]);
-            let stringToSign: String = format!("{}{}", jsonParamsBase64, self.secret);
+            let stringToSign: String = format!("{}{}", jsonParamsBase64, self.secret.as_deref().unwrap_or("null"));
             let signature: String = self.hash(self.encode(Value::from(stringToSign)), "md5", &[]);
             privateHeaders.insert("sign".into(), Value::from(signature));
             let privateBody: Option<String> = (if (method.as_str() != Some("GET")) { jsonParams } else { None });
@@ -429,8 +429,8 @@ impl crate::exchange_generated::ExchangeBase for Cryptomus {
                 "fetch_trading_fees" => crate::types::IntoRaw::into_raw(self.fetch_trading_fees(args.get(0).cloned().unwrap_or_default()).await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_fee_tiers" => crate::Value::Dict(self.parse_fee_tiers(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
+                "parse_fee_tiers" => crate::Value::Dict(self.parse_fee_tiers(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_market" => Value::Dict(self.parse_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1230,13 +1230,12 @@ impl Cryptomus {
         //     }
         //
         let result: crate::value::List = self.safe_list_k_t(&response, "result");
-        return Value::Dict(self.parse_balance_list(&result));
+        return Value::Dict(self.parse_balance_list(Some(&result)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, balance: impl Into<crate::Value>) -> crate::value::Dict {
-        let balance: Value = balance.into();
+    pub fn parse_balance_list(&self, balance: Option<&crate::value::List>) -> crate::value::Dict {
         //
         //     {
         //         "ticker": "AVAX",
@@ -1246,14 +1245,14 @@ impl Cryptomus {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), balance.clone());
+                m.insert("info".to_string(), balance.map_or(Value::Null, Value::from));
             m
         });
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
-            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (balance.len() as i64) } {
-            let balanceEntry: crate::value::Dict = (if let Some(Value::Dict(__m)) = balance.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (balance.map_or(0, |__a| __a.len()) as i64) } {
+            let balanceEntry: crate::value::Dict = (if let Some(Value::Dict(__m)) = balance.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balanceEntry, "ticker", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -1655,16 +1654,16 @@ impl Cryptomus {
             let m = indexmap::IndexMap::new();
             m
         });
-        let tiers: indexmap::IndexMap<String, Value> = Value::Dict(self.parse_fee_tiers(&feeTiers, None)).as_map().cloned().unwrap_or_default();
-        let symbols: Value = Value::from(&self.symbols);
-        if (symbols == Value::Null) {
+        let tiers: indexmap::IndexMap<String, Value> = Value::Dict(self.parse_fee_tiers(Some(&feeTiers), None)).as_map().cloned().unwrap_or_default();
+        let symbols: crate::value::List = self.symbols.clone();
+        if (false) {
             return Value::Map(result);
         }
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (symbols.len() as i64) } {
-            let symbol: Option<String> = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let symbol: Option<String> = Some(symbols.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&response));
@@ -1683,10 +1682,9 @@ impl Cryptomus {
         }).await?))
     }
 
-    pub fn parse_fee_tiers(&self, feeTiers: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let mut feeTiers: Value = feeTiers.into();
+    pub fn parse_fee_tiers(&self, feeTiers: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         let __feeTiers_empty = Vec::new();
-        let feeTiers = feeTiers.as_array().unwrap_or(&__feeTiers_empty);
+        let feeTiers = feeTiers.map(|__a| __a.as_ref()).unwrap_or(&__feeTiers_empty);
         let mut takerFees: Vec<Value> = Vec::new();
         let mut makerFees: Vec<Value> = Vec::new();
         {

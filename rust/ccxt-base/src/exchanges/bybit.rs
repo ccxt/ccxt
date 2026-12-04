@@ -609,12 +609,12 @@ impl crate::exchange::DerivedExchange for Bybit {
         let rawTimeInForce: Option<String> = self.safe_string_k_opt(order, "timeInForce", &[]);
         let timeInForce: Option<String> = self.parse_time_in_force(rawTimeInForce.as_deref());
         let triggerPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "triggerPrice", &[]));
-        let reduceOnly: Value = self.safe_bool_k_opt(order, "reduceOnly", &[]).map_or(Value::Null, Value::Bool);
+        let reduceOnly: Option<bool> = self.safe_bool_k_opt(order, "reduceOnly", &[]);
         let mut takeProfitPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "takeProfit", &[]));
         let mut stopLossPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "stopLoss", &[]));
         let triggerDirection: Option<String> = self.safe_string_k_opt(order, "triggerDirection", &[]);
         let isAscending: bool = triggerDirection.as_deref() == Some("1");
-        let isStopOrderType2: bool = (triggerPrice.is_some()) && reduceOnly.as_bool() == Some(true);
+        let isStopOrderType2: bool = (triggerPrice.is_some()) && reduceOnly == Some(true);
         if (stopLossPrice.is_none()) && isStopOrderType2 {
             // check if order is stop order type 2 - stopLossPrice
             if isAscending && (side.as_deref() == Some("buy")) {
@@ -688,7 +688,6 @@ impl crate::exchange::DerivedExchange for Bybit {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
         //
         // cross
         //     {
@@ -791,10 +790,10 @@ impl crate::exchange::DerivedExchange for Bybit {
         //         "time": 1672125441042
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(&response, "time", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(response, "time", &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
             m
@@ -1173,7 +1172,7 @@ impl crate::exchange::DerivedExchange for Bybit {
         //     }
         //
         let timestamp: Option<i64> = self.safe_integer_k(ticker, "timestamp", &[]).as_i64(); // added artificially to avoid changing the signature
-        let tickerOmitted: Value = self.omit(Value::from(ticker), Value::Str("timestamp".into()), &[]);
+        let tickerOmitted: Option<crate::value::Dict> = self.omit_o(Value::from(ticker), Value::Str("timestamp".into()), &[]);
         let marketId: Option<String> = self.safe_string_k_opt(&tickerOmitted, "symbol", &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[Value::Null, Value::Str("swap".into())]).as_str().map(str::to_owned);
         let fundingRate: Option<f64> = self.safe_number_k(&tickerOmitted, "fundingRate", &[]).as_f64();
@@ -1189,7 +1188,7 @@ impl crate::exchange::DerivedExchange for Bybit {
         }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), tickerOmitted);
+        m.insert("info".to_string(), Value::from(&tickerOmitted));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("markPrice".to_string(), Value::from(markPrice));
         m.insert("indexPrice".to_string(), Value::from(indexPrice));
@@ -2225,12 +2224,12 @@ impl crate::exchange::DerivedExchange for Bybit {
                     // '[]' on empty arrays even when forced to use objects
                     requestBody = Some("{}".to_string());
                 }
-                let payload: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, self.apiKey).into()), requestBody.as_deref().unwrap_or("null"));
+                let payload: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, self.apiKey.as_deref().unwrap_or("null")).into()), requestBody.as_deref().unwrap_or("null"));
                 let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("hex".into())]);
                 requestHeaders = Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                        m.insert("X-BAPI-API-KEY".to_string(), self.apiKey.clone());
+                        m.insert("X-BAPI-API-KEY".to_string(), Value::from(&self.apiKey));
                         m.insert("X-BAPI-TIMESTAMP".to_string(), Value::from(timestamp.as_str()));
                         m.insert("X-BAPI-SIGN".to_string(), Value::from(signature));
                     m
@@ -2239,7 +2238,7 @@ impl crate::exchange::DerivedExchange for Bybit {
                 requestHeaders = Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                        m.insert("X-BAPI-API-KEY".to_string(), self.apiKey.clone());
+                        m.insert("X-BAPI-API-KEY".to_string(), Value::from(&self.apiKey));
                         m.insert("X-BAPI-TIMESTAMP".to_string(), Value::from(timestamp.as_str()));
                         m.insert("X-BAPI-RECV-WINDOW".to_string(), self.safe_string_k(&self.options, "recvWindow", &[Value::Str("".into())]));
                     m
@@ -2252,20 +2251,20 @@ impl crate::exchange::DerivedExchange for Bybit {
                     m
                 }), &[&params]);
                 let queryEncoded: String = self.rawencode(&query, &[]);
-                let auth_base: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, self.apiKey).into()), self.safe_string_k(&self.options, "recvWindow", &[Value::Str("".into())]));
-                let mut authFull: Value = Value::Null;
+                let auth_base: String = format!("{}{}", Value::Str(format!("{}{}", timestamp, self.apiKey.as_deref().unwrap_or("null")).into()), self.safe_string_k(&self.options, "recvWindow", &[Value::Str("".into())]));
+                let mut authFull: Option<String> = None;
                 if (method.as_str() == Some("POST")) {
                     requestBody = json_stringify(&query).as_str().map(str::to_owned);
-                    authFull = Value::Str(format!("{}{}", auth_base, requestBody.as_deref().unwrap_or("null")).into());
+                    authFull = Some(format!("{}{}", auth_base, requestBody.as_deref().unwrap_or("null")));
                 }  else {
-                    authFull = Value::Str(format!("{}{}", auth_base, queryEncoded).into());
+                    authFull = Some(format!("{}{}", auth_base, queryEncoded));
                     url = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.implode_hostname(apiUrl.map(Value::from).unwrap_or(Value::Null)), Value::Str("/".into())).into()), Value::from(path)).into()), "?").into()), queryEncoded);
                 }
                 let mut signature: Option<String> = None;
-                if self.secret.as_str().unwrap_or("").contains("PRIVATE KEY") {
-                    signature = Some(self.rsa(authFull.as_str().unwrap_or(""), self.secret.as_str().unwrap_or(""), "sha256"));
+                if self.secret.as_deref().unwrap_or("").contains("PRIVATE KEY") {
+                    signature = Some(self.rsa(authFull.as_deref().unwrap_or(""), self.secret.as_deref().unwrap_or(""), "sha256"));
                 }  else {
-                    signature = Some(self.hmac(self.encode(authFull), self.encode(&self.secret), "sha256", &[]));
+                    signature = Some(self.hmac(self.encode(Value::from(&authFull)), self.encode(&self.secret), "sha256", &[]));
                 }
                 requestHeaders = self.extend(requestHeaders, &[Value::Map({
                     let mut m = indexmap::IndexMap::new();
@@ -2276,7 +2275,7 @@ impl crate::exchange::DerivedExchange for Bybit {
                 let __ws_arg_91 = self.options.get("recvWindow").cloned().unwrap_or(Value::Null);
                 let query: crate::value::Dict = self.extend_t(params, &[Value::Map({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("api_key".to_string(), self.apiKey.clone());
+                        m.insert("api_key".to_string(), Value::from(&self.apiKey));
                         m.insert("recv_window".to_string(), __ws_arg_91);
                         m.insert("timestamp".to_string(), Value::from(timestamp));
                     m
@@ -2284,8 +2283,8 @@ impl crate::exchange::DerivedExchange for Bybit {
                 let sortedQuery: crate::value::Dict = self.keysort_t(Value::from(&query), &[]);
                 let auth: String = self.rawencode(&sortedQuery, &[Value::Bool(true)]);
                 let mut signature: String = self.hmac(self.encode(&Value::from(auth.as_str())), self.encode(&self.secret), "sha256", &[]);
-                if self.secret.as_str().unwrap_or("").contains("PRIVATE KEY") {
-                    signature = self.rsa(auth.as_str(), self.secret.as_str().unwrap_or(""), "sha256");
+                if self.secret.as_deref().unwrap_or("").contains("PRIVATE KEY") {
+                    signature = self.rsa(auth.as_str(), self.secret.as_deref().unwrap_or(""), "sha256");
                 }
                 if (method.as_str() == Some("POST")) {
                     let isSpot: bool = baseUrl.contains("spot");
@@ -2348,7 +2347,7 @@ impl crate::exchange_generated::ExchangeBase for Bybit {
     {
         Box::pin(async move {
             match method {
-                "add_pagination_cursor_to_result" => crate::Value::Arr(self.add_pagination_cursor_to_result(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "add_pagination_cursor_to_result" => crate::Value::Arr(self.add_pagination_cursor_to_result(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "borrow_cross_margin" => crate::types::IntoRaw::into_raw(self.borrow_cross_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
@@ -2470,13 +2469,13 @@ impl crate::exchange_generated::ExchangeBase for Bybit {
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_settlement" => crate::Value::Dict(self.parse_settlement(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_settlements" => Value::Arr(self.parse_settlements(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_settlements" => Value::Arr(self.parse_settlements(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trading_fee" => Value::Dict(self.parse_trading_fee(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_volatility_history" => crate::Value::Arr(self.parse_volatility_history(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_volatility_history" => crate::Value::Arr(self.parse_volatility_history(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "repay_cross_margin" => crate::types::IntoRaw::into_raw(self.repay_cross_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "safe_market" => crate::types::IntoRaw::into_raw(self.safe_market(args.get(0).and_then(crate::Value::as_text).as_deref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
                 "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
@@ -5848,10 +5847,9 @@ impl Bybit {
         return ((self.milliseconds()) - (self.safe_integer_k(&self.options, "timeDifference", &[Value::Int(0)]).as_i64().unwrap_or(0)));
 }
 
-    pub fn add_pagination_cursor_to_result(&self, response: impl Into<crate::Value>) -> crate::value::List {
-        let mut response: Value = response.into();
+    pub fn add_pagination_cursor_to_result(&self, response: Option<&crate::value::Dict>) -> crate::value::List {
         let __response_empty = indexmap::IndexMap::new();
-        let response = response.as_map().unwrap_or(&__response_empty);
+        let response = response.map(|__d| __d.as_ref()).unwrap_or(&__response_empty);
         let result: crate::value::Dict = response.key_dict("result");
         let mut data: crate::value::List = self.safe_list_n(&result, Value::from(vec![Value::Str("list".into()), Value::Str("rows".into()), Value::Str("data".into()), Value::Str("dataList".into())]), &[Value::from(vec![])]).unwrap_or_default();
         let paginationCursor: Option<String> = self.safe_string2_opt(&result, Value::Str("nextPageCursor".into()), Value::Str("cursor".into()), &[]);
@@ -6613,7 +6611,7 @@ impl Bybit {
             if linear {
                 costLimits.insert("min".into(), self.safe_number_k(&lotSizeFilter, "minNotionalValue", &[])); // https://bybit-exchange.github.io/docs/v5/market/instrument
             }
-            let parsedMarket: Value = Value::Dict(self.safe_market_structure(&[Value::Map({
+            let parsedMarket: crate::value::Dict = self.safe_market_structure(&[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::from(symbol));
@@ -6672,8 +6670,8 @@ impl Bybit {
         m.insert("created".to_string(), self.safe_integer_k(&market, "launchTime", &[]));
         m.insert("info".to_string(), Value::from(&market));
     m
-})]));
-            result.push(parsedMarket);
+})]);
+            result.push(Value::from(&parsedMarket));
         }
         }
         return Value::from(result);
@@ -6970,10 +6968,10 @@ impl Bybit {
         }
         let mut code: Option<String> = self.safe_string_n_opt(&params, Value::from(vec![Value::Str("code".into()), Value::Str("currency".into()), Value::Str("baseCoin".into())]), &[]);
         let mut market: Option<crate::types::Market> = None;
-        let mut parsedSymbols: Value = Value::Null;
+        let mut parsedSymbols: Option<crate::value::List> = None;
         let mut hasOptionSymbol: bool = false;
         if (symbols != Value::Null) {
-            parsedSymbols = Value::from(vec![]);
+            parsedSymbols = Some(std::sync::Arc::new(vec![]));
             let defaultType: Option<String> = (self.handle_market_type_and_params(Value::Str("fetchTickers".into()), None, &[&params])).0.as_str().map(str::to_owned); // don't omit here
             // we can't use marketSymbols here due to the conflicting ids between markets
             let mut currentType: Option<String> = None;
@@ -7005,7 +7003,7 @@ impl Bybit {
                     }
                     hasOptionSymbol = true;
                 }
-                if let Value::Arr(__a) = &mut parsedSymbols { std::sync::Arc::make_mut(__a).push(crate::value::KeyRead::key_read(&&market, "symbol")); };
+                if let Some(__a) = &mut parsedSymbols { std::sync::Arc::make_mut(__a).push(crate::value::KeyRead::key_read(&&market, "symbol")); };
             }
             }
         }
@@ -7069,7 +7067,7 @@ impl Bybit {
         //     }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        let mut tickerList: Value = self.safe_list_k(&result, "list", &[Value::from(vec![])]);
+        let mut tickerList: crate::value::List = self.safe_list_k_t(&result, "list");
         if (category.as_deref() == Some("spot")) {
             // bybit.id lists spot tickers for pairs that are not in its spot instruments; such a ticker would
             // resolve to the only market with the same id, a contract (BTCUSD -> BTC/USD:BTC), so it is skipped
@@ -7078,15 +7076,15 @@ impl Bybit {
                                 let mut i: i64 = 0;
                 let mut __for_first_9: bool = true;
                 while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (tickerList.len() as i64) } {
-                let mut tickerMarket: crate::types::Market = self.safe_market(self.safe_string_k(tickerList.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), "symbol", &[]).as_str(), None, &[Value::Null, Value::Str("spot".into())]);
+                let mut tickerMarket: crate::types::Market = self.safe_market(self.safe_string_k(Some(tickerList.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), "symbol", &[]).as_str(), None, &[Value::Null, Value::Str("spot".into())]);
                 if !(tickerMarket).contract {
-                    std::sync::Arc::make_mut(&mut spotTickers).push(tickerList.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+                    std::sync::Arc::make_mut(&mut spotTickers).push(Some(tickerList.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
                 }
             }
             }
-            tickerList = Value::Arr(spotTickers);
+            tickerList = spotTickers;
         }
-        return self.parse_tickers(tickerList, &[parsedSymbols]);
+        return self.parse_tickers(Value::from(&tickerList), &[Value::from(&parsedSymbols)]);
         Value::Null
         }).await?))
     }
@@ -8278,9 +8276,9 @@ impl Bybit {
             let amount: Option<f64> = self.safe_number_k(&rawOrder, "amount", &[]).as_f64();
             let price: Option<f64> = self.safe_number_k(&rawOrder, "price", &[]).as_f64();
             let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
-            let mut orderRequest: Value = Value::Dict(self.create_order_request(marketId.as_deref(), type_var.as_deref(), side.as_deref(), Value::from(amount), price, &[&Value::Dict(orderParams), &Value::Bool(isUta)]));
-            if let Value::Dict(__d) = &mut orderRequest { std::sync::Arc::make_mut(__d).shift_remove("category"); }
-            ordersRequests.push(orderRequest);
+            let mut orderRequest: crate::value::Dict = self.create_order_request(marketId.as_deref(), type_var.as_deref(), side.as_deref(), Value::from(amount), price, &[&Value::Dict(orderParams), &Value::Bool(isUta)]);
+            { let __d = &mut orderRequest; std::sync::Arc::make_mut(__d).shift_remove("category"); }
+            ordersRequests.push(Value::from(&orderRequest));
         }
         }
         let symbols: crate::value::List = self.market_symbols(&[&Value::from(orderSymbols), &Value::Null, &Value::Bool(false), &Value::Bool(true), &Value::Bool(true)]).unwrap_or_default();
@@ -8505,9 +8503,9 @@ impl Bybit {
             let amount: Option<f64> = self.safe_number_k(&rawOrder, "amount", &[]).as_f64();
             let price: Option<f64> = self.safe_number_k(&rawOrder, "price", &[]).as_f64();
             let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
-            let mut orderRequest: Value = Value::Dict(self.edit_order_request(id.as_deref(), symbol.as_deref(), type_var.as_deref(), side.as_deref(), &[&Value::from(amount), &Value::from(price), &Value::Dict(orderParams)]));
-            if let Value::Dict(__d) = &mut orderRequest { std::sync::Arc::make_mut(__d).shift_remove("category"); }
-            ordersRequests.push(orderRequest);
+            let mut orderRequest: crate::value::Dict = self.edit_order_request(id.as_deref(), symbol.as_deref(), type_var.as_deref(), side.as_deref(), &[&Value::from(amount), &Value::from(price), &Value::Dict(orderParams)]);
+            { let __d = &mut orderRequest; std::sync::Arc::make_mut(__d).shift_remove("category"); }
+            ordersRequests.push(Value::from(&orderRequest));
         }
         }
         let symbols: crate::value::List = self.market_symbols(&[&Value::from(orderSymbols), &Value::Null, &Value::Bool(false), &Value::Bool(true), &Value::Bool(true)]).unwrap_or_default();
@@ -9302,7 +9300,7 @@ impl Bybit {
         //         "time": 1672221263862
         //     }
         //
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return self.parse_orders(&data, market.as_ref(), &[&Value::from(since), &Value::from(limit)]);
 }
 
@@ -9540,7 +9538,7 @@ impl Bybit {
         //         "time": 1758187806376
         //     }
         //
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return Value::Arr(self.parse_orders(&data, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -9764,7 +9762,7 @@ impl Bybit {
         //         "time": 1758187806376
         //     }
         //
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return Value::Arr(self.parse_orders(&data, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -9909,7 +9907,7 @@ impl Bybit {
         //         "time": 1672283754510
         //     }
         //
-        let trades: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let trades: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return Value::Arr(self.parse_trades(&trades, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -10101,7 +10099,7 @@ impl Bybit {
         //         "time": 1672191992512
         //     }
         //
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return Value::Arr(self.parse_transactions(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -10200,7 +10198,7 @@ impl Bybit {
         //         "time": 1672194949928
         //     }
         //
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return Value::Arr(self.parse_transactions(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -10405,7 +10403,7 @@ impl Bybit {
         //         "time": 1672132481405
         //     }
         //
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(response.as_ref()));
         return Value::Arr(self.parse_ledger(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -10656,7 +10654,7 @@ impl Bybit {
         if (symbol.is_some()) {
             let symbolMarket: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             market = Some(crate::types::Market::clone(&symbolMarket));
-            symbol = Value::from((symbolMarket).symbol.clone()).as_str().map(str::to_owned);
+            symbol = Value::from((symbolMarket).symbol.as_str()).as_str().map(str::to_owned);
             request.insert("symbol".into(), Value::from((symbolMarket).id.as_deref()));
         }
         let type_varparamsValueVariable = self.get_bybit_type("fetchPositions", market.as_ref(), &[&Value::Dict(paramsPaginate)]);
@@ -10719,7 +10717,7 @@ impl Bybit {
         //         "time": 1657713693182
         //     }
         //
-        let positions: crate::value::List = self.add_pagination_cursor_to_result(&response);
+        let positions: crate::value::List = self.add_pagination_cursor_to_result(Some(&response));
         let mut results: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -11092,7 +11090,7 @@ impl Bybit {
         //     }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         let id: Option<String> = self.safe_string_k_opt(&result, "symbol", &[]);
         let safeMarketObj: crate::types::Market = self.safe_market(id.as_deref(), Some(&market), &[Value::Null, Value::Str("contract".into())]);
         return self.parse_open_interests_history(&data, Some(&safeMarketObj), &[since, limit]);
@@ -11172,7 +11170,7 @@ impl Bybit {
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let id: Option<String> = self.safe_string_k_opt(&result, "symbol", &[]);
         let safeMarketObj: crate::types::Market = self.safe_market(id.as_deref(), Some(&market), &[Value::Null, Value::Str("contract".into())]);
-        let data: crate::value::List = self.add_pagination_cursor_to_result(&response);
+        let data: crate::value::List = self.add_pagination_cursor_to_result(Some(&response));
         let dataLength: i64 = data.len() as i64;
         if dataLength > 0 {
             return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(crate::value::KeyRead::read(&&data, &Value::Int(0))).as_ref(), Some(&safeMarketObj)).map_or(Value::Null, Value::Dict);
@@ -11582,7 +11580,7 @@ impl Bybit {
         //         "time": 1670988271677
         //     }
         //
-        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return Value::Arr(self.parse_transfers(&data, currency.as_ref(), &[Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
@@ -12096,7 +12094,7 @@ impl Bybit {
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let data: crate::value::List = self.safe_list_k_t(&result, "list");
-        let settlements: crate::value::List = self.parse_settlements(&data, market.as_ref());
+        let settlements: crate::value::List = self.parse_settlements(Some(&data), market.as_ref());
         let sorted: crate::value::List = self.sort_by_t(Value::Arr(settlements), Value::Str("timestamp".into()), &[]);
         return self.filter_by_symbol_since_limit(&sorted, (self.safe_string_k(&market, "symbol", &[])).as_str(), since, limit, &[]);
 }
@@ -12170,7 +12168,7 @@ impl Bybit {
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let data: crate::value::List = self.safe_list_k_t(&result, "list");
-        let settlements: crate::value::List = self.parse_settlements(&data, market.as_ref());
+        let settlements: crate::value::List = self.parse_settlements(Some(&data), market.as_ref());
         let sorted: crate::value::List = self.sort_by_t(Value::Arr(settlements), Value::Str("timestamp".into()), &[]);
         return self.filter_by_symbol_since_limit(&sorted, (self.safe_string_k(&market, "symbol", &[])).as_str(), since, limit, &[]);
 }
@@ -12211,10 +12209,9 @@ impl Bybit {
 });
 }
 
-    pub fn parse_settlements(&self, settlements: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::List {
-        let mut settlements: Value = settlements.into();
+    pub fn parse_settlements(&self, settlements: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> crate::value::List {
         let __settlements_empty = Vec::new();
-        let settlements = settlements.as_array().unwrap_or(&__settlements_empty);
+        let settlements = settlements.map(|__a| __a.as_ref()).unwrap_or(&__settlements_empty);
         //
         // fetchSettlementHistory
         //
@@ -12298,11 +12295,10 @@ impl Bybit {
         //     }
         //
         let volatility: crate::value::List = self.safe_list_k_t(&response, "result");
-        return self.parse_volatility_history(&volatility);
+        return self.parse_volatility_history(Some(&volatility));
 }
 
-    pub fn parse_volatility_history(&self, volatility: impl Into<crate::Value>) -> crate::value::List {
-        let volatility: Value = volatility.into();
+    pub fn parse_volatility_history(&self, volatility: Option<&crate::value::List>) -> crate::value::List {
         //
         //     {
         //         "period": 7,
@@ -12314,12 +12310,12 @@ impl Bybit {
         {
                         let mut i: i64 = 0;
             let mut __for_first_25: bool = true;
-            while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < (volatility.len() as i64) } {
-            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = volatility.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < (volatility.map_or(0, |__a| __a.len()) as i64) } {
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = volatility.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let timestamp: Option<i64> = self.safe_integer_k(&entry, "time", &[]).as_i64();
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("info".to_string(), volatility.clone());
+                    m.insert("info".to_string(), volatility.map_or(Value::Null, Value::from));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                     m.insert("datetime".to_string(), self.iso8601(timestamp));
                     m.insert("volatility".to_string(), self.safe_number_k(&entry, "value", &[]));
@@ -12602,7 +12598,7 @@ impl Bybit {
         //         "time": 1672283754510
         //     }
         //
-        let liquidations: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let liquidations: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return self.parse_liquidations(&liquidations, market.as_ref(), &[Value::from(since), Value::from(limit)]);
         Value::Null
         }).await?))
@@ -12637,7 +12633,7 @@ impl Bybit {
         });
         let __ws_arg_78 = self.extend(Value::Map(request), &[&paramsSubType]);
         let response: crate::value::Dict = self.public_get_v5_market_risk_limit(&[&__ws_arg_78]).await.unwrap_or_default();
-        let result: crate::value::List = self.add_pagination_cursor_to_result(&response);
+        let result: crate::value::List = self.add_pagination_cursor_to_result(Some(&response));
         let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = result.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let total: i64 = result.len() as i64;
         let lastIndex: i64 = (total - 1);
@@ -12828,7 +12824,7 @@ impl Bybit {
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_80 = self.extend(requestUntil, &[&paramsUntil]);
         let response: crate::value::Dict = self.private_get_v5_execution_list(&[&__ws_arg_80]).await.unwrap_or_default();
-        let fundings: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
+        let fundings: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         return self.parse_incomes(&fundings, &[crate::Value::from(market.as_ref()), Value::from(since), Value::from(limit)]);
         Value::Null
         }).await?))

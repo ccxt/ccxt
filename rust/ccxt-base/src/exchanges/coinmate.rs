@@ -258,11 +258,10 @@ impl crate::exchange::DerivedExchange for Coinmate {
     None
 }
     fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
-        let mut response: Value = response.map_or(Value::Null, Value::from);
-        let balances: crate::value::Dict = self.safe_dict_k_t(&response, "data");
+        let balances: crate::value::Dict = self.safe_dict_k_t(response, "data");
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let currencyIds: Vec<Value> = Value::Array(balances.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
@@ -387,13 +386,13 @@ impl crate::exchange::DerivedExchange for Coinmate {
             self.check_required_credentials(&[]);
             // coinmate requires each nonce to be greater than the previous one for the key
             let nonce: String = format!("{}", self.incrementing_nonce());
-            let auth: String = format!("{}{}", Value::Str(format!("{}{}", nonce, self.uid).into()), self.apiKey);
+            let auth: String = format!("{}{}", Value::Str(format!("{}{}", nonce, self.uid).into()), self.apiKey.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
             let __ws_arg_10 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("clientId".to_string(), self.uid.clone());
         m.insert("nonce".to_string(), Value::from(nonce));
-        m.insert("publicKey".to_string(), self.apiKey.clone());
+        m.insert("publicKey".to_string(), Value::from(&self.apiKey));
         m.insert("signature".to_string(), Value::from(signature.to_uppercase()));
     m
 }), &[&params]);
@@ -1745,7 +1744,7 @@ impl Coinmate {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(data));
-        m.insert("symbol".to_string(), Value::from((market).symbol.clone()));
+        m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("maker".to_string(), Value::from(maker));
         m.insert("taker".to_string(), Value::from(taker));
         m.insert("percentage".to_string(), Value::Bool(true));

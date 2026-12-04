@@ -782,7 +782,7 @@ impl crate::exchange::DerivedExchange for Gemini {
         let mut headersSigned: Option<crate::value::Dict> = None;
         if (apiName.as_deref() == Some("private")) {
             self.check_required_credentials(&[]);
-            if !self.apiKey.as_str().unwrap_or("").contains("account") {
+            if !self.apiKey.as_deref().unwrap_or("").contains("account") {
                 panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " sign() requires an account-key, master-keys are not-supported")));
             }
             // gemini rejects a nonce that is not greater than the previously used one (InvalidNonce)
@@ -801,7 +801,7 @@ impl crate::exchange::DerivedExchange for Gemini {
             headersSigned = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("text/plain".into()));
-                    m.insert("X-GEMINI-APIKEY".to_string(), self.apiKey.clone());
+                    m.insert("X-GEMINI-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("X-GEMINI-PAYLOAD".to_string(), payload);
                     m.insert("X-GEMINI-SIGNATURE".to_string(), Value::from(signature));
                 m
@@ -873,7 +873,7 @@ impl crate::exchange_generated::ExchangeBase for Gemini {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "nonce" => crate::Value::from(self.nonce()),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_market" => Value::Dict(self.parse_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -2120,9 +2120,9 @@ impl Gemini {
             // don't use Promise.all here, for some reason the exchange can't handle it and crashes
             let __ws_arg_0 = self.extend(Value::Map(request), &[&params]);
             let rawResponse: crate::value::Dict = self.call_method_t("public_get_v1_symbols_details_symbol", &[&__ws_arg_0]).await;
-            let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, &rawResponse).map_or(Value::Null, Value::Dict);
-            if (parsed != Value::Null) {
-                result.push(parsed);
+            let parsed: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_market(self, &rawResponse);
+            if (parsed.is_some()) {
+                result.push(Value::from(&parsed));
             }
         }
         }
@@ -2182,9 +2182,9 @@ impl Gemini {
                                 let mut i: i64 = 0;
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (responses.len() as i64) } {
-                let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, responses.get(i as usize).cloned().unwrap_or(Value::Null)).map_or(Value::Null, Value::Dict);
-                if (parsed != Value::Null) {
-                    result.push(parsed.clone());
+                let parsed: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_market(self, responses.get(i as usize).cloned().unwrap_or(Value::Null));
+                if (parsed.is_some()) {
+                    result.push(Value::from(&parsed));
                 }
             }
             }
@@ -2200,9 +2200,9 @@ impl Gemini {
                     let marketId: String = self.safe_string(&marketIds, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     let mut pairInfo: Option<crate::value::List> = self.safe_list_o(&indexedTradingPairs, Value::from(marketId.to_uppercase()));
                     if (pairInfo.is_some()) && !self.in_array(&marketId, Value::from(&brokenPairs)) {
-                        let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, pairInfo.map_or(Value::Null, Value::Arr)).map_or(Value::Null, Value::Dict);
-                        if (parsed != Value::Null) {
-                            result.push(parsed.clone());
+                        let parsed: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_market(self, pairInfo.map_or(Value::Null, Value::Arr));
+                        if (parsed.is_some()) {
+                            result.push(Value::from(&parsed));
                         }
                     }
                 }
@@ -2213,9 +2213,9 @@ impl Gemini {
                     let mut __for_first_6: bool = true;
                     while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (marketIds.len() as i64) } {
                     if !self.in_array(marketIds.get(i as usize).cloned().unwrap_or(Value::Null), Value::from(&brokenPairs)) {
-                        let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, marketIds.get(i as usize).cloned().unwrap_or(Value::Null)).map_or(Value::Null, Value::Dict);
-                        if (parsed != Value::Null) {
-                            result.push(parsed);
+                        let parsed: Option<crate::value::Dict> = <Self as crate::exchange::DerivedExchange>::parse_market(self, marketIds.get(i as usize).cloned().unwrap_or(Value::Null));
+                        if (parsed.is_some()) {
+                            result.push(Value::from(&parsed));
                         }
                     }
                 }
@@ -2455,18 +2455,17 @@ impl Gemini {
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
         {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
-            while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (response.len() as i64) } {
-            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (response.map_or(0, |__a| __a.len()) as i64) } {
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.map(|__a| __a.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -2587,7 +2586,7 @@ impl Gemini {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let response: crate::value::List = self.private_post_v1_balances(&[&params]).await.unwrap_or_default();
-        return Value::Dict(self.parse_balance_list(&response));
+        return Value::Dict(self.parse_balance_list(Some(&response)));
         Value::Null
         }).await?))
     }
@@ -3012,15 +3011,12 @@ impl Gemini {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let indexedByNetwork: crate::types::DepositAddresses = (match self.fetch_deposit_addresses_by_network(code.as_str().unwrap_or_default(), params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let networkCode: Option<String> = (self.handle_network_code_and_params(params)).0.as_str().map(str::to_owned);
+        let indexedByNetwork: crate::types::DepositAddresses = (match self.fetch_deposit_addresses_by_network(code.as_str().unwrap_or_default(), Value::from(&params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let networkCode: Option<String> = (self.handle_network_code_and_params(Value::Dict(params))).0.as_str().map(str::to_owned);
         return self.safe_dict(crate::types::IntoRaw::into_raw(indexedByNetwork), networkCode.map(Value::from).unwrap_or(Value::Null), &[]);
         Value::Null
         }).await?))
