@@ -28,19 +28,6 @@ public final class SafeMethods {
 
     // ----------------------------
 
-    public static Object toStringOrNull(Object v) {
-        return (v == null) ? null : String.valueOf(v);
-    }
-
-    public static Object SafeNumberN(Object obj, Object keys, Object... defaultValue) {
-        return SafeFloatN(obj, keys, defaultValue);
-    }
-    public static Object safeNumberN(Object obj, Object keys, Object... defaultValue) {
-        return SafeNumberN(obj, keys, defaultValue);
-    }
-
-    // ----------------------------
-
     public static Long safeTimestampN(Object obj, List<Object> keys, Object... defaultValue2) {
         Object defaultValue = opt(defaultValue2);
         Object result = SafeValueN(obj, keys);
@@ -81,10 +68,6 @@ public final class SafeMethods {
         return SafeIntegerN(obj, Arrays.asList(key1, key2), defaultValue);
     }
 
-    public static Object safeIntegerN(Object obj, List<Object> keys, Object... defaultValue) {
-        return SafeIntegerN(obj, keys, defaultValue);
-    }
-
     public static Long SafeIntegerN(Object obj, Object keys, Object... defaultValue2) {
         Object defaultValue = opt(defaultValue2);
         Object result = SafeValueN(obj, keys, defaultValue);
@@ -119,10 +102,6 @@ public final class SafeMethods {
         return (res == null) ? null : res;
     }
 
-    public static Double safeFloat(Object obj, Object key, Object... defaultValue) {
-        return SafeFloat(obj, key, defaultValue);
-    }
-
     public static Double safeFloat2(Object obj, Object key1, Object key2, Object... defaultValue) {
         return SafeFloatN(obj, Arrays.asList(key1, key2), defaultValue);
     }
@@ -131,7 +110,7 @@ public final class SafeMethods {
         return SafeFloatN(obj, (List<Object>) keys, defaultValue);
     }
 
-    public static Double SafeFloatN(Object obj, Object keys, Object... defaultValue2) {
+    private static Double SafeFloatN(Object obj, Object keys, Object... defaultValue2) {
         Object defaultValue = opt(defaultValue2);
         Double convertedDefault = (defaultValue == null) ? null : toDoubleQuiet(defaultValue);
         Object result = SafeValueN(obj, keys, defaultValue);
@@ -263,16 +242,8 @@ public final class SafeMethods {
         return SafeValueN(obj, Arrays.asList(key1), defaultValue);
     }
 
-    public static Object safeValue(Object obj, Object key1, Object... defaultValue) {
-        return SafeValueN(obj, Arrays.asList(key1), defaultValue);
-    }
-
     public static Object safeValue2(Object obj, Object key1, Object key2, Object... defaultValue) {
         return SafeValueN(obj, Arrays.asList(key1, key2), defaultValue);
-    }
-
-    public static Object safeValueN(Object obj, Object keys2, Object... defaultValue) {
-        return SafeValueN(obj, keys2, defaultValue);
     }
 
     public static Object SafeValueN(Object obj, Object keys2, Object... defaultValues) {
@@ -473,13 +444,5 @@ public final class SafeMethods {
         Object value = SafeValue(obj, key1);
         if (value instanceof Boolean b) return b;
         return defaultValue;
-    }
-
-    // vararg overload (optional default)
-    public static Boolean SafeBool(Object obj, Object key1, Object... defaultValue) {
-        Boolean def = (Boolean) opt(defaultValue);
-        Object value = SafeValue(obj, key1);
-        if (value instanceof Boolean b) return b;
-        return def;
     }
 }

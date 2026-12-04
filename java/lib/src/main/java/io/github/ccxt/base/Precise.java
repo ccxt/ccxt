@@ -300,13 +300,6 @@ public class Precise {
                 .toString();
     }
 
-    public static String stringOr(Object string1, Object string2) {
-        if (string1 == null || string2 == null) return null;
-        return new Precise(String.valueOf(string1))
-                .or(new Precise(String.valueOf(string2)))
-                .toString();
-    }
-
     public static boolean stringGt(Object a, Object b) {
         if (a == null || b == null) return false;
         return new Precise(String.valueOf(a)).gt(new Precise(String.valueOf(b)));
