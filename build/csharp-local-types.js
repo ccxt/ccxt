@@ -24776,3 +24776,352 @@ export function installH145C05IndexedAndAwaitLocals (transpiler) {
         return out;
     };
 }
+// ---- H145-C06: concrete typing for remaining null-init, safe*, secret & tuple locals ----
+function h145C06TupleCallType (node) {
+    const u = stripParens (node);
+    if (h144C04IsThisCall (u, 'resolveAuthType') && h143c04NormalizedFile (u).endsWith ('ts/src/pro/binance.ts')) {
+        return '(string?, string?, IDictionary<string, object>)';
+    }
+    if (h144C04IsThisCall (u, 'handleProductTypeAndParams')) {
+        const file = h143c04NormalizedFile (u);
+        if (file.endsWith ('ts/src/bitget.ts') || file.endsWith ('ts/src/pro/bitget.ts')) {
+            return '(string?, IDictionary<string, object>)';
+        }
+    }
+    return undefined;
+}
+function h145C06IsSecretSplitListDecl (csharp, scope, decl) {
+    if (decl?.kind !== ts.SyntaxKind.VariableDeclaration || decl.name?.kind !== ts.SyntaxKind.Identifier) { return false; }
+    const init = stripParens (decl.initializer);
+    if (init?.kind !== ts.SyntaxKind.CallExpression || init.expression?.kind !== ts.SyntaxKind.PropertyAccessExpression || init.expression.name?.text !== 'split') {
+        return false;
+    }
+    const file = h143c04NormalizedFile (decl);
+    if (!/(^|\/)ts\/src\/(?:pro\/)?(?:modetrade|woofipro)\.ts$/.test (file)) { return false; }
+    const name = decl.name.text;
+    let sawSecretAssign = false;
+    for (const use of (indexScope (csharp, scope).identifiers.get (name) ?? [])) {
+        if (use === decl.name || isNotAUse (use) || useRefersToDeclaration (csharp, scope, decl, use) === false) { continue; }
+        const p = use.parent;
+        if (p?.kind === ts.SyntaxKind.ElementAccessExpression && p.expression === use && p.argumentExpression?.kind === ts.SyntaxKind.NumericLiteral && /^[0-9]+$/.test (p.argumentExpression.text)) {
+            const gp = p.parent;
+            if (gp?.kind === ts.SyntaxKind.BinaryExpression && gp.left === p && ASSIGNMENT_OPERATORS.includes (gp.operatorToken.kind)) { return false; }
+            if (gp?.kind === ts.SyntaxKind.BinaryExpression && gp.right === p && gp.operatorToken.kind === ts.SyntaxKind.EqualsToken && gp.left?.kind === ts.SyntaxKind.Identifier && gp.left.text === 'secret') {
+                sawSecretAssign = true;
+            }
+            continue;
+        }
+        return false;
+    }
+    return sawSecretAssign;
+}
+function h145C06ClassifyLocal (file, mName, varName, rhs) {
+    if (h144C06IsBaseExchangeFile (file)) {
+        if (mName === 'safePosition' && varName === 'market' && rhs === 'null') { return { type: 'IDictionary<string, object>' }; }
+        if (mName === 'handleSubTypeAndParams' && varName === 'subType' && rhs === 'null') { return { type: 'string?' }; }
+        if (mName === 'parsedFeeAndFees' && varName === 'fee' && rhs.startsWith ('this.safeDict(')) { return { type: 'IDictionary<string, object>' }; }
+        if (mName === 'safeLedgerEntry' && varName === 'fee' && rhs.startsWith ('this.safeValue(')) { return { type: 'IDictionary<string, object>', call: 'this.safeDict' }; }
+    }
+    if (file.endsWith ('ts/src/binance.ts') && mName === 'editOrders' && varName === 'orderParams' && rhs.startsWith ('this.safeDict(')) {
+        return { type: 'IDictionary<string, object>' };
+    }
+    if (file.endsWith ('ts/src/bit2c.ts') && mName === 'parseOrder' && varName === 'orderUnified' && rhs === 'null') {
+        return { type: 'IDictionary<string, object>' };
+    }
+    if (file.endsWith ('ts/src/coinbaseinternational.ts') && mName === 'parseOrder' && varName === 'remaining' && rhs === 'null') {
+        return { type: 'double?' };
+    }
+    if (file.endsWith ('ts/src/dydx.ts') && (mName === 'createOrderRequest' || mName === 'cancelOrder') && varName === 'goodTillBlockTime' && rhs === 'null') {
+        return { type: 'Int64?' };
+    }
+    if (file.endsWith ('ts/src/gate.ts') && mName === 'fetchLeverageTiers' && varName === 'offset' && rhs.startsWith ('this.safeInteger(')) {
+        return { type: 'Int64?' };
+    }
+    if (file.endsWith ('ts/src/interactivebrokers.ts') && mName === 'parseMarket') {
+        if (varName === 'bs' && rhs.startsWith ('this.safeCurrencyCode(')) { return { type: 'string?' }; }
+        if (varName === 'symbol' && (rhs.startsWith ('(bs == null ? null : ') || rhs.indexOf ('bs + ') !== -1)) { return { type: 'string?' }; }
+    }
+    if (/(^|\/)ts\/src\/(?:pro\/)?(?:modetrade|woofipro)\.ts$/.test (file) && varName === 'secret' && rhs === 'this.secret') {
+        return { type: 'string?' };
+    }
+    if (file.endsWith ('ts/src/pacifica.ts')) {
+        if ((mName === 'fetchLeverage' || mName === 'fetchMarginMode') && varName === 'settings' && rhs === 'null') { return { type: 'IDictionary<string, object>' }; }
+        if (mName === 'postActionRequest' && varName === 'builderCode' && rhs === 'null') { return { type: 'string?' }; }
+    }
+    if (file.endsWith ('ts/src/prediction/myriad.ts') && mName === 'createAmmOrder' && varName === 'quote' && rhs.startsWith ('this.safeDict(')) {
+        return { type: 'IDictionary<string, object>' };
+    }
+    if (file.endsWith ('ts/src/prediction/predictfun.ts') && mName === 'createOrder' && varName === 'expiration' && rhs.startsWith ('this.safeInteger(')) {
+        return { type: 'Int64?' };
+    }
+    if (file.endsWith ('ts/src/pro/binance.ts')) {
+        if (mName === 'watchPositions' && varName === 'paramsAuth' && rhs === 'null') { return { type: 'IDictionary<string, object>' }; }
+        if ((varName === 'paramsValue' || varName === 'paramsAuth') && rhs === 'resolvedAuth.Item3') { return { type: 'IDictionary<string, object>' }; }
+    }
+    if (file.endsWith ('ts/src/pro/bitget.ts') && mName === 'getInstType' && varName === 'paramsProductType' && rhs === 'parameters') {
+        return { type: 'IDictionary<string, object>' };
+    }
+    if (file.endsWith ('ts/src/pro/blofin.ts') && mName === 'handleMessage' && varName === 'method' && rhs === 'null') {
+        return { type: 'Delegate' };
+    }
+    if (file.endsWith ('ts/src/pro/nado.ts') && mName === 'authenticate' && varName === 'authenticated' && rhs.startsWith ('this.safeValue(')) {
+        return { type: 'bool?', call: 'this.safeBool' };
+    }
+    if (file.endsWith ('ts/src/pro/paradex.ts') && mName === 'watchTickers' && varName === 'newTicker' && rhs === 'null') {
+        return { type: 'Dictionary<string, object>' };
+    }
+    return undefined;
+}
+export function installH145C06NullAndSafeLocals (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || typeof csharp.printVariableDeclarationList !== 'function' || csharp._h145C06Patched) { return; }
+    csharp._h145C06Patched = true;
+    const localMap = new WeakMap ();
+    const resolvedAuthDecls = new WeakSet ();
+    const subTypeOptionValuesDecls = new WeakSet ();
+    const upstreamParam = csharp.printParameter.bind (csharp);
+    csharp.printParameter = (node, defaultValue = true) => {
+        const printed = upstreamParam (node, defaultValue);
+        if (typeof printed === 'string' && node?.kind === ts.SyntaxKind.Parameter && node.name?.kind === ts.SyntaxKind.Identifier) {
+            const file = h143c04NormalizedFile (node);
+            const mName = h144C04MethodName (node);
+            if (file.endsWith ('ts/src/bitget.ts') && mName === 'handleProductTypeAndParams' && node.name.text === 'market') {
+                localMap.set (node, 'IDictionary<string, object>');
+                return printed.replace (/^object(?=\s+market\b)/, 'IDictionary<string, object>');
+            }
+            if (file.endsWith ('ts/src/pro/bitget.ts') && mName === 'getInstType' && node.name.text === 'params') {
+                localMap.set (node, 'IDictionary<string, object>');
+                return printed.replace (/^object(?=\s+parameters\b)/, 'IDictionary<string, object>');
+            }
+        }
+        return printed;
+    };
+    const upstreamFnType = csharp.printFunctionType.bind (csharp);
+    csharp.printFunctionType = (node) => {
+        const own = upstreamFnType (node);
+        if (node?.kind === ts.SyntaxKind.MethodDeclaration && node.name?.kind === ts.SyntaxKind.Identifier) {
+            const file = h143c04NormalizedFile (node);
+            const name = node.name.text;
+            if (name === 'parseFeeNumeric' && h144C06IsBaseExchangeFile (file) && own === 'object') {
+                return 'Dictionary<string, object>';
+            }
+            if (name === 'resolveAuthType' && file.endsWith ('ts/src/pro/binance.ts') && own === 'List<object>') {
+                return '(string?, string?, IDictionary<string, object>)';
+            }
+            if (name === 'handleProductTypeAndParams' && file.endsWith ('ts/src/bitget.ts') && own === 'List<object>') {
+                return '(string?, IDictionary<string, object>)';
+            }
+            if (name === 'subscribeMarketsSummary' && file.endsWith ('ts/src/pro/paradex.ts') && own === 'Task<object>') {
+                return 'Task<Dictionary<string, object>>';
+            }
+        }
+        return own;
+    };
+    const upstreamReturn = csharp.printReturnStatement.bind (csharp);
+    csharp.printReturnStatement = (node, identation) => {
+        const owner = enclosingFunction (node);
+        if (owner?.kind === ts.SyntaxKind.MethodDeclaration && owner.name?.kind === ts.SyntaxKind.Identifier) {
+            const file = h143c04NormalizedFile (owner);
+            const name = owner.name.text;
+            const isTupleMethod = (name === 'resolveAuthType' && file.endsWith ('ts/src/pro/binance.ts'))
+                || (name === 'handleProductTypeAndParams' && file.endsWith ('ts/src/bitget.ts'));
+            const expr = (isTupleMethod && node.expression !== undefined) ? stripParens (node.expression) : undefined;
+            if (expr?.kind === ts.SyntaxKind.ArrayLiteralExpression) {
+                const lead = csharp.printLeadingComments (node, identation);
+                let trail = csharp.printTraillingComment (node, identation);
+                trail = trail ? ' ' + trail : trail;
+                const items = expr.elements.map ((e) => csharp.printNode (e, 0).trim ());
+                return lead + csharp.getIden (identation) + csharp.RETURN_TOKEN + ' (' + items.join (', ') + ')' + csharp.LINE_TERMINATOR + trail;
+            }
+        }
+        return upstreamReturn (node, identation);
+    };
+    if (typeof csharp.csharpDestructuringTempType === 'function') {
+        const upstreamTempType = csharp.csharpDestructuringTempType.bind (csharp);
+        csharp.csharpDestructuringTempType = (initializer) => h145C06TupleCallType (initializer) ?? upstreamTempType (initializer);
+    }
+    if (typeof csharp.csharpDestructuringTempNeedsCast === 'function') {
+        const upstreamNeedsCast = csharp.csharpDestructuringTempNeedsCast.bind (csharp);
+        csharp.csharpDestructuringTempNeedsCast = (initializer, printedExpression) => (h145C06TupleCallType (initializer) !== undefined) ? false : upstreamNeedsCast (initializer, printedExpression);
+    }
+    if (typeof csharp.csharpNativeElementAccess === 'function') {
+        const upstreamElem = csharp.csharpNativeElementAccess.bind (csharp);
+        csharp.csharpNativeElementAccess = (node) => {
+            if (node?.kind === ts.SyntaxKind.ElementAccessExpression && node.expression?.kind === ts.SyntaxKind.Identifier) {
+                if (node.argumentExpression?.kind === ts.SyntaxKind.NumericLiteral && /^[0-9]+$/.test (node.argumentExpression.text)) {
+                    const recvDecl = h141C02ResolveDecl (csharp, node.expression);
+                    const idx = Number (node.argumentExpression.text);
+                    if (recvDecl !== undefined && resolvedAuthDecls.has (recvDecl) && idx >= 0 && idx <= 2) {
+                        return csharp.printNode (node.expression, 0).trim () + '.Item' + (idx + 1);
+                    }
+                    if (recvDecl !== undefined && subTypeOptionValuesDecls.has (recvDecl) && idx === 0) {
+                        return csharp.printNode (node.expression, 0).trim () + '.Item1';
+                    }
+                    if (recvDecl !== undefined && localMap.get (recvDecl) === 'List<string>') {
+                        const recvText = csharp.printNode (node.expression, 0).trim ();
+                        return `(${recvText} != null && ${idx} < ${recvText}.Count ? ${recvText}[${idx}] : null)`;
+                    }
+                }
+                if (node.expression.text === 'methods' && node.argumentExpression?.kind === ts.SyntaxKind.StringLiteral
+                        && node.argumentExpression.text === 'candle' && h143c04NormalizedFile (node).endsWith ('ts/src/pro/blofin.ts')
+                        && node.parent?.kind === ts.SyntaxKind.BinaryExpression && node.parent.right === node
+                        && node.parent.operatorToken?.kind === ts.SyntaxKind.EqualsToken
+                        && node.parent.left?.kind === ts.SyntaxKind.Identifier && node.parent.left.text === 'method') {
+                    return 'this.safeValue<Delegate>(methods, "candle")';
+                }
+            }
+            return upstreamElem (node);
+        };
+    }
+    if (typeof csharp.csharpDeclaredLocalDictType === 'function') {
+        const upstreamDict = csharp.csharpDeclaredLocalDictType.bind (csharp);
+        csharp.csharpDeclaredLocalDictType = (node) => {
+            if (node?.kind === ts.SyntaxKind.Identifier) {
+                const decl = h141C02ResolveDecl (csharp, node);
+                const t = (decl !== undefined) ? localMap.get (decl) : undefined;
+                if (t === 'Dictionary<string, object>' || t === 'IDictionary<string, object>') { return t; }
+            }
+            return upstreamDict (node);
+        };
+    }
+    if (typeof csharp.csharpExpressionTypeResolver === 'function') {
+        const upstreamExpr = csharp.csharpExpressionTypeResolver.bind (csharp);
+        csharp.csharpExpressionTypeResolver = (node) => {
+            if (node?.kind === ts.SyntaxKind.Identifier) {
+                const decl = h141C02ResolveDecl (csharp, node);
+                const t = (decl !== undefined) ? localMap.get (decl) : undefined;
+                if (t !== undefined) { return t; }
+            }
+            return upstreamExpr (node);
+        };
+    }
+    if (typeof csharp.printCallExpression === 'function') {
+        const upstreamCall = csharp.printCallExpression.bind (csharp);
+        csharp.printCallExpression = (node, identation) => {
+            if (!h141C02IsTestFile (csharp, node)) {
+                const file = h143c04NormalizedFile (node);
+                const mName = h144C04MethodName (node);
+                const p = node.parent;
+                // Rewritten safeValue/handleOption assignments feeding typed null-init locals
+                if (p?.kind === ts.SyntaxKind.BinaryExpression && p.right === node && p.operatorToken?.kind === ts.SyntaxKind.EqualsToken && p.left?.kind === ts.SyntaxKind.Identifier) {
+                    const lhs = p.left.text;
+                    if (h144C06IsThisCall (node, 'safeValue')) {
+                        if (h144C06IsBaseExchangeFile (file) && mName === 'safePosition' && lhs === 'market') {
+                            const printed = upstreamCall (node, identation);
+                            if (typeof printed === 'string' && printed.startsWith ('this.safeValue(')) {
+                                return 'this.safeDict(' + printed.slice ('this.safeValue('.length);
+                            }
+                        }
+                        if (file.endsWith ('ts/src/pro/blofin.ts') && mName === 'handleMessage' && lhs === 'method') {
+                            const printed = upstreamCall (node, identation);
+                            if (typeof printed === 'string' && printed.startsWith ('this.safeValue(')) {
+                                return 'this.safeValue<Delegate>(' + printed.slice ('this.safeValue('.length);
+                            }
+                        }
+                    }
+                    if (h144C06IsThisCall (node, 'handleOption') && file.endsWith ('ts/src/pacifica.ts')) {
+                        const printed = upstreamCall (node, identation);
+                        if (typeof printed === 'string' && printed.startsWith ('this.handleOption(')) {
+                            if ((mName === 'fetchLeverage' || mName === 'fetchMarginMode') && lhs === 'settings') {
+                                return 'this.handleOptionDict(' + printed.slice ('this.handleOption('.length);
+                            }
+                            if (mName === 'postActionRequest' && lhs === 'builderCode') {
+                                return 'this.handleOptionString(' + printed.slice ('this.handleOption('.length);
+                            }
+                        }
+                    }
+                }
+                // Typed watch/watchMultiple calls in pro/paradex ticker streaming
+                if (file.endsWith ('ts/src/pro/paradex.ts') && p?.kind === ts.SyntaxKind.AwaitExpression) {
+                    if (mName === 'subscribeMarketsSummary' && h144C06IsThisCall (node, 'watchMultiple')) {
+                        return h105c01InjectTypeArg (upstreamCall (node, identation), 'Dictionary<string, object>');
+                    }
+                    if (mName === 'watchTickers' && h144C06IsThisCall (node, 'watch')
+                            && p.parent?.kind === ts.SyntaxKind.BinaryExpression && p.parent.right === p
+                            && p.parent.left?.kind === ts.SyntaxKind.Identifier && p.parent.left.text === 'newTicker') {
+                        return h105c01InjectTypeArg (upstreamCall (node, identation), 'Dictionary<string, object>');
+                    }
+                }
+            }
+            return upstreamCall (node, identation);
+        };
+    }
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const printed = upstreamDecl (node, identation);
+        const decl = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
+        if (typeof printed !== 'string' || decl === undefined || decl.name?.kind !== ts.SyntaxKind.Identifier || printed.indexOf ('\n') !== -1 || h141C02IsTestFile (csharp, decl)) {
+            return printed;
+        }
+        const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
+        if (scope === undefined) { return printed; }
+        const file = h143c04NormalizedFile (decl);
+        const mName = h144C04MethodName (decl);
+        // Non-destructured resolveAuthType holder in pro/binance
+        if (file.endsWith ('ts/src/pro/binance.ts') && h144C04IsThisCall (decl.initializer, 'resolveAuthType') && /^\s*(?:List<object>|object)\s+\w+\s*=/.test (printed)) {
+            resolvedAuthDecls.add (decl);
+            const t = '(string?, string?, IDictionary<string, object>)';
+            const out = printed.replace (/^(\s*)(?:List<object>|object)(?=\s)/, '$1' + t);
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        }
+        // Drop redundant cast on resolvedAuth.Item1
+        if (file.endsWith ('ts/src/pro/binance.ts') && /\(\(string\)\(?resolvedAuth\.Item1\)?\)/.test (printed)) {
+            const out = printed.replace (/\(\(string\)\(?resolvedAuth\.Item1\)?\)/, 'resolvedAuth.Item1');
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        }
+        // Typed string-option holder in Exchange#handleSubTypeAndParams
+        if (h144C06IsBaseExchangeFile (file) && mName === 'handleSubTypeAndParams' && decl.name.text === 'values'
+                && h144C04IsThisCall (decl.initializer, 'handleOptionAndParams')
+                && /^\s*List<object>\s+values\s*=\s*this\.handleOptionAndParams\(/.test (printed)) {
+            subTypeOptionValuesDecls.add (decl);
+            const out = printed
+                .replace (/^(\s*)List<object>(?=\s+values\b)/, '$1(string?, IDictionary<string, object>)')
+                .replace ('this.handleOptionAndParams(', 'this.handleOptionStringAndParams(');
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        }
+        // Read-only .split(...) list feeding secret local -> List<string>
+        if (/^\s*List<object>\s+\w+\s*=.*\.ToList<object>\(\)$/.test (printed) && h145C06IsSecretSplitListDecl (csharp, scope, decl)) {
+            const out = printed.replace (/^(\s*)List<object>(?=\s)/, '$1List<string>').replace (/\.ToList<object>\(\)$/, '.ToList()');
+            localMap.set (decl, 'List<string>');
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        }
+        const m = /^(\s*)object\s+([A-Za-z_]\w*)\s*=\s*(.+)$/.exec (printed);
+        if (m === null) { return printed; }
+        const [ , indent, varName, rawRhs ] = m;
+        const semi = rawRhs.endsWith (';') ? ';' : '';
+        const rhs = (semi === '') ? rawRhs : rawRhs.slice (0, -1);
+        const spec = h145C06ClassifyLocal (file, mName, varName, rhs);
+        if (spec !== undefined) {
+            let newRhs = rawRhs;
+            if (spec.call !== undefined && rhs.startsWith ('this.safeValue(')) {
+                newRhs = spec.call + '(' + rawRhs.slice ('this.safeValue('.length);
+            }
+            const candidate = `${indent}${spec.type} ${varName} = ${newRhs}`;
+            const wouldOverflow = (printed.length + 1) <= 400 && (candidate.length + 1) > 400;
+            if (!wouldOverflow) {
+                localMap.set (decl, spec.type);
+                recordDeclaredLocalLine (csharp, node, candidate);
+                return candidate;
+            }
+        }
+        return printed;
+    };
+    if (typeof csharp.printCustomBinaryExpressionIfAny === 'function') {
+        const upstreamBinary = csharp.printCustomBinaryExpressionIfAny.bind (csharp);
+        csharp.printCustomBinaryExpressionIfAny = (node, identation) => {
+            const printed = upstreamBinary (node, identation);
+            if (typeof printed === 'string' && node?.kind === ts.SyntaxKind.BinaryExpression
+                    && node.operatorToken?.kind === ts.SyntaxKind.PlusToken
+                    && printed.startsWith ('((object)(bs == null ? null : ') && printed.endsWith ('))')
+                    && h143c04NormalizedFile (node).endsWith ('ts/src/interactivebrokers.ts')
+                    && h144C04MethodName (node) === 'parseMarket') {
+                return '(' + printed.slice ('((object)('.length, -1);
+            }
+            return printed;
+        };
+    }
+}
