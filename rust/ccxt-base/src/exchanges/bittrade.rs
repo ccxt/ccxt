@@ -36,8 +36,10 @@ impl Bittrade {
         let described = Bittrade::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -594,7 +596,7 @@ impl crate::exchange::DerivedExchange for Bittrade {
                 }));
             }
         }  else {
-            if ((Value::Array(params.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(params.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 url.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(params, &[])));
             }
         }
@@ -1668,7 +1670,7 @@ impl Bittrade {
         }
         let mut symbolsResolved: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         if (symbolsResolved.is_none()) {
-            symbolsResolved = self.market_symbols(&[&Value::Arr(self.symbols.clone())]);
+            symbolsResolved = self.market_symbols(&[&Value::from(&self.symbols)]);
         }
         if (symbolsResolved.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " markets not loaded")));
@@ -1718,17 +1720,18 @@ impl Bittrade {
 }));
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), limits.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("limits".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("amount".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), self.safe_number_k(&limits, "limit-order-must-greater-than", &[]));
-        m.insert("max".to_string(), self.safe_number_k(limits, "limit-order-must-less-than", &[]));
+        m.insert("max".to_string(), self.safe_number_k(&limits, "limit-order-must-less-than", &[]));
     m
 }));
     m
 }));
+        m.insert("info".to_string(), limits);
     m
 });
 }
@@ -1800,7 +1803,7 @@ impl Bittrade {
         let markets: crate::value::List = self.safe_list_k_t(&response, "data");
         let numMarkets: i64 = markets.len() as i64;
         if numMarkets < 1 {
-            panic!("{}", crate::exchange_errors::network_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchMarkets() returned empty response: ").into()), json_stringify(&Value::Arr(markets.clone())))));
+            panic!("{}", crate::exchange_errors::network_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchMarkets() returned empty response: ").into()), json_stringify(&Value::from(&markets)))));
         }
         let mut result: Vec<Value> = Vec::new();
         {
@@ -2839,9 +2842,9 @@ impl Bittrade {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2852,13 +2855,13 @@ impl Bittrade {
 }));
         let response: crate::value::Dict = self.private_post_order_orders_id_submitcancel(&[&Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("id".to_string(), id.clone());
+                m.insert("id".to_string(), Value::from(id));
             m
         })]).await.unwrap_or_default();
         let __ws_arg_14 = <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&response), None).map_or(Value::Null, Value::Dict);
         return self.extend(__ws_arg_14, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id);
+        m.insert("id".to_string(), Value::from(id));
         m.insert("status".to_string(), Value::Str("canceled".into()));
     m
 })]);
@@ -2967,7 +2970,7 @@ impl Bittrade {
             let order: Option<crate::value::Dict> = (match failed.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             result.push(Value::Dict(self.safe_order(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("info".to_string(), order.clone().map_or(Value::Null, Value::Dict));
+                    m.insert("info".to_string(), Value::from(&order));
                     m.insert("id".to_string(), self.safe_string2(&order, Value::Str("order-id".into()), Value::Str("order_id".into()), &[]));
                     m.insert("status".to_string(), Value::Str("failed".into()));
                     m.insert("clientOrderId".to_string(), self.safe_string_k(&order, "client-order-id", &[]));
@@ -3180,7 +3183,7 @@ impl Bittrade {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

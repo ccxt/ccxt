@@ -36,8 +36,10 @@ impl Btcmarkets {
         let described = Btcmarkets::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -265,7 +267,7 @@ impl crate::exchange::DerivedExchange for Btcmarkets {
         let fees: crate::value::Dict = self.safe_dict_or(self.safe_dict_k(&self.options, "fees", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), Value::from(quote.as_deref()), Value::Dict(self.fees.clone()));
+})]), Value::from(quote.as_deref()), Value::from(&self.fees));
         let pricePrecision: Option<f64> = self.parse_number(self.parse_precision(&[self.safe_string_k(&market, "priceDecimals", &[])]), &[]).as_f64();
         let minAmount: Option<f64> = self.safe_number_k(&market, "minOrderAmount", &[]).as_f64();
         let maxAmount: Option<f64> = self.safe_number_k(&market, "maxOrderAmount", &[]).as_f64();
@@ -1517,10 +1519,10 @@ impl Btcmarkets {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -1538,7 +1540,7 @@ impl Btcmarkets {
                 m.insert("side".to_string(), (if (side.as_str() == Some("buy")) { Value::Str("Bid".into()) } else { Value::Str("Ask".into()) }));
             m
         });
-        let lowercaseType: String = type_var.as_str().unwrap_or_default().to_string().to_lowercase();
+        let lowercaseType: String = type_var.to_string().to_lowercase();
         let orderTypes: crate::value::Dict = self.safe_dict_k_or(&self.options, "orderTypes", Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("limit".to_string(), Value::Str("Limit".into()));
@@ -1548,7 +1550,7 @@ impl Btcmarkets {
         m.insert("take profit".to_string(), Value::Str("Take Profit".into()));
     m
 }));
-        request.insert("type".into(), self.safe_string(&orderTypes, &lowercaseType, &[type_var.clone()]));
+        request.insert("type".into(), self.safe_string(&orderTypes, &lowercaseType, &[Value::from(type_var)]));
         let mut priceIsRequired: bool = false;
         let mut triggerPriceIsRequired: bool = false;
         if (lowercaseType == "limit") {
@@ -1957,11 +1959,11 @@ impl Btcmarkets {
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let address = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1979,8 +1981,8 @@ impl Btcmarkets {
             m
         });
         if (code.as_str() != Some("AUD")) {
-            self.check_address(&[&address, &code, &Value::from(tagWithdrawTag.as_deref())]);
-            request.insert("toAddress".into(), address.clone());
+            self.check_address(&[&Value::from(address), &code, &Value::from(tagWithdrawTag.as_deref())]);
+            request.insert("toAddress".into(), Value::from(address));
         }
         if (tagWithdrawTag.is_some()) {
             request.insert("toAddress".into(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", address, "?dt=").into()), tagWithdrawTag.as_deref().unwrap_or("null")).into()));

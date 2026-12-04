@@ -636,7 +636,7 @@ pub fn testWsCache() {
     // test ArrayCacheBySymbolById, watch all orders, and watchOrders (symbol) work independently
     let mut cacheSymbolId9: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     symbol = Value::Str("BTC/USDT".into());
-    let mut symbol2: Value = Value::Str("ETH/USDT".into());
+    let mut symbol2: String = "ETH/USDT".to_string();
     outsideLimit = Value::Int(5);
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
@@ -647,7 +647,7 @@ pub fn testWsCache() {
     })); // create first order
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("id".to_string(), Value::Str("two".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
@@ -663,7 +663,7 @@ pub fn testWsCache() {
     })); // update first order
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("id".to_string(), Value::Str("two".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
@@ -672,14 +672,14 @@ pub fn testWsCache() {
     assert!((Value::from(cacheSymbolId9.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(2.0))); // watch all orders
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("id".to_string(), Value::Str("two".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     })); // update second order
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2);
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("id".to_string(), Value::Str("three".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
@@ -761,7 +761,7 @@ pub fn testWsCache() {
     // test ArrayCacheBySymbolBySide, watchPositions, and watchPosition (symbol) work independently
     let mut cacheSymbolSide3: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
     symbol = Value::Str("BTC/USDT".into());
-    symbol2 = Value::Str("ETH/USDT".into());
+    symbol2 = "ETH/USDT".to_string();
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
@@ -771,7 +771,7 @@ pub fn testWsCache() {
     })); // create first position
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
@@ -787,7 +787,7 @@ pub fn testWsCache() {
     })); // update first position
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
@@ -796,7 +796,7 @@ pub fn testWsCache() {
     assert!((Value::from(cacheSymbolSide3.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(2.0))); // watch all positions
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2);
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(3));
         m
@@ -806,8 +806,8 @@ pub fn testWsCache() {
     // test ArrayCacheBySymbolBySide, watchPositions does not override
     let mut cacheSymbolSide4: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
     symbol = Value::Str("BTC/USDT".into());
-    symbol2 = Value::Str("ETH/USDT".into());
-    let symbol3: Value = Value::Str("XRP/USDT".into());
+    symbol2 = "ETH/USDT".to_string();
+    let symbol3: String = "XRP/USDT".to_string();
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
@@ -817,30 +817,63 @@ pub fn testWsCache() {
     })); // create first position
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     })); // create second position
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol3.clone());
+            m.insert("symbol".to_string(), Value::from(symbol3.as_str()));
             m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(3));
         m
     })); // create short position
-    assert!((cacheSymbolSide4.row(0).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol));
-    assert!((cacheSymbolSide4.row(1).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol2));
+    assert!(equals(Value::from(&cacheSymbolSide4), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), symbol.clone());
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(1));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(2));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol3.as_str()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(3));
+    m
+})])).as_bool() == Some(true));
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
             m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(4));
         m
     })); // update first position
-    assert!((cacheSymbolSide4.row(0).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)) && (cacheSymbolSide4.row(0).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol));
-    assert!((cacheSymbolSide4.row(1).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)) && (cacheSymbolSide4.row(1).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol3));
-    assert!((cacheSymbolSide4.row(2).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)) && (cacheSymbolSide4.row(2).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol2));
+    assert!(equals(Value::from(&cacheSymbolSide4), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), symbol.clone());
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(1));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol3));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(3));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol2));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(4));
+    m
+})])).as_bool() == Some(true));
     let arrayLength: i64 = Value::Int(cacheSymbolSide4.size()).as_i64().unwrap_or_default();
     assert!((arrayLength == 3));
     // ----------------------------------------------------------------------------
@@ -940,8 +973,19 @@ pub fn testWsCache() {
     }));
     let reappendedBySideLength: i64 = Value::Int(cacheClearBySide.size()).as_i64().unwrap_or_default();
     assert!((reappendedBySideLength == 2));
-    assert!((cacheClearBySide.row(0).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
-    assert!((cacheClearBySide.row(1).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)));
+    assert!(equals(Value::from(&cacheClearBySide), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(3));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(4));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test a falsy maxSize means unbounded, it must not swallow rows
     let mut cacheUnbounded: ccxt::pro::cache::Cache = ArrayCache::new(Value::Int(0));
@@ -985,9 +1029,15 @@ pub fn testWsCache() {
         m
     }));
     assert!((Value::Int(cachePartial.size()).as_f64() == Some(1.0)));
-    assert!((cachePartial.row(0).as_map().and_then(|__m| __m.get("status")).cloned().unwrap_or(Value::Null).as_str() == Some("closed")));
-    assert!((cachePartial.row(0).as_map().and_then(|__m| __m.get("amount")).cloned().unwrap_or(Value::Null).as_f64() == Some(5.0)));
-    assert!((cachePartial.row(0).as_map().and_then(|__m| __m.get("fee")).cloned().unwrap_or(Value::Null).as_f64() == Some(7.0)));
+    assert!(equals(Value::from(&cachePartial), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("a1".into()));
+        m.insert("status".to_string(), Value::Str("closed".into()));
+        m.insert("amount".to_string(), Value::Int(5));
+        m.insert("fee".to_string(), Value::Int(7));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test the symbol and the id are matched as two separate fields - concatenating
     // them makes ('BTC/USDT1', '2') collide with ('BTC/USDT', '12')
@@ -1007,8 +1057,19 @@ pub fn testWsCache() {
         m
     }));
     assert!((Value::Int(cacheColliding.size()).as_f64() == Some(2.0)));
-    assert!((cacheColliding.row(0).as_map().and_then(|__m| __m.get("i")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)));
-    assert!((cacheColliding.row(1).as_map().and_then(|__m| __m.get("i")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)));
+    assert!(equals(Value::from(&cacheColliding), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT1".into()));
+        m.insert("id".to_string(), Value::Str("2".into()));
+        m.insert("i".to_string(), Value::Int(1));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("12".into()));
+        m.insert("i".to_string(), Value::Int(2));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test two symbols may share one order id - matching on the id alone splices
     // out the wrong row, so assert the positional contents and not just the count
@@ -1136,8 +1197,14 @@ pub fn testWsCache() {
         m
     }));
     assert!((Value::Int(cacheNumericId.size()).as_f64() == Some(1.0)));
-    assert!((cacheNumericId.row(0).as_map().and_then(|__m| __m.get("status")).cloned().unwrap_or(Value::Null).as_str() == Some("closed")));
-    assert!((cacheNumericId.row(0).as_map().and_then(|__m| __m.get("amount")).cloned().unwrap_or(Value::Null).as_f64() == Some(5.0)));
+    assert!(equals(Value::from(&cacheNumericId), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Int(1));
+        m.insert("status".to_string(), Value::Str("closed".into()));
+        m.insert("amount".to_string(), Value::Int(5));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test eviction removes the emptied outer bucket too - a stream of short-lived
     // symbols used to leak one empty object per symbol into the hashmap forever,

@@ -12,7 +12,7 @@ pub async fn testFetchTickers(mut exchange: Value, mut skippedProperties: Value,
     // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
     // is impractical and the "every active market has a ticker" check doesn't apply — test
     // fetchTickers by the outcome handle instead
-    if matches!(exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
         let predictionResult: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol.clone()]), &[]).await;
         return Value::from(vec![predictionResult]);
     }
@@ -40,17 +40,20 @@ async fn fetchTickersHelperTest(mut exchange: Value, mut skippedProperties: Valu
     }
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
     {
-                let mut i: i64 = 0;
+                let mut i: Value = Value::Int(0);
         let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (values.len() as i64) } {
+        while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(values.len() as i64).as_f64().unwrap_or(f64::NAN) } {
         // todo: symbol check here
-        let ticker: Value = values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+        let ticker: Value = exchange.safe_dict(&values, i.clone(), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
         let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), ticker.clone(), checkedSymbol.clone());
          #[allow(unreachable_code)] { Value::Null }}));
 if let Err(_try_err) = _try_result { let ex: Value = panic_to_value(_try_err);
             let mut ohlcv: Value = Value::Null;
-            let tickerSymbol: Option<String> = ccxt::value::KeyRead::key_read(&&ticker, "symbol").as_str().map(str::to_owned);
+            let tickerSymbol: Option<String> = exchange.safe_string_opt(&ticker, Value::Str("symbol".into()), &[]);
             if (tickerSymbol.is_some()) && crate::tests_support::shared::ticker_exception_needs_ohlcv(ex.clone(), exchange.clone(), ticker.clone()) {
                 ohlcv = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![tickerSymbol.map(Value::from).unwrap_or(Value::Null), Value::Str("1d".into()), Value::Null, Value::Int(5)]).await;
             }

@@ -36,8 +36,10 @@ impl Btse {
         let described = Btse::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -186,7 +188,7 @@ impl crate::exchange::DerivedExchange for Btse {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -196,9 +198,10 @@ impl crate::exchange::DerivedExchange for Btse {
         m.insert("side".to_string(), self.safe_string_lower2(&trade, Value::Str("side".into()), Value::Str("orderSide".into()), &[]));
         m.insert("takerOrMaker".to_string(), Value::Null);
         m.insert("price".to_string(), self.safe_string_n(&trade, Value::from(vec![Value::Str("filledPrice".into()), Value::Str("avgFilledPrice".into()), Value::Str("price".into())]), &[]));
-        m.insert("amount".to_string(), self.safe_string2(trade, Value::Str("filledSize".into()), Value::Str("size".into()), &[]));
+        m.insert("amount".to_string(), self.safe_string2(&trade, Value::Str("filledSize".into()), Value::Str("size".into()), &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -296,8 +299,8 @@ impl crate::exchange::DerivedExchange for Btse {
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("type".to_string(), orderType.map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), self.parse_time_in_force(rawTimeInForce.as_deref()).map(Value::from).unwrap_or(Value::Null));
-        m.insert("postOnly".to_string(), self.safe_bool_k(order, "postOnly", &[]));
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "reduceOnly", &[]));
+        m.insert("postOnly".to_string(), self.safe_bool_k_opt(order, "postOnly", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), self.safe_string_lower2(order, Value::Str("side".into()), Value::Str("orderSide".into()), &[]));
         m.insert("price".to_string(), self.safe_string2(order, Value::Str("price".into()), Value::Str("orderPrice".into()), &[]));
         m.insert("triggerPrice".to_string(), Value::from(self.omit_zero(self.safe_string2(order, Value::Str("triggerOriginalPrice".into()), Value::Str("triggerPrice".into()), &[]))));
@@ -690,22 +693,21 @@ impl crate::exchange::DerivedExchange for Btse {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         // ticker/24hr contract rows, see parseFundingRate for the full shape
         //
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_timestamp_k(&interest, "closeTime", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_timestamp_k(interest, "closeTime", &[]).as_i64();
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
-        m.insert("openInterestAmount".to_string(), self.safe_number_k(&interest, "openInterest", &[]));
-        m.insert("openInterestValue".to_string(), self.safe_number_k(&interest, "openInterestUSD", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_number_k(interest, "openInterest", &[]));
+        m.insert("openInterestValue".to_string(), self.safe_number_k(interest, "openInterestUSD", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -1902,7 +1904,7 @@ impl Btse {
     let m = indexmap::IndexMap::new();
     m
 }));
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let response: crate::value::Dict = self.public_get_public_api_market_v1_markets(&[&params]).await.unwrap_or_default();
@@ -2573,7 +2575,7 @@ impl Btse {
     let m = indexmap::IndexMap::new();
     m
 })]));
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &interest, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&interest), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -3873,7 +3875,7 @@ impl Btse {
         }
         // the endpoints have no server side time filters, accept a bare array
         // and a data envelope and filter client-side
-        let rows: Value = self.safe_list_k(&response, "data", &[Value::Arr(response.clone())]);
+        let rows: Value = self.safe_list_k(&response, "data", &[Value::from(&response)]);
         return Value::Arr(self.parse_orders(rows, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -3979,7 +3981,7 @@ impl Btse {
         //         }
         //     ]
         //
-        let rows: crate::value::List = self.safe_list_k_or(&response, "data", Value::Arr(response.clone()));
+        let rows: crate::value::List = self.safe_list_k_or(&response, "data", Value::from(&response));
         let responseList: Vec<crate::value::Dict> = crate::value::dict_rows(self.array_concat_t(Value::from(vec![]), &rows));
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3995,7 +3997,7 @@ impl Btse {
             let symbol: Value = crate::value::KeyRead::key_read(&&market, "symbol");
             let makerFee: Option<f64> = self.safe_number_k(&feeInfo, "makerFee", &[]).as_f64();
             let takerFee: Option<f64> = self.safe_number_k(&feeInfo, "takerFee", &[]).as_f64();
-            result.insert(crate::runtime::stringify_param(&symbol), Value::Map({
+            result.insert(symbol.to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(feeInfo));
         m.insert("symbol".to_string(), symbol);
@@ -4034,7 +4036,7 @@ impl Btse {
         });
         // the endpoint applies a server side history type filter sent as a
         // json encoded array in the query string, verified live
-        request.insert("historyTypes".into(), json_stringify(&Value::Arr(typesList.clone())));
+        request.insert("historyTypes".into(), json_stringify(&Value::from(&typesList)));
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("walletType".into()), &[]);
         let mut currency: Option<crate::types::Currency> = None;
         if (code.is_some()) {
@@ -4413,7 +4415,7 @@ impl Btse {
             let __ws_arg_32 = self.extend(Value::Map(request), &[&params]);
             response = self.private_get_futures_api_v23_user_fees(&[&__ws_arg_32]).await.unwrap_or_default();
         }
-        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_or(&response, "data", Value::Arr(response.clone())));
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_or(&response, "data", Value::from(&response)));
         let feeInfo: crate::value::Dict = rows.get(0).cloned().unwrap_or_default();
         let makerFee: Option<f64> = self.safe_number_k(&feeInfo, "makerFee", &[]).as_f64();
         let takerFee: Option<f64> = self.safe_number_k(&feeInfo, "takerFee", &[]).as_f64();

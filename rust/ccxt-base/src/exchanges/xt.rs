@@ -36,8 +36,10 @@ impl Xt {
         let described = Xt::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -267,7 +269,7 @@ impl crate::exchange::DerivedExchange for Xt {
         //
         let marketId: Option<String> = self.safe_string2_opt(&trade, Value::Str("s".into()), Value::Str("symbol".into()), &[]);
         let mut marketType: Option<String> = self.safe_string_k_opt(&market, "type", &[]);
-        let hasSpotKeys: bool = (self.safe_bool_k(&trade, "b", &[]) != Value::Null) || (self.safe_string_k(&trade, "bizType", &[]) != Value::Null) || (self.safe_string_k(&trade, "oi", &[]) != Value::Null);
+        let hasSpotKeys: bool = (self.safe_bool_k_opt(&trade, "b", &[]).is_some()) || (self.safe_string_k(&trade, "bizType", &[]) != Value::Null) || (self.safe_string_k(&trade, "oi", &[]) != Value::Null);
         if (marketType.is_none()) {
             marketType = (if hasSpotKeys { Some("spot".to_string()) } else { Some("contract".to_string()) });
         }
@@ -312,7 +314,7 @@ impl crate::exchange::DerivedExchange for Xt {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_n(&trade, Value::from(vec![Value::Str("i".into()), Value::Str("tradeId".into()), Value::Str("execId".into())]), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -327,9 +329,10 @@ impl crate::exchange::DerivedExchange for Xt {
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), self.safe_currency_code(self.safe_string2(&trade, Value::Str("feeCurrency".into()), Value::Str("feeCoin".into()), &[]).as_str(), None).map(Value::from).unwrap_or(Value::Null));
-        m.insert("cost".to_string(), self.safe_string_k(trade, "fee", &[]));
+        m.insert("cost".to_string(), self.safe_string_k(&trade, "fee", &[]));
     m
 }));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -750,7 +753,7 @@ impl crate::exchange::DerivedExchange for Xt {
         if contract {
             isActive = self.safe_bool_k_opt(&market, "isOpenApi", &[Value::Bool(false)]).unwrap_or(false);
         }  else {
-            if (state.as_deref() == Some("ONLINE")) && matches!((self.safe_bool_k(&market, "tradingEnabled", &[Value::Bool(false)])), Value::Bool(true)) && matches!((self.safe_bool_k(&market, "openapiEnabled", &[Value::Bool(false)])), Value::Bool(true)) {
+            if (state.as_deref() == Some("ONLINE")) && self.safe_bool_k_opt(&market, "tradingEnabled", &[Value::Bool(false)]).unwrap_or(false) && self.safe_bool_k_opt(&market, "openapiEnabled", &[Value::Bool(false)]).unwrap_or(false) {
                 isActive = true;
             }
         }
@@ -1086,8 +1089,7 @@ impl crate::exchange::DerivedExchange for Xt {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "symbol": "btc_usdt",
@@ -1096,17 +1098,17 @@ impl crate::exchange::DerivedExchange for Xt {
         //         "time": 1785925443734
         //     }
         //
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[Value::Null, Value::Str("contract".into())]);
-        let timestamp: Option<i64> = self.safe_integer_k(&interest, "time", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(interest, "time", &[]).as_i64();
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
-        m.insert("openInterestAmount".to_string(), self.safe_number_k(&interest, "openInterest", &[]));
-        m.insert("openInterestValue".to_string(), self.safe_number_k(&interest, "openInterestUsd", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_number_k(interest, "openInterest", &[]));
+        m.insert("openInterestValue".to_string(), self.safe_number_k(interest, "openInterestUsd", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -3481,7 +3483,7 @@ impl Xt {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let mut promisesUnresolved: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_spot_markets(&[Value::from(&params)]).await), self.fetch_swap_and_future_markets(&[&Value::from(&params)]).await]);
@@ -3782,9 +3784,9 @@ impl Xt {
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure}
  */
     pub async fn fetch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(limit), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(limit), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbol = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3793,7 +3795,7 @@ impl Xt {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
@@ -3869,11 +3871,11 @@ impl Xt {
         let orderBook: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let timestamp: Option<i64> = self.safe_integer2(&orderBook, Value::Str("timestamp".into()), Value::Str("t".into()), &[]).as_i64();
         if (market).spot {
-            let mut ob: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_order_book(&orderBook, symbol.clone(), &[Value::from(timestamp)]));
+            let mut ob: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_order_book(&orderBook, Value::from(symbol), &[Value::from(timestamp)]));
             ob.insert("nonce".into(), self.safe_integer_k(&orderBook, "lastUpdateId", &[]));
             return Value::Map(ob);
         }
-        let mut swapOb: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_order_book(&orderBook, symbol, &[Value::from(timestamp), Value::Str("b".into()), Value::Str("a".into())]));
+        let mut swapOb: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_order_book(&orderBook, Value::from(symbol), &[Value::from(timestamp), Value::Str("b".into()), Value::Str("a".into())]));
         swapOb.insert("nonce".into(), self.safe_integer2(&orderBook, Value::Str("u".into()), Value::Str("lastUpdateId".into()), &[]));
         return Value::Map(swapOb);
         Value::Null
@@ -6473,7 +6475,7 @@ impl Xt {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let networkCodeparamsNetworkCodeVariable = self.handle_network_code_and_params(&paramsWithdrawTag);
         let networkCode: Option<String> = networkCodeparamsNetworkCodeVariable.0.as_str().map(str::to_owned);
         let paramsNetworkCode: crate::value::Dict = networkCodeparamsNetworkCodeVariable.1;
@@ -7100,7 +7102,7 @@ impl Xt {
         //     }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &result, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&result), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -7228,7 +7230,7 @@ impl Xt {
         let symbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(fee.clone()));
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("maker".to_string(), self.safe_number_k(&fee, "makerFee", &[]));
         m.insert("taker".to_string(), self.safe_number_k(&fee, "takerFee", &[]));

@@ -36,8 +36,10 @@ impl Mudrex {
         let described = Mudrex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -132,7 +134,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(ts));
         m.insert("datetime".to_string(), self.iso8601(ts));
         m.insert("symbol".to_string(), Value::from(symbol));
@@ -143,8 +145,9 @@ impl crate::exchange::DerivedExchange for Mudrex {
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), Value::Null);
         m.insert("amount".to_string(), Value::Null);
-        m.insert("cost".to_string(), self.safe_string_k(trade, "transaction_amount", &[]));
+        m.insert("cost".to_string(), self.safe_string_k(&trade, "transaction_amount", &[]));
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -214,7 +217,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         m.insert("trades".to_string(), Value::from(vec![]));
         m.insert("fees".to_string(), Value::from(vec![]));
         m.insert("lastUpdateTimestamp".to_string(), Value::from(self.parse8601(self.safe_string_k(order, "updated_at", &[]))));
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "reduce_only", &[]));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduce_only", &[]).map_or(Value::Null, Value::Bool));
     m
 }), Some(&marketResolved)));
 
@@ -1410,7 +1413,7 @@ impl Mudrex {
                 m.insert("order_price".to_string(), Value::from(self.price_to_precision(symbol.as_str(), price)));
                 m.insert("order_type".to_string(), (if (side.as_str() == Some("buy")) { Value::Str("LONG".into()) } else { Value::Str("SHORT".into()) }));
                 m.insert("trigger_type".to_string(), (if (type_var.as_str() == Some("market")) { Value::Str("MARKET".into()) } else { Value::Str("LIMIT".into()) }));
-                m.insert("reduce_only".to_string(), self.safe_bool_k(&params, "reduceOnly", &[Value::Bool(false)]));
+                m.insert("reduce_only".to_string(), Value::Bool(self.safe_bool_k_opt(&params, "reduceOnly", &[]).unwrap_or(false)));
             m
         });
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
@@ -1938,9 +1941,9 @@ impl Mudrex {
  * @returns {object} a [margin structure](https://docs.ccxt.com/#/?id=add-margin-structure)
  */
     pub async fn add_margin(&mut self, symbol: &str, amount: f64, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::MarginModification> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(amount), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(amount), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbol = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
@@ -1955,7 +1958,7 @@ impl Mudrex {
         let mut positionId: Option<String> = self.safe_string_k_opt(&params, "position_id", &[]);
         if (positionId.is_none()) {
             let positions: Vec<crate::types::Position> = (match self.fetch_positions(Some(vec![symbol.to_string()]), params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let matches: Vec<crate::value::Dict> = crate::value::dict_rows(self.filter_by(crate::types::IntoRaw::into_raw(positions), Value::Str("symbol".into()), symbol.clone(), &[]));
+            let matches: Vec<crate::value::Dict> = crate::value::dict_rows(self.filter_by(crate::types::IntoRaw::into_raw(positions), Value::Str("symbol".into()), Value::from(symbol), &[]));
             let numMatches: i64 = matches.len() as i64;
             if numMatches > 0 {
                 let found: crate::value::Dict = matches.get(0).cloned().unwrap_or_default();
@@ -1968,7 +1971,7 @@ impl Mudrex {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("position_id".to_string(), positionId.map(Value::from).unwrap_or(Value::Null));
-                m.insert("margin".to_string(), Value::from(self.cost_to_precision(symbol.as_str(), amount)));
+                m.insert("margin".to_string(), Value::from(self.cost_to_precision(Some(symbol), amount)));
             m
         });
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["position_id"], &[]);
@@ -2203,7 +2206,7 @@ impl Mudrex {
             let __ws_arg_28 = self.extend(Value::Map(body), &[&params]);
             response = self.private_post_wallet_futures_transfer(&[&__ws_arg_28]).await;
         }
-        let data: crate::value::Dict = self.safe_dict_k_or(&response, "data", response.clone().map_or(Value::Null, Value::Dict));
+        let data: crate::value::Dict = self.safe_dict_k_or(&response, "data", Value::from(&response));
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), response.map_or(Value::Null, Value::Dict));

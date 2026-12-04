@@ -37,8 +37,10 @@ impl Mudrex {
         let described = Mudrex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -269,7 +271,7 @@ impl Mudrex {
             }
             return Value::Map(result);
         }
-        return self.filter_by_array_tickers(Value::Dict(self.tickers.clone()), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
+        return self.filter_by_array_tickers(Value::from(&self.tickers), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null
         }).await?))
     }
@@ -410,7 +412,7 @@ impl Mudrex {
                     m.insert("info".to_string(), Value::Dict(t));
                 m
             }), None);
-            { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), Value::from(&result)); }
+            { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&result)); }
             let messageHash: String = format!("{}{}", "ticker:", symbol);
             client.resolve(Value::from(&result), messageHash.as_str());
             client.resolve(Value::Dict(result), "tickers");

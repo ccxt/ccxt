@@ -39,8 +39,10 @@ impl Kalshi {
         let described = Kalshi::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1567,7 +1569,7 @@ impl Kalshi {
                     if (eventTitle.is_some()) && (eventTitle.as_deref() != Some("")) {
                         let eventKey: Value = Value::from(self.shorten_slug(Value::from(eventTitle.as_deref())));
                         if !(matches!(&eventKey, Value::Str(__k) if eventsDict.contains_key(__k.as_ref()))) {
-                            eventsDict.insert(crate::runtime::stringify_param(&eventKey), Value::Map({
+                            eventsDict.insert(eventKey.to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), Value::from(eventTicker.as_deref()));
         m.insert("slug".to_string(), Value::from(eventTicker.as_deref()));
@@ -1652,7 +1654,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 response = None.clone();
             }
             if (response.is_some()) {
-                let rawMarket: Option<crate::value::Dict> = self.safe_dict_k_or_o(&response, "market", response.clone().map_or(Value::Null, Value::Dict));
+                let rawMarket: Option<crate::value::Dict> = self.safe_dict_k_or_o(&response, "market", Value::from(&response));
                 let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, &rawMarket).map_or(Value::Null, Value::Dict);
                 if (self.markets.is_none()) {
                     { let __t = self.create_safe_dictionary(&[]); self.markets = if let Value::Dict(__m) = __t { Some(__m) } else { None }; }
@@ -1660,7 +1662,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 if (parsed == Value::Null) {
                     panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOutcome() could not resolve parsed")));
                 }
-                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&parsed.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)), parsed.clone()); }
+                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((parsed.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), parsed.clone()); }
                 // index only the market just fetched, not a full O(markets x outcomes) rebuild of the
                 // whole cache — on-demand fetchOutcome (loadAllOutcomes false) is the hot path here
                 self.index_market_outcomes(parsed);
@@ -1766,7 +1768,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 if (parsed == Value::Null) {
                     panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOutcomes() could not resolve parsed")));
                 }
-                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&parsed.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)), parsed.clone()); }
+                if let Some(__d) = &mut self.markets { std::sync::Arc::make_mut(__d).insert((parsed.as_map().and_then(|__m| __m.get("market")).cloned().unwrap_or(Value::Null)).to_string(), parsed.clone()); }
                 self.index_market_outcomes(parsed);
             }
             }
@@ -2266,7 +2268,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (periodMin.is_none()) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            let tfKeys: crate::value::List = crate::value::List::new(self.timeframes.as_deref().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default());
+            let tfKeys: crate::value::List = crate::value::List::new(self.timeframes.as_deref().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default());
             let supported: String = tfKeys.iter().map(Value::to_string).collect::<Vec<String>>().join(", ");
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOHLCV() does not support the ").into()), timeframe).into()), " timeframe (supported: ").into()), supported).into()), ")")));
         }
@@ -3143,9 +3145,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
     pub async fn cancel_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), outcome.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, outcome.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3159,7 +3161,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
         let __ws_arg_16 = self.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("order_id".to_string(), id.clone());
+                m.insert("order_id".to_string(), Value::from(id));
             m
         }), &[&params]);
         let response: crate::value::Dict = self.call_method_t("kalshi_private_delete_portfolio_events_orders_order_id", &[&__ws_arg_16]).await;
@@ -3171,7 +3173,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }), &[self.safe_dict_k(&response, "order", &[Value::from(&response)])]);
         let mut order: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_17).as_ref(), outcomeObj.as_ref()).unwrap_or_default();
         if (self.safe_string_k(&order, "id", &[]) == Value::Null) {
-            std::sync::Arc::make_mut(&mut order).insert("id".into(), id);
+            std::sync::Arc::make_mut(&mut order).insert("id".into(), Value::from(id));
         }
         if (self.safe_string_k(&order, "status", &[]) == Value::Null) {
             std::sync::Arc::make_mut(&mut order).insert("status".into(), Value::Str("canceled".into()));

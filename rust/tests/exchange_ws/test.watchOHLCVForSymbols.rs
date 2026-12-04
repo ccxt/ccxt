@@ -59,10 +59,10 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             let ohlcvs: Value = symbolObj.as_map().and_then(|__m| chosenTimeframeKey.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null);
             assert!((matches!(&ohlcvs, Value::Arr(_))));
             {
-                                let mut i: i64 = 0;
+                                let mut i: Value = Value::Int(0);
                 let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (ohlcvs.len() as i64) } {
-                testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), ohlcvs.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
+                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(ohlcvs.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_list(&ohlcvs, i.clone(), &[Value::from(vec![])]), symbol.clone(), now.clone());
             }
             }
             if ((match (&(now), &(startTime)) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })).as_f64().unwrap_or(f64::NAN) > maxIdleTime.as_f64().unwrap_or(f64::NAN) {

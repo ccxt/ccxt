@@ -36,8 +36,10 @@ impl Alpaca {
         let described = Alpaca::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -95,12 +97,12 @@ impl crate::exchange::DerivedExchange for Alpaca {
         let amountString: Option<String> = self.safe_string2_opt(&trade, Value::Str("s".into()), Value::Str("qty".into()), &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string2(&trade, Value::Str("i".into()), Value::Str("id".into()), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("order".to_string(), self.safe_string_k(trade, "order_id", &[]));
+        m.insert("order".to_string(), self.safe_string_k(&trade, "order_id", &[]));
         m.insert("type".to_string(), Value::Null);
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("takerOrMaker".to_string(), Value::Str("taker".into()));
@@ -108,6 +110,7 @@ impl crate::exchange::DerivedExchange for Alpaca {
         m.insert("amount".to_string(), amountString.map(Value::from).unwrap_or(Value::Null));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
+        m.insert("info".to_string(), trade);
     m
 }), market));
 
@@ -1857,19 +1860,19 @@ impl Alpaca {
         let loc: String = self.safe_string_k(&params, "loc", &[Value::Str("us".into())]).as_str().unwrap_or("us").to_string();
         let method: String = self.safe_string_k(&params, "method", &[Value::Str("marketPublicGetV1beta3CryptoLocBars".into())]).as_str().unwrap_or("marketPublicGetV1beta3CryptoLocBars").to_string();
         let mut paginate: bool = false;
-        let mut query: Value = Value::Null;
-        { let __destr_tmp = self.handle_option_bool_and_params(params, Value::Str("fetchOHLCV".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); query = Value::Dict(__destr_tmp.1); }
-        let paginationCallsqueryPaginationVariable = self.handle_option_integer_and_params(query, Value::Str("fetchOHLCV".into()), Value::Str("paginationCalls".into()), &[Value::Int(10)]);
+        let mut query: Option<crate::value::Dict> = None;
+        { let __destr_tmp = self.handle_option_bool_and_params(params, Value::Str("fetchOHLCV".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); query = Some(__destr_tmp.1); }
+        let paginationCallsqueryPaginationVariable = self.handle_option_integer_and_params(Value::from(&query), Value::Str("fetchOHLCV".into()), Value::Str("paginationCalls".into()), &[Value::Int(10)]);
         let mut paginationCalls: Option<i64> = paginationCallsqueryPaginationVariable.0;
         let queryPagination: crate::value::Dict = paginationCallsqueryPaginationVariable.1;
-        query = Value::Dict(queryPagination);
+        query = Some(queryPagination);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbols".to_string(), Value::from(marketId.as_deref()));
                 m.insert("loc".to_string(), Value::from(loc));
             m
         });
-        query = self.omit(query, &["loc", "method"], &[]);
+        query = Some(self.omit_t(Value::from(&query), &["loc", "method"], &[]));
         let mut ohlcvs: Value = Value::Null;
         if (method == "marketPublicGetV1beta3CryptoLocBars") {
             if (limit.is_some()) {
@@ -1880,7 +1883,7 @@ impl Alpaca {
             }
             let until: Option<i64> = self.safe_integer_k(&query, "until", &[]).as_i64();
             if (until.is_some()) {
-                query = self.omit(query, Value::Str("until".into()), &[]);
+                query = Some(self.omit_t(Value::from(&query), Value::Str("until".into()), &[]));
                 request.insert("end".into(), self.iso8601(until));
             }
             request.insert("timeframe".into(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
@@ -1949,7 +1952,7 @@ impl Alpaca {
                 }
             }
         }  else if (method == "marketPublicGetV1beta3CryptoLocLatestBars") {
-            let __ws_arg_6 = self.extend(Value::Map(request), &[query]);
+            let __ws_arg_6 = self.extend(Value::Map(request), &[Value::from(&query)]);
             let response: crate::value::Dict = self.market_public_get_v1beta3_crypto_loc_latest_bars(&[&__ws_arg_6]).await.unwrap_or_default();
             //
             //    {
@@ -2034,7 +2037,7 @@ impl Alpaca {
         }
         // every listed market is a crypto market because fetchMarkets requests asset_class=crypto, so default to all of them
         // symbol iteration order differs per language
-        let symbolsSorted: Value = (if (symbols == Value::Null) { Value::Arr(self.sort(Value::Arr(self.symbols.clone()), &[])) } else { symbols });
+        let symbolsSorted: Value = (if (symbols == Value::Null) { Value::Arr(self.sort(Value::from(&self.symbols), &[])) } else { symbols });
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbolsSorted]);
         let loc: String = self.safe_string_k(&params, "loc", &[Value::Str("us".into())]).as_str().unwrap_or("us").to_string();
         let ids: Option<crate::value::List> = self.market_ids(symbolsNormalized.as_deref());
@@ -2277,10 +2280,10 @@ impl Alpaca {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2299,13 +2302,13 @@ impl Alpaca {
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), id.map(Value::from).unwrap_or(Value::Null));
                 m.insert("side".to_string(), side);
-                m.insert("type".to_string(), type_var.clone());
+                m.insert("type".to_string(), Value::from(type_var));
             m
         });
         let triggerPrice: Option<String> = self.safe_string2_opt(&params, Value::Str("triggerPrice".into()), Value::Str("stop_price".into()), &[]);
         if (triggerPrice.is_some()) {
             let mut newType: Option<String> = None;
-            if type_var.as_str().unwrap_or("").contains("limit") {
+            if Some(type_var).unwrap_or("").contains("limit") {
                 newType = Some("stop_limit".to_string());
             }  else {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " createOrder() does not support stop orders for ").into()), type_var).into()), " orders, only stop_limit orders are supported")));
@@ -2313,7 +2316,7 @@ impl Alpaca {
             request.insert("stop_price".into(), Value::from(self.price_to_precision(symbol.as_str(), triggerPrice.map(Value::from).unwrap_or(Value::Null))));
             request.insert("type".into(), newType.map(Value::from).unwrap_or(Value::Null));
         }
-        if type_var.as_str().unwrap_or("").contains("limit") {
+        if Some(type_var).unwrap_or("").contains("limit") {
             request.insert("limit_price".into(), Value::from(self.price_to_precision(symbol.as_str(), price)));
         }
         let cost: Option<String> = self.safe_string_k_opt(&params, "cost", &[]);
@@ -2841,7 +2844,7 @@ impl Alpaca {
         if (code.is_some()) {
             currency = Some(self.currency(code));
         }
-        let sandboxMode: bool = self.isSandboxModeEnabled.as_bool() == Some(true) || self.safe_bool_k(&self.options, "sandboxMode", &[Value::Bool(false)]).as_bool() == Some(true);
+        let sandboxMode: bool = self.isSandboxModeEnabled.as_bool() == Some(true) || (self.safe_bool_k_opt(&self.options, "sandboxMode", &[]).unwrap_or(false));
         if sandboxMode {
             // paper-trading hosts do not serve the crypto wallets api at all, so route
             // through the account activities ledger instead, filtered to transfer-like

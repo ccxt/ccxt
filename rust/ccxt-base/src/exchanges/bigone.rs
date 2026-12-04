@@ -36,8 +36,10 @@ impl Bigone {
         let described = Bigone::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -269,7 +271,7 @@ impl crate::exchange::DerivedExchange for Bigone {
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::from(takerFeeCost.as_deref()));
-        m.insert("currency".to_string(), takerCurrencyCode.clone().map(Value::from).unwrap_or(Value::Null));
+        m.insert("currency".to_string(), Value::from(&takerCurrencyCode));
     m
 })]));
             }  else {
@@ -355,7 +357,7 @@ impl crate::exchange::DerivedExchange for Bigone {
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
-        m.insert("postOnly".to_string(), self.safe_bool_k(order, "post_only", &[]));
+        m.insert("postOnly".to_string(), self.safe_bool_k_opt(order, "post_only", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
@@ -489,7 +491,7 @@ impl crate::exchange::DerivedExchange for Bigone {
         }
         let chainLength: i64 = chains.len() as i64;
         let mut type_var: Option<String> = None;
-        if matches!(self.safe_bool_k(&rawCurrency, "is_fiat", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&rawCurrency, "is_fiat", &[Value::Bool(false)]).unwrap_or(false) {
             type_var = Some("fiat".to_string());
         }  else if (chainLength == 0) {
             let leveragedId: String = self.safe_string_k(&rawCurrency, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -1909,7 +1911,7 @@ impl Bigone {
             let instruments: crate::value::List = self.contract_public_get_instruments(&[&Value::Dict(paramsMarketType)]).await.unwrap_or_default();
             data = self.to_array(&instruments);
         }
-        let tickers: Value = self.parse_tickers(data, &[symbolsNormalized.clone().map_or(Value::Null, Value::Arr)]);
+        let tickers: Value = self.parse_tickers(data, &[Value::from(&symbolsNormalized)]);
         return self.filter_by_array_tickers(tickers, Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null
         }).await?))
@@ -2812,9 +2814,9 @@ impl Bigone {
  * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
  */
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
-        let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
-        let code = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2825,7 +2827,7 @@ impl Bigone {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut currency: crate::types::Currency = self.currency(code.as_str());
+        let mut currency: crate::types::Currency = self.currency(Some(code));
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("asset_symbol".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
@@ -2859,7 +2861,7 @@ impl Bigone {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchDepositAddress() returned empty address response")));
         }
         let chainsIndexedById: crate::value::Dict = self.index_by(Value::Arr(data), Value::Str("chain".into()));
-        let selectedNetworkId: Option<String> = self.select_network_key_from_networks(code.clone(), networkCode.map(Value::from).unwrap_or(Value::Null), Value::from(&chainsIndexedById), &[Value::Bool(false)]).as_str().map(str::to_owned);
+        let selectedNetworkId: Option<String> = self.select_network_key_from_networks(Value::from(code), networkCode.map(Value::from).unwrap_or(Value::Null), Value::from(&chainsIndexedById), &[Value::Bool(false)]).as_str().map(str::to_owned);
         let addressObject: crate::value::Dict = (if let Some(Value::Dict(__m)) = chainsIndexedById.get(selectedNetworkId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let address: Option<String> = self.safe_string_k_opt(&addressObject, "value", &[]);
         let tag: Option<String> = self.safe_string_k_opt(&addressObject, "memo", &[]);
@@ -2867,8 +2869,8 @@ impl Bigone {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
-        m.insert("currency".to_string(), code.clone());
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(selectedNetworkId.as_deref(), code.as_str())));
+        m.insert("currency".to_string(), Value::from(code));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(selectedNetworkId.as_deref(), Some(code))));
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
         m.insert("tag".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
     m
@@ -3121,7 +3123,7 @@ impl Bigone {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }

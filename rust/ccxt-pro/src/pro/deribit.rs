@@ -37,8 +37,10 @@ impl Deribit {
         let described = Deribit::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -329,7 +331,7 @@ impl Deribit {
             { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(currencyCode.as_deref().unwrap_or("null").to_string(), Value::Dict(balance)); }
         }
         let messageHash: String = "balance".to_string();
-        client.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
+        client.resolve(Value::from(&self.balance), messageHash.as_str());
 }
 
 /*
@@ -429,7 +431,7 @@ impl Deribit {
                 m.insert("method".to_string(), Value::Str("public/subscribe".into()));
                 m.insert("params".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("channels".to_string(), Value::Arr(channels.clone()));
+        m.insert("channels".to_string(), Value::from(&channels));
     m
 }));
                 m.insert("id".to_string(), Value::Int(self.request_id()));
@@ -533,7 +535,7 @@ impl Deribit {
                 m.insert("method".to_string(), Value::Str("public/subscribe".into()));
                 m.insert("params".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("channels".to_string(), Value::Arr(channels.clone()));
+        m.insert("channels".to_string(), Value::from(&channels));
     m
 }));
                 m.insert("id".to_string(), Value::Int(self.request_id()));
@@ -827,7 +829,7 @@ impl Deribit {
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (parsed.len() as i64) } {
             let trade: Option<crate::value::Dict> = (match parsed.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
-            cachedTrades.append(trade.clone().map_or(Value::Null, Value::Dict));
+            cachedTrades.append(Value::from(&trade));
             let symbol: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
             marketIds.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
         }

@@ -36,8 +36,10 @@ impl Indodax {
         let described = Indodax::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -105,7 +107,7 @@ impl crate::exchange::DerivedExchange for Indodax {
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&trade, "tid", &[]));
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
@@ -114,9 +116,10 @@ impl crate::exchange::DerivedExchange for Indodax {
         m.insert("order".to_string(), Value::Null);
         m.insert("takerOrMaker".to_string(), Value::Null);
         m.insert("price".to_string(), self.safe_string_k(&trade, "price", &[]));
-        m.insert("amount".to_string(), self.safe_string_k(trade, "amount", &[]));
+        m.insert("amount".to_string(), self.safe_string_k(&trade, "amount", &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
+        m.insert("info".to_string(), trade);
     m
 }), market));
 
@@ -1354,9 +1357,9 @@ impl Indodax {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1372,7 +1375,7 @@ impl Indodax {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("pair".to_string(), Value::from((market).id.as_deref()));
-                m.insert("order_id".to_string(), id.clone());
+                m.insert("order_id".to_string(), Value::from(id));
             m
         });
         let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
@@ -1383,7 +1386,7 @@ impl Indodax {
         })]).as_map().cloned().unwrap_or_default();
         let __ws_arg_5 = self.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("id".to_string(), id);
+                m.insert("id".to_string(), Value::from(id));
             m
         }), &[orders.get("order").cloned().unwrap_or(Value::Null)]);
         let mut order: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_5).as_ref(), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
@@ -1518,11 +1521,11 @@ impl Indodax {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::Null, Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
         let type_var = __it.next().unwrap_or_default();
-        let side = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
@@ -1535,13 +1538,13 @@ impl Indodax {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("pair".to_string(), Value::from((market).id.as_deref()));
-                m.insert("type".to_string(), side.clone());
+                m.insert("type".to_string(), Value::from(side));
                 m.insert("price".to_string(), Value::from(price));
             m
         });
         let mut priceIsRequired: bool = false;
         let mut quantityIsRequired: bool = false;
-        let isMarketBuy: bool = (type_var.as_str() == Some("market")) && (side.as_str() == Some("buy"));
+        let isMarketBuy: bool = (type_var.as_str() == Some("market")) && (side == "buy");
         let mut paramsOmitted: crate::value::Dict = params.clone();
         if isMarketBuy {
             paramsOmitted = self.omit_t(&params, Value::Str("cost".into()), &[]);
@@ -1549,7 +1552,7 @@ impl Indodax {
         let quoteId: String = self.safe_string_k(&market, "quoteId", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let baseId: String = self.safe_string_k(&market, "baseId", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if (type_var.as_str() == Some("market")) {
-            if (side.as_str() == Some("buy")) {
+            if (side == "buy") {
                 let mut quoteAmount: Option<String> = None;
                 let cost: Option<f64> = self.safe_number_k(&params, "cost", &[]).as_f64();
                 if (cost.is_some()) {
@@ -1570,7 +1573,7 @@ impl Indodax {
         }  else if (type_var.as_str() == Some("limit")) {
             priceIsRequired = true;
             quantityIsRequired = true;
-            if (side.as_str() == Some("buy")) {
+            if (side == "buy") {
                 request.insert(quoteId, self.parse_to_numeric(Value::from(self.cost_to_precision(symbol.as_str(), crate::precise::Precise::stringMul(&Value::from(self.number_to_string(&amount)), &Value::from(self.number_to_string(&price)))))));
             }
         }
@@ -1930,7 +1933,7 @@ impl Indodax {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -2059,17 +2062,17 @@ impl Indodax {
                                                         let mut j: i64 = 0;
                             let mut __for_first_6: bool = true;
                             while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < (networkIds.len() as i64) } {
-                            let _netIdTmp: Value = Value::from(self.network_id_to_code(networkIds.get(j as usize).and_then(Value::as_str), code.as_deref()));
-                            if (_netIdTmp != Value::Null) {
-                                std::sync::Arc::make_mut(&mut networkCodes).push((if let Some(__s) = _netIdTmp.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null }));
+                            let _netIdTmp: Option<String> = self.network_id_to_code(networkIds.get(j as usize).and_then(Value::as_str), code.as_deref());
+                            if (_netIdTmp.is_some()) {
+                                std::sync::Arc::make_mut(&mut networkCodes).push((if let Some(__s) = _netIdTmp.as_deref() { Value::Str(__s.to_uppercase().into()) } else { Value::Null }));
                             }
                         }
                         }
                         network = Value::Arr(networkCodes);
                     }  else {
-                        let _netIdTmp: Value = Value::from(self.network_id_to_code(networkId.as_deref(), code.as_deref()));
-                        if (_netIdTmp != Value::Null) {
-                            network = (if let Some(__s) = _netIdTmp.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null });
+                        let _netIdTmp: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
+                        if (_netIdTmp.is_some()) {
+                            network = (if let Some(__s) = _netIdTmp.as_deref() { Value::Str(__s.to_uppercase().into()) } else { Value::Null });
                         }
                     }
                 }

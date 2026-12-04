@@ -36,8 +36,10 @@ impl Deepcoin {
         let described = Deepcoin::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -165,7 +167,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -175,9 +177,10 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         m.insert("takerOrMaker".to_string(), self.parse_taker_or_maker(execType.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), self.safe_string2(&trade, Value::Str("fillPx".into()), Value::Str("px".into()), &[]));
-        m.insert("amount".to_string(), self.safe_string2(trade, Value::Str("fillSz".into()), Value::Str("sz".into()), &[]));
+        m.insert("amount".to_string(), self.safe_string2(&trade, Value::Str("fillSz".into()), Value::Str("sz".into()), &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -796,7 +799,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         let apiName: Option<&str> = api.get(0).and_then(Value::as_str);
         let mut requestPath: String = path.to_string();
         if (method.as_str() == Some("GET")) {
-            let mut query: String = self.urlencode(params.clone(), &[]);
+            let mut query: String = self.urlencode(&params, &[]);
             if ((query.chars().count() as i64)) > 0 {
                 requestPath = format!("{}{}", Value::Str(format!("{}{}", Value::from(path), "?").into()), query);
             }
@@ -2084,8 +2087,8 @@ impl Deepcoin {
 
     pub fn get_product_group_from_market(&self, market: Option<&crate::types::Market>) -> Option<String> {
         let mut productGroup: String = "Spot".to_string();
-        if matches!(self.safe_bool_k(&market, "swap", &[Value::Bool(false)]), Value::Bool(true)) {
-            if matches!(self.safe_bool_k(&market, "linear", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false) {
+            if self.safe_bool_k_opt(&market, "linear", &[Value::Bool(false)]).unwrap_or(false) {
                 productGroup = "SwapU".to_string();
             }  else {
                 productGroup = "Swap".to_string();
@@ -3134,9 +3137,9 @@ impl Deepcoin {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_open_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3152,7 +3155,7 @@ impl Deepcoin {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("instId".to_string(), Value::from((market).id.as_deref()));
-                m.insert("ordId".to_string(), id.clone());
+                m.insert("ordId".to_string(), Value::from(id));
             m
         });
         let __ws_arg_23 = self.extend(Value::Map(request), &[&params]);
@@ -3763,7 +3766,7 @@ impl Deepcoin {
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            if matches!(self.safe_bool_k(&market, "spot", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&market, "spot", &[Value::Bool(false)]).unwrap_or(false) {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " cancelOrders() is not supported for spot markets")));
             }
         }

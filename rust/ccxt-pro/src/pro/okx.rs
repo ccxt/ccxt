@@ -37,8 +37,10 @@ impl Okx {
         let described = Okx::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -364,7 +366,7 @@ impl Okx {
         }
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         if (symbols == Value::Null) {
-            symbolsNormalized = self.market_symbols(&[&Value::Arr(self.symbols.clone())]);
+            symbolsNormalized = self.market_symbols(&[&Value::from(&self.symbols)]);
         }
         let url: Option<String> = self.get_url(Value::from(channel), &[&Value::from(access)]);
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -913,7 +915,7 @@ impl Okx {
         let channelparamsChannelVariable = self.handle_option_string_and_params(params, Value::Str("watchTickers".into()), Value::Str("channel".into()), &[Value::Str("tickers".into())]);
         let channel: Option<String> = channelparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = channelparamsChannelVariable.1;
-        let newTickers: Value = self.subscribe_multiple("public", channel.as_deref().unwrap_or_default(), &[&Value::Arr(symbolsNormalized.clone()), &Value::Dict(paramsChannel)]).await;
+        let newTickers: Value = self.subscribe_multiple("public", channel.as_deref().unwrap_or_default(), &[&Value::from(&symbolsNormalized), &Value::Dict(paramsChannel)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return newTickers;
         }
@@ -984,7 +986,7 @@ impl Okx {
         let channelparamsChannelVariable = self.handle_option_string_and_params(params, Value::Str("watchMarkPrices".into()), Value::Str("channel".into()), &[Value::Str("mark-price".into())]);
         let channel: Option<String> = channelparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = channelparamsChannelVariable.1;
-        let newTickers: Value = self.subscribe_multiple("public", channel.as_deref().unwrap_or_default(), &[&Value::Arr(symbolsNormalized.clone()), &Value::Dict(paramsChannel)]).await;
+        let newTickers: Value = self.subscribe_multiple("public", channel.as_deref().unwrap_or_default(), &[&Value::from(&symbolsNormalized), &Value::Dict(paramsChannel)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return newTickers;
         }
@@ -1212,7 +1214,7 @@ impl Okx {
         let channelparamsChannelVariable = self.handle_option_string_and_params(params, Value::Str("watchBidsAsks".into()), Value::Str("channel".into()), &[Value::Str("bbo-tbt".into())]);
         let channel: Option<String> = channelparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = channelparamsChannelVariable.1;
-        let url: Option<String> = self.get_url(channel.clone().map(Value::from).unwrap_or(Value::Null), &[&Value::Str("public".into())]);
+        let url: Option<String> = self.get_url(Value::from(&channel), &[&Value::Str("public".into())]);
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut args: Vec<Value> = Vec::new();
         {
@@ -1222,7 +1224,7 @@ impl Okx {
             let marketId: Option<String> = self.market_id((symbolsNormalized.get(i as usize).cloned().unwrap_or(Value::Null)).as_str()).as_str().map(str::to_owned);
             let arg: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("channel".to_string(), channel.clone().map(Value::from).unwrap_or(Value::Null));
+                    m.insert("channel".to_string(), Value::from(&channel));
                     m.insert("instId".to_string(), marketId.map(Value::from).unwrap_or(Value::Null));
                 m
             });
@@ -1638,7 +1640,7 @@ impl Okx {
         let timestamp: Option<i64> = self.safe_integer_k(&firstPosData, "uTIme", &[]).as_i64();
         return self.safe_liquidation(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(liquidation.clone()));
+        m.insert("info".to_string(), Value::from(liquidation));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), Some(&marketResolved), &[]));
         m.insert("contracts".to_string(), self.safe_number_k(&firstPosData, "pos", &[]));
         m.insert("contractSize".to_string(), self.safe_number_k(&marketResolved, "contractSize", &[]));
@@ -2633,7 +2635,7 @@ impl Okx {
         }
         }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-        client.resolve(Value::Dict(self.balance.clone()), channel.as_deref());
+        client.resolve(Value::from(&self.balance), channel.as_deref());
 }
 
     pub fn order_to_trade(&self, order: &indexmap::IndexMap<String, Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -2805,7 +2807,7 @@ impl Okx {
             newPositions = self.watch(url.as_deref(), &channel[..], Value::Map(nonSymbolRequest), &channel[..], Value::Null).await;
         }  else {
             let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
-            newPositions = self.subscribe_multiple("private", channel.as_str(), &[&symbolsNormalized.clone().map_or(Value::Null, Value::Arr), &__ws_arg_4]).await;
+            newPositions = self.subscribe_multiple("private", channel.as_str(), &[&Value::from(&symbolsNormalized), &__ws_arg_4]).await;
         }
         if self.newUpdates.as_bool() == Some(true) {
             return newPositions;
@@ -3080,7 +3082,7 @@ impl Okx {
                 let mut __for_first_26: bool = true;
                 while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < (parsed.len() as i64) } {
                 let order: Option<crate::value::Dict> = (match parsed.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
-                stored.append(order.clone().map_or(Value::Null, Value::Dict));
+                stored.append(Value::from(&order));
                 let symbol: String = self.safe_string_k(&order, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 let mut market: crate::types::Market = (match self.market(symbol.as_str()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();

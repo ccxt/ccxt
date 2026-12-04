@@ -36,8 +36,10 @@ impl Upbit {
         let described = Upbit::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -2046,7 +2048,7 @@ impl Upbit {
             element.insert("symbol".into(), self.safe_string_k(&item, "symbol", &[]));
             element.insert("percentage".into(), Value::Bool(true));
             element.insert("tierBased".into(), Value::Bool(false));
-            element.insert("info".into(), item.clone().map_or(Value::Null, Value::Dict));
+            element.insert("info".into(), Value::from(&item));
             let feeSymbol: Option<String> = self.safe_string_k_opt(&item, "symbol", &[]);
             if (feeSymbol.is_some()) {
                 response.insert(feeSymbol.as_deref().unwrap_or("null").to_string(), Value::Map(element));
@@ -3046,7 +3048,7 @@ impl Upbit {
         });
         let mut response: Option<crate::value::Dict> = None;
         if (code.as_str() != Some("KRW")) {
-            self.check_address(&[&address, &code, &tagResolved.clone().map(Value::from).unwrap_or(Value::Null)]);
+            self.check_address(&[&address, &code, &Value::from(&tagResolved)]);
             // 2023-05-23 Change to required parameters for digital assets
             let network: Option<String> = self.safe_string_upper2_opt(Value::from(&paramsTag), Value::Str("network".into()), Value::Str("net_type".into()), &[]);
             if (network.is_none()) {

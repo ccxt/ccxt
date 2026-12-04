@@ -13,7 +13,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     // books where bid==ask and a stale `last` far from the median are normal — skip the
     // crypto-oriented price-relationship checks for them. the PredictionTicker type also
     // omits vwap/previousClose entirely, so their presence must not be asserted
-    if matches!(exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
         skippedProperties = exchange.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::Bool(true));
@@ -126,7 +126,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
         // volumes carry contract-denominated units (e.g. binance DOGEUSD_PERP reports quoteVolume
         // far above baseVolume * high), so the spot-derived invariant does not hold there,
         // see https://github.com/ccxt/ccxt/pull/29563
-        let isInverse: bool = exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isInverse: bool = exchange.safe_bool_k_opt(&market, "inverse", &[Value::Bool(false)]).unwrap_or(false);
         if (baseVolume.is_some()) && (quoteVolume.is_some()) && (high.is_some()) && (low.is_some()) && (!isInverse) {
             let mut baseLow: Option<String> = ccxt::precise::Precise::stringMul(&baseVolume, &low).as_str().map(str::to_owned);
             let mut baseHigh: Option<String> = ccxt::precise::Precise::stringMul(&baseVolume, &high).as_str().map(str::to_owned);
@@ -254,7 +254,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     // paradex call at +109055% on its expiry date, mark price equal to
     // intrinsic). the floors stay: a long option cannot lose more than its
     // premium, so percentage >= -100 and change >= -open hold for options too
-    let isOptionMarket: bool = exchange.safe_bool(&market, Value::Str("option".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+    let isOptionMarket: bool = exchange.safe_bool_k_opt(&market, "option", &[Value::Bool(false)]).unwrap_or(false);
     if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("maxIncrease"))) && !isUnrecognizedSymbol {
         //
         // percentage

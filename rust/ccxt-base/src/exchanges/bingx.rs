@@ -36,8 +36,10 @@ impl Bingx {
         let described = Bingx::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -319,13 +321,13 @@ impl crate::exchange::DerivedExchange for Bingx {
         }
         let mut amount: Option<String> = (if isSpotExecution { self.safe_string_k_opt(&trade, "l", &[]) } else { self.safe_string_n_opt(&trade, Value::from(vec![Value::Str("qty".into()), Value::Str("amount".into()), Value::Str("q".into())]), &[]) });
         let volume: Option<String> = self.safe_string_k_opt(&trade, "volume", &[]);
-        if (market.is_some()) && matches!((self.safe_bool_k(&market, "swap", &[Value::Bool(false)])), Value::Bool(true)) && (volume.is_some()) {
+        if (market.is_some()) && self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false) && (volume.is_some()) {
             // Linear volume is the base quantity (contractSize 1); inverse volume is the contract count.
             // safeTrade applies contractSize when calculating inverse cost.
             amount = volume;
         }
         let mut price: Option<String> = (if isSpotExecution { self.safe_string_k_opt(&trade, "L", &[]) } else { self.safe_string_n_opt(&trade, Value::from(vec![Value::Str("price".into()), Value::Str("p".into()), Value::Str("tradePrice".into())]), &[]) });
-        if (market.is_some()) && matches!((self.safe_bool_k(&market, "linear", &[Value::Bool(false)])), Value::Bool(true)) && (self.safe_string_k(&trade, "x", &[]).as_str() == Some("TRADE")) {
+        if (market.is_some()) && self.safe_bool_k_opt(&market, "linear", &[Value::Bool(false)]).unwrap_or(false) && (self.safe_string_k(&trade, "x", &[]).as_str() == Some("TRADE")) {
             let lastAmount: Option<String> = self.safe_string_k_opt(&trade, "l", &[]);
             let lastPrice: Option<String> = self.safe_string_k_opt(&trade, "L", &[]);
             if (lastAmount.is_some()) && (lastPrice.is_some()) {
@@ -337,7 +339,7 @@ impl crate::exchange::DerivedExchange for Bingx {
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_n(&trade, Value::from(vec![Value::Str("id".into()), Value::Str("t".into()), Value::Str("fillId".into()), Value::Str("tradeId".into())]), &[]));
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(time));
         m.insert("datetime".to_string(), self.iso8601(time));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Str("-".into())]));
@@ -350,10 +352,11 @@ impl crate::exchange::DerivedExchange for Bingx {
         m.insert("cost".to_string(), cost.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), self.parse_number(crate::precise::Precise::stringAbs(&self.safe_string2(trade, Value::Str("commission".into()), Value::Str("n".into()), &[])), &[]));
+        m.insert("cost".to_string(), self.parse_number(crate::precise::Precise::stringAbs(&self.safe_string2(&trade, Value::Str("commission".into()), Value::Str("n".into()), &[])), &[]));
         m.insert("currency".to_string(), currencyCode.map(Value::from).unwrap_or(Value::Null));
     m
 }));
+        m.insert("info".to_string(), trade);
     m
 }), market));
 
@@ -799,7 +802,7 @@ impl crate::exchange::DerivedExchange for Bingx {
         let mut isActive: bool = false;
         if (self.safe_string_k(&market, "apiStateOpen", &[]).as_str() == Some("true")) && (self.safe_string_k(&market, "apiStateClose", &[]).as_str() == Some("true")) {
             isActive = true; // swap active
-        }  else if matches!((self.safe_bool_k(&market, "apiStateSell", &[Value::Bool(false)])), Value::Bool(true)) && matches!((self.safe_bool_k(&market, "apiStateBuy", &[Value::Bool(false)])), Value::Bool(true)) && (self.safe_string_k(&market, "status", &[]).as_str() == Some("1")) {
+        }  else if self.safe_bool_k_opt(&market, "apiStateSell", &[Value::Bool(false)]).unwrap_or(false) && self.safe_bool_k_opt(&market, "apiStateBuy", &[Value::Bool(false)]).unwrap_or(false) && (self.safe_string_k(&market, "status", &[]).as_str() == Some("1")) {
             isActive = true; // spot active
         }  else if checkIsInverse && (self.safe_string_k(&market, "status", &[]).as_str() == Some("1")) {
             isActive = true; // inverse swap active
@@ -1379,8 +1382,7 @@ impl crate::exchange::DerivedExchange for Bingx {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         // linear swap
         //
@@ -1398,10 +1400,10 @@ impl crate::exchange::DerivedExchange for Bingx {
         //         "timestamp": 1720310400000
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer2(&interest, Value::Str("time".into()), Value::Str("timestamp".into()), &[]).as_i64();
-        let id: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let timestamp: Option<i64> = self.safe_integer2(interest, Value::Str("time".into()), Value::Str("timestamp".into()), &[]).as_i64();
+        let id: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         let symbol: Option<String> = self.safe_symbol(id.as_deref(), market, &[Value::Str("-".into()), Value::Str("swap".into())]).as_str().map(str::to_owned);
-        let openInterest: Option<f64> = self.safe_number_k(&interest, "openInterest", &[]).as_f64();
+        let openInterest: Option<f64> = self.safe_number_k(interest, "openInterest", &[]).as_f64();
         let inverse: bool = self.safe_bool_k_opt(&market, "inverse", &[Value::Bool(false)]).unwrap_or(false);
         let isInverse: bool = inverse;
         let openInterestAmount: Option<f64> = (if isInverse { openInterest } else { None });
@@ -1415,7 +1417,7 @@ impl crate::exchange::DerivedExchange for Bingx {
         m.insert("openInterestValue".to_string(), Value::from(openInterestValue));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), market));
 
@@ -1753,10 +1755,9 @@ impl crate::exchange::DerivedExchange for Bingx {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let mut fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         let __fee_empty = indexmap::IndexMap::new();
-        let fee = fee.as_map().unwrap_or(&__fee_empty);
+        let fee = fee.map(|__d| __d.as_ref()).unwrap_or(&__fee_empty);
         //
         // currencie structure
         //
@@ -1880,13 +1881,13 @@ impl crate::exchange::DerivedExchange for Bingx {
         }  else if (access.as_deref() == Some("private")) {
             self.check_required_credentials(&[]);
             let isJsonContentType: bool = ((type_var.as_deref() == Some("subAccount")) || (type_var.as_deref() == Some("account/transfer"))) && (method.as_str() == Some("POST"));
-            let mut parsedParams: Value = Value::Null;
+            let mut parsedParams: Option<crate::value::Dict> = None;
             let mut encodeRequest: Option<String> = None;
             if isJsonContentType {
                 encodeRequest = self.custom_encode(&paramsSorted).as_str().map(str::to_owned);
             }  else {
-                parsedParams = Value::Dict(self.parse_params(&paramsSorted));
-                encodeRequest = Some(self.rawencode(&parsedParams, &[Value::Bool(true)]));
+                parsedParams = Some(self.parse_params(&paramsSorted));
+                encodeRequest = Some(self.rawencode(&Value::from(&parsedParams), &[Value::Bool(true)]));
             }
             let encodeRequestSafe: Option<String> = (if (encodeRequest.is_none()) { Some("".to_string()) } else { encodeRequest });
             let mut signature: String = self.hmac(self.encode(encodeRequestSafe.map(Value::from).unwrap_or(Value::Null)), self.encode(&self.secret), "sha256", &[]);
@@ -1905,7 +1906,7 @@ impl crate::exchange::DerivedExchange for Bingx {
                 std::sync::Arc::make_mut(&mut paramsSorted).insert("signature".into(), Value::from(signature.as_str()));
                 requestBody = json_stringify(&paramsSorted).as_str().map(str::to_owned);
             }  else {
-                let query: String = self.urlencode(parsedParams, &[Value::Bool(true)]);
+                let query: String = self.urlencode(Value::from(&parsedParams), &[Value::Bool(true)]);
                 url = Some(format!("{}{}", url.as_deref().unwrap_or("null"), format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "?", query).into()), "&").into()), "signature=").into()), signature)));
             }
         }
@@ -4954,7 +4955,7 @@ impl Bingx {
         }  else {
             result = self.safe_dict_k_t(&response, "data");
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &result, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&result), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -5083,7 +5084,7 @@ impl Bingx {
             let response: crate::value::Dict = self.spot_v2_public_get_quote_book_ticker(&[&__ws_arg_18]).await.unwrap_or_default();
             rows = self.safe_list_k_t(&response, "data");
         }  else {
-            if (market == Value::Null) || matches!((self.safe_bool_k(&market, "inverse", &[Value::Bool(false)])), Value::Bool(true)) || (symbolsLength != 1) {
+            if (market == Value::Null) || self.safe_bool_k_opt(&market, "inverse", &[Value::Bool(false)]).unwrap_or(false) || (symbolsLength != 1) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchBidsAsks() requires exactly one linear swap symbol for contract markets")));
             }
             request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
@@ -6835,7 +6836,7 @@ impl Bingx {
         if (type_var.as_deref() != Some("swap")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchOrders() is only supported for swap markets")));
         }
-        if (subType.as_deref() == Some("inverse")) || ((market.is_some()) && matches!((self.safe_bool_k(&market, "inverse", &[Value::Bool(false)])), Value::Bool(true))) {
+        if (subType.as_deref() == Some("inverse")) || ((market.is_some()) && self.safe_bool_k_opt(&market, "inverse", &[Value::Bool(false)]).unwrap_or(false)) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchOrders() is not supported for inverse swap markets")));
         }
         if (limit.is_some()) {
@@ -7920,7 +7921,7 @@ impl Bingx {
             let inverseResult: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_margin_modification(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_64).as_ref(), Some(&market)).unwrap_or_default();
             return self.extend(inverseResult, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), response.clone().map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), Value::from(&response));
     m
 })]);
         }
@@ -8165,7 +8166,7 @@ impl Bingx {
             let code: Option<&str> = responseCodes.get(i as usize).and_then(Value::as_str);
             if (codes == Value::Null) || (self.in_array(Value::from(code.as_deref()), &codes)) {
                 let entry: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&response, Value::from(code.as_deref()));
-                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), <Self as crate::exchange::DerivedExchange>::parse_deposit_withdraw_fee(self, &entry, None).map_or(Value::Null, Value::Dict));
+                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), <Self as crate::exchange::DerivedExchange>::parse_deposit_withdraw_fee(self, entry.as_ref(), None).map_or(Value::Null, Value::Dict));
             }
         }
         }
@@ -8203,7 +8204,7 @@ impl Bingx {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -8532,7 +8533,7 @@ impl Bingx {
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("fetchPositionMode".into()), market.as_ref(), &[&params]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
-        if (subType.as_deref() == Some("inverse")) || ((market.is_some()) && matches!((self.safe_bool_k(&market, "inverse", &[Value::Bool(false)])), Value::Bool(true))) {
+        if (subType.as_deref() == Some("inverse")) || ((market.is_some()) && self.safe_bool_k_opt(&market, "inverse", &[Value::Bool(false)]).unwrap_or(false)) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchPositionMode() is not supported for inverse swap markets")));
         }
         let response: crate::value::Dict = self.swap_v1_private_get_position_side_dual(&[&Value::Dict(paramsSubType)]).await.unwrap_or_default();
@@ -8588,7 +8589,7 @@ impl Bingx {
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("setPositionMode".into()), market.as_ref(), &[&params]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
-        if (subType.as_deref() == Some("inverse")) || ((market.is_some()) && matches!((self.safe_bool_k(&market, "inverse", &[Value::Bool(false)])), Value::Bool(true))) {
+        if (subType.as_deref() == Some("inverse")) || ((market.is_some()) && self.safe_bool_k_opt(&market, "inverse", &[Value::Bool(false)]).unwrap_or(false)) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " setPositionMode() is not supported for inverse swap markets")));
         }
         let mut dualSidePosition: Option<String> = None;
@@ -8843,12 +8844,13 @@ impl Bingx {
         let symbol: Value = (if (market.is_some()) { crate::value::KeyRead::key_read(&market, "symbol") } else { Value::Null });
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), symbol);
         m.insert("maker".to_string(), self.safe_number_k(&fee, "makerCommissionRate", &[]));
-        m.insert("taker".to_string(), self.safe_number_k(fee, "takerCommissionRate", &[]));
+        m.insert("taker".to_string(), self.safe_number_k(&fee, "takerCommissionRate", &[]));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("tierBased".to_string(), Value::Bool(false));
+        m.insert("info".to_string(), fee);
     m
 });
 

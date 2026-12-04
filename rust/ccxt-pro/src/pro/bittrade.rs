@@ -37,8 +37,10 @@ impl Bittrade {
         let described = Bittrade::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -679,7 +681,7 @@ impl Bittrade {
             return orderbook.limit();
          #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
-            __ch.remove_subscription(&(messageHash.clone().map(Value::from).unwrap_or(Value::Null)));
+            __ch.remove_subscription(&(Value::from(&messageHash)));
             __ch.reject(e, messageHash.as_deref());
          } }
         return Value::Null;
@@ -821,7 +823,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (subscription.is_some()) {
             let method: Option<String> = self.safe_string_k_opt(&subscription, "method", &[]);
             if (method.as_deref() == Some("handleOrderBookSnapshot")) {
-                self.handle_order_book_snapshot(client, Value::from(message), subscription.clone().map_or(Value::Null, Value::Dict));
+                self.handle_order_book_snapshot(client, Value::from(message), Value::from(&subscription));
                 return;
             }  else if (method.as_deref() == Some("handleOrderBookSubscription")) {
                 self.handle_order_book_subscription(client, Value::from(message), subscription.map_or(Value::Null, Value::Dict));

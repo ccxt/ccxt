@@ -36,8 +36,10 @@ impl Woo {
         let described = Woo::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -318,7 +320,7 @@ impl crate::exchange::DerivedExchange for Woo {
         m.insert("type".to_string(), Value::from(orderType.as_deref()));
         m.insert("timeInForce".to_string(), self.parse_time_in_force(orderType.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("postOnly".to_string(), postOnly.map(Value::from).unwrap_or(Value::Null));
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "reduceOnly", &[]));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("triggerPrice".to_string(), Value::from(triggerPrice));
@@ -667,7 +669,6 @@ impl crate::exchange::DerivedExchange for Woo {
     None
 }
     fn parse_ledger_entry(&self, item: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let item: Value = item.into();
         //
         //     {
         //         "createdTime": "1734964440.523",
@@ -690,26 +691,26 @@ impl crate::exchange::DerivedExchange for Woo {
         //         "confirmedNumber": null
         //     }
         //
-        let networkizedCode: Option<String> = self.safe_string_k_opt(&item, "token", &[]);
+        let networkizedCode: Option<String> = self.safe_string_k_opt(item, "token", &[]);
         let code: Option<String> = self.safe_currency_code(networkizedCode.as_deref(), currency);
         let currencyResolved: crate::types::Currency = self.safe_currency(code.as_deref(), &[crate::Value::from(currency)]);
-        let amount: Option<f64> = self.safe_number_k(&item, "amount", &[]).as_f64();
-        let side: Option<String> = self.safe_string_k_opt(&item, "tokenSide", &[]);
+        let amount: Option<f64> = self.safe_number_k(item, "amount", &[]).as_f64();
+        let side: Option<String> = self.safe_string_k_opt(item, "tokenSide", &[]);
         let mut direction: String = "out".to_string();
         if (side.as_deref() == Some("DEPOSIT")) {
             direction = "in".to_string();
         }
-        let timestamp: Option<i64> = self.safe_timestamp_k(&item, "createdTime", &[]).as_i64();
-        let fee: Value = self.parse_token_and_fee_temp(item.clone(), Value::from(vec![Value::Str("feeToken".into())]), Value::from(vec![Value::Str("feeAmount".into())]));
+        let timestamp: Option<i64> = self.safe_timestamp_k(item, "createdTime", &[]).as_i64();
+        let fee: Value = self.parse_token_and_fee_temp(Value::from(item), Value::from(vec![Value::Str("feeToken".into())]), Value::from(vec![Value::Str("feeAmount".into())]));
         return Some(self.safe_ledger_entry(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), item.clone());
-        m.insert("id".to_string(), self.safe_string_k(&item, "id", &[]));
+        m.insert("info".to_string(), Value::from(item));
+        m.insert("id".to_string(), self.safe_string_k(item, "id", &[]));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("account".to_string(), self.safe_string_k(&item, "account", &[]));
+        m.insert("account".to_string(), self.safe_string_k(item, "account", &[]));
         m.insert("referenceAccount".to_string(), Value::Null);
-        m.insert("referenceId".to_string(), self.safe_string_k(&item, "txId", &[]));
-        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(&item, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
+        m.insert("referenceId".to_string(), self.safe_string_k(item, "txId", &[]));
+        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(item, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), Value::from(amount));
         m.insert("before".to_string(), Value::Null);
         m.insert("after".to_string(), Value::Null);
@@ -892,7 +893,6 @@ impl crate::exchange::DerivedExchange for Woo {
     None
 }
     fn parse_transaction(&self, transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let transaction: Value = transaction.into();
         //
         //     {
         //         "createdTime": "1734964440.523",
@@ -915,35 +915,35 @@ impl crate::exchange::DerivedExchange for Woo {
         //         "confirmedNumber": null
         //     }
         //
-        let networkizedCode: String = self.safe_string_k(&transaction, "token", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let networkizedCode: String = self.safe_string_k(transaction, "token", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let currencyDefined: Value = self.get_currency_from_chaincode(networkizedCode.as_str(), &[&crate::Value::from(currency)]);
         let code: Option<String> = self.safe_string_k_opt(&currencyDefined, "code", &[]);
-        let mut movementDirection: Option<String> = self.safe_string_lower_n_opt(&transaction, Value::from(vec![Value::Str("token_side".into()), Value::Str("tokenSide".into()), Value::Str("type".into())]), &[]);
+        let mut movementDirection: Option<String> = self.safe_string_lower_n_opt(transaction, Value::from(vec![Value::Str("token_side".into()), Value::Str("tokenSide".into()), Value::Str("type".into())]), &[]);
         if (movementDirection.as_deref() == Some("withdraw")) {
             movementDirection = Some("withdrawal".to_string());
         }
-        let fee: Value = self.parse_token_and_fee_temp(transaction.clone(), Value::from(vec![Value::Str("fee_token".into()), Value::Str("feeToken".into())]), Value::from(vec![Value::Str("fee_amount".into()), Value::Str("feeAmount".into())]));
-        let addressTo: Option<String> = self.safe_string_n_opt(&transaction, Value::from(vec![Value::Str("target_address".into()), Value::Str("targetAddress".into()), Value::Str("addressTo".into())]), &[]);
-        let addressFrom: Option<String> = self.safe_string2_opt(&transaction, Value::Str("source_address".into()), Value::Str("sourceAddress".into()), &[]);
-        let timestamp: Option<i64> = self.safe_timestamp_n(&transaction, Value::from(vec![Value::Str("created_time".into()), Value::Str("createdTime".into())]), &[self.safe_integer_k(&transaction, "timestamp", &[])]).as_i64();
+        let fee: Value = self.parse_token_and_fee_temp(Value::from(transaction), Value::from(vec![Value::Str("fee_token".into()), Value::Str("feeToken".into())]), Value::from(vec![Value::Str("fee_amount".into()), Value::Str("feeAmount".into())]));
+        let addressTo: Option<String> = self.safe_string_n_opt(transaction, Value::from(vec![Value::Str("target_address".into()), Value::Str("targetAddress".into()), Value::Str("addressTo".into())]), &[]);
+        let addressFrom: Option<String> = self.safe_string2_opt(transaction, Value::Str("source_address".into()), Value::Str("sourceAddress".into()), &[]);
+        let timestamp: Option<i64> = self.safe_timestamp_n(transaction, Value::from(vec![Value::Str("created_time".into()), Value::Str("createdTime".into())]), &[self.safe_integer_k(transaction, "timestamp", &[])]).as_i64();
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transaction.clone());
-        m.insert("id".to_string(), self.safe_string_n(&transaction, Value::from(vec![Value::Str("id".into()), Value::Str("withdraw_id".into()), Value::Str("withdrawId".into())]), &[]));
-        m.insert("txid".to_string(), self.safe_string2(&transaction, Value::Str("tx_id".into()), Value::Str("txId".into()), &[]));
+        m.insert("info".to_string(), Value::from(transaction));
+        m.insert("id".to_string(), self.safe_string_n(transaction, Value::from(vec![Value::Str("id".into()), Value::Str("withdraw_id".into()), Value::Str("withdrawId".into())]), &[]));
+        m.insert("txid".to_string(), self.safe_string2(transaction, Value::Str("tx_id".into()), Value::Str("txId".into()), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("address".to_string(), Value::Null);
         m.insert("addressFrom".to_string(), addressFrom.map(Value::from).unwrap_or(Value::Null));
         m.insert("addressTo".to_string(), addressTo.map(Value::from).unwrap_or(Value::Null));
-        m.insert("tag".to_string(), self.safe_string2(&transaction, Value::Str("extra".into()), Value::Str("tag".into()), &[]));
+        m.insert("tag".to_string(), self.safe_string2(transaction, Value::Str("extra".into()), Value::Str("tag".into()), &[]));
         m.insert("tagFrom".to_string(), Value::Null);
         m.insert("tagTo".to_string(), Value::Null);
         m.insert("type".to_string(), movementDirection.map(Value::from).unwrap_or(Value::Null));
-        m.insert("amount".to_string(), self.safe_number_k(&transaction, "amount", &[]));
+        m.insert("amount".to_string(), self.safe_number_k(transaction, "amount", &[]));
         m.insert("currency".to_string(), Value::from(code.as_deref()));
-        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(&transaction, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
-        m.insert("updated".to_string(), self.safe_timestamp2(&transaction, Value::Str("updated_time".into()), Value::Str("updatedTime".into()), &[]));
+        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(transaction, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
+        m.insert("updated".to_string(), self.safe_timestamp2(transaction, Value::Str("updated_time".into()), Value::Str("updatedTime".into()), &[]));
         m.insert("comment".to_string(), Value::Null);
         m.insert("internal".to_string(), Value::Null);
         m.insert("fee".to_string(), fee);
@@ -1034,8 +1034,7 @@ impl crate::exchange::DerivedExchange for Woo {
 
     None
 }
-    fn parse_conversion(&self, conversion: impl Into<crate::Value>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
-        let conversion: Value = conversion.into();
+    fn parse_conversion(&self, conversion: Option<&crate::value::Dict>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
         //
         // fetchConvertQuote
         //
@@ -1071,21 +1070,21 @@ impl crate::exchange::DerivedExchange for Woo {
         //         "createdTime": ""
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer2(&conversion, Value::Str("expireTimestamp".into()), Value::Str("createdTime".into()), &[]).as_i64();
-        let fromCurr: Option<String> = self.safe_string2_opt(&conversion, Value::Str("sellToken".into()), Value::Str("buyAsset".into()), &[]);
+        let timestamp: Option<i64> = self.safe_integer2(conversion, Value::Str("expireTimestamp".into()), Value::Str("createdTime".into()), &[]).as_i64();
+        let fromCurr: Option<String> = self.safe_string2_opt(conversion, Value::Str("sellToken".into()), Value::Str("buyAsset".into()), &[]);
         let fromCode: Option<String> = self.safe_currency_code(fromCurr.as_deref(), fromCurrency);
-        let to: Option<String> = self.safe_string2_opt(&conversion, Value::Str("buyToken".into()), Value::Str("sellAsset".into()), &[]);
+        let to: Option<String> = self.safe_string2_opt(conversion, Value::Str("buyToken".into()), Value::Str("sellAsset".into()), &[]);
         let toCode: Option<String> = self.safe_currency_code(to.as_deref(), toCurrency);
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), conversion.clone());
+        m.insert("info".to_string(), Value::from(conversion));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("id".to_string(), self.safe_string_k(&conversion, "quoteId", &[]));
+        m.insert("id".to_string(), self.safe_string_k(conversion, "quoteId", &[]));
         m.insert("fromCurrency".to_string(), fromCode.map(Value::from).unwrap_or(Value::Null));
-        m.insert("fromAmount".to_string(), self.safe_number2(&conversion, Value::Str("sellQuantity".into()), Value::Str("sellAmount".into()), &[]));
+        m.insert("fromAmount".to_string(), self.safe_number2(conversion, Value::Str("sellQuantity".into()), Value::Str("sellAmount".into()), &[]));
         m.insert("toCurrency".to_string(), toCode.map(Value::from).unwrap_or(Value::Null));
-        m.insert("toAmount".to_string(), self.safe_number2(&conversion, Value::Str("buyQuantity".into()), Value::Str("buyAmount".into()), &[]));
+        m.insert("toAmount".to_string(), self.safe_number2(conversion, Value::Str("buyQuantity".into()), Value::Str("buyAmount".into()), &[]));
         m.insert("price".to_string(), self.safe_number_k(conversion, "buyPrice", &[]));
         m.insert("fee".to_string(), Value::Null);
     m
@@ -2726,7 +2725,7 @@ impl Woo {
     let m = indexmap::IndexMap::new();
     m
 }));
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let response: crate::value::Dict = self.v3_public_get_instruments(&[&params]).await.unwrap_or_default();
@@ -2854,7 +2853,7 @@ impl Woo {
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(fee.clone()));
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("maker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string_k(&fee, "makerFee", &[]), &Value::Str("100".into())), &[]));
         m.insert("taker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string_k(&fee, "takerFee", &[]), &Value::Str("100".into())), &[]));
@@ -2973,7 +2972,7 @@ impl Woo {
             let m = indexmap::IndexMap::new();
             m
         });
-        let symbols: Value = Value::Arr(self.symbols.clone());
+        let symbols: Value = Value::from(&self.symbols);
         if (symbols == Value::Null) {
             return Value::Map(result);
         }
@@ -3525,9 +3524,9 @@ impl Woo {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn edit_order(&mut self, id: &str, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let symbol = __it.next().unwrap_or_default();
         let type_var = __it.next().unwrap_or_default();
         let side = __it.next().unwrap_or_default();
@@ -3584,7 +3583,7 @@ impl Woo {
             if isByClientOrder {
                 request.insert("clientAlgoOrderId".into(), Value::from(clientOrderIdExchangeSpecific.as_deref()));
             }  else {
-                request.insert("algoOrderId".into(), id.clone());
+                request.insert("algoOrderId".into(), Value::from(id));
             }
             let __ws_arg_6 = self.extend(Value::Map(request), &[&paramsOmitted]);
             response = self.v3_private_put_trade_algo_order(&[&__ws_arg_6]).await;
@@ -3592,7 +3591,7 @@ impl Woo {
             if isByClientOrder {
                 request.insert("clientOrderId".into(), Value::from(clientOrderIdExchangeSpecific.as_deref()));
             }  else {
-                request.insert("orderId".into(), id.clone());
+                request.insert("orderId".into(), Value::from(id));
             }
             let __ws_arg_7 = self.extend(Value::Map(request), &[&paramsOmitted]);
             response = self.v3_private_put_trade_order(&[&__ws_arg_7]).await;
@@ -3611,7 +3610,7 @@ impl Woo {
         if isByClientOrder {
             std::sync::Arc::make_mut(&mut order).insert("clientOrderId".into(), clientOrderIdExchangeSpecific.map(Value::from).unwrap_or(Value::Null));
         }  else {
-            std::sync::Arc::make_mut(&mut order).insert("orderId".into(), id);
+            std::sync::Arc::make_mut(&mut order).insert("orderId".into(), Value::from(id));
         }
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&order), Some(&market));
         None
@@ -3631,9 +3630,9 @@ impl Woo {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3664,7 +3663,7 @@ impl Woo {
             if isByClientOrder {
                 request.insert("clientAlgoOrderId".into(), Value::from(clientOrderIdExchangeSpecific.as_deref()));
             }  else {
-                request.insert("algoOrderId".into(), id.clone());
+                request.insert("algoOrderId".into(), Value::from(id));
             }
             let __ws_arg_8 = self.extend(Value::Map(request), &[&paramsOmitted2]);
             response = self.v3_private_delete_trade_algo_order(&[&__ws_arg_8]).await;
@@ -3673,7 +3672,7 @@ impl Woo {
             if isByClientOrder {
                 request.insert("clientOrderId".into(), Value::from(clientOrderIdExchangeSpecific.as_deref()));
             }  else {
-                request.insert("orderId".into(), id.clone());
+                request.insert("orderId".into(), Value::from(id));
             }
             let __ws_arg_9 = self.extend(Value::Map(request), &[&paramsOmitted2]);
             response = self.v3_private_delete_trade_order(&[&__ws_arg_9]).await;
@@ -3695,7 +3694,7 @@ impl Woo {
         if isByClientOrder {
             data.insert("clientOrderId".into(), clientOrderIdExchangeSpecific.map(Value::from).unwrap_or(Value::Null));
         }  else {
-            data.insert("orderId".into(), id);
+            data.insert("orderId".into(), Value::from(id));
         }
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Map(data)).as_ref(), market.as_ref());
         None
@@ -4965,12 +4964,12 @@ impl Woo {
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
     pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let fromAccount = __it.next().unwrap_or_default();
-        let toAccount = __it.next().unwrap_or_default();
+        let _ = __it.next();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -4985,12 +4984,12 @@ impl Woo {
                 m.insert("amount".to_string(), self.parse_to_numeric(&Value::from(amount)));
                 m.insert("from".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("applicationId".to_string(), fromAccount.clone());
+        m.insert("applicationId".to_string(), Value::from(fromAccount));
     m
 }));
                 m.insert("to".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("applicationId".to_string(), toAccount.clone());
+        m.insert("applicationId".to_string(), Value::from(toAccount));
     m
 }));
             m
@@ -5015,8 +5014,8 @@ impl Woo {
         let fillResponseFromRequest: bool = self.safe_bool_k_opt(&transferOptions, "fillResponseFromRequest", &[Value::Bool(true)]).unwrap_or(true);
         if fillResponseFromRequest {
             std::sync::Arc::make_mut(&mut transfer).insert("amount".into(), Value::from(amount));
-            std::sync::Arc::make_mut(&mut transfer).insert("fromAccount".into(), fromAccount);
-            std::sync::Arc::make_mut(&mut transfer).insert("toAccount".into(), toAccount);
+            std::sync::Arc::make_mut(&mut transfer).insert("fromAccount".into(), Value::from(fromAccount));
+            std::sync::Arc::make_mut(&mut transfer).insert("toAccount".into(), Value::from(toAccount));
         }
         return Value::Dict(transfer);
         Value::Null
@@ -5118,11 +5117,11 @@ impl Woo {
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let address = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -5136,16 +5135,16 @@ impl Woo {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&Value::from(address), &code, &Value::from(&tagWithdrawTag)]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("amount".to_string(), Value::from(amount));
-                m.insert("address".to_string(), address.clone());
+                m.insert("address".to_string(), Value::from(address));
             m
         });
         if (tagWithdrawTag.is_some()) {
-            request.insert("extra".into(), tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null));
+            request.insert("extra".into(), Value::from(&tagWithdrawTag));
         }
         let network: Option<String> = self.safe_string_k_opt(&paramsWithdrawTag, "network", &[]);
         if (network.is_none()) {
@@ -5172,7 +5171,7 @@ impl Woo {
                 m.insert("timestamp".to_string(), __ws_arg_32);
                 m.insert("currency".to_string(), code);
                 m.insert("amount".to_string(), Value::from(amount));
-                m.insert("addressTo".to_string(), address);
+                m.insert("addressTo".to_string(), Value::from(address));
                 m.insert("tag".to_string(), tagWithdrawTag.map(Value::from).unwrap_or(Value::Null));
                 m.insert("network".to_string(), __ws_arg_33);
                 m.insert("type".to_string(), Value::Str("withdrawal".into()));
@@ -5721,10 +5720,10 @@ impl Woo {
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         }
-        if (symbol == Value::Null) || matches!((self.safe_bool_k(&market, "spot", &[Value::Bool(false)])), Value::Bool(true)) {
+        if (symbol == Value::Null) || self.safe_bool_k_opt(&market, "spot", &[Value::Bool(false)]).unwrap_or(false) {
             let __ws_arg_40 = self.extend(Value::Map(request), &[&params]);
             return self.v3_private_post_spot_margin_leverage(&[&__ws_arg_40]).await;
-        }  else if matches!(self.safe_bool_k(&market, "swap", &[Value::Bool(false)]), Value::Bool(true)) {
+        }  else if self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false) {
             request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
             let marginModeparamsMarginModeVariable = self.handle_margin_mode_and_params(Value::Str("setLeverage".into()), &[&params, &Value::Str("cross".into())]);
             let marginMode: Option<String> = marginModeparamsMarginModeVariable.0.as_str().map(str::to_owned);
@@ -6006,7 +6005,7 @@ impl Woo {
         let fromCurrency: crate::types::Currency = self.currency(fromCurrencyId.as_deref());
         let toCurrencyId: Option<String> = self.safe_string_k_opt(&data, "buyToken", &[&toCode]);
         let toCurrency: crate::types::Currency = self.currency(toCurrencyId.as_deref());
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, Some(&fromCurrency), Some(&toCurrency));
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), Some(&fromCurrency), Some(&toCurrency));
         Value::Null
         }).await?))
     }
@@ -6054,7 +6053,7 @@ impl Woo {
         //     }
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, None, None);
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), None, None);
         Value::Null
         }).await?))
     }
@@ -6113,7 +6112,7 @@ impl Woo {
         if (toCurrencyId.is_some()) {
             toCurrency = Some(self.currency(toCurrencyId.as_deref()));
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, fromCurrency.as_ref(), toCurrency.as_ref());
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), fromCurrency.as_ref(), toCurrency.as_ref());
         Value::Null
         }).await?))
     }
@@ -6359,7 +6358,7 @@ impl Woo {
     pub fn default_network_code_for_currency(&self, code: &str) -> Option<String> {
         let currencyItem: crate::types::Currency = self.currency(Some(code));
         let networks: Value = crate::value::KeyRead::key_read(&&currencyItem, "networks");
-        let networkKeys: Vec<Value> = Value::Array(networks.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let networkKeys: Vec<Value> = Value::Array(networks.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;

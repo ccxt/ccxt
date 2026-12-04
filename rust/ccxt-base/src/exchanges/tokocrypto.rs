@@ -36,8 +36,10 @@ impl Tokocrypto {
         let described = Tokocrypto::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -254,7 +256,7 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
             side = self.safe_string_lower_k_opt(&trade, "side", &[]);
         }  else {
             if (self.safe_string_k(&trade, "isBuyer", &[]) != Value::Null) {
-                side = (if matches!((self.safe_bool_k(&trade, "isBuyer", &[Value::Bool(false)])), Value::Bool(true)) { Some("buy".to_string()) } else { Some("sell".to_string()) }); // this is a true side
+                side = (if self.safe_bool_k_opt(&trade, "isBuyer", &[Value::Bool(false)]).unwrap_or(false) { Some("buy".to_string()) } else { Some("sell".to_string()) }); // this is a true side
             }
         }
         let mut fee: Option<crate::value::Dict> = None;
@@ -267,10 +269,10 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
             }));
         }
         if (self.safe_string_k(&trade, "isMaker", &[]) != Value::Null) {
-            takerOrMaker = (if matches!((self.safe_bool_k(&trade, "isMaker", &[Value::Bool(false)])), Value::Bool(true)) { Some("maker".to_string()) } else { Some("taker".to_string()) });
+            takerOrMaker = (if self.safe_bool_k_opt(&trade, "isMaker", &[Value::Bool(false)]).unwrap_or(false) { Some("maker".to_string()) } else { Some("taker".to_string()) });
         }
         if (self.safe_string_k(&trade, "maker", &[]) != Value::Null) {
-            takerOrMaker = (if matches!((self.safe_bool_k(&trade, "maker", &[Value::Bool(false)])), Value::Bool(true)) { Some("maker".to_string()) } else { Some("taker".to_string()) });
+            takerOrMaker = (if self.safe_bool_k_opt(&trade, "maker", &[Value::Bool(false)]).unwrap_or(false) { Some("maker".to_string()) } else { Some("taker".to_string()) });
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
@@ -431,7 +433,7 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
         m.insert("postOnly".to_string(), Value::Bool(postOnly));
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "reduceOnly", &[]));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("triggerPrice".to_string(), self.parse_number(Value::from(self.omit_zero(self.safe_string_k(order, "stopPrice", &[]))), &[]));
@@ -715,7 +717,6 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
     None
 }
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
-        let path: Value = path.into();
         let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
         let params = get_arg(optional_args, 2, Value::Map({
@@ -744,7 +745,7 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
         if (apiName.as_deref() == Some("wapi")) {
             url.push_str(".html");
         }
-        let userDataStream: bool = (path.as_str() == Some("userDataStream")) || (path.as_str() == Some("listenKey"));
+        let userDataStream: bool = (path == "userDataStream") || (path == "listenKey");
         if userDataStream {
             if (self.apiKey != Value::Null) && (self.apiKey.as_str() != Some("")) {
                 // v1 special case for userDataStream
@@ -766,8 +767,8 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
             }  else {
                 panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " userDataStream endpoint requires `apiKey` credential")));
             }
-        }  else if (apiName.as_deref() == Some("private")) || ((apiName.as_deref() == Some("sapi")) && (path.as_str() != Some("system/status"))) || (apiName.as_deref() == Some("sapiV3")) || ((apiName.as_deref() == Some("wapi")) && (path.as_str() != Some("systemStatus"))) || (apiName.as_deref() == Some("dapiPrivate")) || (apiName.as_deref() ==
-            Some("dapiPrivateV2")) || (apiName.as_deref() == Some("fapiPrivate")) || (apiName.as_deref() == Some("fapiPrivateV2")) {
+        }  else if (apiName.as_deref() == Some("private")) || ((apiName.as_deref() == Some("sapi")) && (path != "system/status")) || (apiName.as_deref() == Some("sapiV3")) || ((apiName.as_deref() == Some("wapi")) && (path != "systemStatus")) || (apiName.as_deref() == Some("dapiPrivate")) || (apiName.as_deref() == Some("dapiPrivateV2")) || (apiName.as_deref()
+            == Some("fapiPrivate")) || (apiName.as_deref() == Some("fapiPrivateV2")) {
             self.check_required_credentials(&[]);
             let mut query: String = "".to_string();
             let defaultRecvWindow: Option<i64> = self.safe_integer_k(&self.options, "recvWindow", &[]).as_i64();
@@ -783,9 +784,9 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
             if (recvWindow.is_some()) {
                 std::sync::Arc::make_mut(&mut extendedParams).insert("recvWindow".into(), Value::from(recvWindow));
             }
-            if (apiName.as_deref() == Some("sapi")) && (path.as_str() == Some("asset/dust")) {
+            if (apiName.as_deref() == Some("sapi")) && (path == "asset/dust") {
                 query = self.urlencode_with_array_repeat(&extendedParams);
-            }  else if (path.as_str() == Some("batchOrders")) || (path.as_str().unwrap_or("").contains("sub-account")) || (path.as_str() == Some("capital/withdraw/apply")) || (path.as_str().unwrap_or("").contains("staking")) {
+            }  else if (path == "batchOrders") || (path.contains("sub-account")) || (path == "capital/withdraw/apply") || (path.contains("staking")) {
                 query = self.rawencode(&extendedParams, &[]);
             }  else {
                 query = self.urlencode(&extendedParams, &[]);
@@ -814,7 +815,7 @@ impl crate::exchange::DerivedExchange for Tokocrypto {
     m
 }));
         }  else {
-            if ((Value::Array(params.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(params.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 url.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(params, &[])));
             }
         }
@@ -1890,7 +1891,7 @@ impl Tokocrypto {
         //         "timestamp":1659492212507
         //     }
         //
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
@@ -1969,7 +1970,7 @@ impl Tokocrypto {
         //         },
         //         "timestamp":1692262634599
         //     }
-        let data: Option<crate::value::Dict> = self.safe_dict_k_or_o(&response, "data", response.clone().map_or(Value::Null, Value::Dict));
+        let data: Option<crate::value::Dict> = self.safe_dict_k_or_o(&response, "data", Value::from(&response));
         let timestamp: Option<i64> = self.safe_integer2(&response, Value::Str("T".into()), Value::Str("timestamp".into()), &[]).as_i64();
         let mut orderbook: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_order_book(&data, symbol, &[Value::from(timestamp)]));
         orderbook.insert("nonce".into(), self.safe_integer_k(&data, "lastUpdateId", &[]));
@@ -2398,7 +2399,7 @@ impl Tokocrypto {
         let timestamp: Option<i64> = self.safe_integer_k(&response, "updateTime", &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), Value::Dict(response.clone()));
+                m.insert("info".to_string(), Value::from(response));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
             m
@@ -3087,9 +3088,9 @@ impl Tokocrypto {
  * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
  */
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
-        let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
-        let code = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3097,7 +3098,7 @@ impl Tokocrypto {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut currency: crate::types::Currency = self.currency(code.as_str());
+        let mut currency: crate::types::Currency = self.currency(Some(code));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("asset".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
@@ -3139,8 +3140,8 @@ impl Tokocrypto {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
-        m.insert("currency".to_string(), code.clone());
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(&data, "network", &[]).as_str(), code.as_str())));
+        m.insert("currency".to_string(), Value::from(code));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(&data, "network", &[]).as_str(), Some(code))));
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
         m.insert("tag".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
     m
@@ -3361,7 +3362,7 @@ impl Tokocrypto {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3441,7 +3442,7 @@ if _try_result.is_err() {
             // a workaround for {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
             // despite that their message is very confusing, it is raised by Binance
             // on a temporary ban, the API key is valid, but disabled for a while
-            if (error.as_deref() == Some("-2015")) && matches!((self.safe_bool_k(&self.options, "hasAlreadyAuthenticatedSuccessfully", &[Value::Bool(false)])), Value::Bool(true)) {
+            if (error.as_deref() == Some("-2015")) && self.safe_bool_k_opt(&self.options, "hasAlreadyAuthenticatedSuccessfully", &[Value::Bool(false)]).unwrap_or(false) {
                 panic!("{}", crate::exchange_errors::d_do_s_protection(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body))));
             }
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));

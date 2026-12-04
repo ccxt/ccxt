@@ -36,8 +36,10 @@ impl Ndax {
         let described = Ndax::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -540,7 +542,7 @@ impl crate::exchange::DerivedExchange for Ndax {
             if (newNonce.is_some()) && ((nonce.is_none()) || ((newNonce.is_some() && nonce.is_some() && newNonce > nonce))) {
                 nonce = newNonce;
             }
-            let bidask: crate::value::List = self.parse_order_book_bid_ask(level.clone().map_or(Value::Null, Value::Arr), &[priceKey.clone(), amountKey.clone()]);
+            let bidask: crate::value::List = self.parse_order_book_bid_ask(Value::from(&level), &[priceKey.clone(), amountKey.clone()]);
             let levelSide: Option<i64> = self.safe_integer(&level, Value::Int(9), &[]).as_i64();
             if (levelSide.is_some()) && (levelSide != Some(0)) {
                 asks.push(Value::from(&bidask));
@@ -677,10 +679,10 @@ impl crate::exchange::DerivedExchange for Ndax {
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), Value::from(type_var));
         m.insert("precision".to_string(), self.safe_number_k(&rawCurrency, "TickSize", &[]));
-        m.insert("info".to_string(), rawCurrency.clone());
-        m.insert("active".to_string(), Value::Bool((!(self.safe_bool_k(&rawCurrency, "IsDisabled", &[Value::Bool(false)]).as_bool() == Some(true)))));
-        m.insert("deposit".to_string(), self.safe_bool_k(&rawCurrency, "DepositEnabled", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(&rawCurrency, "WithdrawEnabled", &[]));
+        m.insert("info".to_string(), Value::Null);
+        m.insert("active".to_string(), Value::Bool((!(self.safe_bool_k_opt(&rawCurrency, "IsDisabled", &[]).unwrap_or(false)))));
+        m.insert("deposit".to_string(), self.safe_bool_k_opt(&rawCurrency, "DepositEnabled", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("withdraw".to_string(), self.safe_bool_k_opt(&rawCurrency, "WithdrawEnabled", &[]).map_or(Value::Null, Value::Bool));
         m.insert("fee".to_string(), Value::Null);
         m.insert("limits".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -702,7 +704,8 @@ impl crate::exchange::DerivedExchange for Ndax {
     let m = indexmap::IndexMap::new();
     m
 }));
-        m.insert("margin".to_string(), self.safe_bool_k(rawCurrency, "MarginEnabled", &[]));
+        m.insert("margin".to_string(), self.safe_bool_k_opt(&rawCurrency, "MarginEnabled", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
@@ -805,7 +808,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         m.insert("tag".to_string(), Value::Null);
         m.insert("tagTo".to_string(), Value::Null);
         m.insert("tagFrom".to_string(), Value::Null);
-        m.insert("type".to_string(), type_var.clone().map(Value::from).unwrap_or(Value::Null));
+        m.insert("type".to_string(), Value::from(&type_var));
         m.insert("amount".to_string(), self.safe_number_k(transaction, "Amount", &[]));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), self.parse_transaction_status_by_type(transactionStatus.as_deref(), type_var.as_deref()).map(Value::from).unwrap_or(Value::Null));
@@ -2473,10 +2476,10 @@ impl Ndax {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2494,12 +2497,12 @@ impl Ndax {
         let mut orderType: Option<i64> = self.safe_integer(self.safe_dict_k(&self.options, "orderTypes", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), Value::from(self.capitalize(type_var.clone())), &[]).as_i64();
+})]), Value::from(self.capitalize(Value::from(type_var))), &[]).as_i64();
         let triggerPrice: Option<String> = self.safe_string_k_opt(&params, "triggerPrice", &[]);
         if (triggerPrice.is_some()) {
-            if (type_var.as_str() == Some("market")) {
+            if (type_var == "market") {
                 orderType = Some(3);
-            }  else if (type_var.as_str() == Some("limit")) {
+            }  else if (type_var == "limit") {
                 orderType = Some(4);
             }
         }

@@ -36,8 +36,10 @@ impl Bitrue {
         let described = Bitrue::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -92,7 +94,7 @@ impl crate::exchange::DerivedExchange for Bitrue {
         let last: Option<String> = self.safe_string2_opt(ticker, Value::Str("lastPrice".into()), Value::Str("last".into()), &[]);
         let timestamp: Option<i64> = self.safe_integer_k(ticker, "time", &[]).as_i64();
         let mut percentage: Option<String> = None;
-        if matches!(self.safe_bool_k(&market, "swap", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false) {
             percentage = crate::precise::Precise::stringMul(&self.safe_string_k(ticker, "rose", &[]), &Value::Str("100".into())).as_str().map(str::to_owned);
         }  else {
             percentage = self.safe_string_k_opt(ticker, "priceChangePercent", &[]);
@@ -838,7 +840,7 @@ impl crate::exchange::DerivedExchange for Bitrue {
         m.insert("address".to_string(), Value::from(addressTo.as_deref()));
         m.insert("addressTo".to_string(), addressTo.map(Value::from).unwrap_or(Value::Null));
         m.insert("addressFrom".to_string(), addressFrom.map(Value::from).unwrap_or(Value::Null));
-        m.insert("tag".to_string(), tagTo.clone().map(Value::from).unwrap_or(Value::Null));
+        m.insert("tag".to_string(), Value::from(&tagTo));
         m.insert("tagTo".to_string(), tagTo.map(Value::from).unwrap_or(Value::Null));
         m.insert("tagFrom".to_string(), tagFrom.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), Value::from(type_var));
@@ -854,8 +856,7 @@ impl crate::exchange::DerivedExchange for Bitrue {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //   {
         //       "coin": "adx",
@@ -864,7 +865,7 @@ impl crate::exchange::DerivedExchange for Bitrue {
         //       "chainDetail": [ [Object] ]
         //   }
         //
-        let chainDetails: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&fee, "chainDetail"));
+        let chainDetails: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(fee, "chainDetail"));
         let chainDetailLength: i64 = chainDetails.len() as i64;
         let mut networks: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -872,7 +873,7 @@ impl crate::exchange::DerivedExchange for Bitrue {
         });
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), fee);
+                m.insert("info".to_string(), Value::from(fee));
                 m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("fee".to_string(), Value::Null);
@@ -2297,13 +2298,13 @@ impl Bitrue {
         let mut spotPromises: Vec<Value> = Vec::new();
         let mut contractPromises: Vec<Value> = Vec::new();
         let mut types: Option<crate::value::List> = None;
-        let defaultTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("linear".into()), Value::Str("inverse".into())]);
+        let defaultTypes: crate::value::List = std::sync::Arc::new(vec![Value::Str("spot".into()), Value::Str("linear".into()), Value::Str("inverse".into())]);
         let fetchMarketsOptions: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "fetchMarkets");
         if (fetchMarketsOptions.is_some()) {
-            types = self.safe_list_k_or_o(&fetchMarketsOptions, "types", &defaultTypes);
+            types = self.safe_list_k_or_o(&fetchMarketsOptions, "types", &Value::from(&defaultTypes));
         }  else {
             // for backward-compatibility
-            types = self.safe_list_k_or_o(&self.options, "fetchMarkets", defaultTypes);
+            types = self.safe_list_k_or_o(&self.options, "fetchMarkets", Value::from(&defaultTypes));
         }
         {
                         let mut i: i64 = 0;
@@ -2391,7 +2392,7 @@ impl Bitrue {
         //         }
         //     ]
         //
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         return Value::Arr(self.parse_markets(&markets));
@@ -3156,9 +3157,9 @@ impl Bitrue {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3183,7 +3184,7 @@ impl Bitrue {
             m
         });
         if (origClientOrderId.is_none()) {
-            request.insert("orderId".into(), id.clone());
+            request.insert("orderId".into(), Value::from(id));
         }  else {
             if (market).swap {
                 request.insert("clientOrderId".into(), Value::from(origClientOrderId.as_deref()));
@@ -3202,7 +3203,7 @@ impl Bitrue {
             }
             data = self.safe_dict_k_t(&response, "data");
         }  else if (market).spot {
-            request.insert("orderId".into(), id); // spot market id is mandatory
+            request.insert("orderId".into(), Value::from(id)); // spot market id is mandatory
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
             let __ws_arg_22 = self.extend(Value::Map(request), &[&paramsOmitted]);
             response = self.spot_v1_private_get_order(&[&__ws_arg_22]).await;
@@ -3720,7 +3721,7 @@ impl Bitrue {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4085,7 +4086,7 @@ impl Bitrue {
             // a workaround for {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
             // despite that their message is very confusing, it is raised by Binance
             // on a temporary ban, the API key is valid, but disabled for a while
-            if (error.as_deref() == Some("-2015")) && matches!(self.safe_bool_k(&self.options, "hasAlreadyAuthenticatedSuccessfully", &[Value::Bool(false)]), Value::Bool(true)) {
+            if (error.as_deref() == Some("-2015")) && self.safe_bool_k_opt(&self.options, "hasAlreadyAuthenticatedSuccessfully", &[Value::Bool(false)]).unwrap_or(false) {
                 panic!("{}", crate::exchange_errors::d_do_s_protection(format!("{}{}", Value::Str(format!("{}{}", self.id, " temporary banned: ").into()), Value::from(body))));
             }
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));

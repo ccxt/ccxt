@@ -37,8 +37,10 @@ impl Coinbaseinternational {
         let described = Coinbaseinternational::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -559,8 +561,8 @@ impl Coinbaseinternational {
         let params: crate::value::Dict = message.key_dict("params");
         let data: crate::value::Dict = self.safe_dict_k_t(&params, "data");
         let parsed: crate::value::Dict = self.parent.parse_balance_list(&data, Value::from(vec![Value::from(&data)]));
-        { let __t = self.deep_extend_t(Value::Dict(self.balance.clone()), &[&parsed]); self.balance = __t; }
-        client.resolve(Value::Dict(self.balance.clone()), "balance");
+        { let __t = self.deep_extend_t(Value::from(&self.balance), &[&parsed]); self.balance = __t; }
+        client.resolve(Value::from(&self.balance), "balance");
 }
 
 /*
@@ -763,7 +765,7 @@ impl Coinbaseinternational {
                 Value::Str("id".into()), &[Value::Str("".into())])).into()), ".").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
+        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(&channels), &channels, &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(None::<&str>, limit);
@@ -890,7 +892,7 @@ impl Coinbaseinternational {
         }  else {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", "user.changes.any.any.", interval.as_deref().unwrap_or("null")).into()));
         }
-        let positions: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(true), Value::Dict(paramsInterval)]).await;
+        let positions: Value = self.subscribe(Value::from(&channels), &channels, &[Value::Bool(true), Value::Dict(paramsInterval)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return positions;
         }
@@ -1241,7 +1243,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("ticker.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let ticker: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await;
+        let ticker: Value = self.subscribe(Value::from(&channels), &channels, &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1454,7 +1456,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str("quote.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()));
         }
         }
-        let ticker: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
+        let ticker: Value = self.subscribe(Value::from(&channels), &channels, &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1539,14 +1541,15 @@ impl Coinbaseinternational {
         let timestamp: Option<i64> = self.safe_integer_k(&ticker, "timestamp", &[]).as_i64();
         return self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), ticker.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("bid".to_string(), self.safe_string_k(&ticker, "best_bid_price", &[]));
         m.insert("bidVolume".to_string(), self.safe_string_k(&ticker, "best_bid_amount", &[]));
         m.insert("ask".to_string(), self.safe_string_k(&ticker, "best_ask_price", &[]));
-        m.insert("askVolume".to_string(), self.safe_string_k(ticker, "best_ask_amount", &[]));
+        m.insert("askVolume".to_string(), self.safe_string_k(&ticker, "best_ask_amount", &[]));
+        m.insert("info".to_string(), ticker);
     m
 }), Some(&marketResolved));
 
@@ -1641,7 +1644,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("chart.trades.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), resolution.as_deref().unwrap_or("null")).into()));
         }
         }
-        let resolved: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
+        let resolved: Value = self.subscribe(Value::from(&channels), &channels, &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
         let symbol: Option<String> = self.safe_string_opt(&resolved, Value::Int(0), &[]);
         let timeframe: Option<String> = self.safe_string_opt(&resolved, Value::Int(1), &[]);
         let mut ohlcv: Option<crate::pro::cache::Cache> = self.safe_value(&resolved, Value::Int(2), &[]).into();
@@ -1836,7 +1839,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("trades.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await.into();
+        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(&channels), &channels, &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             let first: crate::value::Dict = (if let Value::Dict(__m) = crate::pro::cache::CacheSlot::row(&trades, 0) { __m } else { Default::default() });
@@ -2021,7 +2024,7 @@ impl Coinbaseinternational {
         let useDepthEndpointparamsDepthEndpointVariable = self.handle_option_bool_and_params(&paramsInterval, Value::Str("watchOrderBookForSymbols".into()), Value::Str("useDepthEndpoint".into()), &[Value::Bool(false)]);
         let useDepthEndpoint: bool = useDepthEndpointparamsDepthEndpointVariable.0 == Some(true);
         let paramsDepthEndpoint: crate::value::Dict = useDepthEndpointparamsDepthEndpointVariable.1;
-        let mut paramsChannel: Value = Value::from(&paramsDepthEndpoint);
+        let mut paramsChannel: crate::value::Dict = std::sync::Arc::clone(&paramsDepthEndpoint);
         let mut descriptor: String = format!("{}{}", ".", interval.as_deref().unwrap_or("null"));
         if useDepthEndpoint {
             let depthparamsDepthVariable = self.handle_option_string_and_params(&paramsDepthEndpoint, Value::Str("watchOrderBookForSymbols".into()), Value::Str("depth".into()), &[Value::Str("20".into())]);
@@ -2030,7 +2033,7 @@ impl Coinbaseinternational {
             let groupKeyparamsGroupVariable = self.handle_option_string_and_params(&paramsDepth, Value::Str("watchOrderBookForSymbols".into()), Value::Str("group".into()), &[Value::Str("none".into())]);
             let groupKey: Option<String> = groupKeyparamsGroupVariable.0.as_str().map(str::to_owned);
             let paramsGroup: crate::value::Dict = groupKeyparamsGroupVariable.1;
-            paramsChannel = Value::Dict(paramsGroup);
+            paramsChannel = paramsGroup;
             descriptor = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", ".", groupKey.as_deref().unwrap_or("null")).into()), ".").into()), depth.as_deref().unwrap_or("null")).into()), ".").into()), interval.as_deref().unwrap_or("null"));
         }
         let mut channels: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -2043,7 +2046,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("book.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), descriptor).into()));
         }
         }
-        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), paramsChannel]).await.into();
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(Value::from(&channels), &channels, &[Value::Bool(isPrivate), Value::from(&paramsChannel)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2111,7 +2114,7 @@ impl Coinbaseinternational {
         let useDepthEndpointparamsDepthEndpointVariable = self.handle_option_bool_and_params(&paramsInterval, Value::Str("watchOrderBookForSymbols".into()), Value::Str("useDepthEndpoint".into()), &[Value::Bool(false)]);
         let useDepthEndpoint: bool = useDepthEndpointparamsDepthEndpointVariable.0 == Some(true);
         let paramsDepthEndpoint: crate::value::Dict = useDepthEndpointparamsDepthEndpointVariable.1;
-        let mut paramsChannel: Value = Value::from(&paramsDepthEndpoint);
+        let mut paramsChannel: crate::value::Dict = std::sync::Arc::clone(&paramsDepthEndpoint);
         let mut descriptor: String = format!("{}{}", ".", interval.as_deref().unwrap_or("null"));
         if useDepthEndpoint {
             let depthparamsDepthVariable = self.handle_option_string_and_params(&paramsDepthEndpoint, Value::Str("watchOrderBookForSymbols".into()), Value::Str("depth".into()), &[Value::Str("20".into())]);
@@ -2120,7 +2123,7 @@ impl Coinbaseinternational {
             let groupKeyparamsGroupVariable = self.handle_option_string_and_params(&paramsDepth, Value::Str("watchOrderBookForSymbols".into()), Value::Str("group".into()), &[Value::Str("none".into())]);
             let groupKey: Option<String> = groupKeyparamsGroupVariable.0.as_str().map(str::to_owned);
             let paramsGroup: crate::value::Dict = groupKeyparamsGroupVariable.1;
-            paramsChannel = Value::Dict(paramsGroup);
+            paramsChannel = paramsGroup;
             descriptor = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", ".", groupKey.as_deref().unwrap_or("null")).into()), ".").into()), depth.as_deref().unwrap_or("null")).into()), ".").into()), interval.as_deref().unwrap_or("null"));
         }
         let mut channels: Vec<Value> = Vec::new();
@@ -2132,7 +2135,7 @@ impl Coinbaseinternational {
             channels.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("book.".into()), self.safe_string(crate::types::IntoRaw::into_raw(self.market((self.safe_string(symbols, Value::Int(i), &[Value::Str("".into())])).as_str().unwrap_or_default())), Value::Str("id".into()), &[Value::Str("".into())])).into()), descriptor).into()));
         }
         }
-        return self.un_subscribe(Value::from(channels), &[&Value::Bool(interval.as_deref() == Some("raw")), &paramsChannel]).await;
+        return self.un_subscribe(Value::from(channels), &[&Value::Bool(interval.as_deref() == Some("raw")), &Value::from(&paramsChannel)]).await;
         Value::Null
         }).await?))
     }
@@ -2178,7 +2181,7 @@ impl Coinbaseinternational {
                 // drop the stale book and reject only this channels future
                 CacheStore::forget(&mut self.orderbooks, &symbol);
                 if (client.has_subscription(&(Value::from(channel.as_deref())))) {
-                    client.remove_subscription(&(channel.clone().map(Value::from).unwrap_or(Value::Null)));
+                    client.remove_subscription(&(Value::from(&channel)));
                 }
                 client.reject(crate::exchange_errors::exchange_error(format!("{}{}", self.id, " order book update has a nonce mismatch")), channel.as_deref());
                 self.spawn(&[Value::Str("resubscribe_order_book".into()), Value::from(channel.as_deref())]);
@@ -2507,10 +2510,10 @@ impl Coinbaseinternational {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
  */
     pub async fn create_order_ws(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2529,16 +2532,16 @@ impl Coinbaseinternational {
             let mut m = indexmap::IndexMap::new();
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
                 m.insert("amount".to_string(), self.parse_number(self.parent.get_order_amount(Some(&market), Some(amount)).map(Value::from).unwrap_or(Value::Null), &[]));
-                m.insert("type".to_string(), type_var.clone());
+                m.insert("type".to_string(), Value::from(type_var));
             m
         });
         let triggerPrice: Option<f64> = self.safe_number_n(&paramsResolved, Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), Value::Str("stop_price".into()), Value::Str("trigger_price".into())]), &[]).as_f64();
         if (triggerPrice.is_some()) {
-            request.insert("type".into(), (if (type_var.as_str() == Some("limit")) { Value::Str("stop_limit".into()) } else { Value::Str("stop_market".into()) }));
+            request.insert("type".into(), (if (type_var == "limit") { Value::Str("stop_limit".into()) } else { Value::Str("stop_market".into()) }));
             request.insert("trigger_price".into(), Value::from(triggerPrice));
             request.insert("trigger".into(), self.safe_string_k(&paramsResolved, "trigger", &[Value::Str("last_price".into())]));
         }
-        if (type_var.as_str() == Some("limit")) {
+        if (type_var == "limit") {
             if (price.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " createOrderWs() requires a price argument for limit orders")));
             }
@@ -2717,20 +2720,20 @@ impl Coinbaseinternational {
 }));
         let paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("cancelAllOrdersWs", &[&params]);
         let mut method: String = "private/cancel_all".to_string();
-        let mut paramsRequest: Value = Value::from(&paramsResolved);
+        let mut paramsRequest: crate::value::Dict = std::sync::Arc::clone(&paramsResolved);
         if (symbol != Value::Null) {
             if (self.markets.is_none()) {
                 if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
             }
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            paramsRequest = self.extend(Value::Map({
+            paramsRequest = self.extend_t(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
                 m
             }), &[&paramsResolved]);
             method = "private/cancel_all_by_instrument".to_string();
         }
-        let result: Value = self.request_ws(Value::from(method), &[&paramsRequest, &Value::Bool(true)]).await;
+        let result: Value = self.request_ws(Value::from(method), &[&Value::from(&paramsRequest), &Value::Bool(true)]).await;
         return Value::from(vec![Value::Dict(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), result);

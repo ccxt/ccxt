@@ -36,8 +36,10 @@ impl Coincheck {
         let described = Coincheck::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -240,7 +242,7 @@ impl crate::exchange::DerivedExchange for Coincheck {
                 m.insert("info".to_string(), response.clone());
             m
         });
-        let codes: Vec<Value> = Value::Array(self.currencies.keys().map(|__k| Value::Str(__k.clone().into())).collect()).as_array().cloned().unwrap_or_default();
+        let codes: Vec<Value> = Value::Array(self.currencies.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
@@ -1286,7 +1288,7 @@ impl Coincheck {
             let m = indexmap::IndexMap::new();
             m
         });
-        let symbols: Value = Value::Arr(self.symbols.clone());
+        let symbols: Value = Value::from(&self.symbols);
         if (symbols == Value::Null) {
             return Value::Map(result);
         }

@@ -37,8 +37,10 @@ impl Interactivebrokers {
         let described = Interactivebrokers::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -343,7 +345,7 @@ impl Interactivebrokers {
             // resolved by the sts message
             let messageHash: String = "authenticated".to_string();
             self.watch(url.as_deref(), &messageHash[..], Value::Null, &messageHash[..], Value::Null).await;
-        }  else if !matches!(self.safe_bool_k(&(client).subscriptions, "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
+        }  else if !self.safe_bool_k_opt(&(client).subscriptions, "ibkrConnected", &[Value::Bool(false)]).unwrap_or(false) {
             // resolved by the first system message, sent by IBKR right after the connection opens
             let messageHash: String = "connected".to_string();
             self.watch(url.as_deref(), messageHash.as_str(), Value::Null, messageHash.as_str(), Value::Null).await;
@@ -746,7 +748,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("topic".to_string(), (if (topic == "bidask") { Value::Str("bidsasks".into()) } else { Value::Str("ticker".into()) }));
-                m.insert("symbols".to_string(), marketSymbols.clone().map_or(Value::Null, Value::Arr));
+                m.insert("symbols".to_string(), Value::from(&marketSymbols));
             m
         });
         self.ibkr_unsubscribe(&client.as_value(), &subHashes, Value::Null, &[Value::Map(subscription)]).await;
@@ -800,7 +802,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             std::sync::Arc::make_mut(&mut merged).insert("_updated".into(), Value::Int(self.milliseconds()));
         }
         let ticker: crate::value::Dict = self.parse_ticker(Value::from(&merged), Some(&market));
-        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), Value::from(&ticker)); }
+        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&ticker)); }
         client.resolve(Value::from(&ticker), &(Value::Str(format!("{}{}", "ticker::", symbol).into())));
         // a delta without bid/ask fields (e.g. only the mark price 7635) does not change the best bid and ask,
         // and nothing is emitted to watchBidsAsks until a bid or an ask has been received
@@ -819,7 +821,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("info".to_string(), Value::Dict(merged));
                 m
             }), Some(&market));
-            if let Value::Dict(__d) = &mut self.bidsasks { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), Value::from(&bidAsk)); }
+            if let Value::Dict(__d) = &mut self.bidsasks { std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&bidAsk)); }
             client.resolve(Value::Dict(bidAsk), &(Value::Str(format!("{}{}", "bidask::", symbol).into())));
         }
         self.ibkr_update_ohlc_vs(client, symbol.as_str().unwrap_or_default(), message.as_map().unwrap_or(&Default::default()));
@@ -1347,7 +1349,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // the order book is rebuilt from all the rows of the ladder
         let mut bids: Vec<Value> = Vec::new();
         let mut asks: Vec<Value> = Vec::new();
-        let rowIds: Vec<Value> = Value::Array(ladder.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let rowIds: Vec<Value> = Value::Array(ladder.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;
@@ -1949,10 +1951,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 continue;
             }
             let code: Value = self.safe_currency_code(currencyId.as_deref(), None).map(Value::from).unwrap_or(Value::Null);
-            let mut account: indexmap::IndexMap<String, Value> = self.balance.get(crate::runtime::stringify_param(&code).as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Dict(self.account())).as_map().cloned().unwrap_or_default();
+            let mut account: indexmap::IndexMap<String, Value> = self.balance.get(code.to_string().as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Dict(self.account())).as_map().cloned().unwrap_or_default();
             account.insert("total".into(), cash.map(Value::from).unwrap_or(Value::Null));
             account.insert("free".into(), Value::Null); // recomputed from total - used
-            { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&code), Value::Map(account)); }
+            { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(code.to_string(), Value::Map(account)); }
             changed = true;
         }
         }
@@ -1963,7 +1965,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), timestamp.clone()); }
         { let __be_tmp = self.iso8601(timestamp); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __be_tmp); } }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-        client.resolve(Value::Dict(self.balance.clone()), "balance");
+        client.resolve(Value::from(&self.balance), "balance");
 }
 
     pub fn handle_session_status(&mut self, client: &Value, message: &crate::value::Dict) {
@@ -1982,7 +1984,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             __ch.resolve(Value::Bool(true), "authenticated");
         }  else {
             __ch.add_subscription(&Value::Str("ibkrAuthenticated".into()), Value::Bool(false));
-            if matches!(self.safe_bool_k(&self.options, "useGateway", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&self.options, "useGateway", &[Value::Bool(false)]).unwrap_or(false) {
                 // e.g. taken over by a login with the same username elsewhere, see options.autoRegainSession
                 self.parent.ibkr_gateway_on_session_lost();
             }
@@ -2036,7 +2038,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return;
         }
         let topic: String = (match __pro_message.get("topic").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }).as_str().unwrap_or("").to_string();
-        if (topic == "system") && !matches!(self.safe_bool_k(&__ch.subscriptions, "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
+        if (topic == "system") && !self.safe_bool_k_opt(&__ch.subscriptions, "ibkrConnected", &[Value::Bool(false)]).unwrap_or(false) {
             __ch.add_subscription(&Value::Str("ibkrConnected".into()), Value::Bool(true));
             __ch.resolve(Value::Bool(true), "connected");
         }

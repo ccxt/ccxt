@@ -37,8 +37,10 @@ impl Cex {
         let described = Cex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -78,7 +80,7 @@ impl crate::exchange_generated::ExchangeBase for Cex {
                 "parse_ws_old_trade" => Value::Dict(self.parse_ws_old_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_order_update" => self.parse_ws_order_update(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()).map_or(crate::Value::Null, crate::Value::Dict),
                 "parse_ws_ticker" => Value::Dict(self.parse_ws_ticker(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "request_id" => crate::Value::from(self.request_id()),
                 "watch_balance" => crate::types::IntoRaw::into_raw(self.watch_balance(args.get(0).cloned().unwrap_or_default()).await),
                 "watch_my_trades" => crate::types::IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -134,7 +136,7 @@ impl Cex {
             "pair_to_symbol" => { self.pair_to_symbol(args.get(0).copied().and_then(crate::Value::as_text).as_deref()); },
             "parse_ws_old_trade" => { Value::Dict(self.parse_ws_old_trade(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ticker" => { Value::Dict(self.parse_ws_ticker(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
-            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
+            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "request_id" => { self.request_id(); },
             "resolve_data" => { self.resolve_data(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "watch_balance" => crate::exchange_stubs::enqueue_spawn("watch_balance", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -318,7 +320,7 @@ impl Cex {
         }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
         let messageHash: Option<String> = (match message.get("oid") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        client.resolve(Value::Dict(self.balance.clone()), messageHash.as_deref());
+        client.resolve(Value::from(&self.balance), messageHash.as_deref());
 }
 
 /*
@@ -333,9 +335,9 @@ impl Cex {
  * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
     pub async fn watch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(since), Value::from(limit), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(since), Value::from(limit), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbol = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -346,7 +348,7 @@ impl Cex {
     m
 }));
         let currentSymbol: String = self.safe_string(self.options.get("watchTrades").cloned().unwrap_or(Value::Null), Value::Str("symbol".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        if (currentSymbol != "") && (currentSymbol != symbol.as_str().unwrap_or_default().to_string()) {
+        if (currentSymbol != "") && (currentSymbol != symbol.to_string()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " : this exchange only supports watching trades for one symbol per instance. You should either set .options[\"watchTrades\"][\"symbol\"] to new symbol, or create a new instance")));
         }
         let __ws_arg_0 = self.safe_dict_k(&self.options, "watchTrades", &[Value::Map({
@@ -357,12 +359,12 @@ impl Cex {
             let m = indexmap::IndexMap::new();
             m
         }), &[__ws_arg_0]);
-        std::sync::Arc::make_mut(&mut watchTradesDict).insert("symbol".into(), symbol.clone());
+        std::sync::Arc::make_mut(&mut watchTradesDict).insert("symbol".into(), Value::from(symbol));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("watchTrades".into(), Value::Dict(watchTradesDict)); }
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let symbolValue: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let url: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = "trades".to_string();
@@ -935,15 +937,14 @@ impl Cex {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.myTrades = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
-        let trade: crate::value::Dict = self.parse_ws_trade(&data, None);
+        let trade: crate::value::Dict = self.parse_ws_trade(Some(&data), None);
         self.myTrades.append(Value::from(&trade));
         let tradeSymbol: String = self.safe_string_k(&trade, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", "myTrades:", tradeSymbol);
         client.resolve(Value::from(&self.myTrades), messageHash.as_str());
 }
 
-    pub fn parse_ws_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let trade: Value = trade.into();
+    pub fn parse_ws_trade(&self, trade: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         //     {
         //         "d": "order:59091012956:a:BTC",
@@ -967,11 +968,11 @@ impl Cex {
         //     }
         // Note symbol and symbol2 are inverse on sell and amount is in symbol currency.
         //
-        let side: Option<String> = self.safe_string_k_opt(&trade, "type", &[]);
-        let price: Option<String> = self.safe_string_k_opt(&trade, "price", &[]);
-        let datetime: Option<String> = self.safe_string_k_opt(&trade, "time", &[]);
-        let baseId: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
-        let quoteId: Option<String> = self.safe_string_k_opt(&trade, "symbol2", &[]);
+        let side: Option<String> = self.safe_string_k_opt(trade, "type", &[]);
+        let price: Option<String> = self.safe_string_k_opt(trade, "price", &[]);
+        let datetime: Option<String> = self.safe_string_k_opt(trade, "time", &[]);
+        let baseId: Option<String> = self.safe_string_k_opt(trade, "symbol", &[]);
+        let quoteId: Option<String> = self.safe_string_k_opt(trade, "symbol2", &[]);
         let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
         let quote: Option<String> = self.safe_currency_code(quoteId.as_deref(), None);
         let mut symbol: Option<String> = None;
@@ -981,15 +982,15 @@ impl Cex {
                 symbol = Some(format!("{}{}", Value::Str(format!("{}{}", quote.as_deref().unwrap_or("null"), "/").into()), base.as_deref().unwrap_or("null")));
             }
         }
-        let mut amount: Option<String> = self.safe_string_k_opt(&trade, "amount", &[]);
+        let mut amount: Option<String> = self.safe_string_k_opt(trade, "amount", &[]);
         if (side.as_deref() == Some("sell")) {
             amount = crate::precise::Precise::stringDiv(&amount, &price).as_str().map(str::to_owned); // due to rounding errors amount in not exact to trade
         }
         let mut parsedTrade: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("id".to_string(), self.safe_string_k(&trade, "id", &[]));
-                m.insert("order".to_string(), self.safe_string_k(&trade, "order", &[]));
-                m.insert("info".to_string(), trade.clone());
+                m.insert("id".to_string(), self.safe_string_k(trade, "id", &[]));
+                m.insert("order".to_string(), self.safe_string_k(trade, "order", &[]));
+                m.insert("info".to_string(), Value::from(trade));
                 m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
                 m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
                 m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -1232,7 +1233,7 @@ impl Cex {
             let mut m = indexmap::IndexMap::new();
                 m.insert("id".to_string(), self.safe_string2(&order, Value::Str("id".into()), Value::Str("order".into()), &[]));
                 m.insert("clientOrderId".to_string(), Value::Null);
-                m.insert("info".to_string(), Value::Dict(order.clone()));
+                m.insert("info".to_string(), Value::from(order));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
                 m.insert("lastTradeTimestamp".to_string(), Value::Null);
@@ -1261,7 +1262,7 @@ impl Cex {
             m
         });
         if isTransaction {
-            parsedOrder.insert("trades".into(), Value::Dict(self.parse_ws_trade(Value::Dict(std::sync::Arc::clone(order)), Some(&marketResolved))));
+            parsedOrder.insert("trades".into(), Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Dict(std::sync::Arc::clone(order))).as_ref(), Some(&marketResolved))));
         }
         return if let Value::Dict(__m) = Value::Dict(self.safe_order(Value::Map(parsedOrder), Some(&marketResolved))) { Some(__m) } else { None }
 }
@@ -1422,7 +1423,7 @@ impl Cex {
         std::sync::Arc::make_mut(&mut snapshot).insert("nonce".into(), Value::from(incrementalId));
         orderbook.reset(Value::Dict(snapshot));
         let mut orderbookOptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "orderbook");
-        std::sync::Arc::make_mut(&mut orderbookOptions).insert(crate::runtime::stringify_param(&symbol), Value::Map({
+        std::sync::Arc::make_mut(&mut orderbookOptions).insert(symbol.to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("incrementalId".to_string(), Value::from(incrementalId));
     m

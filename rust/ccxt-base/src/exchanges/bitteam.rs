@@ -36,8 +36,10 @@ impl Bitteam {
         let described = Bitteam::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -747,7 +749,6 @@ impl crate::exchange::DerivedExchange for Bitteam {
     None
 }
     fn parse_transaction(&self, transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let transaction: Value = transaction.into();
         //
         //     {
         //         "id": 1329229,
@@ -795,28 +796,28 @@ impl crate::exchange::DerivedExchange for Bitteam {
         //         }
         //     }
         //
-        let currencyObject: crate::value::Dict = self.safe_dict_k_t(&transaction, "currency");
+        let currencyObject: crate::value::Dict = self.safe_dict_k_t(transaction, "currency");
         let currencyId: Option<String> = self.safe_string_k_opt(&currencyObject, "symbol", &[]);
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), currency);
-        let id: Option<String> = self.safe_string_k_opt(&transaction, "id", &[]);
-        let params: crate::value::Dict = self.safe_dict_k_t(&transaction, "params");
+        let id: Option<String> = self.safe_string_k_opt(transaction, "id", &[]);
+        let params: crate::value::Dict = self.safe_dict_k_t(transaction, "params");
         let txid: Option<String> = self.safe_string_k_opt(&params, "tx_id", &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&transaction, "timestamp", &[]).as_i64();
-        let mut networkId: Option<String> = self.safe_string_k_opt(&transaction, "blockChain", &[]);
+        let timestamp: Option<i64> = self.safe_integer_k(transaction, "timestamp", &[]).as_i64();
+        let mut networkId: Option<String> = self.safe_string_k_opt(transaction, "blockChain", &[]);
         if (networkId.is_none()) {
             let links: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&currencyObject, "links"));
             let blockChain: crate::value::Dict = links.get(0).cloned().unwrap_or_default();
             networkId = self.safe_string_k_opt(&blockChain, "blockChain", &[]);
         }
-        let addressFrom: Option<String> = self.safe_string_k_opt(&transaction, "sender", &[]);
-        let addressTo: Option<String> = self.safe_string_k_opt(&transaction, "recipient", &[]);
-        let tag: Option<String> = self.safe_string_k_opt(&transaction, "message", &[]);
-        let type_var: Option<String> = self.parse_transaction_type(self.safe_string_k(&transaction, "type", &[]).as_str());
-        let amount: Option<String> = self.parse_value_to_pricision(transaction.clone(), "amount", &currencyObject, "decimals");
-        let status: Option<String> = self.parse_transaction_status(self.safe_string_k(&transaction, "status", &[]).as_str());
+        let addressFrom: Option<String> = self.safe_string_k_opt(transaction, "sender", &[]);
+        let addressTo: Option<String> = self.safe_string_k_opt(transaction, "recipient", &[]);
+        let tag: Option<String> = self.safe_string_k_opt(transaction, "message", &[]);
+        let type_var: Option<String> = self.parse_transaction_type(self.safe_string_k(transaction, "type", &[]).as_str());
+        let amount: Option<String> = self.parse_value_to_pricision(Value::from(transaction), "amount", &currencyObject, "decimals");
+        let status: Option<String> = self.parse_transaction_status(self.safe_string_k(transaction, "status", &[]).as_str());
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transaction.clone());
+        m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("txid".to_string(), txid.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2183,10 +2184,10 @@ impl Bitteam {
  * @returns {object} an [order structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2200,12 +2201,12 @@ impl Bitteam {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("pairId".to_string(), self.safe_string_k(&market, "numericId", &[]));
-                m.insert("type".to_string(), type_var.clone());
+                m.insert("type".to_string(), Value::from(type_var));
                 m.insert("side".to_string(), side);
                 m.insert("amount".to_string(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
             m
         });
-        if (type_var.as_str() == Some("limit")) {
+        if (type_var == "limit") {
             if (price.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " createOrder() requires a price argument for a ").into()), type_var).into()), " order")));
             }  else {

@@ -36,8 +36,10 @@ impl Bitstamp {
         let described = Bitstamp::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -250,11 +252,11 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("order".to_string(), self.safe_string_k(trade, "order_id", &[]));
+        m.insert("order".to_string(), self.safe_string_k(&trade, "order_id", &[]));
         m.insert("type".to_string(), Value::Null);
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("takerOrMaker".to_string(), Value::Null);
@@ -262,6 +264,7 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         m.insert("amount".to_string(), amountString.map(Value::from).unwrap_or(Value::Null));
         m.insert("cost".to_string(), costString.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), marketResolved.as_ref()));
 
@@ -418,7 +421,6 @@ impl crate::exchange::DerivedExchange for Bitstamp {
     None
 }
     fn parse_ledger_entry(&self, item: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let item: Value = item.into();
         //
         //     [
         //         {
@@ -445,14 +447,14 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         //         },
         //     ]
         //
-        let type_var: Option<String> = self.parse_ledger_entry_type(self.safe_string_k(&item, "type", &[]).as_str());
+        let type_var: Option<String> = self.parse_ledger_entry_type(self.safe_string_k(item, "type", &[]).as_str());
         if (type_var.as_deref() == Some("trade")) {
-            let parsedTrade: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_trade(self, item.clone(), None).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
+            let parsedTrade: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_trade(self, Value::from(item), None).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
             let mut market: Option<crate::types::Market> = None;
             let itemDict: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
-            }), &[&item]);
+            }), &[&Value::from(item)]);
             let mut keys: Vec<Value> = Value::Array(itemDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             {
                                 let mut i: i64 = 0;
@@ -468,12 +470,12 @@ impl crate::exchange::DerivedExchange for Bitstamp {
             // if the market is still not defined
             // try to deduce it from used keys
             if (self.safe_string_k(&market, "id", &[]) == Value::Null) {
-                market = self.get_market_from_trade(item.clone());
+                market = self.get_market_from_trade(Value::from(item));
             }
             let direction: String = (if (self.safe_string_k(&parsedTrade, "side", &[]).as_str() == Some("buy")) { "in".to_string() } else { "out".to_string() });
             return Some(self.safe_ledger_entry(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), item);
+        m.insert("info".to_string(), Value::from(item));
         m.insert("id".to_string(), parsedTrade.get("id").cloned().unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), parsedTrade.get("timestamp").cloned().unwrap_or(Value::Null));
         m.insert("datetime".to_string(), parsedTrade.get("datetime").cloned().unwrap_or(Value::Null));
@@ -491,10 +493,10 @@ impl crate::exchange::DerivedExchange for Bitstamp {
     m
 }), currency));
         }  else {
-            let parsedTransaction: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_transaction(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(item.clone()).as_ref(), currency).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
+            let parsedTransaction: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_transaction(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(item)).as_ref(), currency).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
             let mut direction: Option<String> = None;
             let transactionCurrency: Option<String> = self.safe_string_k_opt(&parsedTransaction, "currency", &[]);
-            let itemAmount: Option<String> = self.safe_string_k_opt(&item, "amount", &[]);
+            let itemAmount: Option<String> = self.safe_string_k_opt(item, "amount", &[]);
             let hasTransactionCurrency: bool = (itemAmount.is_none()) && (transactionCurrency.is_some());
             let mut currencyResolved: Option<crate::types::Currency> = currency.cloned();
             if hasTransactionCurrency {
@@ -503,12 +505,12 @@ impl crate::exchange::DerivedExchange for Bitstamp {
             if (itemAmount.is_some()) {
                 direction = (if crate::precise::Precise::stringGt(&itemAmount, &Value::Str("0".into())).as_bool() == Some(true) { Some("in".to_string()) } else { Some("out".to_string()) });
             }  else if (transactionCurrency.is_some()) {
-                let amount: Option<String> = self.safe_string_opt(&item, self.safe_string_k(&currencyResolved, "id", &[]), &[]);
+                let amount: Option<String> = self.safe_string_opt(item, self.safe_string_k(&currencyResolved, "id", &[]), &[]);
                 direction = (if crate::precise::Precise::stringGt(&amount, &Value::Str("0".into())).as_bool() == Some(true) { Some("in".to_string()) } else { Some("out".to_string()) });
             }
             return Some(self.safe_ledger_entry(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), item);
+        m.insert("info".to_string(), Value::from(item));
         m.insert("id".to_string(), parsedTransaction.get("id").cloned().unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), parsedTransaction.get("timestamp").cloned().unwrap_or(Value::Null));
         m.insert("datetime".to_string(), parsedTransaction.get("datetime").cloned().unwrap_or(Value::Null));
@@ -575,7 +577,6 @@ impl crate::exchange::DerivedExchange for Bitstamp {
     None
 }
     fn parse_transaction(&self, transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let transaction: Value = transaction.into();
         //
         // fetchDepositsWithdrawals
         //
@@ -615,20 +616,20 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         //         "transaction_id": "001743B03B0C79BA166A064AC0142917B050347B4CB23BA2AB4B91B3C5608F4C"
         //     }
         //
-        let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&transaction, "datetime", &[]));
-        let currencyId: Option<String> = self.get_currency_id_from_transaction(transaction.clone());
+        let timestamp: Option<i64> = self.parse8601(self.safe_string_k(transaction, "datetime", &[]));
+        let currencyId: Option<String> = self.get_currency_id_from_transaction(Value::from(transaction));
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), currency);
-        let feeCost: Option<String> = self.safe_string_k_opt(&transaction, "fee", &[]);
+        let feeCost: Option<String> = self.safe_string_k_opt(transaction, "fee", &[]);
         let mut feeCurrency: Option<String> = None;
         let mut amount: Option<String> = None;
-        let transactionAmount: Option<String> = self.safe_string_k_opt(&transaction, "amount", &[]);
+        let transactionAmount: Option<String> = self.safe_string_k_opt(transaction, "amount", &[]);
         if (transactionAmount.is_some()) {
             amount = transactionAmount;
         }  else if (currency.is_some()) {
-            amount = self.safe_string_opt(&transaction, crate::value::KeyRead::key_read(&currency, "id"), &[]);
+            amount = self.safe_string_opt(transaction, crate::value::KeyRead::key_read(&currency, "id"), &[]);
             feeCurrency = self.safe_string_k_opt(&currency, "code", &[]);
         }  else if (code.is_some()) && (currencyId.is_some()) {
-            amount = self.safe_string_opt(&transaction, currencyId.map(Value::from).unwrap_or(Value::Null), &[]);
+            amount = self.safe_string_opt(transaction, currencyId.map(Value::from).unwrap_or(Value::Null), &[]);
             feeCurrency = code.clone();
         }
         if (amount.is_some()) {
@@ -636,12 +637,12 @@ impl crate::exchange::DerivedExchange for Bitstamp {
             amount = crate::precise::Precise::stringAbs(&amount).as_str().map(str::to_owned);
         }
         let mut status: Option<String> = Some("ok".to_string());
-        let rawStatus: Option<String> = self.safe_string_k_opt(&transaction, "status", &[]);
+        let rawStatus: Option<String> = self.safe_string_k_opt(transaction, "status", &[]);
         if (rawStatus.is_some()) {
             status = self.parse_transaction_status(rawStatus.as_deref());
         }
         let mut type_var: Option<String> = None;
-        let rawType: Option<String> = self.safe_string_k_opt(&transaction, "type", &[]);
+        let rawType: Option<String> = self.safe_string_k_opt(transaction, "type", &[]);
         if (rawType.is_some()) {
             // from fetchDepositsWithdrawals
             if (rawType.as_deref() == Some("0")) {
@@ -655,7 +656,7 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         }
         let mut tag: Option<String> = None;
         let mut address: Option<String> = None;
-        let addressRaw: Option<String> = self.safe_string_k_opt(&transaction, "address", &[]);
+        let addressRaw: Option<String> = self.safe_string_k_opt(transaction, "address", &[]);
         if (addressRaw.is_some()) {
             // dt (destination tag) is embedded into the address field
             let addressParts: crate::value::List = crate::value::List::new(if let Some(__s) = addressRaw.as_deref() { __s.split("?dt=").map(Value::from).collect() } else { Vec::new() });
@@ -683,8 +684,8 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transaction.clone());
-        m.insert("id".to_string(), self.safe_string_k(&transaction, "id", &[]));
+        m.insert("info".to_string(), Value::from(transaction));
+        m.insert("id".to_string(), self.safe_string_k(transaction, "id", &[]));
         m.insert("txid".to_string(), self.safe_string_k(transaction, "transaction_id", &[]));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
@@ -693,10 +694,10 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("address".to_string(), address.clone().map(Value::from).unwrap_or(Value::Null));
+        m.insert("address".to_string(), Value::from(&address));
         m.insert("addressFrom".to_string(), Value::Null);
         m.insert("addressTo".to_string(), address.map(Value::from).unwrap_or(Value::Null));
-        m.insert("tag".to_string(), tag.clone().map(Value::from).unwrap_or(Value::Null));
+        m.insert("tag".to_string(), Value::from(&tag));
         m.insert("tagFrom".to_string(), Value::Null);
         m.insert("tagTo".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
         m.insert("updated".to_string(), Value::Null);
@@ -847,7 +848,7 @@ impl crate::exchange_generated::ExchangeBase for Bitstamp {
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trading_fees" => crate::Value::Dict(self.parse_trading_fees(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction_fees" => crate::Value::Dict(self.parse_transaction_fees(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
@@ -3378,18 +3379,17 @@ impl Bitstamp {
         if (tradingFee.is_none()) {
             tradingFee = Some(crate::value::Dict::default());
         }
-        return Value::Dict(self.parse_trading_fee(&tradingFee, Some(&market)));
+        return Value::Dict(self.parse_trading_fee(tradingFee.as_ref(), Some(&market)));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_trading_fee(&self, fee: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let fee: Value = fee.into();
-        let marketId: Option<String> = self.safe_string_k_opt(&fee, "market", &[]);
-        let fees: crate::value::Dict = self.safe_dict_k_t(&fee, "fees");
+    pub fn parse_trading_fee(&self, fee: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
+        let marketId: Option<String> = self.safe_string_k_opt(fee, "market", &[]);
+        let fees: crate::value::Dict = self.safe_dict_k_t(fee, "fees");
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee);
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("maker".to_string(), self.safe_number_k(&fees, "maker", &[]));
         m.insert("taker".to_string(), self.safe_number_k(&fees, "taker", &[]));
@@ -3414,7 +3414,7 @@ impl Bitstamp {
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (feesList.len() as i64) } {
             let feeRow: crate::value::Dict = feesList.get(i as usize).cloned().unwrap_or_default();
-            let fee: crate::value::Dict = self.parse_trading_fee(&feeRow, None);
+            let fee: crate::value::Dict = self.parse_trading_fee(Some(&feeRow), None);
             let symbol: Option<String> = self.safe_string_k_opt(&fee, "symbol", &[]);
             if (symbol.is_some()) {
                 result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Dict(fee));
@@ -4398,7 +4398,7 @@ impl Bitstamp {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("amount".to_string(), Value::from(amount));
@@ -4452,12 +4452,12 @@ impl Bitstamp {
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
     pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let fromAccount = __it.next().unwrap_or_default();
-        let toAccount = __it.next().unwrap_or_default();
+        let _ = __it.next();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -4473,12 +4473,12 @@ impl Bitstamp {
             m
         });
         let mut response: Option<crate::value::Dict> = None;
-        if (fromAccount.as_str() == Some("main")) {
-            request.insert("subAccount".into(), toAccount.clone());
+        if (fromAccount == "main") {
+            request.insert("subAccount".into(), Value::from(toAccount));
             let __ws_arg_29 = self.extend(Value::Map(request), &[&params]);
             response = self.private_post_transfer_from_main(&[&__ws_arg_29]).await;
-        }  else if (toAccount.as_str() == Some("main")) {
-            request.insert("subAccount".into(), fromAccount.clone());
+        }  else if (toAccount == "main") {
+            request.insert("subAccount".into(), Value::from(fromAccount));
             let __ws_arg_30 = self.extend(Value::Map(request), &[&params]);
             response = self.private_post_transfer_to_main(&[&__ws_arg_30]).await;
         }  else {
@@ -4489,8 +4489,8 @@ impl Bitstamp {
         //
         let mut transfer: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, response.as_ref(), Some(&currency)).unwrap_or_default();
         std::sync::Arc::make_mut(&mut transfer).insert("amount".into(), Value::from(amount));
-        std::sync::Arc::make_mut(&mut transfer).insert("fromAccount".into(), fromAccount);
-        std::sync::Arc::make_mut(&mut transfer).insert("toAccount".into(), toAccount);
+        std::sync::Arc::make_mut(&mut transfer).insert("fromAccount".into(), Value::from(fromAccount));
+        std::sync::Arc::make_mut(&mut transfer).insert("toAccount".into(), Value::from(toAccount));
         return Value::Dict(transfer);
         Value::Null
         }).await?))

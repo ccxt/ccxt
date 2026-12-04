@@ -36,8 +36,10 @@ impl Woofipro {
         let described = Woofipro::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -268,7 +270,7 @@ impl crate::exchange::DerivedExchange for Woofipro {
         m.insert("type".to_string(), self.parse_order_type(orderType.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), self.parse_time_in_force(orderType.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("postOnly".to_string(), Value::Null);
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "reduce_only", &[]));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduce_only", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("triggerPrice".to_string(), Value::from(triggerPrice));
@@ -553,23 +555,22 @@ impl crate::exchange::DerivedExchange for Woofipro {
     None
 }
     fn parse_ledger_entry(&self, item: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let item: Value = item.into();
-        let currencyId: Option<String> = self.safe_string_k_opt(&item, "token", &[]);
+        let currencyId: Option<String> = self.safe_string_k_opt(item, "token", &[]);
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), currency);
         let currencyResolved: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[crate::Value::from(currency)]);
-        let amount: Option<f64> = self.safe_number_k(&item, "amount", &[]).as_f64();
-        let side: Option<String> = self.safe_string_k_opt(&item, "token_side", &[]);
+        let amount: Option<f64> = self.safe_number_k(item, "amount", &[]).as_f64();
+        let side: Option<String> = self.safe_string_k_opt(item, "token_side", &[]);
         let direction: String = (if (side.as_deref() == Some("DEPOSIT")) { "in".to_string() } else { "out".to_string() });
-        let timestamp: Option<i64> = self.safe_integer_k(&item, "created_time", &[]).as_i64();
-        let fee: Value = self.parse_token_and_fee_temp(item.clone(), "fee_token", "fee_amount");
+        let timestamp: Option<i64> = self.safe_integer_k(item, "created_time", &[]).as_i64();
+        let fee: Value = self.parse_token_and_fee_temp(Value::from(item), "fee_token", "fee_amount");
         return Some(self.safe_ledger_entry(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), self.safe_string_k(&item, "id", &[]));
+        m.insert("id".to_string(), self.safe_string_k(item, "id", &[]));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("account".to_string(), self.safe_string_k(&item, "account", &[]));
+        m.insert("account".to_string(), self.safe_string_k(item, "account", &[]));
         m.insert("referenceAccount".to_string(), Value::Null);
-        m.insert("referenceId".to_string(), self.safe_string_k(&item, "tx_id", &[]));
-        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(&item, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
+        m.insert("referenceId".to_string(), self.safe_string_k(item, "tx_id", &[]));
+        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(item, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), Value::from(amount));
         m.insert("before".to_string(), Value::Null);
         m.insert("after".to_string(), Value::Null);
@@ -577,8 +578,8 @@ impl crate::exchange::DerivedExchange for Woofipro {
         m.insert("direction".to_string(), Value::from(direction));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("type".to_string(), self.parse_ledger_entry_type(self.safe_string_k(&item, "type", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), item);
+        m.insert("type".to_string(), self.parse_ledger_entry_type(self.safe_string_k(item, "type", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
+        m.insert("info".to_string(), Value::from(item));
     m
 }), Some(&currencyResolved)));
 
@@ -676,8 +677,7 @@ impl crate::exchange::DerivedExchange for Woofipro {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "symbol": "PERP_BTC_USDC",
@@ -692,10 +692,10 @@ impl crate::exchange::DerivedExchange for Woofipro {
         //         "24h_amount": 6595662.199482
         //     }
         //
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&interest, "timestamp", &[]).as_i64();
-        let amount: Option<f64> = self.safe_number2(&interest, Value::Str("open_interest".into()), Value::Str("openInterest".into()), &[]).as_f64();
+        let timestamp: Option<i64> = self.safe_integer_k(interest, "timestamp", &[]).as_i64();
+        let amount: Option<f64> = self.safe_number2(interest, Value::Str("open_interest".into()), Value::Str("openInterest".into()), &[]).as_f64();
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -703,7 +703,7 @@ impl crate::exchange::DerivedExchange for Woofipro {
         m.insert("openInterestValue".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -736,34 +736,33 @@ impl crate::exchange::DerivedExchange for Woofipro {
     None
 }
     fn parse_transaction(&self, transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let transaction: Value = transaction.into();
         // example in fetchLedger
-        let code: Option<String> = self.safe_string_k_opt(&transaction, "token", &[]);
-        let mut movementDirection: Option<String> = self.safe_string_lower_k_opt(&transaction, "token_side", &[]);
+        let code: Option<String> = self.safe_string_k_opt(transaction, "token", &[]);
+        let mut movementDirection: Option<String> = self.safe_string_lower_k_opt(transaction, "token_side", &[]);
         if (movementDirection.as_deref() == Some("withdraw")) {
             movementDirection = Some("withdrawal".to_string());
         }
-        let fee: Value = self.parse_token_and_fee_temp(transaction.clone(), "fee_token", "fee_amount");
-        let addressTo: Option<String> = self.safe_string_k_opt(&transaction, "target_address", &[]);
-        let addressFrom: Option<String> = self.safe_string_k_opt(&transaction, "source_address", &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&transaction, "created_time", &[]).as_i64();
+        let fee: Value = self.parse_token_and_fee_temp(Value::from(transaction), "fee_token", "fee_amount");
+        let addressTo: Option<String> = self.safe_string_k_opt(transaction, "target_address", &[]);
+        let addressFrom: Option<String> = self.safe_string_k_opt(transaction, "source_address", &[]);
+        let timestamp: Option<i64> = self.safe_integer_k(transaction, "created_time", &[]).as_i64();
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transaction.clone());
-        m.insert("id".to_string(), self.safe_string2(&transaction, Value::Str("id".into()), Value::Str("withdraw_id".into()), &[]));
-        m.insert("txid".to_string(), self.safe_string_k(&transaction, "tx_id", &[]));
+        m.insert("info".to_string(), Value::from(transaction));
+        m.insert("id".to_string(), self.safe_string2(transaction, Value::Str("id".into()), Value::Str("withdraw_id".into()), &[]));
+        m.insert("txid".to_string(), self.safe_string_k(transaction, "tx_id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("address".to_string(), Value::Null);
         m.insert("addressFrom".to_string(), addressFrom.map(Value::from).unwrap_or(Value::Null));
         m.insert("addressTo".to_string(), addressTo.map(Value::from).unwrap_or(Value::Null));
-        m.insert("tag".to_string(), self.safe_string_k(&transaction, "extra", &[]));
+        m.insert("tag".to_string(), self.safe_string_k(transaction, "extra", &[]));
         m.insert("tagFrom".to_string(), Value::Null);
         m.insert("tagTo".to_string(), Value::Null);
         m.insert("type".to_string(), movementDirection.map(Value::from).unwrap_or(Value::Null));
-        m.insert("amount".to_string(), self.safe_number_k(&transaction, "amount", &[]));
+        m.insert("amount".to_string(), self.safe_number_k(transaction, "amount", &[]));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(&transaction, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
+        m.insert("status".to_string(), self.parse_transaction_status(self.safe_string_k(transaction, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("updated".to_string(), self.safe_integer_k(transaction, "updated_time", &[]));
         m.insert("comment".to_string(), Value::Null);
         m.insert("internal".to_string(), Value::Null);
@@ -2830,7 +2829,7 @@ impl Woofipro {
             m
         })]).as_map().cloned().unwrap_or_default();
         data.insert("timestamp".into(), self.safe_integer_k(&response, "timestamp", &[]));
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Value::Map(data), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Map(data)).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -2894,7 +2893,7 @@ impl Woofipro {
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                 m
             }), &[&row]);
-            result.push(<Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &interest, None).map_or(Value::Null, Value::Dict));
+            result.push(<Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&interest), None).map_or(Value::Null, Value::Dict));
         }
         }
         return Value::Dict(self.index_by(Value::Arr(self.filter_by_array_list(Value::from(result), Value::Str("symbol".into()), &symbolsNormalized)), Value::Str("symbol".into())));
@@ -3408,7 +3407,7 @@ impl Woofipro {
             let mut childOrders: Vec<Value> = Vec::new();
             let closeSide: String = (if (orderSide.as_deref() == Some("BUY")) { "SELL".to_string() } else { "BUY".to_string() });
             if hasStopLoss {
-                let stopLossPrice: Value = self.safe_value2(&stopLoss, Value::Str("triggerPrice".into()), Value::Str("price".into()), &[stopLoss.clone().map_or(Value::Null, Value::Dict)]);
+                let stopLossPrice: Value = self.safe_value2(&stopLoss, Value::Str("triggerPrice".into()), Value::Str("price".into()), &[Value::from(&stopLoss)]);
                 let stopLossOrder: indexmap::IndexMap<String, Value> = ({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("side".to_string(), Value::from(closeSide.as_str()));
@@ -3421,7 +3420,7 @@ impl Woofipro {
                 childOrders.push(Value::Map(stopLossOrder));
             }
             if hasTakeProfit {
-                let takeProfitPrice: Value = self.safe_value2(&takeProfit, Value::Str("triggerPrice".into()), Value::Str("price".into()), &[takeProfit.clone().map_or(Value::Null, Value::Dict)]);
+                let takeProfitPrice: Value = self.safe_value2(&takeProfit, Value::Str("triggerPrice".into()), Value::Str("price".into()), &[Value::from(&takeProfit)]);
                 let takeProfitOrder: indexmap::IndexMap<String, Value> = ({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("side".to_string(), Value::from(closeSide));
@@ -3702,9 +3701,9 @@ impl Woofipro {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3738,7 +3737,7 @@ impl Woofipro {
                 let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsOmitted2]);
                 response = self.v1_private_delete_algo_client_order(&[&__ws_arg_12]).await;
             }  else {
-                request.insert("order_id".into(), id.clone());
+                request.insert("order_id".into(), Value::from(id));
                 let __ws_arg_13 = self.extend(Value::Map(request), &[&paramsOmitted]);
                 response = self.v1_private_delete_algo_order(&[&__ws_arg_13]).await;
             }
@@ -3749,7 +3748,7 @@ impl Woofipro {
                 let __ws_arg_14 = self.extend(Value::Map(request), &[&paramsOmitted3]);
                 response = self.v1_private_delete_client_order(&[&__ws_arg_14]).await;
             }  else {
-                request.insert("order_id".into(), id.clone());
+                request.insert("order_id".into(), Value::from(id));
                 let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsOmitted]);
                 response = self.v1_private_delete_order(&[&__ws_arg_15]).await;
             }
@@ -3777,13 +3776,13 @@ impl Woofipro {
         if isByClientOrder {
             extendParams.insert("client_order_id".into(), clientOrderIdExchangeSpecific.map(Value::from).unwrap_or(Value::Null));
         }  else {
-            extendParams.insert("id".into(), id);
+            extendParams.insert("id".into(), Value::from(id));
         }
         if trigger {
             let parsedResponse: Value = (if (response.is_none()) { Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}) } else { response.clone().map_or(Value::Null, Value::Dict) });
+}) } else { Value::from(&response) });
             let __ws_arg_16 = <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(parsedResponse).as_ref(), None).map_or(Value::Null, Value::Dict);
             return self.extend(__ws_arg_16, &[Value::Map(extendParams)]);
         }
@@ -3982,7 +3981,7 @@ impl Woofipro {
         //     }
         // }
         //
-        let mut parsedOrders: Option<crate::value::Dict> = self.safe_dict_k_or_o(&response, "data", response.clone().map_or(Value::Null, Value::Dict));
+        let mut parsedOrders: Option<crate::value::Dict> = self.safe_dict_k_or_o(&response, "data", Value::from(&response));
         if (parsedOrders.is_none()) {
             parsedOrders = Some(crate::value::Dict::default());
         }
@@ -4099,7 +4098,7 @@ impl Woofipro {
         //         }
         //     }
         //
-        let data: crate::value::Dict = self.safe_dict_k_or(&response, "data", response.clone().map_or(Value::Null, Value::Dict));
+        let data: crate::value::Dict = self.safe_dict_k_or(&response, "data", Value::from(&response));
         let orders: Option<crate::value::List> = self.safe_list_k_o(&data, "rows");
         return Value::Arr(self.parse_orders(&orders, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
@@ -4656,11 +4655,11 @@ impl Woofipro {
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let address = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -4668,7 +4667,7 @@ impl Woofipro {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address]);
+        self.check_address(&[&Value::from(address)]);
         let codeUpper: String = code.as_str().unwrap_or_default().to_string().to_uppercase();
         if (codeUpper != "USDC") {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " withdraw() only support USDC")));
@@ -4736,7 +4735,7 @@ impl Woofipro {
             let mut m = indexmap::IndexMap::new();
                 m.insert("brokerId".to_string(), self.safe_string_k(&self.options, "keyBrokerId", &[Value::Str("woofi_pro".into())]));
                 m.insert("chainId".to_string(), Value::from(self.parse_to_int(chainId.map(Value::from).unwrap_or(Value::Null))));
-                m.insert("receiver".to_string(), address.clone());
+                m.insert("receiver".to_string(), Value::from(address));
                 m.insert("token".to_string(), Value::from(codeUpper));
                 m.insert("amount".to_string(), Value::from(self.number_to_string(amount)));
                 m.insert("withdrawNonce".to_string(), Value::from(withdrawNonce));
@@ -4744,11 +4743,11 @@ impl Woofipro {
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(withdrawRequest.clone()));
-        let signature: Option<String> = self.sign_message(Value::from(&msg), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("signature".to_string(), signature.map(Value::from).unwrap_or(Value::Null));
-                m.insert("userAddress".to_string(), address);
+                m.insert("userAddress".to_string(), Value::from(address));
                 m.insert("verifyingContract".to_string(), verifyingContractAddress.map(Value::from).unwrap_or(Value::Null));
                 m.insert("message".to_string(), Value::Map(withdrawRequest));
             m

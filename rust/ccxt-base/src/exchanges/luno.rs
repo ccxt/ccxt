@@ -36,8 +36,10 @@ impl Luno {
         let described = Luno::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -134,15 +136,15 @@ impl crate::exchange::DerivedExchange for Luno {
             }  else if (type_var.as_deref() == Some("BID")) || (type_var.as_deref() == Some("BUY")) {
                 side = Some("buy".to_string());
             }
-            if (side.as_deref() == Some("sell")) && matches!((self.safe_bool_k(&trade, "is_buy", &[Value::Bool(false)])), Value::Bool(true)) {
+            if (side.as_deref() == Some("sell")) && self.safe_bool_k_opt(&trade, "is_buy", &[Value::Bool(false)]).unwrap_or(false) {
                 takerOrMaker = Some("maker".to_string());
-            }  else if (side.as_deref() == Some("buy")) && (!matches!(self.safe_bool_k(&trade, "is_buy", &[Value::Bool(false)]), Value::Bool(true))) {
+            }  else if (side.as_deref() == Some("buy")) && (!self.safe_bool_k_opt(&trade, "is_buy", &[Value::Bool(false)]).unwrap_or(false)) {
                 takerOrMaker = Some("maker".to_string());
             }  else {
                 takerOrMaker = Some("taker".to_string());
             }
         }  else {
-            side = (if matches!((self.safe_bool_k(&trade, "is_buy", &[Value::Bool(false)])), Value::Bool(true)) { Some("buy".to_string()) } else { Some("sell".to_string()) });
+            side = (if self.safe_bool_k_opt(&trade, "is_buy", &[Value::Bool(false)]).unwrap_or(false) { Some("buy".to_string()) } else { Some("sell".to_string()) });
         }
         let feeBaseString: Option<String> = self.safe_string_k_opt(&trade, "fee_base", &[]);
         let feeCounterString: Option<String> = self.safe_string_k_opt(&trade, "fee_counter", &[]);
@@ -162,7 +164,7 @@ impl crate::exchange::DerivedExchange for Luno {
         let timestamp: Option<i64> = self.safe_integer_k(&trade, "timestamp", &[]).as_i64();
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -173,13 +175,14 @@ impl crate::exchange::DerivedExchange for Luno {
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), self.safe_string_k(&trade, "price", &[]));
         m.insert("amount".to_string(), self.safe_string2(&trade, Value::Str("volume".into()), Value::Str("base".into()), &[]));
-        m.insert("cost".to_string(), self.safe_string_k(trade, "counter", &[]));
+        m.insert("cost".to_string(), self.safe_string_k(&trade, "counter", &[]));
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), feeCost.map(Value::from).unwrap_or(Value::Null));
         m.insert("currency".to_string(), feeCurrency.map(Value::from).unwrap_or(Value::Null));
     m
 }));
+        m.insert("info".to_string(), trade);
     m
 }), market));
 

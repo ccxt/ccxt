@@ -15,10 +15,14 @@ pub async fn testFetchMarkets(mut exchange: Value, mut skippedProperties: Value)
     let marketValues: Value = Value::Array(if let Some(__m) = markets.as_map() { __m.values().cloned().collect() } else { Vec::new() });
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marketValues.clone()]);
     {
-                let mut i: i64 = 0;
+                let mut i: Value = Value::Int(0);
         let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (marketValues.len() as i64) } {
-        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketValues.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+        while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+        let marketItem: Value = exchange.safe_dict(&marketValues, i.clone(), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
+        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketItem);
     }
     }
     detectMarketConflicts(exchange, markets);
@@ -42,7 +46,7 @@ fn detectMarketConflicts(mut exchange: Value, mut marketValues: Value) -> Value 
         })]);
         let symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
         if !(ids.as_map().is_some_and(|__m| symbol.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&symbol), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
+            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(symbol.to_string(), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
         }  else {
             let isDifferent: bool = (ids.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null) != market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
             assert!(!isDifferent);

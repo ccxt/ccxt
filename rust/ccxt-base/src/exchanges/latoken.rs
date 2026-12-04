@@ -36,8 +36,10 @@ impl Latoken {
         let described = Latoken::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -435,7 +437,7 @@ impl crate::exchange::DerivedExchange for Latoken {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), currency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("name".to_string(), self.safe_string_k(&currency, "name", &[]));
         m.insert("type".to_string(), (if isCrypto { Value::Str("crypto".into()) } else { Value::Str("other".into()) }));
         m.insert("active".to_string(), Value::Bool(self.safe_string_k(&currency, "status", &[]).as_str() == Some("CURRENCY_STATUS_ACTIVE")));
@@ -447,7 +449,7 @@ impl crate::exchange::DerivedExchange for Latoken {
     let mut m = indexmap::IndexMap::new();
         m.insert("amount".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(currency, "minTransferAmount", &[]));
+        m.insert("min".to_string(), self.safe_number_k(&currency, "minTransferAmount", &[]));
         m.insert("max".to_string(), Value::Null);
     m
 }));
@@ -460,6 +462,7 @@ impl crate::exchange::DerivedExchange for Latoken {
     m
 }));
         m.insert("networks".to_string(), Value::Map(networks));
+        m.insert("info".to_string(), currency);
     m
 })));
 
@@ -1385,7 +1388,7 @@ impl Latoken {
         //         }
         //     ]
         //
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let currencies: crate::value::Dict = self.safe_dict_k_t(&self.options, "cachedCurrencies");
@@ -2553,12 +2556,12 @@ impl Latoken {
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
     pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let fromAccount = __it.next().unwrap_or_default();
-        let toAccount = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2570,15 +2573,15 @@ impl Latoken {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-                m.insert("recipient".to_string(), toAccount.clone());
+                m.insert("recipient".to_string(), Value::from(toAccount));
                 m.insert("value".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
             m
         });
         let mut response: Option<crate::value::Dict> = None;
-        if toAccount.as_str().unwrap_or("").contains("@") {
+        if Some(toAccount).unwrap_or("").contains("@") {
             let __ws_arg_24 = self.extend(Value::Map(request), &[&params]);
             response = self.private_post_auth_transfer_email(&[&__ws_arg_24]).await;
-        }  else if (Value::Int(toAccount.len() as i64).as_f64() == Some(36.0)) {
+        }  else if (Value::Int(toAccount.chars().count() as i64).as_f64() == Some(36.0)) {
             let __ws_arg_25 = self.extend(Value::Map(request), &[&params]);
             response = self.private_post_auth_transfer_id(&[&__ws_arg_25]).await;
         }  else {

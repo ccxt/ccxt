@@ -36,8 +36,10 @@ impl Bitflyer {
         let described = Bitflyer::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -337,7 +339,7 @@ impl crate::exchange::DerivedExchange for Bitflyer {
         }
         request.push_str(&path.to_string());
         if (method.as_str() == Some("GET")) {
-            let query: String = self.urlencode(params.clone(), &[]);
+            let query: String = self.urlencode(&params, &[]);
             if (query != "") {
                 request.push_str(&format!("{}{}", "?", query));
             }
@@ -351,7 +353,7 @@ impl crate::exchange::DerivedExchange for Bitflyer {
             self.check_required_credentials(&[]);
             let mut nonce: String = format!("{}", <Self as crate::exchange_generated::ExchangeBase>::nonce(self));
             let mut auth: String = format!("{}{}", Value::Str(format!("{}{}", nonce, method).into()), request);
-            if ((Value::Array(params.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(params.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 if (method.as_str() != Some("GET")) {
                     let body: Option<String> = json_stringify(&params).as_str().map(str::to_owned);
                     bodySigned = body.clone();

@@ -37,8 +37,10 @@ impl Phemex {
         let described = Phemex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -564,7 +566,7 @@ impl Phemex {
         }
         }
         let messageHash: String = format!("{}{}", Value::from(type_var), ":balance");
-        client.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
+        client.resolve(Value::from(&self.balance), messageHash.as_str());
 }
 
     pub fn handle_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
@@ -1737,7 +1739,7 @@ impl Phemex {
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (parsedOrders.len() as i64) } {
             let parsed: Option<crate::value::Dict> = (match parsedOrders.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
-            self.orders.append(parsed.clone().map_or(Value::Null, Value::Dict));
+            self.orders.append(Value::from(&parsed));
             let symbol: String = self.safe_string_k(&parsed, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut market: crate::types::Market = (match self.market(symbol.as_str()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             if (type_var.is_none()) {

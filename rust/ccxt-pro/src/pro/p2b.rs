@@ -37,8 +37,10 @@ impl P2b {
         let described = P2b::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -614,10 +616,10 @@ impl P2b {
         let splitMethod: crate::value::List = crate::value::List::new(if let Some(__s) = method.as_deref() { __s.split(".").map(Value::from).collect() } else { Vec::new() });
         let messageHashStart: Option<String> = self.safe_string_opt(&splitMethod, Value::Int(0), &[]);
         let mut tickerData: Option<crate::value::Dict> = (match data.get(1) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
-        let mut ticker: Value = Value::Null;
+        let mut ticker: Option<crate::value::Dict> = None;
         if (method.as_deref() == Some("price.update")) {
             let lastPrice: Option<String> = self.safe_string_opt(&data, Value::Int(1), &[]);
-            ticker = Value::Dict(self.safe_ticker(Value::Map({
+            ticker = Some(self.safe_ticker(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("last".to_string(), Value::from(lastPrice.as_deref()));
                     m.insert("close".to_string(), lastPrice.map(Value::from).unwrap_or(Value::Null));
@@ -625,13 +627,13 @@ impl P2b {
                 m
             }), None));
         }  else {
-            ticker = Value::Dict(self.parse_ticker(tickerData.map_or(Value::Null, Value::Dict), Some(&market)));
+            ticker = Some(self.parse_ticker(tickerData.map_or(Value::Null, Value::Dict), Some(&market)));
         }
         let symbol: String = self.safe_string_k(&ticker, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), ticker.clone()); }
+        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&ticker)); }
         if (messageHashStart.is_some()) {
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHashStart.as_deref().unwrap_or("null"), "::").into()), symbol);
-            client.resolve(ticker, messageHash.as_str());
+            client.resolve(Value::from(&ticker), messageHash.as_str());
         }
         return std::sync::Arc::clone(message);
 }

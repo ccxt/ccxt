@@ -37,8 +37,10 @@ impl Whitebit {
         let described = Whitebit::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -643,7 +645,7 @@ impl Whitebit {
             let tradeId: Option<String> = self.safe_string_k_opt(crate::value::KeyRead::read(&&parsedTrades, &Value::Int(j)), "id", &[]);
             if (tradeId.is_some()) {
                 let seenKey: String = format!("{}{}", tradeIdPrefix, tradeId.as_deref().unwrap_or("null"));
-                if matches!(self.safe_bool(&self.options, Value::from(seenKey.as_str()), &[Value::Bool(false)]), Value::Bool(true)) {
+                if self.safe_bool_opt(&self.options, Value::from(seenKey.as_str()), &[Value::Bool(false)]).unwrap_or(false) {
                     continue;
                 }
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert(seenKey.to_string(), Value::Bool(true)); }
@@ -1092,12 +1094,12 @@ impl Whitebit {
         m.insert("type".to_string(), type_var);
     m
 })).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        { let __t = self.extend_t(crate::types::IntoRaw::into_raw(response), &[Value::Dict(self.balance.clone())]); self.balance = __t; }
+        { let __t = self.extend_t(crate::types::IntoRaw::into_raw(response), &[Value::from(&self.balance)]); self.balance = __t; }
         // don't remove the future from the .futures cache
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            __ch.resolve(Value::Dict(self.balance.clone()), &subscriptionHash);
+            __ch.resolve(Value::from(&self.balance), &subscriptionHash);
         }
 }
 
@@ -1190,7 +1192,7 @@ impl Whitebit {
         }  else {
             messageHash.push_str("margin");
         }
-        client.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
+        client.resolve(Value::from(&self.balance), messageHash.as_str());
 }
 
     pub async fn watch_public(&mut self, messageHash: &str, method: &str, reqParams: impl Into<crate::Value>, optional_args: &[Value]) -> Value {

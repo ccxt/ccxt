@@ -75,21 +75,31 @@ pub fn testExtend() {
     });
     // snapshot originals for mutation checks
     let obj1SnapshotA: Value = obj1.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null);
-    let obj1SnapshotB0: Value = obj1.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+    let obj1BeforeB: Value = exchange.safe_list(&obj1, Value::Str("b".into()), &[Value::from(vec![])]);
+    let obj1SnapshotB0: Value = obj1BeforeB.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
     let obj1SnapshotOther1: Value = obj1.as_map().and_then(|__m| __m.get("other1")).cloned().unwrap_or(Value::Null);
     let obj2SnapshotA: Value = obj2.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null);
-    let obj2SnapshotB0: Value = obj2.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+    let obj2BeforeB: Value = exchange.safe_list(&obj2, Value::Str("b".into()), &[Value::from(vec![])]);
+    let obj2SnapshotB0: Value = obj2BeforeB.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
     let obj2SnapshotOther2: Value = obj2.as_map().and_then(|__m| __m.get("other2")).cloned().unwrap_or(Value::Null);
     // --- test 1: basic extend ---
     let extended: Value = exchange.extend(obj1.clone(), &[obj2.clone()]);
-    tbfeCheckExtended(extended.clone(), Value::Bool(true));
+    let extendedB: Value = exchange.safe_list(&extended, Value::Str("b".into()), &[Value::from(vec![])]);
+    let extendedC: Value = exchange.safe_list(&extended, Value::Str("c".into()), &[Value::from(vec![])]);
+    let extendedC0: Value = exchange.safe_dict(&extendedC, Value::Int(0), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    tbfeCheckExtended(extended.clone(), Value::Bool(true), extendedB, extendedC0);
     // --- mutation check: obj1 must NOT be mutated ---
     assert!((obj1.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == obj1SnapshotA.as_f64()));
-    assert!((obj1.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == obj1SnapshotB0.as_f64()));
+    let obj1AfterB: Value = exchange.safe_list(&obj1, Value::Str("b".into()), &[Value::from(vec![])]);
+    assert!((obj1AfterB.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null) == obj1SnapshotB0));
     assert!((obj1.as_map().and_then(|__m| __m.get("other1")).cloned().unwrap_or(Value::Null).as_str() == obj1SnapshotOther1.as_str()));
     // --- mutation check: obj2 must NOT be mutated ---
     assert!((obj2.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == obj2SnapshotA.as_f64()));
-    assert!((obj2.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == obj2SnapshotB0.as_f64()));
+    let obj2AfterB: Value = exchange.safe_list(&obj2, Value::Str("b".into()), &[Value::from(vec![])]);
+    assert!((obj2AfterB.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null) == obj2SnapshotB0));
     assert!((obj2.as_map().and_then(|__m| __m.get("other2")).cloned().unwrap_or(Value::Null).as_str() == obj2SnapshotOther2.as_str()));
     // --- test 2: multi-step extend – apply a third patch on top of the first result ---
     let obj3: Value = Value::Map({
@@ -109,12 +119,18 @@ pub fn testExtend() {
     });
     let extended2: Value = exchange.extend(extended.clone(), &[obj3]);
     assert!((extended2.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
-    assert!((extended2.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == Some(5.0)));
-    assert!((extended2.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_f64() == Some(6.0)));
-    assert!((extended2.as_map().and_then(|__m| __m.get("c")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("test1")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
-    assert!(!(matches!(&extended2.as_map().and_then(|__m| __m.get("c")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Dict(__d) if __d.contains_key("test2"))));
-    assert!(!(matches!(&extended2.as_map().and_then(|__m| __m.get("c")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Dict(__d) if __d.contains_key("test3"))));
-    assert!((extended2.as_map().and_then(|__m| __m.get("c")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("test4")).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)));
+    let extended2B: Value = exchange.safe_list(&extended2, Value::Str("b".into()), &[Value::from(vec![])]);
+    assert!((extended2B.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == Some(5.0)));
+    assert!((extended2B.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_f64() == Some(6.0)));
+    let extended2C: Value = exchange.safe_list(&extended2, Value::Str("c".into()), &[Value::from(vec![])]);
+    let extended2C0: Value = exchange.safe_dict(&extended2C, Value::Int(0), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    assert!((extended2C0.as_map().and_then(|__m| __m.get("test1")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
+    assert!(!(matches!(&extended2C0, Value::Dict(__d) if __d.contains_key("test2"))));
+    assert!(!(matches!(&extended2C0, Value::Dict(__d) if __d.contains_key("test3"))));
+    assert!((extended2C0.as_map().and_then(|__m| __m.get("test4")).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)));
     assert!((extended2.as_map().and_then(|__m| __m.get("d")).cloned().unwrap_or(Value::Null).as_str() == Some("step3")));
     assert!((extended2.as_map().and_then(|__m| __m.get("e")).cloned().unwrap_or(Value::Null).as_str() == Some("back_to_string")));
     assert!((extended2.as_map().and_then(|__m| __m.get("other1")).cloned().unwrap_or(Value::Null).as_str() == Some("x")));
@@ -122,7 +138,8 @@ pub fn testExtend() {
     assert!((extended2.as_map().and_then(|__m| __m.get("other3")).cloned().unwrap_or(Value::Null).as_str() == Some("z")));
     // --- mutation check: first result must NOT be mutated by second extend ---
     assert!((extended.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)));
-    assert!((extended.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
+    let extendedAfterB: Value = exchange.safe_list(&extended, Value::Str("b".into()), &[Value::from(vec![])]);
+    assert!((extendedAfterB.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
     assert!(!(matches!(&extended, Value::Dict(__d) if __d.contains_key("other3"))));
     // --- test 3: four-step chained extend on same base object ---
     let base: Value = Value::Map({
@@ -186,13 +203,13 @@ pub fn testExtend() {
     assert!((withValues.as_map().and_then(|__m| __m.get("keep1")).cloned().unwrap_or(Value::Null).as_str() == Some("A")));
     assert!((withValues.as_map().and_then(|__m| __m.get("keep2")).cloned().unwrap_or(Value::Null).as_str() == Some("B")));
 }
-fn tbfeCheckExtended(mut extended: Value, mut hasSub: Value) {
+fn tbfeCheckExtended(mut extended: Value, mut hasSub: Value, mut extendedB: Value, mut extendedC0: Value) {
     assert!((extended.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)));
-    assert!((extended.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
-    assert!((extended.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)));
-    assert!((extended.as_map().and_then(|__m| __m.get("c")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("test1")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)));
-    assert!(!(matches!(&extended.as_map().and_then(|__m| __m.get("c")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Dict(__d) if __d.contains_key("test2"))));
-    assert!((extended.as_map().and_then(|__m| __m.get("c")).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("test3")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
+    assert!((extendedB.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
+    assert!((extendedB.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)));
+    assert!((extendedC0.as_map().and_then(|__m| __m.get("test1")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)));
+    assert!(!(matches!(&extendedC0, Value::Dict(__d) if __d.contains_key("test2"))));
+    assert!((extendedC0.as_map().and_then(|__m| __m.get("test3")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)));
     assert!((extended.as_map().and_then(|__m| __m.get("d")).cloned().unwrap_or(Value::Null).as_str() == Some("not_undefined")));
     assert!((extended.as_map().and_then(|__m| __m.get("e")).cloned().unwrap_or(Value::Null) == Value::Null));
     assert!((extended.as_map().and_then(|__m| __m.get("other1")).cloned().unwrap_or(Value::Null).as_str() == Some("x")));

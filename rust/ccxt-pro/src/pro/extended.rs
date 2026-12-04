@@ -37,8 +37,10 @@ impl Extended {
         let described = Extended::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -508,7 +510,7 @@ impl Extended {
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(timestamp)); }
         { let __be_tmp = self.iso8601(timestamp); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __be_tmp); } }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-        client.resolve(Value::Dict(self.balance.clone()), "balance");
+        client.resolve(Value::from(&self.balance), "balance");
 }
 
 /*
@@ -672,7 +674,7 @@ impl Extended {
         }
         let positions: Value = self.watch_private(messageHash.as_str(), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbols".to_string(), symbolsNormalized.clone().map_or(Value::Null, Value::Arr));
+        m.insert("symbols".to_string(), Value::from(&symbolsNormalized));
         m.insert("limit".to_string(), Value::from(limit));
     m
 })]).await;
@@ -907,7 +909,7 @@ impl Extended {
         let fundingTimestamp: Option<i64> = self.safe_integer_k(&fundingRate, "T", &[]).as_i64();
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(fundingRate.clone()));
+        m.insert("info".to_string(), Value::from(fundingRate));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("markPrice".to_string(), Value::Null);
         m.insert("indexPrice".to_string(), Value::Null);
@@ -1004,7 +1006,7 @@ impl Extended {
                 m.insert("info".to_string(), Value::from(message));
             m
         }), Some(&market));
-        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), Value::from(&ticker)); }
+        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&ticker)); }
         let messageHash: String = format!("{}{}", "markPrice:", symbol);
         client.resolve(Value::Dict(ticker), messageHash.as_str());
 }

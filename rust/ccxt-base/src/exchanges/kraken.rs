@@ -36,8 +36,10 @@ impl Kraken {
         let described = Kraken::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -261,7 +263,6 @@ impl crate::exchange::DerivedExchange for Kraken {
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         //
         // createOrder
         //
@@ -360,8 +361,8 @@ impl crate::exchange::DerivedExchange for Kraken {
         //         "oflags": "fciq"
         //     }
         //
-        let isUsingCost: bool = self.safe_bool_k_opt(&order, "usingCost", &[Value::Bool(false)]).unwrap_or(false);
-        let orderOmitted: Value = self.omit(order, Value::Str("usingCost".into()), &[]);
+        let isUsingCost: bool = self.safe_bool_k_opt(order, "usingCost", &[Value::Bool(false)]).unwrap_or(false);
+        let orderOmitted: Value = self.omit(Value::from(order), Value::Str("usingCost".into()), &[]);
         let description: crate::value::Dict = self.safe_dict_k_t(&orderOmitted, "descr");
         let orderDescriptionObj: Option<crate::value::Dict> = self.safe_dict_k_o(&orderOmitted, "descr"); // can be null
         let orderDescription: Option<String> = (if (orderDescriptionObj.is_some()) { self.safe_string_k_opt(&orderDescriptionObj, "order", &[]) } else { self.safe_string_k_opt(&orderOmitted, "descr", &[]) });
@@ -471,7 +472,7 @@ impl crate::exchange::DerivedExchange for Kraken {
                     let mut m = indexmap::IndexMap::new();
                         m.insert("id".to_string(), rawTradeId.map(Value::from).unwrap_or(Value::Null));
                         m.insert("order".to_string(), Value::from(id.as_deref()));
-                        m.insert("symbol".to_string(), symbol.clone().map(Value::from).unwrap_or(Value::Null));
+                        m.insert("symbol".to_string(), Value::from(&symbol));
                         m.insert("info".to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -523,7 +524,7 @@ impl crate::exchange::DerivedExchange for Kraken {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), orderOmitted.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("lastTradeTimestamp".to_string(), Value::Null);
@@ -546,6 +547,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         m.insert("reduceOnly".to_string(), self.safe_bool2(&orderOmitted, Value::Str("reduceOnly".into()), Value::Str("reduce_only".into()), &[]));
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
         m.insert("trades".to_string(), Value::from(trades));
+        m.insert("info".to_string(), orderOmitted);
     m
 }), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(marketResolved).as_ref()));
 
@@ -800,7 +802,7 @@ impl crate::exchange::DerivedExchange for Kraken {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), rawCurrencyOmitted.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("name".to_string(), self.safe_string_k(&rawCurrencyOmitted, "altname", &[]));
         m.insert("active".to_string(), Value::Bool(self.safe_string_k(&rawCurrencyOmitted, "status", &[]).as_str() == Some("enabled")));
         m.insert("type".to_string(), (if isFiat { Value::Str("fiat".into()) } else { Value::Str("crypto".into()) }));
@@ -828,6 +830,7 @@ impl crate::exchange::DerivedExchange for Kraken {
     let m = indexmap::IndexMap::new();
     m
 }));
+        m.insert("info".to_string(), rawCurrencyOmitted);
     m
 })));
 
@@ -960,7 +963,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         let apiName: Option<&str> = api.get(0).and_then(Value::as_str);
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "/", self.version).into()), "/").into()), apiName.as_deref().unwrap_or("null")).into()), "/").into()), Value::from(path));
         if (apiName.as_deref() == Some("public")) {
-            if ((Value::Array(params.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(params.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode_nested(params, &[])));
             }
@@ -2031,7 +2034,7 @@ impl Kraken {
 }));
         let mut promises: Vec<Value> = Vec::new();
         promises.push(self.public_get_asset_pairs(&[&params]).await);
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             promises.push(self.load_time_difference(&[]).await);
         }
         let responses: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promises));
@@ -2550,7 +2553,7 @@ impl Kraken {
                 while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                 let symbol: Option<String> = symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-                if matches!(self.safe_bool_k(&market, "active", &[Value::Bool(false)]), Value::Bool(true)) {
+                if self.safe_bool_k_opt(&market, "active", &[Value::Bool(false)]).unwrap_or(false) {
                     let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     marketIds.push(Value::from(marketId));
                 }
@@ -3039,10 +3042,10 @@ impl Kraken {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -3057,11 +3060,11 @@ impl Kraken {
             let mut m = indexmap::IndexMap::new();
                 m.insert("pair".to_string(), Value::from((market).id.as_deref()));
                 m.insert("type".to_string(), side);
-                m.insert("ordertype".to_string(), type_var.clone());
+                m.insert("ordertype".to_string(), Value::from(type_var));
                 m.insert("volume".to_string(), Value::from(self.amount_to_precision(symbol.as_str(), &Value::from(amount))));
             m
         });
-        let orderRequest: Vec<Value> = { let __t = self.order_request("createOrder", symbol.as_str(), type_var.as_str(), Value::Map(request), Some(amount), price, &[&Value::Dict(params)]); Value::from(vec![Value::Dict(__t.0), Value::Dict(__t.1)]) }.as_array().cloned().unwrap_or_default();
+        let orderRequest: Vec<Value> = { let __t = self.order_request("createOrder", symbol.as_str(), Some(type_var), Value::Map(request), Some(amount), price, &[&Value::Dict(params)]); Value::from(vec![Value::Dict(__t.0), Value::Dict(__t.1)]) }.as_array().cloned().unwrap_or_default();
         let flags: String = self.safe_string_k(orderRequest.get(0).cloned().unwrap_or(Value::Null), "oflags", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let isUsingCost: bool = flags.contains("viqc");
         let __ws_arg_8 = self.extend(orderRequest.get(0).cloned().unwrap_or(Value::Null), &[orderRequest.get(1).cloned().unwrap_or(Value::Null)]);
@@ -3257,7 +3260,7 @@ impl Kraken {
                 m.insert("quoteId".to_string(), quoteId);
             m
         });
-        delistedMarketsByIdDict.insert(crate::runtime::stringify_param(&id), Value::Map(delistedMarket.clone()));
+        delistedMarketsByIdDict.insert(id.to_string(), Value::Map(delistedMarket.clone()));
         { let __d = unsafe { crate::runtime::coerce_value_to_mut(&self.options) }; std::sync::Arc::make_mut(__d).insert("delistedMarketsById".into(), Value::Map(delistedMarketsByIdDict)); }
         return Value::Map(delistedMarket);
 
@@ -3908,9 +3911,9 @@ impl Kraken {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3920,7 +3923,7 @@ impl Kraken {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut response: Option<crate::value::Dict> = None;
-        let requestId: Value = self.safe_value_k(&params, "userref", &[id.clone()]); // string or integer
+        let requestId: Value = self.safe_value_k(&params, "userref", &[Value::from(id)]); // string or integer
         let paramsUserref: crate::value::Dict = self.omit_t(params, Value::Str("userref".into()), &[]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -4735,11 +4738,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let address = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -4759,9 +4762,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("amount".to_string(), Value::from(amount));
                 m
             });
-            if (address != Value::Null) && (address.as_str() != Some("")) {
-                request.insert("address".into(), address.clone());
-                self.check_address(&[&address, &code, &tagWithdrawTag.map(Value::from).unwrap_or(Value::Null)]);
+            if (true) && (address != "") {
+                request.insert("address".into(), Value::from(address));
+                self.check_address(&[&Value::from(address), &code, &tagWithdrawTag.map(Value::from).unwrap_or(Value::Null)]);
             }
             let __ws_arg_28 = self.extend(Value::Map(request), &[&paramsWithdrawTag]);
             let response: crate::value::Dict = self.private_post_withdraw(&[&__ws_arg_28]).await.unwrap_or_default();
@@ -4856,7 +4859,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         let result: Option<crate::value::List> = self.safe_list_k_o(&response, "result");
-        let results: crate::value::List = self.parse_positions(&result, &[symbolsNormalized.clone().map_or(Value::Null, Value::Arr)]);
+        let results: crate::value::List = self.parse_positions(&result, &[Value::from(&symbolsNormalized)]);
         return self.filter_by_array_positions(Value::Arr(results), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null
         }).await?))

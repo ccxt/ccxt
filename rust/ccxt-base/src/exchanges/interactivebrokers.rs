@@ -36,8 +36,10 @@ impl Interactivebrokers {
         let described = Interactivebrokers::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -162,7 +164,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&trade, "execution_id", &[]));
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&resolved, "symbol"));
@@ -171,9 +173,10 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("takerOrMaker".to_string(), Value::Null);
         m.insert("price".to_string(), self.safe_string_k(&trade, "price", &[]));
-        m.insert("amount".to_string(), self.safe_string_k(trade, "size", &[]));
+        m.insert("amount".to_string(), self.safe_string_k(&trade, "size", &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&resolved)));
 
@@ -798,7 +801,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             let code: Value = self.safe_currency_code(currencyId.as_deref(), None).map(Value::from).unwrap_or(Value::Null);
             let mut account: crate::value::Dict = self.account();
             std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&balance, "cashbalance", &[]));
-            result.insert(crate::runtime::stringify_param(&code), Value::Dict(account));
+            result.insert(code.to_string(), Value::Dict(account));
         }
         }
         // holdings, from the positions
@@ -820,7 +823,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             }
             let mut account: crate::value::Dict = self.account();
             std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&position, "position", &[]));
-            result.insert(crate::runtime::stringify_param(&code), Value::Dict(account));
+            result.insert(code.to_string(), Value::Dict(account));
         }
         }
         // locked amounts, from the open orders: buy orders lock remaining * price of the quote currency, sell orders lock the remaining base amount
@@ -986,13 +989,12 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "conid", &[]);
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "conid", &[]);
         let resolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&interest, "_updated", &[]).as_i64();
-        let openInterest: Option<String> = self.ibkr_parse_value(self.safe_string2(&interest, Value::Str("7697".into()), Value::Str("7638".into()), &[]).as_str());
-        let last: Option<String> = self.ibkr_parse_value(self.safe_string_k(&interest, "31", &[]).as_str());
+        let timestamp: Option<i64> = self.safe_integer_k(interest, "_updated", &[]).as_i64();
+        let openInterest: Option<String> = self.ibkr_parse_value(self.safe_string2(interest, Value::Str("7697".into()), Value::Str("7638".into()), &[]).as_str());
+        let last: Option<String> = self.ibkr_parse_value(self.safe_string_k(interest, "31", &[]).as_str());
         let contractSize: Option<String> = self.safe_string_k_opt(&resolved, "contractSize", &[]);
         let mut openInterestValue: Option<String> = None;
         if (openInterest.is_some()) && (last.is_some()) && (contractSize.is_some()) {
@@ -1005,7 +1007,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         m.insert("openInterestValue".to_string(), self.parse_number(openInterestValue.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&resolved)));
 
@@ -1083,12 +1085,12 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         m.insert("url".to_string(), Value::from(url.as_str()));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), Value::from(requestBody.as_deref()));
-        m.insert("headers".to_string(), requestHeaders.clone().map_or(Value::Null, Value::Dict));
+        m.insert("headers".to_string(), Value::from(&requestHeaders));
     m
 }));
         }
         self.ibkr_check_oauth_credentials();
-        let mut oauthParams: crate::value::Dict = self.ibkr_oauth_base(self.options.get("consumer_key").cloned().unwrap_or(Value::Null), (self.apiKey.clone()).as_str().unwrap_or_default());
+        let mut oauthParams: crate::value::Dict = self.ibkr_oauth_base(self.options.get("consumer_key").cloned().unwrap_or(Value::Null), self.apiKey.as_str().unwrap_or_default());
         if isLiveSessionTokenRequest {
             // the live session token request is signed with RSA-SHA256,
             // its parameters (diffie_hellman_challenge) are sent as oauth parameters in the Authorization header
@@ -1112,17 +1114,17 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
                 panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " requires a live session token, call signIn() first (or set options.useGateway = true to use the client portal gateway)")));
             }
             std::sync::Arc::make_mut(&mut oauthParams).insert("oauth_signature_method".into(), Value::Str("HMAC-SHA256".into()));
-            let mut signingParams: Value = Value::from(&oauthParams);
+            let mut signingParams: crate::value::Dict = std::sync::Arc::clone(&oauthParams);
             if isGetOrDelete {
                 if hasQuery {
                     url.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&query, &[])));
                     // the query-string params are part of the signature base string too
-                    signingParams = self.extend(&oauthParams, &[&query]);
+                    signingParams = self.extend_t(&oauthParams, &[&query]);
                 }
             }  else if hasQuery {
                 requestBody = json_stringify(&query).as_str().map(str::to_owned);
             }
-            let auth: Option<String> = self.ibkr_base_string(method.as_str().unwrap_or_default(), baseUrl.as_str(), signingParams, &[]);
+            let auth: Option<String> = self.ibkr_base_string(method.as_str().unwrap_or_default(), baseUrl.as_str(), Value::from(&signingParams), &[]);
             let signature: String = self.hmac(self.encode(auth.map(Value::from).unwrap_or(Value::Null)), self.base64_to_binary(liveSessionToken.map(Value::from).unwrap_or(Value::Null), &[]), "sha256", &[Value::Str("base64".into())]);
             std::sync::Arc::make_mut(&mut oauthParams).insert("oauth_signature".into(), self.ibkr_encrypt(signature.as_str()).map(Value::from).unwrap_or(Value::Null));
             requestHeaders = Some(crate::value::Dict::new({
@@ -2713,7 +2715,7 @@ impl Interactivebrokers {
     let m = indexmap::IndexMap::new();
     m
 }));
-        if matches!(self.safe_bool_k(&self.options, "useGateway", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "useGateway", &[Value::Bool(false)]).unwrap_or(false) {
             return self.ibkr_gateway_sign_in(&[params]).await;
         }
         let encryptionPemPath: String = self.safe_string_k(&self.options, "encryptionPemPath", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -2785,11 +2787,11 @@ impl Interactivebrokers {
         // concurrent private calls on a cold (or expiring) instance would each pass the staleness
         // gate above and each run their own signIn (), so the first caller signs in and the rest
         // wait for it to finish, then reuse its token (or sign in themselves if the leader failed)
-        if matches!(self.safe_bool_k(&self.options, "signInInProgress", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "signInInProgress", &[Value::Bool(false)]).unwrap_or(false) {
             let pollInterval: i64 = self.safe_integer_k(&self.options, "signInPollInterval", &[Value::Int(100)]).as_i64().unwrap_or(100);
             let maxWait: i64 = self.safe_integer_k(&self.options, "signInMaxWait", &[Value::Int(60000)]).as_i64().unwrap_or(60000);
             let mut waited: i64 = 0;
-            while matches!(self.safe_bool_k(&self.options, "signInInProgress", &[Value::Bool(false)]), Value::Bool(true)) && (waited < maxWait) {
+            while self.safe_bool_k_opt(&self.options, "signInInProgress", &[Value::Bool(false)]).unwrap_or(false) && (waited < maxWait) {
                 self.sleep(Value::from(pollInterval)).await;
                 waited = (waited + pollInterval);
             }
@@ -2819,7 +2821,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {boolean} whether the current session can be used
  */
     pub fn ibkr_is_authenticated(&self) -> Value {
-        if !matches!(self.safe_bool_k(&self.options, "useGateway", &[Value::Bool(false)]), Value::Bool(true)) {
+        if !self.safe_bool_k_opt(&self.options, "useGateway", &[Value::Bool(false)]).unwrap_or(false) {
             return self.ibkr_has_fresh_session_token();
         }
         let authenticatedTimestamp: Option<i64> = self.safe_integer_k(&self.options, "gatewayAuthenticatedTimestamp", &[]).as_i64();
@@ -2936,7 +2938,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < retries } {
             self.sleep(Value::from(retryDelay)).await;
             response = self.call_method_t("webapi_post_v1_api_iserver_auth_status", &[&params]).await;
-            if matches!(self.safe_bool_k(&response, "authenticated", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&response, "authenticated", &[Value::Bool(false)]).unwrap_or(false) {
                 break;
             }
         }
@@ -2992,7 +2994,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  */
     pub async fn ibkr_gateway_schedule_regain(&mut self) -> Value {
         let regainDelay: i64 = self.ibkr_gateway_regain_delay().as_i64().unwrap_or_default();
-        if (regainDelay <= 0) || matches!(self.safe_bool_k(&self.options, "gatewayRegainScheduled", &[Value::Bool(false)]), Value::Bool(true)) {
+        if (regainDelay <= 0) || self.safe_bool_k_opt(&self.options, "gatewayRegainScheduled", &[Value::Bool(false)]).unwrap_or(false) {
             return Value::Bool(false);
         }
         let lostTimestamp: Option<i64> = self.safe_integer_k(&self.options, "gatewaySessionLostTimestamp", &[Value::Int(self.milliseconds())]).as_i64();
@@ -3057,7 +3059,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  */
     pub async fn ibkr_gateway_start_keep_alive(&mut self) -> Value {
         let keepAlive: bool = self.safe_bool_k_opt(&self.options, "gatewayKeepAlive", &[Value::Bool(true)]).unwrap_or(true);
-        if !keepAlive || matches!(self.safe_bool_k(&self.options, "gatewayKeepAliveStarted", &[Value::Bool(false)]), Value::Bool(true)) {
+        if !keepAlive || self.safe_bool_k_opt(&self.options, "gatewayKeepAliveStarted", &[Value::Bool(false)]).unwrap_or(false) {
             return Value::Bool(keepAlive);
         }
         let interval: i64 = self.safe_integer_k(&self.options, "gatewayKeepAliveInterval", &[Value::Int(60000)]).as_i64().unwrap_or(60000);
@@ -3105,7 +3107,7 @@ if _try_result.is_err() {
             //
             let iserver: crate::value::Dict = self.safe_dict_k_t(&response, "iserver");
             let authStatus: crate::value::Dict = self.safe_dict_k_t(&iserver, "authStatus");
-            if matches!(self.safe_bool_k(&authStatus, "authenticated", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&authStatus, "authenticated", &[Value::Bool(false)]).unwrap_or(false) {
                 if (self.safe_integer_k(&self.options, "gatewaySessionLostTimestamp", &[]) == Value::Null) {
                     { let __be_tmp = Value::Int(self.milliseconds()); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("gatewayAuthenticatedTimestamp".into(), __be_tmp); } }
                 }
@@ -3460,7 +3462,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub async fn fetch_sec_with_details(&mut self, plainEntries: impl Into<crate::Value>) -> crate::value::List {
         let plainEntries: Value = plainEntries.into();
-        let detailIds: Vec<Value> = Value::Array(plainEntries.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let detailIds: Vec<Value> = Value::Array(plainEntries.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         let mut entries: Vec<Value> = Vec::new();
         let numDetails: i64 = detailIds.len() as i64;
         if (numDetails == 0) {
@@ -4575,16 +4577,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn ibkr_period(&self, duration: i64, limit: i64) -> Option<String> {
-        let duration: Value = duration.into();
         // duration of one bar in seconds, the period is expressed in the largest fitting unit
-        let total: i64 = (duration.as_i64().unwrap_or_default() * Some(limit).unwrap_or_default());
-        if duration.as_f64().unwrap_or(f64::NAN) < ((3600i64) as f64) {
+        let total: i64 = (Some(duration).unwrap_or_default() * Some(limit).unwrap_or_default());
+        if (duration as f64) < ((3600i64) as f64) {
             return Some(format!("{}{}", Value::from(self.number_to_string(Value::from(self.parse_to_int(Value::Float(((total as f64) / 60.0)))))), Value::Str("min".into())));
-        }  else if duration.as_f64().unwrap_or(f64::NAN) < ((86400i64) as f64) {
+        }  else if (duration as f64) < ((86400i64) as f64) {
             return Some(format!("{}{}", Value::from(self.number_to_string(Value::from(self.parse_to_int(Value::Float(((total as f64) / 3600.0)))))), Value::Str("h".into())));
-        }  else if duration.as_f64().unwrap_or(f64::NAN) < ((604800i64) as f64) {
+        }  else if (duration as f64) < ((604800i64) as f64) {
             return Some(format!("{}{}", Value::from(self.number_to_string(Value::from(self.parse_to_int(Value::Float(((total as f64) / 86400.0)))))), Value::Str("d".into())));
-        }  else if duration.as_f64().unwrap_or(f64::NAN) < ((2592000i64) as f64) {
+        }  else if (duration as f64) < ((2592000i64) as f64) {
             return Some(format!("{}{}", Value::from(self.number_to_string(Value::from(self.parse_to_int(Value::Float(((total as f64) / 604800.0)))))), Value::Str("w".into())));
         }
         // monthly bars, long month periods (e.g. "1000m") are rejected with "Chart data unavailable", so they are expressed in years
@@ -5086,9 +5087,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -5104,7 +5105,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("orderId".to_string(), id.clone());
+                m.insert("orderId".to_string(), Value::from(id));
             m
         });
         let mut response: Option<crate::value::Dict> = None;
@@ -5376,7 +5377,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
             self.sleep(Value::from(retryDelay)).await;
         }
         let mut response: Value = self.webapi_get_v1_api_iserver_account_orders(&[&Value::from(&query)]).await;
-        if !matches!(self.safe_bool_k(&response, "snapshot", &[Value::Bool(true)]), Value::Bool(true)) {
+        if !self.safe_bool_k_opt(&response, "snapshot", &[Value::Bool(true)]).unwrap_or(true) {
             // the first request of a session only starts the order subscription
             self.sleep(Value::from(retryDelay)).await;
             response = self.webapi_get_v1_api_iserver_account_orders(&[&Value::Dict(query)]).await;
@@ -5902,11 +5903,11 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
         // with the client portal gateway signIn () never sets a live session token, so besides options.useGateway
         // the requests are routed to the gateway when there is no live session token and oauth is not configured
         // (e.g. public calls like fetchOpenInterests made before any private call)
-        let useGatewayOption: Value = self.safe_bool_k(&self.options, "useGateway", &[Value::Bool(false)]);
+        let useGatewayOption: bool = self.safe_bool_k_opt(&self.options, "useGateway", &[]).unwrap_or(false);
         let hasLiveSessionToken: bool = self.safe_string_k(&self.options, "liveSessionToken", &[]) != Value::Null;
         let oauthConfigured: bool = (self.safe_string_k(&self.options, "encryptionPemPath", &[]) != Value::Null) && (self.safe_string_k(&self.options, "dhParamPemPath", &[]) != Value::Null);
         let isLiveSessionTokenRequest: bool = Some(path).unwrap_or("").ends_with("v1/api/oauth/live_session_token");
-        return Value::Bool(useGatewayOption.as_bool() == Some(true) || (!hasLiveSessionToken && !oauthConfigured && !isLiveSessionTokenRequest));
+        return Value::Bool(useGatewayOption || (!hasLiveSessionToken && !oauthConfigured && !isLiveSessionTokenRequest));
 
     Value::Null
 }
@@ -5941,7 +5942,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
 }));
         // every non-auth call renews an expired live session token (or re-checks the gateway session) first,
         // so methods that do not call authenticate () themselves never send a stale token
-        if !(self.ibkr_is_auth_request(path.as_str().unwrap_or_default()).as_bool() == Some(true)) && !matches!(self.safe_bool_k(&self.options, "signInInProgress", &[Value::Bool(false)]), Value::Bool(true)) {
+        if !(self.ibkr_is_auth_request(path.as_str().unwrap_or_default()).as_bool() == Some(true)) && !self.safe_bool_k_opt(&self.options, "signInInProgress", &[Value::Bool(false)]).unwrap_or(false) {
             self.authenticate(&[]).await;
         }
         // right after a new brokerage session is opened, IBKR may still reject trading endpoints with
@@ -5982,10 +5983,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     pub fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &indexmap::IndexMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&indexmap::IndexMap<String, Value>>, requestBody: Option<&str>) -> Option<bool> {
-        let url: Value = url.into();
-        let method: Value = method.into();
-        let body: Value = body.into();
-        if (code == 401) && matches!(self.safe_bool_k(&self.options, "useGateway", &[Value::Bool(false)]), Value::Bool(true)) {
+        if (code == 401) && self.safe_bool_k_opt(&self.options, "useGateway", &[Value::Bool(false)]).unwrap_or(false) {
             // the gateway answers every request with 401 once its sso login is lost (daily reset, container restart, competing login)
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("gatewayAuthenticatedTimestamp".into(), Value::Null); }
             let gatewayUrl: Option<String> = self.safe_string_k_opt(&self.options, "gatewayUrl", &[]);

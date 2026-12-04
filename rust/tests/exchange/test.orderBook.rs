@@ -10,7 +10,7 @@ use super::*;
 
 pub fn testOrderBook(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut orderbook: Value, mut symbol: Value) {
     // prediction-market structures are keyed by an outcome handle, not a `symbol`
-    if matches!(exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
         skippedProperties = exchange.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::Bool(true));

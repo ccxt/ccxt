@@ -37,8 +37,10 @@ impl Derive {
         let described = Derive::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -215,7 +217,7 @@ impl Derive {
         })]).as_map().cloned().unwrap_or_default();
         let previousValue: i64 = self.safe_integer(&options, Value::from(url), &[Value::Int(0)]).as_i64().unwrap_or(0);
         let newValue: i64 = (previousValue + 1);
-        options.insert(crate::runtime::stringify_param(&Value::from(url)), Value::from(newValue));
+        options.insert(url.to_string(), Value::from(newValue));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("requestId".into(), Value::Map(options)); }
         return newValue;
 }
@@ -780,9 +782,9 @@ impl Derive {
  * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
     pub async fn watch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(since), Value::from(limit), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(since), Value::from(limit), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbol = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -795,7 +797,7 @@ impl Derive {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let topic: String = format!("{}{}", "trades.", marketId);
         let request: indexmap::IndexMap<String, Value> = ({
@@ -811,7 +813,7 @@ impl Derive {
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("name".to_string(), Value::from(topic.as_str()));
-                m.insert("symbol".to_string(), symbol.clone());
+                m.insert("symbol".to_string(), Value::from(symbol));
                 m.insert("params".to_string(), params);
             m
         });
@@ -820,7 +822,7 @@ impl Derive {
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(Some((market).symbol.as_str()), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(&trades, symbol.as_str(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, Some(symbol), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -870,7 +872,7 @@ impl Derive {
         if (!authenticated) {
             let requestId: i64 = self.request_id(url.as_deref().unwrap_or_default());
             let now: Option<String> = self.number_to_string(Value::Int(self.nonce()));
-            let signature: Option<String> = self.parent.sign_message(now.as_deref().unwrap_or_default(), (self.privateKey.clone()).as_str().unwrap_or_default());
+            let signature: Option<String> = self.parent.sign_message(now.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
             let configuredWalletAddress: Option<String> = self.safe_string_k_opt(&self.options, "deriveWalletAddress", &[]);
             // v3: the owner wallet is the user's own EOA
             let deriveWalletAddress: Option<String> = (if ((configuredWalletAddress.is_none()) || (configuredWalletAddress.as_deref() == Some(""))) { self.walletAddress.as_str().map(str::to_owned) } else { configuredWalletAddress });
@@ -1479,7 +1481,7 @@ impl Derive {
         if let Some(__d) = &mut position { std::sync::Arc::make_mut(__d).insert("side".into(), Value::from(side)); }
         if let Some(__d) = &mut position { std::sync::Arc::make_mut(__d).insert("lastUpdateTimestamp".into(), Value::Int(self.milliseconds())); }
         if let Some(__d) = &mut position { std::sync::Arc::make_mut(__d).insert("info".into(), entry); }
-        cache.append(position.clone().map_or(Value::Null, Value::Dict));
+        cache.append(Value::from(&position));
         return position.unwrap_or_default();
 }
 

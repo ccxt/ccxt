@@ -36,8 +36,10 @@ impl Foxbit {
         let described = Foxbit::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -168,7 +170,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
         m.insert("symbol".to_string(), self.safe_string_k(&marketResolved, "symbol", &[]));
         m.insert("type".to_string(), self.safe_string_k(order, "type", &[]));
         m.insert("timeInForce".to_string(), self.safe_string_k(order, "time_in_force", &[]));
-        m.insert("postOnly".to_string(), self.safe_bool_k(order, "post_only", &[]));
+        m.insert("postOnly".to_string(), self.safe_bool_k_opt(order, "post_only", &[]).map_or(Value::Null, Value::Bool));
         m.insert("reduceOnly".to_string(), Value::Null);
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), self.parse_number(price.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -428,14 +430,14 @@ impl crate::exchange::DerivedExchange for Foxbit {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("name".to_string(), name.map(Value::from).unwrap_or(Value::Null));
         m.insert("active".to_string(), Value::Bool(true));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("deposit".to_string(), self.safe_bool_k(&depositInfo, "enabled", &[Value::Bool(false)]));
         m.insert("withdraw".to_string(), self.safe_bool_k(&withdrawInfo, "enabled", &[Value::Bool(false)]));
         m.insert("fee".to_string(), self.safe_number_k(&withdrawInfo, "fee", &[]));
-        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(rawCurrency, "precision", &[])]), &[]));
+        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&rawCurrency, "precision", &[])]), &[]));
         m.insert("limits".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("amount".to_string(), Value::Map({
@@ -459,6 +461,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
     m
 }));
         m.insert("networks".to_string(), Value::Map(parsedNetworks));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
@@ -1812,7 +1815,6 @@ impl Foxbit {
     }
 
     pub async fn fetch_orders_by_status(&mut self, status: Option<&str>, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, optional_args: &[Value]) -> crate::value::List {
-        let limit: Value = limit.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1833,9 +1835,9 @@ impl Foxbit {
         if (since.is_some()) {
             request.insert("start_time".into(), self.iso8601(Value::from(since)));
         }
-        if (limit != Value::Null) {
-            request.insert("page_size".into(), limit.clone());
-            if limit.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64) {
+        if (limit.is_some()) {
+            request.insert("page_size".into(), Value::from(limit));
+            if limit.map_or(f64::NAN, |__n| __n as f64) > ((100i64) as f64) {
                 request.insert("page_size".into(), Value::Int(100));
             }
         }
@@ -2681,7 +2683,7 @@ impl Foxbit {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -2763,7 +2765,7 @@ impl Foxbit {
     pub fn parse_trading_fee(&self, entry: &crate::value::Dict, market: Option<&crate::types::Market>) -> crate::value::Dict {
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(entry.clone()));
+        m.insert("info".to_string(), Value::from(entry));
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("maker".to_string(), self.safe_number_k(&entry, "maker", &[]));
         m.insert("taker".to_string(), self.safe_number_k(&entry, "taker", &[]));

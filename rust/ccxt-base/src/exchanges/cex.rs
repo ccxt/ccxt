@@ -36,8 +36,10 @@ impl Cex {
         let described = Cex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -95,7 +97,7 @@ impl crate::exchange::DerivedExchange for Cex {
         let marketResolved: crate::types::Market = self.safe_market(None, market, &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -105,9 +107,10 @@ impl crate::exchange::DerivedExchange for Cex {
         m.insert("takerOrMaker".to_string(), Value::Null);
         m.insert("side".to_string(), self.safe_string_lower_k(&trade, "side", &[]));
         m.insert("price".to_string(), self.safe_string_k(&trade, "price", &[]));
-        m.insert("amount".to_string(), self.safe_string_k(trade, "amount", &[]));
+        m.insert("amount".to_string(), self.safe_string_k(&trade, "amount", &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -474,8 +477,8 @@ impl crate::exchange::DerivedExchange for Cex {
         m.insert("name".to_string(), Value::Null);
         m.insert("type".to_string(), Value::from(type_var));
         m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), self.safe_bool_k(&rawCurrency, "walletDeposit", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(&rawCurrency, "walletWithdrawal", &[]));
+        m.insert("deposit".to_string(), self.safe_bool_k_opt(&rawCurrency, "walletDeposit", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("withdraw".to_string(), self.safe_bool_k_opt(&rawCurrency, "walletWithdrawal", &[]).map_or(Value::Null, Value::Bool));
         m.insert("fee".to_string(), Value::Null);
         m.insert("precision".to_string(), Value::from(currencyPrecision));
         m.insert("limits".to_string(), Value::Map({
@@ -1700,12 +1703,13 @@ impl Cex {
     pub fn parse_trading_fee(&self, mut fee: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("maker".to_string(), self.safe_number_k(&fee, "percent", &[]));
-        m.insert("taker".to_string(), self.safe_number_k(fee, "percent", &[]));
+        m.insert("taker".to_string(), self.safe_number_k(&fee, "percent", &[]));
         m.insert("percentage".to_string(), Value::Null);
         m.insert("tierBased".to_string(), Value::Null);
+        m.insert("info".to_string(), fee);
     m
 });
 
@@ -2471,11 +2475,11 @@ impl Cex {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
-        let mut transfer: Value = Value::Null;
+        let mut transfer: Option<crate::value::Dict> = None;
         if (toAccount.as_str() != Some("")) && (fromAccount.as_str() != Some("")) {
-            transfer = Value::Dict(self.transfer_between_sub_accounts(code.as_str().unwrap_or_default(), amount, fromAccount.as_str().unwrap_or_default(), toAccount.as_str().unwrap_or_default(), &[&Value::from(&params)]).await);
+            transfer = Some(self.transfer_between_sub_accounts(code.as_str().unwrap_or_default(), amount, fromAccount.as_str().unwrap_or_default(), toAccount.as_str().unwrap_or_default(), &[&Value::from(&params)]).await);
         }  else {
-            transfer = Value::Dict(self.transfer_between_main_and_sub_account(code.as_str().unwrap_or_default(), amount, fromAccount.as_str().unwrap_or_default(), toAccount.as_str().unwrap_or_default(), &[&Value::Dict(params)]).await);
+            transfer = Some(self.transfer_between_main_and_sub_account(code.as_str().unwrap_or_default(), amount, fromAccount.as_str().unwrap_or_default(), toAccount.as_str().unwrap_or_default(), &[&Value::Dict(params)]).await);
         }
         let fillResponseFromRequest: Option<bool> = self.handle_option(Value::Str("transfer".into()), Value::Str("fillResponseFromRequest".into()), &[Value::Bool(true)]).as_bool();
         let mut filled: indexmap::IndexMap<String, Value> = ({
@@ -2486,7 +2490,7 @@ impl Cex {
             filled.insert("fromAccount".into(), fromAccount);
             filled.insert("toAccount".into(), toAccount);
         }
-        return self.extend(transfer, &[Value::Map(filled)]);
+        return self.extend(Value::from(&transfer), &[Value::Map(filled)]);
         Value::Null
         }).await?))
     }

@@ -36,8 +36,10 @@ impl Hollaex {
         let described = Hollaex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -258,8 +260,8 @@ impl crate::exchange::DerivedExchange for Hollaex {
         if (self.currencies_by_id.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " currencies not loaded")));
         }
-        let currenciesById: Value = Value::from(&self.currencies_by_id);
-        let currencyIds: Vec<Value> = Value::Array(currenciesById.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let currenciesById: Option<&crate::value::Dict> = self.currencies_by_id.as_ref();
+        let currencyIds: Vec<Value> = Value::Array(currenciesById.map(|__d| __d.as_ref()).map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
@@ -366,11 +368,11 @@ impl crate::exchange::DerivedExchange for Hollaex {
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("numericId".to_string(), self.safe_integer_k(&rawCurrency, "id", &[]));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "fullname", &[]));
-        m.insert("active".to_string(), self.safe_bool_k(&rawCurrency, "active", &[]));
-        m.insert("deposit".to_string(), self.safe_bool_k(&rawCurrency, "allow_deposit", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(&rawCurrency, "allow_withdrawal", &[]));
+        m.insert("active".to_string(), self.safe_bool_k_opt(&rawCurrency, "active", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("deposit".to_string(), self.safe_bool_k_opt(&rawCurrency, "allow_deposit", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("withdraw".to_string(), self.safe_bool_k_opt(&rawCurrency, "allow_withdrawal", &[]).map_or(Value::Null, Value::Bool));
         m.insert("fee".to_string(), self.safe_number_k(&rawCurrency, "withdrawal_fee", &[]));
         m.insert("precision".to_string(), self.safe_number_k(&rawCurrency, "increment_unit", &[]));
         m.insert("limits".to_string(), Value::Map({
@@ -378,7 +380,7 @@ impl crate::exchange::DerivedExchange for Hollaex {
         m.insert("amount".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), self.safe_number_k(&rawCurrency, "min", &[]));
-        m.insert("max".to_string(), self.safe_number_k(rawCurrency, "max", &[]));
+        m.insert("max".to_string(), self.safe_number_k(&rawCurrency, "max", &[]));
     m
 }));
         m.insert("withdraw".to_string(), Value::Map({
@@ -391,6 +393,7 @@ impl crate::exchange::DerivedExchange for Hollaex {
 }));
         m.insert("networks".to_string(), Value::Map(networks));
         m.insert("type".to_string(), Value::from(type_var));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
@@ -499,19 +502,18 @@ impl crate::exchange::DerivedExchange for Hollaex {
 
     None
 }
-    fn parse_conversion(&self, conversion: impl Into<crate::Value>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
-        let conversion: Value = conversion.into();
-        let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&conversion, "expiry", &[]));
-        let fromCoin: Option<String> = self.safe_string_k_opt(&conversion, "spending_currency", &[]);
-        let toCoin: Option<String> = self.safe_string_k_opt(&conversion, "receiving_currency", &[]);
+    fn parse_conversion(&self, conversion: Option<&crate::value::Dict>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
+        let timestamp: Option<i64> = self.parse8601(self.safe_string_k(conversion, "expiry", &[]));
+        let fromCoin: Option<String> = self.safe_string_k_opt(conversion, "spending_currency", &[]);
+        let toCoin: Option<String> = self.safe_string_k_opt(conversion, "receiving_currency", &[]);
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), conversion.clone());
+        m.insert("info".to_string(), Value::from(conversion));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("id".to_string(), Value::Null);
         m.insert("fromCurrency".to_string(), self.safe_currency_code(fromCoin.as_deref(), fromCurrency).map(Value::from).unwrap_or(Value::Null));
-        m.insert("fromAmount".to_string(), self.safe_number_k(&conversion, "spending_amount", &[]));
+        m.insert("fromAmount".to_string(), self.safe_number_k(conversion, "spending_amount", &[]));
         m.insert("toCurrency".to_string(), self.safe_currency_code(toCoin.as_deref(), toCurrency).map(Value::from).unwrap_or(Value::Null));
         m.insert("toAmount".to_string(), self.safe_number_k(conversion, "receiving_amount", &[]));
         m.insert("price".to_string(), Value::Null);
@@ -521,8 +523,7 @@ impl crate::exchange::DerivedExchange for Hollaex {
 
     Value::Null
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //    "bch":{
         //        "id":4,
@@ -555,7 +556,7 @@ impl crate::exchange::DerivedExchange for Hollaex {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), fee.clone());
+                m.insert("info".to_string(), Value::from(fee));
                 m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("fee".to_string(), Value::Null);
@@ -574,11 +575,11 @@ impl crate::exchange::DerivedExchange for Hollaex {
             let m = indexmap::IndexMap::new();
             m
         });
-        let allowWithdrawal: bool = self.safe_bool_k_opt(&fee, "allow_withdrawal", &[Value::Bool(false)]).unwrap_or(false);
+        let allowWithdrawal: bool = self.safe_bool_k_opt(fee, "allow_withdrawal", &[Value::Bool(false)]).unwrap_or(false);
         if allowWithdrawal {
             result.insert("withdraw".into(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), self.safe_number_k(&fee, "withdrawal_fee", &[]));
+        m.insert("fee".to_string(), self.safe_number_k(fee, "withdrawal_fee", &[]));
         m.insert("percentage".to_string(), Value::Bool(false));
     m
 }));
@@ -1931,7 +1932,7 @@ impl Hollaex {
         }
         let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_quick_trade(&[&__ws_arg_5]).await.unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &response, Some(&fromCurrency), Some(&toCurrency));
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&response), Some(&fromCurrency), Some(&toCurrency));
         Value::Null
         }).await?))
     }
@@ -2073,9 +2074,9 @@ impl Hollaex {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2086,7 +2087,7 @@ impl Hollaex {
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("order_id".to_string(), id.clone());
+                m.insert("order_id".to_string(), Value::from(id));
             m
         });
         let __ws_arg_9 = self.extend(Value::Map(request), &[&params]);
@@ -2230,10 +2231,10 @@ impl Hollaex {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2252,13 +2253,13 @@ impl Hollaex {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
                 m.insert("side".to_string(), side);
                 m.insert("size".to_string(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
-                m.insert("type".to_string(), type_var.clone());
+                m.insert("type".to_string(), Value::from(type_var));
             m
         });
         let triggerPrice: Option<f64> = self.safe_number_n(&params, Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), Value::Str("stop".into())]), &[]).as_f64();
         let meta: crate::value::Dict = self.safe_dict_k_t(&params, "meta");
         let exchangeSpecificParam: bool = self.safe_bool_k_opt(&meta, "post_only", &[Value::Bool(false)]).unwrap_or(false);
-        let isMarketOrder: bool = type_var.as_str() == Some("market");
+        let isMarketOrder: bool = type_var == "market";
         let postOnly: bool = self.is_post_only(isMarketOrder, (exchangeSpecificParam == true), &[&params]);
         if !isMarketOrder {
             request.insert("price".into(), Value::from(self.price_to_precision(symbol.as_str(), price)));

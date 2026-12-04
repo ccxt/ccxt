@@ -36,8 +36,10 @@ impl Paradex {
         let described = Paradex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -154,7 +156,7 @@ impl crate::exchange::DerivedExchange for Paradex {
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("order".to_string(), self.safe_string_k(&trade, "order_id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -168,11 +170,12 @@ impl crate::exchange::DerivedExchange for Paradex {
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), self.safe_string_k(trade, "fee", &[]));
+        m.insert("cost".to_string(), self.safe_string_k(&trade, "fee", &[]));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), Value::Null);
     m
 }));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -699,8 +702,7 @@ impl crate::exchange::DerivedExchange for Paradex {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "symbol": "BTC-USD-PERP",
@@ -718,18 +720,18 @@ impl crate::exchange::DerivedExchange for Paradex {
         //         "price_change_rate_24h": "0.009032"
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(&interest, "created_at", &[]).as_i64();
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let timestamp: Option<i64> = self.safe_integer_k(interest, "created_at", &[]).as_i64();
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("openInterestAmount".to_string(), self.safe_string_k(&interest, "open_interest", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_string_k(interest, "open_interest", &[]));
         m.insert("openInterestValue".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -990,9 +992,9 @@ impl crate::exchange::DerivedExchange for Paradex {
         }
         // the id names the expiry day only, the hour depends on the underlying
         let datetime: Option<String> = self.convert_expire_date(expiryDate.as_deref()).as_str().map(str::to_owned);
-        let timestamp: Value = Value::from(self.parse8601(Value::from(datetime.as_deref())));
+        let timestamp: Option<i64> = self.parse8601(Value::from(datetime.as_deref()));
         let mut active: Option<bool> = None;
-        if (timestamp != Value::Null) && (self.sum(&[timestamp.clone(), Value::Int(86400000)]).as_f64().unwrap_or(f64::NAN) <= Value::Int(self.milliseconds()).as_f64().unwrap_or(f64::NAN)) {
+        if (timestamp.is_some()) && (self.sum(&[Value::from(timestamp), Value::Int(86400000)]).as_f64().unwrap_or(f64::NAN) <= Value::Int(self.milliseconds()).as_f64().unwrap_or(f64::NAN)) {
             active = Some(false);
         }
         let strikeInId: Option<String> = (if let Some(__s) = strike.as_deref() { Some(__s.replace(".", "_")) } else { None });
@@ -1020,7 +1022,7 @@ impl crate::exchange::DerivedExchange for Paradex {
         m.insert("margin".to_string(), Value::Bool(false));
         m.insert("contract".to_string(), Value::Bool(true));
         m.insert("contractSize".to_string(), self.parse_number(Value::Str("1".into()), &[]));
-        m.insert("expiry".to_string(), timestamp);
+        m.insert("expiry".to_string(), Value::from(timestamp));
         m.insert("expiryDatetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
         m.insert("optionType".to_string(), (if (optionType == "C") { Value::Str("call".into()) } else { Value::Str("put".into()) }));
         m.insert("strike".to_string(), self.parse_number(strike.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -1083,7 +1085,7 @@ impl crate::exchange::DerivedExchange for Paradex {
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", self.implode_hostname(baseApiUrl.map(Value::from).unwrap_or(Value::Null)), Value::Str("/".into())).into()), self.implode_params(Value::from(pathValue.as_str()), &params));
         let query: Value = self.omit(params, self.extract_params(Value::from(pathValue.as_str())), &[]);
         if (apiName.as_deref() == Some("public")) {
-            if ((Value::Array(query.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(query.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 url.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(query, &[])));
             }
         }  else if (apiName.as_deref() == Some("private")) {
@@ -2493,7 +2495,7 @@ impl Paradex {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (data.len() as i64) } {
             let assetKind: Option<String> = self.safe_string_k_opt(data.get(i as usize).cloned().unwrap_or(Value::Null), "asset_kind", &[]);
-            if matches!(self.safe_bool(&assetKinds, assetKind.map(Value::from).unwrap_or(Value::Null), &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_opt(&assetKinds, assetKind.map(Value::from).unwrap_or(Value::Null), &[Value::Bool(false)]).unwrap_or(false) {
                 wanted.push(data.get(i as usize).cloned().unwrap_or(Value::Null));
             }
         }
@@ -2804,7 +2806,7 @@ impl Paradex {
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("market".to_string(), self.summary_market_id(&[symbolsNormalized.clone().map_or(Value::Null, Value::Arr)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("market".to_string(), self.summary_market_id(&[Value::from(&symbolsNormalized)]).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_3 = self.extend(&request, &[&params]);
@@ -2979,7 +2981,7 @@ impl Paradex {
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("market".to_string(), self.summary_market_id(&[symbolsNormalized.clone().map_or(Value::Null, Value::Arr)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("market".to_string(), self.summary_market_id(&[Value::from(&symbolsNormalized)]).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_5 = self.extend(&request, &[&params]);
@@ -3231,7 +3233,7 @@ impl Paradex {
         //
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "results"));
         let interest: crate::value::Dict = data.get(0).cloned().unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &interest, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&interest), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -3307,7 +3309,7 @@ impl Paradex {
                 m
             });
             let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Dict(domain), Value::Map(messageTypes), Value::Map(message));
-            let signature: Option<String> = self.sign_message(Value::from(&msg), (self.privateKey.clone()).as_str().unwrap_or_default());
+            let signature: Option<String> = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
             let account: indexmap::IndexMap<String, Value> = self.retrieve_stark_account(signature.map(Value::from).unwrap_or(Value::Null), self.safe_string_k(&systemConfig, "paraclear_account_hash", &[]), self.safe_string_k(&systemConfig, "paraclear_account_proxy_hash", &[])).as_map().cloned().unwrap_or_default();
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("paradexAccount".into(), Value::Map(account)); }
         }
@@ -3779,9 +3781,9 @@ impl Paradex {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn edit_order(&mut self, id: &str, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let symbol = __it.next().unwrap_or_default();
         let type_var = __it.next().unwrap_or_default();
         let side = __it.next().unwrap_or_default();
@@ -3805,8 +3807,8 @@ impl Paradex {
         request = self.omit(request, &["instruction", "client_id", "flags", "recv_window"], &[]);
         let editRequest: crate::value::Dict = self.extend_t(&request, &[Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("order_id".to_string(), id.clone());
-                m.insert("id".to_string(), id);
+                m.insert("order_id".to_string(), Value::from(id));
+                m.insert("id".to_string(), Value::from(id));
             m
         })]);
         request = Value::Dict(self.sign_order_request(&editRequest, &[Value::Bool(true)]).await);
@@ -5305,7 +5307,7 @@ impl Paradex {
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(true), &Value::Bool(true), &Value::Bool(true)]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("market".to_string(), self.summary_market_id(&[symbolsNormalized.clone().map_or(Value::Null, Value::Arr)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("market".to_string(), self.summary_market_id(&[Value::from(&symbolsNormalized)]).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_34 = self.extend(&request, &[&params]);

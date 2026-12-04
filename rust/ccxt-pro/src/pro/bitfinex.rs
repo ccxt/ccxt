@@ -37,8 +37,10 @@ impl Bitfinex {
         let described = Bitfinex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -68,7 +70,7 @@ impl crate::exchange_generated::ExchangeBase for Bitfinex {
                 "parse_ws_balance" => Value::Dict(self.parse_ws_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ws_order_row" => Value::Dict(self.parse_ws_order_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_ticker" => Value::Dict(self.parse_ws_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "subscribe" => self.subscribe(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..]).await,
                 "subscribe_private" => self.subscribe_private(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default()).await,
                 "un_subscribe" => self.un_subscribe(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
@@ -112,7 +114,7 @@ impl Bitfinex {
             "parse_ws_balance" => { Value::Dict(self.parse_ws_balance(args.get(0).copied().cloned().unwrap_or(crate::Value::Null))); },
             "parse_ws_order_row" => { Value::Dict(self.parse_ws_order_row(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ticker" => { Value::Dict(self.parse_ws_ticker(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
-            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
+            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "subscribe" => crate::exchange_stubs::enqueue_spawn("subscribe", args.iter().copied().cloned().collect::<Vec<_>>()),
             "subscribe_private" => crate::exchange_stubs::enqueue_spawn("subscribe_private", args.iter().copied().cloned().collect::<Vec<_>>()),
             "un_subscribe" => crate::exchange_stubs::enqueue_spawn("un_subscribe", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -656,11 +658,11 @@ impl Bitfinex {
         //
         let name: String = "myTrade".to_string();
         let mut data: Option<crate::value::List> = self.safe_list_o(message, Value::Int(2));
-        let trade: crate::value::Dict = self.parse_ws_trade(Value::Map({
+        let trade: crate::value::Dict = self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("result".to_string(), data.map_or(Value::Null, Value::Arr));
             m
-        }), None);
+        })).as_ref(), None);
         let symbol: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
         let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -730,11 +732,11 @@ impl Bitfinex {
                 let mut __for_first_1: bool = true;
                 while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < length } {
                 let index: Value = Value::Int((((length - i)) - 1));
-                let parsed: crate::value::Dict = self.parse_ws_trade(Value::Map({
+                let parsed: crate::value::Dict = self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("result".to_string(), self.safe_list(&trades, index, &[]));
                     m
-                }), Some(&market));
+                })).as_ref(), Some(&market));
                 stored.append(Value::Dict(parsed));
             }
             }
@@ -745,11 +747,11 @@ impl Bitfinex {
                 return;
             }
             let trade: crate::value::List = self.safe_list_t(message, Value::Int(2));
-            let parsed: crate::value::Dict = self.parse_ws_trade(Value::Map({
+            let parsed: crate::value::Dict = self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("result".to_string(), Value::Arr(trade));
                 m
-            }), Some(&market));
+            })).as_ref(), Some(&market));
             stored.append(Value::Dict(parsed));
         }
         if (channel.is_some()) {
@@ -758,10 +760,9 @@ impl Bitfinex {
         }
 }
 
-    pub fn parse_ws_trade(&self, tradeResult: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let mut tradeResult: Value = tradeResult.into();
+    pub fn parse_ws_trade(&self, tradeResult: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         let __tradeResult_empty = indexmap::IndexMap::new();
-        let tradeResult = tradeResult.as_map().unwrap_or(&__tradeResult_empty);
+        let tradeResult = tradeResult.map(|__d| __d.as_ref()).unwrap_or(&__tradeResult_empty);
         //
         //    [
         //        1128060969, // id

@@ -36,21 +36,24 @@ pub async fn testFetchCurrencies(mut exchange: Value, mut skippedProperties: Val
         let mut skipActive: Value = (Value::Bool(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("activeCurrenciesQuota"))));
         let skipMajorCurrencyCheck: bool = matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("activeMajorCurrencies"));
         {
-                        let mut i: i64 = 0;
+                        let mut i: Value = Value::Int(0);
             let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; (i as f64) < currenciesLength.as_f64().unwrap_or(f64::NAN) } {
-            let currency: Value = values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+            while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < currenciesLength.as_f64().unwrap_or(f64::NAN) } {
+            let currency: Value = exchange.safe_dict(&values, i.clone(), &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
             testCurrency(exchange.clone(), skippedProperties.clone(), method.clone(), currency.clone());
             // detailed check for deposit/withdraw
-            let active: Option<bool> = exchange.safe_bool(&currency, Value::Str("active".into()), &[]).as_bool();
+            let active: Option<bool> = exchange.safe_bool_k_opt(&currency, "active", &[]);
             if (active == Some(false)) {
                 numInactiveCurrencies = (match (&(numInactiveCurrencies), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
             }
             // ensure that major currencies are active and enabled for deposit and withdrawal
             let code: Option<String> = exchange.safe_string_opt(&currency, Value::Str("code".into()), &[]);
-            let withdraw: Option<bool> = exchange.safe_bool(&currency, Value::Str("withdraw".into()), &[]).as_bool();
-            let deposit: Option<bool> = exchange.safe_bool(&currency, Value::Str("deposit".into()), &[]).as_bool();
-            let isMicaCompliant: bool = exchange.safe_bool(exchange.options(), Value::Str("mica".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+            let withdraw: Option<bool> = exchange.safe_bool_k_opt(&currency, "withdraw", &[]);
+            let deposit: Option<bool> = exchange.safe_bool_k_opt(&currency, "deposit", &[]);
+            let isMicaCompliant: bool = exchange.safe_bool_k_opt(exchange.options(), "mica", &[Value::Bool(false)]).unwrap_or(false);
             let skipUsdtForMica: bool = (isMicaCompliant && (code.as_deref() == Some("USDT")));
             if exchange.in_array(Value::from(code.as_deref()), requiredActiveCurrencies.clone()) && !skipMajorCurrencyCheck && (!skipUsdtForMica) {
                 assert!((withdraw == Some(true)) && (deposit == Some(true)));
@@ -85,7 +88,7 @@ fn detectCurrencyConflicts(mut exchange: Value, mut currencyValues: Value) -> Va
         })]);
         let code: Value = currency.as_map().and_then(|__m| __m.get("code")).cloned().unwrap_or(Value::Null);
         if !(ids.as_map().is_some_and(|__m| code.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&code), currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
+            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(code.to_string(), currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
         }  else {
             let isDifferent: bool = (ids.as_map().and_then(|__m| code.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null) != currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
             assert!(!isDifferent);

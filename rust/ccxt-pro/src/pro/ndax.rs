@@ -37,8 +37,10 @@ impl Ndax {
         let described = Ndax::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -460,7 +462,7 @@ impl Ndax {
                 m
             });
             CacheShelves::ensure(&mut self.ohlcvs, &symbol);
-            let mut keys: Vec<Value> = Value::Array(self.timeframes.as_deref().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+            let mut keys: Vec<Value> = Value::Array(self.timeframes.as_deref().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
             {
                                 let mut j: i64 = 0;
                 let mut __for_first_2: bool = true;
@@ -504,7 +506,7 @@ impl Ndax {
                     }
                     stored.append(Value::from(vec![Value::from(candleTimestamp), self.safe_float(&previous, Value::Int(1), &[]), Value::from(high), Value::from(low), self.safe_float(&ohlcv, Value::Int(4), &[]), self.sum(&[self.safe_float(&ohlcv, Value::Int(5), &[]), self.safe_float(&previous, Value::Int(5), &[])])]));
                     if (marketId.is_some()) {
-                        marketUpdates.insert(crate::runtime::stringify_param(&timeframe), Value::Bool(true));
+                        marketUpdates.insert(timeframe.to_string(), Value::Bool(true));
                     }
                 }  else {
                     if length > 0 {
@@ -514,7 +516,7 @@ impl Ndax {
                     }
                     stored.append(Value::Arr(parsed));
                     if (marketId.is_some()) {
-                        marketUpdates.insert(crate::runtime::stringify_param(&timeframe), Value::Bool(true));
+                        marketUpdates.insert(timeframe.to_string(), Value::Bool(true));
                     }
                 }
             }

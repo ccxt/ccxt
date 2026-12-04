@@ -36,8 +36,10 @@ impl Hibachi {
         let described = Hibachi::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1558,7 +1560,7 @@ impl Hibachi {
             priceInternal = self.price_to_precision(symbol, &price);
         }
         let message: Value = self.order_message(Some(&market), nonce.clone(), feeRate.unwrap_or_default(), type_var, side, amount.as_f64(), price.as_f64());
-        let signature: Option<String> = self.sign_message(message, (self.privateKey.clone()).as_str().unwrap_or_default()).as_str().map(str::to_owned);
+        let signature: Option<String> = self.sign_message(message, self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
@@ -1716,7 +1718,7 @@ impl Hibachi {
         let makerFee: Value = self.safe_number_k(&market, "maker", &[Value::Int(0)]);
         let feeRate: Option<f64> = self.parse_number(crate::precise::Precise::stringMax(&Value::from(self.number_to_string(takerFee)), &Value::from(self.number_to_string(makerFee))), &[]).as_f64();
         let message: Value = self.order_message(Some(&market), nonce.clone(), feeRate.unwrap_or_default(), type_var, side, amount.as_f64(), price.as_f64());
-        let signature: Option<String> = self.sign_message(message, (self.privateKey.clone()).as_str().unwrap_or_default()).as_str().map(str::to_owned);
+        let signature: Option<String> = self.sign_message(message, self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("orderId".to_string(), Value::from(id));
@@ -1849,7 +1851,7 @@ impl Hibachi {
         let idbase16: String = self.int_to_base16(bigid, &[]);
         let idPadded: String = format!("{:0>16}", idbase16);
         let message: crate::value::Bytes = self.base16_to_binary(Value::from(idPadded), &[]);
-        let signature: Option<String> = self.sign_message(Value::from(&message), (self.privateKey.clone()).as_str().unwrap_or_default()).as_str().map(str::to_owned);
+        let signature: Option<String> = self.sign_message(Value::from(&message), self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("orderId".to_string(), Value::from(id));
@@ -1979,7 +1981,7 @@ impl Hibachi {
         let nonce16: String = self.int_to_base16(Value::from(nonce), &[]);
         let noncePadded: String = format!("{:0>16}", nonce16);
         let message: crate::value::Bytes = self.base16_to_binary(Value::from(noncePadded), &[]);
-        let signature: Option<String> = self.sign_message(Value::from(&message), (self.privateKey.clone()).as_str().unwrap_or_default()).as_str().map(str::to_owned);
+        let signature: Option<String> = self.sign_message(Value::from(&message), self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("accountId".to_string(), self.get_account_id());
@@ -2072,7 +2074,7 @@ impl Hibachi {
         let maxFees: Option<f64> = self.safe_number_k(&feeConfig, "withdrawalFees", &[]).as_f64();
         // Generate the signature
         let message: Value = self.encode_withdraw_message(Some(amount), maxFees, withdrawAddress.as_str());
-        let signature: Option<String> = self.sign_message(message, (self.privateKey.clone()).as_str().unwrap_or_default()).as_str().map(str::to_owned);
+        let signature: Option<String> = self.sign_message(message, self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("accountId".to_string(), self.get_account_id());
@@ -2924,7 +2926,7 @@ impl Hibachi {
         let marketId: Option<String> = self.safe_string_k_opt(&settlement, "symbol", &[]);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(settlement.clone()));
+        m.insert("info".to_string(), Value::from(settlement));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("price".to_string(), self.safe_number_k(&settlement, "indexPrice", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));

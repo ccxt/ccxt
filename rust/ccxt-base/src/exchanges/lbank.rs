@@ -36,8 +36,10 @@ impl Lbank {
         let described = Lbank::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -654,8 +656,7 @@ impl crate::exchange::DerivedExchange for Lbank {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         // * only used for fetchPrivateDepositWithdrawFees
         //
@@ -682,7 +683,7 @@ impl crate::exchange::DerivedExchange for Lbank {
         //        "coin": "ada"
         //    }
         //
-        let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(fee.clone()).as_map().cloned().unwrap_or_default();
+        let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(Value::from(fee)).as_map().cloned().unwrap_or_default();
         let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
         let networkList: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(fee, "networkList"));
         {
@@ -790,7 +791,7 @@ impl crate::exchange::DerivedExchange for Lbank {
 }), &[&signedQuery]), &[]);
             let auth: String = self.rawencode(__ws_arg_35, &[]);
             let encoded: crate::value::Bytes = self.encode(Value::from(auth));
-            let uppercaseHash: Value = Value::from(self.hash(&encoded, "md5", &[]).to_uppercase());
+            let uppercaseHash: String = self.hash(&encoded, "md5", &[]).to_uppercase();
             let mut sign: String = "".to_string();
             if (signatureMethod.as_deref() == Some("RSA")) {
                 let cacheSecretAsPem: bool = self.safe_bool_k_opt(&self.options, "cacheSecretAsPem", &[Value::Bool(true)]).unwrap_or(true);
@@ -799,14 +800,14 @@ impl crate::exchange::DerivedExchange for Lbank {
                 if cacheSecretAsPem && (cachedPem.is_some()) {
                     pem = cachedPem.map(Value::from).unwrap_or(Value::Null);
                 }  else {
-                    pem = self.convert_secret_to_pem((self.secret.clone()).as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
+                    pem = self.convert_secret_to_pem(self.secret.as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
                     if cacheSecretAsPem {
                         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pem".into(), pem.clone()); }
                     }
                 }
-                sign = self.rsa(uppercaseHash.as_str().unwrap_or(""), pem.as_str().unwrap_or(""), "sha256");
+                sign = self.rsa(uppercaseHash.as_str(), pem.as_str().unwrap_or(""), "sha256");
             }  else if (signatureMethod.as_deref() == Some("HmacSHA256")) {
-                sign = self.hmac(self.encode(uppercaseHash), self.encode(&self.secret), "sha256", &[]);
+                sign = self.hmac(self.encode(Value::from(uppercaseHash.as_str())), self.encode(&self.secret), "sha256", &[]);
             }
             std::sync::Arc::make_mut(&mut signedQuery).insert("sign".into(), Value::from(sign));
             let bodySigned: String = self.urlencode(self.keysort(Value::Dict(signedQuery), &[]), &[]);
@@ -2615,12 +2616,13 @@ impl Lbank {
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("maker".to_string(), self.safe_number_k(&fee, "makerCommission", &[]));
-        m.insert("taker".to_string(), self.safe_number_k(fee, "takerCommission", &[]));
+        m.insert("taker".to_string(), self.safe_number_k(&fee, "takerCommission", &[]));
         m.insert("percentage".to_string(), Value::Null);
         m.insert("tierBased".to_string(), Value::Null);
+        m.insert("info".to_string(), fee);
     m
 });
 
@@ -2760,11 +2762,11 @@ impl Lbank {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::Null, Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
         let type_var = __it.next().unwrap_or_default();
-        let side = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
@@ -2790,7 +2792,7 @@ impl Lbank {
             panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder () does not allow market FOK, IOC, or postOnly orders. Only limit IOC, FOK, and postOnly orders are allowed")));
         }
         if (type_var.as_str() == Some("limit")) {
-            request.insert("type".into(), side.clone());
+            request.insert("type".into(), Value::from(side));
             request.insert("price".into(), Value::from(self.price_to_precision(symbol.as_str(), price)));
             request.insert("amount".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
             if ioc {
@@ -2801,10 +2803,10 @@ impl Lbank {
                 request.insert("type".into(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", side, "_").into()), "maker").into()));
             }
         }  else if (type_var.as_str() == Some("market")) {
-            if (side.as_str() == Some("sell")) {
+            if (side == "sell") {
                 request.insert("type".into(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", side, "_").into()), "market").into()));
                 request.insert("amount".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
-            }  else if (side.as_str() == Some("buy")) {
+            }  else if (side == "buy") {
                 request.insert("type".into(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", side, "_").into()), "market").into()));
                 let mut quoteAmount: Option<String> = None;
                 let mut createMarketBuyOrderRequiresPrice: bool = true;
@@ -3527,7 +3529,7 @@ impl Lbank {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4216,8 +4218,7 @@ impl Lbank {
 
 
     pub fn convert_secret_to_pem(&self, secret: &str) -> Option<String> {
-        let secret: Value = secret.into();
-        let secretLength: i64 = (((secret.as_str().unwrap_or_default().to_string().chars().count() as i64)) - 0);
+        let secretLength: i64 = (((secret.to_string().chars().count() as i64)) - 0);
         let mut fullLines: Option<i64> = self.parse_to_int(Value::Float(((secretLength as f64) / 64.0)));
         let mut pem: String = "-----BEGIN PRIVATE KEY-----\n".to_string(); // eslint-disable-line
         {
@@ -4226,7 +4227,7 @@ impl Lbank {
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; matches!(fullLines, Some(__b) if (i as f64) <= (__b as f64)) } {
             let start: i64 = (i * 64);
             let end: i64 = (start + 64);
-            pem.push_str(&format!("{}{}", (match (&(secret), start, Some(end)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
+            pem.push_str(&format!("{}{}", (match (&(Value::from(secret)), start, Some(end)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
                 __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b, __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null }), Value::Str("\n".into()))); // eslint-disable-line
         }

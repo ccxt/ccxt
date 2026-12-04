@@ -36,8 +36,10 @@ impl Okx {
         let described = Okx::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -229,7 +231,6 @@ impl crate::exchange::DerivedExchange for Okx {
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         //
         // createOrder
         //
@@ -413,23 +414,23 @@ impl crate::exchange::DerivedExchange for Okx {
         //         "uly": "BTC-USDT"
         //     }
         //
-        let scode: Option<String> = self.safe_string_k_opt(&order, "sCode", &[]);
+        let scode: Option<String> = self.safe_string_k_opt(order, "sCode", &[]);
         if (scode.is_some()) && (scode.as_deref() != Some("0")) {
             return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), self.safe_string_k(&order, "ordId", &[]));
-        m.insert("clientOrderId".to_string(), self.safe_string_k(&order, "clOrdId", &[]));
+        m.insert("id".to_string(), self.safe_string_k(order, "ordId", &[]));
+        m.insert("clientOrderId".to_string(), self.safe_string_k(order, "clOrdId", &[]));
         m.insert("status".to_string(), Value::Str("rejected".into()));
-        m.insert("info".to_string(), order.clone());
+        m.insert("info".to_string(), Value::from(order));
     m
 }), None));
         }
-        let id: Option<String> = self.safe_string2_opt(&order, Value::Str("algoId".into()), Value::Str("ordId".into()), &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&order, "cTime", &[]).as_i64();
-        let lastUpdateTimestamp: Option<i64> = self.safe_integer_k(&order, "uTime", &[]).as_i64();
-        let lastTradeTimestamp: Option<i64> = self.safe_integer_k(&order, "fillTime", &[]).as_i64();
-        let side: Option<String> = self.safe_string_k_opt(&order, "side", &[]);
-        let mut type_var: Option<String> = self.safe_string_k_opt(&order, "ordType", &[]);
+        let id: Option<String> = self.safe_string2_opt(order, Value::Str("algoId".into()), Value::Str("ordId".into()), &[]);
+        let timestamp: Option<i64> = self.safe_integer_k(order, "cTime", &[]).as_i64();
+        let lastUpdateTimestamp: Option<i64> = self.safe_integer_k(order, "uTime", &[]).as_i64();
+        let lastTradeTimestamp: Option<i64> = self.safe_integer_k(order, "fillTime", &[]).as_i64();
+        let side: Option<String> = self.safe_string_k_opt(order, "side", &[]);
+        let mut type_var: Option<String> = self.safe_string_k_opt(order, "ordType", &[]);
         let mut postOnly: Option<bool> = None;
         let mut timeInForce: Option<String> = None;
         if (type_var.as_deref() == Some("post_only")) {
@@ -446,32 +447,32 @@ impl crate::exchange::DerivedExchange for Okx {
             postOnly = Some(true);
             type_var = Some("limit".to_string());
         }
-        let marketId: Option<String> = self.safe_string_k_opt(&order, "instId", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(order, "instId", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), Some(&marketResolved), &[Value::Str("-".into())]).as_str().map(str::to_owned);
-        let filled: Option<String> = self.safe_string_k_opt(&order, "accFillSz", &[]);
-        let price: Option<String> = self.safe_string2_opt(&order, Value::Str("px".into()), Value::Str("ordPx".into()), &[]);
-        let average: Option<String> = self.safe_string_k_opt(&order, "avgPx", &[]);
-        let status: Option<String> = self.parse_order_status(self.safe_string_k(&order, "state", &[]).as_str());
-        let feeCostString: Option<String> = self.safe_string_k_opt(&order, "fee", &[]);
+        let filled: Option<String> = self.safe_string_k_opt(order, "accFillSz", &[]);
+        let price: Option<String> = self.safe_string2_opt(order, Value::Str("px".into()), Value::Str("ordPx".into()), &[]);
+        let average: Option<String> = self.safe_string_k_opt(order, "avgPx", &[]);
+        let status: Option<String> = self.parse_order_status(self.safe_string_k(order, "state", &[]).as_str());
+        let feeCostString: Option<String> = self.safe_string_k_opt(order, "fee", &[]);
         let mut amount: Option<String> = None;
         let mut cost: Option<String> = None;
         // spot market buy: "sz" can refer either to base currency units or to quote currency units
         // see documentation: https://www.okx.com/docs-v5/en/#rest-api-trade-place-order
         let defaultTgtCcy: String = self.safe_string_k(&self.options, "tgtCcy", &[Value::Str("base_ccy".into())]).as_str().unwrap_or("base_ccy").to_string();
-        let tgtCcy: Option<String> = self.safe_string_k_opt(&order, "tgtCcy", &[&defaultTgtCcy]);
-        let instType: Option<String> = self.safe_string_k_opt(&order, "instType", &[]);
+        let tgtCcy: Option<String> = self.safe_string_k_opt(order, "tgtCcy", &[&defaultTgtCcy]);
+        let instType: Option<String> = self.safe_string_k_opt(order, "instType", &[]);
         if (side.as_deref() == Some("buy")) && (type_var.as_deref() == Some("market")) && (instType.as_deref() == Some("SPOT")) && (tgtCcy.as_deref() == Some("quote_ccy")) {
             // "sz" refers to the cost
-            cost = self.safe_string_k_opt(&order, "sz", &[]);
+            cost = self.safe_string_k_opt(order, "sz", &[]);
         }  else {
             // "sz" refers to the trade currency amount
-            amount = self.safe_string_k_opt(&order, "sz", &[]);
+            amount = self.safe_string_k_opt(order, "sz", &[]);
         }
         let mut fee: Option<crate::value::Dict> = None;
         if (feeCostString.is_some()) {
             let feeCostSigned: Option<String> = crate::precise::Precise::stringNeg(&feeCostString).as_str().map(str::to_owned);
-            let feeCurrencyId: Option<String> = self.safe_string_k_opt(&order, "feeCcy", &[]);
+            let feeCurrencyId: Option<String> = self.safe_string_k_opt(order, "feeCcy", &[]);
             let feeCurrencyCode: Option<String> = self.safe_currency_code(feeCurrencyId.as_deref(), None);
             fee = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
@@ -480,14 +481,14 @@ impl crate::exchange::DerivedExchange for Okx {
                 m
             }));
         }
-        let mut clientOrderId: Option<String> = self.safe_string_k_opt(&order, "clOrdId", &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_k_opt(order, "clOrdId", &[]);
         if (clientOrderId.is_some()) && (((clientOrderId.as_deref().unwrap_or_default().chars().count() as i64)) < 1) {
             clientOrderId = None; // fix empty clientOrderId string
         }
-        let mut stopLossPrice: Option<f64> = self.safe_number2(&order, Value::Str("slTriggerPx".into()), Value::Str("slOrdPx".into()), &[]).as_f64();
-        let mut takeProfitPrice: Option<f64> = self.safe_number2(&order, Value::Str("tpTriggerPx".into()), Value::Str("tpOrdPx".into()), &[]).as_f64();
+        let mut stopLossPrice: Option<f64> = self.safe_number2(order, Value::Str("slTriggerPx".into()), Value::Str("slOrdPx".into()), &[]).as_f64();
+        let mut takeProfitPrice: Option<f64> = self.safe_number2(order, Value::Str("tpTriggerPx".into()), Value::Str("tpOrdPx".into()), &[]).as_f64();
         // regular orders carry attached sl/tp inside attachAlgoOrds
-        let attachAlgoOrds: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&order, "attachAlgoOrds"));
+        let attachAlgoOrds: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(order, "attachAlgoOrds"));
         {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
@@ -501,14 +502,14 @@ impl crate::exchange::DerivedExchange for Okx {
             }
         }
         }
-        let reduceOnlyRaw: Option<String> = self.safe_string_k_opt(&order, "reduceOnly", &[]);
+        let reduceOnlyRaw: Option<String> = self.safe_string_k_opt(order, "reduceOnly", &[]);
         let mut reduceOnly: bool = false;
         if (reduceOnlyRaw.is_some()) {
             reduceOnly = reduceOnlyRaw.as_deref() == Some("true");
         }
         return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order.clone());
+        m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1272,8 +1273,7 @@ impl crate::exchange::DerivedExchange for Okx {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         // fetchOpenInterest
         //
@@ -1286,19 +1286,19 @@ impl crate::exchange::DerivedExchange for Okx {
         //         "ts": "1684551166251"
         //     }
         //
-        let id: Option<String> = self.safe_string_k_opt(&interest, "instId", &[]);
+        let id: Option<String> = self.safe_string_k_opt(interest, "instId", &[]);
         let marketResolved: crate::types::Market = self.safe_market(id.as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&interest, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(interest, "ts", &[]).as_i64();
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), self.safe_symbol(id.as_deref(), None, &[]));
-        m.insert("baseVolume".to_string(), self.safe_number_k(&interest, "oiCcy", &[]));
+        m.insert("baseVolume".to_string(), self.safe_number_k(interest, "oiCcy", &[]));
         m.insert("quoteVolume".to_string(), Value::Null);
-        m.insert("openInterestAmount".to_string(), self.safe_number_k(&interest, "oi", &[]));
-        m.insert("openInterestValue".to_string(), self.safe_number_k(&interest, "oiUsd", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_number_k(interest, "oi", &[]));
+        m.insert("openInterestValue".to_string(), self.safe_number_k(interest, "oiUsd", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -1568,8 +1568,7 @@ impl crate::exchange::DerivedExchange for Okx {
 
     None
 }
-    fn parse_conversion(&self, conversion: impl Into<crate::Value>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
-        let conversion: Value = conversion.into();
+    fn parse_conversion(&self, conversion: Option<&crate::value::Dict>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
         //
         // fetchConvertQuote
         //
@@ -1622,21 +1621,21 @@ impl crate::exchange::DerivedExchange for Okx {
         //         "ts": "1646188520000"
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer2(&conversion, Value::Str("quoteTime".into()), Value::Str("ts".into()), &[]).as_i64();
-        let fromCoin: Option<String> = self.safe_string_k_opt(&conversion, "baseCcy", &[]);
+        let timestamp: Option<i64> = self.safe_integer2(conversion, Value::Str("quoteTime".into()), Value::Str("ts".into()), &[]).as_i64();
+        let fromCoin: Option<String> = self.safe_string_k_opt(conversion, "baseCcy", &[]);
         let fromCode: Option<String> = self.safe_currency_code(fromCoin.as_deref(), fromCurrency);
-        let to: Option<String> = self.safe_string_k_opt(&conversion, "quoteCcy", &[]);
+        let to: Option<String> = self.safe_string_k_opt(conversion, "quoteCcy", &[]);
         let toCode: Option<String> = self.safe_currency_code(to.as_deref(), toCurrency);
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), conversion.clone());
+        m.insert("info".to_string(), Value::from(conversion));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("id".to_string(), self.safe_string_n(&conversion, Value::from(vec![Value::Str("clQReqId".into()), Value::Str("tradeId".into()), Value::Str("quoteId".into())]), &[]));
+        m.insert("id".to_string(), self.safe_string_n(conversion, Value::from(vec![Value::Str("clQReqId".into()), Value::Str("tradeId".into()), Value::Str("quoteId".into())]), &[]));
         m.insert("fromCurrency".to_string(), fromCode.map(Value::from).unwrap_or(Value::Null));
-        m.insert("fromAmount".to_string(), self.safe_number2(&conversion, Value::Str("baseSz".into()), Value::Str("fillBaseSz".into()), &[]));
+        m.insert("fromAmount".to_string(), self.safe_number2(conversion, Value::Str("baseSz".into()), Value::Str("fillBaseSz".into()), &[]));
         m.insert("toCurrency".to_string(), toCode.map(Value::from).unwrap_or(Value::Null));
-        m.insert("toAmount".to_string(), self.safe_number2(&conversion, Value::Str("quoteSz".into()), Value::Str("fillQuoteSz".into()), &[]));
+        m.insert("toAmount".to_string(), self.safe_number2(conversion, Value::Str("quoteSz".into()), Value::Str("fillQuoteSz".into()), &[]));
         m.insert("price".to_string(), self.safe_number2(conversion, Value::Str("cnvtPx".into()), Value::Str("fillPx".into()), &[]));
         m.insert("fee".to_string(), Value::Null);
     m
@@ -5830,7 +5829,7 @@ impl Okx {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let mut types: crate::value::List = std::sync::Arc::new(vec![Value::Str("spot".into()), Value::Str("future".into()), Value::Str("swap".into()), Value::Str("option".into())]);
@@ -6896,7 +6895,7 @@ impl Okx {
     pub fn parse_trading_fee(&self, fee: &crate::value::Dict, market: Option<&crate::types::Market>) -> crate::value::Dict {
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(fee.clone()));
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
         m.insert("maker".to_string(), self.parse_number(crate::precise::Precise::stringNeg(&self.safe_string2(&fee, Value::Str("maker".into()), Value::Str("makerU".into()), &[])), &[]));
         m.insert("taker".to_string(), self.parse_number(crate::precise::Precise::stringNeg(&self.safe_string2(&fee, Value::Str("taker".into()), Value::Str("takerU".into()), &[])), &[]));
@@ -7133,7 +7132,7 @@ impl Okx {
         let trailingPrice: Option<String> = self.safe_string_n_opt(&params, Value::from(vec![Value::Str("trailingAmount".into()), Value::Str("trailingPrice".into()), Value::Str("callbackSpread".into())]), &[]);
         let isTrailingPriceOrder: bool = trailingPrice.is_some();
         let trigger: bool = (triggerPrice.is_some()) || (type_var == Some("trigger"));
-        let isReduceOnly: bool = self.safe_bool_k(&params, "reduceOnly", &[Value::Bool(false)]).as_bool() == Some(true) || (closeFraction.is_some());
+        let isReduceOnly: bool = (self.safe_bool_k_opt(&params, "reduceOnly", &[]).unwrap_or(false)) || (closeFraction.is_some());
         let defaultMarginMode: String = self.safe_string2(&self.options, Value::Str("defaultMarginMode".into()), Value::Str("marginMode".into()), &[Value::Str("cross".into())]).as_str().unwrap_or("cross").to_string();
         let mut marginMode: Option<String> = self.safe_string2_opt(&params, Value::Str("marginMode".into()), Value::Str("tdMode".into()), &[]); // cross or isolated, tdMode not omitted so as to be extended into the request
         let marginModeIsExplicit: bool = ((marginMode.is_some()) && (marginMode.as_deref() != Some("cash")));
@@ -7144,7 +7143,7 @@ impl Okx {
         let margin: bool = (marginModeIsExplicit || marginParam);
         // position side / hedged options only apply to swap and future orders
         let isSwapOrFuture: bool = (contract == Some(true)) && (((market).swap) || ((market).future));
-        let positionSideparamsPositionSideVariable = self.handle_option_string_and_params(params.clone(), Value::Str("createOrder".into()), Value::Str("positionSide".into()), &[]);
+        let positionSideparamsPositionSideVariable = self.handle_option_string_and_params(&params, Value::Str("createOrder".into()), Value::Str("positionSide".into()), &[]);
         let positionSide: Option<String> = positionSideparamsPositionSideVariable.0.as_str().map(str::to_owned);
         let paramsPositionSide: crate::value::Dict = positionSideparamsPositionSideVariable.1;
         let mut paramsSwapOrFuture: crate::value::Dict = params.clone();
@@ -7349,7 +7348,7 @@ impl Okx {
                 }
                 attachAlgoOrd = self.extend(attachAlgoOrd, &[Value::Map(tpOrder)]);
             }
-            let attachOrdKeys: Vec<Value> = Value::Array(attachAlgoOrd.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+            let attachOrdKeys: Vec<Value> = Value::Array(attachAlgoOrd.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
             let attachOrdLen: i64 = attachOrdKeys.len() as i64;
             if attachOrdLen > 0 {
                 request.insert("attachAlgoOrds".into(), Value::from(vec![attachAlgoOrd]));
@@ -10545,8 +10544,8 @@ impl Okx {
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("instId".into(), crate::value::KeyRead::key_read(&&market, "id"));
-            if matches!(self.safe_bool_k(&market, "contract", &[Value::Bool(false)]), Value::Bool(true)) {
-                if matches!(self.safe_bool_k(&market, "linear", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&market, "contract", &[Value::Bool(false)]).unwrap_or(false) {
+                if self.safe_bool_k_opt(&market, "linear", &[Value::Bool(false)]).unwrap_or(false) {
                     request.insert("ctType".into(), Value::Str("linear".into()));
                     request.insert("ccy".into(), crate::value::KeyRead::key_read(&&market, "quoteId"));
                 }  else {
@@ -10681,7 +10680,7 @@ impl Okx {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("lever".to_string(), leverage);
-                m.insert("mgnMode".to_string(), marginMode.clone().map(Value::from).unwrap_or(Value::Null));
+                m.insert("mgnMode".to_string(), Value::from(&marginMode));
                 m.insert("instId".to_string(), Value::from((market).id.as_deref()));
             m
         });
@@ -11552,7 +11551,7 @@ impl Okx {
         //     }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, data.get(0).cloned().unwrap_or(Value::Null), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(data.get(0).cloned().unwrap_or(Value::Null)).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -11697,7 +11696,7 @@ impl Okx {
         let type_varparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("fetchOpenInterestHistory".into()), market.as_ref(), &[&params]);
         let type_var: Option<String> = type_varparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.1;
-        if (market.is_some()) && (matches!((self.safe_bool_k(&market, "swap", &[Value::Bool(false)])), Value::Bool(true)) || matches!((self.safe_bool_k(&market, "future", &[Value::Bool(false)])), Value::Bool(true))) {
+        if (market.is_some()) && (self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false) || self.safe_bool_k_opt(&market, "future", &[Value::Bool(false)]).unwrap_or(false)) {
             let instrumentRequest: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("instId".to_string(), crate::value::KeyRead::key_read(&&market, "id"));
@@ -11847,22 +11846,20 @@ impl Okx {
  */
     pub fn handle_trading_statistics_window(&self, mut request: Value, period: &str, since: Option<i64>, limit: Option<i64>, optional_args: &[&Value]) -> (crate::value::Dict, crate::value::Dict) {
         let period: Value = period.into();
-        let since: Value = since.into();
-        let limit: Value = limit.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
         let maxLimit: i64 = 100;
         let mut effectiveLimit: Option<i64> = Some(100);
-        if (limit != Value::Null) && (((100i64) as f64) > limit.as_f64().unwrap_or(f64::NAN)) {
-            effectiveLimit = self.parse_to_int(&limit);
+        if (limit.is_some()) && (((100i64) as f64) > limit.map_or(f64::NAN, |__n| __n as f64)) {
+            effectiveLimit = self.parse_to_int(&Value::from(limit));
         }
-        if (limit != Value::Null) {
+        if (limit.is_some()) {
             if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("limit".into(), Value::from(effectiveLimit)); }
         }
-        if (since != Value::Null) {
-            if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("begin".into(), (match (&(since), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
+        if (since.is_some()) {
+            if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("begin".into(), (match (&(Value::from(since)), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
                 Value::Float(y)) => Value::Float(x - y), _ => Value::Null })); }
         }
         let until: Option<i64> = self.safe_integer_k(&params, "until", &[]).as_i64();
@@ -11871,7 +11868,7 @@ impl Okx {
         if (until.is_some()) {
             end = self.parse_to_int(Value::from((if let Some(__m0) = until { Some((__m0 + 1)) } else { None })));
         }
-        if (since != Value::Null) {
+        if (since.is_some()) {
             // end the window after limit periods, so that the earliest entries from since on come back
             // okx periods are 5m, 1H, 2D, 1W, 1M, 3M and so on, optionally with a utc suffix that only moves the opening time
             let unitPeriod: Value = (if (period.as_str().unwrap_or("").ends_with("utc")) { period.as_str().map(|__s| { let __c: Vec<char> = __s.chars().collect(); let __l = __c.len() as i64; let __i = __l.min(0); let __j = (__l - 3).max(0);
@@ -11889,7 +11886,7 @@ impl Okx {
             }  else {
                 windowDuration = (if let Some(__l) = ((if let Some(__l) = effectiveLimit { Some(__l * (self.parse_timeframe((if let Some(__s) = unitPeriod.as_str() { Value::Str(__s.to_lowercase().into()) } else { Value::Null })))) } else { None })) { Some(__l * 1000) } else { None });
             }
-            let windowEnd: Option<i64> = self.parse_to_int(Value::from((if let (Some(__m0), Some(__m1)) = (since.as_i64(), windowDuration) { Some((__m0 + __m1)) } else { None })));
+            let windowEnd: Option<i64> = self.parse_to_int(Value::from((if let (Some(__m0), Some(__m1)) = (since, windowDuration) { Some((__m0 + __m1)) } else { None })));
             end = (if (end.is_none()) { windowEnd } else { self.parse_to_int(Value::from((if let (Some(__m0), Some(__m1)) = (end, windowEnd) { Some(i64::min(__m0, __m1)) } else { None }))) });
         }
         if (end.is_some()) {
@@ -12283,11 +12280,12 @@ impl Okx {
         let timestamp: Option<i64> = self.safe_integer_k(&settlement, "ts", &[]).as_i64();
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), settlement.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
-        m.insert("price".to_string(), self.safe_number_k(settlement, "px", &[]));
+        m.insert("price".to_string(), self.safe_number_k(&settlement, "px", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
+        m.insert("info".to_string(), settlement);
     m
 });
 }
@@ -12903,7 +12901,7 @@ impl Okx {
         let fromCurrency: crate::types::Currency = self.currency(fromCurrencyId.as_deref());
         let toCurrencyId: Option<String> = self.safe_string_k_opt(&result, "quoteCcy", &[&toCode]);
         let toCurrency: crate::types::Currency = self.currency(toCurrencyId.as_deref());
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &result, Some(&fromCurrency), Some(&toCurrency));
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&result), Some(&fromCurrency), Some(&toCurrency));
         Value::Null
         }).await?))
     }
@@ -12973,7 +12971,7 @@ impl Okx {
         let fromCurrency: crate::types::Currency = self.currency(fromCurrencyId.as_deref());
         let toCurrencyId: Option<String> = self.safe_string_k_opt(&result, "quoteCcy", &[&toCode]);
         let toCurrency: crate::types::Currency = self.currency(toCurrencyId.as_deref());
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &result, Some(&fromCurrency), Some(&toCurrency));
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&result), Some(&fromCurrency), Some(&toCurrency));
         Value::Null
         }).await?))
     }
@@ -13040,7 +13038,7 @@ impl Okx {
         if (toCurrencyId.is_some()) {
             toCurrency = Some(self.currency(toCurrencyId.as_deref()));
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &result, fromCurrency.as_ref(), toCurrency.as_ref());
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&result), fromCurrency.as_ref(), toCurrency.as_ref());
         Value::Null
         }).await?))
     }

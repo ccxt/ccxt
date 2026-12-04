@@ -36,8 +36,10 @@ impl Krakenfutures {
         let described = Krakenfutures::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -299,7 +301,6 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let mut order: Value = order.into();
         //
         // LIMIT
         //
@@ -583,7 +584,7 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
         //     error: null
         // }
         //
-        let orderDictFromFetchOrder: Option<crate::value::Dict> = self.safe_dict_k_o(&order, "order");
+        let orderDictFromFetchOrder: Option<crate::value::Dict> = self.safe_dict_k_o(order, "order");
         if (orderDictFromFetchOrder.is_some()) {
             // order: {
             //     type: 'ORDER',
@@ -603,13 +604,13 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
             //     error: null
             //
             let datetime: Option<String> = self.safe_string_k_opt(&orderDictFromFetchOrder, "timestamp", &[]);
-            let innerStatus: Option<String> = self.safe_string_k_opt(&order, "status", &[]);
+            let innerStatus: Option<String> = self.safe_string_k_opt(order, "status", &[]);
             let fetchOrderPriceTriggerOptions: crate::value::Dict = self.safe_dict_k_t(&orderDictFromFetchOrder, "priceTriggerOptions");
             let fetchOrderTriggerPrice: Option<String> = self.safe_string_k_opt(&fetchOrderPriceTriggerOptions, "triggerPrice", &[]);
             let unifiedSymbol: Option<String> = self.safe_symbol(self.safe_string_k(&orderDictFromFetchOrder, "symbol", &[]).as_str(), market, &[]).as_str().map(str::to_owned);
             return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(&orderDictFromFetchOrder, "orderId", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&orderDictFromFetchOrder, "cliOrdId", &[]));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
@@ -637,13 +638,13 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
     m
 }), None));
         }
-        let orderEvents: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&order, "orderEvents"));
-        let errorStatus: Option<String> = self.safe_string_k_opt(&order, "status", &[]);
+        let orderEvents: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(order, "orderEvents"));
+        let errorStatus: Option<String> = self.safe_string_k_opt(order, "status", &[]);
         let orderEventsLength: i64 = orderEvents.len() as i64;
-        if (matches!(&order, Value::Dict(__d) if __d.contains_key("orderEvents"))) && (errorStatus.is_some()) && (orderEventsLength == 0) {
+        if (matches!(order, Some(__d) if __d.contains_key("orderEvents"))) && (errorStatus.is_some()) && (orderEventsLength == 0) {
             return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("status".to_string(), Value::Str("rejected".into()));
     m
 }), None));
@@ -688,10 +689,10 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
             }
             }
             trades = self.parse_trades(Value::from(executions), None, &[]);
-            statusId = self.safe_string_k_opt(&order, "status", &[]);
+            statusId = self.safe_string_k_opt(order, "status", &[]);
         }
         if (details == Value::Null) {
-            details = order.clone();
+            details = Value::from(order);
         }
         if (statusId.is_none()) {
             statusId = self.safe_string_k_opt(&details, "status", &[]);
@@ -766,7 +767,7 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
                 }
             }
         }
-        let mut id: Option<String> = self.safe_string2_opt(&order, Value::Str("order_id".into()), Value::Str("orderId".into()), &[]);
+        let mut id: Option<String> = self.safe_string2_opt(order, Value::Str("order_id".into()), Value::Str("orderId".into()), &[]);
         if (id.is_none()) {
             id = self.safe_string2_opt(&details, Value::Str("orderId".into()), Value::Str("uid".into()), &[]);
         }
@@ -784,7 +785,7 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
         }
         return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), self.safe_string_n(&details, Value::from(vec![Value::Str("clientOrderId".into()), Value::Str("clientId".into()), Value::Str("cliOrdId".into())]), &[]));
         m.insert("timestamp".to_string(), Value::from(ts));
@@ -1470,7 +1471,7 @@ impl crate::exchange_generated::ExchangeBase for Krakenfutures {
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
+                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
@@ -2674,7 +2675,7 @@ impl Krakenfutures {
                 continue;
             }
             let volume: String = self.safe_string(&volumes, uid.map(Value::from).unwrap_or(Value::Null), &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
-            result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Dict(self.parse_trading_fee(&schedule, Some(&market), &[Value::from(volume)])));
+            result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Dict(self.parse_trading_fee(schedule.as_ref(), Some(&market), &[Value::from(volume)])));
         }
         }
         return Value::Map(result);
@@ -2682,8 +2683,7 @@ impl Krakenfutures {
         }).await?))
     }
 
-    pub fn parse_trading_fee(&self, fee: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::Dict {
-        let fee: Value = fee.into();
+    pub fn parse_trading_fee(&self, fee: Option<&crate::value::Dict>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::Dict {
         let volume = get_arg(optional_args, 0, Value::Null);
         //
         //    {
@@ -2696,7 +2696,7 @@ impl Krakenfutures {
         //    }
         //
         // fees are expressed in percent, tiers are sorted by ascending usdVolume
-        let tiers: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&fee, "tiers"));
+        let tiers: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(fee, "tiers"));
         let mut makerFee: Option<String> = None;
         let mut takerFee: Option<String> = None;
         {
@@ -2716,7 +2716,7 @@ impl Krakenfutures {
         }
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee);
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
         m.insert("maker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&makerFee, &Value::Str("100".into())), &[]));
         m.insert("taker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&takerFee, &Value::Str("100".into())), &[]));
@@ -3636,9 +3636,9 @@ impl Krakenfutures {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3649,7 +3649,7 @@ impl Krakenfutures {
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("orderIds".to_string(), Value::from(vec![id.clone()]));
+                m.insert("orderIds".to_string(), Value::from(vec![Value::from(id)]));
             m
         });
         let __ws_arg_12 = self.extend(Value::Map(request), &[&params]);

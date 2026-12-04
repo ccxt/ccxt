@@ -37,8 +37,10 @@ impl Bullish {
         let described = Bullish::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1510,7 +1512,7 @@ impl Bullish {
             return;
         }
         let subscription: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
-        if (subscription.is_none()) || !matches!(self.safe_bool_k(&subscription, "unsubscribe", &[Value::Bool(false)]), Value::Bool(true)) {
+        if (subscription.is_none()) || !self.safe_bool_k_opt(&subscription, "unsubscribe", &[Value::Bool(false)]).unwrap_or(false) {
             return;
         }
         // the subscription stays active, only the pending unsubscription is dropped and rejected
@@ -1543,7 +1545,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let messageId: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             if (messageId.is_some()) && (client.has_subscription((&messageId).as_deref())) {
                 let subscription: Value = self.safe_dict(&(client).subscriptions, messageId.map(Value::from).unwrap_or(Value::Null), &[]);
-                if (subscription != Value::Null) && matches!(self.safe_bool_k(&subscription, "unsubscribe", &[Value::Bool(false)]), Value::Bool(true)) {
+                if (subscription != Value::Null) && self.safe_bool_k_opt(&subscription, "unsubscribe", &[Value::Bool(false)]).unwrap_or(false) {
                     self.handle_un_subscription(client, subscription);
                 }
             }

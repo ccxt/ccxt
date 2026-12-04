@@ -36,8 +36,10 @@ impl Delta {
         let described = Delta::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -769,7 +771,7 @@ impl crate::exchange::DerivedExchange for Delta {
         m.insert("numericId".to_string(), Value::from(numericId));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "name", &[]));
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("active".to_string(), Value::Null);
         m.insert("deposit".to_string(), Value::Bool(self.safe_string_k(&rawCurrency, "deposit_status", &[]).as_str() == Some("enabled")));
         m.insert("withdraw".to_string(), Value::Bool(self.safe_string_k(&rawCurrency, "withdrawal_status", &[]).as_str() == Some("enabled")));
@@ -785,7 +787,7 @@ impl crate::exchange::DerivedExchange for Delta {
 }));
         m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(rawCurrency, "min_withdrawal_amount", &[]));
+        m.insert("min".to_string(), self.safe_number_k(&rawCurrency, "min_withdrawal_amount", &[]));
         m.insert("max".to_string(), Value::Null);
     m
 }));
@@ -793,13 +795,13 @@ impl crate::exchange::DerivedExchange for Delta {
 }));
         m.insert("networks".to_string(), Value::Map(networks));
         m.insert("type".to_string(), Value::Str("crypto".into()));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "close": 894.0,
@@ -849,18 +851,18 @@ impl crate::exchange::DerivedExchange for Delta {
         //         "volume": 0.15200000000000002
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_product_k(&interest, "timestamp", Value::Float(0.001), &[]).as_i64();
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let timestamp: Option<i64> = self.safe_integer_product_k(interest, "timestamp", Value::Float(0.001), &[]).as_i64();
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
-        m.insert("baseVolume".to_string(), self.safe_number_k(&interest, "oi_value", &[]));
-        m.insert("quoteVolume".to_string(), self.safe_number_k(&interest, "oi_value_usd", &[]));
-        m.insert("openInterestAmount".to_string(), self.safe_number_k(&interest, "oi_contracts", &[]));
-        m.insert("openInterestValue".to_string(), self.safe_number_k(&interest, "oi", &[]));
+        m.insert("baseVolume".to_string(), self.safe_number_k(interest, "oi_value", &[]));
+        m.insert("quoteVolume".to_string(), self.safe_number_k(interest, "oi_value_usd", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_number_k(interest, "oi_contracts", &[]));
+        m.insert("openInterestValue".to_string(), self.safe_number_k(interest, "oi", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), market));
 
@@ -2258,7 +2260,7 @@ impl Delta {
         let markets: Value = self.super_load_markets(reload.clone(), params).await;
         let currenciesByNumericId: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "currenciesByNumericId");
         if (currenciesByNumericId.is_none()) || reload.as_bool() == Some(true) {
-            { let __be_tmp = self.index_by_stringified_numeric_id(Value::Dict(self.currencies.clone())); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("currenciesByNumericId".into(), __be_tmp); } }
+            { let __be_tmp = self.index_by_stringified_numeric_id(Value::from(&self.currencies)); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("currenciesByNumericId".into(), __be_tmp); } }
         }
         let marketsByNumericId: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "marketsByNumericId");
         if (marketsByNumericId.is_none()) || reload.as_bool() == Some(true) {
@@ -4322,7 +4324,7 @@ impl Delta {
         //     }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &result, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&result), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -4563,7 +4565,7 @@ impl Delta {
         let marketId: Option<String> = self.safe_string_k_opt(&settlement, "symbol", &[]);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(settlement.clone()));
+        m.insert("info".to_string(), Value::from(settlement));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("price".to_string(), self.safe_number_k(&settlement, "settlement_price", &[]));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));

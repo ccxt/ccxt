@@ -36,8 +36,10 @@ impl Coinbase {
         let described = Coinbase::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -321,8 +323,8 @@ impl crate::exchange::DerivedExchange for Coinbase {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
-        m.insert("id".to_string(), self.safe_string2(trade, Value::Str("id".into()), Value::Str("trade_id".into()), &[]));
+        m.insert("info".to_string(), Value::Null);
+        m.insert("id".to_string(), self.safe_string2(&trade, Value::Str("id".into()), Value::Str("trade_id".into()), &[]));
         m.insert("order".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
         m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
@@ -339,6 +341,7 @@ impl crate::exchange::DerivedExchange for Coinbase {
         m.insert("currency".to_string(), self.safe_currency_code(feeCurrencyId.as_deref(), None).map(Value::from).unwrap_or(Value::Null));
     m
 }));
+        m.insert("info".to_string(), trade);
     m
 }), None));
 
@@ -1273,18 +1276,17 @@ impl crate::exchange::DerivedExchange for Coinbase {
 
     None
 }
-    fn parse_conversion(&self, conversion: impl Into<crate::Value>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
-        let conversion: Value = conversion.into();
-        let fromCoin: Option<String> = self.safe_string_k_opt(&conversion, "source_currency", &[]);
+    fn parse_conversion(&self, conversion: Option<&crate::value::Dict>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
+        let fromCoin: Option<String> = self.safe_string_k_opt(conversion, "source_currency", &[]);
         let fromCode: Option<String> = self.safe_currency_code(fromCoin.as_deref(), fromCurrency);
-        let to: Option<String> = self.safe_string_k_opt(&conversion, "target_currency", &[]);
+        let to: Option<String> = self.safe_string_k_opt(conversion, "target_currency", &[]);
         let toCode: Option<String> = self.safe_currency_code(to.as_deref(), toCurrency);
-        let fromAmountStructure: crate::value::Dict = self.safe_dict_k_t(&conversion, "user_entered_amount");
-        let feeStructure: crate::value::Dict = self.safe_dict_k_t(&conversion, "total_fee");
+        let fromAmountStructure: crate::value::Dict = self.safe_dict_k_t(conversion, "user_entered_amount");
+        let feeStructure: crate::value::Dict = self.safe_dict_k_t(conversion, "total_fee");
         let feeAmountStructure: crate::value::Dict = self.safe_dict_k_t(&feeStructure, "amount");
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), conversion.clone());
+        m.insert("info".to_string(), Value::from(conversion));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(conversion, "id", &[]));
@@ -3047,7 +3049,7 @@ impl Coinbase {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let method: Option<String> = self.safe_string_k_opt(&self.options, "fetchMarkets", &[&Value::Str("fetchMarketsV3".into())]);
@@ -3068,7 +3070,7 @@ impl Coinbase {
         let currencies: crate::value::Dict = self.safe_dict_k_t(&response, "currencies");
         let exchangeRates: crate::value::Dict = self.safe_dict_k_t(&response, "exchangeRates");
         let data: crate::value::List = self.safe_list_k_t(&currencies, "data");
-        let dataById: crate::value::Dict = self.index_by(Value::Arr(data.clone()), Value::Str("id".into()));
+        let dataById: crate::value::Dict = self.index_by(Value::from(&data), Value::Str("id".into()));
         let rates: indexmap::IndexMap<String, Value> = self.safe_dict(self.safe_dict_k(&exchangeRates, "data", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3636,7 +3638,7 @@ if _try_result.is_err() {
             return Value::Null;
         }
         let isDisabled: bool = self.safe_bool_k_opt(&market, "is_disabled", &[Value::Bool(false)]).unwrap_or(false);
-        let tradingDisabled: bool = (isDisabled || (self.safe_bool_k(&market, "trading_disabled", &[]).as_bool() == Some(true)));
+        let tradingDisabled: bool = (isDisabled || (self.safe_bool_k_opt(&market, "trading_disabled", &[]) == Some(true)));
         let mut symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
         let mut type_var: Option<String> = None;
         if matches!(&isSwap, Value::Bool(true)) {
@@ -4412,7 +4414,7 @@ if _try_result.is_err() {
                 let mut accounts: crate::value::List = self.safe_list_k_t(&response, "accounts");
                 let mut page: Option<crate::value::Dict> = response.clone();
                 let mut cursor: Option<String> = self.safe_string_k_opt(&page, "cursor", &[]);
-                while matches!(self.safe_bool_k(&page, "has_next", &[Value::Bool(false)]), Value::Bool(true)) && (cursor.is_some()) && (cursor.as_deref() != Some("")) {
+                while self.safe_bool_k_opt(&page, "has_next", &[Value::Bool(false)]).unwrap_or(false) && (cursor.is_some()) && (cursor.as_deref() != Some("")) {
                     request.insert("cursor".into(), Value::from(cursor.as_deref()));
                     let __ws_arg_21 = self.extend(&request, &[&paramsMarketType]);
                     page = self.v3_private_get_brokerage_accounts(&[&__ws_arg_21]).await;
@@ -5984,7 +5986,7 @@ if _try_result.is_err() {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -6445,11 +6447,12 @@ if _try_result.is_err() {
         let depositId: Value = depositId.into();
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), depositId.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(&depositId, "id", &[]));
         m.insert("currency".to_string(), self.safe_string_k(&depositId, "currency", &[]));
-        m.insert("verified".to_string(), self.safe_bool_k(&depositId, "verified", &[]));
-        m.insert("tag".to_string(), self.safe_string_k(depositId, "name", &[]));
+        m.insert("verified".to_string(), self.safe_bool_k_opt(&depositId, "verified", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("tag".to_string(), self.safe_string_k(&depositId, "name", &[]));
+        m.insert("info".to_string(), depositId);
     m
 });
 }
@@ -6490,7 +6493,7 @@ if _try_result.is_err() {
         let __ws_arg_53 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v3_private_post_brokerage_convert_quote(&[&__ws_arg_53]).await.unwrap_or_default();
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "trade");
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, None, None);
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), None, None);
         Value::Null
         }).await?))
     }
@@ -6530,7 +6533,7 @@ if _try_result.is_err() {
         let __ws_arg_54 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v3_private_post_brokerage_convert_trade_trade_id(&[&__ws_arg_54]).await.unwrap_or_default();
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "trade");
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, None, None);
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), None, None);
         Value::Null
         }).await?))
     }
@@ -6576,7 +6579,7 @@ if _try_result.is_err() {
         let __ws_arg_55 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.v3_private_get_brokerage_convert_trade_trade_id(&[&__ws_arg_55]).await.unwrap_or_default();
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "trade");
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, None, None);
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), None, None);
         Value::Null
         }).await?))
     }
@@ -6968,7 +6971,7 @@ if _try_result.is_err() {
  * @returns {boolean} true if the secret is an Ed25519 key
  */
     pub fn is_eddsa_api_key(&self) -> Value {
-        return Value::Bool((Value::Int(self.secret.len() as i64).as_f64() == Some(88.0)) || self.safe_bool_k(&self.options, "v2CloudAPiKey", &[Value::Bool(false)]).as_bool() == Some(true) || (self.secret.as_str().unwrap_or("").ends_with("=")));
+        return Value::Bool((Value::Int(self.secret.len() as i64).as_f64() == Some(88.0)) || (self.safe_bool_k_opt(&self.options, "v2CloudAPiKey", &[]).unwrap_or(false)) || (self.secret.as_str().unwrap_or("").ends_with("=")));
 
     Value::Null
 }

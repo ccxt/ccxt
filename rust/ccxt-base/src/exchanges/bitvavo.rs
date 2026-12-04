@@ -36,8 +36,10 @@ impl Bitvavo {
         let described = Bitvavo::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -482,10 +484,10 @@ impl crate::exchange::DerivedExchange for Bitvavo {
         }
         return Some(self.safe_currency_structure(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("name".to_string(), self.safe_string_k(rawCurrency, "name", &[]));
+        m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "name", &[]));
         m.insert("active".to_string(), Value::Bool(active));
         m.insert("deposit".to_string(), Value::Bool(deposit));
         m.insert("withdraw".to_string(), Value::Bool(withdrawal));
@@ -515,6 +517,7 @@ impl crate::exchange::DerivedExchange for Bitvavo {
 }));
     m
 }));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
@@ -584,7 +587,7 @@ impl crate::exchange::DerivedExchange for Bitvavo {
             }));
         }
         let mut type_var: Option<String> = None;
-        if (self.safe_bool_k(transaction, "success", &[]) != Value::Null) || (self.safe_string_k(transaction, "address", &[]) != Value::Null) {
+        if (self.safe_bool_k_opt(transaction, "success", &[]).is_some()) || (self.safe_string_k(transaction, "address", &[]) != Value::Null) {
             type_var = Some("withdrawal".to_string());
         }  else {
             type_var = Some("deposit".to_string());
@@ -617,8 +620,7 @@ impl crate::exchange::DerivedExchange for Bitvavo {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //   {
         //       "symbol": "1INCH",
@@ -638,16 +640,16 @@ impl crate::exchange::DerivedExchange for Bitvavo {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), fee.clone());
+                m.insert("info".to_string(), Value::from(fee));
                 m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), self.safe_number_k(&fee, "withdrawalFee", &[]));
+        m.insert("fee".to_string(), self.safe_number_k(fee, "withdrawalFee", &[]));
         m.insert("percentage".to_string(), Value::Bool(false));
     m
 }));
                 m.insert("deposit".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), self.safe_number_k(&fee, "depositFee", &[]));
+        m.insert("fee".to_string(), self.safe_number_k(fee, "depositFee", &[]));
         m.insert("percentage".to_string(), Value::Bool(false));
     m
 }));
@@ -1883,7 +1885,7 @@ impl Bitvavo {
     pub fn parse_trading_fee(&self, fee: &crate::value::Dict, market: Option<&crate::types::Market>) -> crate::value::Dict {
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(fee.clone()));
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
         m.insert("maker".to_string(), self.safe_number_k(&fee, "maker", &[]));
         m.insert("taker".to_string(), self.safe_number_k(&fee, "taker", &[]));
@@ -3097,7 +3099,7 @@ impl Bitvavo {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }

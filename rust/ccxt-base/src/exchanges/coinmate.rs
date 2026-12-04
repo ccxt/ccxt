@@ -36,8 +36,10 @@ impl Coinmate {
         let described = Coinmate::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1515,11 +1517,11 @@ impl Coinmate {
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let address = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1530,7 +1532,7 @@ impl Coinmate {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&Value::from(address), &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1545,11 +1547,11 @@ impl Coinmate {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("amount".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
-                m.insert("address".to_string(), address.clone());
+                m.insert("address".to_string(), Value::from(address));
             m
         });
         if (tagWithdrawTag.is_some()) {
-            request.insert("destinationTag".into(), tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null));
+            request.insert("destinationTag".into(), Value::from(&tagWithdrawTag));
         }
         let requestParams: crate::value::Dict = self.extend_t(Value::Map(request), &[&paramsWithdrawTag]);
         let mut response: Option<crate::value::Dict> = None;
@@ -1589,7 +1591,7 @@ impl Coinmate {
         if fillResponseFromRequest {
             transaction.insert("amount".into(), Value::from(amount));
             transaction.insert("currency".into(), code);
-            transaction.insert("address".into(), address);
+            transaction.insert("address".into(), Value::from(address));
             transaction.insert("tag".into(), tagWithdrawTag.map(Value::from).unwrap_or(Value::Null));
             transaction.insert("type".into(), Value::Str("withdrawal".into()));
             transaction.insert("status".into(), Value::Str("pending".into()));
@@ -1876,11 +1878,11 @@ impl Coinmate {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::Null, Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
-        let side = __it.next().unwrap_or_default();
+        let _ = __it.next();
+        let _ = __it.next();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
@@ -1889,15 +1891,15 @@ impl Coinmate {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut method: String = format!("{}{}", Value::Str("privatePost".into()), self.capitalize(side.clone()));
+        let mut method: String = format!("{}{}", Value::Str("privatePost".into()), self.capitalize(Value::from(side)));
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("currencyPair".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        if (type_var.as_str() == Some("market")) {
-            if (side.as_str() == Some("buy")) {
+        if (type_var == "market") {
+            if (side == "buy") {
                 request.insert("total".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount))); // amount in fiat
             }  else {
                 request.insert("amount".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount))); // amount in fiat
@@ -1906,7 +1908,7 @@ impl Coinmate {
         }  else {
             request.insert("amount".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount))); // amount in crypto
             request.insert("price".into(), Value::from(self.price_to_precision(symbol.as_str(), price)));
-            method.push_str(&(self.capitalize(type_var.clone())).to_string());
+            method.push_str(&(self.capitalize(Value::from(type_var))).to_string());
         }
         let requestParams: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
         let mut response: Option<crate::value::Dict> = None;

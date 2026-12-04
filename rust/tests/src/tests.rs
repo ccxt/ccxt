@@ -400,7 +400,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         dump(&[self.add_padding(Value::Str("[INFO] TESTING DONE".into()), Value::Int(25)), name, methodName.clone()]);
         // add to the list of successed tests
         if isPublic {
-            if let Value::Dict(__d) = &mut self.checkedPublicTests { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&methodName), Value::Bool(true)); }
+            if let Value::Dict(__d) = &mut self.checkedPublicTests { std::sync::Arc::make_mut(__d).insert(methodName.to_string(), Value::Bool(true)); }
         }
         return Value::Bool(true);
 
@@ -763,9 +763,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 m
             })]);
             if spot && (market.as_map().and_then(|__m| __m.get("spot")).cloned().unwrap_or(Value::Null).as_bool() == Some(true)) {
-                res.insert(ccxt::runtime::stringify_param(&(market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null))), market.clone());
+                res.insert((market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null)).to_string(), market.clone());
             }  else if !spot && (market.as_map().and_then(|__m| __m.get("spot")).cloned().unwrap_or(Value::Null).as_bool() != Some(true)) {
-                res.insert(ccxt::runtime::stringify_param(&(market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null))), market.clone());
+                res.insert((market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null)).to_string(), market.clone());
             }
         }
         }
@@ -874,13 +874,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         // an explicit per-exchange pin is a deliberate maintainer choice (it usually
         // works around a venue-specific quirk), so never rank around it
-        let isSpot: Value = exchange.safe_bool(&defaultMarket, Value::Str("spot".into()), &[Value::Bool(false)]);
+        let isSpot: Value = Value::Bool(exchange.safe_bool_k_opt(&defaultMarket, "spot", &[]).unwrap_or(false));
         let preferredKey: Value = (if (isSpot.as_bool() == Some(true)) { Value::Str("preferredSpotSymbol".into()) } else { Value::Str("preferredSwapSymbol".into()) });
         let preferredSymbol: Value = exchange.safe_string(self.skippedSettingsForExchange.clone(), preferredKey, &[]);
         if (preferredSymbol != Value::Null) {
             return defaultSymbols;
         }
-        if (exchange.safe_bool(exchange.has(), Value::Str("fetchTickers".into()), &[Value::Bool(false)]).as_bool() != Some(true)) {
+        if (exchange.safe_bool_k_opt(exchange.has(), "fetchTickers", &[Value::Bool(false)]).unwrap_or(false) != true) {
             return defaultSymbols;
         }
         let mut tickers: Value = Value::Null;
@@ -914,7 +914,7 @@ if _try_result.is_err() {
             if (market != Value::Null) {
                 // exchanges keep returning tickers for delisted markets, and those
                 // never push a websocket update at all, so skip inactive markets
-                let isActive: Value = exchange.safe_bool(&market, Value::Str("active".into()), &[Value::Bool(true)]);
+                let isActive: Value = Value::Bool(exchange.safe_bool_k_opt(&market, "active", &[]).unwrap_or(true));
                 let sameType: bool = exchange.safe_string(&market, Value::Str("type".into()), &[]) == marketType;
                 let sameQuote: bool = exchange.safe_string(&market, Value::Str("quote".into()), &[]) == quote;
                 let sameSettle: bool = exchange.safe_string(market, Value::Str("settle".into()), &[]) == settle;
@@ -955,7 +955,7 @@ if _try_result.is_err() {
         let providedSymbol = get_arg(optional_args, 0, Value::Null);
         // prediction-market exchanges have no spot/swap markets and address methods by an
         // outcome handle (not a market symbol), so they take a dedicated test flow
-        if (exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]).as_bool() == Some(true)) {
+        if (exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) == true) {
             self.run_prediction_tests(exchange.clone()).await;
             return Value::Bool(true);
         }
@@ -1115,7 +1115,7 @@ if _try_result.is_err() {
                     let m = indexmap::IndexMap::new();
                     m
                 })]);
-                let allowUnscopedFetchEvents: Value = exchange.safe_bool(exchangeOptions, Value::Str("allowUnscopedFetchEvents".into()), &[Value::Bool(false)]);
+                let allowUnscopedFetchEvents: Value = Value::Bool(exchange.safe_bool_k_opt(exchangeOptions, "allowUnscopedFetchEvents", &[]).unwrap_or(false));
                 if (allowUnscopedFetchEvents.as_bool() != Some(true)) {
                     let mut unscopedError: Value = Value::Str("".into());
                     let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
@@ -1161,7 +1161,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 if eventsLength > 0 {
                     eventId = exchange.safe_string(eventsList.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Str("id".into()), &[]);
                 }
-                if (eventId != Value::Null) && (exchange.safe_bool(exchange.has(), Value::Str("fetchEvent".into()), &[Value::Bool(false)]).as_bool() == Some(true)) {
+                if (eventId != Value::Null) && (exchange.safe_bool_k_opt(exchange.has(), "fetchEvent", &[Value::Bool(false)]).unwrap_or(false) == true) {
                     let event: Value = callExchangeMethodDynamically(&mut exchange, Value::Str("fetchEvent".into()), Value::from(vec![eventId.clone()])).await;
                     self.assert_prediction_event(exchange.clone(), event);
                 }
@@ -1234,8 +1234,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             // no-arg fetchTickers honesty: a venue that cannot serve every ticker without an
             // unbounded scan (options.loadAllOutcomes false) must throw ArgumentsRequired
             // instead of silently returning a capped subset
-            let canServeAllTickers: Value = exchange.safe_bool(exchange.options(), Value::Str("loadAllOutcomes".into()), &[Value::Bool(false)]);
-            if (canServeAllTickers.as_bool() != Some(true)) && (exchange.safe_bool(exchange.has(), Value::Str("fetchTickers".into()), &[Value::Bool(false)]).as_bool() == Some(true)) {
+            let canServeAllTickers: Value = Value::Bool(exchange.safe_bool_k_opt(exchange.options(), "loadAllOutcomes", &[]).unwrap_or(false));
+            if (canServeAllTickers.as_bool() != Some(true)) && (exchange.safe_bool_k_opt(exchange.has(), "fetchTickers", &[Value::Bool(false)]).unwrap_or(false) == true) {
                 let mut tickersError: Value = Value::Str("".into());
                 let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                     callExchangeMethodDynamically(&mut exchange, Value::Str("fetchTickers".into()), Value::from(vec![])).await;
@@ -1366,7 +1366,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         // far under the 25 USD live-test cap, and a 0.02 bid won't fill for a normal outcome.
         // createOrder/cancelOrder are invoked dynamically since they aren't on every language's
         // typed core-exchange interface (e.g. Go's ICoreExchange).
-        if (exchange.safe_bool(exchange.has(), Value::Str("createOrder".into()), &[Value::Bool(false)]).as_bool() != Some(true)) {
+        if (exchange.safe_bool_k_opt(exchange.has(), "createOrder", &[Value::Bool(false)]).unwrap_or(false) != true) {
             return Value::Bool(true);
         }
         // honour a skip-tests.json createOrder skip — e.g. polymarket geo-blocks order placement
@@ -1376,7 +1376,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             dump(&[Value::Str("[INFO] skipping prediction createOrder test".into()), exchange.id(), createOrderSkip]);
             return Value::Bool(true);
         }
-        let canCancel: bool = (exchange.safe_bool(exchange.has(), Value::Str("cancelOrder".into()), &[Value::Bool(false)]).as_bool() == Some(true)) || (exchange.safe_bool(exchange.has(), Value::Str("cancelAllOrders".into()), &[Value::Bool(false)]).as_bool() == Some(true));
+        let canCancel: bool = (exchange.safe_bool_k_opt(exchange.has(), "cancelOrder", &[Value::Bool(false)]).unwrap_or(false) == true) || (exchange.safe_bool_k_opt(exchange.has(), "cancelAllOrders", &[Value::Bool(false)]).unwrap_or(false) == true);
         if !canCancel {
             dump(&[Value::Str("[INFO] skipping prediction createOrder test".into()), exchange.id(), Value::Str("no cancelOrder/cancelAllOrders".into())]);
             return Value::Bool(true);
@@ -1433,7 +1433,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             return Value::Bool(true);
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            if (exchange.safe_bool(exchange.has(), Value::Str("cancelOrder".into()), &[Value::Bool(false)]).as_bool() == Some(true)) {
+            if (exchange.safe_bool_k_opt(exchange.has(), "cancelOrder", &[Value::Bool(false)]).unwrap_or(false) == true) {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("cancelOrder".into()), Value::from(vec![orderId.clone(), outcome.clone()])).await;
             }  else {
                 callExchangeMethodDynamically(&mut exchange, Value::Str("cancelAllOrders".into()), Value::from(vec![outcome])).await;
@@ -1574,8 +1574,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         // todo: this might be moved in base tests later
         if (exchange.id().as_str() == Some("binance")) {
             assert((exchange.hostname() == Value::Null) || (exchange.hostname().as_str() == Some("")), &[Value::Str("binance.com hostname should be empty".into())]);
-            assert((exchange.urls().as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.com/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.com/api/v3 does not match: ",
-                exchange.urls().as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null)).into())]);
+            let apiUrls: Value = exchange.safe_dict(exchange.urls(), Value::Str("api".into()), &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
+            assert((apiUrls.as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.com/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.com/api/v3 does not match: ", apiUrls.as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null)).into())]);
             let sapiApi: Value = exchange.safe_dict(exchange.api(), Value::Str("sapi".into()), &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -1587,8 +1590,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             assert((matches!(&sapiGet, Value::Dict(__d) if __d.contains_key("lending/union/account"))), &[Value::Str(format!("{}{}", Value::Str("SAPI should contain the endpoint lending/union/account, ".into()), Value::Str(serde_json::to_string(&serde_json::Value::from(&sapiGet)).unwrap_or_default().into())).into())]);
         }  else if (exchange.id().as_str() == Some("binanceus")) {
             assert((exchange.hostname().as_str() == Some("binance.us")), &[Value::Str(format!("{}{}", "binance.us hostname does not match ", exchange.hostname()).into())]);
-            assert((exchange.urls().as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.us/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.us/api/v3 does not match: ",
-                exchange.urls().as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null)).into())]);
+            let apiUrlsUs: Value = exchange.safe_dict(exchange.urls(), Value::Str("api".into()), &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
+            assert((apiUrlsUs.as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.us/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.us/api/v3 does not match: ", apiUrlsUs.as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null)).into())]);
         }
 }
 
@@ -1656,10 +1662,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let watchOrderBookSkips: Value = self.get_skips(exchange.clone(), Value::Str("watchOrderBook".into()));
         let fetchOrderBookSkips: Value = self.get_skips(exchange.clone(), Value::Str("fetchOrderBook".into()));
         // ensure with hardcoded list of required methods
-        if self.wsTests.as_bool() == Some(true) && (!matches!(exchange.safe_bool(exchange.has(), Value::Str("watchOrderBook".into()), &[Value::Bool(false)]), Value::Bool(true))) && !matches!(&watchOrderBookSkips, Value::Str(_)) {
+        if self.wsTests.as_bool() == Some(true) && (!exchange.safe_bool_k_opt(exchange.has(), "watchOrderBook", &[Value::Bool(false)]).unwrap_or(false)) && !matches!(&watchOrderBookSkips, Value::Str(_)) {
             dump(&[Value::Str("[TEST_FAILURE] Method \"watchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange".into())]);
             exitScript(Value::Int(1));
-        }  else if !(self.wsTests.as_bool() == Some(true)) && (!matches!(exchange.safe_bool(exchange.has(), Value::Str("fetchOrderBook".into()), &[Value::Bool(false)]), Value::Bool(true))) && !matches!(&fetchOrderBookSkips, Value::Str(_)) {
+        }  else if !(self.wsTests.as_bool() == Some(true)) && (!exchange.safe_bool_k_opt(exchange.has(), "fetchOrderBook", &[Value::Bool(false)]).unwrap_or(false)) && !matches!(&fetchOrderBookSkips, Value::Str(_)) {
             dump(&[Value::Str("[TEST_FAILURE] Method \"fetchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange".into())]);
             exitScript(Value::Int(1));
         }
@@ -1734,7 +1740,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 dump(&[Value::Str(format!("{}{}", "[WARN] tests not found: ", path).into())]);
                 return Value::Null;
             }
-            result.insert(ccxt::runtime::stringify_param(&targetExchange), ioFileRead(path, &[]));
+            result.insert(targetExchange.to_string(), ioFileRead(path, &[]));
             return Value::Map(result);
         }
         let files: Value = ioDirRead(folder.clone());
@@ -2240,7 +2246,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             if (entryMargin > Some(0.0)) && (entryPrice > Some(0.0)) && (liquidationPrice > Some(0.0)) && (contracts > Some(0.0)) && (contractSize > Some(0.0)) && (maintenanceMargin.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)) {
                 let symbol: Value = exchange.safe_string(&entry, Value::Str("symbol".into()), &[]);
                 let market: Value = (if (symbol != Value::Null) { exchange.safe_dict(exchange.markets(), symbol, &[]) } else { Value::Null });
-                let isInverse: bool = (market != Value::Null) && exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]).as_bool() == Some(true);
+                let isInverse: bool = (market != Value::Null) && (exchange.safe_bool_k_opt(&market, "inverse", &[]).unwrap_or(false));
                 let mut priceDiff: Value = Value::Int(0);
                 if isInverse {
                     let invEntry: Value = (match ((Value::Int(1)).as_f64(), (Value::from(entryPrice)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null });
@@ -2630,7 +2636,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 // ohlcvs) and request-id counters survive between watch calls
                 // and would leak state across entries otherwise
                 exchange = self.init_offline_exchange(exchangeName.clone(), &[Value::Bool(true)]);
-                let isDisabled: bool = exchange.safe_bool(&result, Value::Str("disabled".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabled: bool = exchange.safe_bool_k_opt(&result, "disabled", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabled {
                     continue;
                 }
@@ -2871,10 +2877,13 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             let method: Value = methodsNames.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let results: Value = exchange.safe_list(&methods, method.clone(), &[Value::from(vec![])]);
             {
-                                let mut j: i64 = 0;
+                                let mut j: Value = Value::Int(0);
                 let mut __for_first_45: bool = true;
-                while { if !__for_first_45 { j += 1; } __for_first_45 = false; j < (results.len() as i64) } {
-                let result: Value = results.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
+                while { if !__for_first_45 { if let Value::Int(n) = &mut j { *n += 1; } } __for_first_45 = false; j.as_f64().unwrap_or(f64::NAN) < Value::Int(results.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                let result: Value = exchange.safe_dict(&results, j.clone(), &[Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                })]);
                 let oldExchangeOptions: Value = exchange.options(); // snapshot options;
                 let testExchangeOptions: Value = exchange.safe_value(&result, Value::Str("options".into()), &[Value::Map({
                     let m = indexmap::IndexMap::new();
@@ -2887,7 +2896,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 if (testName != Value::Null) && (testName != description) {
                     continue;
                 }
-                let isDisabled: bool = exchange.safe_bool(&result, Value::Str("disabled".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabled: bool = exchange.safe_bool_k_opt(&result, "disabled", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabled {
                     continue;
                 }
@@ -2895,19 +2904,19 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 if (disabledString != "") {
                     continue;
                 }
-                let isDisabledCSharp: bool = exchange.safe_bool(&result, Value::Str("disabledCS".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledCSharp: bool = exchange.safe_bool_k_opt(&result, "disabledCS", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledCSharp && (self.lang.as_str() == Some("C#")) {
                     continue;
                 }
-                let isDisabledGo: bool = exchange.safe_bool(&result, Value::Str("disabledGO".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledGo: bool = exchange.safe_bool_k_opt(&result, "disabledGO", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledGo && (self.lang.as_str() == Some("GO")) {
                     continue;
                 }
-                let isDisabledRust: bool = exchange.safe_bool(&result, Value::Str("disabledRS".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledRust: bool = exchange.safe_bool_k_opt(&result, "disabledRS", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledRust && (self.lang.as_str() == Some("RUST")) {
                     continue;
                 }
-                let isDisabledJava: bool = exchange.safe_bool(&result, Value::Str("disabledJava".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledJava: bool = exchange.safe_bool_k_opt(&result, "disabledJava", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledJava && (self.lang.as_str() == Some("java")) {
                     continue;
                 }
@@ -2981,10 +2990,13 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             let method: Value = methodsNames.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let results: Value = exchange.safe_list(&methods, method.clone(), &[Value::from(vec![])]);
             {
-                                let mut j: i64 = 0;
+                                let mut j: Value = Value::Int(0);
                 let mut __for_first_47: bool = true;
-                while { if !__for_first_47 { j += 1; } __for_first_47 = false; j < (results.len() as i64) } {
-                let result: Value = results.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
+                while { if !__for_first_47 { if let Value::Int(n) = &mut j { *n += 1; } } __for_first_47 = false; j.as_f64().unwrap_or(f64::NAN) < Value::Int(results.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                let result: Value = exchange.safe_dict(&results, j.clone(), &[Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                })]);
                 let description: Value = exchange.safe_value(&result, Value::Str("description".into()), &[]);
                 let oldExchangeOptions: Value = exchange.options(); // snapshot options;
                 let testExchangeOptions: Value = exchange.safe_value(&result, Value::Str("options".into()), &[Value::Map({
@@ -2994,30 +3006,30 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
                 let __eeo1 = exchange.deep_extend(oldExchangeOptions.clone(), &[testExchangeOptions]);
                 exchange.extend_exchange_options(__eeo1);
-                let isDisabled: bool = exchange.safe_bool(&result, Value::Str("disabled".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabled: bool = exchange.safe_bool_k_opt(&result, "disabled", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabled {
                     continue;
                 }
-                let isDisabledCSharp: bool = exchange.safe_bool(&result, Value::Str("disabledCS".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledCSharp: bool = exchange.safe_bool_k_opt(&result, "disabledCS", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledCSharp && (self.lang.as_str() == Some("C#")) {
                     continue;
                 }
-                let isDisabledPHP: bool = exchange.safe_bool(&result, Value::Str("disabledPHP".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledPHP: bool = exchange.safe_bool_k_opt(&result, "disabledPHP", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledPHP && (self.lang.as_str() == Some("PHP")) {
                     continue;
                 }
                 if (testName != Value::Null) && (testName != description) {
                     continue;
                 }
-                let isDisabledGO: bool = exchange.safe_bool(&result, Value::Str("disabledGO".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledGO: bool = exchange.safe_bool_k_opt(&result, "disabledGO", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledGO && (self.lang.as_str() == Some("GO")) {
                     continue;
                 }
-                let isDisabledRust: bool = exchange.safe_bool(&result, Value::Str("disabledRS".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledRust: bool = exchange.safe_bool_k_opt(&result, "disabledRS", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledRust && (self.lang.as_str() == Some("RUST")) {
                     continue;
                 }
-                let isDisabledJava: bool = exchange.safe_bool(&result, Value::Str("disabledJava".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+                let isDisabledJava: bool = exchange.safe_bool_k_opt(&result, "disabledJava", &[Value::Bool(false)]).unwrap_or(false);
                 if isDisabledJava && (self.lang.as_str() == Some("java")) {
                     continue;
                 }
@@ -3083,37 +3095,37 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         })]);
         // prediction-market exchanges exist only in the async namespaces in python/php,
         // so their fixtures declare asyncOnly and the sync harness skips them
-        let isAsyncOnly: bool = exchange.safe_bool(&exchangeData, Value::Str("asyncOnly".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isAsyncOnly: bool = exchange.safe_bool_k_opt(&exchangeData, "asyncOnly", &[Value::Bool(false)]).unwrap_or(false);
         if isAsyncOnly && isSync() {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is async-only, skipped by the sync test harness").into())]);
             return Value::Bool(true);
         }
-        let isDisabledPy: bool = exchange.safe_bool(&exchangeData, Value::Str("disabledPy".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isDisabledPy: bool = exchange.safe_bool_k_opt(&exchangeData, "disabledPy", &[Value::Bool(false)]).unwrap_or(false);
         if isDisabledPy && (self.lang.as_str() == Some("PY")) {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is disabled in python").into())]);
             return Value::Bool(true);
         }
-        let isDisabledPHP: bool = exchange.safe_bool(&exchangeData, Value::Str("disabledPHP".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isDisabledPHP: bool = exchange.safe_bool_k_opt(&exchangeData, "disabledPHP", &[Value::Bool(false)]).unwrap_or(false);
         if isDisabledPHP && (self.lang.as_str() == Some("PHP")) {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is disabled in php").into())]);
             return Value::Bool(true);
         }
-        let isDisabledCSharp: bool = exchange.safe_bool(&exchangeData, Value::Str("disabledCS".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isDisabledCSharp: bool = exchange.safe_bool_k_opt(&exchangeData, "disabledCS", &[Value::Bool(false)]).unwrap_or(false);
         if isDisabledCSharp && (self.lang.as_str() == Some("C#")) {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is disabled in c#").into())]);
             return Value::Bool(true);
         }
-        let isDisabledGO: bool = exchange.safe_bool(&exchangeData, Value::Str("disabledGO".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isDisabledGO: bool = exchange.safe_bool_k_opt(&exchangeData, "disabledGO", &[Value::Bool(false)]).unwrap_or(false);
         if isDisabledGO && (self.lang.as_str() == Some("GO")) {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is disabled in go").into())]);
             return Value::Bool(true);
         }
-        let isDisabledRust: bool = exchange.safe_bool(&exchangeData, Value::Str("disabledRS".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isDisabledRust: bool = exchange.safe_bool_k_opt(&exchangeData, "disabledRS", &[Value::Bool(false)]).unwrap_or(false);
         if isDisabledRust && (self.lang.as_str() == Some("RUST")) {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is disabled in rust").into())]);
             return Value::Bool(true);
         }
-        let isDisabledJava: bool = exchange.safe_bool(&exchangeData, Value::Str("disabledJava".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+        let isDisabledJava: bool = exchange.safe_bool_k_opt(&exchangeData, "disabledJava", &[Value::Bool(false)]).unwrap_or(false);
         if isDisabledJava && (self.lang.as_str() == Some("java")) {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is disabled in java").into())]);
             return Value::Bool(true);

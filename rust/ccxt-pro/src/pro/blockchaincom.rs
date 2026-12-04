@@ -37,8 +37,10 @@ impl Blockchaincom {
         let described = Blockchaincom::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -278,7 +280,7 @@ impl Blockchaincom {
         }
         let messageHash: String = "balance".to_string();
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-        client.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
+        client.resolve(Value::from(&self.balance), messageHash.as_str());
 }
 
 /*
@@ -456,18 +458,18 @@ impl Blockchaincom {
         let marketId: Option<String> = self.safe_string_k_opt(&message, "symbol", &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let mut ticker: Value = Value::Null;
+        let mut ticker: Option<crate::value::Dict> = None;
         if (event.as_deref() == Some("subscribed")) {
             return;
         }  else if (event.as_deref() == Some("snapshot")) {
-            ticker = Value::Dict(self.parse_ticker(message, Some(&market)));
+            ticker = Some(self.parse_ticker(message, Some(&market)));
         }  else if (event.as_deref() == Some("updated")) {
             let lastTicker: Value = self.tickers.get(symbol.as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Null);
-            ticker = Value::Dict(self.parse_ws_updated_ticker(message, &[&lastTicker, &crate::Value::from(&market)]));
+            ticker = Some(self.parse_ws_updated_ticker(message, &[&lastTicker, &crate::Value::from(&market)]));
         }
         let messageHash: String = format!("{}{}", "ticker:", symbol);
-        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), ticker.clone()); }
-        client.resolve(ticker, messageHash.as_str());
+        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&ticker)); }
+        client.resolve(Value::from(&ticker), messageHash.as_str());
 }
 
     pub fn parse_ws_updated_ticker(&self, mut ticker: Value, optional_args: &[&Value]) -> crate::value::Dict {

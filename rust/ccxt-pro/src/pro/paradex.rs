@@ -37,8 +37,10 @@ impl Paradex {
         let described = Paradex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -310,7 +312,7 @@ impl Paradex {
 
     pub fn get_ws_url(&self) -> Value {
         let url: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        if !matches!(self.safe_bool_k(&self.options, "sbe", &[Value::Bool(true)]), Value::Bool(true)) {
+        if !self.safe_bool_k_opt(&self.options, "sbe", &[Value::Bool(true)]).unwrap_or(true) {
             return Value::from(url);
         }  else {
             let schemaVersion: String = self.safe_string_k(&self.options, "sbeSchemaVersion", &[Value::Str("3".into())]).as_str().unwrap_or("3").to_string();
@@ -1116,7 +1118,7 @@ if _try_result.is_err() {
         let price: Option<String> = self.safe_string_k_opt(&liquidation, "price", &[]);
         return self.safe_liquidation(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(liquidation.clone()));
+        m.insert("info".to_string(), Value::from(liquidation));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("contracts".to_string(), self.parse_number(Value::from(contracts.as_deref()), &[]));
         m.insert("contractSize".to_string(), Value::Null);
@@ -1881,9 +1883,9 @@ if _try_result.is_err() {
         if (missingLength == 0) {
             return self.watch_multiple(url.as_deref(), messageHashes, Value::Null, Value::from(subscribeHashes), Value::Null).await;
         }
-        let mut request: Value = Value::Null;
+        let mut request: Option<crate::value::Dict> = None;
         if (client.has_subscription(scopedHash.as_str())) {
-            request = Value::Map({
+            request = Some(std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                     m.insert("id".to_string(), Value::Int(self.request_id()));
@@ -1895,7 +1897,7 @@ if _try_result.is_err() {
     m
 }));
                 m
-            });
+            }));
         }  else {
             let subscribeParams: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
@@ -1904,11 +1906,11 @@ if _try_result.is_err() {
                 m
             });
             let __ws_arg_7 = self.subscribe_request(channel.as_str());
-            request = self.extend(Value::Dict(__ws_arg_7), &[Value::Map({
+            request = Some(self.extend_t(Value::Dict(__ws_arg_7), &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("params".to_string(), Value::Map(subscribeParams));
                 m
-            })]);
+            })]));
             subscribeHashes.push(Value::from(scopedHash));
         }
         // a failed request is forgotten with every market it carried, the next watch sends them again, and
@@ -1919,7 +1921,7 @@ if _try_result.is_err() {
                 m.insert("messageHashes".to_string(), Value::from(missingHashes));
             m
         });
-        let __ws_arg_8 = self.deep_extend(request, &[params]);
+        let __ws_arg_8 = self.deep_extend(Value::from(&request), &[params]);
         return self.watch_multiple(url.as_deref(), messageHashes, __ws_arg_8, Value::from(subscribeHashes), Value::Map(subscription)).await;
 
     Value::Null
@@ -2560,7 +2562,7 @@ if _try_result.is_err() {
         }
         }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-        client.resolve(Value::Dict(self.balance.clone()), "balance");
+        client.resolve(Value::from(&self.balance), "balance");
 }
 
     pub fn parse_ws_balance(&self, data: &crate::value::Dict) -> crate::value::Dict {
@@ -2570,7 +2572,7 @@ if _try_result.is_err() {
         let timestamp: Option<i64> = self.safe_integer_k(&data, "updated_at", &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), Value::Dict(data.clone()));
+                m.insert("info".to_string(), Value::from(data));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("datetime".to_string(), self.iso8601(timestamp));
             m
@@ -2811,7 +2813,7 @@ if _try_result.is_err() {
         }
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(contract.clone()));
+        m.insert("info".to_string(), Value::from(contract));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("markPrice".to_string(), Value::Null);
         m.insert("indexPrice".to_string(), Value::Null);
@@ -2924,7 +2926,6 @@ if _try_result.is_err() {
 }
 
     pub fn sbe_read_uint(&self, frameHex: &str, mut offset: Value, mut length: Value) -> Value {
-        let frameHex: Value = frameHex.into();
         // a little-endian unsigned integer of at most 4 bytes, so that it stays exact in every language
         let digits: String = "0123456789abcdef".to_string();
         let mut result: Option<i64> = Some(0);
@@ -2939,11 +2940,11 @@ if _try_result.is_err() {
             // plain variables as slice bounds, php gets end - start unparenthesized
             let middle: Option<i64> = (if let Some(__l) = position { Some(__l + 1) } else { None });
             let next: Option<i64> = (if let Some(__l) = position { Some(__l + 2) } else { None });
-            let high: i64 = (if let (Some(__h), Some(__n)) = (Some(digits.as_str()), ((match (&(frameHex), position.unwrap_or(0), middle) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
+            let high: i64 = (if let (Some(__h), Some(__n)) = (Some(digits.as_str()), ((match (&(Value::from(frameHex)), position.unwrap_or(0), middle) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b,
                 __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } },
                 _ => Value::Null })).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });
-            let low: i64 = (if let (Some(__h), Some(__n)) = (Some(digits.as_str()), ((match (&(frameHex), middle.unwrap_or(0), next) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
+            let low: i64 = (if let (Some(__h), Some(__n)) = (Some(digits.as_str()), ((match (&(Value::from(frameHex)), middle.unwrap_or(0), next) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b,
                 __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } },
                 _ => Value::Null })).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });

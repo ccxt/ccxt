@@ -90,11 +90,11 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     let swap: Value = market.as_map().and_then(|__m| __m.get("swap")).cloned().unwrap_or(Value::Null);
     let future: Value = market.as_map().and_then(|__m| __m.get("future")).cloned().unwrap_or(Value::Null);
     let option: Value = market.as_map().and_then(|__m| __m.get("option")).cloned().unwrap_or(Value::Null);
-    let index: Value = exchange.safe_bool(&market, Value::Str("index".into()), &[]); // todo: unify
+    let index: Value = exchange.safe_bool_k_opt(&market, "index", &[]).map_or(Value::Null, Value::Bool); // todo: unify
     let mut isIndex: Value = Value::Bool((index != Value::Null) && index.as_bool() == Some(true));
     let linear: Value = market.as_map().and_then(|__m| __m.get("linear")).cloned().unwrap_or(Value::Null);
     let inverse: Value = market.as_map().and_then(|__m| __m.get("inverse")).cloned().unwrap_or(Value::Null);
-    let quanto: Value = exchange.safe_bool(&market, Value::Str("quanto".into()), &[]); // todo: unify
+    let quanto: Value = exchange.safe_bool_k_opt(&market, "quanto", &[]).map_or(Value::Null, Value::Bool); // todo: unify
     let isQuanto: bool = (quanto != Value::Null) && quanto.as_bool() == Some(true);
     let isInactiveMarket: bool = market.as_map().and_then(|__m| __m.get("active")).cloned().unwrap_or(Value::Null).as_bool() == Some(false);
     //

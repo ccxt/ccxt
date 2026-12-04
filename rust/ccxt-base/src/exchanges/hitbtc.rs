@@ -36,8 +36,10 @@ impl Hitbtc {
         let described = Hitbtc::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -315,7 +317,7 @@ impl crate::exchange::DerivedExchange for Hitbtc {
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
         m.insert("postOnly".to_string(), postOnly.map_or(Value::Null, Value::Bool));
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "reduce_only", &[]));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduce_only", &[]).map_or(Value::Null, Value::Bool));
         m.insert("filled".to_string(), filled.map(Value::from).unwrap_or(Value::Null));
         m.insert("remaining".to_string(), Value::Null);
         m.insert("cost".to_string(), Value::Null);
@@ -544,14 +546,14 @@ impl crate::exchange::DerivedExchange for Hitbtc {
         }
         return Some(self.safe_currency_structure(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), currency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
         m.insert("precision".to_string(), self.safe_number_k(&currency, "precision_transfer", &[]));
         m.insert("name".to_string(), self.safe_string_k(&currency, "full_name", &[]));
-        m.insert("active".to_string(), Value::Bool(!(self.safe_bool_k(&currency, "delisted", &[Value::Bool(false)]).as_bool() == Some(true))));
-        m.insert("deposit".to_string(), self.safe_bool_k(&currency, "payin_enabled", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(currency, "payout_enabled", &[]));
+        m.insert("active".to_string(), Value::Bool(!(self.safe_bool_k_opt(&currency, "delisted", &[]).unwrap_or(false))));
+        m.insert("deposit".to_string(), self.safe_bool_k_opt(&currency, "payin_enabled", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("withdraw".to_string(), self.safe_bool_k_opt(&currency, "payout_enabled", &[]).map_or(Value::Null, Value::Bool));
         m.insert("networks".to_string(), Value::Map(networks));
         m.insert("fee".to_string(), Value::Null);
         m.insert("limits".to_string(), Value::Map({
@@ -565,13 +567,13 @@ impl crate::exchange::DerivedExchange for Hitbtc {
     m
 }));
         m.insert("type".to_string(), Value::Null);
+        m.insert("info".to_string(), currency);
     m
 })));
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "contract_type": "perpetual",
@@ -587,8 +589,8 @@ impl crate::exchange::DerivedExchange for Hitbtc {
         //         "timestamp": "2022-03-22T08:08:26.687Z"
         //     }
         //
-        let datetime: Option<String> = self.safe_string_k_opt(&interest, "timestamp", &[]);
-        let value: Option<f64> = self.safe_number_k(&interest, "open_interest", &[]).as_f64();
+        let datetime: Option<String> = self.safe_string_k_opt(interest, "timestamp", &[]);
+        let value: Option<f64> = self.safe_number_k(interest, "open_interest", &[]).as_f64();
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
@@ -596,7 +598,7 @@ impl crate::exchange::DerivedExchange for Hitbtc {
         m.insert("openInterestValue".to_string(), Value::from(value));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
         m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), market));
 
@@ -760,8 +762,7 @@ impl crate::exchange::DerivedExchange for Hitbtc {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //    {
         //         "full_name": "ConnectWealth",
@@ -785,8 +786,8 @@ impl crate::exchange::DerivedExchange for Hitbtc {
         //         ]
         //    }
         //
-        let networks: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&fee, "networks"));
-        let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(fee).as_map().cloned().unwrap_or_default();
+        let networks: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(fee, "networks"));
+        let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(Value::from(fee)).as_map().cloned().unwrap_or_default();
         let mut networkFees: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -4189,7 +4190,7 @@ impl Hitbtc {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -4640,7 +4641,7 @@ impl Hitbtc {
             let marketId: Option<&str> = markets.get(i as usize).and_then(Value::as_str);
             let marketInner: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
             let openInterest: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(marketId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
-            results.push(<Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &openInterest, Some(&marketInner)).map_or(Value::Null, Value::Dict));
+            results.push(<Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&openInterest), Some(&marketInner)).map_or(Value::Null, Value::Dict));
         }
         }
         return Value::Dict(self.index_by(Value::Arr(self.filter_by_array_list(Value::from(results), Value::Str("symbol".into()), &symbolsNormalized)), Value::Str("symbol".into())));
@@ -4679,7 +4680,7 @@ impl Hitbtc {
         });
         let __ws_arg_69 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_public_futures_info_symbol(&[&__ws_arg_69]).await.unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &response, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }

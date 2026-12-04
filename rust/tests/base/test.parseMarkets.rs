@@ -41,5 +41,6 @@ pub fn testParseMarkets() {
 })]);
     let parsedMarkets: Value = Value::Arr(exchange.parse_markets(markets));
     assert!((Value::Int(parsedMarkets.len() as i64).as_f64() == Some(2.0)));
-    assert!((parsedMarkets.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null) != Value::Null) && (parsedMarkets.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("base")).cloned().unwrap_or(Value::Null).as_str() == Some("BTC")));
+    let firstMarket: Value = exchange.safe_dict(&parsedMarkets, Value::Int(0), &[]);
+    assert!((firstMarket != Value::Null) && (firstMarket.as_map().and_then(|__m| __m.get("base")).cloned().unwrap_or(Value::Null).as_str() == Some("BTC")));
 }

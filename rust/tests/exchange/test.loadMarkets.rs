@@ -26,10 +26,14 @@ pub async fn testLoadMarkets(mut exchange: Value, mut skippedProperties: Value) 
     })]);
     let marketValues: Value = Value::Array(if let Some(__m) = marketsDict.as_map() { __m.values().cloned().collect() } else { Vec::new() });
     {
-                let mut i: i64 = 0;
+                let mut i: Value = Value::Int(0);
         let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (marketValues.len() as i64) } {
-        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketValues.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+        while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+        let marketItem: Value = exchange.safe_dict(&marketValues, i.clone(), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
+        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketItem);
     }
     }
     // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)

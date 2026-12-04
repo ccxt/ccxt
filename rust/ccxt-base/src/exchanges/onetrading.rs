@@ -36,8 +36,10 @@ impl Onetrading {
         let described = Onetrading::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -193,7 +195,6 @@ impl crate::exchange::DerivedExchange for Onetrading {
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         //
         // createOrder
         //
@@ -260,7 +261,7 @@ impl crate::exchange::DerivedExchange for Onetrading {
         //         ]
         //     }
         //
-        let rawOrder: crate::value::Dict = self.safe_dict_k_or(&order, "order", &order);
+        let rawOrder: crate::value::Dict = self.safe_dict_k_or(order, "order", &Value::from(order));
         let id: Option<String> = self.safe_string_k_opt(&rawOrder, "order_id", &[]);
         let clientOrderId: Option<String> = self.safe_string_k_opt(&rawOrder, "client_id", &[]);
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&rawOrder, "time", &[]));
@@ -274,12 +275,12 @@ impl crate::exchange::DerivedExchange for Onetrading {
         let type_var: Option<String> = self.safe_string_lower_k_opt(&rawOrder, "type", &[]);
         let timeInForce: Option<String> = self.parse_time_in_force(self.safe_string_k(&rawOrder, "time_in_force", &[]).as_str());
         let mut postOnly: Option<bool> = self.safe_bool_k_opt(&rawOrder, "is_post_only", &[]);
-        let rawTrades: crate::value::List = self.safe_list_k_t(&order, "trades");
+        let rawTrades: crate::value::List = self.safe_list_k_t(order, "trades");
         return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("lastTradeTimestamp".to_string(), Value::Null);
@@ -544,10 +545,10 @@ impl crate::exchange::DerivedExchange for Onetrading {
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "name", &[]));
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("active".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
-        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(rawCurrency, "precision", &[])]), &[]));
+        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&rawCurrency, "precision", &[])]), &[]));
         m.insert("withdraw".to_string(), Value::Null);
         m.insert("deposit".to_string(), Value::Null);
         m.insert("limits".to_string(), Value::Map({
@@ -570,6 +571,7 @@ impl crate::exchange::DerivedExchange for Onetrading {
     let m = indexmap::IndexMap::new();
     m
 }));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 

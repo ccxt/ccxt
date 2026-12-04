@@ -36,8 +36,10 @@ impl Bitopro {
         let described = Bitopro::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -282,7 +284,7 @@ impl crate::exchange::DerivedExchange for Bitopro {
 }
     fn parse_market(&self, market: impl Into<crate::Value>) -> Option<crate::value::Dict> {
         let market: Value = market.into();
-        let active: bool = !(self.safe_bool_k(&market, "maintain", &[Value::Bool(false)]).as_bool() == Some(true));
+        let active: bool = !(self.safe_bool_k_opt(&market, "maintain", &[]).unwrap_or(false));
         let id: Option<String> = self.safe_string_k_opt(&market, "pair", &[]);
         if (id.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " parseMarket() missing id")));
@@ -381,7 +383,7 @@ impl crate::exchange::DerivedExchange for Bitopro {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("type".to_string(), (if isFiat { Value::Str("fiat".into()) } else { Value::Str("crypto".into()) }));
         m.insert("name".to_string(), Value::Null);
         m.insert("active".to_string(), (Value::Bool((deposit == Some(true)) && (withdraw == Some(true)))));
@@ -394,7 +396,7 @@ impl crate::exchange::DerivedExchange for Bitopro {
         m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), self.safe_number_k(&rawCurrency, "minWithdraw", &[]));
-        m.insert("max".to_string(), self.safe_number_k(rawCurrency, "maxWithdraw", &[]));
+        m.insert("max".to_string(), self.safe_number_k(&rawCurrency, "maxWithdraw", &[]));
     m
 }));
         m.insert("amount".to_string(), Value::Map({
@@ -406,6 +408,7 @@ impl crate::exchange::DerivedExchange for Bitopro {
     m
 }));
         m.insert("networks".to_string(), Value::Null);
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
@@ -499,11 +502,10 @@ impl crate::exchange::DerivedExchange for Bitopro {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee.clone());
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("fee".to_string(), self.safe_number_k(fee, "withdrawFee", &[]));
@@ -554,10 +556,10 @@ impl crate::exchange::DerivedExchange for Bitopro {
         if (apiName.as_deref() == Some("private")) {
             self.check_required_credentials(&[]);
             if (method.as_str() == Some("POST")) || (method.as_str() == Some("PUT")) {
-                let payload: Value = Value::from(self.string_to_base64(signedBody.map(Value::from).unwrap_or(Value::Null), &[]));
-                let signature: String = self.hmac(self.encode(&payload), self.encode(&self.secret), "sha384", &[]);
+                let payload: String = self.string_to_base64(signedBody.map(Value::from).unwrap_or(Value::Null), &[]);
+                let signature: String = self.hmac(self.encode(&Value::from(payload.as_str())), self.encode(&self.secret), "sha384", &[]);
                 requestHeaders.insert("X-BITOPRO-APIKEY".into(), self.apiKey.clone());
-                requestHeaders.insert("X-BITOPRO-PAYLOAD".into(), payload);
+                requestHeaders.insert("X-BITOPRO-PAYLOAD".into(), Value::from(payload.as_str()));
                 requestHeaders.insert("X-BITOPRO-SIGNATURE".into(), Value::from(signature));
             }  else if (method.as_str() == Some("GET")) || (method.as_str() == Some("DELETE")) {
                 if queryLength > ((0i64) as f64) {
@@ -570,10 +572,10 @@ impl crate::exchange::DerivedExchange for Bitopro {
                     m
                 });
                 let data: Option<String> = json_stringify(&Value::Map(rawData)).as_str().map(str::to_owned);
-                let payload: Value = Value::from(self.string_to_base64(data.map(Value::from).unwrap_or(Value::Null), &[]));
-                let signature: String = self.hmac(self.encode(&payload), self.encode(&self.secret), "sha384", &[]);
+                let payload: String = self.string_to_base64(data.map(Value::from).unwrap_or(Value::Null), &[]);
+                let signature: String = self.hmac(self.encode(&Value::from(payload.as_str())), self.encode(&self.secret), "sha384", &[]);
                 requestHeaders.insert("X-BITOPRO-APIKEY".into(), self.apiKey.clone());
-                requestHeaders.insert("X-BITOPRO-PAYLOAD".into(), payload);
+                requestHeaders.insert("X-BITOPRO-PAYLOAD".into(), Value::from(payload.as_str()));
                 requestHeaders.insert("X-BITOPRO-SIGNATURE".into(), Value::from(signature));
             }
         }  else if (apiName.as_deref() == Some("public")) && (method.as_str() == Some("GET")) {
@@ -1459,7 +1461,7 @@ impl Bitopro {
             let symbol: Option<String> = symbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), first.clone().map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), Value::from(&first));
         m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
         m.insert("maker".to_string(), Value::from(maker));
         m.insert("taker".to_string(), Value::from(taker));
@@ -1698,10 +1700,10 @@ impl Bitopro {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -1714,14 +1716,14 @@ impl Bitopro {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("type".to_string(), type_var.clone());
+                m.insert("type".to_string(), Value::from(type_var));
                 m.insert("pair".to_string(), Value::from((market).id.as_deref()));
                 m.insert("action".to_string(), side);
                 m.insert("amount".to_string(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
                 m.insert("timestamp".to_string(), Value::Int(self.milliseconds()));
             m
         });
-        let orderType: String = type_var.as_str().unwrap_or_default().to_string().to_uppercase();
+        let orderType: String = type_var.to_string().to_uppercase();
         if (orderType == "LIMIT") {
             request.insert("price".into(), Value::from(self.price_to_precision(symbol.as_str(), &Value::from(price))));
         }
@@ -2304,7 +2306,7 @@ impl Bitopro {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

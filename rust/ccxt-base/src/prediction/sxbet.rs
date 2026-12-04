@@ -39,8 +39,10 @@ impl Sxbet {
         let described = Sxbet::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -979,35 +981,35 @@ impl Sxbet {
         }
         }
         let rest: crate::value::Dict = self.omit_t(&params, &["eventId", "slug", "leagueId", "sportId", "query", "queries", "tags", "status", "sort", "searchIn", "limit"], &[]);
-        let mut rawMarkets: Value = Value::from(vec![]);
+        let mut rawMarkets: crate::value::List = std::sync::Arc::new(vec![]);
         if (eventId.is_some()) {
             let __ws_arg_1 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("sportXeventId".to_string(), Value::from(eventId.as_deref()));
     m
 }), &[&rest]);
-            rawMarkets = Value::Arr(self.fetch_raw_markets_paged(&[&__ws_arg_1, &Value::Null]).await);
+            rawMarkets = self.fetch_raw_markets_paged(&[&__ws_arg_1, &Value::Null]).await;
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
             // returning every fixture) — enforce the scope client-side
-            rawMarkets = Value::Arr(self.filter_raw_markets_by_fixture(rawMarkets, eventId.as_deref().unwrap_or_default()));
+            rawMarkets = self.filter_raw_markets_by_fixture(Value::from(&rawMarkets), eventId.as_deref().unwrap_or_default());
         }  else if (leagueId.is_some()) {
             let __ws_arg_2 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("leagueId".to_string(), leagueId.map(Value::from).unwrap_or(Value::Null));
     m
 }), &[&rest]);
-            rawMarkets = Value::Arr(self.fetch_raw_markets_paged(&[&__ws_arg_2, &Value::Null]).await);
+            rawMarkets = self.fetch_raw_markets_paged(&[&__ws_arg_2, &Value::Null]).await;
         }  else if (sportId.is_some()) {
             let __ws_arg_3 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("sportId".to_string(), sportId.map(Value::from).unwrap_or(Value::Null));
     m
 }), &[&rest]);
-            rawMarkets = Value::Arr(self.fetch_raw_markets_paged(&[&__ws_arg_3, &Value::Null]).await);
+            rawMarkets = self.fetch_raw_markets_paged(&[&__ws_arg_3, &Value::Null]).await;
         }  else {
             // no server-side scope left, only query/tags — full scan honoring the fetchMarkets
             // bound, then filter client-side (the venue's /search covers team names only)
-            rawMarkets = Value::Arr(self.fetch_raw_markets_paged(&[&Value::Dict(rest), &Value::Null]).await);
+            rawMarkets = self.fetch_raw_markets_paged(&[&Value::Dict(rest), &Value::Null]).await;
         }
         let queriesLength: i64 = queries.len() as i64;
         if queriesLength > 0 {
@@ -1017,12 +1019,12 @@ impl Sxbet {
                                 let mut i: i64 = 0;
                 let mut __for_first_5: bool = true;
                 while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < preFilterLength } {
-                if self.matches_event_query(rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &queries).as_bool() == Some(true) {
-                    std::sync::Arc::make_mut(&mut filtered).push(rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+                if self.matches_event_query(Some(rawMarkets.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &queries).as_bool() == Some(true) {
+                    std::sync::Arc::make_mut(&mut filtered).push(Some(rawMarkets.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
                 }
             }
             }
-            rawMarkets = Value::Arr(filtered);
+            rawMarkets = filtered;
         }
         let mut grouped: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -1034,7 +1036,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < rawMarketsLength } {
-            let raw: Value = rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+            let raw: Value = Some(rawMarkets.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let mut sportXeventId: Option<String> = self.safe_string_k_opt(&raw, "sportXeventId", &[]);
             if (sportXeventId.is_none()) {
                 continue;
@@ -1089,9 +1091,9 @@ impl Sxbet {
  * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
  */
     pub async fn fetch_event(&mut self, id: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::PredictionEvent> {
-        let __args: Vec<Value> = vec![Value::from(id), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1099,17 +1101,17 @@ impl Sxbet {
         let mut rawMarkets: crate::value::List = std::sync::Arc::new(Vec::new());
         let __ws_arg_4 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("sportXeventId".to_string(), id.clone());
+        m.insert("sportXeventId".to_string(), Value::from(id));
     m
 }), &[&params]);
         rawMarkets = self.fetch_raw_markets_paged(&[&__ws_arg_4, &Value::Null]).await;
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
-        rawMarkets = self.filter_raw_markets_by_fixture(&rawMarkets, id.as_str().unwrap_or_default());
+        rawMarkets = self.filter_raw_markets_by_fixture(&rawMarkets, id);
         let rawMarketsLength: i64 = rawMarkets.len() as i64;
         if (rawMarketsLength == 0) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchEvent() could not find an active fixture ").into()), id)));
         }
-        let event: crate::value::Dict = self.parse_event(id.as_str().unwrap_or_default(), &rawMarkets);
+        let event: crate::value::Dict = self.parse_event(id, &rawMarkets);
         self.index_event_outcomes(Value::from(&event));
         self.set_events(Value::from(vec![Value::from(&event)]));
         return Value::Dict(event);
@@ -1195,7 +1197,7 @@ impl Sxbet {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " parseEvent() could not resolve parsed market")));
             }
             marketsList.push(Value::from(&parsed));
-            if matches!(self.safe_bool_k(&parsed, "active", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&parsed, "active", &[Value::Bool(false)]).unwrap_or(false) {
                 anyActive = true;
             }
             if (teamOneName.is_none()) {
@@ -1426,7 +1428,7 @@ impl Sxbet {
                 while { if !__for_first_13 { i += 1; } __for_first_13 = false; (i as f64) < ((30i64) as f64) } {
                 self.sleep(Value::Int(2000)).await;
                 let state: crate::value::Dict = self.fetch_sxbet_proxy().await;
-                if matches!(self.safe_bool_k(&state, "deployed", &[Value::Bool(false)]), Value::Bool(true)) {
+                if self.safe_bool_k_opt(&state, "deployed", &[Value::Bool(false)]).unwrap_or(false) {
                     break;
                 }
             }
@@ -1510,7 +1512,7 @@ impl Sxbet {
         let messageData: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("owner".to_string(), owner.clone());
-                m.insert("spender".to_string(), spender.clone().map(Value::from).unwrap_or(Value::Null));
+                m.insert("spender".to_string(), Value::from(&spender));
                 m.insert("value".to_string(), Value::from(value.as_deref()));
                 m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
                 m.insert("deadline".to_string(), Value::from(deadline));
@@ -1518,7 +1520,7 @@ impl Sxbet {
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(messageData));
         let digest: Option<String> = self.hash_eip712_digest(Value::from(&encoded));
-        let signature: Option<String> = self.sign_digest(digest.as_deref().unwrap_or_default(), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_digest(digest.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("owner".to_string(), owner);
@@ -1693,7 +1695,7 @@ impl Sxbet {
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Dict(domain), Value::Map(messageTypes), Value::Map(messageData));
         let digest: Option<String> = self.hash_eip712_digest(Value::from(&encoded));
-        let orderSignature: Option<String> = self.sign_digest(digest.as_deref().unwrap_or_default(), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let orderSignature: Option<String> = self.sign_digest(digest.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
         let mut orderItem: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("marketHash".to_string(), Value::from(marketHash));
@@ -1704,7 +1706,7 @@ impl Sxbet {
                 m.insert("expiry".to_string(), Value::from(expiry));
                 m.insert("baseToken".to_string(), baseToken.map(Value::from).unwrap_or(Value::Null));
                 m.insert("isMakerBettingOutcomeOne".to_string(), Value::Bool(isMakerBettingOutcomeOne));
-                m.insert("timeInForce".to_string(), timeInForce.clone().map(Value::from).unwrap_or(Value::Null));
+                m.insert("timeInForce".to_string(), Value::from(&timeInForce));
                 m.insert("orderSignature".to_string(), orderSignature.map(Value::from).unwrap_or(Value::Null));
             m
         });
@@ -2359,14 +2361,14 @@ impl Sxbet {
         return self.safe_prediction_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&fill, "id", &[]));
-        m.insert("info".to_string(), fill.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
         m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[Value::from(outcomeId)]));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
         m.insert("market".to_string(), self.safe_string_k(&outcomeObj, "market", &[]));
-        m.insert("order".to_string(), self.safe_string_k(fill, "orderId", &[]));
+        m.insert("order".to_string(), self.safe_string_k(&fill, "orderId", &[]));
         m.insert("type".to_string(), Value::Null);
         m.insert("side".to_string(), Value::Str("buy".into()));
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
@@ -2374,6 +2376,7 @@ impl Sxbet {
         m.insert("amount".to_string(), Value::from(amount));
         m.insert("cost".to_string(), Value::from(amount));
         m.insert("fee".to_string(), Value::Null);
+        m.insert("info".to_string(), fill);
     m
 }), &[crate::Value::from(market)]);
 
@@ -2504,7 +2507,7 @@ impl Sxbet {
             let raw: crate::value::Dict = rawPositions.get(i as usize).cloned().unwrap_or_default();
             let marketHash: String = self.safe_string_k(&raw, "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if outcomesLength > 0 {
-                if (self.safe_bool(&wantedMarkets, Value::from(marketHash), &[]) == Value::Null) {
+                if (self.safe_bool_opt(&wantedMarkets, Value::from(marketHash), &[]).is_none()) {
                     continue;
                 }
             }
@@ -2702,8 +2705,8 @@ impl Sxbet {
         }
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
-        m.insert("id".to_string(), self.safe_string_k(trade, "tradeId", &[]));
+        m.insert("info".to_string(), Value::Null);
+        m.insert("id".to_string(), self.safe_string_k(&trade, "tradeId", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[Value::from(outcomeId.as_str())]));
@@ -2717,6 +2720,7 @@ impl Sxbet {
         m.insert("cost".to_string(), self.parse_number(stake.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("payout".to_string(), self.parse_number(payout.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("pnl".to_string(), self.parse_number(pnl.map(Value::from).unwrap_or(Value::Null), &[]));
+        m.insert("info".to_string(), trade);
     m
 });
 
@@ -2870,8 +2874,8 @@ impl Sxbet {
             self.load_outcome(Some(outcomeItem.as_str()), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(Some(outcomeItem.as_str()));
             let marketHash: Value = self.safe_string_k(crate::value::KeyRead::key_read(&&outcomeObj, "info"), "marketHash", &[Value::Str("".into())]);
-            if (self.safe_bool(&seenHashes, marketHash.clone(), &[]) == Value::Null) {
-                seenHashes.insert(crate::runtime::stringify_param(&marketHash), Value::Bool(true));
+            if (self.safe_bool_opt(&seenHashes, marketHash.clone(), &[]).is_none()) {
+                seenHashes.insert(marketHash.to_string(), Value::Bool(true));
                 std::sync::Arc::make_mut(&mut hashesOrder).push(marketHash);
             }
             outcomesList.push(Value::from(outcomeItem));
@@ -2885,7 +2889,7 @@ impl Sxbet {
             m
         });
         let hashesLength: i64 = hashesOrder.len() as i64;
-        let hasApiKey: bool = !(self.is_empty_string(self.apiKey.clone()).as_bool() == Some(true));
+        let hasApiKey: bool = !(self.is_empty_string(&self.apiKey).as_bool() == Some(true));
         if !hasApiKey {
             {
                                 let mut i: i64 = 0;
@@ -3105,12 +3109,12 @@ impl Sxbet {
             let m = indexmap::IndexMap::new();
             m
         });
-        entry.insert(crate::runtime::stringify_param(&Value::from(key)), value);
+        entry.insert(key.to_string(), value);
         let __ws_arg_19 = self.safe_dict(&self.options, Value::from(group), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-        { let __be_tmp = self.extend(__ws_arg_19, &[Value::Map(entry)]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&Value::from(group)), __be_tmp); } }
+        { let __be_tmp = self.extend(__ws_arg_19, &[Value::Map(entry)]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert(group.to_string(), __be_tmp); } }
 }
 
     pub fn request_id(&mut self, url: Option<&str>) -> i64 {
@@ -3125,7 +3129,7 @@ impl Sxbet {
         let previousValue: i64 = self.safe_integer(&options, Value::from(url), &[Value::Int(0)]).as_i64().unwrap_or(0);
         let newValue: i64 = (previousValue + 1);
         if (url.is_some()) {
-            options.insert(crate::runtime::stringify_param(&Value::from(url)), Value::from(newValue));
+            options.insert(url.unwrap_or("null").to_string(), Value::from(newValue));
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("requestId".into(), Value::Map(options)); }
         }
         return newValue;
@@ -3193,7 +3197,7 @@ impl Sxbet {
             });
             return self.watch(&Value::from(url), "centrifugoConnected", Value::Map(connectMsg), "connect", Value::Null).await;
         }
-        if matches!(self.safe_bool_k(&self.options, "wsConnected", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "wsConnected", &[Value::Bool(false)]).unwrap_or(false) {
             return Value::Null;
         }
         return crate::exchange_stubs::ws_await_flight(&client.future(Value::Str("centrifugoConnected".into()))).await;

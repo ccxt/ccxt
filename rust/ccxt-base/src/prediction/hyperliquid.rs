@@ -39,8 +39,10 @@ impl Hyperliquid {
         let described = Hyperliquid::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -140,7 +142,6 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
     None
 }
     fn parse_prediction_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         //
         // from frontendOpenOrders:
         // {
@@ -160,8 +161,8 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         //   "statusTimestamp": 1704346468838
         // }
         //
-        let entry: crate::value::Dict = self.safe_dict_k_or(&order, "order", &order); // eslint-disable-line
-        let status: Option<String> = self.parse_order_status(self.safe_string2(&order, Value::Str("ccxtStatus".into()), Value::Str("status".into()), &[]).as_str());
+        let entry: crate::value::Dict = self.safe_dict_k_or(order, "order", &Value::from(order)); // eslint-disable-line
+        let status: Option<String> = self.parse_order_status(self.safe_string2(order, Value::Str("ccxtStatus".into()), Value::Str("status".into()), &[]).as_str());
         let coin: Option<String> = self.safe_string_k_opt(&entry, "coin", &[]);
         let outcomeObj: Option<crate::types::Market> = self.safe_outcome(coin.as_deref(), market);
         let marketSymbol: Option<String> = self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
@@ -190,7 +191,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&entry, "oid", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&entry, "cloid", &[]));
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("lastTradeTimestamp".to_string(), Value::Null);
@@ -1976,12 +1977,12 @@ impl Hyperliquid {
                 m.insert("grouping".to_string(), Value::Str("na".into()));
             m
         });
-        if matches!(self.safe_bool_k(&self.options, "approvedBuilderFee", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "approvedBuilderFee", &[Value::Bool(false)]).unwrap_or(false) {
             let wallet: String = self.safe_string_lower_k(&self.options, "builder", &[Value::Str("0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6".into())]).as_str().unwrap_or("0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6").to_string();
             // feeInt defaults to 0: the builder is attached for statistics purposes only and the
             // user is not charged; set options.feeInt (tenths of a bp) together with feeRate to charge
             let mut feeInt: i64 = self.safe_integer_k(&self.options, "feeInt", &[Value::Int(0)]).as_i64().unwrap_or(0);
-            if !matches!(self.safe_bool_k(&self.options, "builderFee", &[Value::Bool(true)]), Value::Bool(true)) {
+            if !self.safe_bool_k_opt(&self.options, "builderFee", &[Value::Bool(true)]).unwrap_or(true) {
                 feeInt = 0;
             }
             orderAction.insert("builder".into(), Value::Map({
@@ -2173,7 +2174,7 @@ impl Hyperliquid {
         let outcomeSymbol: Option<String> = self.safe_string_k_opt(&outcomeObj, "outcome", &[&outcome]);
         let mut requestIds: Value = ids;
         if (clientOrderIds.is_some()) {
-            requestIds = clientOrderIds.clone().map_or(Value::Null, Value::Arr);
+            requestIds = Value::from(&clientOrderIds);
         }
         let mut orders: Vec<Value> = Vec::new();
         {
@@ -2638,7 +2639,7 @@ impl Hyperliquid {
             let mut __for_first_26: bool = true;
             while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < (marketValues.len() as i64) } {
             let mkt: crate::value::Dict = marketValues.get(i as usize).cloned().unwrap_or_default();
-            if !matches!(self.safe_bool_k(&mkt, "prediction", &[Value::Bool(false)]), Value::Bool(true)) {
+            if !self.safe_bool_k_opt(&mkt, "prediction", &[Value::Bool(false)]).unwrap_or(false) {
                 continue;
             }
             let info: crate::value::Dict = self.safe_dict_k_t(&mkt, "info");
@@ -2686,7 +2687,7 @@ impl Hyperliquid {
             }
             if !(matches!(&parentSymbol, Value::Str(__k) if groupMap.contains_key(__k.as_ref()))) {
                 if (parentSymbol != Value::Null) {
-                    groupMap.insert(crate::runtime::stringify_param(&parentSymbol), Value::from(vec![]));
+                    groupMap.insert(parentSymbol.to_string(), Value::from(vec![]));
                 }
             }
             // push through a local and write the slice back — the go transpiler's
@@ -2695,7 +2696,7 @@ impl Hyperliquid {
             let mut parentMarkets: crate::value::List = self.safe_list_t(&groupMap, &parentSymbol);
             std::sync::Arc::make_mut(&mut parentMarkets).push(Value::Dict(mkt));
             if (parentSymbol != Value::Null) {
-                groupMap.insert(crate::runtime::stringify_param(&parentSymbol), Value::Arr(parentMarkets));
+                groupMap.insert(parentSymbol.to_string(), Value::Arr(parentMarkets));
             }
         }
         }
@@ -2918,7 +2919,7 @@ impl Hyperliquid {
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Dict(phantomAgent));
-        return self.sign_message(Value::from(&msg), (self.privateKey.clone()).as_str().unwrap_or_default());
+        return self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
 }
 
     pub fn sign_user_signed_action(&self, messageTypes: impl Into<crate::Value>, mut message: Value) -> crate::value::Dict {
@@ -2934,7 +2935,7 @@ impl Hyperliquid {
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), messageTypes, message);
-        let signature: crate::value::Dict = self.sign_message(Value::from(&msg), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signature: crate::value::Dict = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
         return signature;
 }
 
@@ -3021,7 +3022,7 @@ impl Hyperliquid {
         if !buildFee {
             return Value::Null;
         }
-        if matches!(self.safe_bool_k(&self.options, "approvedBuilderFee", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "approvedBuilderFee", &[Value::Bool(false)]).unwrap_or(false) {
             return Value::Null;
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
@@ -3057,15 +3058,14 @@ if _try_result.is_err() {
 }
 
     pub fn format_vault_address(&self, address: Option<&str>) -> Option<String> {
-        let address: Value = address.into();
-        if (address == Value::Null) {
+        if (address.is_none()) {
             return None;
         }
-        if (address.as_str().unwrap_or("").starts_with("0x")) || (address.as_str().unwrap_or("").starts_with("0X")) {
-            return (address.as_str().map(|__s| { let __c: Vec<char> = __s.chars().collect(); let __l = __c.len() as i64; let __i = __l.min(2); let __j = __l;
+        if (address.unwrap_or("").starts_with("0x")) || (address.unwrap_or("").starts_with("0X")) {
+            return (address.map(|__s| { let __c: Vec<char> = __s.chars().collect(); let __l = __c.len() as i64; let __i = __l.min(2); let __j = __l;
                 if __i <= __j { __c[__i as usize..__j as usize].iter().collect::<String>() } else { String::new() } }).map(Value::from).unwrap_or(Value::Null)).as_str().map(|__s| Value::Str(__s.to_lowercase().into())).unwrap_or(Value::Null).as_str().map(str::to_owned);
         }
-        return (if let Some(__s) = address.as_str() { Value::Str(__s.to_lowercase().into()) } else { Value::Null }).as_str().map(str::to_owned);
+        return (if let Some(__s) = address { Value::Str(__s.to_lowercase().into()) } else { Value::Null }).as_str().map(str::to_owned);
 }
 
 

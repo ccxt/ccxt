@@ -36,8 +36,10 @@ impl Cryptomus {
         let described = Cryptomus::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1284,11 +1286,11 @@ impl Cryptomus {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::Null, Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
         let type_var = __it.next().unwrap_or_default();
-        let side = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
@@ -1301,7 +1303,7 @@ impl Cryptomus {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("market".to_string(), Value::from((market).id.as_deref()));
-                m.insert("direction".to_string(), side.clone());
+                m.insert("direction".to_string(), Value::from(side));
                 m.insert("tag".to_string(), Value::Str("ccxt".into()));
             m
         });
@@ -1310,7 +1312,7 @@ impl Cryptomus {
         if (clientOrderId.is_some()) {
             request.insert("client_order_id".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         }
-        let sideBuy: bool = side.as_str() == Some("buy");
+        let sideBuy: bool = side == "buy";
         let amountToString: Option<String> = self.number_to_string(amount);
         let priceToString: Option<String> = self.number_to_string(&price);
         let paramsCost: crate::value::Dict = self.omit_t(&paramsOmitted, Value::Str("cost".into()), &[]);
@@ -1654,7 +1656,7 @@ impl Cryptomus {
             m
         });
         let tiers: indexmap::IndexMap<String, Value> = Value::Dict(self.parse_fee_tiers(&feeTiers, None)).as_map().cloned().unwrap_or_default();
-        let symbols: Value = Value::Arr(self.symbols.clone());
+        let symbols: Value = Value::from(&self.symbols);
         if (symbols == Value::Null) {
             return Value::Map(result);
         }

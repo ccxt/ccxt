@@ -36,8 +36,10 @@ impl Bithumb {
         let described = Bithumb::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1895,7 +1897,7 @@ impl Bithumb {
         });
         let balances: Option<crate::value::Dict> = self.safe_dict_k_o(response, "data");
         if (balances.is_some()) {
-            let codes: Vec<Value> = Value::Array(self.currencies.keys().map(|__k| Value::Str(__k.clone().into())).collect()).as_array().cloned().unwrap_or_default();
+            let codes: Vec<Value> = Value::Array(self.currencies.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_4: bool = true;
@@ -2151,7 +2153,7 @@ impl Bithumb {
             // Bithumb v2 ticker payloads are inconsistent for all-market calls,
             // so we aggregate 300 markets per request only when symbols are not provided.
             let mut marketIds: Vec<Value> = Vec::new();
-            let mut symbolsForMarketIds: Value = Value::Arr(self.symbols.clone());
+            let mut symbolsForMarketIds: Value = Value::from(&self.symbols);
             if (symbols != Value::Null) {
                 symbolsForMarketIds = symbols.clone();
             }
@@ -2509,7 +2511,7 @@ impl Bithumb {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let generationparamsGenerationVariable = self.handle_option_integer_and_params(params.clone(), Value::Str("fetchOHLCV".into()), Value::Str("generation".into()), &[Value::Int(2)]);
+        let generationparamsGenerationVariable = self.handle_option_integer_and_params(&params, Value::Str("fetchOHLCV".into()), Value::Str("generation".into()), &[Value::Int(2)]);
         let generation: Option<i64> = generationparamsGenerationVariable.0;
         let paramsGeneration: crate::value::Dict = generationparamsGenerationVariable.1;
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -3092,9 +3094,9 @@ impl Bithumb {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3123,7 +3125,7 @@ impl Bithumb {
                 if (market.is_some()) {
                     request.insert("market".into(), self.get_gen2_market_id(market.as_ref()).map(Value::from).unwrap_or(Value::Null));
                 }
-                request.insert("uuids".into(), Value::from(vec![id.clone()]));
+                request.insert("uuids".into(), Value::from(vec![Value::from(id)]));
                 let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsOmitted]);
                 response = self.private_get_v1_twap(&[&__ws_arg_25]).await;
                 //
@@ -3161,7 +3163,7 @@ impl Bithumb {
                 if (clientOrderId.is_some()) {
                     request.insert("client_order_id".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
                 }  else {
-                    request.insert("uuid".into(), id.clone());
+                    request.insert("uuid".into(), Value::from(id));
                 }
                 let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsClientOrderId]);
                 response = self.private_get_v1_order(&[&__ws_arg_26]).await;
@@ -3198,7 +3200,7 @@ impl Bithumb {
             if (base.is_none()) || (quote.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchOrder() requires a market with defined base and quote")));
             }
-            request.insert("order_id".into(), id.clone());
+            request.insert("order_id".into(), Value::from(id));
             request.insert("order_currency".into(), base.map(Value::from).unwrap_or(Value::Null));
             request.insert("payment_currency".into(), quote.map(Value::from).unwrap_or(Value::Null));
             let __ws_arg_27 = self.extend(Value::Map(request), &[&paramsOmitted]);
@@ -3234,7 +3236,7 @@ impl Bithumb {
         }
         let orderData: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("order_id".to_string(), id);
+                m.insert("order_id".to_string(), Value::from(id));
             m
         });
         let parsedOrder: crate::value::Dict = self.extend_t(data, &[Value::Map(orderData)]);
@@ -3535,9 +3537,9 @@ impl Bithumb {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3567,12 +3569,12 @@ impl Bithumb {
             paramsRequest = self.omit_t(&paramsOmitted, &["clientOrderId"], &[]);
         }
         if twap {
-            request.insert("algo_order_id".into(), id.clone());
+            request.insert("algo_order_id".into(), Value::from(id));
         }  else {
             if useClientOrderId {
                 request.insert("client_order_id".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
             }  else {
-                request.insert("order_id".into(), id.clone());
+                request.insert("order_id".into(), Value::from(id));
             }
         }
         if (generation == Some(2)) {
@@ -3613,7 +3615,7 @@ impl Bithumb {
         let __ws_arg_35 = <Self as crate::exchange::DerivedExchange>::parse_order(self, response.as_ref(), market.as_ref()).map_or(Value::Null, Value::Dict);
         return self.extend(__ws_arg_35, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id);
+        m.insert("id".to_string(), Value::from(id));
     m
 })]);
         Value::Null

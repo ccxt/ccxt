@@ -36,8 +36,10 @@ impl Apex {
         let described = Apex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -229,8 +231,8 @@ impl crate::exchange::DerivedExchange for Apex {
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), self.parse_order_type(orderType.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), self.parse_time_in_force(self.safe_string_k(order, "timeInForce", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
-        m.insert("postOnly".to_string(), self.safe_bool_k(order, "postOnly", &[]));
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "reduceOnly", &[]));
+        m.insert("postOnly".to_string(), self.safe_bool_k_opt(order, "postOnly", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("triggerPrice".to_string(), self.safe_string_k(order, "triggerPrice", &[]));
@@ -288,7 +290,7 @@ impl crate::exchange::DerivedExchange for Apex {
         m.insert("swap".to_string(), Value::Bool(true));
         m.insert("future".to_string(), Value::Bool(false));
         m.insert("option".to_string(), Value::Bool(false));
-        m.insert("active".to_string(), self.safe_bool_k(&market, "enableTrade", &[]));
+        m.insert("active".to_string(), self.safe_bool_k_opt(&market, "enableTrade", &[]).map_or(Value::Null, Value::Bool));
         m.insert("contract".to_string(), Value::Bool(true));
         m.insert("linear".to_string(), Value::Bool(true));
         m.insert("inverse".to_string(), Value::Bool(false));
@@ -601,8 +603,7 @@ impl crate::exchange::DerivedExchange for Apex {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         // {
         //     "symbol": "BTCUSDT",
@@ -621,17 +622,17 @@ impl crate::exchange::DerivedExchange for Apex {
         //     "tradeCount": 100
         // }
         //
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), Some(&marketResolved), &[]).as_str().map(str::to_owned);
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("openInterestAmount".to_string(), self.safe_string_k(&interest, "openInterest", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_string_k(interest, "openInterest", &[]));
         m.insert("openInterestValue".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -709,8 +710,8 @@ impl crate::exchange::DerivedExchange for Apex {
         let mut signPath: String = format!("{}{}", "/api/", Value::from(path));
         let mut signBody: Option<String> = None;
         if ((if let Some(__s) = method.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null }).as_str() != Some("POST")) {
-            if ((Value::Array(params.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
-                signPath.push_str(&format!("{}{}", Value::Str("?".into()), self.rawencode(params.clone(), &[])));
+            if ((Value::Array(params.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+                signPath.push_str(&format!("{}{}", Value::Str("?".into()), self.rawencode(&params, &[])));
                 url.push_str(&format!("{}{}", Value::Str("?".into()), self.rawencode(params, &[])));
             }
         }  else {
@@ -1813,7 +1814,7 @@ impl Apex {
         let response: crate::value::Dict = self.public_get_v3_ticker(&[&__ws_arg_4]).await.unwrap_or_default();
         let tickers: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
         let rawTicker: crate::value::Dict = tickers.get(0).cloned().unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &rawTicker, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&rawTicker), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -2104,19 +2105,19 @@ impl Apex {
 }
 
     pub fn add_hyphen_before_usdt(&self, symbol: &str) -> Option<String> {
-        let symbol: Value = symbol.into();
-        let uppercaseSymbol: String = symbol.as_str().unwrap_or_default().to_string().to_uppercase();
+        let uppercaseSymbol: String = symbol.to_string().to_uppercase();
         let index: i64 = (if let (Some(__h), Some(__n)) = (Some(uppercaseSymbol.as_str()), Some("USDT")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });
-        let symbolChar: Option<String> = self.safe_string_opt(&symbol, Value::Int((index - 1)), &[]);
+        let symbolChar: Option<String> = self.safe_string_opt(&Value::from(symbol), Value::Int((index - 1)), &[]);
         if index > 0 && (symbolChar.as_deref() != Some("-")) {
-            return Some(format!("{}{}", Value::Str(format!("{}{}", (match (&(symbol), 0i64, Some(index)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
-                __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b, __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
-                Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null }), Value::Str("-".into())).into()), (match (&(symbol), index, (match &(Value::Null) { Value::Int(__n) => Some(*__n),
-                Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None })) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
+            return Some(format!("{}{}", Value::Str(format!("{}{}", (match (&(Value::from(symbol)), 0i64, Some(index)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b,
-                __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null })));
+                __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } },
+                _ => Value::Null }), Value::Str("-".into())).into()), (match (&(Value::from(symbol)), index, (match &(Value::Null) { Value::Int(__n) => Some(*__n), Value::Float(__f) => Some(*__f as i64), Value::Str(__s) => __s.parse::<i64>().ok(), Value::Bool(__b) => Some(if *__b { 1 } else { 0 }), _ => None })) { (Value::Str(__sv), __b,
+                __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
+                __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b, __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
+                Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null })));
         }
-        return symbol.as_str().map(str::to_owned);
+        return Some(symbol.to_string());
 }
 
     pub fn get_seeds(&self) -> Option<String> {
@@ -2279,9 +2280,9 @@ impl Apex {
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
     pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let code = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let _ = __it.next();
         let fromAccount = __it.next().unwrap_or_default();
         let toAccount = __it.next().unwrap_or_default();
@@ -2333,7 +2334,7 @@ impl Apex {
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < numAssets } {
             let asset: crate::value::Dict = (if let Some(Value::Dict(__m)) = assets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
-            if (self.safe_string_k(&asset, "token", &[Value::Str("".into())]).as_str() == code.as_str()) {
+            if (self.safe_string_k(&asset, "token", &[Value::Str("".into())]).as_str() == Some(code)) {
                 currency = Value::Dict(asset);
             }
         }
@@ -2374,7 +2375,7 @@ impl Apex {
                     m.insert("expireTime".to_string(), Value::from(expireTime));
                     m.insert("clientWithdrawId".to_string(), Value::from(finalClientOrderId.as_deref()));
                     m.insert("signature".to_string(), signature);
-                    m.insert("token".to_string(), code.clone());
+                    m.insert("token".to_string(), Value::from(code));
                     m.insert("ethAddress".to_string(), Value::from(ethAddress));
                 m
             });
@@ -2383,7 +2384,7 @@ impl Apex {
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             let currentTime: i64 = self.milliseconds();
             let parsedAmount: Value = self.parse_number(Value::from(amount), &[]);
-            let __ws_arg_9 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&data), Some(&self.currency(code.as_str()))).map_or(Value::Null, Value::Dict);
+            let __ws_arg_9 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&data), Some(&self.currency(Some(code)))).map_or(Value::Null, Value::Dict);
             let __ws_arg_10 = self.iso8601(currentTime);
             return self.extend(__ws_arg_9, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -2419,7 +2420,7 @@ impl Apex {
                     m.insert("zkAccountId".to_string(), Value::from(zkAccountId));
                     m.insert("subAccountId".to_string(), Value::from(subAccountId));
                     m.insert("fee".to_string(), Value::Str("0".into()));
-                    m.insert("token".to_string(), code.clone());
+                    m.insert("token".to_string(), Value::from(code));
                     m.insert("tokenId".to_string(), Value::from(tokenId));
                     m.insert("receiverAccountId".to_string(), Value::from(receiverAccountId));
                     m.insert("receiverZkAccountId".to_string(), Value::from(receiverZkAccountId));
@@ -2432,7 +2433,7 @@ impl Apex {
             let response: crate::value::Dict = self.private_post_v3_transfer_out(&[&__ws_arg_11]).await.unwrap_or_default();
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             let currentTime: i64 = self.milliseconds();
-            let __ws_arg_12 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&data), Some(&self.currency(code.as_str()))).map_or(Value::Null, Value::Dict);
+            let __ws_arg_12 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&data), Some(&self.currency(Some(code)))).map_or(Value::Null, Value::Dict);
             let __ws_arg_13 = self.iso8601(currentTime);
             let __ws_arg_14 = self.parse_number(Value::from(amount), &[]);
             return self.extend(__ws_arg_12, &[Value::Map({

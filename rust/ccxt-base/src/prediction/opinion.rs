@@ -39,8 +39,10 @@ impl Opinion {
         let described = Opinion::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -290,12 +292,12 @@ impl crate::exchange::DerivedExchange for Opinion {
                 });
                 let timestamp: Option<String> = self.number_to_string(Value::Int(self.seconds()));
                 std::sync::Arc::make_mut(&mut headersExtended).insert("OPINION_ADDRESS".into(), self.walletAddress.clone());
-                std::sync::Arc::make_mut(&mut headersExtended).insert("OPINION_SIGNATURE".into(), self.sign_api_key_auth((self.walletAddress.clone()).as_str().unwrap_or_default(), self.safe_string(&actionByMethod, &method, &[Value::Str("get".into())]).as_str().unwrap_or_default(), timestamp.as_deref().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
+                std::sync::Arc::make_mut(&mut headersExtended).insert("OPINION_SIGNATURE".into(), self.sign_api_key_auth(self.walletAddress.as_str().unwrap_or_default(), self.safe_string(&actionByMethod, &method, &[Value::Str("get".into())]).as_str().unwrap_or_default(), timestamp.as_deref().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
                 std::sync::Arc::make_mut(&mut headersExtended).insert("OPINION_TIMESTAMP".into(), timestamp.map(Value::from).unwrap_or(Value::Null));
             }  else {
                 // an empty this.apiKey counts as absent - deleteApiKey clears it to '' (the
                 // strict base types the credential as string, undefined can not be assigned)
-                let hasDirectApiKey: bool = !(self.is_empty_string(self.apiKey.clone()).as_bool() == Some(true));
+                let hasDirectApiKey: bool = !(self.is_empty_string(&self.apiKey).as_bool() == Some(true));
                 let apiKey: Option<String> = (if (hasDirectApiKey) { self.apiKey.as_str().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "apiKey", &[]) });
                 if (apiKey.is_none()) {
                     panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(path)).into()), " requires an apiKey - set it directly or call createApiKey()/fetchApiKey() first")));
@@ -1486,7 +1488,7 @@ impl Opinion {
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[]);
         if (interval.is_none()) {
-            let supportedKeys: crate::value::List = crate::value::List::new(self.timeframes.as_deref().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default());
+            let supportedKeys: crate::value::List = crate::value::List::new(self.timeframes.as_deref().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default());
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOHLCV() unsupported timeframe ").into()), timeframe).into()), ", supported timeframes are ").into()), Value::Str(supportedKeys.iter().map(Value::to_string).collect::<Vec<String>>().join(", ").into()))));
         }
         let outcomeObj: Option<crate::types::Market> = self.load_outcome(outcome.as_str(), &[]).await;
@@ -1689,7 +1691,7 @@ impl Opinion {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), order);
-        let sig: crate::value::Dict = self.sign_message(Value::from(&encoded), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let sig: crate::value::Dict = self.sign_message(Value::from(&encoded), self.privateKey.as_str().unwrap_or_default());
         return Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("0x".into()), self.remove0x_prefix(self.safe_string_k(&sig, "r", &[]))).into()), self.remove0x_prefix(self.safe_string_k(&sig, "s", &[]))).into()), self.int_to_base16(self.safe_integer_k(&sig, "v", &[]), &[])));
 }
 
@@ -1875,9 +1877,9 @@ impl Opinion {
  * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
     pub async fn cancel_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), outcome.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, outcome.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1886,7 +1888,7 @@ impl Opinion {
         self.load_api_key().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("orderId".to_string(), id.clone());
+                m.insert("orderId".to_string(), Value::from(id));
             m
         });
         let __ws_arg_21 = self.extend(Value::Map(request), &[&params]);
@@ -1899,7 +1901,7 @@ impl Opinion {
         let status: Option<String> = (if canceled { Some("canceled".to_string()) } else { None });
         return Value::Dict(self.safe_prediction_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id);
+        m.insert("id".to_string(), Value::from(id));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::Dict(response));
     m
@@ -2418,7 +2420,7 @@ impl Opinion {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(messageData));
-        let sig: crate::value::Dict = self.sign_message(Value::from(&encoded), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let sig: crate::value::Dict = self.sign_message(Value::from(&encoded), self.privateKey.as_str().unwrap_or_default());
         return Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("0x".into()), self.remove0x_prefix(self.safe_string_k(&sig, "r", &[]))).into()), self.remove0x_prefix(self.safe_string_k(&sig, "s", &[]))).into()), self.int_to_base16(self.safe_integer_k(&sig, "v", &[]), &[])));
 }
 
@@ -2493,7 +2495,7 @@ impl Opinion {
  * @returns {string} the apiKey
  */
     pub async fn load_api_key(&mut self) -> Value {
-        let hasDirectApiKey: bool = !(self.is_empty_string(self.apiKey.clone()).as_bool() == Some(true));
+        let hasDirectApiKey: bool = !(self.is_empty_string(&self.apiKey).as_bool() == Some(true));
         if hasDirectApiKey {
             return self.apiKey.clone();
         }
@@ -2544,7 +2546,7 @@ if _try_result.is_err() {
  * @returns {string} the websocket url
  */
     pub fn opinion_ws_url(&self) -> Option<String> {
-        let hasDirectApiKey: bool = !(self.is_empty_string(self.apiKey.clone()).as_bool() == Some(true));
+        let hasDirectApiKey: bool = !(self.is_empty_string(&self.apiKey).as_bool() == Some(true));
         let apiKey: Option<String> = (if (hasDirectApiKey) { self.apiKey.as_str().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "apiKey", &[]) });
         if (apiKey.is_none()) {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " websocket requires an apiKey - set it directly or call createApiKey()/fetchApiKey() first")));
@@ -2620,12 +2622,10 @@ if _try_result.is_err() {
  * @returns {object} the outcome object, or undefined
  */
     pub fn opinion_outcome_by_market_id_side(&self, marketId: Option<i64>, outcomeSide: Option<i64>) -> Value {
-        let marketId: Value = marketId.into();
-        let outcomeSide: Value = outcomeSide.into();
-        if (marketId == Value::Null) || (self.markets.is_none()) {
+        if (marketId.is_none()) || (self.markets.is_none()) {
             return Value::Null;
         }
-        let marketKeys: Vec<Value> = Value::Array(self.markets.as_deref().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let marketKeys: Vec<Value> = Value::Array(self.markets.as_deref().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         let marketKeysLength: i64 = marketKeys.len() as i64;
         {
                         let mut i: i64 = 0;
@@ -2633,9 +2633,9 @@ if _try_result.is_err() {
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < marketKeysLength } {
             let market: crate::value::Dict = (if let Some(__d) = &self.markets { if let Some(Value::Dict(__m)) = __d.get(marketKeys.get(i as usize).and_then(Value::as_str).unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let info: crate::value::Dict = self.safe_dict_k_t(&market, "info");
-            if (self.safe_integer_k(&info, "marketId", &[]).as_f64() == marketId.as_f64()) {
+            if (self.safe_integer_k(&info, "marketId", &[]).as_f64() == marketId.map(|__n| __n as f64)) {
                 let outcomes: crate::value::List = self.safe_list_k_t(&market, "outcomes");
-                let index: i64 = (if (outcomeSide.as_f64() == Some(2.0)) { 1 } else { 0 });
+                let index: i64 = (if (outcomeSide.map(|__n| __n as f64) == Some(2.0)) { 1 } else { 0 });
                 return self.safe_dict(&outcomes, index, &[]);
             }
         }
@@ -2656,9 +2656,9 @@ if _try_result.is_err() {
  * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
  */
     pub async fn watch_order_book(&mut self, outcome: &str, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
-        let __args: Vec<Value> = vec![Value::from(outcome), Value::from(limit), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, Value::from(limit), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let outcome = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2667,10 +2667,10 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let outcomeObj: Option<crate::types::Market> = self.load_outcome(outcome.as_str(), &[]).await;
+        let outcomeObj: Option<crate::types::Market> = self.load_outcome(Some(outcome), &[]).await;
         let info: crate::value::Dict = self.safe_dict_k_t(&outcomeObj, "info");
         let marketId: Option<i64> = self.safe_integer_k(&info, "marketId", &[]).as_i64();
-        let sym: Option<String> = self.safe_outcome_symbol(outcome.clone(), &[crate::Value::from(outcomeObj.as_ref())]).as_str().map(str::to_owned);
+        let sym: Option<String> = self.safe_outcome_symbol(Value::from(outcome), &[crate::Value::from(outcomeObj.as_ref())]).as_str().map(str::to_owned);
         let channel: String = "market.depth.diff".to_string();
         let messageHash: String = format!("{}{}", "orderbook::", sym.as_deref().unwrap_or("null"));
         self.load_api_key().await;
@@ -2686,7 +2686,7 @@ if _try_result.is_err() {
         let subscriptionKey: String = format!("{}{}", Value::Str(format!("{}{}", channel, ":").into()), self.safe_string_k(&subscribeMsg, "marketId", &[Value::Str("".into())]));
         let isNewSubscription: bool = self.safe_value(&(client).subscriptions, Value::from(subscriptionKey.as_str()), &[]) == Value::Null;
         if isNewSubscription {
-            self.seed_order_book(outcome.as_str().unwrap_or_default(), sym.as_deref(), limit).await;
+            self.seed_order_book(outcome, sym.as_deref(), limit).await;
         }
         let future: Value = self.watch(url.as_deref(), messageHash.as_str(), Value::Map(subscribeMsg), subscriptionKey.as_str(), Value::Null).await;
         if isNewSubscription {
@@ -2946,21 +2946,20 @@ if _try_result.is_err() {
  * @returns {string} a unified order status, or undefined
  */
     pub fn parse_ws_order_status(&self, status: Option<i64>) -> Option<String> {
-        let status: Value = status.into();
         // per the venue docs: 1 pending, 2 finished, 3 canceled, 4 expired, 5 failed
-        if (status.as_f64() == Some(1.0)) {
+        if (status.map(|__n| __n as f64) == Some(1.0)) {
             return Some("open".to_string());
         }
-        if (status.as_f64() == Some(2.0)) {
+        if (status.map(|__n| __n as f64) == Some(2.0)) {
             return Some("closed".to_string());
         }
-        if (status.as_f64() == Some(3.0)) {
+        if (status.map(|__n| __n as f64) == Some(3.0)) {
             return Some("canceled".to_string());
         }
-        if (status.as_f64() == Some(4.0)) {
+        if (status.map(|__n| __n as f64) == Some(4.0)) {
             return Some("expired".to_string());
         }
-        if (status.as_f64() == Some(5.0)) {
+        if (status.map(|__n| __n as f64) == Some(5.0)) {
             return Some("rejected".to_string());
         }
         return None;

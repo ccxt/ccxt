@@ -36,8 +36,10 @@ impl Polymarket {
         let described = Polymarket::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -144,7 +146,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string2(&trade, Value::Str("trade_id".into()), Value::Str("tid".into()), &[]));
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -153,9 +155,10 @@ impl crate::exchange::DerivedExchange for Polymarket {
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), self.safe_string2(&trade, Value::Str("price".into()), Value::Str("p".into()), &[]));
-        m.insert("amount".to_string(), self.safe_string2(trade, Value::Str("quantity".into()), Value::Str("qty".into()), &[]));
+        m.insert("amount".to_string(), self.safe_string2(&trade, Value::Str("quantity".into()), Value::Str("qty".into()), &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -240,7 +243,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), self.safe_string_upper_k(order, "tif", &[]));
         m.insert("postOnly".to_string(), self.safe_bool2(order, Value::Str("post_only".into()), Value::Str("po".into()), &[]));
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(order, "ro", &[]));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "ro", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("triggerPrice".to_string(), Value::Null);
@@ -271,7 +274,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
         let quote: Option<String> = self.safe_currency_code(Some(quoteId.as_str()), None);
         let settle: Option<String> = self.safe_currency_code(settleId.as_deref(), None);
-        let crossAllowed: bool = !(self.safe_bool_k(&market, "isolated_only", &[Value::Bool(false)]).as_bool() == Some(true));
+        let crossAllowed: bool = !(self.safe_bool_k_opt(&market, "isolated_only", &[]).unwrap_or(false));
         return Some(self.safe_market_structure(&[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), numericId.map(Value::from).unwrap_or(Value::Null));
@@ -469,8 +472,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "instrument_id": 1,
@@ -485,17 +487,17 @@ impl crate::exchange::DerivedExchange for Polymarket {
         //         "timestamp": 1788546972857
         //     }
         //
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "instrument_id", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "instrument_id", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(&interest, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(interest, "timestamp", &[]).as_i64();
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
-        m.insert("openInterestAmount".to_string(), self.safe_string_k(&interest, "open_interest", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_string_k(interest, "open_interest", &[]));
         m.insert("openInterestValue".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -2491,36 +2493,36 @@ impl Polymarket {
             }
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["clientOrderIds", "clientOrderId"], &[]);
-        let mut signable: Value = Value::Null;
+        let mut signable: Option<crate::value::List> = None;
         let mut bodyOp: Value = Value::Null;
         let mut response: Option<crate::value::List> = None;
         if (clientOrderIds != Value::Null) {
-            signable = Value::from(vec![Value::Str("cancelOrdersCOID".into()), clientOrderIds.clone()]);
+            signable = Some(std::sync::Arc::new(vec![Value::Str("cancelOrdersCOID".into()), clientOrderIds.clone()]));
             bodyOp = Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("type".to_string(), Value::Str("cancelOrdersCOID".into()));
                     m.insert("args".to_string(), clientOrderIds);
                 m
             });
-            let signed: crate::value::Dict = self.sign_perps_op(signable, bodyOp, &[&Value::from(&paramsOmitted)]).await;
+            let signed: crate::value::Dict = self.sign_perps_op(Value::from(&signable), bodyOp, &[&Value::from(&paramsOmitted)]).await;
             response = self.trade_delete_trade_orders_coid(&[&Value::Dict(signed)]).await;
         }  else {
-            let mut numericIds: Value = Value::from(vec![]);
+            let mut numericIds: crate::value::List = std::sync::Arc::new(vec![]);
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_10: bool = true;
                 while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (ids.len() as i64) } {
-                if let Value::Arr(__a) = &mut numericIds { std::sync::Arc::make_mut(__a).push(Value::from(self.parse_to_int(self.safe_string(ids, Value::Int(i), &[])))); };
+                std::sync::Arc::make_mut(&mut numericIds).push(Value::from(self.parse_to_int(self.safe_string(ids, Value::Int(i), &[]))));;
             }
             }
-            signable = Value::from(vec![Value::Str("cancelOrders".into()), numericIds.clone()]);
+            signable = Some(std::sync::Arc::new(vec![Value::Str("cancelOrders".into()), Value::from(&numericIds)]));
             bodyOp = Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("type".to_string(), Value::Str("cancelOrders".into()));
-                    m.insert("args".to_string(), numericIds);
+                    m.insert("args".to_string(), Value::from(&numericIds));
                 m
             });
-            let signed: crate::value::Dict = self.sign_perps_op(signable, bodyOp, &[&Value::Dict(paramsOmitted)]).await;
+            let signed: crate::value::Dict = self.sign_perps_op(Value::from(&signable), bodyOp, &[&Value::Dict(paramsOmitted)]).await;
             response = self.trade_delete_trade_orders(&[&Value::Dict(signed)]).await;
         }
         //
@@ -2579,14 +2581,14 @@ impl Polymarket {
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut signableArgs: Value = Value::from(vec![]);
+        let mut signableArgs: crate::value::List = std::sync::Arc::new(vec![]);
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let instrumentId: Option<i64> = self.parse_to_int(Value::from((market).id.as_deref()));
             args.insert("iid".into(), Value::from(instrumentId));
-            signableArgs = Value::from(vec![Value::from(instrumentId)]);
+            signableArgs = std::sync::Arc::new(vec![Value::from(instrumentId)]);
         }
-        let signable: crate::value::List = std::sync::Arc::new(vec![Value::Str("cancelAll".into()), signableArgs]);
+        let signable: crate::value::List = std::sync::Arc::new(vec![Value::Str("cancelAll".into()), Value::from(&signableArgs)]);
         let bodyOp: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("cancelAll".into()));
@@ -3316,11 +3318,11 @@ impl Polymarket {
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/#/?id=transaction-structure}
  */
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let address = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3328,7 +3330,7 @@ impl Polymarket {
         self.check_required_credentials(&[]);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut currency: crate::types::Currency = self.currency(code.as_str());
-        let owner: String = self.eth_get_address_from_private_key(self.privateKey.clone(), &[]);
+        let owner: String = self.eth_get_address_from_private_key(&self.privateKey, &[]);
         let collateral: crate::value::Dict = self.safe_dict_k_t(&self.options, "collateral");
         let tokenAddress: Option<String> = self.safe_string_k_opt(&collateral, "address", &[]);
         let decimals: String = self.safe_string_k(&collateral, "decimals", &[Value::Str("6".into())]).as_str().unwrap_or("6").to_string();
@@ -3394,13 +3396,13 @@ impl Polymarket {
                 m.insert("token".to_string(), Value::from(tokenAddress.as_deref()));
                 m.insert("amount".to_string(), Value::from(self.parse_to_int(Value::from(baseUnits.as_deref()))));
                 m.insert("fee".to_string(), Value::Int(0));
-                m.insert("to".to_string(), address.clone());
+                m.insert("to".to_string(), Value::from(address));
                 m.insert("salt".to_string(), Value::from(salt));
                 m.insert("ts".to_string(), Value::from(ts));
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(message));
-        let signature: Option<String> = self.sign_message(Value::from(&encoded), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_message(Value::from(&encoded), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("op".to_string(), Value::Map({
@@ -3411,7 +3413,7 @@ impl Polymarket {
         m.insert("account".to_string(), Value::from(owner));
         m.insert("token".to_string(), tokenAddress.map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), baseUnits.map(Value::from).unwrap_or(Value::Null));
-        m.insert("to".to_string(), address);
+        m.insert("to".to_string(), Value::from(address));
     m
 }));
     m
@@ -3743,10 +3745,10 @@ impl Polymarket {
         // key over a timestamped nonce - unpredictable without the wallet
         // secret and unique per provisioning, the paradex stark-key idiom
         let nonceMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("polymarket-perps-proxy:".into()), Value::Str(format!("{}", Value::Int(self.milliseconds())).into())).into()), ":").into()), Value::Str(format!("{}", Value::Int(self.rand_number(Value::Int(9)))).into()));
-        let seedSignature: Option<String> = self.sign_message(Value::from(nonceMessage), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let seedSignature: Option<String> = self.sign_message(Value::from(nonceMessage), self.privateKey.as_str().unwrap_or_default());
         let proxyPrivateKey: String = self.hash(self.encode(seedSignature.map(Value::from).unwrap_or(Value::Null)), "keccak", &[Value::Str("hex".into())]);
         let proxyAddress: String = self.eth_get_address_from_private_key(Value::from(proxyPrivateKey.as_str()), &[]);
-        let owner: String = self.eth_get_address_from_private_key(self.privateKey.clone(), &[]);
+        let owner: String = self.eth_get_address_from_private_key(&self.privateKey, &[]);
         let ts: i64 = self.milliseconds();
         let lifetime: i64 = self.safe_integer_k(&self.options, "proxyExpiry", &[Value::Int(604800000)]).as_i64().unwrap_or(604800000);
         let expiry: i64 = (ts + lifetime);
@@ -3793,7 +3795,7 @@ impl Polymarket {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(message));
-        let signature: Option<String> = self.sign_message(Value::from(&encoded), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_message(Value::from(&encoded), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("op".to_string(), Value::Map({

@@ -37,8 +37,10 @@ impl Bitvavo {
         let described = Bitvavo::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -315,7 +317,7 @@ impl Bitvavo {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
-        let messageHashes: Value = Value::from(vec![Value::from(methodName)]);
+        let messageHashes: crate::value::List = std::sync::Arc::new(vec![Value::from(methodName)]);
         let mut args: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -338,7 +340,7 @@ impl Bitvavo {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        return self.watch_multiple_list(url.as_deref(), &messageHashes, &message, &messageHashes, Value::Null).await;
+        return self.watch_multiple_list(url.as_deref(), &Value::from(&messageHashes), &message, &Value::from(&messageHashes), Value::Null).await;
 }
 
 /*
@@ -385,7 +387,7 @@ impl Bitvavo {
         }
         let symbolsNormalized: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         let channel: String = "ticker24h".to_string();
-        let tickers: Option<crate::value::List> = Some(self.watch_public_multiple(channel.as_str(), channel.as_str(), Value::Arr(symbolsNormalized.clone()), &[&Value::Dict(params)]).await);
+        let tickers: Option<crate::value::List> = Some(self.watch_public_multiple(channel.as_str(), channel.as_str(), Value::from(&symbolsNormalized), &[&Value::Dict(params)]).await);
         return Value::Dict(self.filter_by_array_dict(&tickers, Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
@@ -462,7 +464,7 @@ impl Bitvavo {
         }
         let symbolsNormalized: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         let channel: String = "ticker24h".to_string();
-        let tickers: Option<crate::value::List> = Some(self.watch_public_multiple("bidask", channel.as_str(), Value::Arr(symbolsNormalized.clone()), &[&Value::Dict(params)]).await);
+        let tickers: Option<crate::value::List> = Some(self.watch_public_multiple("bidask", channel.as_str(), Value::from(&symbolsNormalized), &[&Value::Dict(params)]).await);
         return Value::Dict(self.filter_by_array_dict(&tickers, Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
@@ -874,7 +876,7 @@ impl Bitvavo {
                 continue;
             }
             if !(matches!(&interval, Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
-                marketIdsByInterval.insert(crate::runtime::stringify_param(&interval), Value::from(vec![]));
+                marketIdsByInterval.insert(interval.to_string(), Value::from(vec![]));
             }
             let mut intervalIds: Value = marketIdsByInterval.get(interval.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
             if let Value::Arr(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
@@ -985,7 +987,7 @@ impl Bitvavo {
                 continue;
             }
             if !(matches!(&interval, Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
-                marketIdsByInterval.insert(crate::runtime::stringify_param(&interval), Value::from(vec![]));
+                marketIdsByInterval.insert(interval.to_string(), Value::from(vec![]));
             }
             let mut intervalIds: Value = marketIdsByInterval.get(interval.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
             if let Value::Arr(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
@@ -1484,7 +1486,7 @@ impl Bitvavo {
             let mut m = indexmap::IndexMap::new();
                 m.insert("topic".to_string(), Value::from(topic));
                 m.insert("subMessageHashes".to_string(), subMessageHashes);
-                m.insert("unsubHashes".to_string(), Value::Arr(unsubHashes.clone()));
+                m.insert("unsubHashes".to_string(), Value::from(&unsubHashes));
             m
         }), &[subscriptionArgs]);
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
@@ -2044,7 +2046,7 @@ impl Bitvavo {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }

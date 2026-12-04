@@ -36,8 +36,10 @@ impl Coinbaseinternational {
         let described = Coinbaseinternational::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -194,19 +196,20 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         let takerOrMaker: Option<String> = self.safe_string_opt(&liquidities, self.safe_string_k(&trade, "liquidity", &[]), &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(&trade, "trade_id", &[]));
         m.insert("order".to_string(), self.safe_string_k(&trade, "order_id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("type".to_string(), self.safe_string_k(&trade, "order_type", &[]));
-        m.insert("side".to_string(), self.safe_string_k(trade, "direction", &[]));
+        m.insert("side".to_string(), self.safe_string_k(&trade, "direction", &[]));
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), Value::from(price));
         m.insert("amount".to_string(), Value::from(amount));
         m.insert("cost".to_string(), Value::from(cost));
         m.insert("fee".to_string(), Value::Map(fee));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -339,7 +342,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("type".to_string(), self.parse_order_type(orderType.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), self.parse_time_in_force(self.safe_string_k(order, "time_in_force", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
-        m.insert("postOnly".to_string(), self.safe_bool_k(order, "post_only", &[]));
+        m.insert("postOnly".to_string(), self.safe_bool_k_opt(order, "post_only", &[]).map_or(Value::Null, Value::Bool));
         m.insert("reduceOnly".to_string(), Value::Bool(reduceOnly));
         m.insert("side".to_string(), self.safe_string_k(order, "direction", &[]));
         m.insert("price".to_string(), Value::from(price));
@@ -793,15 +796,14 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
     None
 }
     fn parse_funding_rate_history(&self, info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let info: Value = info.into();
         let __ws_arg_3 = self.extend(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[&info]);
+        }), &[&Value::from(info)]);
         let fundingRate: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_3).as_ref(), market).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), info);
+        m.insert("info".to_string(), Value::from(info));
         m.insert("symbol".to_string(), fundingRate.get("symbol").cloned().unwrap_or(Value::Null));
         m.insert("fundingRate".to_string(), fundingRate.get("fundingRate").cloned().unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), fundingRate.get("timestamp").cloned().unwrap_or(Value::Null));
@@ -951,7 +953,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             let timestamp: String = format!("{}", self.milliseconds());
             let mut nonce: Option<String> = self.number_to_string(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
             let mut signedRequest: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "/", "api/").into()), self.version).into()), "/").into()), access.as_deref().unwrap_or("null")).into()), "/").into()), Value::from(path));
-            if ((Value::Array(requestParams.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(requestParams.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 signedRequest.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&requestParams, &[])));
             }
             let requestData: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", method, "\n").into()), signedRequest).into()), "\n").into()), "\n"); // eslint-disable-line quotes
@@ -978,7 +980,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         }
         if (method.as_str() == Some("GET")) {
             let mut requestUrl: String = url.clone();
-            if ((Value::Array(requestParams.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(requestParams.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 requestUrl.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&requestParams, &[])));
             }
             return Some(std::sync::Arc::new({
@@ -3413,7 +3415,7 @@ impl Coinbaseinternational {
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let logs: crate::value::List = self.safe_list_k_t(&result, "logs");
         if !(self.is_native_deribit_credentials().as_bool() == Some(true)) {
-            return Value::Arr(self.parse_transactions(Value::Arr(logs.clone()), Some(&currency), &[&Value::from(since), &Value::from(limit)]));
+            return Value::Arr(self.parse_transactions(Value::from(&logs), Some(&currency), &[&Value::from(since), &Value::from(limit)]));
         }
         let mut transactions: Vec<Value> = Vec::new();
         {
@@ -3528,11 +3530,11 @@ impl Coinbaseinternational {
  * @returns {string} precision-formatted exchange order amount
  */
     pub fn get_order_amount(&self, market: Option<&crate::types::Market>, amount: Option<f64>) -> Option<String> {
-        let amountString: Value = Value::from(self.amount_to_precision(self.safe_string_k(&market, "symbol", &[]).as_str(), Value::from(amount)));
-        if matches!(self.safe_bool_k(&market, "contract", &[Value::Bool(false)]), Value::Bool(true)) {
-            return crate::precise::Precise::stringMul(&amountString, &self.safe_string_k(&market, "contractSize", &[])).as_str().map(str::to_owned);
+        let amountString: Option<String> = self.amount_to_precision(self.safe_string_k(&market, "symbol", &[]).as_str(), Value::from(amount));
+        if self.safe_bool_k_opt(&market, "contract", &[Value::Bool(false)]).unwrap_or(false) {
+            return crate::precise::Precise::stringMul(&Value::from(amountString.as_deref()), &self.safe_string_k(&market, "contractSize", &[])).as_str().map(str::to_owned);
         }
-        return amountString.as_str().map(str::to_owned);
+        return amountString.as_deref().map(str::to_owned);
 }
 
 /*
@@ -3560,10 +3562,10 @@ impl Coinbaseinternational {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::Null, Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
-        let type_var = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let side = __it.next().unwrap_or_default();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
@@ -3592,11 +3594,11 @@ impl Coinbaseinternational {
             let mut m = indexmap::IndexMap::new();
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
                 m.insert("amount".to_string(), self.get_order_amount(Some(&market), Some(amount)).map(Value::from).unwrap_or(Value::Null));
-                m.insert("type".to_string(), type_var.clone());
+                m.insert("type".to_string(), Value::from(type_var));
             m
         });
         if (triggerPrice.is_some()) {
-            if (type_var.as_str() == Some("limit")) {
+            if (type_var == "limit") {
                 request.insert("type".into(), Value::Str("stop_limit".into()));
             }  else {
                 request.insert("type".into(), Value::Str("stop_market".into()));
@@ -3604,7 +3606,7 @@ impl Coinbaseinternational {
             request.insert("trigger_price".into(), Value::from(self.number_to_string(Value::from(triggerPrice))));
             request.insert("trigger".into(), self.safe_string_k(&paramsResolved, "trigger", &[Value::Str("last_price".into())]));
         }
-        if (type_var.as_str() == Some("limit")) {
+        if (type_var == "limit") {
             if (price.is_none()) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() requires a price parameter for a limit order types")));
             }
@@ -3641,7 +3643,7 @@ impl Coinbaseinternational {
             }
         }
         if (timeInForce.as_deref() == Some("PO")) || (postOnly == Some(true)) {
-            if (type_var.as_str() == Some("market")) {
+            if (type_var == "market") {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() cannot create post-only market orders")));
             }
             request.insert("post_only".into(), Value::Bool(true));

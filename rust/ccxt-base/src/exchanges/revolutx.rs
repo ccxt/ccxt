@@ -36,8 +36,10 @@ impl Revolutx {
         let described = Revolutx::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1120,7 +1122,7 @@ impl Revolutx {
                 while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (symbols.len() as i64) } {
                 let s: Value = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
                 if (matches!(&s, Value::Str(__k) if result.contains_key(__k.as_ref()))) {
-                    filtered.insert(crate::runtime::stringify_param(&s), result.get(s.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null));
+                    filtered.insert(s.to_string(), result.get(s.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null));
                 }
             }
             }
@@ -1514,11 +1516,11 @@ impl Revolutx {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::Null, Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
         let type_var = __it.next().unwrap_or_default();
-        let side = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
@@ -1631,7 +1633,7 @@ impl Revolutx {
             let mut m = indexmap::IndexMap::new();
                 m.insert("client_order_id".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-                m.insert("side".to_string(), side.clone());
+                m.insert("side".to_string(), Value::from(side));
                 m.insert("order_configuration".to_string(), Value::Map(orderConfiguration));
             m
         });
@@ -1657,7 +1659,7 @@ impl Revolutx {
                 m.insert("id".to_string(), venueOrderId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
                 m.insert("status".to_string(), state.map(Value::from).unwrap_or(Value::Null));
-                m.insert("side".to_string(), side);
+                m.insert("side".to_string(), Value::from(side));
                 m.insert("type".to_string(), type_var);
             m
         })]);
@@ -1715,9 +1717,9 @@ impl Revolutx {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1728,7 +1730,7 @@ impl Revolutx {
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("venue_order_id".to_string(), id.clone());
+                m.insert("venue_order_id".to_string(), Value::from(id));
             m
         });
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
@@ -1736,7 +1738,7 @@ impl Revolutx {
         return Value::Dict(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
-        m.insert("id".to_string(), id);
+        m.insert("id".to_string(), Value::from(id));
         m.insert("status".to_string(), Value::Str("canceled".into()));
     m
 }), None));

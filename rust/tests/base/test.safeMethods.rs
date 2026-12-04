@@ -465,7 +465,7 @@ pub fn testCacheSafeCalls() {
     // Test cache types - ArrayCacheByTimestamp
     let mut arrayCacheByTimestamp: ccxt::pro::cache::Cache = ArrayCacheByTimestamp::new(Value::Int(100));
     arrayCacheByTimestamp.append(Value::from(vec![Value::Int(1000), Value::Int(50000), Value::Int(1), Value::Int(2), Value::Int(3)]));
-    let arrayCacheByTimestampData: Value = exchange.safe_value(Value::from(&arrayCacheByTimestamp), Value::Str("Data".into()), &[]);
+    let arrayCacheByTimestampData: Value = exchange.safe_list(Value::from(&arrayCacheByTimestamp), Value::Str("Data".into()), &[]);
     let cacheByTimestampData: Value = (if (arrayCacheByTimestampData != Value::Null) { arrayCacheByTimestampData } else { Value::from(&arrayCacheByTimestamp) });
     assert!(Value::Int(cacheByTimestampData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
     // Test cache types - ArrayCacheBySymbolById
@@ -479,9 +479,10 @@ pub fn testCacheSafeCalls() {
     }));
     // Use direct property access for object attributes
     let arrayCacheBySymbolByIdHashmap: Value = Value::Dict(arrayCacheBySymbolById.hashmap());
-    assert!((arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null) != Value::Null));
-    assert!((arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("order2")).cloned().unwrap_or(Value::Null) != Value::Null));
-    let arrayCacheBySymbolByIdData: Value = exchange.safe_value(Value::from(&arrayCacheBySymbolById), Value::Str("Data".into()), &[]);
+    let ethOrderBucket: Value = exchange.safe_dict(&arrayCacheBySymbolByIdHashmap, Value::Str("ETH/USDT".into()), &[]);
+    assert!((ethOrderBucket != Value::Null));
+    assert!((ethOrderBucket.as_map().and_then(|__m| __m.get("order2")).cloned().unwrap_or(Value::Null) != Value::Null));
+    let arrayCacheBySymbolByIdData: Value = exchange.safe_list(Value::from(&arrayCacheBySymbolById), Value::Str("Data".into()), &[]);
     let cacheBySymbolByIdData: Value = (if (arrayCacheBySymbolByIdData != Value::Null) { arrayCacheBySymbolByIdData } else { Value::from(&arrayCacheBySymbolById) });
     assert!(Value::Int(cacheBySymbolByIdData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
     // Test cache types - ArrayCacheBySymbolBySide
@@ -496,7 +497,7 @@ pub fn testCacheSafeCalls() {
     // Use direct property access for object attributes
     let arrayCacheBySymbolBySideHashmap: Value = Value::Dict(arrayCacheBySymbolBySide.hashmap());
     assert!((arrayCacheBySymbolBySideHashmap.as_map().and_then(|__m| __m.get("BNB/USDT")).cloned().unwrap_or(Value::Null) != Value::Null));
-    let arrayCacheBySymbolBySideData: Value = exchange.safe_value(Value::from(&arrayCacheBySymbolBySide), Value::Str("Data".into()), &[]);
+    let arrayCacheBySymbolBySideData: Value = exchange.safe_list(Value::from(&arrayCacheBySymbolBySide), Value::Str("Data".into()), &[]);
     let cacheBySymbolBySideData: Value = (if (arrayCacheBySymbolBySideData != Value::Null) { arrayCacheBySymbolBySideData } else { Value::from(&arrayCacheBySymbolBySide) });
     assert!(Value::Int(cacheBySymbolBySideData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
     // Test map[string]map[string]interface{} (ArrayCache.hashmap)

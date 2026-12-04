@@ -32,10 +32,13 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         if success && (response != Value::Null) {
             assert!((matches!(&response, Value::Arr(_))));
             {
-                                let mut i: i64 = 0;
+                                let mut i: Value = Value::Int(0);
                 let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (response.len() as i64) } {
-                let trade: Value = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                let trade: Value = exchange.safe_dict(&response, i.clone(), &[Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                })]);
                 let symbol: Value = trade.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
                 assert!((symbol != Value::Null));
                 testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trade.clone(), symbol.clone(), now.clone(), Value::Bool(true));

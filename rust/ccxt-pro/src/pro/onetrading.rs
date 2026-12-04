@@ -37,8 +37,10 @@ impl Onetrading {
         let described = Onetrading::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -335,7 +337,7 @@ impl Onetrading {
         }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
         let messageHash: String = "balance".to_string();
-        client.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
+        client.resolve(Value::from(&self.balance), messageHash.as_str());
 }
 
 /*
@@ -452,7 +454,7 @@ impl Onetrading {
             client.resolve(Value::Dict(parsedTicker), &(Value::Str(format!("{}{}", "ticker.", symbol.as_deref().unwrap_or("null")).into())));
         }
         }
-        client.resolve(Value::Dict(self.tickers.clone()), "tickers");
+        client.resolve(Value::from(&self.tickers), "tickers");
 }
 
     pub fn parse_ws_ticker(&self, ticker: &crate::value::Dict, market: Option<&crate::types::Market>, mut timestamp: Value, mut datetime: Value) -> crate::value::Dict {
@@ -913,7 +915,7 @@ impl Onetrading {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&order, "order_id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&order, "client_id", &[]));
-        m.insert("info".to_string(), order.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
         m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
         m.insert("lastTradeTimestamp".to_string(), Value::Null);
@@ -929,9 +931,10 @@ impl Onetrading {
         m.insert("average".to_string(), Value::Null);
         m.insert("filled".to_string(), Value::Null);
         m.insert("remaining".to_string(), self.safe_string_k(&order, "remaining", &[]));
-        m.insert("status".to_string(), self.parse_trading_order_status(self.safe_string_k(order, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
+        m.insert("status".to_string(), self.parse_trading_order_status(self.safe_string_k(&order, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::Null);
+        m.insert("info".to_string(), order);
     m
 }), market);
 
@@ -1326,7 +1329,7 @@ impl Onetrading {
             }
         }
         }
-        client.resolve(Value::Dict(self.balance.clone()), "balance");
+        client.resolve(Value::from(&self.balance), "balance");
         // update trades
         if (updateType.as_deref() == Some("TRADE_SETTLED")) {
             let parsed: crate::value::Dict = self.parse_trade(Value::Dict(update), None);
@@ -1436,7 +1439,7 @@ impl Onetrading {
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        marketTimeframes.insert(crate::runtime::stringify_param(&timeframe), Value::Bool(true));
+        marketTimeframes.insert(timeframe.to_string(), Value::Bool(true));
         let mut added: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1661,11 +1664,11 @@ impl Onetrading {
         let mut marketIds: Value = Value::from(vec![]);
         let numSymbols: i64 = symbols.len() as i64;
         if (numSymbols == 0) {
-            let marketsById: Value = Value::from(&self.markets_by_id);
-            if (marketsById == Value::Null) {
+            let marketsById: Option<&crate::value::Dict> = self.markets_by_id.as_ref();
+            if (marketsById.is_none()) {
                 return Value::from(vec![]);
             }
-            marketIds = Value::Array(marketsById.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect());
+            marketIds = Value::Array(marketsById.map(|__d| __d.as_ref()).into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect());
         }  else {
             marketIds = self.market_ids(symbols.as_array()).map_or(Value::Null, Value::Arr);
         }

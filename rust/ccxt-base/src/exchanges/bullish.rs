@@ -36,8 +36,10 @@ impl Bullish {
         let described = Bullish::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -198,11 +200,11 @@ impl crate::exchange::DerivedExchange for Bullish {
         let orderId: Option<String> = self.safe_string_k_opt(&trade, "orderId", &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("id".to_string(), self.safe_string_k(trade, "tradeId", &[]));
+        m.insert("id".to_string(), self.safe_string_k(&trade, "tradeId", &[]));
         m.insert("order".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), Value::Null);
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
@@ -211,6 +213,7 @@ impl crate::exchange::DerivedExchange for Bullish {
         m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -579,7 +582,7 @@ impl crate::exchange::DerivedExchange for Bullish {
         if (type_var.as_deref() == Some("spot")) {
             spot = true;
             contract = false;
-            margin = self.safe_bool_k(&market, "marginTradingEnabled", &[]);
+            margin = self.safe_bool_k_opt(&market, "marginTradingEnabled", &[]).map_or(Value::Null, Value::Bool);
         }  else if (settle.is_some()) {
             contractSize = self.safe_number_k(&market, "contractMultiplier", &[]).as_f64();
             symbol = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), settle.as_deref().unwrap_or("null"));
@@ -671,7 +674,7 @@ impl crate::exchange::DerivedExchange for Bullish {
         m.insert("quote".to_string(), self.parse_number(self.parse_precision(&[quotePrecision.map(Value::from).unwrap_or(Value::Null)]), &[]));
     m
 }));
-        m.insert("active".to_string(), self.safe_bool_k(&market, "marketEnabled", &[]));
+        m.insert("active".to_string(), self.safe_bool_k_opt(&market, "marketEnabled", &[]).map_or(Value::Null, Value::Bool));
         m.insert("created".to_string(), Value::Null);
         m.insert("info".to_string(), market);
     m
@@ -847,8 +850,7 @@ impl crate::exchange::DerivedExchange for Bullish {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "createdAtDatetime": "2021-05-20T01:01:01.000Z",
@@ -887,14 +889,14 @@ impl crate::exchange::DerivedExchange for Bullish {
         //         ]
         //     }
         //
-        let openInterest: Option<String> = self.safe_string_k_opt(&interest, "openInterest", &[]);
+        let openInterest: Option<String> = self.safe_string_k_opt(interest, "openInterest", &[]);
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), interest.clone());
+        m.insert("info".to_string(), Value::from(interest));
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("openInterestAmount".to_string(), Value::from(openInterest.as_deref()));
         m.insert("openInterestValue".to_string(), Value::Null);
-        m.insert("timestamp".to_string(), self.safe_string_k(&interest, "createdAtTimestamp", &[]));
+        m.insert("timestamp".to_string(), self.safe_string_k(interest, "createdAtTimestamp", &[]));
         m.insert("datetime".to_string(), self.safe_string_k(interest, "createdAtDatetime", &[]));
         m.insert("baseVolume".to_string(), openInterest.map(Value::from).unwrap_or(Value::Null));
         m.insert("quoteVolume".to_string(), Value::Null);
@@ -2057,7 +2059,7 @@ impl Bullish {
     let m = indexmap::IndexMap::new();
     m
 }));
-        if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]).unwrap_or(false) {
             self.load_time_difference(&[]).await;
         }
         let response: crate::value::List = self.public_get_v1_markets(&[&params]).await.unwrap_or_default();
@@ -2713,8 +2715,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     until = (if let Some(__m0) = since { Some((__m0 + timeDelta)) } else { None });
                 }
             }
-            timeParams.insert(crate::runtime::stringify_param(&sinceKey), self.iso8601(sinceResolved));
-            timeParams.insert(crate::runtime::stringify_param(&untilKey), self.iso8601(until));
+            timeParams.insert(sinceKey.to_string(), self.iso8601(sinceResolved));
+            timeParams.insert(untilKey.to_string(), self.iso8601(until));
         }
         let merged: crate::value::Dict = self.extend_t(params, &[Value::Map(timeParams)]);
         let paramsResult: Value = (if sinceFromUntil { self.omit(&merged, Value::Str("until".into()), &[]) } else { Value::from(&merged) });
@@ -2722,16 +2724,15 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     pub fn get_closest_limit(&self, limit: Option<i64>) -> Value {
-        let limit: Value = limit.into();
         let mut pageSize: i64 = 5;
-        if (limit == Value::Null) {
+        if (limit.is_none()) {
             return Value::from(pageSize);
         }
-        if (limit.as_f64().unwrap_or(f64::NAN) > ((5i64) as f64)) && (limit.as_f64().unwrap_or(f64::NAN) < ((26i64) as f64)) {
+        if (limit.map_or(f64::NAN, |__n| __n as f64) > ((5i64) as f64)) && (limit.map_or(f64::NAN, |__n| __n as f64) < ((26i64) as f64)) {
             pageSize = 25;
-        }  else if (limit.as_f64().unwrap_or(f64::NAN) > ((25i64) as f64)) && (limit.as_f64().unwrap_or(f64::NAN) < ((51i64) as f64)) {
+        }  else if (limit.map_or(f64::NAN, |__n| __n as f64) > ((25i64) as f64)) && (limit.map_or(f64::NAN, |__n| __n as f64) < ((51i64) as f64)) {
             pageSize = 50;
-        }  else if limit.as_f64().unwrap_or(f64::NAN) > ((50i64) as f64) {
+        }  else if limit.map_or(f64::NAN, |__n| __n as f64) > ((50i64) as f64) {
             pageSize = 100;
         }
         return Value::from(pageSize);
@@ -3541,13 +3542,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     pub fn parse_balance_for_single_currency(&self, response: &crate::value::Dict, code: Option<&str>) -> Value {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), Value::Dict(response.clone()));
+                m.insert("info".to_string(), Value::from(response));
             m
         });
         let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
         account.insert("free".into(), self.safe_string_k(&response, "availableQuantity", &[]));
         account.insert("used".into(), self.safe_string_k(&response, "lockedQuantity", &[]));
-        result.insert(crate::runtime::stringify_param(&Value::from(code)), Value::Map(account));
+        result.insert(code.unwrap_or("null").to_string(), Value::Map(account));
         return Value::Dict(self.safe_balance(Value::Map(result)));
 
     Value::Null
@@ -3672,16 +3673,16 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let until: Option<i64> = self.safe_integer_k(&paramsPaginate, "until", &[]).as_i64();
         // since and until are mandatory for this endpoint, set until to now if both are undefined
         let untilMissing: bool = (since.is_none()) && (until.is_none());
-        let mut paramsUntil: Value = Value::from(&paramsPaginate);
+        let mut paramsUntil: crate::value::Dict = std::sync::Arc::clone(&paramsPaginate);
         if untilMissing {
             let __ws_arg_26 = self.milliseconds();
-            paramsUntil = self.extend(paramsPaginate, &[Value::Map({
+            paramsUntil = self.extend_t(paramsPaginate, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("until".to_string(), Value::Int(__ws_arg_26));
                 m
             })]);
         }
-        let paramsSinceAndUntil: crate::value::Dict = self.handle_since_and_until(since, &[&paramsUntil]);
+        let paramsSinceAndUntil: crate::value::Dict = self.handle_since_and_until(since, &[&Value::from(&paramsUntil)]);
         if (limit.is_some()) {
             request.insert("_pageSize".into(), self.get_closest_limit(limit));
         }
@@ -3705,12 +3706,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
     pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let fromAccount = __it.next().unwrap_or_default();
-        let toAccount = __it.next().unwrap_or_default();
+        let _ = __it.next();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3724,8 +3725,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 m.insert("commandType".to_string(), Value::Str("V2TransferAsset".into()));
                 m.insert("assetSymbol".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("quantity".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
-                m.insert("fromTradingAccountId".to_string(), fromAccount.clone());
-                m.insert("toTradingAccountId".to_string(), toAccount.clone());
+                m.insert("fromTradingAccountId".to_string(), Value::from(fromAccount));
+                m.insert("toTradingAccountId".to_string(), Value::from(toAccount));
             m
         });
         let __ws_arg_28 = self.extend(Value::Map(request), &[&params]);
@@ -3740,8 +3741,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let fillResponseFromRequest: bool = self.safe_bool_k_opt(&transferOptions, "fillResponseFromRequest", &[Value::Bool(true)]).unwrap_or(true);
         let mut transfer: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&response), Some(&currency)).unwrap_or_default();
         if fillResponseFromRequest {
-            std::sync::Arc::make_mut(&mut transfer).insert("fromAccount".into(), fromAccount);
-            std::sync::Arc::make_mut(&mut transfer).insert("toAccount".into(), toAccount);
+            std::sync::Arc::make_mut(&mut transfer).insert("fromAccount".into(), Value::from(fromAccount));
+            std::sync::Arc::make_mut(&mut transfer).insert("toAccount".into(), Value::from(toAccount));
             std::sync::Arc::make_mut(&mut transfer).insert("amount".into(), Value::from(amount));
             std::sync::Arc::make_mut(&mut transfer).insert("currency".into(), code);
         }
@@ -3846,7 +3847,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         });
         let __ws_arg_30 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_v1_markets_symbol_tick(&[&__ws_arg_30]).await.unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &response, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }

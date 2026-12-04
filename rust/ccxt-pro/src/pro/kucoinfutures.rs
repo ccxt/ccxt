@@ -37,8 +37,10 @@ impl Kucoinfutures {
         let described = Kucoinfutures::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -170,12 +172,12 @@ impl Kucoinfutures {
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
     pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::Null, Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
         let code = __it.next().unwrap_or_default();
         let _ = __it.next();
-        let fromAccount = __it.next().unwrap_or_default();
-        let toAccount = __it.next().unwrap_or_default();
+        let _ = __it.next();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -191,14 +193,14 @@ impl Kucoinfutures {
                 m.insert("amount".to_string(), Value::from(amountToPrecision.as_deref()));
             m
         });
-        let toAccountString: Option<String> = self.parse_transfer_type(toAccount.clone());
+        let toAccountString: Option<String> = self.parse_transfer_type(Value::from(toAccount));
         let mut response: Option<crate::value::Dict> = None;
         if (toAccountString.as_deref() == Some("TRADE")) || (toAccountString.as_deref() == Some("MAIN")) {
             request.insert("recAccountType".into(), toAccountString.map(Value::from).unwrap_or(Value::Null));
             let __ws_arg_1 = self.extend(Value::Map(request), &[&params]);
             response = self.parent.parent.futures_private_post_transfer_out(&[&__ws_arg_1]).await;
-        }  else if (toAccount.as_str() == Some("future")) || (toAccount.as_str() == Some("swap")) || (toAccount.as_str() == Some("contract")) {
-            request.insert("payAccountType".into(), self.parse_transfer_type(fromAccount.clone()).map(Value::from).unwrap_or(Value::Null));
+        }  else if (toAccount == "future") || (toAccount == "swap") || (toAccount == "contract") {
+            request.insert("payAccountType".into(), self.parse_transfer_type(Value::from(fromAccount)).map(Value::from).unwrap_or(Value::Null));
             let __ws_arg_2 = self.extend(Value::Map(request), &[&params]);
             response = self.parent.parent.futures_private_post_transfer_in(&[&__ws_arg_2]).await;
         }  else {
@@ -210,8 +212,8 @@ impl Kucoinfutures {
         return self.extend(__ws_arg_3, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("amount".to_string(), __ws_arg_4);
-        m.insert("fromAccount".to_string(), fromAccount);
-        m.insert("toAccount".to_string(), toAccount);
+        m.insert("fromAccount".to_string(), Value::from(fromAccount));
+        m.insert("toAccount".to_string(), Value::from(toAccount));
     m
 })]);
         Value::Null

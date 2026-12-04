@@ -39,8 +39,10 @@ impl Binance {
         let described = Binance::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1054,7 +1056,7 @@ impl Binance {
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut collected: Value = Value::from(vec![]);
+        let mut collected: crate::value::List = std::sync::Arc::new(vec![]);
         let queriesLength: i64 = queries.len() as i64;
         let mut limitValue: Option<i64> = Some(20);
         if (limit != Value::Null) {
@@ -1099,17 +1101,17 @@ impl Binance {
                     let already: Option<String> = self.safe_string_opt(&seen, Value::from(topicId.as_deref()), &[]);
                     if (already.is_none()) {
                         seen.insert(topicId.as_deref().unwrap_or("null").to_string(), Value::from(topicId.as_deref()));
-                        if let Value::Arr(__a) = &mut collected { std::sync::Arc::make_mut(__a).push(rawTopic.map_or(Value::Null, Value::Dict)); }
+                        std::sync::Arc::make_mut(&mut collected).push(rawTopic.map_or(Value::Null, Value::Dict));
                     }
                 }
             }
             }
         }
         }
-        let mut capped: Value = collected.clone();
+        let mut capped: Value = Value::from(&collected);
         let collectedLength: i64 = collected.len() as i64;
         if (limitResolved.is_some() && Some(collectedLength) > limitResolved) {
-            capped = Value::Arr(self.array_slice(collected, Value::Int(0), &[Value::from(limitResolved)]));
+            capped = Value::Arr(self.array_slice(Value::from(&collected), Value::Int(0), &[Value::from(limitResolved)]));
         }
         return self.complete_raw_topics(capped).await;
 }
@@ -1189,7 +1191,7 @@ impl Binance {
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < rawMarketsLength } {
             let parsed: crate::value::Dict = self.parse_topic_market(rawMarkets.get(i as usize).cloned().unwrap_or(Value::Null), rawTopic.as_map().unwrap_or(&Default::default()));
             marketsList.push(Value::from(&parsed));
-            if matches!(self.safe_bool_k(&parsed, "active", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&parsed, "active", &[Value::Bool(false)]).unwrap_or(false) {
                 anyActive = true;
             }
         }

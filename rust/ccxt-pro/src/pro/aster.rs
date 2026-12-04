@@ -37,8 +37,10 @@ impl Aster {
         let described = Aster::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -1959,13 +1961,13 @@ impl Aster {
                     let m = indexmap::IndexMap::new();
                     m
                 })]).as_map().cloned().unwrap_or_default();
-                listenKeys.insert(crate::runtime::stringify_param(&type_var), Value::from(listenKey.as_deref()));
+                listenKeys.insert(type_var.to_string(), Value::from(listenKey.as_deref()));
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKey".into(), Value::Map(listenKeys)); }
                 let mut lastAuthenticatedTimes: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "lastAuthenticatedTime", &[Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
                 })]).as_map().cloned().unwrap_or_default();
-                lastAuthenticatedTimes.insert(crate::runtime::stringify_param(&type_var), Value::from(time));
+                lastAuthenticatedTimes.insert(type_var.to_string(), Value::from(time));
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("lastAuthenticatedTime".into(), Value::Map(lastAuthenticatedTimes)); }
                 let keepAliveParams: crate::value::Dict = self.extend_t(Value::Map({
                     let mut m = indexmap::IndexMap::new();
@@ -2105,7 +2107,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                 self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash), Value::from(type_var)]);
             }
         }  else {
-            { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&Value::from(type_var)), Value::Map({
+            { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })); }
@@ -2120,11 +2122,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             m
         });
         let response: crate::types::Balances = (match self.fetch_balance(Value::Map(params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let __ws_arg_12 = self.balance.get(crate::runtime::stringify_param(&type_var).as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
+        let __ws_arg_12 = self.balance.get(type_var.to_string().as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        { let __be_tmp = self.extend(crate::types::IntoRaw::into_raw(response), &[__ws_arg_12]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&type_var), __be_tmp); } }
+        { let __be_tmp = self.extend(crate::types::IntoRaw::into_raw(response), &[__ws_arg_12]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.to_string(), __be_tmp); } }
         // don't remove the future from the .futures cache
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
@@ -2423,7 +2425,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         }
         return self.safe_position(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(position.clone()));
+        m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), None, &[Value::Null, Value::Str("swap".into())]));
         m.insert("notional".to_string(), Value::Null);
@@ -2494,11 +2496,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         if (typeMarketType.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchOrders() requires a market type")));
         }
-        self.authenticate(&[&typeMarketType.clone().map(Value::from).unwrap_or(Value::Null), &Value::Dict(paramsMarketType)]).await;
+        self.authenticate(&[&Value::from(&typeMarketType), &Value::Dict(paramsMarketType)]).await;
         if (market.is_some()) {
             messageHash = format!("{}{}", Value::Str(format!("{}{}", "orders", "::").into()), self.safe_string_k(&market, "symbol", &[Value::Str("".into())]));
         }
-        let url: Option<String> = self.get_private_url(&[typeMarketType.clone().map(Value::from).unwrap_or(Value::Null)]).as_str().map(str::to_owned);
+        let url: Option<String> = self.get_private_url(&[Value::from(&typeMarketType)]).as_str().map(str::to_owned);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         self.set_balance_cache(client.as_value(), typeMarketType.as_deref().unwrap_or_default());
         let mut orders: Option<crate::pro::cache::Cache> = self.watch_multiple(url.as_deref(), Value::from(vec![Value::from(messageHash)]), Value::Null, Value::from(vec![typeMarketType.map(Value::from).unwrap_or(Value::Null)]), Value::Null).await.into();
@@ -2553,11 +2555,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         if (typeMarketType.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchMyTrades() requires a market type")));
         }
-        self.authenticate(&[&typeMarketType.clone().map(Value::from).unwrap_or(Value::Null), &Value::Dict(paramsMarketType)]).await;
+        self.authenticate(&[&Value::from(&typeMarketType), &Value::Dict(paramsMarketType)]).await;
         if (market.is_some()) {
             messageHash = format!("{}{}", Value::Str(format!("{}{}", "myTrades", "::").into()), self.safe_string_k(&market, "symbol", &[Value::Str("".into())]));
         }
-        let url: Option<String> = self.get_private_url(&[typeMarketType.clone().map(Value::from).unwrap_or(Value::Null)]).as_str().map(str::to_owned);
+        let url: Option<String> = self.get_private_url(&[Value::from(&typeMarketType)]).as_str().map(str::to_owned);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         self.set_balance_cache(client.as_value(), typeMarketType.as_deref().unwrap_or_default());
         let mut trades: Option<crate::pro::cache::Cache> = self.watch_multiple(url.as_deref(), Value::from(vec![Value::from(messageHash)]), Value::Null, Value::from(vec![typeMarketType.map(Value::from).unwrap_or(Value::Null)]), Value::Null).await.into();
@@ -2622,7 +2624,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                         let mut fee: Option<crate::value::Dict> = self.safe_dict_k_o(&order, "fee");
                         let tradeFeeCurrency: Option<String> = self.safe_string_k_opt(&tradeFee, "currency", &[]);
                         let tradeFeeCost: Option<f64> = self.safe_number_k(&tradeFee, "cost", &[]).as_f64();
-                        if !(self.is_empty(Value::Arr(fees.clone())).as_bool() == Some(true)) {
+                        if !(self.is_empty(Value::from(&fees)).as_bool() == Some(true)) {
                             let mut insertNewFeeCurrency: bool = true;
                             let mut newFees: crate::value::List = std::sync::Arc::new(Vec::new());
                             {
@@ -2826,7 +2828,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         }
         return self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("id".to_string(), self.safe_string2(&order, Value::Str("i".into()), Value::Str("aid".into()), &[]));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
@@ -2837,7 +2839,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         m.insert("type".to_string(), self.parent.parse_order_type(self.safe_string_lower_k(&order, "o", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
         m.insert("postOnly".to_string(), Value::Null);
-        m.insert("reduceOnly".to_string(), self.safe_bool_k(&order, "R", &[]));
+        m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(&order, "R", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), self.safe_string_lower_k(&order, "S", &[]));
         m.insert("price".to_string(), self.safe_string_k(&order, "p", &[]));
         m.insert("stopPrice".to_string(), Value::from(stopPrice.as_deref()));
@@ -2845,11 +2847,12 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         m.insert("amount".to_string(), self.safe_string_k(&order, "q", &[]));
         m.insert("cost".to_string(), self.safe_string_k(&order, "Z", &[]));
         m.insert("average".to_string(), self.safe_string_k(&order, "ap", &[]));
-        m.insert("filled".to_string(), self.safe_string_k(order, "z", &[]));
+        m.insert("filled".to_string(), self.safe_string_k(&order, "z", &[]));
         m.insert("remaining".to_string(), Value::Null);
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
         m.insert("trades".to_string(), Value::Null);
+        m.insert("info".to_string(), order);
     m
 }), None);
 

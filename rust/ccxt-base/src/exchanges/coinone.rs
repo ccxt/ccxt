@@ -36,8 +36,10 @@ impl Coinone {
         let described = Coinone::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -354,7 +356,7 @@ impl crate::exchange::DerivedExchange for Coinone {
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "name", &[]));
         m.insert("active".to_string(), Value::Null);
         m.insert("deposit".to_string(), Value::Bool(isDepositEnabled));
@@ -371,7 +373,7 @@ impl crate::exchange::DerivedExchange for Coinone {
 }));
         m.insert("withdraw".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(rawCurrency, "withdrawal_min_amount", &[]));
+        m.insert("min".to_string(), self.safe_number_k(&rawCurrency, "withdrawal_min_amount", &[]));
         m.insert("max".to_string(), Value::Null);
     m
 }));
@@ -382,6 +384,7 @@ impl crate::exchange::DerivedExchange for Coinone {
     m
 }));
         m.insert("type".to_string(), Value::from(type_var));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 

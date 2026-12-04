@@ -36,8 +36,10 @@ impl Phemex {
         let described = Phemex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -453,13 +455,12 @@ impl crate::exchange::DerivedExchange for Phemex {
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         let isSwap: bool = self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false);
-        let hasPnl: bool = (matches!(&order, Value::Dict(__d) if __d.contains_key("closedPnl"))) || (matches!(&order, Value::Dict(__d) if __d.contains_key("closedPnlRv"))) || (matches!(&order, Value::Dict(__d) if __d.contains_key("totalPnlRv")));
+        let hasPnl: bool = (matches!(order, Some(__d) if __d.contains_key("closedPnl"))) || (matches!(order, Some(__d) if __d.contains_key("closedPnlRv"))) || (matches!(order, Some(__d) if __d.contains_key("totalPnlRv")));
         if isSwap || hasPnl {
-            return Some(self.parse_swap_order(order.clone(), market));
+            return Some(self.parse_swap_order(Value::from(order), market));
         }
-        return Some(self.parse_spot_order(order, market));
+        return Some(self.parse_spot_order(Value::from(order), market));
 
     None
 }
@@ -478,7 +479,7 @@ impl crate::exchange::DerivedExchange for Phemex {
         //     ]
         //
         let mut baseVolume: Value = Value::Null;
-        if (market.is_some()) && matches!((self.safe_bool_k(&market, "spot", &[Value::Bool(false)])), Value::Bool(true)) {
+        if (market.is_some()) && self.safe_bool_k_opt(&market, "spot", &[Value::Bool(false)]).unwrap_or(false) {
             baseVolume = self.parse_number(self.from_ev(self.safe_string(&ohlcv, Value::Int(7), &[]).as_str(), &[&crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null), &[]);
         }  else {
             baseVolume = self.safe_number(&ohlcv, Value::Int(7), &[]);
@@ -817,10 +818,10 @@ impl crate::exchange::DerivedExchange for Phemex {
         return Some(self.safe_currency_structure(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "name", &[]));
-        m.insert("active".to_string(), Value::Bool(self.safe_string_k(rawCurrency, "status", &[]).as_str() == Some("Listed")));
+        m.insert("active".to_string(), Value::Bool(self.safe_string_k(&rawCurrency, "status", &[]).as_str() == Some("Listed")));
         m.insert("deposit".to_string(), Value::Null);
         m.insert("withdraw".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
@@ -844,13 +845,13 @@ impl crate::exchange::DerivedExchange for Phemex {
         m.insert("valueScale".to_string(), Value::from(valueScale));
         m.insert("networks".to_string(), Value::Null);
         m.insert("type".to_string(), Value::Str("crypto".into()));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //    {
         //        closeRp: '67550.1',
@@ -868,17 +869,17 @@ impl crate::exchange::DerivedExchange for Phemex {
         //        volumeRq: '3388.5600312'
         //    }
         //
-        let timestampNs: Option<i64> = self.safe_integer_k(&interest, "timestamp", &[]).as_i64();
+        let timestampNs: Option<i64> = self.safe_integer_k(interest, "timestamp", &[]).as_i64();
         let mut timestamp: Option<i64> = None;
         if (timestampNs.is_some()) {
             timestamp = self.parse_to_int(Value::from((if let Some(__l) = timestampNs { Some((__l as f64) / 1000000.0) } else { None })));
         }
-        let id: Option<String> = self.safe_string_k_opt(&interest, "symbol", &[]);
+        let id: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), interest.clone());
+        m.insert("info".to_string(), Value::from(interest));
         m.insert("symbol".to_string(), self.safe_symbol(id.as_deref(), market, &[]));
-        m.insert("baseVolume".to_string(), self.safe_string_k(&interest, "volumeRq", &[]));
+        m.insert("baseVolume".to_string(), self.safe_string_k(interest, "volumeRq", &[]));
         m.insert("quoteVolume".to_string(), Value::Null);
         m.insert("openInterestAmount".to_string(), self.safe_string_k(interest, "openInterestRv", &[]));
         m.insert("openInterestValue".to_string(), Value::Null);
@@ -1172,8 +1173,7 @@ impl crate::exchange::DerivedExchange for Phemex {
 
     None
 }
-    fn parse_conversion(&self, conversion: impl Into<crate::Value>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
-        let conversion: Value = conversion.into();
+    fn parse_conversion(&self, conversion: Option<&crate::value::Dict>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
         //
         // fetchConvertQuote
         //
@@ -1216,26 +1216,26 @@ impl crate::exchange::DerivedExchange for Phemex {
         //         "errorCode": 0
         //     }
         //
-        let quoteArgs: crate::value::Dict = self.safe_dict_k_t(&conversion, "quoteArgs");
+        let quoteArgs: crate::value::Dict = self.safe_dict_k_t(conversion, "quoteArgs");
         let requestTime: Option<i64> = self.safe_integer_k(&quoteArgs, "requestAt", &[]).as_i64();
-        let timestamp: Option<i64> = self.safe_integer_k(&conversion, "createTime", &[Value::from(requestTime)]).as_i64();
-        let fromCoin: Option<String> = self.safe_string_k_opt(&conversion, "fromCurrency", &[&self.safe_string_k(&fromCurrency, "code", &[])]);
+        let timestamp: Option<i64> = self.safe_integer_k(conversion, "createTime", &[Value::from(requestTime)]).as_i64();
+        let fromCoin: Option<String> = self.safe_string_k_opt(conversion, "fromCurrency", &[&self.safe_string_k(&fromCurrency, "code", &[])]);
         let fromCode: Option<String> = self.safe_currency_code(fromCoin.as_deref(), fromCurrency);
-        let toCoin: Option<String> = self.safe_string_k_opt(&conversion, "toCurrency", &[&self.safe_string_k(&toCurrency, "code", &[])]);
+        let toCoin: Option<String> = self.safe_string_k_opt(conversion, "toCurrency", &[&self.safe_string_k(&toCurrency, "code", &[])]);
         let toCode: Option<String> = self.safe_currency_code(toCoin.as_deref(), toCurrency);
         let fromValueScale: Option<i64> = self.safe_integer_k(&fromCurrency, "valueScale", &[]).as_i64();
         let toValueScale: Option<i64> = self.safe_integer_k(&toCurrency, "valueScale", &[]).as_i64();
-        let mut fromAmount: Option<String> = self.from_en(self.safe_string_k(&conversion, "fromAmountEv", &[]).as_str(), Value::from(fromValueScale));
+        let mut fromAmount: Option<String> = self.from_en(self.safe_string_k(conversion, "fromAmountEv", &[]).as_str(), Value::from(fromValueScale));
         if (fromAmount.is_none()) && (true) {
             fromAmount = self.from_en(self.safe_string_k(&quoteArgs, "origin", &[]).as_str(), Value::from(fromValueScale));
         }
-        let mut toAmount: Option<String> = self.from_en(self.safe_string_k(&conversion, "toAmountEv", &[]).as_str(), Value::from(toValueScale));
+        let mut toAmount: Option<String> = self.from_en(self.safe_string_k(conversion, "toAmountEv", &[]).as_str(), Value::from(toValueScale));
         if (toAmount.is_none()) && (true) {
             toAmount = self.from_en(self.safe_string_k(&quoteArgs, "proceeds", &[]).as_str(), Value::from(toValueScale));
         }
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), conversion.clone());
+        m.insert("info".to_string(), Value::from(conversion));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("id".to_string(), self.safe_string_k(conversion, "code", &[]));
@@ -3290,7 +3290,7 @@ impl Phemex {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " customParseBidAsk() requires a market argument")));
         }
         let mut amount: Option<String> = self.safe_string_opt(&bidask, &amountKey, &[]);
-        if matches!(self.safe_bool_k(&market, "spot", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&market, "spot", &[Value::Bool(false)]).unwrap_or(false) {
             amount = self.from_ev(self.safe_string(&bidask, amountKey, &[]).as_str(), &[&market]);
         }
         return std::sync::Arc::new(vec![self.parse_number(self.from_ep(self.safe_string(bidask, priceKey, &[]).as_str(), &[&market]).map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[])]);
@@ -3416,11 +3416,11 @@ impl Phemex {
     }
 
     pub fn to_en(&self, mut n: Value, mut scale: Value) -> Value {
-        let stringN: Value = Value::from(self.number_to_string(n));
-        if (stringN == Value::Null) || (scale == Value::Null) {
+        let stringN: Option<String> = self.number_to_string(n);
+        if (stringN.is_none()) || (scale == Value::Null) {
             return Value::Null;
         }
-        let mut precise = Precise::new(stringN);
+        let mut precise = Precise::new(Value::from(stringN.as_deref()));
         (precise).decimals += self.parse_to_int((match (&(scale), &(Value::Int(-1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })).unwrap_or(0);
         precise.reduce();
         let preciseString: Value = Value::from(precise.to_string());
@@ -4515,11 +4515,11 @@ impl Phemex {
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::Null, Value::from(amount), Value::from(price), params.into().into_value()];
         let mut __it = __args.into_iter();
         let symbol = __it.next().unwrap_or_default();
         let type_var = __it.next().unwrap_or_default();
-        let side = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
@@ -4529,7 +4529,7 @@ impl Phemex {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let requestSide: String = self.capitalize(side.clone());
+        let requestSide: String = self.capitalize(Value::from(side));
         let typeValue: String = self.capitalize(type_var);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -4586,7 +4586,7 @@ impl Phemex {
                     cost = self.safe_number_k(&orderParams, "cost", &[]).as_f64();
                 }
                 orderParams = self.omit_t(orderParams, Value::Str("cost".into()), &[]);
-                if matches!(self.safe_bool_k(&self.options, "createOrderByQuoteRequiresPrice", &[Value::Bool(false)]), Value::Bool(true)) {
+                if self.safe_bool_k_opt(&self.options, "createOrderByQuoteRequiresPrice", &[Value::Bool(false)]).unwrap_or(false) {
                     if (price.is_some()) {
                         let amountString: Option<String> = self.number_to_string(amount);
                         let priceString: Option<String> = self.number_to_string(&price);
@@ -4608,8 +4608,8 @@ impl Phemex {
             let mut posSide: Option<String> = self.safe_string_lower_k_opt(&orderParams, "posSide", &[]);
             // a hedged reduceOnly order without posSide closes the opposite side
             let flipSide: bool = (posSide.is_none()) && hedged && self.safe_bool_k(&orderParams, "reduceOnly", &[Value::Bool(false)]).as_bool() == Some(true);
-            let oppositeSide: String = (if (side.as_str() == Some("buy")) { "sell".to_string() } else { "buy".to_string() });
-            let mut sideResolved: String = side.as_str().unwrap_or_default().to_string();
+            let oppositeSide: String = (if (side == "buy") { "sell".to_string() } else { "buy".to_string() });
+            let mut sideResolved: String = side.to_string();
             if flipSide {
                 sideResolved = oppositeSide;
             }
@@ -5049,9 +5049,9 @@ impl Phemex {
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -5074,7 +5074,7 @@ impl Phemex {
         if (clientOrderId.is_some()) {
             request.insert("clOrdID".into(), Value::from(clientOrderId.as_deref()));
         }  else {
-            request.insert("orderID".into(), id.clone());
+            request.insert("orderID".into(), Value::from(id));
         }
         let mut response: Option<crate::value::Dict> = None;
         let marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
@@ -5311,7 +5311,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             request.insert("currency".into(), self.safe_string_k(&params, "settle", &[Value::Str("USDT".into())]));
             let __ws_arg_41 = self.extend(Value::Map(request), &[&params]);
             response = self.private_get_exchange_order_v2_order_list(&[&__ws_arg_41]).await;
-        }  else if (market.is_some()) && matches!((self.safe_bool_k(&market, "swap", &[Value::Bool(false)])), Value::Bool(true)) {
+        }  else if (market.is_some()) && self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false) {
             let __ws_arg_42 = self.extend(Value::Map(request), &[&params]);
             response = self.private_get_exchange_order_list(&[&__ws_arg_42]).await;
         }  else {
@@ -5562,9 +5562,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
  */
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
-        let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, params.into().into_value()];
         let mut __it = __args.into_iter();
-        let code = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -5572,14 +5572,14 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut currency: crate::types::Currency = self.currency(code.as_str());
+        let mut currency: crate::types::Currency = self.currency(Some(code));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
         let defaultNetworks: crate::value::Dict = self.safe_dict_k_t(&self.options, "defaultNetworks");
-        let defaultNetwork: Option<String> = self.safe_string_upper_opt(&defaultNetworks, code.clone(), &[]);
+        let defaultNetwork: Option<String> = self.safe_string_upper_opt(&defaultNetworks, Value::from(code), &[]);
         let networks: crate::value::Dict = self.safe_dict_k_t(&self.options, "networks");
         let mut network: Option<String> = self.safe_string_upper2_opt(&params, Value::Str("network".into()), Value::Str("chainName".into()), &[defaultNetwork.map(Value::from).unwrap_or(Value::Null)]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("network".into()), &[]);
@@ -5615,7 +5615,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
-        m.insert("currency".to_string(), code);
+        m.insert("currency".to_string(), Value::from(code));
         m.insert("network".to_string(), Value::Null);
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
         m.insert("tag".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
@@ -5799,7 +5799,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             settle = self.safe_string_k_opt(&market, "settle", &[]);
             code = self.safe_string_k_opt(&market, "settle", &[]);
         }  else {
-            { let __destr_tmp = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchPositions".into()), Value::Str("settle".into()), &[code.clone().map(Value::from).unwrap_or(Value::Null)]); settle = __destr_tmp.0.as_str().map(str::to_owned); paramsSettle = __destr_tmp.1; }
+            { let __destr_tmp = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchPositions".into()), Value::Str("settle".into()), &[Value::from(&code)]); settle = __destr_tmp.0.as_str().map(str::to_owned); paramsSettle = __destr_tmp.1; }
         }
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("fetchPositions".into()), market.as_ref(), &[&Value::Dict(paramsSettle)]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
@@ -6856,7 +6856,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let networkCodeparamsNetworkCodeVariable = self.handle_network_code_and_params(&paramsWithdrawTag);
         let networkCode: Option<String> = networkCodeparamsNetworkCodeVariable.0.as_str().map(str::to_owned);
@@ -6972,7 +6972,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //    }
         //
         let result: Option<crate::value::Dict> = self.safe_dict_k_o(&response, "result");
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &result, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, result.as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -7032,7 +7032,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     }
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, Some(&fromCurrency), Some(&toCurrency));
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), Some(&fromCurrency), Some(&toCurrency));
         Value::Null
         }).await?))
     }
@@ -7097,7 +7097,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let fromResult: crate::types::Currency = self.safe_currency(fromCurrencyId.as_deref(), &[crate::Value::from(Some(&fromCurrency))]);
         let toCurrencyId: Option<String> = self.safe_string_k_opt(&data, "toCurrency", &[]);
         let to: crate::types::Currency = self.safe_currency(toCurrencyId.as_deref(), &[crate::Value::from(Some(&toCurrency))]);
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, Some(&fromResult), Some(&to));
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, Some(&data), Some(&fromResult), Some(&to));
         Value::Null
         }).await?))
     }
@@ -7216,7 +7216,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             settle = self.safe_string_k_opt(&market, "settle", &[]);
             code = self.safe_string_k_opt(&market, "settle", &[]);
         }  else {
-            { let __destr_tmp = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchPositionsADLRank".into()), Value::Str("settle".into()), &[code.clone().map(Value::from).unwrap_or(Value::Null)]); settle = __destr_tmp.0.as_str().map(str::to_owned); paramsSettle = __destr_tmp.1; }
+            { let __destr_tmp = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchPositionsADLRank".into()), Value::Str("settle".into()), &[Value::from(&code)]); settle = __destr_tmp.0.as_str().map(str::to_owned); paramsSettle = __destr_tmp.1; }
         }
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("fetchPositionsADLRank".into()), market.as_ref(), &[&Value::Dict(paramsSettle)]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);

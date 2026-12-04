@@ -36,8 +36,10 @@ impl Gemini {
         let described = Gemini::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -325,10 +327,10 @@ impl crate::exchange::DerivedExchange for Gemini {
         let remaining: Option<String> = self.safe_string_k_opt(order, "remaining_amount", &[]);
         let filled: Option<String> = self.safe_string_k_opt(order, "executed_amount", &[]);
         let mut status: String = "closed".to_string();
-        if matches!(self.safe_bool_k(order, "is_live", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(order, "is_live", &[Value::Bool(false)]).unwrap_or(false) {
             status = "open".to_string();
         }
-        if matches!(self.safe_bool_k(order, "is_cancelled", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(order, "is_cancelled", &[Value::Bool(false)]).unwrap_or(false) {
             status = "canceled".to_string();
         }
         let price: Option<String> = self.safe_string_k_opt(order, "price", &[]);
@@ -655,10 +657,10 @@ impl crate::exchange::DerivedExchange for Gemini {
         }
         return Some(self.safe_currency_structure(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("name".to_string(), self.safe_string(rawCurrency, Value::Int(1), &[]));
+        m.insert("name".to_string(), self.safe_string(&rawCurrency, Value::Int(1), &[]));
         m.insert("active".to_string(), Value::Null);
         m.insert("deposit".to_string(), Value::Null);
         m.insert("withdraw".to_string(), Value::Null);
@@ -682,18 +684,18 @@ impl crate::exchange::DerivedExchange for Gemini {
     m
 }));
         m.insert("networks".to_string(), Value::Map(networks));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), interest.clone());
+        m.insert("info".to_string(), Value::from(interest));
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
-        m.insert("openInterestAmount".to_string(), self.safe_string_k(&interest, "open_interest", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_string_k(interest, "open_interest", &[]));
         m.insert("openInterestValue".to_string(), self.safe_string_k(interest, "open_interest_notional", &[]));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -2088,7 +2090,7 @@ impl Gemini {
         if (status.is_none()) {
             return Value::Bool(true);
         }
-        return self.safe_bool(&statuses, Value::from(status), &[Value::Bool(true)]);
+        return Value::Bool(self.safe_bool_opt(&statuses, Value::from(status), &[]).unwrap_or(true));
 
     Value::Null
 }
@@ -2159,7 +2161,7 @@ impl Gemini {
             }
         }
         }
-        if matches!(self.safe_bool_k(&options, "fetchDetailsForAllSymbols", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&options, "fetchDetailsForAllSymbols", &[Value::Bool(false)]).unwrap_or(false) {
             let mut promises: Vec<Value> = Vec::new();
             {
                                 let mut i: i64 = 0;
@@ -3216,7 +3218,7 @@ impl Gemini {
         });
         let __ws_arg_15 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_v1_riskstats_symbol(&[&__ws_arg_15]).await.unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &response, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }

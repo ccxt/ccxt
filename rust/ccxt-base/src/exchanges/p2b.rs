@@ -36,8 +36,10 @@ impl P2b {
         let described = P2b::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -49,7 +51,6 @@ impl P2b {
 
 impl crate::exchange::DerivedExchange for P2b {
     fn parse_ticker(&self, ticker: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let ticker: Value = ticker.into();
         //
         // parseTickers
         //
@@ -81,8 +82,8 @@ impl crate::exchange::DerivedExchange for P2b {
         //        change: '3.13'
         //    }
         //
-        let timestamp: Option<i64> = self.safe_integer_product_k(&ticker, "at", Value::Int(1000), &[]).as_i64();
-        let tickerInner: Value = self.safe_dict_k(ticker.clone(), "ticker", &[ticker]);
+        let timestamp: Option<i64> = self.safe_integer_product_k(ticker, "at", Value::Int(1000), &[]).as_i64();
+        let tickerInner: Value = self.safe_dict_k(ticker, "ticker", &[Value::from(ticker)]);
         let last: Option<String> = self.safe_string_k_opt(&tickerInner, "last", &[]);
         return Some(self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -162,7 +163,7 @@ impl crate::exchange::DerivedExchange for P2b {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string2(&trade, Value::Str("id".into()), Value::Str("deal_id".into()), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -177,9 +178,10 @@ impl crate::exchange::DerivedExchange for P2b {
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), self.safe_string_k(&market, "quote", &[]));
-        m.insert("cost".to_string(), self.safe_string2(trade, Value::Str("fee".into()), Value::Str("deal_fee".into()), &[]));
+        m.insert("cost".to_string(), self.safe_string2(&trade, Value::Str("fee".into()), Value::Str("deal_fee".into()), &[]));
     m
 }));
+        m.insert("info".to_string(), trade);
     m
 }), market));
 

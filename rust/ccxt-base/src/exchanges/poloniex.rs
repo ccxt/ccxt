@@ -36,8 +36,10 @@ impl Poloniex {
         let described = Poloniex::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -733,14 +735,15 @@ impl crate::exchange::DerivedExchange for Poloniex {
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("type".to_string(), Value::Null);
         m.insert("precision".to_string(), Value::Null);
-        m.insert("info".to_string(), currency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("networks".to_string(), Value::Map(networks));
         m.insert("deposit".to_string(), Value::Null);
         m.insert("withdraw".to_string(), Value::Null);
         m.insert("active".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
         m.insert("limits".to_string(), Value::Null);
-        m.insert("margin".to_string(), self.safe_bool_k(currency, "supportBorrow", &[]));
+        m.insert("margin".to_string(), self.safe_bool_k_opt(&currency, "supportBorrow", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("info".to_string(), currency);
     m
 })));
 
@@ -769,7 +772,6 @@ impl crate::exchange::DerivedExchange for Poloniex {
     None
 }
     fn parse_transaction(&self, transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let transaction: Value = transaction.into();
         //
         // deposits
         //
@@ -806,8 +808,8 @@ impl crate::exchange::DerivedExchange for Poloniex {
         //     }
         //
         // if it's being parsed from "withdraw()" method, get the original response
-        let mut transactionValue: Value = transaction.clone();
-        if (matches!(&transaction, Value::Dict(__d) if __d.contains_key("withdrawNetworkEntry"))) {
+        let mut transactionValue: Value = Value::from(transaction);
+        if (matches!(transaction, Some(__d) if __d.contains_key("withdrawNetworkEntry"))) {
             transactionValue = self.safe_dict_k(transaction, "response", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -903,16 +905,15 @@ impl crate::exchange::DerivedExchange for Poloniex {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         let currencyCode: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
         let mut info: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
         });
-        info.insert(currencyCode.as_deref().unwrap_or("null").to_string(), fee.clone());
+        info.insert(currencyCode.as_deref().unwrap_or("null").to_string(), Value::from(fee));
         let mut depositWithdrawFee: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(Value::Map(info)).as_map().cloned().unwrap_or_default();
-        let networkId: Option<String> = self.safe_string_k_opt(&fee, "blockchain", &[]);
+        let networkId: Option<String> = self.safe_string_k_opt(fee, "blockchain", &[]);
         let withdrawFee: Option<f64> = self.safe_number_k(fee, "withdrawalFee", &[]).as_f64();
         let withdrawResult: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -972,7 +973,7 @@ impl crate::exchange::DerivedExchange for Poloniex {
         let mut bodyJson: Option<String> = None;
         let mut signedHeaders: Option<crate::value::Dict> = None;
         if (apiName.as_deref() == Some("public")) || (apiName.as_deref() == Some("swapPublic")) {
-            if ((Value::Array(query.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(query.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 url = format!("{}{}", Value::Str(format!("{}{}", url, "?").into()), self.urlencode(query, &[]));
             }
         }  else {
@@ -982,7 +983,7 @@ impl crate::exchange::DerivedExchange for Poloniex {
             auth.push_str(&format!("{}{}", "/", implodedPath));
             if (method.as_str() == Some("POST")) || (method.as_str() == Some("PUT")) || (method.as_str() == Some("DELETE")) {
                 auth.push_str("\n"); // eslint-disable-line quotes
-                if isArray || ((Value::Array(query.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+                if isArray || ((Value::Array(query.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                     bodyJson = json_stringify(&query).as_str().map(str::to_owned);
                     auth.push_str(&format!("{}{}", Value::Str(format!("{}{}", "requestBody=", bodyJson.as_deref().unwrap_or("null")).into()), "&"));
                 }
@@ -995,7 +996,7 @@ impl crate::exchange::DerivedExchange for Poloniex {
                 }), &[&query]);
                 sortedQuery = self.keysort(sortedQuery, &[]);
                 auth.push_str(&format!("{}{}", Value::Str("\n".into()), self.urlencode(sortedQuery, &[]))); // eslint-disable-line quotes
-                if ((Value::Array(query.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+                if ((Value::Array(query.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                     url = format!("{}{}", Value::Str(format!("{}{}", url, "?").into()), self.urlencode(query, &[]));
                 }
             }
@@ -2352,7 +2353,7 @@ impl Poloniex {
         let markets: Value = self.super_load_markets(reload.clone(), params).await;
         let currenciesByNumericId: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "currenciesByNumericId");
         if (currenciesByNumericId.is_none()) || reload.as_bool() == Some(true) {
-            { let __be_tmp = Value::Dict(self.index_by(Value::Dict(self.currencies.clone()), Value::Str("numericId".into()))); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("currenciesByNumericId".into(), __be_tmp); } }
+            { let __be_tmp = Value::Dict(self.index_by(Value::from(&self.currencies), Value::Str("numericId".into()))); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("currenciesByNumericId".into(), __be_tmp); } }
         }
         return markets;
         Value::Null
@@ -3637,9 +3638,9 @@ impl Poloniex {
     }
 
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::Null, symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3668,7 +3669,7 @@ impl Poloniex {
         });
         if !(market).spot {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
-            request.insert("ordId".into(), id.clone());
+            request.insert("ordId".into(), Value::from(id));
             let __ws_arg_19 = self.extend(&request, &[&params]);
             let raw: crate::value::Dict = self.swap_private_delete_v3_trade_order(&[&__ws_arg_19]).await.unwrap_or_default();
             return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(self.safe_dict_k(&raw, "data", &[Value::Map({
@@ -3677,7 +3678,7 @@ impl Poloniex {
 })])).as_ref(), None).map_or(Value::Null, Value::Dict);
         }
         let clientOrderId: Option<String> = self.safe_string_k_opt(&params, "clientOrderId", &[]);
-        let idValue: Option<String> = (if (clientOrderId.is_some()) { clientOrderId } else { id.as_str().map(str::to_owned) });
+        let idValue: Option<String> = (if (clientOrderId.is_some()) { clientOrderId } else { Some(id).map(str::to_owned) });
         request.insert("id".into(), idValue.map(Value::from).unwrap_or(Value::Null));
         let isTrigger: Option<bool> = self.safe_bool2_opt(&params, Value::Str("trigger".into()), Value::Str("stop".into()), &[]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["clientOrderId", "trigger", "stop"], &[]);
@@ -4678,7 +4679,7 @@ impl Poloniex {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -4919,7 +4920,7 @@ impl Poloniex {
             let feeInfo: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = feesById.get(currencyId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
             if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {
                 let mut currency: crate::types::Currency = self.currency(code.as_deref());
-                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), <Self as crate::exchange::DerivedExchange>::parse_deposit_withdraw_fee(self, &feeInfo, Some(&currency)).map_or(Value::Null, Value::Dict));
+                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), <Self as crate::exchange::DerivedExchange>::parse_deposit_withdraw_fee(self, feeInfo.as_ref(), Some(&currency)).map_or(Value::Null, Value::Dict));
                 let mut parsedFee: indexmap::IndexMap<String, Value> = self.safe_dict(&depositWithdrawFees, Value::from(code.as_deref()), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m

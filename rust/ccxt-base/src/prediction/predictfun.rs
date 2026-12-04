@@ -39,8 +39,10 @@ impl Predictfun {
         let described = Predictfun::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -56,8 +58,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         Some(Predictfun::nonce(self))
     }
     fn parse_prediction_trade(&self, trade: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let trade: Value = trade.into();
-        let party: crate::value::Dict = self.safe_dict_k_t(&trade, "partyToParse");
+        let party: crate::value::Dict = self.safe_dict_k_t(trade, "partyToParse");
         // fetchMyTrades spans several markets at once, so the row's identity comes from the party
         // it carries rather than from the outcome the caller asked for
         let partyOutcome: crate::value::Dict = self.safe_dict_k_t(&party, "outcome");
@@ -69,7 +70,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         // actually paid, and the difference is the price improvement the book gave it
         let mut priceStr: Option<String> = self.safe_string_k_opt(&party, "price", &[]);
         if (role.as_deref() == Some("taker")) {
-            priceStr = self.safe_string_k_opt(&trade, "priceExecuted", &[&priceStr]);
+            priceStr = self.safe_string_k_opt(trade, "priceExecuted", &[&priceStr]);
         }
         priceStr = crate::precise::Precise::stringDiv(&priceStr, &Value::Str("1000000000000000000".into())).as_str().map(str::to_owned);
         let mut amountStr: Option<String> = self.safe_string_k_opt(&party, "amount", &[]);
@@ -100,10 +101,10 @@ impl crate::exchange::DerivedExchange for Predictfun {
                 m
             }));
         }
-        let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&trade, "executedAt", &[]));
+        let timestamp: Option<i64> = self.parse8601(self.safe_string_k(trade, "executedAt", &[]));
         return Some(self.safe_prediction_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), self.safe_string_k(&trade, "settlementId", &[]));
+        m.insert("id".to_string(), self.safe_string_k(trade, "settlementId", &[]));
         m.insert("order".to_string(), order.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -118,7 +119,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         m.insert("amount".to_string(), self.parse_number(amountStr.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
-        m.insert("info".to_string(), self.omit(trade, Value::Str("partyToParse".into()), &[]));
+        m.insert("info".to_string(), self.omit(Value::from(trade), Value::Str("partyToParse".into()), &[]));
     m
 }), &[]));
 
@@ -209,7 +210,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         m.insert("remaining".to_string(), Value::Null);
         m.insert("cost".to_string(), filledCost.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), Value::Null);
-        m.insert("postOnly".to_string(), self.safe_bool_k(order, "isPostOnly", &[]));
+        m.insert("postOnly".to_string(), self.safe_bool_k_opt(order, "isPostOnly", &[]).map_or(Value::Null, Value::Bool));
         m.insert("trades".to_string(), Value::Null);
         m.insert("outcome".to_string(), self.safe_outcome_symbol(Value::from(tokenId.as_deref()), &[crate::Value::from(outcomeObj.as_ref())]));
         m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[tokenId.map(Value::from).unwrap_or(Value::Null)]));
@@ -1440,7 +1441,7 @@ impl Predictfun {
                 let mut categorySlug: Option<String> = self.safe_string_k_opt(&category, "slug", &[]);
                 if (categorySlug.is_none()) {
                     // nothing to key a duplicate on, keep the row rather than drop it
-                    result.push(category.clone().map_or(Value::Null, Value::Dict));
+                    result.push(Value::from(&category));
                 }  else if !(matches!(categorySlug.as_deref(), Some(__k) if seenSlugs.contains_key(__k))) {
                     seenSlugs.insert(categorySlug.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
                     result.push(category.map_or(Value::Null, Value::Dict));
@@ -1697,7 +1698,7 @@ impl Predictfun {
             while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < rawMarketsLength } {
             let parsed: crate::value::Dict = self.parse_topic_market(rawMarkets.get(i as usize).cloned().unwrap_or(Value::Null), rawTopic.as_map().unwrap_or(&Default::default()));
             marketsList.push(Value::from(&parsed));
-            if matches!(self.safe_bool_k(&parsed, "active", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&parsed, "active", &[Value::Bool(false)]).unwrap_or(false) {
                 anyActive = true;
             }
         }
@@ -2264,7 +2265,7 @@ impl Predictfun {
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
-        let signerAddress: Option<String> = self.safe_string_k_opt(&params, "signerAddress", &[&self.walletAddress.clone()]);
+        let signerAddress: Option<String> = self.safe_string_k_opt(&params, "signerAddress", &[&self.walletAddress]);
         if (signerAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires a walletAddress, or a \"signerAddress\" parameter for any other address")));
         }
@@ -2611,7 +2612,7 @@ impl Predictfun {
         if (message.is_none()) {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " authenticate() got an auth reply without the \"message\" field to sign")));
         }
-        let signature: Option<String> = self.sign_hash(self.hash_message(message.as_deref().unwrap_or_default()).as_deref().unwrap_or_default(), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_hash(self.hash_message(message.as_deref().unwrap_or_default()).as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("signer".to_string(), self.walletAddress.clone());
@@ -2736,7 +2737,7 @@ impl Predictfun {
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("hash".to_string(), Value::from(hash.as_str()));
-        m.insert("signature".to_string(), self.sign_hash(hash.as_str(), (self.privateKey.clone()).as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
+        m.insert("signature".to_string(), self.sign_hash(hash.as_str(), self.privateKey.as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
     m
 });
 }
@@ -3634,8 +3635,8 @@ impl Predictfun {
         ];
         let fields: Value = Value::from(__yd0);
         let payload: String = format!("{}{}", Value::Str("02".into()), self.rlp_encode_list(fields.clone()));
-        let hashHex: Value = Value::from(self.hash(self.base16_to_binary(Value::from(payload), &[]), "keccak", &[Value::Str("hex".into())]));
-        let signature: crate::value::Dict = self.ecdsa(hashHex.as_str().unwrap_or(""), self.remove0x_prefix(Value::from(privateKey)).as_str().unwrap_or(""), "secp256k1", None);
+        let hashHex: String = self.hash(self.base16_to_binary(Value::from(payload), &[]), "keccak", &[Value::Str("hex".into())]);
+        let signature: crate::value::Dict = self.ecdsa(hashHex.as_str(), self.remove0x_prefix(Value::from(privateKey)).as_str().unwrap_or(""), "secp256k1", None);
         let rHex: Option<String> = self.pad_hex_to_even(self.safe_string_k(&signature, "r", &[Value::Str("".into())])).as_str().map(str::to_owned);
         let sHex: Option<String> = self.pad_hex_to_even(self.safe_string_k(&signature, "s", &[Value::Str("".into())])).as_str().map(str::to_owned);
         let yParity: Option<i64> = self.safe_integer_k(&signature, "v", &[]).as_i64();
@@ -3673,9 +3674,9 @@ impl Predictfun {
         let chainKey: Option<String> = self.number_to_string(Value::from(chainId));
         let rpcUrls: crate::value::Dict = self.safe_dict_k_t(&self.options, "rpcUrls");
         let rpcUrl: Option<String> = self.safe_string_k_opt(&params, "rpcUrl", &[&self.safe_string(&rpcUrls, Value::from(chainKey.as_deref()), &[])]);
-        let mut owner: Option<String> = self.safe_string_k_opt(&params, "owner", &[&self.walletAddress.clone()]);
+        let mut owner: Option<String> = self.safe_string_k_opt(&params, "owner", &[&self.walletAddress]);
         if (owner.is_none()) {
-            owner = Some(self.eth_get_address_from_private_key(self.privateKey.clone(), &[]));
+            owner = Some(self.eth_get_address_from_private_key(&self.privateKey, &[]));
         }
         let gasLimit: String = self.safe_string_k(&params, "gasLimit", &[Value::Str("0x186a0".into())]).as_str().unwrap_or("0x186a0").to_string();
         // which of the four exchanges settles a market is a property of the market, so an
@@ -3688,8 +3689,8 @@ impl Predictfun {
             let marketSymbol: Option<String> = self.safe_string_k_opt(&outcomeObj, "market", &[]);
             let marketObj: crate::value::Dict = (if let Some(__d) = &self.markets { if let Some(Value::Dict(__m)) = __d.get(marketSymbol.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let marketRow: crate::value::Dict = self.safe_dict_k_t(&marketObj, "info");
-            isNegRisk = (self.safe_bool_k(&marketRow, "isNegRisk", &[Value::Bool(false)]).as_bool() == Some(true));
-            isYieldBearing = (self.safe_bool_k(&marketRow, "isYieldBearing", &[Value::Bool(false)]).as_bool() == Some(true));
+            isNegRisk = (self.safe_bool_k_opt(&marketRow, "isNegRisk", &[Value::Bool(false)]).unwrap_or(false) == true);
+            isYieldBearing = (self.safe_bool_k_opt(&marketRow, "isYieldBearing", &[Value::Bool(false)]).unwrap_or(false) == true);
         }
         if (side.as_deref() == Some("sell")) {
             let ctfToken: Option<String> = self.safe_string_k_opt(&params, "token", &[&self.conditional_tokens_address(isNegRisk, isYieldBearing).map(Value::from).unwrap_or(Value::Null)]);
@@ -4368,14 +4369,14 @@ impl Predictfun {
         if (marketId.is_none()) || (self.exchange.outcomes.is_none()) {
             return Value::from(result);
         }
-        let cached: Value = Value::from(&self.exchange.outcomes);
-        let handles: Vec<&str> = cached.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let cached: Option<&crate::value::Dict> = self.exchange.outcomes.as_ref();
+        let handles: Vec<&str> = cached.map(|__d| __d.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         let handlesLength: i64 = handles.len() as i64;
         {
                         let mut i: i64 = 0;
             let mut __for_first_30: bool = true;
             while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < handlesLength } {
-            let outcomeObj: Value = (if let (Some(__m), Some(__k)) = (cached.as_map(), handles.get(i as usize).copied()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+            let outcomeObj: Value = (if let (Some(__m), Some(__k)) = (cached.map(|__d| __d.as_ref()), handles.get(i as usize).copied()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let info: crate::value::Dict = self.safe_dict_k_t(&outcomeObj, "info");
             if (self.safe_string_k(&info, "marketId", &[]).as_str() == marketId) {
                 result.push(outcomeObj);
@@ -4437,7 +4438,7 @@ impl Predictfun {
         let rawBids: crate::value::List = self.safe_list_k_t(&data, "bids");
         // every message carries the whole book - the venue publishes no deltas - and the levels
         // arrive already sorted, best first
-        let mut yesBids: Value = Value::from(vec![]);
+        let mut yesBids: crate::value::List = std::sync::Arc::new(vec![]);
         let mut yesAsks: Value = Value::from(vec![]);
         let mut noBids: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut noAsks: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -4449,7 +4450,7 @@ impl Predictfun {
             let bid: crate::value::List = self.safe_list_t(&rawBids, Value::Int(i));
             let bidPrice: Option<String> = self.safe_string_opt(&bid, Value::Int(0), &[]);
             let bidSize: Option<f64> = self.parse_number(self.safe_string(&bid, Value::Int(1), &[]), &[]).as_f64();
-            if let Value::Arr(__a) = &mut yesBids { std::sync::Arc::make_mut(__a).push(Value::from(vec![self.parse_number(Value::from(bidPrice.as_deref()), &[]), Value::from(bidSize)])); }
+            std::sync::Arc::make_mut(&mut yesBids).push(Value::from(vec![self.parse_number(Value::from(bidPrice.as_deref()), &[]), Value::from(bidSize)]));
             // a bid for yes at p is an offer of no at 1 - p
             std::sync::Arc::make_mut(&mut noAsks).push(Value::from(vec![self.parse_number(crate::precise::Precise::stringSub(&Value::Str("1".into()), &bidPrice), &[]), Value::from(bidSize)]));
         }
@@ -4484,11 +4485,11 @@ impl Predictfun {
 })]); CacheStore::put(&mut self.orderbooks.clone(), &outcomeHandle, __cv); }
                 }
                 let mut orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.at(&outcomeHandle);
-                let mut bids: Value = yesBids.clone();
+                let mut bids: Value = Value::from(&yesBids);
                 let mut asks: Value = yesAsks.clone();
                 if !isYesOutcome {
-                    bids = self.sort_by(Value::Arr(noBids.clone()), Value::Int(0), &[Value::Bool(true)]);
-                    asks = self.sort_by(Value::Arr(noAsks.clone()), Value::Int(0), &[]);
+                    bids = self.sort_by(Value::from(&noBids), Value::Int(0), &[Value::Bool(true)]);
+                    asks = self.sort_by(Value::from(&noAsks), Value::Int(0), &[]);
                 }
                 orderbook.reset(Value::Map({
                     let mut m = indexmap::IndexMap::new();
@@ -4911,7 +4912,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 self.handle_subscription_error(client.as_value(), message, &subscription);
                 return;
             }
-            if matches!(self.safe_bool_k(&subscription, "unsubscribe", &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&subscription, "unsubscribe", &[Value::Bool(false)]).unwrap_or(false) {
                 self.handle_un_subscription(client, Value::Dict(subscription));
             }
             return;

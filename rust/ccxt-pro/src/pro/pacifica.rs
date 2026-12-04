@@ -37,8 +37,10 @@ impl Pacifica {
         let described = Pacifica::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -70,7 +72,7 @@ impl crate::exchange_generated::ExchangeBase for Pacifica {
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "handle_pong" => crate::Value::Dict(self.handle_pong(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_ws_tickers" => self.handle_ws_tickers(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default())),
-                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_ws_trade" => Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "ping" => self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null))),
                 "request_id" => crate::Value::from(self.request_id()),
                 "un_watch_my_trades" => crate::types::IntoRaw::into_raw(self.un_watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
@@ -122,7 +124,7 @@ impl Pacifica {
             "handle_trades_unsubscription" => { self.handle_trades_unsubscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_ws_post" => { self.handle_ws_post(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_ws_tickers" => { self.handle_ws_tickers(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
+            "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "ping" => { self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null))); },
             "request_id" => { self.request_id(); },
             "setup_api_key_headers" => { self.setup_api_key_headers(&args[..]); },
@@ -964,7 +966,7 @@ impl Pacifica {
         if self.newUpdates.as_bool() == Some(true) {
             return self.filter_by_array_tickers(tickers, Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         }
-        return Value::Dict(self.tickers.clone());
+        return Value::from(&self.tickers);
         Value::Null
         }).await?))
     }
@@ -1236,7 +1238,7 @@ impl Pacifica {
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (data.len() as i64) } {
             let rawTrade: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
-            let parsed: crate::value::Dict = self.parse_ws_trade(&rawTrade, None);
+            let parsed: crate::value::Dict = self.parse_ws_trade(Some(&rawTrade), None);
             let symbol: Option<String> = self.safe_string_k_opt(&parsed, "symbol", &[]);
             if (symbol.is_some()) {
                 symbols.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
@@ -1405,15 +1407,14 @@ impl Pacifica {
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (entry.len() as i64) } {
             let data: crate::value::Dict = entry.get(i as usize).cloned().unwrap_or_default();
-            let trade: crate::value::Dict = self.parse_ws_trade(&data, None);
+            let trade: crate::value::Dict = self.parse_ws_trade(Some(&data), None);
             trades.append(Value::Dict(trade));
         }
         }
         client.resolve(Value::from(&trades), messageHash.as_str());
 }
 
-    pub fn parse_ws_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let trade: Value = trade.into();
+    pub fn parse_ws_trade(&self, trade: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         // fetchMyTrades
         //
@@ -1448,15 +1449,15 @@ impl Pacifica {
         //       "li": 1559885104
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(&trade, "t", &[]).as_i64();
-        let price: Option<String> = self.safe_string_k_opt(&trade, "p", &[]);
-        let amount: Option<String> = self.safe_string_k_opt(&trade, "a", &[]);
-        let marketId: Option<String> = self.safe_string_k_opt(&trade, "s", &[]);
+        let timestamp: Option<i64> = self.safe_integer_k(trade, "t", &[]).as_i64();
+        let price: Option<String> = self.safe_string_k_opt(trade, "p", &[]);
+        let amount: Option<String> = self.safe_string_k_opt(trade, "a", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(trade, "s", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
-        let id: Option<String> = self.safe_string_k_opt(&trade, "h", &[]);
-        let fee: Option<String> = self.safe_string_k_opt(&trade, "f", &[]);
-        let mut side: Option<String> = self.safe_string2_opt(&trade, Value::Str("ts".into()), Value::Str("d".into()), &[]);
+        let id: Option<String> = self.safe_string_k_opt(trade, "h", &[]);
+        let fee: Option<String> = self.safe_string_k_opt(trade, "f", &[]);
+        let mut side: Option<String> = self.safe_string2_opt(trade, Value::Str("ts".into()), Value::Str("d".into()), &[]);
         if (side.as_deref() == Some("open_long")) {
             side = Some("buy".to_string());
         }  else if (side.as_deref() == Some("close_long")) {
@@ -1466,19 +1467,19 @@ impl Pacifica {
         }  else if (side.as_deref() == Some("close_short")) {
             side = Some("buy".to_string());
         }
-        let eventType: Option<String> = self.safe_string_k_opt(&trade, "te", &[]);
+        let eventType: Option<String> = self.safe_string_k_opt(trade, "te", &[]);
         let mut takerOrMaker: Option<String> = None;
         if (eventType.is_some()) {
             takerOrMaker = (if (eventType.as_deref() == Some("fulfill_maker")) { Some("maker".to_string()) } else { Some("taker".to_string()) });
         }
-        let orderId: Option<String> = self.safe_string_k_opt(&trade, "i", &[]);
+        let orderId: Option<String> = self.safe_string_k_opt(trade, "i", &[]);
         // public trades have no orderId
         if (orderId.is_none()) {
             takerOrMaker = None;
         }
         return self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -1915,7 +1916,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let subMessageHash: String = "tickers".to_string();
         let messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
         self.clean_unsubscription(&client.as_value(), Value::from(subMessageHash), Value::from(messageHash), &[]);
-        let symbols: Vec<Value> = Value::Array(self.tickers.keys().map(|__k| Value::Str(__k.clone().into())).collect()).as_array().cloned().unwrap_or_default();
+        let symbols: Vec<Value> = Value::Array(self.tickers.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
@@ -2106,7 +2107,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let m = indexmap::IndexMap::new();
             m
         });
-        postParams.insert(crate::runtime::stringify_param(&Value::from(operationType)), self.extend(Value::Map({
+        postParams.insert(operationType.to_string(), self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[request]));

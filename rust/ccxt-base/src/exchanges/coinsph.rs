@@ -36,8 +36,10 @@ impl Coinsph {
         let described = Coinsph::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -445,8 +447,8 @@ impl crate::exchange::DerivedExchange for Coinsph {
         m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&rawCurrency, "transferPrecision", &[])]), &[]));
         m.insert("info".to_string(), rawCurrency.clone());
         m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), self.safe_bool_k(&rawCurrency, "depositAllEnable", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(rawCurrency, "withdrawAllEnable", &[]));
+        m.insert("deposit".to_string(), self.safe_bool_k_opt(&rawCurrency, "depositAllEnable", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("withdraw".to_string(), self.safe_bool_k_opt(rawCurrency, "withdrawAllEnable", &[]).map_or(Value::Null, Value::Bool));
         m.insert("networks".to_string(), Value::Map(networks));
         m.insert("fee".to_string(), Value::Null);
         m.insert("fees".to_string(), Value::Null);
@@ -1903,7 +1905,7 @@ impl Coinsph {
             }));
         }
         }
-        self.set_markets(Value::Arr(result.clone()), &[]);
+        self.set_markets(Value::from(&result), &[]);
         return Value::Arr(result);
         Value::Null
         }).await?))
@@ -2349,7 +2351,7 @@ impl Coinsph {
         let mut orderType: Option<String> = self.safe_string_k_opt(&paramsOmitted, "type", &[&type_var]);
         orderType = self.encode_order_type(orderType.as_deref());
         let paramsType: crate::value::Dict = self.omit_t(&paramsOmitted, Value::Str("type".into()), &[]);
-        let mut paramsQuote: Value = Value::from(&paramsType);
+        let mut paramsQuote: crate::value::Dict = std::sync::Arc::clone(&paramsType);
         let orderSide: Option<String> = self.encode_order_side(side.as_str());
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2382,7 +2384,7 @@ impl Coinsph {
                 let createMarketBuyOrderRequiresPrice: bool = createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable.0 == Some(true);
                 let paramsRequiresPrice: crate::value::Dict = createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable.1;
                 let cost: Option<f64> = self.safe_number2(Value::from(&paramsRequiresPrice), Value::Str("cost".into()), Value::Str("quoteOrderQty".into()), &[]).as_f64();
-                paramsQuote = self.omit(&paramsRequiresPrice, Value::Str("cost".into()), &[]);
+                paramsQuote = self.omit_t(&paramsRequiresPrice, Value::Str("cost".into()), &[]);
                 if (cost.is_some()) {
                     quoteAmount = self.cost_to_precision(symbol.as_str(), cost);
                 }  else if createMarketBuyOrderRequiresPrice {
@@ -2408,7 +2410,7 @@ impl Coinsph {
             request.insert("stopPrice".into(), Value::from(self.price_to_precision(symbol.as_str(), triggerPrice.map(Value::from).unwrap_or(Value::Null))));
         }
         request.insert("newOrderRespType".into(), Value::from(newOrderRespType));
-        let paramsRequest: crate::value::Dict = self.omit_t(paramsQuote, Value::Str("price".into()), &[Value::Str("stopPrice".into()), Value::Str("triggerPrice".into()), Value::Str("quantity".into()), Value::Str("quoteOrderQty".into())]);
+        let paramsRequest: crate::value::Dict = self.omit_t(Value::from(&paramsQuote), Value::Str("price".into()), &[Value::Str("stopPrice".into()), Value::Str("triggerPrice".into()), Value::Str("quantity".into()), Value::Str("quoteOrderQty".into())]);
         let mut response: Option<crate::value::Dict> = None;
         if testOrder {
             let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsRequest]);
@@ -2830,7 +2832,7 @@ impl Coinsph {
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(fee.clone()));
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("maker".to_string(), self.safe_number_k(&fee, "makerCommission", &[]));
         m.insert("taker".to_string(), self.safe_number_k(&fee, "takerCommission", &[]));

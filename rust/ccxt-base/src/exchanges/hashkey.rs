@@ -36,8 +36,10 @@ impl Hashkey {
         let described = Hashkey::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -626,7 +628,7 @@ impl crate::exchange::DerivedExchange for Hashkey {
         m.insert("type".to_string(), Value::from(marketType));
         m.insert("subType".to_string(), subType.map(Value::from).unwrap_or(Value::Null));
         m.insert("spot".to_string(), Value::Bool(isSpot));
-        m.insert("margin".to_string(), self.safe_bool_k(&market, "allowMargin", &[]));
+        m.insert("margin".to_string(), self.safe_bool_k_opt(&market, "allowMargin", &[]).map_or(Value::Null, Value::Bool));
         m.insert("swap".to_string(), Value::Bool(isSwap));
         m.insert("future".to_string(), Value::Bool(false));
         m.insert("option".to_string(), Value::Bool(false));
@@ -998,8 +1000,8 @@ impl crate::exchange::DerivedExchange for Hashkey {
         m.insert("type".to_string(), Value::from(type_var));
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "coinFullName", &[]));
         m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), self.safe_bool_k(&rawCurrency, "allowDeposit", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(&rawCurrency, "allowWithdraw", &[]));
+        m.insert("deposit".to_string(), self.safe_bool_k_opt(&rawCurrency, "allowDeposit", &[]).map_or(Value::Null, Value::Bool));
+        m.insert("withdraw".to_string(), self.safe_bool_k_opt(&rawCurrency, "allowWithdraw", &[]).map_or(Value::Null, Value::Bool));
         m.insert("fee".to_string(), Value::Null);
         m.insert("limits".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -3429,7 +3431,7 @@ impl Hashkey {
         let tagWithdrawTagparamsWithdrawTagVariable = self.handle_param_string(params, Value::Str("tag".into()), &[]);
         let tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.0.as_str().map(str::to_owned);
         let paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.1;
-        self.check_address(&[&address, &code, &tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
+        self.check_address(&[&address, &code, &Value::from(&tagWithdrawTag)]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4629,7 +4631,6 @@ impl Hashkey {
     }
 
     pub fn check_type_param(&self, methodName: &str, params: impl Into<crate::Value>) {
-        let methodName: Value = methodName.into();
         let mut params: Value = params.into();
         let __params_empty = indexmap::IndexMap::new();
         let params = params.as_map().unwrap_or(&__params_empty);
@@ -5348,7 +5349,7 @@ impl Hashkey {
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(fee.clone()));
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("maker".to_string(), self.safe_number2(&fee, Value::Str("openMakerFee".into()), Value::Str("actualMakerRate".into()), &[]));
         m.insert("taker".to_string(), self.safe_number2(&fee, Value::Str("openTakerFee".into()), Value::Str("actualTakerRate".into()), &[]));

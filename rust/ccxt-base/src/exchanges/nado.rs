@@ -36,8 +36,10 @@ impl Nado {
         let described = Nado::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -180,12 +182,12 @@ impl crate::exchange::DerivedExchange for Nado {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("id".to_string(), self.safe_string2(&trade, Value::Str("trade_id".into()), Value::Str("submission_idx".into()), &[]));
-        m.insert("order".to_string(), self.safe_string_k(trade, "digest", &[]));
+        m.insert("order".to_string(), self.safe_string_k(&trade, "digest", &[]));
         m.insert("type".to_string(), Value::Null);
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
@@ -193,13 +195,13 @@ impl crate::exchange::DerivedExchange for Nado {
         m.insert("amount".to_string(), parsedAmount);
         m.insert("cost".to_string(), parsedCost);
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         //
         // create order
         //
@@ -282,19 +284,19 @@ impl crate::exchange::DerivedExchange for Nado {
         let mut lastUpdateTimestamp: Option<i64> = None;
         let mut status: Option<String> = None;
         let mut marketResolved: Option<crate::types::Market> = None;
-        let cancelOrderDigest: Option<String> = self.safe_string_k_opt(&order, "digest", &[]);
-        let archiveFilled: Option<String> = self.safe_string_k_opt(&order, "base_filled", &[]);
+        let cancelOrderDigest: Option<String> = self.safe_string_k_opt(order, "digest", &[]);
+        let archiveFilled: Option<String> = self.safe_string_k_opt(order, "base_filled", &[]);
         if (archiveFilled.is_some()) {
             id = cancelOrderDigest.clone();
-            let marketId: Option<String> = self.safe_string_k_opt(&order, "product_id", &[]);
+            let marketId: Option<String> = self.safe_string_k_opt(order, "product_id", &[]);
             marketResolved = Some(self.safe_market(marketId.as_deref(), market, &[]));
-            let amountString: Option<String> = self.safe_string_k_opt(&order, "amount", &[]);
+            let amountString: Option<String> = self.safe_string_k_opt(order, "amount", &[]);
             if (amountString.is_some()) {
                 side = (if crate::precise::Precise::stringLt(&amountString, &Value::Str("0".into())).as_bool() == Some(true) { Some("sell".to_string()) } else { Some("buy".to_string()) });
                 amount = self.parse_x18(crate::precise::Precise::stringAbs(&amountString)).as_f64();
             }
             filled = self.parse_x18(crate::precise::Precise::stringAbs(&archiveFilled)).as_f64();
-            let costString: Option<String> = self.safe_string_k_opt(&order, "quote_filled", &[]);
+            let costString: Option<String> = self.safe_string_k_opt(order, "quote_filled", &[]);
             if (costString.is_some()) {
                 cost = self.parse_x18(crate::precise::Precise::stringAbs(&costString)).as_f64();
             }
@@ -304,16 +306,16 @@ impl crate::exchange::DerivedExchange for Nado {
             if (amountString.is_some()) && (archiveFilled.is_some()) {
                 remaining = self.parse_x18(crate::precise::Precise::stringMax(&crate::precise::Precise::stringSub(&crate::precise::Precise::stringAbs(&amountString), &crate::precise::Precise::stringAbs(&archiveFilled)), &Value::Str("0".into()))).as_f64();
             }
-            timestamp = self.safe_timestamp_k(&order, "first_fill_timestamp", &[]).as_i64();
-            lastTradeTimestamp = self.safe_timestamp_k(&order, "last_fill_timestamp", &[]).as_i64();
-            price = self.parse_x18(self.safe_string_k(&order, "price_x18", &[])).as_f64();
-            status = self.safe_string_k_opt(&order, "status", &[]);
+            timestamp = self.safe_timestamp_k(order, "first_fill_timestamp", &[]).as_i64();
+            lastTradeTimestamp = self.safe_timestamp_k(order, "last_fill_timestamp", &[]).as_i64();
+            price = self.parse_x18(self.safe_string_k(order, "price_x18", &[])).as_f64();
+            status = self.safe_string_k_opt(order, "status", &[]);
             if (status.is_none()) {
-                if self.is_archive_order_closed(order.clone()).as_bool() == Some(true) {
+                if self.is_archive_order_closed(Value::from(order)).as_bool() == Some(true) {
                     status = Some("closed".to_string());
                 }
             }
-            let feeCost: Option<f64> = self.parse_x18(self.safe_string_k(&order, "fee", &[])).as_f64();
+            let feeCost: Option<f64> = self.parse_x18(self.safe_string_k(order, "fee", &[])).as_f64();
             if (feeCost.is_some()) {
                 fee = Some(crate::value::Dict::new({
                     let mut m = indexmap::IndexMap::new();
@@ -324,41 +326,41 @@ impl crate::exchange::DerivedExchange for Nado {
             }
         }  else if (cancelOrderDigest.is_some()) {
             id = cancelOrderDigest;
-            let marketId: Option<String> = self.safe_string_k_opt(&order, "product_id", &[]);
+            let marketId: Option<String> = self.safe_string_k_opt(order, "product_id", &[]);
             marketResolved = Some(self.safe_market(marketId.as_deref(), market, &[]));
-            let amountString: Option<String> = self.safe_string_k_opt(&order, "amount", &[]);
+            let amountString: Option<String> = self.safe_string_k_opt(order, "amount", &[]);
             if (amountString.is_some()) {
                 side = (if crate::precise::Precise::stringLt(&amountString, &Value::Str("0".into())).as_bool() == Some(true) { Some("sell".to_string()) } else { Some("buy".to_string()) });
                 amount = self.parse_x18(crate::precise::Precise::stringAbs(&amountString)).as_f64();
             }
-            let unfilledAmount: Option<String> = self.safe_string_k_opt(&order, "unfilled_amount", &[]);
+            let unfilledAmount: Option<String> = self.safe_string_k_opt(order, "unfilled_amount", &[]);
             if (unfilledAmount.is_some()) {
                 remaining = self.parse_x18(crate::precise::Precise::stringAbs(&unfilledAmount)).as_f64();
             }
-            timestamp = self.safe_timestamp_k(&order, "placed_at", &[]).as_i64();
-            let orderType: Option<String> = self.safe_string_k_opt(&order, "order_type", &[]);
+            timestamp = self.safe_timestamp_k(order, "placed_at", &[]).as_i64();
+            let orderType: Option<String> = self.safe_string_k_opt(order, "order_type", &[]);
             timeInForce = self.parse_order_time_in_force(orderType.as_deref());
             postOnly = Some(orderType.as_deref() == Some("post_only"));
-            price = self.parse_x18(self.safe_string_k(&order, "price_x18", &[])).as_f64();
-            status = self.safe_string_k_opt(&order, "status", &[&Value::Str("open".into())]);
+            price = self.parse_x18(self.safe_string_k(order, "price_x18", &[])).as_f64();
+            status = self.safe_string_k_opt(order, "status", &[&Value::Str("open".into())]);
         }  else {
-            let placeOrder: crate::value::Dict = self.safe_dict2_t(&order, Value::Str("place_order".into()), Value::Str("order".into()));
+            let placeOrder: crate::value::Dict = self.safe_dict2_t(order, Value::Str("place_order".into()), Value::Str("order".into()));
             let rawOrder: crate::value::Dict = self.safe_dict_k_t(&placeOrder, "order");
             let marketId: Option<String> = self.safe_string_k_opt(&placeOrder, "product_id", &[]);
             marketResolved = Some(self.safe_market(marketId.as_deref(), market, &[]));
-            let data: crate::value::Dict = self.safe_dict_k_t(&order, "data");
+            let data: crate::value::Dict = self.safe_dict_k_t(order, "data");
             id = self.safe_string_k_opt(&data, "digest", &[]);
             if (id.is_none()) {
                 id = self.safe_string_k_opt(&placeOrder, "digest", &[]);
-                timestamp = self.safe_timestamp_k(&order, "placed_at", &[]).as_i64();
-                lastUpdateTimestamp = self.safe_timestamp_k(&order, "updated_at", &[]).as_i64();
+                timestamp = self.safe_timestamp_k(order, "placed_at", &[]).as_i64();
+                lastUpdateTimestamp = self.safe_timestamp_k(order, "updated_at", &[]).as_i64();
             }
             let amountString: Option<String> = self.safe_string_k_opt(&rawOrder, "amount", &[]);
             if (amountString.is_some()) {
                 side = (if crate::precise::Precise::stringLt(&amountString, &Value::Str("0".into())).as_bool() == Some(true) { Some("sell".to_string()) } else { Some("buy".to_string()) });
                 amount = self.parse_x18(crate::precise::Precise::stringAbs(&amountString)).as_f64();
             }
-            let triggerStatus: Option<crate::value::Dict> = self.safe_dict_k_o(&order, "status");
+            let triggerStatus: Option<crate::value::Dict> = self.safe_dict_k_o(order, "status");
             if (triggerStatus.is_some()) {
                 let triggered: Option<crate::value::Dict> = self.safe_dict_k_o(&triggerStatus, "triggered");
                 if (triggered.is_some()) {
@@ -367,7 +369,7 @@ impl crate::exchange::DerivedExchange for Nado {
                     status = Some("canceled".to_string());
                 }
             }  else {
-                let rawStatus: String = self.safe_string_k(&order, "status", &[Value::Str("rejected".into())]).as_str().unwrap_or("rejected").to_string();
+                let rawStatus: String = self.safe_string_k(order, "status", &[Value::Str("rejected".into())]).as_str().unwrap_or("rejected").to_string();
                 status = Some(rawStatus.clone());
                 if (rawStatus == "success") || (rawStatus.contains("waiting")) {
                     status = Some("open".to_string());
@@ -377,7 +379,7 @@ impl crate::exchange::DerivedExchange for Nado {
         }
         return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -636,8 +638,7 @@ impl crate::exchange::DerivedExchange for Nado {
 
     None
 }
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let interest: Value = interest.into();
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "product_id": 1,
@@ -659,16 +660,16 @@ impl crate::exchange::DerivedExchange for Nado {
         //         "price_change_percent_24h": -0.6348599635253989
         //     }
         //
-        let marketId: Option<String> = self.safe_string_k_opt(&interest, "product_id", &[]);
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "product_id", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         return Some(self.safe_open_interest(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
-        m.insert("openInterestAmount".to_string(), self.safe_number_k(&interest, "open_interest", &[]));
-        m.insert("openInterestValue".to_string(), self.safe_number_k(&interest, "open_interest_usd", &[]));
+        m.insert("openInterestAmount".to_string(), self.safe_number_k(interest, "open_interest", &[]));
+        m.insert("openInterestValue".to_string(), self.safe_number_k(interest, "open_interest_usd", &[]));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
-        m.insert("info".to_string(), interest);
+        m.insert("info".to_string(), Value::from(interest));
     m
 }), Some(&marketResolved)));
 
@@ -1554,7 +1555,7 @@ impl Nado {
         let nonce: Option<String> = self.create_order_nonce(recvWindow);
         let requestId: Option<i64> = self.safe_integer_k(&paramsRecvWindow, "id", &[]).as_i64();
         let mut spotLeverage: Option<bool> = self.safe_bool2_opt(Value::from(&paramsRecvWindow), Value::Str("spotLeverage".into()), Value::Str("spot_leverage".into()), &[]);
-        let sender: Option<String> = self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let mut order: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sender".to_string(), sender.map(Value::from).unwrap_or(Value::Null));
@@ -1780,7 +1781,7 @@ impl Nado {
         let mut spotLeverage: Option<bool> = self.safe_bool2_opt(Value::from(&paramsRecvWindow), Value::Str("spotLeverage".into()), Value::Str("spot_leverage".into()), &[]);
         let mut placeRequiresUnfilled: Option<bool> = self.safe_bool2(Value::from(&paramsRecvWindow), Value::Str("placeRequiresUnfilled".into()), Value::Str("place_requires_unfilled".into()), &[self.safe_bool_k(&editOrderOptions, "placeRequiresUnfilled", &[Value::Bool(true)])]).as_bool();
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsRecvWindow, &["expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "placeRequiresUnfilled", "place_requires_unfilled"], &[]);
-        let sender: Option<String> = self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let cancelTx: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sender".to_string(), Value::from(sender.as_deref()));
@@ -1942,7 +1943,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("cancelAllOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let recvWindowparamsRecvWindowVariable = self.handle_option_integer_and_params(&paramsSubaccount, Value::Str("cancelAllOrders".into()), Value::Str("recvWindow".into()), &[Value::Int(5000)]);
         let recvWindow: Option<i64> = recvWindowparamsRecvWindowVariable.0;
         let paramsRecvWindow: crate::value::Dict = recvWindowparamsRecvWindowVariable.1;
@@ -2055,7 +2056,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("cancelOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let mut productIds: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -2200,7 +2201,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("fetchOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsSubaccount), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsSubaccount, &["stop", "trigger"], &[]);
         if (trigger != Some(true)) {
@@ -2299,7 +2300,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("fetchOpenOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsSubaccount), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
         if (trigger == Some(true)) {
             let __ws_arg_6 = self.extend(&paramsSubaccount, &[Value::Map({
@@ -2396,7 +2397,7 @@ impl Nado {
         let subaccountparamsSubaccountVariable = self.handle_option_string_and_params(params, Value::Str("fetchClosedOrders".into()), Value::Str("subaccount".into()), &[Value::Str("default".into())]);
         let subaccount: Option<String> = subaccountparamsSubaccountVariable.0.as_str().map(str::to_owned);
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
-        let sender: Option<String> = self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
+        let sender: Option<String> = self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsSubaccount), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
         if (trigger == Some(true)) {
             let __ws_arg_8 = self.extend(&paramsSubaccount, &[Value::Map({
@@ -2572,7 +2573,7 @@ impl Nado {
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
         let mut matchesRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
+                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
             m
         });
         if (market.is_some()) {
@@ -2663,7 +2664,7 @@ impl Nado {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("subaccount_info".into()));
-                m.insert("subaccount".to_string(), self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsSubaccount]);
@@ -2775,7 +2776,7 @@ impl Nado {
         }
         let mut eventsRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
+                m.insert("subaccounts".to_string(), Value::from(vec![self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null)]));
                 m.insert("event_types".to_string(), Value::from(vec![Value::from(eventType)]));
                 m.insert("limit".to_string(), Value::Map(limitRequest));
             m
@@ -2891,7 +2892,7 @@ impl Nado {
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("subaccount_info".into()));
-                m.insert("subaccount".to_string(), self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsSubaccount]);
@@ -3474,7 +3475,7 @@ impl Nado {
         let paramsSubaccount: crate::value::Dict = subaccountparamsSubaccountVariable.1;
         let mut fundingRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("subaccount".to_string(), self.create_subaccount((self.walletAddress.clone()).as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
+                m.insert("subaccount".to_string(), self.create_subaccount(self.walletAddress.as_str(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]).map(Value::from).unwrap_or(Value::Null));
                 m.insert("product_ids".to_string(), Value::from(vec![Value::from(self.parse_to_int(Value::from((market).id.as_deref())))]));
                 m.insert("limit".to_string(), Value::Int(100));
             m
@@ -3637,7 +3638,7 @@ impl Nado {
         //     }
         //
         let data: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(tickerId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &data, Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&data), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -3887,13 +3888,14 @@ impl Nado {
         let timestamp: Option<i64> = self.safe_timestamp_k(&funding, "timestamp", &[]).as_i64();
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), funding.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("code".to_string(), self.safe_string_k(&marketResolved, "settle", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("id".to_string(), self.safe_string_k(&funding, "idx", &[]));
-        m.insert("amount".to_string(), self.parse_x18(self.safe_string_k(funding, "amount", &[])));
+        m.insert("amount".to_string(), self.parse_x18(self.safe_string_k(&funding, "amount", &[])));
+        m.insert("info".to_string(), funding);
     m
 });
 }
@@ -4099,7 +4101,7 @@ impl Nado {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), order);
-        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), (self.privateKey.clone()).as_str());
+        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
     pub fn sign_cancellation(&self, cancellation: impl Into<crate::Value>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
@@ -4138,7 +4140,7 @@ impl Nado {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), cancellation);
-        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), (self.privateKey.clone()).as_str());
+        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
     pub fn sign_cancellation_products(&self, cancellation: impl Into<crate::Value>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
@@ -4172,7 +4174,7 @@ impl Nado {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), cancellation);
-        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), (self.privateKey.clone()).as_str());
+        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
     pub fn sign_fetch_trigger_orders(&self, tx: impl Into<crate::Value>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
@@ -4201,7 +4203,7 @@ impl Nado {
             m
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), tx);
-        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), (self.privateKey.clone()).as_str());
+        return self.sign_hash(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]).as_str(), self.privateKey.as_str());
 }
 
     pub fn sign_hash(&self, hash: &str, privateKey: Option<&str>) -> Option<String> {
@@ -4211,7 +4213,7 @@ impl Nado {
         let signature: crate::value::Dict = self.ecdsa(Some(hash).unwrap_or(""), privateKey.map(|__s| { let __c: Vec<char> = __s.chars().collect(); let __l = __c.len() as i64; let __i = (__l - 64).max(0); let __j = __l; if __i <= __j { __c[__i as usize..__j as usize].iter().collect::<String>() } else { String::new() } }).as_deref().unwrap_or(""), "secp256k1", None);
         let r: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let s: String = self.safe_string_k(&signature, "s", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let v: Value = Value::from(self.int_to_base16(self.sum(&[Value::Int(27), crate::value::KeyRead::key_read(&&signature, "v")]), &[]).to_lowercase());
+        let v: String = self.int_to_base16(self.sum(&[Value::Int(27), crate::value::KeyRead::key_read(&&signature, "v")]), &[]).to_lowercase();
         return Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("0x".into()), self.pad_hex(r.as_str(), 64, &[]).map(Value::from).unwrap_or(Value::Null)).into()), self.pad_hex(s.as_str(), 64, &[]).map(Value::from).unwrap_or(Value::Null)).into()), v));
 }
 

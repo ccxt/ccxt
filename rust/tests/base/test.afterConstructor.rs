@@ -34,12 +34,12 @@ fn helperTestSandboxState(mut exchange: ccxt::exchange::Exchange, mut expectEnab
     let isSandboxModeEnabled: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("isSandboxModeEnabled".into()));
     if expectEnabled.as_bool() == Some(true) {
         assert!((isSandboxModeEnabled.as_bool() == Some(true)));
-        assert!((exchange.prop(&Value::Str("urls".into())).as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://testnet.org")));
-        assert!((exchange.prop(&Value::Str("urls".into())).as_map().and_then(|__m| __m.get("apiBackup")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://example.com")));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("api".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://testnet.org")));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("apiBackup".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://example.com")));
     }  else {
         assert!((isSandboxModeEnabled.as_bool() != Some(true)));
-        assert!((exchange.prop(&Value::Str("urls".into())).as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://example.com")));
-        assert!((exchange.prop(&Value::Str("urls".into())).as_map().and_then(|__m| __m.get("test")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://testnet.org")));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("api".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://example.com")));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("test".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://testnet.org")));
     }
 }
 fn helperTestInitSandbox() {

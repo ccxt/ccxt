@@ -36,8 +36,10 @@ impl Lighter {
         let described = Lighter::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -204,7 +206,7 @@ impl crate::exchange::DerivedExchange for Lighter {
         }
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(&trade, "trade_id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -215,8 +217,9 @@ impl crate::exchange::DerivedExchange for Lighter {
         m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), self.safe_string_k(&trade, "price", &[]));
         m.insert("amount".to_string(), self.safe_string_k(&trade, "size", &[]));
-        m.insert("cost".to_string(), self.safe_string_k(trade, "usd_amount", &[]));
+        m.insert("cost".to_string(), self.safe_string_k(&trade, "usd_amount", &[]));
         m.insert("fee".to_string(), Value::Null);
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -1543,7 +1546,7 @@ impl Lighter {
     let m = indexmap::IndexMap::new();
     m
 })]);
-        updated.insert(crate::runtime::stringify_param(&Value::from(keyIdx)), self.extend(__ws_arg_0, &[entry]));
+        updated.insert(keyIdx.to_string(), self.extend(__ws_arg_0, &[entry]));
         let mut auths: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1555,7 +1558,7 @@ impl Lighter {
     let m = indexmap::IndexMap::new();
     m
 })]);
-        { let __be_tmp = self.extend(__ws_arg_1, &[Value::Map(updated)]); auths.insert(crate::runtime::stringify_param(&Value::from(accIdx)), __be_tmp); }
+        { let __be_tmp = self.extend(__ws_arg_1, &[Value::Map(updated)]); auths.insert(accIdx.to_string(), __be_tmp); }
         let __ws_arg_2 = self.safe_dict_k(&self.options, "auths", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1644,11 +1647,8 @@ impl Lighter {
 
     pub async fn handle_account_index(&mut self, params: impl Into<crate::Value>, methodName1: &str, optionName1: &str, optionName2: &str, optional_args: &[&Value]) -> (Option<i64>, crate::value::Dict) {
         let params: Value = params.into();
-        let methodName1: Value = methodName1.into();
-        let optionName1: Value = optionName1.into();
-        let optionName2: Value = optionName2.into();
         let defaultValue = get_arg(optional_args, 0, Value::Null);
-        let accountIndexOptionparamsAccountIndexVariable = self.handle_option_and_params2(params, methodName1.clone(), optionName1.clone(), optionName2.clone(), &[defaultValue]);
+        let accountIndexOptionparamsAccountIndexVariable = self.handle_option_and_params2(params, Value::from(methodName1), Value::from(optionName1), Value::from(optionName2), &[defaultValue]);
         let accountIndexOption: Value = accountIndexOptionparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexOptionparamsAccountIndexVariable.1;
         let mut accountIndex: Value = accountIndexOption;
@@ -1658,7 +1658,7 @@ impl Lighter {
                 if ((self.privateKey.len() as i64) as f64) > ((66i64) as f64) {
                     panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt")));
                 }
-                walletAddress = Value::from(self.eth_get_address_from_private_key(self.privateKey.clone(), &[]));
+                walletAddress = Value::from(self.eth_get_address_from_private_key(&self.privateKey, &[]));
             }
             if (walletAddress == Value::Null) || (walletAddress.as_str() == Some("")) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName1).into()), "() requires an ").into()), optionName1).into()), "/").into()),
@@ -1955,7 +1955,7 @@ if _try_result.is_err() {
         let txType: Option<i64> = txTypetxInfomessageToSignVariable.get(0).and_then(Value::as_i64);
         let txInfo: Option<String> = txTypetxInfomessageToSignVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let messageToSign: Option<String> = txTypetxInfomessageToSignVariable.get(2).and_then(Value::as_str).map(str::to_owned);
-        let newTxInfo: Option<String> = self.sign_l1_and_prepare_tx_info(txInfo.map(Value::from).unwrap_or(Value::Null), messageToSign.map(Value::from).unwrap_or(Value::Null), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let newTxInfo: Option<String> = self.sign_l1_and_prepare_tx_info(txInfo.map(Value::from).unwrap_or(Value::Null), messageToSign.map(Value::from).unwrap_or(Value::Null), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("tx_type".to_string(), Value::from(txType));
@@ -2013,7 +2013,7 @@ if _try_result.is_err() {
         let txType: Option<i64> = txTypetxInfomessageToSignVariable.get(0).and_then(Value::as_i64);
         let txInfo: Option<String> = txTypetxInfomessageToSignVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let messageToSign: Option<String> = txTypetxInfomessageToSignVariable.get(2).and_then(Value::as_str).map(str::to_owned);
-        let newTxInfo: Option<String> = self.sign_l1_and_prepare_tx_info(txInfo.map(Value::from).unwrap_or(Value::Null), messageToSign.map(Value::from).unwrap_or(Value::Null), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let newTxInfo: Option<String> = self.sign_l1_and_prepare_tx_info(txInfo.map(Value::from).unwrap_or(Value::Null), messageToSign.map(Value::from).unwrap_or(Value::Null), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("tx_type".to_string(), Value::from(txType));
@@ -2048,7 +2048,6 @@ if _try_result.is_err() {
     }
 
     pub fn create_order_request(&mut self, symbol: &str, type_var: Option<&str>, side: Option<&str>, amount: Option<f64>, price: Option<f64>, optional_args: &[&Value]) -> Value {
-        let symbol: Value = symbol.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2081,7 +2080,7 @@ if _try_result.is_err() {
         }
         let reduceOnly: bool = self.safe_bool2_opt(&params, Value::Str("reduceOnly".into()), Value::Str("reduce_only".into()), &[Value::Bool(false)]).unwrap_or(false); // default false
         let orderType: Option<String> = type_var.map(str::to_owned).as_deref().map(str::to_uppercase);
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let orderSide: Option<String> = side.map(str::to_owned).as_deref().map(str::to_uppercase);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2150,7 +2149,7 @@ if _try_result.is_err() {
             m
         })]).as_map().cloned().unwrap_or_default();
         let mut amountStr: Option<String> = None;
-        let priceStr: Option<String> = self.price_to_precision(symbol.as_str(), Value::from(price));
+        let priceStr: Option<String> = self.price_to_precision(Some(symbol), Value::from(price));
         let amountScale: Option<String> = self.pow("10", marketInfo.get("size_decimals").cloned().unwrap_or(Value::Null));
         let priceScale: Option<String> = self.pow("10", marketInfo.get("price_decimals").cloned().unwrap_or(Value::Null));
         let mut triggerPriceStr: Option<String> = Some("0".to_string()); // default is 0
@@ -2165,17 +2164,17 @@ if _try_result.is_err() {
                 }  else {
                     orderTypeNum = Some(3);
                 }
-                triggerPriceStr = self.price_to_precision(symbol.as_str(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
+                triggerPriceStr = self.price_to_precision(Some(symbol), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
             }  else if (takeProfitPrice.is_some()) {
                 if isMarketOrder {
                     orderTypeNum = Some(4);
                 }  else {
                     orderTypeNum = Some(5);
                 }
-                triggerPriceStr = self.price_to_precision(symbol.as_str(), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
+                triggerPriceStr = self.price_to_precision(Some(symbol), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
             }
         }  else {
-            amountStr = self.amount_to_precision(symbol.as_str(), Value::from(amount));
+            amountStr = self.amount_to_precision(Some(symbol), Value::from(amount));
         }
         request.insert("order_expiry".into(), Value::from(orderExpiry));
         request.insert("order_type".into(), Value::from(orderTypeNum));
@@ -2185,7 +2184,7 @@ if _try_result.is_err() {
         request.insert("base_amount".into(), Value::from(self.parse_to_int(crate::precise::Precise::stringMul(&amountStr, &amountScale))));
         request.insert("avg_execution_price".into(), Value::from(self.parse_to_int(crate::precise::Precise::stringMul(&priceStr, &priceScale))));
         request.insert("trigger_price".into(), Value::from(self.parse_to_int(crate::precise::Precise::stringMul(&triggerPriceStr, &priceScale))));
-        if matches!(self.safe_bool_k(&self.options, "builderFee", &[Value::Bool(true)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "builderFee", &[Value::Bool(true)]).unwrap_or(true) {
             request.insert("integrator_account_index".into(), self.safe_integer_k(&self.options, "integratorAccountIndex", &[]));
             request.insert("integrator_taker_fee".into(), self.safe_integer_k(&self.options, "integratorTakerFee", &[]));
             request.insert("integrator_maker_fee".into(), self.safe_integer_k(&self.options, "integratorMakerFee", &[]));
@@ -2216,7 +2215,7 @@ if _try_result.is_err() {
         m.insert("reduceOnly".to_string(), Value::Bool(true));
     m
 })]);
-                let mut orderObj: crate::value::Dict = (if let Some(Value::Dict(__m)) = (self.create_order_request(symbol.as_str().unwrap_or_default(), Some(stopLossOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), stopLossOrderLimitPrice, &[&__ws_arg_9])).as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+                let mut orderObj: crate::value::Dict = (if let Some(Value::Dict(__m)) = (self.create_order_request(symbol, Some(stopLossOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), stopLossOrderLimitPrice, &[&__ws_arg_9])).as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 std::sync::Arc::make_mut(&mut orderObj).insert("client_order_index".into(), Value::Int(0));
                 orders.push(Value::Dict(orderObj));
             }
@@ -2227,7 +2226,7 @@ if _try_result.is_err() {
         m.insert("reduceOnly".to_string(), Value::Bool(true));
     m
 })]);
-                let mut orderObj: crate::value::Dict = (if let Some(Value::Dict(__m)) = (self.create_order_request(symbol.as_str().unwrap_or_default(), Some(takeProfitOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), takeProfitOrderLimitPrice, &[&__ws_arg_10])).as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+                let mut orderObj: crate::value::Dict = (if let Some(Value::Dict(__m)) = (self.create_order_request(symbol, Some(takeProfitOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), takeProfitOrderLimitPrice, &[&__ws_arg_10])).as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 std::sync::Arc::make_mut(&mut orderObj).insert("client_order_index".into(), Value::Int(0));
                 orders.push(Value::Dict(orderObj));
             }
@@ -2347,7 +2346,7 @@ if _try_result.is_err() {
                     m.insert("account_index".to_string(), accountIndex);
                 m
             });
-            if matches!(self.safe_bool_k(&self.options, "builderFee", &[Value::Bool(true)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(&self.options, "builderFee", &[Value::Bool(true)]).unwrap_or(true) {
                 signingPayload.insert("integrator_account_index".into(), self.safe_integer_k(&order, "integrator_account_index", &[]));
                 signingPayload.insert("integrator_taker_fee".into(), self.safe_integer_k(&order, "integrator_taker_fee", &[]));
                 signingPayload.insert("integrator_maker_fee".into(), self.safe_integer_k(&order, "integrator_maker_fee", &[]));
@@ -2483,7 +2482,7 @@ if _try_result.is_err() {
                 m.insert("account_index".to_string(), Value::from(accountIndex));
             m
         });
-        if matches!(self.safe_bool_k(&self.options, "builderFee", &[Value::Bool(true)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "builderFee", &[Value::Bool(true)]).unwrap_or(true) {
             signRaw.insert("integrator_account_index".into(), self.safe_integer_k(&self.options, "integratorAccountIndex", &[]));
             signRaw.insert("integrator_taker_fee".into(), self.safe_integer_k(&self.options, "integratorTakerFee", &[]));
             signRaw.insert("integrator_maker_fee".into(), self.safe_integer_k(&self.options, "integratorMakerFee", &[]));

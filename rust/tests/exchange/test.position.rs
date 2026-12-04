@@ -12,7 +12,7 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
     // a prediction position is a simple outcome-share holding keyed by an outcome handle (not a
     // `symbol`), with no opened-at timestamp and none of the derivatives semantics — skip the
     // leverage / margin / mark-price / liquidation / pnl fields that don't apply
-    if matches!(exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
         skippedProperties = exchange.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::Bool(true));
@@ -134,7 +134,7 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
             if (symbolForMarket != Value::Null) && (exchange.markets() != Value::Null) && (crate::tests_support::shared::market_exists(&exchange, &symbolForMarket)) {
                 market = exchange.market(symbolForMarket);
             }
-            let isInverse: bool = (market != Value::Null) && exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]).as_bool() == Some(true);
+            let isInverse: bool = (market != Value::Null) && (exchange.safe_bool_k_opt(&market, "inverse", &[]).unwrap_or(false));
             let mut priceDiff: Option<String> = None;
             if isInverse {
                 let invEntry: Option<String> = ccxt::precise::Precise::stringDiv(&Value::Str("1".into()), &entryPriceString).as_str().map(str::to_owned);

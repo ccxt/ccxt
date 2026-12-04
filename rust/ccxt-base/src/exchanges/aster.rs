@@ -36,8 +36,10 @@ impl Aster {
         let described = Aster::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -220,7 +222,7 @@ impl crate::exchange::DerivedExchange for Aster {
         return Some(self.safe_trade(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), trade.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -233,10 +235,11 @@ impl crate::exchange::DerivedExchange for Aster {
         m.insert("cost".to_string(), costString.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), self.parse_number(crate::precise::Precise::stringAbs(&self.safe_string_k(trade, "commission", &[])), &[]));
+        m.insert("cost".to_string(), self.parse_number(crate::precise::Precise::stringAbs(&self.safe_string_k(&trade, "commission", &[])), &[]));
         m.insert("currency".to_string(), currencyCode.map(Value::from).unwrap_or(Value::Null));
     m
 }));
+        m.insert("info".to_string(), trade);
     m
 }), Some(&marketResolved)));
 
@@ -627,7 +630,7 @@ impl crate::exchange::DerivedExchange for Aster {
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
         return Some(self.safe_currency_structure(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), rawCurrency.clone());
+        m.insert("info".to_string(), Value::Null);
         m.insert("code".to_string(), Value::from(code.as_deref()));
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), code.map(Value::from).unwrap_or(Value::Null));
@@ -636,7 +639,7 @@ impl crate::exchange::DerivedExchange for Aster {
         m.insert("withdraw".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
         m.insert("precision".to_string(), Value::Null);
-        m.insert("margin".to_string(), self.safe_bool_k(rawCurrency, "marginAvailable", &[]));
+        m.insert("margin".to_string(), self.safe_bool_k_opt(&rawCurrency, "marginAvailable", &[]).map_or(Value::Null, Value::Bool));
         m.insert("limits".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("amount".to_string(), Value::Map({
@@ -661,6 +664,7 @@ impl crate::exchange::DerivedExchange for Aster {
 }));
         m.insert("networks".to_string(), Value::Null);
         m.insert("type".to_string(), Value::Str("crypto".into()));
+        m.insert("info".to_string(), rawCurrency);
     m
 })));
 
@@ -881,7 +885,7 @@ impl crate::exchange::DerivedExchange for Aster {
         }
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", baseApiUrl.as_deref().unwrap_or("null"), "/").into()), Value::from(path));
         if (apiName.as_deref() == Some("fapiPublic")) || (apiName.as_deref() == Some("sapiPublic")) {
-            if ((Value::Array(params.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
+            if ((Value::Array(params.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 url.push_str(&format!("{}{}", Value::Str("?".into()), self.rawencode(params, &[])));
             }
         }  else if (apiName.as_deref() == Some("fapiPrivate")) || (apiName.as_deref() == Some("sapiPrivate")) {
@@ -894,7 +898,7 @@ impl crate::exchange::DerivedExchange for Aster {
             let privateKeyHash: String = self.hash(self.encode(self.privateKey.clone()), "keccak", &[Value::Str("hex".into())]);
             let cachedPrivateKeyHash: Option<String> = self.safe_string_k_opt(&self.options, "privateKeyHashForCachedWalletAddress", &[]);
             if (walletAddress.is_none()) || (cachedPrivateKeyHash.as_deref() != Some(privateKeyHash.as_str())) {
-                walletAddress = Some(self.eth_get_address_from_private_key(self.privateKey.clone(), &[]));
+                walletAddress = Some(self.eth_get_address_from_private_key(&self.privateKey, &[]));
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("cachedWalletAddress".into(), Value::from(walletAddress.as_deref())); }
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("privateKeyHashForCachedWalletAddress".into(), Value::from(privateKeyHash)); }
             }
@@ -930,7 +934,7 @@ impl crate::exchange::DerivedExchange for Aster {
                 m
             }), &[params]);
             let mut paramString: Option<String> = None;
-            let mut paramsToEncode: Value = Value::Null;
+            let mut paramsToEncode: Option<crate::value::Dict> = None;
             let isApproveBuilder: bool = Some(path).unwrap_or("").contains("/approveBuilder");
             if isApproveBuilder {
                 // domain['name'] = 'Aster';
@@ -971,17 +975,17 @@ impl crate::exchange::DerivedExchange for Aster {
                 });
                 if let Value::Dict(__d) = &mut finalParams { std::sync::Arc::make_mut(__d).shift_remove("signer"); }; // signer is not needed for approveBuilder endpoint
                 paramString = self.encode_values_with_json(finalParams.clone());
-                paramsToEncode = Value::Dict(self.capitalize_keys(finalParams));
+                paramsToEncode = Some(self.capitalize_keys(finalParams));
             }  else {
                 paramString = self.encode_values_with_json(finalParams);
-                paramsToEncode = Value::Map({
+                paramsToEncode = Some(std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("msg".to_string(), Value::from(paramString.as_deref()));
                     m
-                });
+                }));
             }
-            let encodedMessage: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), paramsToEncode);
-            let mut signature: Option<String> = self.sign_message(Value::from(&encodedMessage), (self.privateKey.clone()).as_str().unwrap_or_default());
+            let encodedMessage: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::from(&paramsToEncode));
+            let mut signature: Option<String> = self.sign_message(Value::from(&encodedMessage), self.privateKey.as_str().unwrap_or_default());
             let queryString: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", paramString.as_deref().unwrap_or("null"), "&").into()), "signature=").into()), signature.as_deref().unwrap_or("null"));
             if (method.as_str() == Some("GET")) {
                 url.push_str(&format!("{}{}", "?", queryString));
@@ -1089,7 +1093,7 @@ impl crate::exchange_generated::ExchangeBase for Aster {
                 "parse_position_risk" => Value::Dict(self.parse_position_risk(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_trading_fee" => Value::Dict(self.parse_trading_fee(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "reduce_margin" => crate::types::IntoRaw::into_raw(self.reduce_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
@@ -3331,7 +3335,7 @@ impl Aster {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (rows.len() as i64) } {
             let marketId: Option<String> = self.safe_string_k_opt(rows.get(i as usize).cloned().unwrap_or(Value::Null), "symbol", &[]);
-            let safeMarket: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketType.clone().map(Value::from).unwrap_or(Value::Null)]);
+            let safeMarket: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::from(&marketType)]);
             let __ws_arg_15 = <Self as crate::exchange::DerivedExchange>::parse_last_price(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(self.extend(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -3718,16 +3722,15 @@ impl Aster {
         }).await?))
     }
 
-    pub fn parse_trading_fee(&self, fee: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let fee: Value = fee.into();
-        let marketId: Option<String> = self.safe_string_k_opt(&fee, "symbol", &[]);
+    pub fn parse_trading_fee(&self, fee: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
+        let marketId: Option<String> = self.safe_string_k_opt(fee, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), Some(&marketResolved), &[]).as_str().map(str::to_owned);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), fee.clone());
+        m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("maker".to_string(), self.safe_number_k(&fee, "makerCommissionRate", &[]));
+        m.insert("maker".to_string(), self.safe_number_k(fee, "makerCommissionRate", &[]));
         m.insert("taker".to_string(), self.safe_number_k(fee, "takerCommissionRate", &[]));
         m.insert("percentage".to_string(), Value::Bool(false));
         m.insert("tierBased".to_string(), Value::Bool(false));
@@ -3770,7 +3773,7 @@ impl Aster {
             let __ws_arg_23 = self.extend(Value::Map(request), &[&params]);
             response = self.sapi_private_get_v3_commission_rate(&[&__ws_arg_23]).await;
         }
-        return Value::Dict(self.parse_trading_fee(&response, Some(&market)));
+        return Value::Dict(self.parse_trading_fee(response.as_ref(), Some(&market)));
         Value::Null
         }).await?))
     }
@@ -4002,7 +4005,7 @@ impl Aster {
             request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
         }
         if (symbol == Value::Null) {
-            if matches!(self.safe_bool(self.options.get("fetchOpenOrders").cloned().unwrap_or(Value::Null), Value::Str("warnIfNoSymbol".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+            if self.safe_bool_k_opt(self.options.get("fetchOpenOrders").cloned().unwrap_or(Value::Null), "warnIfNoSymbol", &[Value::Bool(false)]).unwrap_or(false) {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOpenOrders(): WARNING - this method without providing \"symbol\" argument uses 40 times more rate-limit quota. If you acknowledge this warning, set ").into()), self.id).into()),
                     ".options[\"fetchOpenOrders\"][\"warnIfNoSymbol\"] = false to suppress this warning message.")));
             }
@@ -4291,7 +4294,7 @@ impl Aster {
             }
             request.insert("stopPrice".into(), Value::from(self.price_to_precision(symbol, stopPrice.map(Value::from).unwrap_or(Value::Null))));
         }
-        let tifOptionparamsTifOptionVariable = self.handle_option_string_and_params(params.clone(), Value::Str("createOrder".into()), Value::Str("timeInForce".into()), &[]);
+        let tifOptionparamsTifOptionVariable = self.handle_option_string_and_params(&params, Value::Str("createOrder".into()), Value::Str("timeInForce".into()), &[]);
         let tifOption: Option<String> = tifOptionparamsTifOptionVariable.0.as_str().map(str::to_owned);
         let paramsTifOption: crate::value::Dict = tifOptionparamsTifOptionVariable.1;
         let tifIsMissing: bool = ((timeInForceIsRequired && (self.safe_string_k(&params, "timeInForce", &[]) == Value::Null)) && (self.safe_string_k(&request, "timeInForce", &[]) == Value::Null));
@@ -4304,7 +4307,7 @@ impl Aster {
         }  else {
             requestParams = self.omit_o(params, Value::from(omitKeys), &[]);
         }
-        if matches!((self.safe_bool_k(&self.options, "builderFee", &[Value::Bool(false)])), Value::Bool(true)) && (market).swap {
+        if self.safe_bool_k_opt(&self.options, "builderFee", &[Value::Bool(false)]).unwrap_or(false) && (market).swap {
             request.insert("builder".into(), self.safe_string_k(&self.options, "builder", &[]));
             request.insert("feeRate".into(), self.safe_string_k(&self.options, "builderRate", &[]));
         }
@@ -4642,12 +4645,12 @@ impl Aster {
 }));
         self.load_markets_and_sign_in().await;
         let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let amountValue: Value = Value::from(self.amount_to_precision(Some(symbol), Value::from(amount)));
+        let amountValue: Option<String> = self.amount_to_precision(Some(symbol), Value::from(amount));
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), addOrReduce);
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-                m.insert("amount".to_string(), amountValue);
+                m.insert("amount".to_string(), Value::from(amountValue.as_deref()));
             m
         });
         let code: Option<String> = self.safe_string_k_opt(&market, "quote", &[]);
@@ -5541,7 +5544,7 @@ impl Aster {
             m
         });
         let msg: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), Value::Map(messageTypes), Value::Map(request));
-        let signature: Option<String> = self.sign_message(Value::from(&msg), (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signature: Option<String> = self.sign_message(Value::from(&msg), self.privateKey.as_str().unwrap_or_default());
         return signature;
 }
 
@@ -5712,7 +5715,7 @@ impl Aster {
             let key: Option<&str> = keys.get(i as usize).copied();
             let value: Value = (if let (Some(__m), Some(__k)) = (values.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let isObj: bool = (matches!(&value, Value::Arr(_))) || (matches!(&value, Value::Dict(_)));
-            let isBool: bool = self.safe_bool(&values, Value::from(key.as_deref()), &[]) != Value::Null;
+            let isBool: bool = self.safe_bool_opt(&values, Value::from(key.as_deref()), &[]).is_some();
             let mut valueJsonified: Option<String> = Some("".to_string());
             if isObj || isBool {
                 valueJsonified = json_stringify(&value).as_str().map(str::to_owned);
@@ -5767,8 +5770,8 @@ impl Aster {
     let m = indexmap::IndexMap::new();
     m
 }));
-        if self.is_empty_string(self.privateKey.clone()).as_bool() == Some(true) {
-            if !(self.is_empty_string(self.apiKey.clone()).as_bool() == Some(true)) || !(self.is_empty_string(self.secret.clone()).as_bool() == Some(true)) {
+        if self.is_empty_string(&self.privateKey).as_bool() == Some(true) {
+            if !(self.is_empty_string(&self.apiKey).as_bool() == Some(true)) || !(self.is_empty_string(&self.secret).as_bool() == Some(true)) {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, "after the latest upgrade (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials.")));
             }
             return Value::Bool(false);
@@ -5787,7 +5790,7 @@ impl Aster {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut builderFee: Option<bool> = self.safe_bool_k(&params, "builderFee", &[self.safe_bool(&self.options, Value::Str("builderFee".into()), &[Value::Bool(true)])]).as_bool(); // we shouldn't omit here
+        let mut builderFee: Option<bool> = self.safe_bool_k(&params, "builderFee", &[Value::Bool(self.safe_bool_k_opt(&self.options, "builderFee", &[]).unwrap_or(true))]).as_bool(); // we shouldn't omit here
         if !(builderFee == Some(true)) {
             return Some(false);
         }

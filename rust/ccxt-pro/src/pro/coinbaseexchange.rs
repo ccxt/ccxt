@@ -37,8 +37,10 @@ impl Coinbaseexchange {
         let described = Coinbaseexchange::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -702,7 +704,7 @@ impl Coinbaseexchange {
         let subscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("subscribe".into()));
-                m.insert("product_ids".to_string(), marketIds.clone().map_or(Value::Null, Value::Arr));
+                m.insert("product_ids".to_string(), Value::from(&marketIds));
                 m.insert("channels".to_string(), Value::from(vec![Value::from(name.as_str())]));
             m
         });
@@ -1092,7 +1094,7 @@ impl Coinbaseexchange {
                             if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("fee".into(), Value::Map(previousOrderFee)); }
                         }
                         // update the newUpdates count
-                        self.orders.append(previousOrder.clone().map_or(Value::Null, Value::Dict));
+                        self.orders.append(Value::from(&previousOrder));
                         client.resolve(Value::from(&self.orders), messageHash.as_str());
                     }  else if (type_var.as_deref() == Some("received")) || (type_var.as_deref() == Some("done")) {
                         let info: crate::value::Dict = self.extend_t(previousInfo, &[message]);

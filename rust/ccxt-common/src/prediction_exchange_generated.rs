@@ -87,7 +87,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
 }
 
     fn is_prediction(&self) -> Value {
-        return self.safe_bool_k(&self.has, "prediction", &[Value::Bool(false)]);
+        return Value::Bool(self.safe_bool_k_opt(&self.has, "prediction", &[]).unwrap_or(false));
 
     Value::Null
 }
@@ -522,7 +522,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut keys: Vec<Value> = Value::Array(self.pred().events.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let mut keys: Vec<Value> = Value::Array(self.pred().events.as_map().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
@@ -900,7 +900,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                 if let Value::Dict(__d) = &mut oc { std::sync::Arc::make_mut(__d).insert("outcome".into(), ocSymbol.map(Value::from).unwrap_or(Value::Null)); }
             }
             if (ocId != Value::Null) {
-                if let Value::Dict(__d) = &mut self.pred_mut().outcomes_by_id { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&ocId), oc); }
+                if let Value::Dict(__d) = &mut self.pred_mut().outcomes_by_id { std::sync::Arc::make_mut(__d).insert(ocId.to_string(), oc); }
             }
         }
         }
@@ -919,7 +919,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         if (self.markets.is_none()) {
             return;
         }
-        let marketKeys: Vec<Value> = Value::Array(self.markets.as_deref().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let marketKeys: Vec<Value> = Value::Array(self.markets.as_deref().map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_21: bool = true;
@@ -1156,7 +1156,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         // re-checks the cache. venues with a real by-id fetch (kalshi by ticker, polymarket by
         // token id) override this with a cheaper single fetch and fall back to super on a miss.
         let searchQuery: Option<String> = self.outcome_search_query(outcomeSymbol.clone()).as_str().map(str::to_owned);
-        if (searchQuery.is_some()) && matches!(self.safe_bool_k(&self.has, "fetchEvents", &[Value::Bool(false)]), Value::Bool(true)) {
+        if (searchQuery.is_some()) && self.safe_bool_k_opt(&self.has, "fetchEvents", &[Value::Bool(false)]).unwrap_or(false) {
             let searchLimit: i64 = self.safe_integer_k(&self.options, "fetchOutcomeSearchLimit", &[Value::Int(10)]).as_i64().unwrap_or(10);
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 if let Err(__e) = self.fetch_events(Value::Map({
@@ -1827,7 +1827,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }));
         // safeBool, not this.options['...'] — a raw missing-key access throws KeyError in Python/PHP
         // when the option is undeclared (it is for every prediction exchange)
-        if matches!(self.safe_bool_k(&self.options, "createMarketBuyOrderRequiresPrice", &[Value::Bool(false)]), Value::Bool(true)) || matches!(self.safe_bool_k(&self.has, "createMarketBuyOrderWithCost", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "createMarketBuyOrderRequiresPrice", &[Value::Bool(false)]).unwrap_or(false) || self.safe_bool_k_opt(&self.has, "createMarketBuyOrderWithCost", &[Value::Bool(false)]).unwrap_or(false) {
             return crate::types::IntoRaw::into_raw(<Self as crate::prediction_exchange_generated::PredictionBase>::create_order(self, outcome.as_str().unwrap_or_default(), "market", "buy", cost.as_f64().unwrap_or_default(), Some(1.0), params).await);
         }
         panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " createMarketBuyOrderWithCost() is not supported yet")));
@@ -1856,7 +1856,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     let m = indexmap::IndexMap::new();
     m
 }));
-        if matches!(self.safe_bool_k(&self.options, "createMarketSellOrderRequiresPrice", &[Value::Bool(false)]), Value::Bool(true)) || matches!(self.safe_bool_k(&self.has, "createMarketSellOrderWithCost", &[Value::Bool(false)]), Value::Bool(true)) {
+        if self.safe_bool_k_opt(&self.options, "createMarketSellOrderRequiresPrice", &[Value::Bool(false)]).unwrap_or(false) || self.safe_bool_k_opt(&self.has, "createMarketSellOrderWithCost", &[Value::Bool(false)]).unwrap_or(false) {
             return crate::types::IntoRaw::into_raw(<Self as crate::prediction_exchange_generated::PredictionBase>::create_order(self, outcome.as_str().unwrap_or_default(), "market", "sell", cost.as_f64().unwrap_or_default(), Some(1.0), params).await);
         }
         panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " createMarketSellOrderWithCost() is not supported yet")));
@@ -2125,7 +2125,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("remaining".to_string(), self.parse_number(remaining.map(Value::from).unwrap_or(Value::Null), &[]));
                 m.insert("cost".to_string(), self.parse_number(cost.map(Value::from).unwrap_or(Value::Null), &[]));
                 m.insert("fee".to_string(), fee);
-                m.insert("reduceOnly".to_string(), self.safe_bool_k(&outcomeOrder, "reduceOnly", &[]));
+                m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(&outcomeOrder, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
                 m.insert("postOnly".to_string(), (if (postOnlyValue.is_some()) { postOnlyValue.map_or(Value::Null, Value::Bool) } else { derivedPostOnly }));
                 m.insert("trades".to_string(), Value::Arr(trades));
                 m.insert("outcome".to_string(), self.safe_string_k(&outcomeOrder, "outcome", &[]));
@@ -2262,8 +2262,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("markPrice".to_string(), self.safe_number_k(&position, "markPrice", &[]));
                 m.insert("lastPrice".to_string(), self.safe_number_k(&position, "lastPrice", &[]));
                 m.insert("percentage".to_string(), self.safe_number_k(&position, "percentage", &[]));
-                m.insert("resolved".to_string(), self.safe_bool_k(&position, "resolved", &[]));
-                m.insert("won".to_string(), self.safe_bool_k(&position, "won", &[]));
+                m.insert("resolved".to_string(), self.safe_bool_k_opt(&position, "resolved", &[]).map_or(Value::Null, Value::Bool));
+                m.insert("won".to_string(), self.safe_bool_k_opt(&position, "won", &[]).map_or(Value::Null, Value::Bool));
                 m.insert("settleFraction".to_string(), self.safe_number_k(&position, "settleFraction", &[]));
                 m.insert("payout".to_string(), self.safe_number_k(&position, "payout", &[]));
                 m.insert("outcome".to_string(), self.safe_string_k(&position, "outcome", &[]));
@@ -2682,7 +2682,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("data".to_string(), data);
             m
         });
-        let signed: String = self.sign_evm_transaction(&tx, (self.privateKey.clone()).as_str().unwrap_or_default());
+        let signed: String = self.sign_evm_transaction(&tx, self.privateKey.as_str().unwrap_or_default());
         return self.eth_rpc(rpcUrl, Value::Str("eth_sendRawTransaction".into()), Value::from(vec![Value::from(signed)])).await;
 
     Value::Null

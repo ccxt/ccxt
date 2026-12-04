@@ -36,8 +36,10 @@ impl Bit2c {
         let described = Bit2c::describe(self);
         self.initialize_properties(described);
         // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
     /// Compatibility no-op. The old pointer-based dispatch needed a post-move
@@ -195,7 +197,6 @@ impl crate::exchange::DerivedExchange for Bit2c {
     None
 }
     fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
-        let order: Value = order.into();
         //
         //      createOrder
         //      {
@@ -228,12 +229,12 @@ impl crate::exchange::DerivedExchange for Bit2c {
         //
         let mut orderUnified: Value = Value::Null;
         let mut isNewOrder: bool = false;
-        let newOrder: Value = self.safe_value_k(&order, "NewOrder", &[]);
+        let newOrder: Value = self.safe_value_k(order, "NewOrder", &[]);
         if (newOrder != Value::Null) {
             orderUnified = newOrder;
             isNewOrder = true;
         }  else {
-            orderUnified = order.clone();
+            orderUnified = Value::from(order);
         }
         let id: Option<String> = self.safe_string_k_opt(&orderUnified, "id", &[]);
         let symbol: Option<String> = self.safe_symbol(None, market, &[]).as_str().map(str::to_owned);
@@ -306,7 +307,7 @@ impl crate::exchange::DerivedExchange for Bit2c {
         m.insert("cost".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
-        m.insert("info".to_string(), order);
+        m.insert("info".to_string(), Value::from(order));
         m.insert("average".to_string(), Value::Null);
     m
 }), market));
@@ -322,7 +323,7 @@ impl crate::exchange::DerivedExchange for Bit2c {
                 m.insert("datetime".to_string(), Value::Null);
             m
         });
-        let codes: Vec<Value> = Value::Array(self.currencies.keys().map(|__k| Value::Str(__k.clone().into())).collect()).as_array().cloned().unwrap_or_default();
+        let codes: Vec<Value> = Value::Array(self.currencies.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
