@@ -3829,7 +3829,7 @@ export default class binance extends Exchange {
                 symbol = base + '/' + quote + ':' + settle;
             } else if (future) {
                 let deliveryPrefix = '';
-                if (contractType === 'CURRENT_QUARTER' || contractType === 'NEXT_QUARTER') {
+                if ((contractType === 'CURRENT_QUARTER') || (contractType === 'NEXT_QUARTER') || (contractType === 'CURRENT_QUARTER_DELIVERING') || (contractType === 'NEXT_QUARTER_DELIVERING')) {
                     deliveryPrefix = 'Q';
                 } else if (contractType === 'CURRENT_MONTH' || contractType === 'NEXT_MONTH') {
                     deliveryPrefix = 'M';
