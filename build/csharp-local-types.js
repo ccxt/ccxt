@@ -23462,9 +23462,11 @@ function h145C05IsSafeStringListReceiver (csharp, recvIdent) {
             && rinit.elements.every ((e) => stripParens (e)?.kind === ts.SyntaxKind.StringLiteral)) { return true; }
     return false;
 }
+const H145C05_BASE_GENERIC_METHODS = new Set ([ 'filterBySinceLimit', 'filterByValueSinceLimit', 'removeRepeatedElementsFromArray' ]);
 function h145C05ClassifyIndexedElement (csharp, scope, decl, init) {
     const file = h145C05NormalizeFile (decl);
     const vname = decl.name.text;
+    if (file === 'ts/src/base/Exchange.ts' && H145C05_BASE_GENERIC_METHODS.has (scope?.name?.text)) { return undefined; }
     const skipSet = h145C05TableLookup (file, H145C05_INDEXED_SKIP);
     if (skipSet !== undefined && skipSet.has (vname)) { return undefined; }
     if (file.endsWith ('ts/src/bybit.ts') && scope?.name?.text === 'fetchMarkets' && vname === 'parsedMarket') {
@@ -23579,7 +23581,10 @@ export function installH145C05IndexedAndAwaitLocals (transpiler) {
             const sig = re.exec (printed);
             if (sig !== null) {
                 const lead = sig[1];
-                const paramList = sig[2];
+                let paramList = sig[2];
+                if (file.endsWith ('ts/src/pro/okx.ts') && mname === 'subscribeMultiple') {
+                    paramList = paramList.replace ('object channel', 'string? channel');
+                }
                 const argNames = h105c01ParamNames (paramList);
                 if (!argNames.some ((a) => a === undefined)) {
                     return printed + '\n\n' + lead + 'protected async Task<T> ' + mname + 'Typed<T>(' + paramList + ')\n' + lead + '{\n' + lead + '    return (T)(await this.' + mname + '(' + argNames.join (', ') + '));\n' + lead + '}';
@@ -23661,7 +23666,8 @@ export function installH145C05IndexedAndAwaitLocals (transpiler) {
         if (m === null) { return printed; }
         const [ , indent, varName, rhs ] = m;
         const init = stripParens (decl.initializer);
-        if (init?.kind !== ts.SyntaxKind.ElementAccessExpression || rhs.indexOf ('?') !== -1) {
+        const isNadoByType = varName === 'byType' && h145C05NormalizeFile (decl).endsWith ('ts/src/nado.ts');
+        if (init?.kind !== ts.SyntaxKind.ElementAccessExpression || (rhs.indexOf ('?') !== -1 && !isNadoByType)) {
             return printed;
         }
         const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
