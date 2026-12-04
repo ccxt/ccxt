@@ -4329,7 +4329,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
     const LIST_STRING = '(?:java\\.util\\.)?List<String>';
     const DECLARED: Record<string, string> = { toMapArg: MAP, toStringArg: 'String', toLongOrNull: 'Long', toStringListArg: LIST_STRING };
     // base Java methods whose every overload prints that core type
-    const MAP_CALLS = /^this\.(?:market|currency|safeMarket|safeCurrency|keysort|deepExtend)\($/;
+    const MAP_CALLS = /^this\.(?:market|currency|safeMarket|safeCurrency|keysort|deepExtend|getMarketFromSymbols)\($/;
     const lines = content.split ('\n');
     const starts = [ ...javaMemberStarts (lines), lines.length ];
     // closing index of the paren opened at text[open]; strings skipped
@@ -7515,19 +7515,23 @@ function h144j03EliminateMemberBlobs (member: string, classHasSum: boolean): str
             from = at + needle.length;
         }
     }
-    // 5. Object x = <Long>; x = (<long arith>); ... Helpers.toLongOrNull(x) -> Long x
-    if (out.includes ('Helpers.toLongOrNull(')) {
+    // 5. Object x = <Long|null>; x = (<long arith|this.sum(Long,int)>); ... Helpers.toLongOrNull(x) / Helpers.add(x, <int>) -> Long x
+    if (out.includes ('Helpers.toLongOrNull(') || out.includes ('Helpers.add(')) {
         const dt = memberDeclaredTypeOf (out, true);
         const names = new Set<string> ();
         for (const m of out.matchAll (/Helpers\.toLongOrNull\(([A-Za-z_]\w*)\)/g)) names.add (m[1]);
+        for (const m of out.matchAll (/Helpers\.add\(([A-Za-z_]\w*),\s*\d+L?\)/g)) names.add (m[1]);
         for (const n of names) {
             if (dt (n) !== 'Object') continue;
             const header = out.split ('\n', 1)[0];
             if (new RegExp (`[(,] ?(?:final )?[\\w.<>, ?]+ ${n}[,)]`).test (header)) continue;
             if (new RegExp (`(?:\\(|, )${n}\\) ->|(?<![\\w.])${n} ->`).test (out)) continue;
-            if (new RegExp (`(?<![\\w.])${n} instanceof |Helpers\\.add\\([^;]*(?<![\\w.])${n}(?![\\w(])|omitZero\\(${n}\\)`).test (out)) continue;
+            if (new RegExp (`(?<![\\w.])${n} instanceof |omitZero\\(${n}\\)`).test (out)) continue;
+            const badAdd = [ ...out.matchAll (/Helpers\.add\(([^;()]+)\)/g) ].some ((am) =>
+                new RegExp (`(?<![\\w.])${n}(?![\\w(])`).test (am[1]) && !new RegExp (`^${n},\\s*\\d+L?$`).test (am[1].trim ()));
+            if (badAdd) continue;
             const casts = [ ...out.matchAll (new RegExp (`\\(([\\w.<>, ?]+)\\)\\s*\\(?\\s*${n}(?![\\w(])`, 'g')) ].map ((c) => c[1]);
-            if (casts.some ((c) => c !== 'Long' && c !== 'Object')) continue;
+            if (casts.some ((c) => c !== 'Long' && c !== 'Number' && c !== 'Object')) continue;
             const writes: string[] = [];
             let ok = true;
             for (const m of out.matchAll (new RegExp (`(?<![\\w.])${n}\\s*(=(?!=)|\\+=|-=|\\+\\+|--)`, 'g'))) {
@@ -7547,6 +7551,25 @@ function h144j03EliminateMemberBlobs (member: string, classHasSum: boolean): str
             if (!ok || !sawLong) continue;
             out = out.replace (new RegExp (`(^|[\\s;{])Object ${n}(?= = |;)`, 'm'), `$1Long ${n}`);
             out = out.replace (new RegExp (`Helpers\\.toLongOrNull\\(${n}\\)`, 'g'), n);
+            out = out.replace (new RegExp (`Helpers\\.add\\(${n},\\s*(\\d+)L?\\)`, 'g'), `(${n} == null ? null : ${n} + $1L)`);
+        }
+    }
+    // 5b. Object x = this.safeDict(a, b, fb) where fb is Map<String, Object> and x feeds Helpers.toMapArg(x)
+    if (out.includes ('Helpers.toMapArg(') && out.includes ('this.safeDict(')) {
+        const dt = memberDeclaredTypeOf (out, true);
+        const sdRe = /^([ \t]*)Object ([A-Za-z_]\w*) = this\.safeDict\([^;\n]+,\s*([A-Za-z_]\w*)\);$/gm;
+        for (const m of [ ...out.matchAll (sdRe) ]) {
+            const [ full, indent, x, fb ] = m;
+            if (!new RegExp (`Helpers\\.toMapArg\\(${x}\\)`).test (out)) continue;
+            if (!/^(?:java\.util\.)?(?:Map|HashMap)<String,\s*Object>$/.test (dt (fb) ?? '')) continue;
+            if (dt (x) !== 'Object') continue;
+            const writes = [ ...out.matchAll (new RegExp (`(?<![\\w.])${x}\\s*=(?!=)`, 'g')) ];
+            if (writes.length !== 1) continue;
+            if (new RegExp (`(?<![\\w.])${x} instanceof `).test (out)) continue;
+            const casts = [ ...out.matchAll (new RegExp (`\\(([\\w.<>, ?]+)\\)\\s*\\(?\\s*${x}(?![\\w(])`, 'g')) ].map ((c) => c[1]);
+            if (casts.some ((c) => !/^(?:(?:java\.util\.)?Map<String,\s*Object>|Object)$/.test (c))) continue;
+            out = out.replace (full, full.replace (`${indent}Object ${x} = `, `${indent}java.util.Map<String, Object> ${x} = `));
+            out = out.replace (new RegExp (`Helpers\\.toMapArg\\(${x}\\)`, 'g'), x);
         }
     }
     // 6a. Local Map<String, Object> m storing only Map<String, Object> values whose .get feeds Helpers.toMapArg
@@ -7701,7 +7724,7 @@ function h144j03EliminateMemberBlobs (member: string, classHasSum: boolean): str
 }
 function h144j03TypeNadoMapListParams (content: string): string {
     if (!/^package io\.github\.ccxt\.exchanges\.pro;$/m.test (content) || !/^public class Nado extends /m.test (content)) return content;
-    const sigRe = /(public CompletableFuture<Object>|private Object) ((?:un)?[Ww]atchPublicMultiple(?:Core)?)\(String streamType, (?:java\.util\.)?List<Object> markets, (?:java\.util\.)?List<\?> messageHashes, Object subscriptionParams, ((?:java\.util\.)?Map<String, Object>) parameters\)/g;
+    const sigRe = /(public (?:java\.util\.concurrent\.)?CompletableFuture<Object>|private Object) ((?:un)?[Ww]atchPublicMultiple(?:Core)?)\(String streamType, (?:java\.util\.)?List<Object> markets, (?:java\.util\.)?List<\?> messageHashes, Object subscriptionParams, ((?:java\.util\.)?Map<String, Object>) parameters\)/g;
     const sigMatches = [ ...content.matchAll (sigRe) ];
     if (sigMatches.length !== 4) return content;
     const calls = [ ...content.matchAll (/this\.(?:watch|unWatch)PublicMultiple\(([^\n)]+)\)/g) ];
@@ -7724,7 +7747,7 @@ function h144j03TypeNadoMapListParams (content: string): string {
 }
 export function nativeJavaH144J03BlobElimination (content: string): string {
     let out = h144j03TypeNadoMapListParams (content);
-    if (!/Helpers\.(?:inOp|getArrayLength|objectKeys|toLongOrNull|toMapArg)\(/.test (out)) return out;
+    if (!/Helpers\.(?:inOp|getArrayLength|objectKeys|toLongOrNull|toMapArg|add)\(/.test (out)) return out;
     const classHasSum = /^\s*(?:public|private|protected)\s+[^\n(]*\bsum\(/m.test (out);
     return mapJavaMembers (out, false, (member) => h144j03EliminateMemberBlobs (member, classHasSum)) ?? out;
 }

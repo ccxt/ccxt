@@ -21976,6 +21976,41 @@ function h144j03IsLongCallArg (printer, arg, depth = 0) {
         && H144J03_LONG_TIME_METHODS.has (String (bare.expression.name.text))
         && resolvesToBaseAccessor (printer, bare, String (bare.expression.name.text));
 }
+function h144j03IsMapCallArg (printer, arg, depth = 0) {
+    const bare = unwrapParens (arg);
+    if (bare === undefined || ts.isSpreadElement (bare)) { return false; }
+    if (javaArgumentTypeAgrees (printer, bare, JAVA_MAP_TYPE)) { return true; }
+    if (ts.isIdentifier (bare)) {
+        const declared = String (printer.javaDeclaredTypeOf?.(bare) ?? '').replace (/^final\s+/, '').replace (/java\.util\./g, '').replace (/\s+/g, '');
+        if (declared === 'Map<String,Object>') { return true; }
+        let decl;
+        try { decl = printer.getChecker ().getSymbolAtLocation (bare)?.valueDeclaration?.resolve?.(); } catch (e) { decl = undefined; }
+        if (decl !== undefined && ts.isParameterDeclaration (decl)) {
+            const pt = String (printer.javaOptionalParameterTypeOf?.(decl) ?? printer.javaNativeParameterTypeOf?.(decl) ?? '').replace (/java\.util\./g, '').replace (/\s+/g, '');
+            if (pt === 'Map<String,Object>') { return true; }
+            const tsT = decl.type?.getText?.().replace (/\s+/g, '') ?? '';
+            if (tsT === 'Dict' && decl.initializer !== undefined && ts.isObjectLiteralExpression (unwrapParens (decl.initializer))) { return true; }
+        }
+        if (depth === 0 && decl !== undefined && ts.isVariableDeclaration (decl) && ts.isIdentifier (decl.name)
+            && (ts.getCombinedNodeFlags (decl) & ts.NodeFlags.Const) !== 0 && decl.initializer !== undefined) {
+            const init = unwrapParens (decl.initializer);
+            if (init !== undefined && isThisCall (init) && !init.arguments.some ((a) => ts.isSpreadElement (a))) {
+                let target;
+                try { target = printer.getChecker ().getResolvedSignature (init)?.declaration?.resolve?.(); } catch (e) { target = undefined; }
+                const rt = target !== undefined ? String (printer.javaNativeReturnType?.(target) ?? '').replace (/java\.util\./g, '').replace (/\s+/g, '') : '';
+                if (rt === 'Map<String,Object>') { return true; }
+            }
+        }
+    }
+    return false;
+}
+function h144j03OwnFileHasNoDynamicRef (file, name) {
+    const declared = new Map ();
+    const referenced = new Set ();
+    const literals = new Set ();
+    javaVenueIndexSource (file, declared, referenced, literals);
+    return !referenced.has (name) && !literals.has (name);
+}
 function h144j03AnyParamUsedSafelyAsMap (method, paramName) {
     let ok = true;
     const visit = (n) => {
@@ -21985,6 +22020,7 @@ function h144j03AnyParamUsedSafelyAsMap (method, paramName) {
             if (ts.isTypeOfExpression (p) || (ts.isBinaryExpression (p) && p.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword && p.left === n)) { ok = false; return; }
             if (ts.isCallExpression (p) && ts.isPropertyAccessExpression (p.expression) && ts.isIdentifier (p.expression.expression)
                 && p.expression.expression.text === 'Array' && p.expression.name.text === 'isArray') { ok = false; return; }
+            if (ts.isElementAccessExpression (p) && p.expression === n && ts.isNumericLiteral (p.argumentExpression)) { ok = false; return; }
             if ((ts.isAsExpression (p) || ts.isTypeAssertionExpression (p)) && p.expression === n) {
                 const t = p.type?.getText?.().replace (/\s+/g, '') ?? '';
                 if (![ 'Dict', 'Market', 'MarketInterface', 'Currency', 'CurrencyInterface', 'any' ].includes (t)) { ok = false; return; }
@@ -22055,8 +22091,8 @@ function h144j03LeafParamType (printer, node) {
     try {
         const name = method.name.text;
         const index = method.parameters.indexOf (node);
-        const { referenced, literals, java, javaCalls } = javaVenueIndexFile (file);
-        const commonOk = !referenced.has (name) && !literals.has (name)
+        const { java, javaCalls } = javaVenueIndexFile (file);
+        const commonOk = h144j03OwnFileHasNoDynamicRef (file, name)
             && java !== undefined && !(javaCalls ? javaCalls.has (name) : new RegExp (`\\b${name}\\s*\\(`).test (java))
             && printer.getMethodOverride (method) === undefined && !printer.exchangeTierMethods ().has (name)
             && printer.javaIsPrintedMethod (method) && !printer.javaParameterIsWritten (node) && !printer.javaParameterIsCompoundAssigned (node);
@@ -22066,7 +22102,7 @@ function h144j03LeafParamType (printer, node) {
                 const allMap = calls.every ((n) => {
                     const arg = n.arguments[index];
                     return n.expression.expression.kind === ts.SyntaxKind.ThisKeyword && arg !== undefined
-                        && !n.arguments.some ((a) => ts.isSpreadElement (a)) && javaArgumentTypeAgrees (printer, arg, JAVA_MAP_TYPE);
+                        && !n.arguments.some ((a) => ts.isSpreadElement (a)) && h144j03IsMapCallArg (printer, arg, 0);
                 });
                 if (allMap) { result = JAVA_MAP_TYPE; }
             } else if (tsType === 'int' && calls.length > 0 && javaDecl4Count (file.fileName, file.text, name) === 1 && h144j03ImporterLongCallsOk (file, name, index)) {
@@ -22190,6 +22226,16 @@ export function installJavaH144J03BlobTyping (transpiler) {
             if (compact === MAP_SLOT_TYPE && isThisCall (bare) && String (bare.expression.name.text) === 'getMarketFromSymbols'
                 && resolvesToBaseOrStrippedAccessor (printer, bare, 'getMarketFromSymbols')) {
                 return true;
+            }
+            if (compact === MAP_SLOT_TYPE && h144j03IsMapCallArg (printer, bare, 0)) {
+                const call = arg?.parent;
+                if (call !== undefined && ts.isCallExpression (call) && isThisCall (call)) {
+                    try {
+                        const method = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve?.();
+                        const param = method?.parameters?.[call.arguments.indexOf (arg)];
+                        if (param !== undefined && h144j03LeafParamType (printer, param) === JAVA_MAP_TYPE) { return true; }
+                    } catch (e) { /* fall through */ }
+                }
             }
             if (type === 'Long' && h144j03IsLongCallArg (printer, bare, 0)) {
                 const call = arg?.parent;
