@@ -2179,7 +2179,7 @@ export function installH144G05 (goTranspiler: any): void {
         }
         const printed = prev.call(this, node, identation);
         // Lower `this.handleDeltas(side, this.safeList(m, 'k', []))` when our typing turned `m` into a JSON-origin map[string]any.
-        if ((typeof printed === 'string') && printed.includes('this.SafeListSlice(')) {
+        if ((typeof printed === 'string') && printed.includes('SafeList')) {
             const call = h144g05Unwrap(expr);
             if (h144g05IsThisCall(call) && (call.expression.name?.text === 'handleDeltas') && (call.arguments?.length === 2)) {
                 const arg = h144g05Unwrap(call.arguments[1]);
@@ -2214,9 +2214,19 @@ export function installH144G05 (goTranspiler: any): void {
                         if (jsonMapOk) {
                             const recvText = this.printNode(recv, 0).trim();
                             const keyLit = JSON.stringify(arg.arguments[1].text);
-                            const wrap = `this.SafeListSlice(${recvText}, ${keyLit}, []any{})`;
-                            const at = printed.indexOf(wrap);
-                            if ((at >= 0) && (printed.indexOf(wrap, at + 1) < 0)) {
+                            const tail = `(${recvText}, ${keyLit}, []any{})`;
+                            const wrap = [
+                                `this.SafeListSlice${tail}`,
+                                `SafeListTypedDefault${tail}`,
+                                `ccxt.SafeListTypedDefault${tail}`,
+                                `ListTyped(this.SafeList${tail})`,
+                                `ccxt.ListTyped(this.SafeList${tail})`,
+                                `ArrayTyped(this.SafeList${tail})`,
+                                `ccxt.ArrayTyped(this.SafeList${tail})`,
+                                `this.SafeList${tail}`,
+                            ].find((w) => printed.includes(w));
+                            const at = (wrap !== undefined) ? printed.indexOf(wrap) : -1;
+                            if ((wrap !== undefined) && (at >= 0) && (printed.indexOf(wrap, at + 1) < 0)) {
                                 const dName = h144g05FreshName(`deltas${this.getLineBasedSuffix(node)}`, scope ? scope.getText() : '', recvText);
                                 const ind = this.getIden(identation);
                                 const inner = this.getIden(identation + 1);
