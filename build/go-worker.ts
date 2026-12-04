@@ -4053,29 +4053,32 @@ export function installH144G06 (goTranspiler: any): void {
 }
 
 // ---- H145-G06: Go untyped Describe & concrete-method locals ----
-const H145_G06_CONCRETE_THIS_METHODS: Record<string, string> = {
-    'parseOrderStatus': '*string',
-    'parseOrderSideValue': '*string',
-    'parseOrderTimeInForceValue': '*string',
-    'fromWei': '*float64',
-    'parseX18': '*float64',
-    'parseTransactionDate': '*int64',
-    'readFile': 'string',
-    'ethChecksumAddress': 'string',
-    'decryptPrivateKey': '[]byte',
-    'safePredictionTrade': 'map[string]any',
-    'safePredictionPosition': 'map[string]any',
-    'parsePredictionTrade': 'map[string]any',
-    'parseMarket': 'map[string]any',
-    'parseOrderTrade': 'map[string]any',
-    'removeRepeatedElementsFromArray': '[]any',
-    'customParseBidAsk': '[]any',
-    'parseEventToMarkets': '[]any',
-};
+function h145g06ConcreteThisMethods (): Record<string, string> {
+    return {
+        'parseOrderStatus': '*string',
+        'parseOrderSideValue': '*string',
+        'parseOrderTimeInForceValue': '*string',
+        'fromWei': '*float64',
+        'parseX18': '*float64',
+        'parseTransactionDate': '*int64',
+        'readFile': 'string',
+        'ethChecksumAddress': 'string',
+        'decryptPrivateKey': '[]byte',
+        'safePredictionTrade': 'map[string]any',
+        'safePredictionPosition': 'map[string]any',
+        'parsePredictionTrade': 'map[string]any',
+        'parseMarket': 'map[string]any',
+        'parseOrderTrade': 'map[string]any',
+        'removeRepeatedElementsFromArray': '[]any',
+        'customParseBidAsk': '[]any',
+        'parseEventToMarkets': '[]any',
+    };
+}
 
 export function installH145G06 (goTranspiler: any): void {
     if ((goTranspiler === undefined) || goTranspiler.__h145g06Installed) { return; }
     goTranspiler.__h145g06Installed = true;
+    const concreteThisMethods = h145g06ConcreteThisMethods ();
     h144g06InstAround (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
         if ((typeof printed !== 'string') || (node?.declarations?.length !== 1) || (node.parent?.kind !== h144g06SyntaxKind.VariableStatement)) { return printed; }
@@ -4099,7 +4102,7 @@ export function installH145G06 (goTranspiler: any): void {
             } else if ((methName === 'describeData') && (rhsText === 'this.base.DescribeData()')) {
                 targetType = 'map[string]any';
             } else if (callee.expression?.kind === h144g06SyntaxKind.ThisKeyword) {
-                const mapped = H145_G06_CONCRETE_THIS_METHODS[methName];
+                const mapped = concreteThisMethods[methName];
                 if ((mapped !== undefined) && /^this\.[A-Z]\w*\(/.test (rhsText) && !rhsText.includes ('func(')) {
                     targetType = mapped;
                 }

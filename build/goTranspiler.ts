@@ -23100,112 +23100,119 @@ function h144g06TypedRValueNilLocals (content: string): string {
 }
 
 // ---- H145-G06: Go untyped venue-method, indexed, ident-copy & mapLit/sliceLit locals ----
-const H145_G06_STRENGTHENED_METHODS: Record<string, Record<string, string>> = {
-    'Phemex': { 'FromEn': '*string', 'FromEp': '*string', 'FromEv': '*string', 'FromEr': '*string', 'ParseSafeNumber': '*float64' },
-    'Modetrade': { 'ParseTokenAndFeeTemp': 'map[string]any' },
-    'Woo': { 'ParseTokenAndFeeTemp': 'map[string]any' },
-    'Woofipro': { 'ParseTokenAndFeeTemp': 'map[string]any' },
-    'Htx': { 'GetUrlByMarketType': '*string' },
-    'Dydx': { 'RetrieveCredentials': 'map[string]any', 'SignOnboardingAction': 'map[string]any' },
-    'Extended': { 'GetExtendedStarkAmount': '*string', 'GetExtendedDomainHash': '*string' },
-    'Bitrue': { 'ConvertFromRawQuantity': '*float64', 'FindSwapMarketByWsBaseQuote': 'map[string]any' },
-    'Binance': { 'GetStockUnifiedSymbol': '*string', 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
-    'Kucoin': { 'GetCurrentPosition': 'map[string]any' },
-    'Aster': { 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
-    'Bigone': { 'ParseContractBidsAsks': '[]any' },
-    'Bithumb': { 'FixCommaNumber': '*string' },
-    'Paradex': { 'FilterTransactionsByKind': '[]any' },
-    'Hyperliquid': { 'ActionHash': '[]byte', 'OutcomeEncoding': 'int64' },
-    'Opinion': { 'OpinionOutcomeByMarketIdSide': 'map[string]any' },
-    'Upbit': { 'CalcOrderPrice': '*string' },
-    'Hibachi': { 'OrderMessage': '[]byte' },
-    'Predictfun': { 'OutcomeForToken': 'map[string]any' },
-    'Limitless': { 'GetOutcomeBySlugAndLabel': 'map[string]any' },
-    'BaseExchange': { 'AddKeyInArrayItems': '[]any', 'FilterByKey': '[]any', 'FilterBySymbol': '[]any', 'ParseOrderBookBidsAsksL3': '[]any', 'SetTakeProfitAndStopLossParams': 'map[string]any', 'RemoveRepeatedTradesFromArray': '[]any', 'InvertFlatStringDictionary': 'map[string]any' },
-};
+function h145g06StrengthenedMethods (): Record<string, Record<string, string>> {
+    return {
+        'Phemex': { 'FromEn': '*string', 'FromEp': '*string', 'FromEv': '*string', 'FromEr': '*string', 'ParseSafeNumber': '*float64' },
+        'Modetrade': { 'ParseTokenAndFeeTemp': 'map[string]any' },
+        'Woo': { 'ParseTokenAndFeeTemp': 'map[string]any' },
+        'Woofipro': { 'ParseTokenAndFeeTemp': 'map[string]any' },
+        'Htx': { 'GetUrlByMarketType': '*string' },
+        'Dydx': { 'RetrieveCredentials': 'map[string]any', 'SignOnboardingAction': 'map[string]any' },
+        'Extended': { 'GetExtendedStarkAmount': '*string', 'GetExtendedDomainHash': '*string' },
+        'Bitrue': { 'ConvertFromRawQuantity': '*float64', 'FindSwapMarketByWsBaseQuote': 'map[string]any' },
+        'Binance': { 'GetStockUnifiedSymbol': '*string', 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
+        'Kucoin': { 'GetCurrentPosition': 'map[string]any' },
+        'Aster': { 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
+        'Bigone': { 'ParseContractBidsAsks': '[]any' },
+        'Bithumb': { 'FixCommaNumber': '*string' },
+        'Paradex': { 'FilterTransactionsByKind': '[]any' },
+        'Hyperliquid': { 'ActionHash': '[]byte', 'OutcomeEncoding': 'int64' },
+        'Opinion': { 'OpinionOutcomeByMarketIdSide': 'map[string]any' },
+        'Upbit': { 'CalcOrderPrice': '*string' },
+        'Hibachi': { 'OrderMessage': '[]byte' },
+        'Predictfun': { 'OutcomeForToken': 'map[string]any' },
+        'Limitless': { 'GetOutcomeBySlugAndLabel': 'map[string]any' },
+        'BaseExchange': { 'AddKeyInArrayItems': '[]any', 'FilterByKey': '[]any', 'FilterBySymbol': '[]any', 'ParseOrderBookBidsAsksL3': '[]any', 'SetTakeProfitAndStopLossParams': 'map[string]any', 'RemoveRepeatedTradesFromArray': '[]any', 'InvertFlatStringDictionary': 'map[string]any' },
+    };
+}
 
-const H145_G06_CALL_RETURN_TYPES: Record<string, string> = {
-    'ParseOrderStatus': '*string',
-    'ParseOrderType': '*string',
-    'ParseOrderSideValue': '*string',
-    'ParseOrderTimeInForceValue': '*string',
-    'FromWei': '*float64',
-    'ParseX18': '*float64',
-    'ParseTransactionDate': '*int64',
-    'ReadFile': 'string',
-    'EthChecksumAddress': 'string',
-    'DecryptPrivateKey': '[]byte',
-    'SafePredictionTrade': 'map[string]any',
-    'SafePredictionPosition': 'map[string]any',
-    'ParsePredictionTrade': 'map[string]any',
-    'Account': 'map[string]any',
-    'ParseMarket': 'map[string]any',
-    'HandleRouteAndParams': 'map[string]any',
-    'Extend': 'map[string]any',
-    'ParseOrderTrade': 'map[string]any',
-    'RemoveRepeatedElementsFromArray': '[]any',
-    'CustomParseBidAsk': '[]any',
-    'ParseEventToMarkets': '[]any',
-    'SapiPostEquityTokenizedRedeem': '<-chan EndpointResult[map[string]any]',
-    'SapiGetEquityTokenizedConvertStatus': '<-chan EndpointResult[map[string]any]',
-    'SapiGetEquityTokenizedHistory': '<-chan EndpointResult[map[string]any]',
-    'PrivateDeleteOrdersAll': '<-chan EndpointResult[map[string]any]',
-    'FromEn': '*string',
-    'FromEp': '*string',
-    'FromEv': '*string',
-    'FromEr': '*string',
-    'ParseSafeNumber': '*float64',
-    'ParseTokenAndFeeTemp': 'map[string]any',
-    'GetUrlByMarketType': '*string',
-    'RetrieveCredentials': 'map[string]any',
-    'GetExtendedStarkAmount': '*string',
-    'GetExtendedDomainHash': '*string',
-    'ConvertFromRawQuantity': '*float64',
-    'FindSwapMarketByWsBaseQuote': 'map[string]any',
-    'GetStockUnifiedSymbol': '*string',
-    'GetCurrentPosition': 'map[string]any',
-    'ParseAccountPosition': 'map[string]any',
-    'ParseAccountPositions': '[]any',
-    'ParseContractBidsAsks': '[]any',
-    'FixCommaNumber': '*string',
-    'FilterTransactionsByKind': '[]any',
-    'ActionHash': '[]byte',
-    'OutcomeEncoding': 'int64',
-    'OpinionOutcomeByMarketIdSide': 'map[string]any',
-    'CalcOrderPrice': '*string',
-    'AddKeyInArrayItems': '[]any',
-    'FilterByKey': '[]any',
-    'FilterBySymbol': '[]any',
-    'ParseOrderBookBidsAsksL3': '[]any',
-    'SetTakeProfitAndStopLossParams': 'map[string]any',
-    'RemoveRepeatedTradesFromArray': '[]any',
-    'InvertFlatStringDictionary': 'map[string]any',
-    'SignOnboardingAction': 'map[string]any',
-    'OutcomeForToken': 'map[string]any',
-    'GetOutcomeBySlugAndLabel': 'map[string]any',
-    'OrderMessage': '[]byte',
-};
+function h145g06CallReturnTypes (): Record<string, string> {
+    return {
+        'ParseOrderStatus': '*string',
+        'ParseOrderType': '*string',
+        'ParseOrderSideValue': '*string',
+        'ParseOrderTimeInForceValue': '*string',
+        'FromWei': '*float64',
+        'ParseX18': '*float64',
+        'ParseTransactionDate': '*int64',
+        'ReadFile': 'string',
+        'EthChecksumAddress': 'string',
+        'DecryptPrivateKey': '[]byte',
+        'SafePredictionTrade': 'map[string]any',
+        'SafePredictionPosition': 'map[string]any',
+        'ParsePredictionTrade': 'map[string]any',
+        'Account': 'map[string]any',
+        'ParseMarket': 'map[string]any',
+        'HandleRouteAndParams': 'map[string]any',
+        'Extend': 'map[string]any',
+        'ParseOrderTrade': 'map[string]any',
+        'RemoveRepeatedElementsFromArray': '[]any',
+        'CustomParseBidAsk': '[]any',
+        'ParseEventToMarkets': '[]any',
+        'SapiPostEquityTokenizedRedeem': '<-chan EndpointResult[map[string]any]',
+        'SapiGetEquityTokenizedConvertStatus': '<-chan EndpointResult[map[string]any]',
+        'SapiGetEquityTokenizedHistory': '<-chan EndpointResult[map[string]any]',
+        'PrivateDeleteOrdersAll': '<-chan EndpointResult[map[string]any]',
+        'FromEn': '*string',
+        'FromEp': '*string',
+        'FromEv': '*string',
+        'FromEr': '*string',
+        'ParseSafeNumber': '*float64',
+        'ParseTokenAndFeeTemp': 'map[string]any',
+        'GetUrlByMarketType': '*string',
+        'RetrieveCredentials': 'map[string]any',
+        'GetExtendedStarkAmount': '*string',
+        'GetExtendedDomainHash': '*string',
+        'ConvertFromRawQuantity': '*float64',
+        'FindSwapMarketByWsBaseQuote': 'map[string]any',
+        'GetStockUnifiedSymbol': '*string',
+        'GetCurrentPosition': 'map[string]any',
+        'ParseAccountPosition': 'map[string]any',
+        'ParseAccountPositions': '[]any',
+        'ParseContractBidsAsks': '[]any',
+        'FixCommaNumber': '*string',
+        'FilterTransactionsByKind': '[]any',
+        'ActionHash': '[]byte',
+        'OutcomeEncoding': 'int64',
+        'OpinionOutcomeByMarketIdSide': 'map[string]any',
+        'CalcOrderPrice': '*string',
+        'AddKeyInArrayItems': '[]any',
+        'FilterByKey': '[]any',
+        'FilterBySymbol': '[]any',
+        'ParseOrderBookBidsAsksL3': '[]any',
+        'SetTakeProfitAndStopLossParams': 'map[string]any',
+        'RemoveRepeatedTradesFromArray': '[]any',
+        'InvertFlatStringDictionary': 'map[string]any',
+        'SignOnboardingAction': 'map[string]any',
+        'OutcomeForToken': 'map[string]any',
+        'GetOutcomeBySlugAndLabel': 'map[string]any',
+        'OrderMessage': '[]byte',
+    };
+}
 
-const H145_G06_TUPLE_RETURN_TYPES: Record<string, [ string | undefined, string | undefined ]> = {
-    'HandlePostOnly': [ 'bool', 'map[string]any' ],
-    'HandleOptionBoolAndParams': [ 'bool', 'map[string]any' ],
-    'HandleOptionStringAndParams': [ '*string', 'map[string]any' ],
-    'HandleOptionStringAndParams2': [ '*string', 'map[string]any' ],
-    'HandleOptionIntegerAndParams': [ 'int64', 'map[string]any' ],
-    'HandleOptionAndParams': [ undefined, 'map[string]any' ],
-    'HandleOptionAndParams2': [ undefined, 'map[string]any' ],
-    'HandleMarketTypeAndParams': [ '*string', 'map[string]any' ],
-    'HandleSubTypeAndParams': [ '*string', 'map[string]any' ],
-    'HandleMarginModeAndParams': [ '*string', 'map[string]any' ],
-    'HandleProductTypeAndParams': [ '*string', 'map[string]any' ],
-    'HandleParamString': [ '*string', 'map[string]any' ],
-    'HandleParamBool': [ '*bool', 'map[string]any' ],
-    'HandleParamInteger': [ '*int64', 'map[string]any' ],
-    'GetInstType': [ '*string', 'map[string]any' ],
-    'OrderRequest': [ 'map[string]any', 'map[string]any' ],
-};
+function h145g06TupleReturnTypes (): Record<string, [ string | undefined, string | undefined ]> {
+    return {
+        'HandlePostOnly': [ 'bool', 'map[string]any' ],
+        'HandleOptionBoolAndParams': [ 'bool', 'map[string]any' ],
+        'HandleOptionStringAndParams': [ '*string', 'map[string]any' ],
+        'HandleOptionStringAndParams2': [ '*string', 'map[string]any' ],
+        'HandleOptionIntegerAndParams': [ 'int64', 'map[string]any' ],
+        'HandleOptionAndParams': [ undefined, 'map[string]any' ],
+        'HandleOptionAndParams2': [ undefined, 'map[string]any' ],
+        'HandleMarketTypeAndParams': [ '*string', 'map[string]any' ],
+        'HandleSubTypeAndParams': [ '*string', 'map[string]any' ],
+        'HandleMarginModeAndParams': [ '*string', 'map[string]any' ],
+        'HandleProductTypeAndParams': [ '*string', 'map[string]any' ],
+        'HandleParamString': [ '*string', 'map[string]any' ],
+        'HandleParamBool': [ '*bool', 'map[string]any' ],
+        'HandleParamInteger': [ '*int64', 'map[string]any' ],
+        'GetInstType': [ '*string', 'map[string]any' ],
+        'OrderRequest': [ 'map[string]any', 'map[string]any' ],
+    };
+}
 
 function h145g06StrengthenMethodReturns (content: string): string {
+    const strengthenedMethods = h145g06StrengthenedMethods ();
     const lines = content.split ('\n');
     const masked = goMaskGoCode (content).split ('\n');
     const blocks: any[] = goTextBlocks (masked).blocks;
@@ -23216,7 +23223,7 @@ function h145g06StrengthenMethodReturns (content: string): string {
         const hm = /^func \(\w+ \*(\w+)\) (\w+)\(([^\n]*)\) any \{$/.exec (lines[fn.open]);
         if (hm === null) { continue; }
         const [ , recv, meth ] = hm;
-        const retType = H145_G06_STRENGTHENED_METHODS[recv]?.[meth];
+        const retType = strengthenedMethods[recv]?.[meth];
         if (retType === undefined) { continue; }
         let body = lines.slice (fn.open + 1, fn.close).join ('\n');
         if ((recv === 'Phemex') && (meth === 'FromEn')) {
@@ -23378,6 +23385,8 @@ function h145g06TypedGoLocals (path: string, content: string): string {
     }
 
     // Sub-pass B: fixed-point call-result, ident-copy, bool-lit, mapLit & sliceLit typing
+    const callReturnTypes = h145g06CallReturnTypes ();
+    const tupleReturnTypes = h145g06TupleReturnTypes ();
     const joinAndReindex = () => {
         text = lines.join ('\n');
         lines = text.split ('\n');
@@ -23420,7 +23429,7 @@ function h145g06TypedGoLocals (path: string, content: string): string {
                 const tm = /^\t+(\w+),\s*(\w+)\s*:=\s*this\.(\w+)\(/.exec (ml);
                 if (tm !== null) {
                     const [ , v0, v1, meth ] = tm;
-                    const sig = H145_G06_TUPLE_RETURN_TYPES[meth];
+                    const sig = tupleReturnTypes[meth];
                     if (v0 !== '_') {
                         declCounts.set (v0, (declCounts.get (v0) ?? 0) + 1);
                         if (sig?.[0] !== undefined) { varTypes.set (v0, sig[0]); varDeclLine.set (v0, k); } else { varTypes.delete (v0); }
@@ -23466,14 +23475,14 @@ function h145g06TypedGoLocals (path: string, content: string): string {
                     const sdm = /^this\.SafeDict\((\w+),\s*"(?:[^"\\]|\\.)+",\s*map\[string\]any\{\}\)$/.exec (er);
                     if ((sdm !== null) && (varTypes.get (sdm[1]) === 'map[string]any') && (declCounts.get (sdm[1]) === 1)) { return 'safedict-map'; }
                     const cm = /^this\.(\w+)\(/.exec (em);
-                    if ((cm !== null) && (H145_G06_CALL_RETURN_TYPES[cm[1]] === 'map[string]any')) { return 'exact'; }
+                    if ((cm !== null) && (callReturnTypes[cm[1]] === 'map[string]any')) { return 'exact'; }
                     return undefined;
                 }
                 if (targetType === '[]any') {
                     if (/^\[\]any\{/.test (em)) { return 'exact'; }
                     if (/^this\.RemoveRepeatedElementsFromArray\(/.test (em)) { return 'exact'; }
                     const cm = /^this\.(\w+)\(/.exec (em);
-                    if ((cm !== null) && (H145_G06_CALL_RETURN_TYPES[cm[1]] === '[]any')) { return 'exact'; }
+                    if ((cm !== null) && (callReturnTypes[cm[1]] === '[]any')) { return 'exact'; }
                     return undefined;
                 }
                 if (targetType === '*string') {
@@ -23555,7 +23564,7 @@ function h145g06TypedGoLocals (path: string, content: string): string {
                     declIsOmit = true;
                 } else if (/^this\.(\w+)\(/.test (rhsMasked) && !rhsMasked.includes ('func(')) {
                     const meth = /^this\.(\w+)\(/.exec (rhsMasked)![1];
-                    targetType = H145_G06_CALL_RETURN_TYPES[meth];
+                    targetType = callReturnTypes[meth];
                 } else if ((rhsMasked === 'true') || (rhsMasked === 'false')) {
                     targetType = 'bool';
                 } else if (/^[a-zA-Z_]\w*$/.test (rhsMasked) && (rhsMasked !== 'nil')) {
@@ -23612,7 +23621,7 @@ function h145g06TypedGoLocals (path: string, content: string): string {
                     if (nonComparable && mapKeyRx.test (ml)) { safe = false; break; }
                     const tw = tupleWriteRx.exec (ml);
                     if ((tw !== null) && ((tw[2] === name) || (tw[3] === name))) {
-                        const sig = H145_G06_TUPLE_RETURN_TYPES[tw[4]];
+                        const sig = tupleReturnTypes[tw[4]];
                         const slotType = (tw[2] === name) ? sig?.[0] : sig?.[1];
                         if (slotType !== targetType) { safe = false; break; }
                         continue;
