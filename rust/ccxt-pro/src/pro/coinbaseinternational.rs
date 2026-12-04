@@ -2043,7 +2043,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("book.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), descriptor).into()));
         }
         }
-        let mut orderbook: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), paramsChannel]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), paramsChannel]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2356,9 +2356,9 @@ impl Coinbaseinternational {
                 return;
             }
             if (__pro_message.contains_key("result")) {
-                client.resolve((match __pro_message.get("result").cloned() { Some(Value::Str(__s)) if __s.is_empty() => Value::Null, Some(__v) => __v, None => Value::Null }), requestId.as_deref());
+                __ch.resolve((match __pro_message.get("result").cloned() { Some(Value::Str(__s)) if __s.is_empty() => Value::Null, Some(__v) => __v, None => Value::Null }), requestId.as_deref());
             }  else {
-                client.resolve(Value::Dict(std::sync::Arc::clone(message)), requestId.as_deref());
+                __ch.resolve(Value::Dict(std::sync::Arc::clone(message)), requestId.as_deref());
             }
         }
 }

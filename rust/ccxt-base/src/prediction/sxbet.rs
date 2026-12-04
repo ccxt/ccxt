@@ -1310,7 +1310,7 @@ impl Sxbet {
  * @returns {string} a '0x'-prefixed 65-byte hex signature (r‖s‖v)
  */
     pub fn sign_digest(&self, digest: &str, privateKey: &str) -> Option<String> {
-        let signature: crate::value::Dict = ecdsa(Value::from(&digest[digest.char_indices().rev().nth(63).unwrap_or_default().0..]), Value::from(&privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]), Value::Str("secp256k1".into()), Value::Null);
+        let signature: crate::value::Dict = self.ecdsa(&digest[digest.char_indices().rev().nth(63).unwrap_or_default().0..], &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..], "secp256k1", None);
         // assign to bare locals before padStart — the php transpiler's str_pad regex only
         // matches a simple identifier, an expression form leaks a raw padStart() call
         let rRaw: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -3400,7 +3400,7 @@ impl Sxbet {
             // return the freshly-seeded book immediately instead of blocking until the next publication
             client.resolve(Value::from(self.orderbooks.lookup(&sym)), messageHash.as_str());
         }
-        let mut orderbook: Value = crate::exchange_stubs::ws_await_flight(&future).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = crate::exchange_stubs::ws_await_flight(&future).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

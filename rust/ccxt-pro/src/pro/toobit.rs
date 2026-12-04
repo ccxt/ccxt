@@ -963,7 +963,7 @@ impl Toobit {
             m
         });
         let __ws_arg_7 = self.extend(Value::Map(request), &[&paramsChannel]);
-        let mut orderbook: Value = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_7, &messageHashes, Value::Null).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_7, &messageHashes, Value::Null).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1157,7 +1157,7 @@ impl Toobit {
         }
         let messageHash: String = format!("{}{}", type_var, ":fetchBalanceSnapshot");
         if !(__ch.has_future(messageHash.as_str())) {
-            client.future(messageHash.as_str());
+            __ch.future(messageHash.as_str());
             self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash), marketType]);
         }
 }
@@ -1256,8 +1256,8 @@ impl Toobit {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            client.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":fetchBalanceSnapshot").into())));
-            client.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":balance").into()))); // we should also resolve right away after snapshot, so user doesn't double-fetch balance
+            __ch.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":fetchBalanceSnapshot").into())));
+            __ch.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":balance").into()))); // we should also resolve right away after snapshot, so user doesn't double-fetch balance
         }
 }
 
@@ -1549,7 +1549,7 @@ impl Toobit {
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = format!("{}{}", Value::from(type_var), ":fetchPositionsSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash), Value::from(type_var)]);
             }
         }  else {
@@ -1579,7 +1579,7 @@ impl Toobit {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&cache), None);
-            client.resolve(Value::from(&cache), &(Value::Str(format!("{}{}", type_var, ":positions").into())));
+            __ch.resolve(Value::from(&cache), &(Value::Str(format!("{}{}", type_var, ":positions").into())));
         }
 }
 

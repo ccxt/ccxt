@@ -603,7 +603,7 @@ impl Onetrading {
 })]));
             m
         });
-        let mut orderbook: Value = self.watch_many(messageHash.as_str(), &mut request, subscriptionHash.as_str(), &[&Value::from(vec![Value::from(symbolValue)]), &Value::Dict(params)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_many(messageHash.as_str(), &mut request, subscriptionHash.as_str(), &[&Value::from(vec![Value::from(symbolValue)]), &Value::Dict(params)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

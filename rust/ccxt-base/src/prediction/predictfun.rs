@@ -2563,7 +2563,7 @@ impl Predictfun {
  * @returns {string} the 65 byte signature, 0x prefixed
  */
     pub fn sign_hash(&self, hash: &str, privateKey: &str) -> Option<String> {
-        let signature: crate::value::Dict = ecdsa(Value::from(&hash[hash.char_indices().rev().nth(63).unwrap_or_default().0..]), Value::from(&privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]), Value::Str("secp256k1".into()), Value::Null);
+        let signature: crate::value::Dict = self.ecdsa(&hash[hash.char_indices().rev().nth(63).unwrap_or_default().0..], &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..], "secp256k1", None);
         // assign before padStart so the php str_pad regex matches, it only handles a bare identifier
         let rRaw: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let sRaw: String = self.safe_string_k(&signature, "s", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -3635,7 +3635,7 @@ impl Predictfun {
         let fields: Value = Value::from(__yd0);
         let payload: String = format!("{}{}", Value::Str("02".into()), self.rlp_encode_list(fields.clone()));
         let hashHex: Value = Value::from(self.hash(self.base16_to_binary(Value::from(payload), &[]), "keccak", &[Value::Str("hex".into())]));
-        let signature: crate::value::Dict = ecdsa(hashHex, self.remove0x_prefix(Value::from(privateKey)), Value::Str("secp256k1".into()), Value::Null);
+        let signature: crate::value::Dict = self.ecdsa(hashHex.as_str().unwrap_or(""), self.remove0x_prefix(Value::from(privateKey)).as_str().unwrap_or(""), "secp256k1", None);
         let rHex: Option<String> = self.pad_hex_to_even(self.safe_string_k(&signature, "r", &[Value::Str("".into())])).as_str().map(str::to_owned);
         let sHex: Option<String> = self.pad_hex_to_even(self.safe_string_k(&signature, "s", &[Value::Str("".into())])).as_str().map(str::to_owned);
         let yParity: Option<i64> = self.safe_integer_k(&signature, "v", &[]).as_i64();

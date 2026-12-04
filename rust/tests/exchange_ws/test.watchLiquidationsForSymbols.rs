@@ -29,8 +29,8 @@ pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, mut skippedPro
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::from(vec![symbol.clone()])]).await;
             now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-            let isArray: Value = Value::Bool(matches!(&response, Value::Arr(_)));
-            assert!(crate::test_helpers::is_true(&(isArray)));
+            let mut isArray: Value = Value::Bool(matches!(&response, Value::Arr(_)));
+            assert!(isArray.as_bool() == Some(true));
             let m3: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), "() returned ").into()), Value::Int(response.len() as i64)).into()), " liquidations").into()));
             println!("{}", m3);
             {

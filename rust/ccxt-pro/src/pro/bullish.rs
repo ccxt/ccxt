@@ -741,7 +741,7 @@ impl Bullish {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let mut orderbook: Value = self.watch_public(url.as_str(), messageHash.as_str(), &[Value::Map(request), params]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public(url.as_str(), messageHash.as_str(), &[Value::Map(request), params]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

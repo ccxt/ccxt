@@ -477,7 +477,7 @@ impl Blofin {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), callerMethodName.map(Value::from).unwrap_or(Value::Null)).into()), "() at this moment ").into()),
                 channelName.map(Value::from).unwrap_or(Value::Null)).into()), " is not supported, coming soon")));
         }
-        let mut orderbook: Value = self.watch_multiple_wrapper(true, channelName.as_deref().unwrap_or_default(), callerMethodName.as_deref().unwrap_or_default(), &[&symbols, &Value::Dict(paramsChannel)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multiple_wrapper(true, channelName.as_deref().unwrap_or_default(), callerMethodName.as_deref().unwrap_or_default(), &[&symbols, &Value::Dict(paramsChannel)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

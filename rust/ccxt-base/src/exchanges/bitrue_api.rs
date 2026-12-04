@@ -133,8 +133,8 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `spotV2PrivateGetMyTrades` implicit endpoint.
-    pub async fn spot_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("spot_v2_private_get_my_trades".into()), optional_args).await
+    pub async fn spot_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("spot_v2_private_get_my_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiV1PublicGetPing` implicit endpoint.
@@ -168,8 +168,8 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `fapiV2PrivateGetMyTrades` implicit endpoint.
-    pub async fn fapi_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("fapi_v2_private_get_my_trades".into()), optional_args).await
+    pub async fn fapi_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("fapi_v2_private_get_my_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `fapiV2PrivateGetOpenOrders` implicit endpoint.
@@ -268,8 +268,8 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `dapiV2PrivateGetMyTrades` implicit endpoint.
-    pub async fn dapi_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("dapi_v2_private_get_my_trades".into()), optional_args).await
+    pub async fn dapi_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("dapi_v2_private_get_my_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `dapiV2PrivateGetOpenOrders` implicit endpoint.

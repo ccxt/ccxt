@@ -537,7 +537,7 @@ impl Hitbtc {
 }));
             m
         });
-        let mut orderbook: Value = self.subscribe_public(name.as_deref().unwrap_or_default(), "orderbooks", &[&Value::from(vec![symbol]), &self.deep_extend(Value::Map(request), &[&paramsOmitted])]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe_public(name.as_deref().unwrap_or_default(), "orderbooks", &[&Value::from(vec![symbol]), &self.deep_extend(Value::Map(request), &[&paramsOmitted])]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

@@ -1073,7 +1073,7 @@ impl Bitvavo {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        let mut orderbook: Value = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Map(subscription)).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1140,7 +1140,7 @@ impl Bitvavo {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        let mut orderbook: Value = self.watch_multiple(url.as_deref(), &messageHashes, &message, &messageHashes, Value::Map(subscription)).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multiple(url.as_deref(), &messageHashes, &message, &messageHashes, Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1314,7 +1314,7 @@ impl Bitvavo {
             orderbook.cache_push(message);
         }  else {
             self.handle_order_book_message(&client, message.as_map().unwrap_or(&Default::default()), &mut orderbook);
-            client.resolve(Value::from(&orderbook), messageHash.as_str());
+            __ch.resolve(Value::from(&orderbook), messageHash.as_str());
         }
 }
 
@@ -1340,7 +1340,7 @@ impl Bitvavo {
             m
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[&params]);
-        let mut orderbook: Value = self.watch(url.as_deref(), &messageHash[..], __ws_arg_0, &messageHash[..], subscription).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &messageHash[..], __ws_arg_0, &messageHash[..], subscription).await.into();
         return orderbook.limit();
 
     Value::Null
@@ -1394,7 +1394,7 @@ impl Bitvavo {
         }
         let __resolved_orderbook = Value::from(&orderbook);
         CacheStore::put(&mut self.orderbooks, &symbol, orderbook);
-        client.resolve(__resolved_orderbook, messageHash.as_str());
+        __ch.resolve(__resolved_orderbook, messageHash.as_str());
         // getBook is a one-shot request but this.watch tracks it as a persistent
         // subscription - drop it so a later unsubscribe/subscribe re-fetches the snapshot
         // instead of suppressing the request as an already-active subscription

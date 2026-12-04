@@ -2231,7 +2231,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if (__ch.has_subscription(allMessageHash.as_str())) {
                 __ch.remove_subscription(allMessageHash.as_str());
             }
-            client.resolve(Value::Bool(true), allMessageHash.as_str());
+            __ch.resolve(Value::Bool(true), allMessageHash.as_str());
             let tickersStructure: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("topic".to_string(), Value::Str("ticker".into()));

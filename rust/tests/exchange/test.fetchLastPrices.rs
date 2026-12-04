@@ -33,10 +33,10 @@ if _try_result.is_err() {
         while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (values.len() as i64) } {
         // todo: symbol check here
         testLastPrice(exchange.clone(), skippedProperties.clone(), method.clone(), values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), checkedSymbol.clone());
-        atLeastOnePassed = Value::Bool(is_true(&atLeastOnePassed) || (exchange.safe_number(values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), Value::Str("price".into()), &[]).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)));
+        atLeastOnePassed = Value::Bool(atLeastOnePassed.as_bool() == Some(true) || (exchange.safe_number(values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), Value::Str("price".into()), &[]).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)));
     }
     }
-    assert!(crate::test_helpers::is_true(&(atLeastOnePassed)));
+    assert!(atLeastOnePassed.as_bool() == Some(true));
     return Value::Bool(true);
 
     Value::Null

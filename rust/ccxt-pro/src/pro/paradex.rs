@@ -812,7 +812,7 @@ if _try_result.is_err() {
             if (__ch.has_subscription(requestHash.as_str())) {
                 __ch.remove_subscription(requestHash.as_str());
             }
-            client.resolve(message, requestHash.as_str());
+            __ch.resolve(message, requestHash.as_str());
         }
 }
 
@@ -880,7 +880,7 @@ if _try_result.is_err() {
         }
         }
         self.clean_cache(subscription);
-        client.resolve(Value::Bool(true), &Value::from(unsubHash));
+        __ch.resolve(Value::Bool(true), &Value::from(unsubHash));
 }
 
 /*
@@ -1297,7 +1297,7 @@ if _try_result.is_err() {
             messageHashes.push(Value::Str(format!("{}{}", "orderbook:", (market).symbol).into()));
         }
         }
-        let mut orderbook: Value = self.subscribe_channels(url.as_deref().unwrap_or_default(), &messageHashes, &channels, &[&Value::Dict(paramsDeltas)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe_channels(url.as_deref().unwrap_or_default(), &messageHashes, &channels, &[&Value::Dict(paramsDeltas)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

@@ -3169,9 +3169,9 @@ impl crate::exchange::DerivedExchange for Binance {
             let mut signature: Option<String> = None;
             if self.secret.as_str().unwrap_or("").contains("PRIVATE KEY") {
                 if ((self.secret.len() as i64) as f64) > ((120i64) as f64) {
-                    signature = self.encode_uri_component(Value::from(rsa(query.clone(), self.secret.clone(), Value::Str("sha256".into())))).as_str().map(str::to_owned);
+                    signature = self.encode_uri_component(Value::from(self.rsa(query.as_str().unwrap_or(""), self.secret.as_str().unwrap_or(""), "sha256"))).as_str().map(str::to_owned);
                 }  else {
-                    signature = self.encode_uri_component(Value::from(eddsa(self.encode(&query), self.secret.clone(), Value::Str("ed25519".into())))).as_str().map(str::to_owned);
+                    signature = self.encode_uri_component(Value::from(self.eddsa(self.encode(&query), &self.secret, "ed25519"))).as_str().map(str::to_owned);
                 }
             }  else {
                 signature = Some(self.hmac(self.encode(&query), self.encode(&self.secret), "sha256", &[]));

@@ -274,6 +274,7 @@ impl Hashkey {
     }
 
     pub fn handle_ohlcv(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message: &indexmap::IndexMap<String, Value> = message;
         //
         //     {
@@ -329,7 +330,7 @@ impl Hashkey {
         }
         }
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv:", symbol).into()), ":").into()), timeframe.as_deref().unwrap_or("null"));
-        client.resolve(Value::from(&stored), messageHash.as_str());
+        __ch.resolve(Value::from(&stored), messageHash.as_str());
 }
 
     pub fn parse_ws_ohlcv(&self, mut ohlcv: Value, market: Option<&crate::types::Market>) -> crate::value::List {
@@ -367,6 +368,7 @@ impl Hashkey {
     }
 
     pub fn handle_ticker(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -403,7 +405,7 @@ impl Hashkey {
         let symbol: String = self.safe_string_k(&ticker, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", "ticker:", symbol);
         { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::Dict(ticker)); }
-        client.resolve((if let (__m, Some(__k)) = (&self.tickers, Some(symbol.as_str())) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
+        __ch.resolve((if let (__m, Some(__k)) = (&self.tickers, Some(symbol.as_str())) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
 }
 
 /*
@@ -446,6 +448,7 @@ impl Hashkey {
     }
 
     pub fn handle_trades(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message: &indexmap::IndexMap<String, Value> = message;
         //
         //     {
@@ -493,7 +496,7 @@ impl Hashkey {
             }
         }
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", "trades", ":").into()), symbol);
-        client.resolve(Value::from(&stored), messageHash.as_str());
+        __ch.resolve(Value::from(&stored), messageHash.as_str());
 }
 
 /*
@@ -529,6 +532,7 @@ impl Hashkey {
     }
 
     pub fn handle_order_book(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __pro_message: &indexmap::IndexMap<String, Value> = message;
         //
         //     {
@@ -578,7 +582,7 @@ impl Hashkey {
             Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }));
         let __resolved_orderbook = Value::from(&orderbook);
         CacheStore::put(&mut self.orderbooks, &symbol, orderbook);
-        client.resolve(__resolved_orderbook, messageHash.as_str());
+        __ch.resolve(__resolved_orderbook, messageHash.as_str());
 }
 
 /*
@@ -624,6 +628,7 @@ impl Hashkey {
     }
 
     pub fn handle_order(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         // swap
         //     {
@@ -666,10 +671,10 @@ impl Hashkey {
         let parsed: crate::value::Dict = self.parse_ws_order(message, None);
         self.orders.append(Value::from(&parsed));
         let messageHash: String = "orders".to_string();
-        client.resolve(Value::from(&self.orders), messageHash.as_str());
+        __ch.resolve(Value::from(&self.orders), messageHash.as_str());
         let symbol: String = self.safe_string_k(&parsed, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let symbolSpecificMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol);
-        client.resolve(Value::from(&self.orders), symbolSpecificMessageHash.as_str());
+        __ch.resolve(Value::from(&self.orders), symbolSpecificMessageHash.as_str());
 }
 
     pub fn parse_ws_order(&self, order: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -768,6 +773,7 @@ impl Hashkey {
     }
 
     pub fn handle_my_trade(&mut self, client: &Value, mut message: Value, optional_args: &[Value]) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let subscription = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -795,10 +801,10 @@ impl Hashkey {
         let parsed: crate::value::Dict = self.parse_ws_trade(message, None);
         self.myTrades.append(Value::from(&parsed));
         let messageHash: String = "myTrades".to_string();
-        client.resolve(Value::from(&self.myTrades), messageHash.as_str());
+        __ch.resolve(Value::from(&self.myTrades), messageHash.as_str());
         let symbol: String = self.safe_string_k(&parsed, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let symbolSpecificMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol);
-        client.resolve(Value::from(&self.myTrades), symbolSpecificMessageHash.as_str());
+        __ch.resolve(Value::from(&self.myTrades), symbolSpecificMessageHash.as_str());
 }
 
     pub fn parse_ws_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -920,6 +926,7 @@ impl Hashkey {
     }
 
     pub fn handle_position(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         //     {
         //         "e": "outboundContractPositionInfo",
@@ -947,9 +954,9 @@ impl Hashkey {
         let parsed: crate::value::Dict = self.parse_ws_position(message, None);
         self.positions.append(Value::from(&parsed));
         let messageHash: String = "positions".to_string();
-        client.resolve(Value::from(&parsed), messageHash.as_str());
+        __ch.resolve(Value::from(&parsed), messageHash.as_str());
         let symbol: String = self.safe_string_k(&parsed, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        client.resolve(Value::Dict(parsed), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol).into())));
+        __ch.resolve(Value::Dict(parsed), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol).into())));
 }
 
     pub fn parse_ws_position(&self, mut position: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -1043,7 +1050,7 @@ impl Hashkey {
         if snapshot {
             let messageHash: String = format!("{}{}", Value::from(type_var), ":fetchBalanceSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash), Value::from(type_var)]);
             }
         }
@@ -1069,11 +1076,12 @@ impl Hashkey {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            client.resolve((if let Some(__k) = type_var.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", "balance:", type_var).into())));
+            __ch.resolve((if let Some(__k) = type_var.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", "balance:", type_var).into())));
         }
 }
 
     pub fn handle_balance(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         //
@@ -1117,7 +1125,7 @@ impl Hashkey {
         }
         { let __be_tmp = Value::Dict(self.safe_balance(Value::Map(balance))); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.to_string(), __be_tmp); } }
         let messageHash: String = format!("{}{}", "balance:", type_var);
-        client.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
+        __ch.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
 }
 
     pub async fn authenticate(&mut self, optional_args: &[&Value]) -> Value {

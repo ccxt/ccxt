@@ -1507,7 +1507,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             &[Value::Str("0x0".into())]))), self.rlp_encode_bytes(self.remove0x_prefix(self.safe_string_k(tx, "data", &[Value::Str("0x".into())]))), accessList.map(Value::from).unwrap_or(Value::Null)]);
         let payload: String = format!("{}{}", Value::Str("02".into()), self.rlp_encode_list(Value::Arr(fields.clone())));
         let hashHex: Value = Value::from(self.hash(self.base16_to_binary(Value::from(payload), &[]), "keccak", &[Value::Str("hex".into())]));
-        let signature: crate::value::Dict = ecdsa(hashHex, self.remove0x_prefix(Value::from(privateKey)), Value::Str("secp256k1".into()), Value::Null);
+        let signature: crate::value::Dict = self.ecdsa(hashHex.as_str().unwrap_or(""), self.remove0x_prefix(Value::from(privateKey)).as_str().unwrap_or(""), "secp256k1", None);
         let rHexRaw: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if (rHexRaw == "") {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " signEvmTransaction() missing rHex")));
@@ -2026,7 +2026,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         });
         let encoded: crate::value::Bytes = self.eth_encode_structured_data(Value::Map(domain), types, message);
         let digest: Value = Value::from(self.hash(&encoded, "keccak", &[Value::Str("hex".into())]));
-        let signature: crate::value::Dict = ecdsa(digest, self.remove0x_prefix(self.privateKey.clone()), Value::Str("secp256k1".into()), Value::Null);
+        let signature: crate::value::Dict = self.ecdsa(digest.as_str().unwrap_or(""), self.remove0x_prefix(self.privateKey.clone()).as_str().unwrap_or(""), "secp256k1", None);
         let rRaw: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let sRaw: String = self.safe_string_k(&signature, "s", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let r: String = format!("{:0>64}", rRaw);
@@ -4485,7 +4485,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             // return the freshly-seeded book immediately instead of blocking until the next delta
             client.resolve(Value::from(self.orderbooks.lookup(&sym)), messageHash.as_str());
         }
-        let mut orderbook: Value = crate::exchange_stubs::ws_await_flight(&future).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = crate::exchange_stubs::ws_await_flight(&future).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

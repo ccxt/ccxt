@@ -901,10 +901,10 @@ impl Deribit {
         let paramsGroup: crate::value::Dict = groupparamsGroupVariable.1;
         if useDepthEndpoint {
             let depthDescriptor: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", group.as_deref().unwrap_or("null"), ".").into()), depth.as_deref().unwrap_or("null")).into()), ".").into()), interval.as_deref().unwrap_or("null"));
-            let mut depthOrderbook: Value = self.watch_multiple_wrapper("book", Some(depthDescriptor.as_str()), &[&symbols, &Value::Dict(paramsGroup)]).await;
+            let mut depthOrderbook: Option<crate::pro::order_book::Book> = self.watch_multiple_wrapper("book", Some(depthDescriptor.as_str()), &[&symbols, &Value::Dict(paramsGroup)]).await.into();
             return depthOrderbook.limit();
         }
-        let mut orderbook: Value = self.watch_multiple_wrapper("book", interval.as_deref(), &[&symbols, &Value::Dict(paramsUseDepthEndpoint)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multiple_wrapper("book", interval.as_deref(), &[&symbols, &Value::Dict(paramsUseDepthEndpoint)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

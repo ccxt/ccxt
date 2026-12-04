@@ -1031,6 +1031,7 @@ impl Gemini {
 }
 
     pub fn handle_order(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __message_empty = Vec::new();
         let message = message.as_array().unwrap_or(&__message_empty);
         //
@@ -1072,7 +1073,7 @@ impl Gemini {
             self.orders.append(Value::Dict(order));
         }
         }
-        client.resolve(Value::from(&self.orders), messageHash.as_str());
+        __ch.resolve(Value::from(&self.orders), messageHash.as_str());
 }
 
     pub fn parse_ws_order(&self, order: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {

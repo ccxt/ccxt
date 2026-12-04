@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -23,5 +22,5 @@ pub fn testUrlencodeWithArrayRepeat() {
     let expected2a: String = "a=1&product_ids=AA&product_ids=BB".to_string();
     let expected2b: String = "product_ids=AA&product_ids=BB&a=1".to_string();
     let result2: String = exchange.urlencode_with_array_repeat(dict2);
-    assert!(crate::test_helpers::is_true(&(((result2 == expected2a) || (result2 == expected2b)))));
+    assert!((result2 == expected2a) || (result2 == expected2b));
 }

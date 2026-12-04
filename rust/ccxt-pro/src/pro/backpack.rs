@@ -512,7 +512,7 @@ impl Backpack {
         let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "instruction=", instruction).into()), "&").into()), "timestamp=").into()), ts.as_deref().unwrap_or("null")).into()), "&window=").into()), recvWindow);
         let secretBytes: crate::value::Bytes = self.base64_to_binary(&self.secret, &[]);
         let seed: crate::value::Bytes = crate::value::Bytes(std::sync::Arc::new(secretBytes.0.iter().take(32).cloned().collect()));
-        let signature: String = eddsa(self.encode(Value::from(payload)), &seed, Value::Str("ed25519".into()));
+        let signature: String = self.eddsa(self.encode(Value::from(payload)), &seed, "ed25519");
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("method".to_string(), Value::from(method));
@@ -1607,7 +1607,7 @@ impl Backpack {
             }
         }
         }
-        let mut orderbook: Value = self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[])]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[])]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

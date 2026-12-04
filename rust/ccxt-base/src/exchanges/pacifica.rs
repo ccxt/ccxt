@@ -5284,7 +5284,7 @@ if _try_result.is_err() {
         let messageBytes: crate::value::Bytes = self.encode(message.map(Value::from).unwrap_or(Value::Null));
         let secretBytes: crate::value::Bytes = self.base58_to_binary(Value::from(privateKey), &[]);
         let seed: crate::value::Bytes = crate::value::Bytes(std::sync::Arc::new(secretBytes.0.iter().take(32).cloned().collect()));
-        let signatureBase64: String = eddsa(&messageBytes, &seed, Value::Str("ed25519".into()));
+        let signatureBase64: String = self.eddsa(&messageBytes, &seed, "ed25519");
         let signatureBinary: crate::value::Bytes = self.base64_to_binary(Value::from(signatureBase64), &[]);
         let signatureBase58: Value = Value::from(self.binary_to_base58(&signatureBinary, &[]));
         return signatureBase58.as_str().map(str::to_owned);

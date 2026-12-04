@@ -992,7 +992,7 @@ impl Bitfinex {
         if (limit != Value::Null) {
             request.insert("len".into(), limit); // string, number of price points, '25', '100', default = '25'
         }
-        let mut orderbook: Value = self.subscribe("book", symbol.as_str().unwrap_or_default(), &[self.deep_extend(Value::Map(request), &[params])]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe("book", symbol.as_str().unwrap_or_default(), &[self.deep_extend(Value::Map(request), &[params])]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1168,7 +1168,7 @@ impl Bitfinex {
         }
         }
         let payload: String = stringArray.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(":");
-        let localChecksum: i64 = self.crc32(&[Value::from(payload), Value::Bool(true)]);
+        let localChecksum: i64 = self.crc32(&payload, true);
         let responseChecksum: Option<i64> = self.safe_integer(message, Value::Int(2), &[]).as_i64();
         if (responseChecksum != Some(localChecksum)) {
             client.remove_subscription(messageHash.as_str());

@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -31,7 +30,7 @@ pub fn testMergeBalanceAccount() {
         m
     });
     result = exchange.extend(Value::Dict(exchange.merge_balance_account((if let Value::Dict(__d) = result { __d } else { Default::default() }), Value::Str("BTC".into()), btcAccount)), &[]);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("1")))));
+    assert!((exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("1")));
     let btcAccount2: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("free".to_string(), Value::Str("2".into()));
@@ -40,25 +39,25 @@ pub fn testMergeBalanceAccount() {
         m
     });
     result = exchange.extend(Value::Dict(exchange.merge_balance_account((if let Value::Dict(__d) = result { __d } else { Default::default() }), Value::Str("BTC".into()), btcAccount2)), &[]);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("3")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("used".into()), &[]).as_str() == Some("0.75")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("total".into()), &[]).as_str() == Some("2.25")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("debt".into()), &[]).as_str() == Some("0.1")))));
+    assert!((exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("3")));
+    assert!((exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("used".into()), &[]).as_str() == Some("0.75")));
+    assert!((exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("total".into()), &[]).as_str() == Some("2.25")));
+    assert!((exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("debt".into()), &[]).as_str() == Some("0.1")));
     let usdtAccount: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("free".to_string(), Value::Str("5".into()));
         m
     });
     result = exchange.extend(Value::Dict(exchange.merge_balance_account((if let Value::Dict(__d) = result { __d } else { Default::default() }), Value::Str("USDT".into()), usdtAccount)), &[]);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("5")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("used".into()), &[]) == Value::Null))));
+    assert!((exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("5")));
+    assert!((exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("used".into()), &[]) == Value::Null));
     let keys: Value = Value::Array(result.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(keys.len() as i64).as_f64() == Some(2.0)))));
+    assert!((Value::Int(keys.len() as i64).as_f64() == Some(2.0)));
     // the merged dict is a regular safeBalance input. safeBalance parses to a number,
     // and each port spells that number differently (JS "3", PHP "3.0"), so assert on
     // the parsed value rather than on its string form
     let balance: Value = Value::Dict(exchange.safe_balance(result));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_number(balance.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_f64() == exchange.parse_number(Value::Str("3".into()), &[]).as_f64()))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_number(balance.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), Value::Str("USDT".into()), &[]).as_f64() == exchange.parse_number(Value::Str("5".into()), &[]).as_f64()))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_number(balance.as_map().and_then(|__m| __m.get("debt")).cloned().unwrap_or(Value::Null), Value::Str("BTC".into()), &[]).as_f64() == exchange.parse_number(Value::Str("0.1".into()), &[]).as_f64()))));
+    assert!((exchange.safe_number(balance.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_f64() == exchange.parse_number(Value::Str("3".into()), &[]).as_f64()));
+    assert!((exchange.safe_number(balance.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), Value::Str("USDT".into()), &[]).as_f64() == exchange.parse_number(Value::Str("5".into()), &[]).as_f64()));
+    assert!((exchange.safe_number(balance.as_map().and_then(|__m| __m.get("debt")).cloned().unwrap_or(Value::Null), Value::Str("BTC".into()), &[]).as_f64() == exchange.parse_number(Value::Str("0.1".into()), &[]).as_f64()));
 }

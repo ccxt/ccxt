@@ -766,7 +766,7 @@ impl Pacifica {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&paramsAggLevel]);
-        let mut orderbook: Value = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Null).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Null).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

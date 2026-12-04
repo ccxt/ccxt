@@ -1301,11 +1301,11 @@ impl Bitget {
         if isStockOrUta {
             if let Value::Dict(__d) = &mut paramsCursor { std::sync::Arc::make_mut(__d).insert("uta".into(), Value::Bool(true)); }
         }
-        let mut orderbook: Value = self.watch_public_multiple((isStockOrUta), &messageHashes, Value::from(topics), &[&paramsCursor]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public_multiple((isStockOrUta), &messageHashes, Value::from(topics), &[&paramsCursor]).await.into();
         if incrementalFeed {
             return orderbook.limit();
         }  else {
-            return orderbook;
+            return Value::from(&orderbook);
         }
         Value::Null
         }).await?))
@@ -1434,7 +1434,7 @@ impl Bitget {
                 }
                 }
                 let payload: String = payloadArray.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(":");
-                let calculatedChecksum: i64 = self.crc32(&[Value::from(payload), Value::Bool(true)]);
+                let calculatedChecksum: i64 = self.crc32(&payload, true);
                 if (Some(calculatedChecksum) != responseChecksum) {
                     let __ws_arg_1 = self.orderbook_checksum_message(self.safe_string_k(&market, "symbol", &[Value::Str("".into())]));
                     self.spawn(&[Value::Str("handle_check_sum_error".into()), client.as_value(), Value::from(symbol.as_str()), Value::from(messageHash.as_str()), __ws_arg_1]);
@@ -3683,7 +3683,7 @@ impl Bitget {
         if (__ch.has_future(subMessageHash.as_str())) {
             __ch.reject(error, subMessageHash.as_str());
         }
-        client.resolve(Value::Bool(true), messageHash.as_str());
+        __ch.resolve(Value::Bool(true), messageHash.as_str());
 }
 
     pub fn handle_trades_un_subscription(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
@@ -3715,7 +3715,7 @@ impl Bitget {
         if (__ch.has_future(subMessageHash.as_str())) {
             __ch.reject(error, subMessageHash.as_str());
         }
-        client.resolve(Value::Bool(true), messageHash.as_str());
+        __ch.resolve(Value::Bool(true), messageHash.as_str());
 }
 
     pub fn handle_ticker_un_subscription(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
@@ -3747,7 +3747,7 @@ impl Bitget {
         if (__ch.has_future(subMessageHash.as_str())) {
             __ch.reject(error, subMessageHash.as_str());
         }
-        client.resolve(Value::Bool(true), messageHash.as_str());
+        __ch.resolve(Value::Bool(true), messageHash.as_str());
 }
 
     pub fn handle_ohlcv_un_subscription(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {

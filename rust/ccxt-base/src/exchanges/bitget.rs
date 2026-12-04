@@ -14191,7 +14191,7 @@ if _try_result.is_err() {
         //         }
         //     }
         //
-        let data: Value = self.safe_value_k(&response, "data", &[]);
+        let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         if (uta == true) {
             let fills: crate::value::List = self.safe_list_k_t(&data, "list");
             return Value::Arr(self.parse_trades(&fills, Some(&market), &[&Value::from(since), &Value::from(limit)]));
@@ -14202,7 +14202,7 @@ if _try_result.is_err() {
             let fills: crate::value::List = self.safe_list_k_t(&data, "fills");
             return Value::Arr(self.parse_trades(&fills, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         }
-        return Value::Arr(self.parse_trades(data, Some(&market), &[&Value::from(since), &Value::from(limit)]));
+        return Value::Arr(self.parse_trades(self.safe_list_k(&response, "data", &[Value::from(vec![])]), Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

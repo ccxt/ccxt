@@ -1126,6 +1126,7 @@ impl Okx {
     }
 
     pub fn handle_ticker(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message: &indexmap::IndexMap<String, Value> = message;
         //
         //     {
@@ -1181,7 +1182,7 @@ impl Okx {
         }
         if (channel.is_some()) {
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", channel.as_deref().unwrap_or("null"), "::").into()), symbol.as_deref().unwrap_or("null"));
-            client.resolve(Value::Map(newTickers), messageHash.as_str());
+            __ch.resolve(Value::Map(newTickers), messageHash.as_str());
         }
 }
 
@@ -1253,6 +1254,7 @@ impl Okx {
     }
 
     pub fn handle_bid_ask(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         // tickers
         //
@@ -1304,7 +1306,7 @@ impl Okx {
             if let Value::Dict(__d) = &mut self.bidsasks { std::sync::Arc::make_mut(__d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::from(&parsedTicker)); }
         }
         let messageHash: String = format!("{}{}", "bidask::", symbol.as_deref().unwrap_or("null"));
-        client.resolve(Value::Dict(parsedTicker), messageHash.as_str());
+        __ch.resolve(Value::Dict(parsedTicker), messageHash.as_str());
 }
 
     pub fn parse_ws_bid_ask(&self, ticker: &crate::value::Dict, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -2076,7 +2078,7 @@ impl Okx {
             });
             self.watch_multiple(url.as_deref(), &resyncHashes, Value::Map(unsubscribeRequest), &resyncHashes, Value::Null).await;
         }
-        let mut orderbook: Value = self.watch_multiple(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multiple(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2384,7 +2386,7 @@ impl Okx {
                 if !(__ch.has_subscription(messageHash.as_str())) {
                     break;
                 }
-                client.resolve(Value::from(&snapshotBook), messageHash.as_str());
+                __ch.resolve(Value::from(&snapshotBook), messageHash.as_str());
             }
             }
         }  else if (action.as_deref() == Some("update")) {
@@ -2401,7 +2403,7 @@ impl Okx {
                         __ch.add_subscription(messageHash.as_str(), Value::Str("resync".into()));
                         break;
                     }
-                    client.resolve(Value::from(&updatedBook), messageHash.as_str());
+                    __ch.resolve(Value::from(&updatedBook), messageHash.as_str());
                 }
                 }
             }
@@ -2425,7 +2427,7 @@ impl Okx {
                     let timestamp: Option<i64> = self.safe_integer_k(&update, "ts", &[]).as_i64();
                     let snapshot: crate::value::Dict = self.parse_order_book(&update, Value::from(symbol.as_str()), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into()), Value::Int(0), Value::Int(1)]);
                     bboBook.reset(Value::Dict(snapshot));
-                    client.resolve(Value::from(&bboBook), messageHash.as_str());
+                    __ch.resolve(Value::from(&bboBook), messageHash.as_str());
                 }
                 }
             }

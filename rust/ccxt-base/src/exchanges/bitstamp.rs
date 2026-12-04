@@ -456,8 +456,8 @@ impl crate::exchange::DerivedExchange for Bitstamp {
             let mut keys: Vec<Value> = Value::Array(itemDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_8: bool = true;
-                while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (keys.len() as i64) } {
+                let mut __for_first_9: bool = true;
+                while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (keys.len() as i64) } {
                 let currentKey: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
                 if currentKey.as_deref().unwrap_or_default().contains("_") {
                     let marketId: Option<String> = (if let Some(__s) = currentKey.as_deref() { Some(__s.replace("_", "")) } else { None });
@@ -708,53 +708,6 @@ impl crate::exchange::DerivedExchange for Bitstamp {
 
     None
 }
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
-        let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(fee.clone()).as_map().cloned().unwrap_or_default();
-        let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
-        let feeEntries: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(fee));
-        let mut networks: indexmap::IndexMap<String, Value> = ({
-            let m = indexmap::IndexMap::new();
-            m
-        });
-        {
-                        let mut j: i64 = 0;
-            let mut __for_first_7: bool = true;
-            while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < (feeEntries.len() as i64) } {
-            let networkEntry: crate::value::Dict = feeEntries.get(j as usize).cloned().unwrap_or_default();
-            let networkCode: Option<String> = self.network_id_to_code(self.safe_string_k(&networkEntry, "network", &[]).as_str(), code.as_deref());
-            let withdrawFee: Option<f64> = self.safe_number_k(&networkEntry, "fee", &[]).as_f64();
-            result.insert("withdraw".into(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), Value::from(withdrawFee));
-        m.insert("percentage".to_string(), Value::Null);
-    m
-}));
-            if (networkCode.is_some()) {
-                networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), Value::from(withdrawFee));
-        m.insert("percentage".to_string(), Value::Null);
-    m
-}));
-        m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), Value::Null);
-        m.insert("percentage".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-            }
-        }
-        }
-        result.insert("networks".into(), Value::Map(networks));
-        return Some(std::sync::Arc::new(result));
-
-    None
-}
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
         let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
@@ -887,7 +840,6 @@ impl crate::exchange_generated::ExchangeBase for Bitstamp {
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_currencies" => Value::Dict(self.parse_currencies(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_deposit_withdraw_fee" => Value::Dict(self.parse_deposit_withdraw_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate_history" => Value::Dict(self.parse_funding_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -3599,11 +3551,71 @@ impl Bitstamp {
         //     ]
         //
         let responseByCurrencyId: crate::value::Dict = self.group_by(response, Value::Str("currency".into()), &[]);
-        return self.parse_deposit_withdraw_fees(&responseByCurrencyId, &[Value::from(codes)]);
+        let mut keys: Vec<Value> = Value::Array(responseByCurrencyId.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut depositWithdrawFees: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_8: bool = true;
+            while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (keys.len() as i64) } {
+            let currencyId: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
+            let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
+            if (codes.is_none()) || (self.in_array(&code, &codes)) {
+                let feeEntries: crate::value::List = self.safe_list_t(&responseByCurrencyId, Value::from(currencyId.as_deref()));
+                let feeEntriesLength: i64 = feeEntries.len() as i64;
+                let mut networks: indexmap::IndexMap<String, Value> = ({
+                    let m = indexmap::IndexMap::new();
+                    m
+                });
+                let mut withdrawFee: Option<f64> = None;
+                {
+                                        let mut j: i64 = 0;
+                    let mut __for_first_7: bool = true;
+                    while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < feeEntriesLength } {
+                    let networkEntry: crate::value::Dict = (if let Some(Value::Dict(__m)) = feeEntries.get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                    let networkCode: Option<String> = self.network_id_to_code(self.safe_string_k(&networkEntry, "network", &[]).as_str(), code.as_deref());
+                    withdrawFee = self.safe_number_k(&networkEntry, "fee", &[]).as_f64();
+                    if (networkCode.is_some()) {
+                        networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("withdraw".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("fee".to_string(), Value::from(withdrawFee));
+        m.insert("percentage".to_string(), Value::Null);
+    m
+}));
+        m.insert("deposit".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("fee".to_string(), Value::Null);
+        m.insert("percentage".to_string(), Value::Null);
+    m
+}));
+    m
+}));
+                    }
+                }
+                }
+                let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(Value::Arr(feeEntries)).as_map().cloned().unwrap_or_default();
+                if feeEntriesLength > 0 {
+                    result.insert("withdraw".into(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("fee".to_string(), Value::from(withdrawFee));
+        m.insert("percentage".to_string(), Value::Null);
+    m
+}));
+                }
+                result.insert("networks".into(), Value::Map(networks));
+                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(result));
+            }
+        }
+        }
+        return Value::Map(depositWithdrawFees);
         Value::Null
         }).await?))
     }
-
 
 /*
  * @method
@@ -4523,8 +4535,8 @@ impl Bitstamp {
                 let mut keys: Vec<Value> = Value::Array(errorDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_9: bool = true;
-                    while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (keys.len() as i64) } {
+                    let mut __for_first_10: bool = true;
+                    while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (keys.len() as i64) } {
                     let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
                     let value: Value = self.safe_value(&error, Value::from(key.as_deref()), &[]);
                     if (matches!(&value, Value::Arr(_))) {
@@ -4545,8 +4557,8 @@ impl Bitstamp {
                 let all: crate::value::List = self.safe_list_k_t(&reasonInner, "__all__");
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_10: bool = true;
-                    while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (all.len() as i64) } {
+                    let mut __for_first_11: bool = true;
+                    while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (all.len() as i64) } {
                     std::sync::Arc::make_mut(&mut errors).push(all.get(i as usize).cloned().unwrap_or(Value::Null));
                 }
                 }
@@ -4558,8 +4570,8 @@ impl Bitstamp {
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_11: bool = true;
-                while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (errors.len() as i64) } {
+                let mut __for_first_12: bool = true;
+                while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (errors.len() as i64) } {
                 let value: Option<String> = self.safe_string_opt(&errors, Value::Int(i), &[]);
                 self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(value.as_deref()), feedback.as_str());
                 self.throw_broadly_matched_exception(self.exceptions.at("broad"), &value, feedback.as_str());

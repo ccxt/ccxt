@@ -899,7 +899,7 @@ impl Gate {
                 m.insert("limit".to_string(), Value::from(limitResolved));
             m
         });
-        let mut orderbook: Value = self.subscribe_public(url.as_deref(), messageHash.as_str(), &payload, Some(channel.as_str()), &[&Value::Dict(query), &Value::Map(subscription)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe_public(url.as_deref(), messageHash.as_str(), &payload, Some(channel.as_str()), &[&Value::Dict(query), &Value::Map(subscription)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2363,7 +2363,7 @@ impl Gate {
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = format!("{}{}", Value::from(type_var), ":fetchPositionsSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash), Value::from(type_var)]);
             }
         }  else {
@@ -2395,7 +2395,7 @@ impl Gate {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&cache), None);
-            client.resolve(Value::from(&cache), &(Value::Str(format!("{}{}", type_var, ":position").into())));
+            __ch.resolve(Value::from(&cache), &(Value::Str(format!("{}{}", type_var, ":position").into())));
         }
 }
 

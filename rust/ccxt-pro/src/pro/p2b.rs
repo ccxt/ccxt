@@ -471,7 +471,7 @@ impl P2b {
         let interval: String = self.safe_string_k(&params, "interval", &[Value::Str("0.001".into())]).as_str().unwrap_or("0.001").to_string();
         let limitResolved: i64 = limit.unwrap_or(100);
         let request: crate::value::List = std::sync::Arc::new(vec![Value::from((market).id.as_deref()), Value::from(limitResolved), Value::from(interval)]);
-        let mut orderbook: Value = self.subscribe(Value::from(name), Value::from(messageHash), &request, &[Value::Dict(params)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(Value::from(name), Value::from(messageHash), &request, &[Value::Dict(params)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

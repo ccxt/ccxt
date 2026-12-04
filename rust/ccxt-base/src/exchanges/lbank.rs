@@ -804,7 +804,7 @@ impl crate::exchange::DerivedExchange for Lbank {
                         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pem".into(), pem.clone()); }
                     }
                 }
-                sign = rsa(uppercaseHash.clone(), pem, Value::Str("sha256".into()));
+                sign = self.rsa(uppercaseHash.as_str().unwrap_or(""), pem.as_str().unwrap_or(""), "sha256");
             }  else if (signatureMethod.as_deref() == Some("HmacSHA256")) {
                 sign = self.hmac(self.encode(uppercaseHash), self.encode(&self.secret), "sha256", &[]);
             }

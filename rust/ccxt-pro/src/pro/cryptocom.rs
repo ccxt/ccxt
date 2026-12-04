@@ -404,7 +404,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             topics.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("book.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), limitString.as_deref().unwrap_or("null")).into()));
         }
         }
-        let mut orderbook: Value = self.watch_public_multiple(&messageHashes, Value::from(topics), &[&Value::Dict(paramsWithFrequency)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public_multiple(&messageHashes, Value::from(topics), &[&Value::Dict(paramsWithFrequency)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -762,6 +762,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn handle_trades(&mut self, client: &Value, message: &Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __message_empty = indexmap::IndexMap::new();
         let message = message.as_map().unwrap_or(&__message_empty);
         //
@@ -816,8 +817,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut channelName: String = (match message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         let marketIdName: String = (match message.get("instrument_name") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         let channelReplaced: String = channelName.replace(format!("{}{}", ".", marketIdName).as_str(), "");
-        client.resolve(Value::from(&stored), symbolSpecificMessageHash.as_deref());
-        client.resolve(Value::from(&stored), channelReplaced.as_str());
+        __ch.resolve(Value::from(&stored), symbolSpecificMessageHash.as_deref());
+        __ch.resolve(Value::from(&stored), channelReplaced.as_str());
 }
 
 /*
@@ -1376,6 +1377,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn handle_orders(&mut self, client: &Value, mut message: Value, optional_args: &[Value]) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let subscription = get_arg(optional_args, 0, Value::Null);
         let __message_empty = indexmap::IndexMap::new();
         let message = message.as_map().unwrap_or(&__message_empty);
@@ -1426,10 +1428,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 self.orders.append(parsed.get(i as usize).cloned().unwrap_or(Value::Null));
             }
             }
-            client.resolve(Value::from(&self.orders), symbolSpecificMessageHash.as_deref());
+            __ch.resolve(Value::from(&self.orders), symbolSpecificMessageHash.as_deref());
             // non-symbol specific
-            client.resolve(Value::from(&self.orders), channel.as_deref()); // channel might have a symbol-specific suffix
-            client.resolve(Value::from(&self.orders), "user.order");
+            __ch.resolve(Value::from(&self.orders), channel.as_deref()); // channel might have a symbol-specific suffix
+            __ch.resolve(Value::from(&self.orders), "user.order");
         }
 }
 
@@ -1505,7 +1507,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = "fetchPositionsSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash)]);
             }
         }  else {
@@ -1532,7 +1534,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&self.positions), None);
-            client.resolve(Value::from(&self.positions), "positions");
+            __ch.resolve(Value::from(&self.positions), "positions");
         }
 }
 

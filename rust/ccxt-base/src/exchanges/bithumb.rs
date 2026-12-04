@@ -755,7 +755,7 @@ impl crate::exchange::DerivedExchange for Bithumb {
                     std::sync::Arc::make_mut(&mut request).insert("query_hash".into(), Value::from(self.hash(self.encode(auth.map(Value::from).unwrap_or(Value::Null)), "sha512", &[])));
                     std::sync::Arc::make_mut(&mut request).insert("query_hash_alg".into(), Value::Str("SHA512".into()));
                 }
-                let token: String = jwt(&request, self.encode(&self.secret), Value::Str("sha256".into()), Value::Bool(false), Value::Null);
+                let token: String = self.jwt(&request, self.encode(&self.secret), "sha256", false, None);
                 requestHeaders.insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", token).into()));
             }  else {
                 let __ws_arg_52 = self.extend(Value::Map({

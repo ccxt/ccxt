@@ -408,7 +408,7 @@ impl Independentreserve {
                 }
             }
             }
-            let calculatedChecksum: i64 = self.crc32(&[Value::from(payload), Value::Bool(false)]);
+            let calculatedChecksum: i64 = self.crc32(&payload, false);
             let responseChecksum: Option<i64> = self.safe_integer_k(&orderBook, "Crc32", &[]).as_i64();
             if (Some(calculatedChecksum) != responseChecksum) {
                 let error: crate::ExchangeError = crate::exchange_errors::checksum_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), self.orderbook_checksum_message(Value::from(symbol.as_str()))));

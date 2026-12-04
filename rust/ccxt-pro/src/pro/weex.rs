@@ -1343,7 +1343,7 @@ impl Weex {
                 m.insert("limit".to_string(), Value::from(limit));
             m
         });
-        let mut orderbook: Value = self.subscribe_public(&messageHashes, Value::from(channels), &[&Value::Bool(isContract), &Value::Dict(paramsDepth), &Value::Map(subscription)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe_public(&messageHashes, Value::from(channels), &[&Value::Bool(isContract), &Value::Dict(paramsDepth), &Value::Map(subscription)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2342,7 +2342,7 @@ impl Weex {
         if fetchBalanceSnapshot {
             let messageHash: String = format!("{}{}", Value::from(type_var), ":fetchBalanceSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash), Value::from(type_var)]);
             }
         }  else {
@@ -2370,7 +2370,7 @@ impl Weex {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            client.resolve((if let Some(__k) = type_var.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":balance").into())));
+            __ch.resolve((if let Some(__k) = type_var.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":balance").into())));
         }
 }
 
@@ -2533,7 +2533,7 @@ impl Weex {
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = "fetchPositionsSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash), params]);
             }
         }  else {
@@ -2556,7 +2556,7 @@ impl Weex {
         // don't remove the future from the .futures cache
         let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
         future.resolve(Value::from(&self.positions), None);
-        client.resolve(Value::from(&self.positions), "positions");
+        __ch.resolve(Value::from(&self.positions), "positions");
 }
 
 /*

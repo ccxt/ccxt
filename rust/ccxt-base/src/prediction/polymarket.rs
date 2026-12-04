@@ -4376,7 +4376,7 @@ impl Polymarket {
 }
 
     pub fn sign_hash(&self, hash: &str, privateKey: &str) -> crate::value::Dict {
-        let signature: crate::value::Dict = ecdsa(Value::from(&hash[hash.char_indices().rev().nth(63).unwrap_or_default().0..]), Value::from(&privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]), Value::Str("secp256k1".into()), Value::Null);
+        let signature: crate::value::Dict = self.ecdsa(&hash[hash.char_indices().rev().nth(63).unwrap_or_default().0..], &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..], "secp256k1", None);
         // assign before padStart so the PHP str_pad regex matches (it only handles a bare identifier)
         let rRaw: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let sRaw: String = self.safe_string_k(&signature, "s", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -4602,6 +4602,7 @@ if _try_result.is_err() {
 }
 
     pub fn handle_order_book_snapshot(&self, mut client: Value, event: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __pro_message: &indexmap::IndexMap<String, Value> = event;
         let tokenId: Option<String> = (match __pro_message.get("asset_id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let outcome: Value = self.token_id_to_symbol(tokenId.as_deref()).map(Value::from).unwrap_or(Value::Null);
@@ -4649,11 +4650,12 @@ if _try_result.is_err() {
                 m.insert("market".to_string(), self.safe_string_k(&outcomeObj, "market", &[]));
             m
         }));
-        client.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "orderbook::", outcome).into())));
-        client.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "ticker::", outcome).into())));
+        __ch.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "orderbook::", outcome).into())));
+        __ch.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "ticker::", outcome).into())));
 }
 
     pub fn handle_order_book_delta(&self, mut client: Value, event: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __pro_message: &indexmap::IndexMap<String, Value> = event;
         let timestamp: Option<i64> = self.parse_poly_timestamp(self.safe_string_k(&event, "timestamp", &[]).as_str()).as_i64();
         let changes: Vec<crate::value::Dict> = crate::value::dict_rows(__pro_message.key_list("price_changes"));
@@ -4691,13 +4693,14 @@ if _try_result.is_err() {
             while { if !__for_first_49 { k += 1; } __for_first_49 = false; k < (updatedSymbols.len() as i64) } {
             let outcome: Option<String> = updatedSymbols.get(k as usize).and_then(Value::as_str).map(str::to_owned);
             let orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.at(&outcome);
-            client.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "orderbook::", outcome.as_deref().unwrap_or("null")).into())));
-            client.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "ticker::", outcome.as_deref().unwrap_or("null")).into())));
+            __ch.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "orderbook::", outcome.as_deref().unwrap_or("null")).into())));
+            __ch.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "ticker::", outcome.as_deref().unwrap_or("null")).into())));
         }
         }
 }
 
     pub fn handle_trade(&mut self, mut client: Value, mut event: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = event.as_map().unwrap_or(&__pro_message_empty);
         let tokenId: Option<String> = (match __pro_message.get("asset_id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
@@ -4739,7 +4742,7 @@ if _try_result.is_err() {
             CacheStore::put(&mut self.trades, &outcome, stored.clone());
         }
         stored.append(trade);
-        client.resolve(Value::from(&stored), &(Value::Str(format!("{}{}", "trades::", outcome).into())));
+        __ch.resolve(Value::from(&stored), &(Value::Str(format!("{}{}", "trades::", outcome).into())));
 }
 
 /*
@@ -5043,6 +5046,7 @@ if _try_result.is_err() {
 }
 
     pub fn handle_order(&mut self, mut client: Value, mut event: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         if (self.orders.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.orders = Some(ArrayCacheByOutcomeById::new(Value::from(limit)));
@@ -5053,14 +5057,15 @@ if _try_result.is_err() {
         }), &[event]);
         let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_38).as_ref(), None).unwrap_or_default();
         self.orders.append(Value::from(&parsed));
-        client.resolve(Value::from(&self.orders), "orders");
+        __ch.resolve(Value::from(&self.orders), "orders");
         let outcome: Option<String> = self.safe_string_k_opt(&parsed, "outcome", &[]);
         if (outcome.is_some()) {
-            client.resolve(Value::from(&self.orders), &(Value::Str(format!("{}{}", "orders::", outcome.as_deref().unwrap_or("null")).into())));
+            __ch.resolve(Value::from(&self.orders), &(Value::Str(format!("{}{}", "orders::", outcome.as_deref().unwrap_or("null")).into())));
         }
 }
 
     pub fn handle_my_trade(&mut self, mut client: Value, mut event: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         if (self.myTrades.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.myTrades = Some(ArrayCacheByOutcomeById::new(Value::from(limit)));
@@ -5071,10 +5076,10 @@ if _try_result.is_err() {
         }), &[event]);
         let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_trade(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_39).as_ref(), None).unwrap_or_default();
         self.myTrades.append(Value::from(&parsed));
-        client.resolve(Value::from(&self.myTrades), "myTrades");
+        __ch.resolve(Value::from(&self.myTrades), "myTrades");
         let outcome: Option<String> = self.safe_string_k_opt(&parsed, "outcome", &[]);
         if (outcome.is_some()) {
-            client.resolve(Value::from(&self.myTrades), &(Value::Str(format!("{}{}", "myTrades::", outcome.as_deref().unwrap_or("null")).into())));
+            __ch.resolve(Value::from(&self.myTrades), &(Value::Str(format!("{}{}", "myTrades::", outcome.as_deref().unwrap_or("null")).into())));
         }
 }
 

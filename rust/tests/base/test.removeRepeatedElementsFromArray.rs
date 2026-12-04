@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -42,10 +41,10 @@ pub fn testRemoveRepeatedElementsFromArray() {
 })]);
     let res1: Value = exchange.remove_repeated_elements_from_array(array1, &[Value::Bool(false)]);
     let res1Length: i64 = res1.len() as i64;
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res1Length == 3))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res1.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x1")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res1.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x2")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res1.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x4")))));
+    assert!((res1Length == 3));
+    assert!((res1.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x1")));
+    assert!((res1.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x2")));
+    assert!((res1.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x4")));
     // CASE 2: by timestamp
     let array2: Value = Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -74,14 +73,14 @@ pub fn testRemoveRepeatedElementsFromArray() {
 })]);
     let res2: Value = exchange.remove_repeated_elements_from_array(array2, &[Value::Bool(true)]);
     let res2Length: i64 = res2.len() as i64;
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res2Length == 3))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res2.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x1")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res2.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x2")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res2.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x4")))));
+    assert!((res2Length == 3));
+    assert!((res2.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x1")));
+    assert!((res2.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x2")));
+    assert!((res2.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x4")));
     // CASE 3: by timestamp index (used in ohlcv)
     let array3: Value = Value::from(vec![Value::from(vec![Value::Int(555), Value::Int(1), Value::Int(1), Value::Str("x1".into())]), Value::from(vec![Value::Int(666), Value::Int(1), Value::Int(1), Value::Str("x2".into())]), Value::from(vec![Value::Int(555), Value::Int(1), Value::Int(1), Value::Str("x3".into())])]);
     let res3: Value = exchange.remove_repeated_elements_from_array(array3, &[Value::Bool(true)]);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(res3.len() as i64).as_f64() == Some(2.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res3.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null).as_str() == Some("x1")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(res3.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null).as_str() == Some("x2")))));
+    assert!((Value::Int(res3.len() as i64).as_f64() == Some(2.0)));
+    assert!((res3.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null).as_str() == Some("x1")));
+    assert!((res3.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null).as_str() == Some("x2")));
 }

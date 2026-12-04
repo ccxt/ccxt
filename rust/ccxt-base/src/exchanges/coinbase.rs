@@ -7019,21 +7019,21 @@ if _try_result.is_err() {
         if useEddsa {
             let byteArray: crate::value::Bytes = self.base64_to_binary(&self.secret, &[]);
             let seed: crate::value::Bytes = crate::value::Bytes(std::sync::Arc::new(byteArray.0.iter().take(32).cloned().collect()));
-            return Value::from(jwt(&request, &seed, Value::Str("sha256".into()), Value::Bool(false), Value::Map({
+            return Value::from(self.jwt(&request, &seed, "sha256", false, Some(&({
     let mut m = indexmap::IndexMap::new();
         m.insert("kid".to_string(), self.apiKey.clone());
         m.insert("nonce".to_string(), Value::from(nonce.as_str()));
         m.insert("alg".to_string(), Value::Str("EdDSA".into()));
     m
-})));
+}))));
         }  else {
-            return Value::from(jwt(&request, self.encode(&self.secret), Value::Str("sha256".into()), Value::Bool(false), Value::Map({
+            return Value::from(self.jwt(&request, self.encode(&self.secret), "sha256", false, Some(&({
     let mut m = indexmap::IndexMap::new();
         m.insert("kid".to_string(), self.apiKey.clone());
         m.insert("nonce".to_string(), Value::from(nonce));
         m.insert("alg".to_string(), Value::Str("ES256".into()));
     m
-})));
+}))));
         }
 
     Value::Null

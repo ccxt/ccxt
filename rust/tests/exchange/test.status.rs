@@ -9,5 +9,5 @@ use crate::test_helpers::*;
 use super::*;
 
 pub fn testStatus(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut now: Value) {
-    assert!(crate::test_helpers::is_true(&((true))));
+    assert!((true));
 }

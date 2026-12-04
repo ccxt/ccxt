@@ -606,7 +606,7 @@ impl crate::exchange::DerivedExchange for Upbit {
                 std::sync::Arc::make_mut(&mut request).insert("query_hash".into(), Value::from(hash));
                 std::sync::Arc::make_mut(&mut request).insert("query_hash_alg".into(), Value::Str("SHA512".into()));
             }
-            let token: String = jwt(&request, self.encode(&self.secret), Value::Str("sha256".into()), Value::Bool(false), Value::Null);
+            let token: String = self.jwt(&request, self.encode(&self.secret), "sha256", false, None);
             headers.insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", token).into()));
         }
         return Some(std::sync::Arc::new({
@@ -1691,23 +1691,20 @@ impl Upbit {
             let m = indexmap::IndexMap::new();
             m
         });
-        let orderbooks: crate::value::List = self.to_array_t(&response);
+        let orderbooks: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(&response));
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (orderbooks.len() as i64) } {
-            let orderbook: indexmap::IndexMap<String, Value> = self.safe_dict(&orderbooks, Value::Int(i), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]).as_map().cloned().unwrap_or_default();
+            let orderbook: crate::value::Dict = orderbooks.get(i as usize).cloned().unwrap_or_default();
             let marketId: Option<String> = self.safe_string_k_opt(&orderbook, "market", &[]);
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[Value::Str("-".into())]).as_str().map(str::to_owned);
             let timestamp: Option<i64> = self.safe_integer_k(&orderbook, "timestamp", &[]).as_i64();
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
-        m.insert("bids".to_string(), self.sort_by(Value::Arr(self.parse_order_book_bids_asks(orderbook.get("orderbook_units").cloned().unwrap_or(Value::Null), &[Value::Str("bid_price".into()), Value::Str("bid_size".into())])), Value::Int(0), &[Value::Bool(true)]));
-        m.insert("asks".to_string(), self.sort_by(Value::Arr(self.parse_order_book_bids_asks(orderbook.get("orderbook_units").cloned().unwrap_or(Value::Null), &[Value::Str("ask_price".into()), Value::Str("ask_size".into())])), Value::Int(0), &[]));
+        m.insert("bids".to_string(), self.sort_by(Value::Arr(self.parse_order_book_bids_asks(self.safe_list_k(&orderbook, "orderbook_units", &[Value::from(vec![])]), &[Value::Str("bid_price".into()), Value::Str("bid_size".into())])), Value::Int(0), &[Value::Bool(true)]));
+        m.insert("asks".to_string(), self.sort_by(Value::Arr(self.parse_order_book_bids_asks(self.safe_list_k(&orderbook, "orderbook_units", &[Value::from(vec![])]), &[Value::Str("ask_price".into()), Value::Str("ask_size".into())])), Value::Int(0), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("nonce".to_string(), Value::Null);

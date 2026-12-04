@@ -760,7 +760,7 @@ impl Bit2me {
         if (error != Value::Null) {
             __ch.reject(error, &messageHash);
         }  else {
-            client.resolve(result, &messageHash);
+            __ch.resolve(result, &messageHash);
         }
 }
 

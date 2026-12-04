@@ -1343,7 +1343,7 @@ impl Polymarket {
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = "fetchPositionsSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash)]);
             }
         }  else {
@@ -1367,7 +1367,7 @@ impl Polymarket {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&self.positions), None);
         }
-        client.resolve(Value::from(&self.positions), "positions");
+        __ch.resolve(Value::from(&self.positions), "positions");
 }
 
 /*
@@ -1420,7 +1420,7 @@ impl Polymarket {
         if (fetchBalanceSnapshot == Some(true)) {
             let messageHash: String = "fetchBalanceSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash)]);
             }
         }
@@ -1435,7 +1435,7 @@ impl Polymarket {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Dict(self.balance.clone()), None);
         }
-        client.resolve(Value::Dict(self.balance.clone()), "balance");
+        __ch.resolve(Value::Dict(self.balance.clone()), "balance");
 }
 
     pub fn handle_portfolio(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {

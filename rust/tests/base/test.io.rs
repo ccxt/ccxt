@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -18,11 +17,11 @@ pub fn testIo() {
     let fileName: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str("ccxt-test-io-".into()), Value::Str(format!("{}", ms).into())).into()), ".ccxtfile");
     // upper tmp dir
     let tempDir: Option<String> = exchange.get_temp_dir().as_str().map(str::to_owned);
-    assert!(crate::test_helpers::is_true(&(((tempDir.is_some()) && (tempDir.as_deref() != Some(""))))));
+    assert!((tempDir.is_some()) && (tempDir.as_deref() != Some("")));
     let filePath: String = format!("{}{}", tempDir.as_deref().unwrap_or("null"), fileName); // '../../../../../../../../../../../../tmp/' + fileName;
     let fileContent: Value = Value::Str("hello world".into());
-    assert!(crate::test_helpers::is_true(&(exchange.write_file(Value::from(filePath.as_str()), fileContent.clone()))));
-    assert!(crate::test_helpers::is_true(&(exchange.exists_file(Value::from(filePath.as_str())))));
+    assert!(exchange.write_file(Value::from(filePath.as_str()), fileContent.clone()).as_bool() == Some(true));
+    assert!(exchange.exists_file(Value::from(filePath.as_str())).as_bool() == Some(true));
     let readContent: Value = exchange.read_file(Value::from(filePath));
-    assert!(crate::test_helpers::is_true(&((readContent == fileContent))));
+    assert!((readContent == fileContent));
 }

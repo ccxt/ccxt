@@ -1279,7 +1279,7 @@ impl Binance {
             m
         });
         let __ws_arg_3 = self.extend(Value::Map(request), &[&paramsRpi]);
-        let mut orderbook: Value = self.watch_multiple(url.as_str(), Value::from(messageHashes), __ws_arg_3, Value::from(subscribeHashes), Value::Map(subscription)).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multiple(url.as_str(), Value::from(messageHashes), __ws_arg_3, Value::from(subscribeHashes), Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1513,7 +1513,7 @@ impl Binance {
 }
 
     pub async fn fetch_order_book_snapshot(&mut self, client: &Value, message: &Value, mut subscription: Value) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let mut symbol: String = self.safe_string_k(&subscription, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", "orderbook::", symbol);
         {
@@ -1576,7 +1576,7 @@ impl Binance {
             if (true) {
                 CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
             }
-            client.resolve(Value::from(&orderbook), messageHash.as_str());
+            __ch.resolve(Value::from(&orderbook), messageHash.as_str());
         }
 }
 
@@ -1683,7 +1683,7 @@ impl Binance {
                             self.handle_order_book_message(&client, &message, &mut orderbook);
                             let newNonce: i64 = self.safe_integer_k(Value::from(&orderbook), "nonce", &[Value::Int(0)]).as_i64().unwrap_or(0);
                             if (nonce.is_some() && nonce < Some(newNonce)) {
-                                client.resolve(Value::from(&orderbook), messageHash.as_str());
+                                __ch.resolve(Value::from(&orderbook), messageHash.as_str());
                             }
                         }  else {
                             let checksum: Option<bool> = self.handle_option(Value::Str("watchOrderBook".into()), Value::Str("checksum".into()), &[Value::Bool(true)]).as_bool();
@@ -1702,7 +1702,7 @@ impl Binance {
                             self.handle_order_book_message(&client, &message, &mut orderbook);
                             let newNonce: i64 = self.safe_integer_k(Value::from(&orderbook), "nonce", &[Value::Int(0)]).as_i64().unwrap_or(0);
                             if (nonce.is_some() && nonce <= Some(newNonce)) {
-                                client.resolve(Value::from(&orderbook), messageHash.as_str());
+                                __ch.resolve(Value::from(&orderbook), messageHash.as_str());
                             }
                         }  else {
                             let checksum: Option<bool> = self.handle_option(Value::Str("watchOrderBook".into()), Value::Str("checksum".into()), &[Value::Bool(true)]).as_bool();
@@ -2290,6 +2290,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
 }
 
     pub fn handle_trade(&mut self, client: &Value, message: &crate::value::Dict) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         // the trade streams push raw trade information in real-time
         // each trade has a unique buyer and seller
@@ -2313,7 +2314,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         tradesArray.append(trade);
         let __resolved_tradesArray = Value::from(&tradesArray);
         CacheStore::put(&mut self.trades, &symbol, tradesArray);
-        client.resolve(__resolved_tradesArray, messageHash.as_str());
+        __ch.resolve(__resolved_tradesArray, messageHash.as_str());
 }
 
 /*
@@ -2662,6 +2663,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
     }
 
     pub fn handle_ohlcv(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         //     {
         //         "e": "kline",
@@ -2730,7 +2732,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         }
         stored.append(Value::Arr(parsed));
         let resolveData: crate::value::List = std::sync::Arc::new(vec![Value::from(symbol), unifiedTimeframe.map(Value::from).unwrap_or(Value::Null), Value::from(&stored)]);
-        client.resolve(Value::Arr(resolveData), messageHash.as_str());
+        __ch.resolve(Value::Arr(resolveData), messageHash.as_str());
 }
 
 /*
@@ -3757,6 +3759,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
 }
 
     pub fn handle_tickers_and_bids_asks(&mut self, client: &Value, mut message: Value, mut methodType: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let isBidAsk: bool = methodType.as_str() == Some("bidasks");
         let isMarkPrice: bool = methodType.as_str() == Some("markPrices");
         let mut unifiedPrefix: Option<String> = None;
@@ -3827,14 +3830,14 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             if (symbol.is_some()) {
                 let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", unifiedPrefix.as_deref().unwrap_or("null"), ":").into()), channelName.as_deref().unwrap_or("null")).into()), "@").into()), symbol.as_deref().unwrap_or("null"));
                 resolvedMessageHashes.push(Value::from(messageHash.as_str()));
-                client.resolve(Value::Dict(parsedTicker), messageHash.as_str());
+                __ch.resolve(Value::Dict(parsedTicker), messageHash.as_str());
             }
         }
         }
         // resolve batch endpoint
         let length: i64 = resolvedMessageHashes.len() as i64;
         if length > 0 {
-            client.resolve(Value::Map(newTickers), batchMessageHash.as_str());
+            __ch.resolve(Value::Map(newTickers), batchMessageHash.as_str());
         }
 }
 
@@ -3864,9 +3867,9 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let mut signature: Option<String> = None;
         if self.secret.as_str().unwrap_or("").contains("PRIVATE KEY") {
             if ((self.secret.len() as i64) as f64) > ((120i64) as f64) {
-                signature = Some(rsa(query.clone(), self.secret.clone(), Value::Str("sha256".into())));
+                signature = Some(self.rsa(query.as_str().unwrap_or(""), self.secret.as_str().unwrap_or(""), "sha256"));
             }  else {
-                signature = Some(eddsa(self.encode(query), self.secret.clone(), Value::Str("ed25519".into())));
+                signature = Some(self.eddsa(self.encode(query), &self.secret, "ed25519"));
             }
         }  else {
             signature = Some(self.hmac(self.encode(query), self.encode(&self.secret), "sha256", &[]));
@@ -4417,7 +4420,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         if fetchBalanceSnapshot {
             let messageHash: String = format!("{}{}", Value::from(type_var), ":fetchBalanceSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash), Value::from(type_var), isPortfolioMargin]);
             }
         }  else {
@@ -4448,7 +4451,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            client.resolve((if let Some(__k) = type_var.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":balance").into())));
+            __ch.resolve((if let Some(__k) = type_var.as_str() { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &(Value::Str(format!("{}{}", type_var, ":balance").into())));
         }
 }
 
@@ -6675,7 +6678,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = format!("{}{}", Value::from(type_var), ":fetchPositionsSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash), Value::from(type_var), isPortfolioMargin]);
             }
         }  else {
@@ -6718,7 +6721,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&cache), None);
-            client.resolve(Value::from(&cache), &(Value::Str(format!("{}{}", type_var, ":position").into())));
+            __ch.resolve(Value::from(&cache), &(Value::Str(format!("{}{}", type_var, ":position").into())));
         }
 }
 

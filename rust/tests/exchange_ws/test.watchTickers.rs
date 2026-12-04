@@ -43,7 +43,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 // return Value::Null;
                 // return false;
                 shouldReturn = true;
-            }  else if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+            }  else if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
             success = false;
@@ -53,7 +53,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             return Value::Bool(false);
         }
         if success {
-            assert!(crate::test_helpers::is_true(&((matches!(&response, Value::Dict(_))))));
+            assert!((matches!(&response, Value::Dict(_))));
             let mut values: Value = Value::Array(if let Some(__m) = response.as_map() { __m.values().cloned().collect() } else { Vec::new() });
             let mut checkedSymbol: Value = Value::Null;
             if (argSymbols != Value::Null) && (Value::Int(argSymbols.len() as i64).as_f64() == Some(1.0)) {

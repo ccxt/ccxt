@@ -1097,7 +1097,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             std::sync::Arc::make_mut(&mut oauthParams).insert("oauth_signature_method".into(), Value::Str("RSA-SHA256".into()));
             let mut authParams: crate::value::Dict = self.extend_t(&oauthParams, &[&query]);
             let auth: Value = self.ibkr_base_string(method.as_str().unwrap_or_default(), baseUrl.as_str(), &authParams, &[Value::from(accessTokenSecretHex)]).map(Value::from).unwrap_or(Value::Null);
-            let signature: String = rsa(auth.clone(), signatureKey, Value::Str("sha256".into()));
+            let signature: String = self.rsa(auth.as_str().unwrap_or(""), signatureKey.as_str().unwrap_or(""), "sha256");
             std::sync::Arc::make_mut(&mut authParams).insert("oauth_signature".into(), self.ibkr_encrypt(signature.as_str()).map(Value::from).unwrap_or(Value::Null));
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();

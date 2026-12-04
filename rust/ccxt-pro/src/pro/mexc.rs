@@ -302,6 +302,7 @@ impl Mexc {
     }
 
     pub fn handle_ticker(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         // swap
         //
@@ -394,7 +395,7 @@ impl Mexc {
         }
         { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), ticker.clone()); }
         let messageHash: String = format!("{}{}", "ticker:", symbol);
-        client.resolve(ticker, messageHash.as_str());
+        __ch.resolve(ticker, messageHash.as_str());
 }
 
 /*
@@ -698,6 +699,7 @@ impl Mexc {
     }
 
     pub fn handle_bid_ask(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         // protobuf
         //
@@ -734,7 +736,7 @@ impl Mexc {
         }
         if let Value::Dict(__d) = &mut self.bidsasks { std::sync::Arc::make_mut(__d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::from(&parsedTicker)); }
         let messageHash: String = format!("{}{}", "bidask:", symbol.as_deref().unwrap_or("null"));
-        client.resolve(Value::Dict(parsedTicker), messageHash.as_str());
+        __ch.resolve(Value::Dict(parsedTicker), messageHash.as_str());
 }
 
     pub fn parse_ws_bid_ask(&self, mut ticker: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -917,6 +919,7 @@ impl Mexc {
     }
 
     pub fn handle_ohlcv(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         //
@@ -1014,7 +1017,7 @@ impl Mexc {
             }
         }
         stored.append(parsed);
-        client.resolve(Value::from(&stored), messageHash.as_str());
+        __ch.resolve(Value::from(&stored), messageHash.as_str());
 }
 
     pub fn parse_ws_ohlcv(&self, mut ohlcv: Value, market: Option<&crate::types::Market>) -> crate::value::List {
@@ -1255,7 +1258,7 @@ impl Mexc {
             let cacheLength: Option<i64> = self.parse_to_int(Value::Int(storedOrderBook.book_field("cache").len() as i64));
             let snapshotDelay: Option<i64> = self.parse_to_int(self.handle_option(Value::Str("watchOrderBook".into()), Value::Str("snapshotDelay".into()), &[Value::Int(25)]));
             if (cacheLength == snapshotDelay) {
-                self.spawn(&[Value::Str("load_order_book".into()), client.clone(), Value::from(messageHash.as_str()), symbol.map(Value::from).unwrap_or(Value::Null), Value::from(limit), Value::Map({
+                self.spawn(&[Value::Str("load_order_book".into()), client, Value::from(messageHash.as_str()), symbol.map(Value::from).unwrap_or(Value::Null), Value::from(limit), Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
                 })]);
@@ -1278,7 +1281,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if shouldReturn {
             return;
         }
-        client.resolve(Value::from(&storedOrderBook), messageHash.as_str());
+        __ch.resolve(Value::from(&storedOrderBook), messageHash.as_str());
 }
 
     pub fn handle_bookside_delta(&self, mut bookside: crate::pro::order_book::Side, bidasks: &[crate::Value]) {
@@ -1365,6 +1368,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn handle_trades(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         // protobuf
@@ -1448,7 +1452,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             stored.append(parsedTrade);
         }
         }
-        client.resolve(Value::from(&stored), messageHash.as_str());
+        __ch.resolve(Value::from(&stored), messageHash.as_str());
 }
 
 /*
@@ -1509,6 +1513,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn handle_my_trade(&mut self, client: &Value, mut message: Value, optional_args: &[Value]) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let subscription = get_arg(optional_args, 0, Value::Null);
         //
         //    {
@@ -1567,9 +1572,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.myTrades = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
         self.myTrades.append(trade.map_or(Value::Null, Value::Dict));
-        client.resolve(Value::from(&self.myTrades), messageHash.as_str());
+        __ch.resolve(Value::from(&self.myTrades), messageHash.as_str());
         let symbolSpecificMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol);
-        client.resolve(Value::from(&self.myTrades), symbolSpecificMessageHash.as_str());
+        __ch.resolve(Value::from(&self.myTrades), symbolSpecificMessageHash.as_str());
 }
 
     pub fn parse_ws_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -1724,6 +1729,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn handle_order(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         //
@@ -1825,9 +1831,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
         self.orders.append(parsed.map_or(Value::Null, Value::Dict));
-        client.resolve(Value::from(&self.orders), messageHash.as_str());
+        __ch.resolve(Value::from(&self.orders), messageHash.as_str());
         let symbolSpecificMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol);
-        client.resolve(Value::from(&self.orders), symbolSpecificMessageHash.as_str());
+        __ch.resolve(Value::from(&self.orders), symbolSpecificMessageHash.as_str());
 }
 
     pub fn parse_ws_order(&self, order: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -2029,6 +2035,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     }
 
     pub fn handle_balance(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         //
@@ -2104,7 +2111,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             balance.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
         }
         { let __be_tmp = Value::Dict(self.safe_balance(Value::Map(balance))); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.to_string(), __be_tmp); } }
-        client.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
+        __ch.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
 }
 
 /*

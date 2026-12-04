@@ -411,7 +411,7 @@ impl Woo {
             subscription.insert("method".into(), Value::Str("handle_order_book_subscription".into()));
         }
         let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsMethod]);
-        let mut orderbook: Value = self.watch(url.as_str(), &topic[..], __ws_arg_2, &topic[..], Value::Map(subscription)).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_str(), &topic[..], __ws_arg_2, &topic[..], Value::Map(subscription)).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -501,7 +501,7 @@ impl Woo {
                     }
                     if (ts.is_some() && timestamp.is_some() && ts > timestamp) {
                         self.handle_order_book_message(&client, message.as_map().unwrap_or(&Default::default()), &mut orderbook);
-                        client.resolve(Value::from(&orderbook), topic.as_deref());
+                        __ch.resolve(Value::from(&orderbook), topic.as_deref());
                     }
                  #[allow(unreachable_code)] { false }}));
 match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
@@ -526,7 +526,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             let timestamp: Option<i64> = (match __pro_message.get("ts") { Some(Value::Int(__n)) => Some(*__n), Some(Value::Float(__f)) => Some(*__f as i64), Some(Value::Str(__s)) if !__s.is_empty() => match __s.parse::<i64>() { Ok(__n) => Some(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Some(__f as i64), _ => None } }, _ => None });
             let snapshot: crate::value::Dict = self.parse_order_book(&data, symbol.map(Value::from).unwrap_or(Value::Null), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into())]);
             orderbook.reset(Value::Dict(snapshot));
-            client.resolve(Value::from(&orderbook), topic.as_deref());
+            __ch.resolve(Value::from(&orderbook), topic.as_deref());
         }
 }
 
@@ -552,7 +552,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
 }
 
     pub async fn fetch_order_book_snapshot(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>, subscription: &indexmap::IndexMap<String, Value>) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let symbol: String = self.safe_string_k(&subscription, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if (symbol == "") {
             return;
@@ -588,7 +588,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             }
             let __resolved_orderbook = Value::from(&orderbook);
             CacheStore::put(&mut self.orderbooks, &symbol, orderbook);
-            client.resolve(__resolved_orderbook, messageHash.as_deref());
+            __ch.resolve(__resolved_orderbook, messageHash.as_deref());
         }
 }
 
@@ -1880,7 +1880,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = "fetchPositionsSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash)]);
             }
         }  else {
@@ -1907,7 +1907,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&self.positions), None);
-            client.resolve(Value::from(&self.positions), "positions");
+            __ch.resolve(Value::from(&self.positions), "positions");
         }
 }
 

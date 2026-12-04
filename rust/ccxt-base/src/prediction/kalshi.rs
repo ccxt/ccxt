@@ -827,7 +827,7 @@ impl crate::exchange::DerivedExchange for Kalshi {
             // RSA-PSS SHA-256 signature with the private key PEM
             let keyParts: crate::value::List = crate::value::List::new(if let Some(__s) = self.privateKey.as_str() { __s.split("\\n").map(Value::from).collect() } else { Vec::new() });
             let cleanPrivateKey: Value = Value::Str(keyParts.iter().map(Value::to_string).collect::<Vec<String>>().join("\n").into());
-            let signature: String = rsa(payload, cleanPrivateKey, Value::Str("sha256".into()));
+            let signature: String = self.rsa(payload.as_str().unwrap_or(""), cleanPrivateKey.as_str().unwrap_or(""), "sha256");
             headersValue = self.extend_t(&headersValue, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("KALSHI-ACCESS-KEY".to_string(), self.apiKey.clone());

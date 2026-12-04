@@ -1370,7 +1370,7 @@ impl Cex {
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(subscribe), &[params]);
-        let mut orderbook: Value = self.watch(url.as_str(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_str(), &messageHash[..], &request, &messageHash[..], Value::Null).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

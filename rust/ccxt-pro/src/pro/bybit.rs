@@ -1478,7 +1478,7 @@ impl Bybit {
             messageHashes.push(Value::from(messageHash));
         }
         }
-        let mut orderbook: Value = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Value::from(topics), &[&Value::Dict(paramsValue)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Value::from(topics), &[&Value::Dict(paramsValue)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2290,7 +2290,7 @@ impl Bybit {
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = "fetchPositionsSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash)]);
             }
         }  else {
@@ -2332,7 +2332,7 @@ impl Bybit {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&self.positions), None);
-            client.resolve(Value::from(&self.positions), "position");
+            __ch.resolve(Value::from(&self.positions), "position");
         }
 }
 

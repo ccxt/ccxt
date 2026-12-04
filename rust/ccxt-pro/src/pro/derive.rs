@@ -286,7 +286,7 @@ impl Derive {
                 m.insert("params".to_string(), params);
             m
         });
-        let mut orderbook: Value = self.watch_public(topic.as_str(), &request, &subscription).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public(topic.as_str(), &request, &subscription).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

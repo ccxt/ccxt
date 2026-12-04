@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -14,72 +13,72 @@ pub fn testIso8601() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(514862627000)).as_str() == Some("1986-04-26T01:23:47.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(514862627559)).as_str() == Some("1986-04-26T01:23:47.559Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(514862627062)).as_str() == Some("1986-04-26T01:23:47.062Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1)).as_str() == Some("1970-01-01T00:00:00.001Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(-1)) == Value::Null))));
-    // assert!(crate::test_helpers::is_true(&(exchange.iso8601 () === undefined)));
-    // todo: assert!(crate::test_helpers::is_true(&(exchange.iso8601 () === undefined)));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Null) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Str("".into())) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Str("a".into())) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Map({
+    assert!((exchange.iso8601(Value::Int(514862627000)).as_str() == Some("1986-04-26T01:23:47.000Z")));
+    assert!((exchange.iso8601(Value::Int(514862627559)).as_str() == Some("1986-04-26T01:23:47.559Z")));
+    assert!((exchange.iso8601(Value::Int(514862627062)).as_str() == Some("1986-04-26T01:23:47.062Z")));
+    assert!((exchange.iso8601(Value::Int(1)).as_str() == Some("1970-01-01T00:00:00.001Z")));
+    assert!((exchange.iso8601(Value::Int(-1)) == Value::Null));
+    // assert!(exchange.iso8601 () === undefined);
+    // todo: assert!(exchange.iso8601 () === undefined);
+    assert!((exchange.iso8601(Value::Null) == Value::Null));
+    assert!((exchange.iso8601(Value::Str("".into())) == Value::Null));
+    assert!((exchange.iso8601(Value::Str("a".into())) == Value::Null));
+    assert!((exchange.iso8601(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})) == Value::Null))));
+})) == Value::Null));
     // NB: every assert below must hold byte-for-byte in every language. Timestamps stay within the
     // year 1970-9999 range, the only range where all the native date implementations agree.
     // 1ms after epoch is asserted above
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1000)).as_str() == Some("1970-01-01T00:00:01.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1001)).as_str() == Some("1970-01-01T00:00:01.001Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(86399999)).as_str() == Some("1970-01-01T23:59:59.999Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(86400000)).as_str() == Some("1970-01-02T00:00:00.000Z")))));
+    assert!((exchange.iso8601(Value::Int(1000)).as_str() == Some("1970-01-01T00:00:01.000Z")));
+    assert!((exchange.iso8601(Value::Int(1001)).as_str() == Some("1970-01-01T00:00:01.001Z")));
+    assert!((exchange.iso8601(Value::Int(86399999)).as_str() == Some("1970-01-01T23:59:59.999Z")));
+    assert!((exchange.iso8601(Value::Int(86400000)).as_str() == Some("1970-01-02T00:00:00.000Z")));
     // millisecond zero-padding
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1755432123005)).as_str() == Some("2025-08-17T12:02:03.005Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1755432123050)).as_str() == Some("2025-08-17T12:02:03.050Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1755432123099)).as_str() == Some("2025-08-17T12:02:03.099Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1755432123500)).as_str() == Some("2025-08-17T12:02:03.500Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1755432123999)).as_str() == Some("2025-08-17T12:02:03.999Z")))));
+    assert!((exchange.iso8601(Value::Int(1755432123005)).as_str() == Some("2025-08-17T12:02:03.005Z")));
+    assert!((exchange.iso8601(Value::Int(1755432123050)).as_str() == Some("2025-08-17T12:02:03.050Z")));
+    assert!((exchange.iso8601(Value::Int(1755432123099)).as_str() == Some("2025-08-17T12:02:03.099Z")));
+    assert!((exchange.iso8601(Value::Int(1755432123500)).as_str() == Some("2025-08-17T12:02:03.500Z")));
+    assert!((exchange.iso8601(Value::Int(1755432123999)).as_str() == Some("2025-08-17T12:02:03.999Z")));
     // year rollovers, incl. out of a 366-day leap year
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1704067199999)).as_str() == Some("2023-12-31T23:59:59.999Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1704067200000)).as_str() == Some("2024-01-01T00:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1735689599999)).as_str() == Some("2024-12-31T23:59:59.999Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1735689600000)).as_str() == Some("2025-01-01T00:00:00.000Z")))));
+    assert!((exchange.iso8601(Value::Int(1704067199999)).as_str() == Some("2023-12-31T23:59:59.999Z")));
+    assert!((exchange.iso8601(Value::Int(1704067200000)).as_str() == Some("2024-01-01T00:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(1735689599999)).as_str() == Some("2024-12-31T23:59:59.999Z")));
+    assert!((exchange.iso8601(Value::Int(1735689600000)).as_str() == Some("2025-01-01T00:00:00.000Z")));
     // month lengths and boundaries
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1706702400000)).as_str() == Some("2024-01-31T12:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1706788800000)).as_str() == Some("2024-02-01T12:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1677585600000)).as_str() == Some("2023-02-28T12:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1677672000000)).as_str() == Some("2023-03-01T12:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1714521599999)).as_str() == Some("2024-04-30T23:59:59.999Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1714521600000)).as_str() == Some("2024-05-01T00:00:00.000Z")))));
+    assert!((exchange.iso8601(Value::Int(1706702400000)).as_str() == Some("2024-01-31T12:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(1706788800000)).as_str() == Some("2024-02-01T12:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(1677585600000)).as_str() == Some("2023-02-28T12:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(1677672000000)).as_str() == Some("2023-03-01T12:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(1714521599999)).as_str() == Some("2024-04-30T23:59:59.999Z")));
+    assert!((exchange.iso8601(Value::Int(1714521600000)).as_str() == Some("2024-05-01T00:00:00.000Z")));
     // leap days: regular leap years, leap centuries and non-leap centuries
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(68169600000)).as_str() == Some("1972-02-29T00:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1709164799999)).as_str() == Some("2024-02-28T23:59:59.999Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1709164800000)).as_str() == Some("2024-02-29T00:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1709251199999)).as_str() == Some("2024-02-29T23:59:59.999Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(1709251200000)).as_str() == Some("2024-03-01T00:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(951782400000)).as_str() == Some("2000-02-29T00:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(951868800000)).as_str() == Some("2000-03-01T00:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(4107499200000)).as_str() == Some("2100-02-28T12:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(4107585600000)).as_str() == Some("2100-03-01T12:00:00.000Z")))));
+    assert!((exchange.iso8601(Value::Int(68169600000)).as_str() == Some("1972-02-29T00:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(1709164799999)).as_str() == Some("2024-02-28T23:59:59.999Z")));
+    assert!((exchange.iso8601(Value::Int(1709164800000)).as_str() == Some("2024-02-29T00:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(1709251199999)).as_str() == Some("2024-02-29T23:59:59.999Z")));
+    assert!((exchange.iso8601(Value::Int(1709251200000)).as_str() == Some("2024-03-01T00:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(951782400000)).as_str() == Some("2000-02-29T00:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(951868800000)).as_str() == Some("2000-03-01T00:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(4107499200000)).as_str() == Some("2100-02-28T12:00:00.000Z")));
+    assert!((exchange.iso8601(Value::Int(4107585600000)).as_str() == Some("2100-03-01T12:00:00.000Z")));
     // others
     // zero is a valid timestamp
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(0)).as_str() == Some("1970-01-01T00:00:00.000Z")))));
+    assert!((exchange.iso8601(Value::Int(0)).as_str() == Some("1970-01-01T00:00:00.000Z")));
     // plain-integer strings are accepted
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Str("1755432123456".into())).as_str() == Some("2025-08-17T12:02:03.456Z")))));
+    assert!((exchange.iso8601(Value::Str("1755432123456".into())).as_str() == Some("2025-08-17T12:02:03.456Z")));
     // strings that are not a plain integer are rejected
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Str("123abc".into())) == Value::Null))));
+    assert!((exchange.iso8601(Value::Str("123abc".into())) == Value::Null));
     // non-integer numbers are floored
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Float(514862627559.9)).as_str() == Some("1986-04-26T01:23:47.559Z")))));
+    assert!((exchange.iso8601(Value::Float(514862627559.9)).as_str() == Some("1986-04-26T01:23:47.559Z")));
     // last representable millisecond of year 9999
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(253402300799999)).as_str() == Some("9999-12-31T23:59:59.999Z")))));
+    assert!((exchange.iso8601(Value::Int(253402300799999)).as_str() == Some("9999-12-31T23:59:59.999Z")));
     // one millisecond past the maximum supported range yields undefined
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Int(8640000000000001)) == Value::Null))));
+    assert!((exchange.iso8601(Value::Int(8640000000000001)) == Value::Null));
     // absurdly large / non-finite magnitudes are rejected too. NaN/Infinity
     // literals don't survive transpilation, but 1e300 does and it exercises the
     // same > 8.64e15 guard in every port (incl. PHP's is_finite branch)
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.iso8601(Value::Float(1e+300)) == Value::Null))));
+    assert!((exchange.iso8601(Value::Float(1e+300)) == Value::Null));
 }
 pub fn testParse8601() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -87,27 +86,27 @@ pub fn testParse8601() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.000Z".into()))).as_f64() == Some(514862627000.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559Z".into()))).as_f64() == Some(514862627559.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.062Z".into()))).as_f64() == Some(514862627062.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.06Z".into()))).as_f64() == Some(514862627060.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.6Z".into()))).as_f64() == Some(514862627600.0)))));
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.000Z".into()))).as_f64() == Some(514862627000.0)));
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559Z".into()))).as_f64() == Some(514862627559.0)));
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.062Z".into()))).as_f64() == Some(514862627062.0)));
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.06Z".into()))).as_f64() == Some(514862627060.0)));
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.6Z".into()))).as_f64() == Some(514862627600.0)));
     // a negative offset is a zone like any other
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559-04:00".into()))).as_f64() == Some(514877027559.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559+00:00".into()))).as_f64() == Some(514862627559.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1977-13-13T00:00:00.000Z".into()))) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("1986-04-26T25:71:47.000Z".into()))) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("3333".into()))) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("Sr90".into()))) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("".into()))) == Value::Null))));
-    // assert!(crate::test_helpers::is_true(&(exchange.parse8601 () === undefined)));
-    // todo: assert!(crate::test_helpers::is_true(&(exchange.parse8601 () === undefined)));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Null)) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Map({
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559-04:00".into()))).as_f64() == Some(514877027559.0)));
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559+00:00".into()))).as_f64() == Some(514862627559.0)));
+    assert!((Value::from(exchange.parse8601(Value::Str("1977-13-13T00:00:00.000Z".into()))) == Value::Null));
+    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T25:71:47.000Z".into()))) == Value::Null));
+    assert!((Value::from(exchange.parse8601(Value::Str("3333".into()))) == Value::Null));
+    assert!((Value::from(exchange.parse8601(Value::Str("Sr90".into()))) == Value::Null));
+    assert!((Value::from(exchange.parse8601(Value::Str("".into()))) == Value::Null));
+    // assert!(exchange.parse8601 () === undefined);
+    // todo: assert!(exchange.parse8601 () === undefined);
+    assert!((Value::from(exchange.parse8601(Value::Null)) == Value::Null));
+    assert!((Value::from(exchange.parse8601(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}))) == Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Int(33))) == Value::Null))));
+}))) == Value::Null));
+    assert!((Value::from(exchange.parse8601(Value::Int(33))) == Value::Null));
 }
 pub fn testParseDate() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -115,9 +114,9 @@ pub fn testParseDate() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.parse_date(Value::Str("1986-04-26 00:00:00".into()), &[]).as_f64() == Some(514857600000.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.parse_date(Value::Str("1986-04-26T01:23:47.000Z".into()), &[]).as_f64() == Some(514862627000.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.parse_date(Value::Str("1986-13-13 00:00:00".into()), &[]) == Value::Null))));
+    assert!((exchange.parse_date(Value::Str("1986-04-26 00:00:00".into()), &[]).as_f64() == Some(514857600000.0)));
+    assert!((exchange.parse_date(Value::Str("1986-04-26T01:23:47.000Z".into()), &[]).as_f64() == Some(514862627000.0)));
+    assert!((exchange.parse_date(Value::Str("1986-13-13 00:00:00".into()), &[]) == Value::Null));
 }
 pub fn testMicroseconds() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -125,10 +124,10 @@ pub fn testMicroseconds() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    let value: i64 = exchange.microseconds();
+    let mut value: i64 = exchange.microseconds();
     let mut valueString: String = format!("{}", value);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(value > 0))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(((valueString.chars().count() as i64)) == 16))));
+    assert!(value > 0);
+    assert!((((valueString.chars().count() as i64)) == 16));
 }
 pub fn testMilliseconds() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -136,10 +135,10 @@ pub fn testMilliseconds() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    let value: i64 = exchange.milliseconds();
+    let mut value: i64 = exchange.milliseconds();
     let mut valueString: String = format!("{}", value);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(value > 0))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(((valueString.chars().count() as i64)) == 13))));
+    assert!(value > 0);
+    assert!((((valueString.chars().count() as i64)) == 13));
 }
 pub fn testSeconds() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -147,10 +146,10 @@ pub fn testSeconds() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    let value: i64 = exchange.seconds();
+    let mut value: i64 = exchange.seconds();
     let mut valueString: String = format!("{}", value);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(value > 0))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(((valueString.chars().count() as i64)) == 10))));
+    assert!(value > 0);
+    assert!((((valueString.chars().count() as i64)) == 10));
 }
 pub fn testConvertExpireDate() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -159,15 +158,15 @@ pub fn testConvertExpireDate() {
         m
     }));
     // callers write this into expiryDatetime, which types.ts documents with milliseconds
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.convert_expire_date(Some("260503")).as_str() == Some("2026-05-03T00:00:00.000Z")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.convert_expire_date(Some("240426")).as_str() == Some("2024-04-26T00:00:00.000Z")))));
+    assert!((exchange.convert_expire_date(Some("260503")).as_str() == Some("2026-05-03T00:00:00.000Z")));
+    assert!((exchange.convert_expire_date(Some("240426")).as_str() == Some("2024-04-26T00:00:00.000Z")));
     // both spellings of midnight parse to the same instant
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503")))).as_f64() == Some(1777766400000.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.parse8601(Value::Str("2026-05-03T00:00:00Z".into()))).as_f64() == Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503")))).as_f64()))));
+    assert!((Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503")))).as_f64() == Some(1777766400000.0)));
+    assert!((Value::from(exchange.parse8601(Value::Str("2026-05-03T00:00:00Z".into()))).as_f64() == Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503")))).as_f64()));
     // the notation is now a fixed point of iso8601 (parse8601 (x)) - this is the
     // invariant the change exists to establish, and it fails on the old spelling
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.convert_expire_date(Some("260503")).as_str() == exchange.iso8601(Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503"))))).as_str()))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.convert_expire_date(None) == Value::Null))));
+    assert!((exchange.convert_expire_date(Some("260503")).as_str() == exchange.iso8601(Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503"))))).as_str()));
+    assert!((exchange.convert_expire_date(None) == Value::Null));
 }
 pub fn testYymmdd() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -179,11 +178,11 @@ pub fn testYymmdd() {
     let testMs: Value = (match (&((match (&(nowMs), &(nowMs)) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })),
         &(Value::Int(1750123456789))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); // 17 June 2025, typed like a clock reading
     let value: Option<String> = exchange.yymmdd(testMs, &[Value::Str("_".into())]).as_str().map(str::to_owned);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(value.as_deref() == Some("25_06_17")))));
+    assert!((value.as_deref() == Some("25_06_17")));
     let value2: Value = exchange.yymmdd(nowMs, &[]);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(value2.len() as i64).as_f64() == Some(6.0)))));
-    let intNum: Option<i64> = exchange.parse_to_int(value2);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(intNum > Some(260000) && (intNum.is_some() && intNum < Some(360000)))))); // date between 2026 and 2036
+    assert!((Value::Int(value2.len() as i64).as_f64() == Some(6.0)));
+    let mut intNum: Option<i64> = exchange.parse_to_int(value2);
+    assert!(intNum > Some(260000) && (intNum.is_some() && intNum < Some(360000))); // date between 2026 and 2036
 }
 pub fn testYyyymmdd() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -195,11 +194,11 @@ pub fn testYyyymmdd() {
     let testMs: Value = (match (&((match (&(nowMs), &(nowMs)) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })),
         &(Value::Int(1750123456789))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); // 17 June 2025, typed like a clock reading
     let value: Option<String> = exchange.yyyymmdd(testMs, &[Value::Str("_".into())]).as_str().map(str::to_owned);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(value.as_deref() == Some("2025_06_17")))));
+    assert!((value.as_deref() == Some("2025_06_17")));
     let value2: Option<String> = exchange.yyyymmdd(nowMs, &[]).as_str().map(str::to_owned);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(((value2.as_deref().unwrap_or_default().chars().count() as i64)) == 10))));
-    let intNum: Option<i64> = exchange.parse_to_int((((if let Some(__s) = value2.as_deref() { Some(__s.replace("-", "")) } else { None }).map(Value::from).unwrap_or(Value::Null))).as_str().map(|__s| Value::Str(__s.replace("-", "").into())).unwrap_or_else(|| (((if let Some(__s) = value2.as_deref() { Some(__s.replace("-", "")) } else { None }).map(Value::from).unwrap_or(Value::Null))).clone()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(intNum > Some(20260000) && (intNum.is_some() && intNum < Some(20360000)))))); // date between 2026 and 2036
+    assert!((((value2.as_deref().unwrap_or_default().chars().count() as i64)) == 10));
+    let mut intNum: Option<i64> = exchange.parse_to_int((((if let Some(__s) = value2.as_deref() { Some(__s.replace("-", "")) } else { None }).map(Value::from).unwrap_or(Value::Null))).as_str().map(|__s| Value::Str(__s.replace("-", "").into())).unwrap_or_else(|| (((if let Some(__s) = value2.as_deref() { Some(__s.replace("-", "")) } else { None }).map(Value::from).unwrap_or(Value::Null))).clone()));
+    assert!(intNum > Some(20260000) && (intNum.is_some() && intNum < Some(20360000))); // date between 2026 and 2036
 }
 pub fn testYmd() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -210,7 +209,7 @@ pub fn testYmd() {
     let nowMs: i64 = exchange.milliseconds();
     let testMs: Value = Value::Int((((nowMs - nowMs)) + 1750123456789)); // 17 June 2025, typed like a clock reading
     let value: Option<String> = exchange.ymd(testMs, &[Value::Str("_".into())]).as_str().map(str::to_owned);
-    assert!(crate::test_helpers::is_true(&(Value::Bool(value.as_deref() == Some("2025_06_17")))));
+    assert!((value.as_deref() == Some("2025_06_17")));
 }
 pub fn testYmdhms() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
@@ -221,7 +220,7 @@ pub fn testYmdhms() {
     let nowMs: i64 = exchange.milliseconds();
     let testMs: Value = Value::Int((((nowMs - nowMs)) + 1750123456789)); // 17 June 2025, typed like a clock reading
     let value: Option<String> = exchange.ymdhms(testMs, &[Value::Str("_".into())]).as_str().map(str::to_owned);
-    assert!(crate::test_helpers::is_true(&(Value::Bool((value.as_deref() == Some("2025-06-17_01:24:16")) || (value.as_deref() == Some("2025-06-17_01:24:17")))))); // todo: php/py rounds up to 17
+    assert!((value.as_deref() == Some("2025-06-17_01:24:16")) || (value.as_deref() == Some("2025-06-17_01:24:17"))); // todo: php/py rounds up to 17
 }
 pub fn testDatetime() {
     testIso8601();

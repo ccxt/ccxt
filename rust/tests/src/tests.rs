@@ -83,9 +83,9 @@ impl TestMainClass {
 }
 impl TestMainClass {
     pub fn parse_cli_args_and_props(&mut self) {
-        self.responseTests = Value::Bool(is_true(&getCliArgValue(Value::Str("--responseTests".into()))) || is_true(&getCliArgValue(Value::Str("--response".into()))));
+        self.responseTests = Value::Bool(getCliArgValue(Value::Str("--responseTests".into())).as_bool() == Some(true) || getCliArgValue(Value::Str("--response".into())).as_bool() == Some(true));
         self.idTests = getCliArgValue(Value::Str("--idTests".into()));
-        self.requestTests = Value::Bool(is_true(&getCliArgValue(Value::Str("--requestTests".into()))) || is_true(&getCliArgValue(Value::Str("--request".into()))));
+        self.requestTests = Value::Bool(getCliArgValue(Value::Str("--requestTests".into())).as_bool() == Some(true) || getCliArgValue(Value::Str("--request".into())).as_bool() == Some(true));
         self.info = getCliArgValue(Value::Str("--info".into()));
         self.verbose = getCliArgValue(Value::Str("--verbose".into()));
         self.debug = getCliArgValue(Value::Str("--debug".into()));
@@ -116,24 +116,24 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
 
     pub async fn init_inner(&mut self, mut exchangeId: Value, mut symbolArgv: Value, mut methodArgv: Value) -> Value {
         self.parse_cli_args_and_props();
-        if is_true(&self.requestTests) && is_true(&self.responseTests) {
+        if self.requestTests.as_bool() == Some(true) && self.responseTests.as_bool() == Some(true) {
             self.run_static_request_tests(&[exchangeId.clone(), symbolArgv.clone()]).await;
             self.run_static_response_tests(&[exchangeId.clone(), symbolArgv.clone()]).await;
             return Value::Bool(true);
         }
-        if is_true(&self.responseTests) {
+        if self.responseTests.as_bool() == Some(true) {
             self.run_static_response_tests(&[exchangeId.clone(), symbolArgv.clone()]).await;
             return Value::Bool(true);
         }
-        if is_true(&self.staticWsTests) {
+        if self.staticWsTests.as_bool() == Some(true) {
             self.run_static_ws_tests(&[exchangeId.clone(), symbolArgv.clone()]).await;
             return Value::Bool(true);
         }
-        if is_true(&self.requestTests) {
+        if self.requestTests.as_bool() == Some(true) {
             self.run_static_request_tests(&[exchangeId.clone(), symbolArgv.clone()]).await; // symbol here is the testname
             return Value::Bool(true);
         }
-        if is_true(&self.idTests) {
+        if self.idTests.as_bool() == Some(true) {
             self.run_broker_id_tests().await;
             return Value::Bool(true);
         }
@@ -157,13 +157,13 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         });
         let mut exchange: Value = initExchange(exchangeId, &[exchangeArgs, self.wsTests.clone()]);
         setExchangeProp(exchange.clone(), Value::Str("fetchHistoryCacheSize".into()), Value::Int(5));
-        if is_true(&exchange.alias()) {
+        if exchange.alias().as_bool() == Some(true) {
             dump(&[self.add_padding(Value::Str("[INFO] skipping alias".into()), Value::Int(25))]);
             exitScript(Value::Int(0));
         }
         self.import_files(exchange.clone()).await;
         // ensure test files are found & filled
-        assert((Value::Int(Value::Array(self.testFiles.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)), &[Value::Str("Test files were not loaded".into())]);
+        assert(Value::Int(Value::Array(self.testFiles.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN), &[Value::Str("Test files were not loaded".into())]);
         self.expand_settings(exchange.clone());
         self.check_if_specific_test_is_chosen(methodArgv);
         self.start_test(exchange.clone(), symbolArgv).await;
@@ -204,7 +204,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         let mut properties: Vec<Value> = exchange.has().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect();
         properties.push(Value::Str("loadMarkets".into()));
         properties.push(Value::Str("afterConstruct".into()));
-        if is_true(&isSync()) {
+        if isSync() {
             self.testFiles = getTestFilesSync(Value::from(properties.clone()), self.wsTests.clone());
         }  else {
             self.testFiles = getTestFiles(Value::from(properties), self.wsTests.clone()).await;
@@ -250,14 +250,14 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             let m = indexmap::IndexMap::new();
             m
         });
-        if is_true(&keysGlobalExists) {
+        if keysGlobalExists.as_bool() == Some(true) {
             globalSettings = ioFileRead(keysGlobal, &[]);
         }
         let mut localSettings: Value = Value::Map({
             let m = indexmap::IndexMap::new();
             m
         });
-        if is_true(&keysLocalExists) {
+        if keysLocalExists.as_bool() == Some(true) {
             localSettings = ioFileRead(keysLocal, &[]);
         }
         let allSettings: Value = exchange.deep_extend(globalSettings, &[localSettings]);
@@ -291,7 +291,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             }
         }
         // credentials
-        if is_true(&self.loadKeys) {
+        if self.loadKeys.as_bool() == Some(true) {
             self.load_credentials_from_env(exchange.clone());
         }
         // skipped tests
@@ -307,7 +307,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         if (timeout != Value::Null) {
             { let __sv_tmp = Value::from(exchange.parse_to_int(timeout)); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("timeout".into(), __sv_tmp); } }
         }
-        if is_true(&getCliArgValue(Value::Str("--useProxy".into()))) {
+        if getCliArgValue(Value::Str("--useProxy".into())).as_bool() == Some(true) {
             { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("httpProxy".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("httpProxy".into(), __sv_tmp); } }
             { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("httpsProxy".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("httpsProxy".into(), __sv_tmp); } }
             { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("wsProxy".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("wsProxy".into(), __sv_tmp); } }
@@ -365,7 +365,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         let mut skipMessage: Option<String> = None;
         let supportedByExchange: bool = (matches!((&exchange.has(), &methodName), (Value::Dict(__d),
             Value::Str(__k)) if __d.contains_key(__k.as_ref()))) && (exchange.has().as_map().and_then(|__m| methodName.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) != Value::Null) && (exchange.has().as_map().and_then(|__m| methodName.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() != Some(false));
-        if !isLoadMarkets && ((Value::Int(self.onlySpecificTests.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)) && !is_true(&exchange.in_array(methodName.clone(), Value::from(self.onlySpecificTests.clone())))) {
+        if !isLoadMarkets && ((Value::Int(self.onlySpecificTests.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)) && !exchange.in_array(methodName.clone(), Value::from(self.onlySpecificTests.clone()))) {
             skipMessage = Some("[INFO] IGNORED_TEST".to_string());
         }  else if !isLoadMarkets && !supportedByExchange && !isProxyTest && !isFeatureTest && !isConstructorTest {
             skipMessage = Some("[INFO] UNSUPPORTED_TEST".to_string()); // keep it aligned with the longest message
@@ -385,14 +385,14 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             dump(&[self.add_padding(Value::Str("[INFO] TESTING DONE".into()), Value::Int(25)), name.clone(), methodName.clone()]);
         }
         if (skipMessage.is_some()) && (skipMessage.as_deref() != Some("")) {
-            if is_true(&self.info) {
+            if self.info.as_bool() == Some(true) {
                 dump(&[self.add_padding(skipMessage.map(Value::from).unwrap_or(Value::Null), Value::Int(25)), name.clone(), methodName.clone()]);
             }
             return Value::Bool(true);
         }
         let argsStringified: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("(".into()), exchange.json(args.clone())).into()), ")").into()); // args.join() breaks when we provide a list of symbols or multidimensional array; "args.to_string()" breaks bcz of "array to string conversion"
         dump(&[self.add_padding(Value::Str("[INFO] TESTING".into()), Value::Int(25)), name.clone(), methodName.clone(), argsStringified]);
-        if is_true(&isSync()) {
+        if isSync() {
             callMethodSync(self.testFiles.clone(), methodName.clone(), exchange.clone(), skippedPropertiesForMethod.clone(), args);
         }  else {
             callMethod(self.testFiles.clone(), methodName.clone(), exchange, skippedPropertiesForMethod, args).await;
@@ -498,12 +498,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 // close the TESTING marker (pairs with the dump in `testMethod`), so on a
                 // RUNTEST_TIMED_OUT run-tests.js doesn't misreport a failed method as hung
                 dump(&[self.add_padding(Value::Str("[INFO] TESTING FAILED".into()), Value::Int(25)), exchange.id(), methodName.clone()]);
-                let e: ccxt::error::CaughtError = getRootException(ex);
+                let e: ccxt::error::CaughtError = ex;
                 let isLoadMarkets: bool = methodName.as_str() == Some("loadMarkets");
                 let isAuthError: bool = e.is_instance_of("AuthenticationError");
                 let isNotSupported: bool = e.names("NotSupported");
                 let isOperationFailed: bool = e.is_instance_of("OperationFailed"); // includes "DDoSProtection", "RateLimitExceeded", "RequestTimeout", "ExchangeNotAvailable", "OperationFailed", "InvalidNonce", ...
-                let lastUrlMsg: Value = (if is_true(&self.wsTests) { Value::Str("".into()) } else { Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(" (Last url: ".into()), self.get_last_request_url(exchange.clone()).map(Value::from).unwrap_or(Value::Null)).into()), " )").into()) });
+                let lastUrlMsg: Value = (if self.wsTests.as_bool() == Some(true) { Value::Str("".into()) } else { Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(" (Last url: ".into()), self.get_last_request_url(exchange.clone()).map(Value::from).unwrap_or(Value::Null)).into()), " )").into()) });
                 if isOperationFailed {
                     // if last retry was gone with same `tempFailure` error, then let's eventually return false
                     if (i == ((maxRetries - 1))) {
@@ -534,7 +534,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         }
                         // output the message
                         let failType: Value = (if (shouldFail == Some(true)) { Value::Str("[TEST_FAILURE]".into()) } else { Value::Str("[TEST_WARNING]".into()) });
-                        dump(&[failType, exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), Value::Str("Method could not be tested due to a repeated Network/Availability issues".into()), Value::Str(" | ".into()), exceptionMessage(e.clone())]);
+                        dump(&[failType, exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), Value::Str("Method could not be tested due to a repeated Network/Availability issues".into()), Value::Str(" | ".into()), Value::from(e.message())]);
                         return retSuccess.map(Value::from).unwrap_or(Value::Null);
                     }  else {
                         // wait and retry again
@@ -544,26 +544,26 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }  else {
                     // if it's loadMarkets, then fail test, because it's mandatory for tests
                     if isLoadMarkets {
-                        dump(&[Value::Str("[TEST_FAILURE]".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), Value::Str("Exchange can not load markets".into()), exceptionMessage(e.clone())]);
+                        dump(&[Value::Str("[TEST_FAILURE]".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), Value::Str("Exchange can not load markets".into()), Value::from(e.message())]);
                         return Value::Bool(false);
                     }
                     // if the specific arguments to the test method throws "NotSupported" exception
                     // then let's don't fail the test
                     if isNotSupported {
-                        if is_true(&self.info) {
-                            dump(&[Value::Str("[INFO] NOT_SUPPORTED".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), exceptionMessage(e.clone())]);
+                        if self.info.as_bool() == Some(true) {
+                            dump(&[Value::Str("[INFO] NOT_SUPPORTED".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), Value::from(e.message())]);
                         }
                         return Value::Bool(true);
                     }
                     // If public test faces authentication error, we don't break (see comments under `testSafe` method)
                     if isPublic && isAuthError {
-                        if is_true(&self.info) {
+                        if self.info.as_bool() == Some(true) {
                             // todo - turn into warning
-                            dump(&[Value::Str("[INFO]".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), Value::Str("Authentication problem for public method".into()), exceptionMessage(e.clone())]);
+                            dump(&[Value::Str("[INFO]".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg.clone(), Value::Str("Authentication problem for public method".into()), Value::from(e.message())]);
                         }
                         return Value::Bool(true);
                     }  else {
-                        dump(&[Value::Str("[TEST_FAILURE]".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg, exceptionMessage(e)]);
+                        dump(&[Value::Str("[TEST_FAILURE]".into()), exchange.id(), methodName.clone(), argsStringified.clone(), lastUrlMsg, Value::from(e.message())]);
                         return Value::Bool(false);
                     }
                 }
@@ -607,7 +607,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 m.insert("fetchTime".to_string(), Value::from(vec![]));
             m
         });
-        if is_true(&self.wsTests) {
+        if self.wsTests.as_bool() == Some(true) {
             tests = Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("watchOHLCV".to_string(), Value::from(vec![primarySymbol.clone()]));
@@ -624,7 +624,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         let mut market: Value = exchange.market(primarySymbol.clone());
         let isSpot: Value = market.as_map().and_then(|__m| __m.get("spot")).cloned().unwrap_or(Value::Null);
-        if !is_true(&self.wsTests) {
+        if !(self.wsTests.as_bool() == Some(true)) {
             if (isSpot.as_bool() == Some(true)) {
                 if let Value::Dict(__d) = &mut tests { std::sync::Arc::make_mut(__d).insert("fetchCurrencies".into(), Value::from(vec![])); }
             }  else {
@@ -676,7 +676,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let errorsString: String = failedMethods.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(", ");
             dump(&[Value::Str("[TEST_FAILURE]".into()), exchange.id(), testPrefixString.clone(), Value::Str(format!("{}{}", "Failed methods : ", errorsString).into())]);
         }
-        if is_true(&self.info) {
+        if self.info.as_bool() == Some(true) {
             dump(&[self.add_padding(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[INFO] END ", testPrefixString).into()), " ").into()), exchange.id()).into()), Value::Int(25))]);
         }
         return Value::Bool(true);
@@ -685,8 +685,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     pub async fn load_exchange(&mut self, mut exchange: Value) -> Value {
-        let result: Value = self.test_safe(Value::Str("loadMarkets".into()), exchange.clone(), Value::from(vec![]), true).await;
-        if !is_true(&result) {
+        let mut result: Value = self.test_safe(Value::Str("loadMarkets".into()), exchange.clone(), Value::from(vec![]), true).await;
+        if !(result.as_bool() == Some(true)) {
             return Value::Bool(false);
         }
         let exchangeSymbolsLength: Value = Value::Int(exchange.symbols().len() as i64);
@@ -994,7 +994,7 @@ if _try_result.is_err() {
             // ws tests subscribe with `watch*`, which only resolves on an update,
             // so re-target them at the most actively traded markets to avoid the
             // harness timing out on a quiet book. rest tests keep the static choice.
-            if is_true(&self.wsTests) {
+            if self.wsTests.as_bool() == Some(true) {
                 if (spotSymbols != Value::Null) {
                     spotSymbols = self.get_most_active_symbols(exchange.clone(), spotSymbols).await;
                 }
@@ -1009,24 +1009,24 @@ if _try_result.is_err() {
         if (swapSymbols != Value::Null) {
             dump(&[Value::Str("[INFO:MAIN] Selected SWAP SYMBOL:".into()), exchange.json(swapSymbols.clone())]);
         }
-        if !is_true(&self.privateTestOnly) {
+        if !(self.privateTestOnly.as_bool() == Some(true)) {
             // note, spot & swap tests should run sequentially, because of conflicting `exchange.options['defaultType']` setting
             if hasSpot && (spotSymbols != Value::Null) {
-                if is_true(&self.info) {
+                if self.info.as_bool() == Some(true) {
                     dump(&[Value::Str("[INFO] ### SPOT TESTS ###".into())]);
                 }
                 if let Value::Dict(__h0) = &mut exchange { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("defaultType".to_string(), Value::Str("spot".into())); } }
                 self.run_public_tests(exchange.clone(), spotSymbols.clone()).await;
             }
             if hasSwap && (swapSymbols != Value::Null) {
-                if is_true(&self.info) {
+                if self.info.as_bool() == Some(true) {
                     dump(&[Value::Str("[INFO] ### SWAP TESTS ###".into())]);
                 }
                 if let Value::Dict(__h0) = &mut exchange { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("defaultType".to_string(), Value::Str("swap".into())); } }
                 self.run_public_tests(exchange.clone(), swapSymbols.clone()).await;
             }
         }
-        if is_true(&self.privateTest) || is_true(&self.privateTestOnly) {
+        if self.privateTest.as_bool() == Some(true) || self.privateTestOnly.as_bool() == Some(true) {
             if hasSpot && (spotSymbols != Value::Null) {
                 if let Value::Dict(__h0) = &mut exchange { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("defaultType".to_string(), Value::Str("spot".into())); } }
                 self.run_private_tests(exchange.clone(), spotSymbols).await;
@@ -1106,7 +1106,7 @@ if _try_result.is_err() {
         // (Go's ICoreExchange / C# Exchange), so invoke them dynamically by name and validate
         // inline rather than through a per-method test file
         let mut eventId: Value = Value::Null;
-        if !is_true(&self.wsTests) {
+        if !(self.wsTests.as_bool() == Some(true)) {
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 // the scoping contract: an unscoped fetchEvents must throw ArgumentsRequired on
                 // every prediction venue — assert it so the contract can't silently regress.
@@ -1125,9 +1125,9 @@ if _try_result.is_err() {
 })])).await;
                      #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-                        unscopedError = exceptionMessage(e);
+                        unscopedError = Value::from(e.message());
                     }
-                    assert((unscopedError.as_str().unwrap_or("").contains("requires at least one of")), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " fetchEvents () without a scope must throw ArgumentsRequired, got: ").into()), unscopedError).into())]);
+                    assert(unscopedError.as_str().unwrap_or("").contains("requires at least one of"), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " fetchEvents () without a scope must throw ArgumentsRequired, got: ").into()), unscopedError).into())]);
                 }
                 // every venue requires fetchEvents to be scoped; a skip-tests.json
                 // preferredEventQuery supplies a query known to match the venue's markets
@@ -1206,7 +1206,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                         m
                     }), Value::Str("events".into()), &[Value::from(vec![])]);
                     let scopedListLength: i64 = scopedList.len() as i64;
-                    assert((scopedListLength > 0), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " fetchEvents scoped by ").into()), exchange.json(scope)).into()), " returned no events - the parameter path may be broken").into())]);
+                    assert(scopedListLength > 0, &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " fetchEvents scoped by ").into()), exchange.json(scope)).into()), " returned no events - the parameter path may be broken").into())]);
                     self.assert_prediction_events(exchange.clone(), scopedList);
                 }
                 }
@@ -1224,11 +1224,11 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                         m
                     }), Value::Str("events".into()), &[Value::from(vec![])]);
                     let limitedListLength: i64 = limitedList.len() as i64;
-                    assert((limitedListLength <= 1), &[Value::Str(format!("{}{}", exchange.id(), " fetchEvents did not honour limit=1").into())]);
+                    assert(limitedListLength <= 1, &[Value::Str(format!("{}{}", exchange.id(), " fetchEvents did not honour limit=1").into())]);
                 }
              #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err); 
-                dump(&[Value::Str("[TEST_FAILURE]".into()), exchange.id(), Value::Str("fetchEvents/fetchEvent failed:".into()), exceptionMessage(e)]);
+                dump(&[Value::Str("[TEST_FAILURE]".into()), exchange.id(), Value::Str("fetchEvents/fetchEvent failed:".into()), Value::from(e.message())]);
                 return Value::Bool(false);
              } }
             // no-arg fetchTickers honesty: a venue that cannot serve every ticker without an
@@ -1241,9 +1241,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     callExchangeMethodDynamically(&mut exchange, Value::Str("fetchTickers".into()), Value::from(vec![])).await;
                  #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-                    tickersError = exceptionMessage(e);
+                    tickersError = Value::from(e.message());
                 }
-                assert((tickersError.as_str().unwrap_or("").contains("requires an outcomes argument")), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " fetchTickers () without outcomes must throw ArgumentsRequired, got: ").into()), tickersError).into())]);
+                assert(tickersError.as_str().unwrap_or("").contains("requires an outcomes argument"), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " fetchTickers () without outcomes must throw ArgumentsRequired, got: ").into()), tickersError).into())]);
             }
         }
         dump(&[Value::Str("[INFO:MAIN] Selected prediction OUTCOME:".into()), outcomeSymbol.clone(), Value::Str("| EVENT:".into()), exchange.json(eventId)]);
@@ -1260,7 +1260,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 m.insert("fetchTrades".to_string(), Value::from(vec![outcomeSymbol.clone()]));
             m
         });
-        if is_true(&self.wsTests) {
+        if self.wsTests.as_bool() == Some(true) {
             publicTests = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("watchTicker".to_string(), Value::from(vec![outcomeSymbol.clone()]));
@@ -1269,10 +1269,10 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 m
             });
         }
-        if !is_true(&self.privateTestOnly) {
+        if !(self.privateTestOnly.as_bool() == Some(true)) {
             self.run_tests(exchange.clone(), Value::Map(publicTests), true).await;
         }
-        if (is_true(&self.privateTest) || is_true(&self.privateTestOnly)) && !is_true(&self.wsTests) {
+        if (self.privateTest.as_bool() == Some(true) || self.privateTestOnly.as_bool() == Some(true)) && !(self.wsTests.as_bool() == Some(true)) {
             let privateTests: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("fetchBalance".to_string(), Value::from(vec![]));
@@ -1286,7 +1286,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             });
             self.run_tests(exchange.clone(), Value::Map(privateTests), false).await;
             // order placement is real money — gated behind --fundedTests, like crypto createOrder
-            if is_true(&getCliArgValue(Value::Str("--fundedTests".into()))) {
+            if getCliArgValue(Value::Str("--fundedTests".into())).as_bool() == Some(true) {
                 self.test_prediction_create_cancel_order(exchange.clone(), outcomeSymbol).await;
             }
         }
@@ -1347,7 +1347,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         if (active != Value::Null) {
             // typeof check, not `=== true || === false` — the latter transpiles to `== False`
             // in Python, which ruff rejects (E712)
-            assert((matches!(&active, Value::Bool(_))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " event active must be a bool").into()), logText).into())]);
+            assert(matches!(&active, Value::Bool(_)), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " event active must be a bool").into()), logText).into())]);
         }
         let tags: Value = exchange.safe_value(&event, Value::Str("tags".into()), &[]);
         if (tags != Value::Null) {
@@ -1411,11 +1411,11 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             placedId = exchange.safe_string(&order, Value::Str("id".into()), &[]);
             assert((placedId != Value::Null), &[Value::Str(format!("{}{}", "createOrder returned no order id for ", exchange.id()).into())]);
             let returnedOutcome: Value = exchange.safe_string(order, Value::Str("outcome".into()), &[]);
-            assert(((returnedOutcome == Value::Null) || (returnedOutcome == outcome)), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("createOrder outcome \"".into()), exchange.json(returnedOutcome.clone())).into()), "\" should match requested \"").into()),
+            assert((returnedOutcome == Value::Null) || (returnedOutcome == outcome), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("createOrder outcome \"".into()), exchange.json(returnedOutcome.clone())).into()), "\" should match requested \"").into()),
                 outcome).into()), "\" for ").into()), exchange.id()).into())]);
          #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err); 
-            failure = exceptionMessage(e);
+            failure = Value::from(e.message());
          } }
         // always cancel any placed order (cancelPredictionOrder swallows its own errors)
         self.cancel_prediction_order(exchange.clone(), placedId, outcome).await;
@@ -1441,7 +1441,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             dump(&[Value::Str("[INFO:MAIN] prediction order cancelled".into()), exchange.id(), orderId.clone()]);
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            dump(&[Value::Str("[WARN] prediction order cancel failed".into()), exchange.id(), orderId, exceptionMessage(e)]);
+            dump(&[Value::Str("[WARN] prediction order cancel failed".into()), exchange.id(), orderId, Value::from(e.message())]);
         }
         return Value::Bool(true);
 
@@ -1496,10 +1496,10 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 m.insert("fetchLedgerEntry".to_string(), Value::from(vec![code.clone()]));
             m
         });
-        if is_true(&getCliArgValue(Value::Str("--fundedTests".into()))) {
+        if getCliArgValue(Value::Str("--fundedTests".into())).as_bool() == Some(true) {
             tests.insert("createOrder".into(), Value::from(vec![symbol.clone()]));
         }
-        if is_true(&self.wsTests) {
+        if self.wsTests.as_bool() == Some(true) {
             tests = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("watchBalance".to_string(), Value::from(vec![code]));
@@ -1512,7 +1512,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
         let mut market: Value = exchange.market(symbol.clone());
         let isSpot: Value = market.as_map().and_then(|__m| __m.get("spot")).cloned().unwrap_or(Value::Null);
-        if !is_true(&self.wsTests) {
+        if !(self.wsTests.as_bool() == Some(true)) {
             if (isSpot.as_bool() == Some(true)) {
                 tests.insert("fetchCurrencies".into(), Value::from(vec![]));
             }  else {
@@ -1538,7 +1538,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         // these tests should be synchronously executed, because of conflicting nature of proxy settings
         let proxyTestName: Value = self.proxyTestFileName.clone();
         // todo: temporary skip for sync py
-        if (self.ext.as_str() == Some("py")) && is_true(&isSync()) {
+        if (self.ext.as_str() == Some("py")) && isSync() {
             return Value::Bool(true);
         }
         // try proxy several times
@@ -1553,7 +1553,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 return Value::Bool(true);
              #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err); 
-                exceptionMessageString = exceptionMessage(e);
+                exceptionMessageString = Value::from(e.message());
                 exchange.sleep(Value::Int((j * 1000))).await;
              } }
         }
@@ -1573,7 +1573,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     pub fn check_constructor(&self, mut exchange: Value) {
         // todo: this might be moved in base tests later
         if (exchange.id().as_str() == Some("binance")) {
-            assert(((exchange.hostname() == Value::Null) || (exchange.hostname().as_str() == Some(""))), &[Value::Str("binance.com hostname should be empty".into())]);
+            assert((exchange.hostname() == Value::Null) || (exchange.hostname().as_str() == Some("")), &[Value::Str("binance.com hostname should be empty".into())]);
             assert((exchange.urls().as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.com/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.com/api/v3 does not match: ",
                 exchange.urls().as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null)).into())]);
             let sapiApi: Value = exchange.safe_dict(exchange.api(), Value::Str("sapi".into()), &[Value::Map({
@@ -1584,7 +1584,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let m = indexmap::IndexMap::new();
                 m
             })]);
-            assert((matches!(&sapiGet, Value::Dict(__d) if __d.contains_key("lending/union/account"))), &[Value::Str(format!("{}{}", Value::Str("SAPI should contain the endpoint lending/union/account, ".into()), jsonStringify(sapiGet.clone())).into())]);
+            assert((matches!(&sapiGet, Value::Dict(__d) if __d.contains_key("lending/union/account"))), &[Value::Str(format!("{}{}", Value::Str("SAPI should contain the endpoint lending/union/account, ".into()), Value::Str(serde_json::to_string(&serde_json::Value::from(&sapiGet)).unwrap_or_default().into())).into())]);
         }  else if (exchange.id().as_str() == Some("binanceus")) {
             assert((exchange.hostname().as_str() == Some("binance.us")), &[Value::Str(format!("{}{}", "binance.us hostname does not match ", exchange.hostname()).into())]);
             assert((exchange.urls().as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.us/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.us/api/v3 does not match: ",
@@ -1604,9 +1604,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             m
         })]);
         let headersKeys: Value = Value::Array(headers.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-        assert((Value::Int(headersKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)), &[Value::Str("Response headers should not be empty".into())]);
+        assert(Value::Int(headersKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN), &[Value::Str("Response headers should not be empty".into())]);
         let headerValues: Value = Value::Array(if let Some(__m) = headers.as_map() { __m.values().cloned().collect() } else { Vec::new() });
-        assert((Value::Int(headerValues.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)), &[Value::Str("Response headers values should not be empty".into())]);
+        assert(Value::Int(headerValues.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN), &[Value::Str("Response headers values should not be empty".into())]);
         if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("returnResponseHeaders".into(), Value::Bool(false)); }
         return Value::Bool(true);
 
@@ -1620,14 +1620,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         self.check_constructor(exchange.clone());
         // await this.testReturnResponseHeaders (exchange);
-        if is_true(&self.sandbox) || (getExchangeProp(exchange.clone(), Value::Str("sandbox".into()), &[]).as_bool() == Some(true)) {
+        if self.sandbox.as_bool() == Some(true) || (getExchangeProp(exchange.clone(), Value::Str("sandbox".into()), &[]).as_bool() == Some(true)) {
             exchange.set_sandbox_mode(Value::Bool(true));
         }
         self.test_has_props(exchange.clone());
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            let result: Value = self.load_exchange(exchange.clone()).await;
-            if !is_true(&result) {
-                if !is_true(&isSync()) {
+            let mut result: Value = self.load_exchange(exchange.clone()).await;
+            if !(result.as_bool() == Some(true)) {
+                if !isSync() {
                     close(exchange.clone()).await;
                 }
                 return Value::Bool(true);
@@ -1637,12 +1637,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             //     // await this.testProxies (exchange);
             // }
             self.test_exchange(exchange.clone(), &[symbolArgv]).await;
-            if !is_true(&isSync()) {
+            if !isSync() {
                 close(exchange.clone()).await;
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err); 
-            if !is_true(&isSync()) {
+            if !isSync() {
                 close(exchange.clone()).await;
             }
             panic!("{}", e);
@@ -1656,10 +1656,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let watchOrderBookSkips: Value = self.get_skips(exchange.clone(), Value::Str("watchOrderBook".into()));
         let fetchOrderBookSkips: Value = self.get_skips(exchange.clone(), Value::Str("fetchOrderBook".into()));
         // ensure with hardcoded list of required methods
-        if is_true(&self.wsTests) && (!matches!(exchange.safe_bool(exchange.has(), Value::Str("watchOrderBook".into()), &[Value::Bool(false)]), Value::Bool(true))) && !matches!(&watchOrderBookSkips, Value::Str(_)) {
+        if self.wsTests.as_bool() == Some(true) && (!matches!(exchange.safe_bool(exchange.has(), Value::Str("watchOrderBook".into()), &[Value::Bool(false)]), Value::Bool(true))) && !matches!(&watchOrderBookSkips, Value::Str(_)) {
             dump(&[Value::Str("[TEST_FAILURE] Method \"watchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange".into())]);
             exitScript(Value::Int(1));
-        }  else if !is_true(&self.wsTests) && (!matches!(exchange.safe_bool(exchange.has(), Value::Str("fetchOrderBook".into()), &[Value::Bool(false)]), Value::Bool(true))) && !matches!(&fetchOrderBookSkips, Value::Str(_)) {
+        }  else if !(self.wsTests.as_bool() == Some(true)) && (!matches!(exchange.safe_bool(exchange.has(), Value::Str("fetchOrderBook".into()), &[Value::Bool(false)]), Value::Bool(true))) && !matches!(&fetchOrderBookSkips, Value::Str(_)) {
             dump(&[Value::Str("[TEST_FAILURE] Method \"fetchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange".into())]);
             exitScript(Value::Int(1));
         }
@@ -1679,14 +1679,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if cond.as_bool() == Some(true) {
             return;
         }
-        let calculatedString: Value = jsonStringify(calculatedOutput);
-        let storedString: Value = jsonStringify(storedOutput);
+        let calculatedString: Value = Value::Str(serde_json::to_string(&serde_json::Value::from(&calculatedOutput)).unwrap_or_default().into());
+        let storedString: Value = Value::Str(serde_json::to_string(&serde_json::Value::from(&storedOutput)).unwrap_or_default().into());
         let mut errorMessage: Value = message;
         if (key != Value::Null) {
             errorMessage = Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[", key).into()), "]").into());
         }
         errorMessage = Value::Str(format!("{}{}", errorMessage, Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", " computed: ", storedString).into()), " stored: ").into()), calculatedString).into())).into());
-        assert(cond, &[errorMessage]);
+        assert(cond.as_bool() == Some(true), &[errorMessage.clone()]);
 }
 
     pub fn load_markets_from_file(&self, mut id: Value) -> Value {
@@ -1705,7 +1705,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         // prediction fixtures are cached as an event -> markets -> outcomes hierarchy under
         // static/events/<id>.json; returns undefined when the exchange has no events fixture
         let filename: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", getRootDir(), Value::Str("./ts/src/test/static/events/".into())).into()), id).into()), ".json").into());
-        if !is_true(&ioFileExists(filename.clone())) {
+        if !(ioFileExists(filename.clone()).as_bool() == Some(true)) {
             return Value::Null;
         }
         return ioFileRead(filename, &[]);
@@ -1730,7 +1730,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (targetExchange != Value::Null) && (targetExchange.as_str() != Some("")) {
             // read a single exchange
             let path: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", folder, targetExchange).into()), ".json").into());
-            if !is_true(&ioFileExists(path.clone())) {
+            if !(ioFileExists(path.clone()).as_bool() == Some(true)) {
                 dump(&[Value::Str(format!("{}{}", "[WARN] tests not found: ", path).into())]);
                 return Value::Null;
             }
@@ -1810,9 +1810,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
             let key: Option<String> = keyValue.as_array().and_then(|__arr| __arr.get(0)).and_then(Value::as_str).map(str::to_owned);
             let mut value: Value = keyValue.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null);
-            if (value != Value::Null) && is_true(&((value.as_str().unwrap_or("").starts_with("[")) || (value.as_str().unwrap_or("").starts_with("{")))) {
+            if (value != Value::Null) && ((value.as_str().unwrap_or("").starts_with("[")) || (value.as_str().unwrap_or("").starts_with("{"))) {
                 // some exchanges might return something like this: timestamp=1699382693405&batchOrders=[{\"symbol\":\"LTCUSDT\",\"side\":\"BUY\",\"newClientOrderI
-                value = jsonParse(value);
+                value = value.as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
             }
             result.insert(key.as_deref().unwrap_or("null").to_string(), value);
         }
@@ -1940,7 +1940,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         let newOutputIsEmpty: Value = self.is_empty_output_value(exchange.clone(), newOutput.clone());
         let storedOutputIsEmpty: Value = self.is_empty_output_value(exchange.clone(), storedOutput.clone());
-        if is_true(&newOutputIsEmpty) && is_true(&storedOutputIsEmpty) {
+        if newOutputIsEmpty.as_bool() == Some(true) && storedOutputIsEmpty.as_bool() == Some(true) {
             return Value::Bool(true);
         }
         if (self.lang.as_str() == Some("C#")) || (self.lang.as_str() == Some("GO")) {
@@ -1954,8 +1954,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         // if needed convert stringified jsons to objects
         if (matches!(&storedOutput, Value::Str(_))) && (matches!(&newOutput, Value::Str(_))) && (storedOutput.as_str().unwrap_or("").starts_with("{")) && (newOutput.as_str().unwrap_or("").starts_with("{")) {
-            storedOutput = jsonParse(storedOutput);
-            newOutput = jsonParse(newOutput);
+            storedOutput = storedOutput.as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
+            newOutput = newOutput.as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         if (matches!(&storedOutput, Value::Dict(_))) && (matches!(&newOutput, Value::Dict(_))) {
             let storedOutputDict: Value = exchange.extend(storedOutput.clone(), &[Value::Map({
@@ -2071,8 +2071,8 @@ if _try_result.is_err() {
                     }
                 }
                 self.assert_static_error(shouldBeSame, Value::Str("output type mismatch".into()), storedOutput.clone(), newOutput.clone(), &[assertingKey.clone()]);
-                let isBoolean: bool = is_true(&isComputedBool) || is_true(&isStoredBool);
-                let isString: bool = is_true(&isComputedString) || is_true(&isStoredString);
+                let isBoolean: bool = isComputedBool.as_bool() == Some(true) || isStoredBool.as_bool() == Some(true);
+                let isString: bool = isComputedString.as_bool() == Some(true) || isStoredString.as_bool() == Some(true);
                 let isUndefined: bool = (isComputedUndefined || isStoredUndefined); // undefined is a perfetly valid value
                 if isBoolean || isString || isUndefined {
                     if (self.lang.as_str() == Some("C#")) || (self.lang.as_str() == Some("GO")) {
@@ -2090,11 +2090,11 @@ if _try_result.is_err() {
                             self.assert_static_error(Value::Bool(exchange.parse_to_numeric(sanitizedNewOutput).as_f64() == exchange.parse_to_numeric(sanitizedStoredOutput).as_f64()), Value::from(messageError.as_str()), storedOutput, newOutput, &[assertingKey]);
                             return Value::Bool(true);
                         }  else {
-                            self.assert_static_error(Value::Bool(convertAscii(newOutputString) == convertAscii(storedOutputString)), Value::from(messageError.as_str()), storedOutput, newOutput, &[assertingKey]);
+                            self.assert_static_error(Value::Bool(newOutputString == storedOutputString), Value::from(messageError.as_str()), storedOutput, newOutput, &[assertingKey]);
                             return Value::Bool(true);
                         }
                     }  else {
-                        self.assert_static_error(Value::Bool(convertAscii(newOutputString) == convertAscii(storedOutputString)), Value::from(messageError.as_str()), storedOutput, newOutput, &[assertingKey]);
+                        self.assert_static_error(Value::Bool(newOutputString == storedOutputString), Value::from(messageError.as_str()), storedOutput, newOutput, &[assertingKey]);
                         return Value::Bool(true);
                     }
                 }  else {
@@ -2123,7 +2123,7 @@ if _try_result.is_err() {
             res = self.assert_new_and_stored_output_inner(exchange.clone(), skipKeys, newOutput.clone(), storedOutput.clone(), &[strictTypeCheck, assertingKey]);
          #[allow(unreachable_code)] { Value::Null }}));
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if is_true(&self.info) {
+            if self.info.as_bool() == Some(true) {
                 let errorMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.var_to_string(&[newOutput]), Value::Str("(calculated)".into())).into()), " != ").into()), self.var_to_string(&[storedOutput])).into()), "(stored)");
                 dump(&[Value::Str(format!("{}{}", "[TEST_FAILURE_DETAIL]", errorMessage).into())]);
             }
@@ -2142,7 +2142,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }  else if (obj == Value::Null) {
             newString = Value::Str("null".into());
         }  else {
-            newString = jsonStringify(obj);
+            newString = Value::Str(serde_json::to_string(&serde_json::Value::from(&obj)).unwrap_or_default().into());
         }
         return newString;
 
@@ -2179,18 +2179,18 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
         if (type_var.as_str() == Some("json")) && (storedOutput != Value::Null) && (newOutput != Value::Null) {
             if matches!(&storedOutput, Value::Str(_)) {
-                storedOutput = jsonParse(storedOutput);
+                storedOutput = storedOutput.as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
             }
             if matches!(&newOutput, Value::Str(_)) {
-                newOutputVal = jsonParse(newOutput);
+                newOutputVal = newOutput.as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
             }
         }  else if (type_var.as_str() == Some("urlencoded")) && (storedOutput != Value::Null) && (newOutput != Value::Null) {
             storedOutput = self.urlencoded_to_dict(storedOutputStr);
             newOutputVal = self.urlencoded_to_dict(newOutput);
         }  else if (type_var.as_str() == Some("both")) {
             if (storedOutputStr != Value::Null) && ((storedOutputStr.as_str().unwrap_or("").starts_with("{")) || (storedOutputStr.as_str().unwrap_or("").starts_with("["))) {
-                storedOutput = jsonParse(storedOutput);
-                newOutputVal = jsonParse(newOutput);
+                storedOutput = storedOutput.as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
+                newOutputVal = newOutput.as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
             }  else {
                 storedOutput = self.urlencoded_to_dict(storedOutputStr);
                 newOutputVal = self.urlencoded_to_dict(newOutput);
@@ -2240,7 +2240,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             if (entryMargin > Some(0.0)) && (entryPrice > Some(0.0)) && (liquidationPrice > Some(0.0)) && (contracts > Some(0.0)) && (contractSize > Some(0.0)) && (maintenanceMargin.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)) {
                 let symbol: Value = exchange.safe_string(&entry, Value::Str("symbol".into()), &[]);
                 let market: Value = (if (symbol != Value::Null) { exchange.safe_dict(exchange.markets(), symbol, &[]) } else { Value::Null });
-                let isInverse: bool = (market != Value::Null) && is_true(&exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]));
+                let isInverse: bool = (market != Value::Null) && exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]).as_bool() == Some(true);
                 let mut priceDiff: Value = Value::Int(0);
                 if isInverse {
                     let invEntry: Value = (match ((Value::Int(1)).as_f64(), (Value::from(entryPrice)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null });
@@ -2316,12 +2316,12 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
     pub async fn test_request_statically(&mut self, mut exchange: Value, mut method: Value, mut data: Value, mut type_var: Value, mut skipKeys: Value) -> Value {
         let mut output: Value = Value::Null;
         let mut requestUrl: Value = Value::Null;
-        if is_true(&self.info) {
+        if self.info.as_bool() == Some(true) {
             dump(&[Value::Str("[INFO] STATIC REQUEST TEST:".into()), method.clone(), Value::Str(":".into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)]);
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let inputArgs: Value = exchange.safe_list(&data, Value::Str("input".into()), &[]);
-            if !is_true(&isSync()) {
+            if !isSync() {
                 callExchangeMethodDynamically(&mut exchange, method.clone(), self.sanitize_data_input(inputArgs.clone())).await;
             }  else {
                 callExchangeMethodDynamicallySync(exchange.clone(), method.clone(), self.sanitize_data_input(inputArgs));
@@ -2365,7 +2365,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             self.requestTestsFailed = Value::Bool(true);
             let errorMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[",
-                self.lang).into()), "][STATIC_REQUEST]").into()), "[").into()), exchange.id()).into()), "]").into()), "[").into()), method).into()), "]").into()), "[").into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)).into()), "]").into()), exceptionMessage(e));
+                self.lang).into()), "][STATIC_REQUEST]").into()), "[").into()), exchange.id()).into()), "]").into()), "[").into()), method).into()), "]").into()), "[").into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)).into()), "]").into()), Value::from(e.message()));
             dump(&[Value::Str(format!("{}{}", "[TEST_FAILURE]", errorMessage).into())]);
         }
         return Value::Bool(true);
@@ -2385,12 +2385,12 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }  else {
             mockedExchange = setFetchResponse(&mut exchange, data.as_map().and_then(|__m| __m.get("httpResponse")).cloned().unwrap_or(Value::Null));
         }
-        if is_true(&self.info) {
+        if self.info.as_bool() == Some(true) {
             dump(&[Value::Str("[INFO] STATIC RESPONSE TEST:".into()), method.clone(), Value::Str(":".into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)]);
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let inputArgs: Value = exchange.safe_list(&data, Value::Str("input".into()), &[]);
-            if !is_true(&isSync()) {
+            if !isSync() {
                 let unifiedResult: Value = callExchangeMethodDynamically(&mut exchange, method.clone(), self.sanitize_data_input(inputArgs.clone())).await;
                 self.assert_static_response_output(mockedExchange.clone(), skipKeys.clone(), unifiedResult, expectedResult.clone());
                 self.assert_static_isolated_positions(mockedExchange.clone(), method.clone(), expectedResult.clone());
@@ -2403,7 +2403,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             self.responseTestsFailed = Value::Bool(true);
             let errorMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[",
-                self.lang).into()), "][STATIC_RESPONSE]").into()), "[").into()), exchange.id()).into()), "]").into()), "[").into()), method).into()), "]").into()), "[").into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)).into()), "]").into()), exceptionMessage(e));
+                self.lang).into()), "][STATIC_RESPONSE]").into()), "[").into()), exchange.id()).into()), "]").into()), "[").into()), method).into()), "]").into()), "[").into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)).into()), "]").into()), Value::from(e.message()));
             dump(&[Value::Str(format!("{}{}", "[TEST_FAILURE]", errorMessage).into())]);
         }
         setFetchResponse(&mut exchange, Value::Null); // reset state
@@ -2437,7 +2437,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             let mut __for_first_38: bool = true;
             while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (messages.len() as i64) } {
             let mut waited: i64 = 0;
-            while !is_true(&wsClientHasPendingFutures(exchange.clone(), url.clone())) && (waited < 5000) {
+            while !wsClientHasPendingFutures(exchange.clone(), url.clone()) && (waited < 5000) {
                 exchange.sleep(Value::Int(50)).await;
                 waited = (waited + 50);
             }
@@ -2461,7 +2461,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             // that resolve nothing (e.g. subscribe acks) fall through on the
             // timeout
             let mut settled: i64 = 0;
-            while is_true(&wsClientHasPendingFutures(exchange.clone(), url.clone())) && (settled < 500) {
+            while wsClientHasPendingFutures(exchange.clone(), url.clone()) && (settled < 500) {
                 exchange.sleep(Value::Int(20)).await;
                 settled = (settled + 20);
             }
@@ -2477,7 +2477,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             // work stealing): give up eventually so the stack unwinds instead
             // of deadlocking
             let mut waitedDone: i64 = 0;
-            while !is_true(&isWsTestCompleted(exchange.clone(), url.clone())) && (waitedDone < 30000) {
+            while !isWsTestCompleted(exchange.clone(), url.clone()) && (waitedDone < 30000) {
                 rejectPendingWsFutures(exchange.clone(), url.clone());
                 exchange.sleep(Value::Int(50)).await;
                 waitedDone = (waitedDone + 50);
@@ -2503,7 +2503,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 // ws structures can be live typed objects (e.g. orderbooks) in some
                 // runtimes — roundtrip through json so the deep-compare sees plain
                 // dicts in every language
-                let unifiedResult: Value = jsonParse(jsonStringify(result));
+                let unifiedResult: Value = Value::from(serde_json::Value::from(&result));
                 self.assert_static_response_output(exchange.clone(), skipKeys.clone(), unifiedResult, expectedResults.get(i as usize).cloned().unwrap_or(Value::Null));
             }
             }
@@ -2535,12 +2535,12 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         let sentLength: i64 = sentMessages.len() as i64;
         let expectedLength: i64 = expectedSent.len() as i64;
         assert((sentLength == expectedLength), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("sent ws messages count mismatch: sent ".into()), Value::Str(format!("{}", sentLength).into())).into()), ", expected ").into()), Value::Str(format!("{}",
-            expectedLength).into())).into()), " ").into()), jsonStringify(sentMessages.clone())).into())]);
+            expectedLength).into())).into()), " ").into()), Value::Str(serde_json::to_string(&serde_json::Value::from(&sentMessages)).unwrap_or_default().into())).into())]);
         {
                         let mut i: i64 = 0;
             let mut __for_first_40: bool = true;
             while { if !__for_first_40 { i += 1; } __for_first_40 = false; i < expectedLength } {
-            let unifiedSent: Value = jsonParse(jsonStringify(sentMessages.as_array().and_then(|__arr| usize::try_from(i).ok().and_then(|__i| __arr.get(__i)).cloned()).unwrap_or(Value::Null)));
+            let unifiedSent: Value = Value::from(serde_json::Value::from(&sentMessages.as_array().and_then(|__arr| usize::try_from(i).ok().and_then(|__i| __arr.get(__i)).cloned()).unwrap_or(Value::Null)));
             self.assert_static_response_output(exchange.clone(), sentSkipKeys.clone(), unifiedSent, expectedSent.as_array().and_then(|__arr| usize::try_from(i).ok().and_then(|__i| __arr.get(__i)).cloned()).unwrap_or(Value::Null));
         }
         }
@@ -2554,7 +2554,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             // some watch methods fetch a rest snapshot (e.g. watchOrderBook)
             setFetchResponse(&mut exchange, httpResponse);
         }
-        if is_true(&self.info) {
+        if self.info.as_bool() == Some(true) {
             dump(&[Value::Str("[INFO] STATIC WS TEST:".into()), method.clone(), Value::Str(":".into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)]);
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
@@ -2577,9 +2577,9 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 // was replayed — live structures like orderbooks keep updating
                 // after the first resolution, so serialize only at the end
                 preloadWsMessages(exchange.clone(), url.clone(), messages); let mut __w = callExchangeMethodDynamically(&mut exchange, method.clone(), input.clone()).await; let mut __g = 0; if matches!(&method, Value::Str(__m) if __m.starts_with("unWatch")) { drainWsMessages(&mut exchange, url.clone()).await;
-                    } else { while is_true(&wsHasQueuedMessages(exchange.clone(), url.clone())) && __g < 500 { __w = callExchangeMethodDynamically(&mut exchange, method.clone(), input.clone()).await; __g += 1; } } let promises: Vec<Value> = vec![__w, Value::Bool(true)];
+                    } else { while wsHasQueuedMessages(exchange.clone(), url.clone()) && __g < 500 { __w = callExchangeMethodDynamically(&mut exchange, method.clone(), input.clone()).await; __g += 1; } } let promises: Vec<Value> = vec![__w, Value::Bool(true)];
                 let results: Vec<Value> = promises;
-                let unifiedResult: Value = jsonParse(jsonStringify(results.get(0).cloned().unwrap_or(Value::Null)));
+                let unifiedResult: Value = Value::from(serde_json::Value::from(&results.get(0).cloned().unwrap_or(Value::Null)));
                 self.assert_static_response_output(exchange.clone(), skipKeys, unifiedResult, data.as_map().and_then(|__m| __m.get("parsedResponse")).cloned().unwrap_or(Value::Null));
                 self.assert_ws_sent_messages(exchange.clone(), url, data.clone());
             }
@@ -2587,7 +2587,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             self.staticWsTestsFailed = Value::Bool(true);
             let errorMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[",
-                self.lang).into()), "][STATIC_WS]").into()), "[").into()), exchange.id()).into()), "]").into()), "[").into()), method).into()), "]").into()), "[").into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)).into()), "]").into()), exceptionMessage(e));
+                self.lang).into()), "][STATIC_WS]").into()), "[").into()), exchange.id()).into()), "]").into()), "[").into()), method).into()), "]").into()), "[").into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)).into()), "]").into()), Value::from(e.message()));
             dump(&[Value::Str(format!("{}{}", "[TEST_FAILURE]", errorMessage).into())]);
         }
         setFetchResponse(&mut exchange, Value::Null); // reset state
@@ -2665,16 +2665,16 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 })]);
                 exchange.extend_exchange_options(testExchangeOptions);
                 let apiKey: Option<String> = exchange.safe_string_opt(&result, Value::Str("apiKey".into()), &[]);
-                if !is_true(&exchange.is_empty_string(Value::from(apiKey.as_deref()))) {
+                if !(exchange.is_empty_string(Value::from(apiKey.as_deref())).as_bool() == Some(true)) {
                     if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("apiKey".into(), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into())); }
                 }
                 let secret: Option<String> = exchange.safe_string_opt(&result, Value::Str("secret".into()), &[]);
-                if !is_true(&exchange.is_empty_string(Value::from(secret.as_deref()))) {
+                if !(exchange.is_empty_string(Value::from(secret.as_deref())).as_bool() == Some(true)) {
                     if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into())); }
                 }
                 let skipKeys: Value = self.effective_skip_keys(exchange.clone(), exchangeData.clone(), result.clone());
                 self.test_ws_statically(exchange.clone(), method.clone(), skipKeys, result).await;
-                if !is_true(&isSync()) {
+                if !isSync() {
                     close(exchange.clone()).await;
                 }
             }
@@ -2695,7 +2695,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         // holds the crypto markets. when a fixture is present, skip markets/currencies entirely so
         // setMarkets rebuilds cleanly from the outcome markets
         let mut predictionEvents: Value = Value::Null;
-        if is_true(&self.predictionTests) {
+        if self.predictionTests.as_bool() == Some(true) {
             predictionEvents = self.load_events_from_file(exchangeName.clone());
         }
         let mut markets: Value = Value::Null;
@@ -2716,16 +2716,16 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
                 wasmExecPath = Some(format!("{}{}", basePath, "wasm_exec.js"));
                 libraryPath = Some(format!("{}{}", basePath, "lighter-signer.wasm"));
             }  else {
-                if is_true(&isWindows()) {
+                if isWindows() {
                     libraryPath = Some(format!("{}{}", basePath, "lighter-signer-windows-amd64.dll"));
-                }  else if is_true(&isLinux()) {
-                    if is_true(&isAmd64()) {
+                }  else if isLinux() {
+                    if isAmd64() {
                         libraryPath = Some(format!("{}{}", basePath, "lighter-signer-linux-amd64.so"));
                     }  else {
                         libraryPath = Some(format!("{}{}", basePath, "lighter-signer-linux-arm64.so"));
                     }
                 }  else {
-                    if is_true(&isAmd64()) {
+                    if isAmd64() {
                         libraryPath = Some(format!("{}{}", basePath, "lighter-signer-darwin-x86.dylib"));
                     }  else {
                         libraryPath = Some(format!("{}{}", basePath, "lighter-signer-darwin-arm64.dylib"));
@@ -2833,22 +2833,22 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         })]);
         // read apiKey/secret from the test file
         let apiKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("apiKey".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(apiKey.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(apiKey.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("apiKey".into(), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into())); }
         }
         let secret: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("secret".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(secret.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(secret.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into())); }
         }
         let privateKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("privateKey".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(privateKey.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(privateKey.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str(format!("{}", privateKey.as_deref().unwrap_or("null")).into())); }
         }
         let walletAddress: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("walletAddress".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(walletAddress.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(walletAddress.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("walletAddress".into(), Value::Str(format!("{}", walletAddress.as_deref().unwrap_or("null")).into())); }
         }
@@ -2931,7 +2931,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             }
         }
         }
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -2944,22 +2944,22 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         let mut exchange: Value = self.init_offline_exchange(exchangeName, &[]);
         // read apiKey/secret from the test file
         let apiKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("apiKey".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(apiKey.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(apiKey.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("apiKey".into(), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into())); }
         }
         let secret: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("secret".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(secret.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(secret.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into())); }
         }
         let privateKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("privateKey".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(privateKey.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(privateKey.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str(format!("{}", privateKey.as_deref().unwrap_or("null")).into())); }
         }
         let walletAddress: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("walletAddress".into()), &[]);
-        if !is_true(&exchange.is_empty_string(Value::from(walletAddress.as_deref()))) {
+        if !(exchange.is_empty_string(Value::from(walletAddress.as_deref())).as_bool() == Some(true)) {
             // c# to string requirement
             if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("walletAddress".into(), Value::Str(format!("{}", walletAddress.as_deref().unwrap_or("null")).into())); }
         }
@@ -3042,7 +3042,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             }
         }
         }
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -3084,7 +3084,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         // prediction-market exchanges exist only in the async namespaces in python/php,
         // so their fixtures declare asyncOnly and the sync harness skips them
         let isAsyncOnly: bool = exchange.safe_bool(&exchangeData, Value::Str("asyncOnly".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
-        if isAsyncOnly && is_true(&isSync()) {
+        if isAsyncOnly && isSync() {
             dump(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[TEST_WARNING] Exchange ", exchangeName).into()), " is async-only, skipped by the sync test harness").into())]);
             return Value::Bool(true);
         }
@@ -3138,7 +3138,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         // prediction-market exchanges keep their fixtures under static/<type>/prediction/ and are
         // run separately via the --prediction flag (npm run request-ts-prediction / response-ts-prediction)
         let mut folder: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", getRootDir(), Value::Str("./ts/src/test/static/".into())).into()), type_var).into()), "/");
-        if is_true(&self.predictionTests) {
+        if self.predictionTests.as_bool() == Some(true) {
             folder = format!("{}{}", folder, "prediction/");
         }
         let staticData: Value = self.load_static_data(Value::from(folder), &[targetExchange.clone()]);
@@ -3165,7 +3165,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             let exchangeName: Value = exchanges.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let exchangeData: Value = staticData.as_map().and_then(|__m| exchangeName.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
             let disabled: Value = self.check_if_exchange_is_disabled(exchangeName.clone(), exchangeData.clone());
-            if is_true(&disabled) {
+            if disabled.as_bool() == Some(true) {
                 continue;
             }
             let numberOfTests: Value = self.get_number_of_tests_from_exchange(exchange.clone(), exchangeData.clone(), &[testName.clone()]);
@@ -3190,13 +3190,13 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             }  else {
                 self.responseTestsFailed = Value::Bool(true);
             }
-            let errorMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[", self.lang).into()), "][STATIC_REQUEST]").into()), exceptionMessage(e));
+            let errorMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[", self.lang).into()), "][STATIC_REQUEST]").into()), Value::from(e.message()));
             dump(&[Value::Str(format!("{}{}", "[TEST_FAILURE]", errorMessage).into())]);
         }
-        if is_true(&self.requestTestsFailed) || is_true(&self.responseTestsFailed) || is_true(&self.staticWsTestsFailed) {
+        if self.requestTestsFailed.as_bool() == Some(true) || self.responseTestsFailed.as_bool() == Some(true) || self.staticWsTestsFailed.as_bool() == Some(true) {
             exitScript(Value::Int(1));
         }  else {
-            let prefix: String = (if is_true(&(isSync())) { "[SYNC]".to_string() } else { "".to_string() });
+            let prefix: String = (if isSync() { "[SYNC]".to_string() } else { "".to_string() });
             let successMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[", self.lang).into()), "]").into()), prefix).into()), "[TEST_SUCCESS] ").into()), Value::Str(format!("{}",
                 sum).into())).into()), " static ").into()), type_var).into()), " tests passed.");
             dump(&[Value::Str(format!("{}{}", "[INFO]", successMessage).into())]);
@@ -3224,7 +3224,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         //  -----------------------------------------------------------------------------
         //  --- static ws tests: replay canned frames into the ws message handlers ------
         //  -----------------------------------------------------------------------------
-        if is_true(&isSync()) {
+        if isSync() {
             return Value::Bool(true);
         }
         self.run_static_tests(Value::Str("ws".into()), &[exchangeName, test]).await;
@@ -3262,7 +3262,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Float(0.0001), Value::Int(36000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let mut clientOrderId: Value = request.as_map().and_then(|__m| __m.get("clientOrderId")).cloned().unwrap_or(Value::Null);
         assert((matches!(clientOrderId.as_str(), Some(__h) if __h.starts_with(format!("{}{}", id, "-").as_str()))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "bit2me - clientOrderId: ", clientOrderId).into()), " does not start with the broker id ").into()), id).into())]);
@@ -3274,11 +3274,11 @@ if _try_result.is_err() {
             })]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let customClientOrderId: Value = request.as_map().and_then(|__m| __m.get("clientOrderId")).cloned().unwrap_or(Value::Null);
         assert((customClientOrderId.as_str() == Some("my-order")), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "bit2me - custom clientOrderId: ", customClientOrderId).into()), " should be sent as given, the broker id is only added when none is provided").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -3488,7 +3488,7 @@ if _try_result.is_err() {
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             linearConditionalBatchNotSupported = Value::Bool(e.names("NotSupported"));
         }
-        assert(linearConditionalBatchNotSupported, &[Value::Str("binance createOrders - linear conditional order must throw NotSupported".into())]);
+        assert(linearConditionalBatchNotSupported.as_bool() == Some(true), &[Value::Str("binance createOrders - linear conditional order must throw NotSupported".into())]);
         // inverse conditional orders are batched in the regular (non-algo) format
         let mut inverseConditionalBatchRequest: Value = Value::Map({
             let m = indexmap::IndexMap::new();
@@ -3516,7 +3516,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             inverseConditionalBatchNotSupported = Value::Bool(e.names("NotSupported"));
             inverseConditionalBatchRequest = self.urlencoded_to_dict(exchange.last_request_body());
         }
-        assert(Value::Bool(!is_true(&inverseConditionalBatchNotSupported)), &[Value::Str("binance createOrders - inverse conditional order must not throw NotSupported".into())]);
+        assert(!(inverseConditionalBatchNotSupported.as_bool() == Some(true)), &[Value::Str("binance createOrders - inverse conditional order must not throw NotSupported".into())]);
         let inverseConditionalBatchOrders: Value = exchange.safe_list(&inverseConditionalBatchRequest, Value::Str("batchOrders".into()), &[Value::from(vec![])]);
         let inverseConditionalBatchOrder: Value = exchange.safe_dict(&inverseConditionalBatchOrders, Value::Int(0), &[Value::Map({
             let m = indexmap::IndexMap::new();
@@ -3566,7 +3566,7 @@ if _try_result.is_err() {
         assert((optionClientOrderId.as_str().zip(inverseSwapId.as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "binance - option clientOrderId: ", optionClientOrderId).into()), " does not start with the option broker id ").into()), inverseSwapId).into())]);
         // the implicit order endpoints inject the broker id of their api section
         // skipped in the sync flavours: callExchangeMethodDynamically is async-only there
-        if !is_true(&isSync()) {
+        if !isSync() {
             let mut implicitDapiOrderRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -3906,8 +3906,8 @@ if _try_result.is_err() {
             let ocoBelowClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOcoListRequest, Value::Str("belowClientOrderId".into()), &[]);
             assert((ocoListClientOrderId.is_some()), &[Value::Str("binance - implicit oco list must inject listClientOrderId".into())]);
             assert(((if let (Some(__h), Some(__n)) = (ocoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "binance - implicit oco listClientOrderId: ", ocoListClientOrderId.as_deref().unwrap_or("null")).into()), " does not start with spotId").into()), spotId).into())]);
-            assert(((ocoAboveClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (ocoAboveClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit oco aboveClientOrderId must inject the spot broker id".into())]);
-            assert(((ocoBelowClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (ocoBelowClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit oco belowClientOrderId must inject the spot broker id".into())]);
+            assert((ocoAboveClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (ocoAboveClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit oco aboveClientOrderId must inject the spot broker id".into())]);
+            assert((ocoBelowClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (ocoBelowClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit oco belowClientOrderId must inject the spot broker id".into())]);
             let mut implicitOtocoListRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -3935,9 +3935,9 @@ if _try_result.is_err() {
             let otocoWorkingClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOtocoListRequest, Value::Str("workingClientOrderId".into()), &[]);
             let otocoPendingAboveClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOtocoListRequest, Value::Str("pendingAboveClientOrderId".into()), &[]);
             let otocoPendingBelowClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOtocoListRequest, Value::Str("pendingBelowClientOrderId".into()), &[]);
-            assert(((otocoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otocoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit otoco workingClientOrderId must inject the spot broker id".into())]);
-            assert(((otocoPendingAboveClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otocoPendingAboveClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit otoco pendingAboveClientOrderId must inject the spot broker id".into())]);
-            assert(((otocoPendingBelowClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otocoPendingBelowClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit otoco pendingBelowClientOrderId must inject the spot broker id".into())]);
+            assert((otocoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otocoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit otoco workingClientOrderId must inject the spot broker id".into())]);
+            assert((otocoPendingAboveClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otocoPendingAboveClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit otoco pendingAboveClientOrderId must inject the spot broker id".into())]);
+            assert((otocoPendingBelowClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otocoPendingBelowClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit otoco pendingBelowClientOrderId must inject the spot broker id".into())]);
             let mut implicitSapiMarginOcoRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -3958,8 +3958,8 @@ if _try_result.is_err() {
             }
             let sapiMarginOcoLimitClientOrderId: Option<String> = exchange.safe_string_opt(&implicitSapiMarginOcoRequest, Value::Str("limitClientOrderId".into()), &[]);
             let sapiMarginOcoStopClientOrderId: Option<String> = exchange.safe_string_opt(&implicitSapiMarginOcoRequest, Value::Str("stopClientOrderId".into()), &[]);
-            assert(((sapiMarginOcoLimitClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (sapiMarginOcoLimitClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit sapi margin oco limitClientOrderId must inject the spot broker id".into())]);
-            assert(((sapiMarginOcoStopClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (sapiMarginOcoStopClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit sapi margin oco stopClientOrderId must inject the spot broker id".into())]);
+            assert((sapiMarginOcoLimitClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (sapiMarginOcoLimitClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit sapi margin oco limitClientOrderId must inject the spot broker id".into())]);
+            assert((sapiMarginOcoStopClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (sapiMarginOcoStopClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit sapi margin oco stopClientOrderId must inject the spot broker id".into())]);
             let mut implicitPapiMarginOcoRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -3979,11 +3979,11 @@ if _try_result.is_err() {
                 implicitPapiMarginOcoRequest = self.urlencoded_to_dict(exchange.last_request_body());
             }
             let papiMarginOcoListClientOrderId: Option<String> = exchange.safe_string_opt(&implicitPapiMarginOcoRequest, Value::Str("listClientOrderId".into()), &[]);
-            assert(((papiMarginOcoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (papiMarginOcoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit papi margin oco listClientOrderId must inject the spot broker id".into())]);
+            assert((papiMarginOcoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (papiMarginOcoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit papi margin oco listClientOrderId must inject the spot broker id".into())]);
             let papiMarginOcoLimitClientOrderId: Option<String> = exchange.safe_string_opt(&implicitPapiMarginOcoRequest, Value::Str("limitClientOrderId".into()), &[]);
             let papiMarginOcoStopClientOrderId: Option<String> = exchange.safe_string_opt(&implicitPapiMarginOcoRequest, Value::Str("stopClientOrderId".into()), &[]);
-            assert(((papiMarginOcoLimitClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (papiMarginOcoLimitClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit papi margin oco limitClientOrderId must inject the spot broker id".into())]);
-            assert(((papiMarginOcoStopClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (papiMarginOcoStopClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit papi margin oco stopClientOrderId must inject the spot broker id".into())]);
+            assert((papiMarginOcoLimitClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (papiMarginOcoLimitClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit papi margin oco limitClientOrderId must inject the spot broker id".into())]);
+            assert((papiMarginOcoStopClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (papiMarginOcoStopClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit papi margin oco stopClientOrderId must inject the spot broker id".into())]);
             let mut implicitLegacyOcoRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -4005,9 +4005,9 @@ if _try_result.is_err() {
             let legacyOcoListClientOrderId: Option<String> = exchange.safe_string_opt(&implicitLegacyOcoRequest, Value::Str("listClientOrderId".into()), &[]);
             let legacyOcoLimitClientOrderId: Option<String> = exchange.safe_string_opt(&implicitLegacyOcoRequest, Value::Str("limitClientOrderId".into()), &[]);
             let legacyOcoStopClientOrderId: Option<String> = exchange.safe_string_opt(&implicitLegacyOcoRequest, Value::Str("stopClientOrderId".into()), &[]);
-            assert(((legacyOcoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (legacyOcoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit legacy oco listClientOrderId must inject the spot broker id".into())]);
-            assert(((legacyOcoLimitClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (legacyOcoLimitClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit legacy oco limitClientOrderId must inject the spot broker id".into())]);
-            assert(((legacyOcoStopClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (legacyOcoStopClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit legacy oco stopClientOrderId must inject the spot broker id".into())]);
+            assert((legacyOcoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (legacyOcoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit legacy oco listClientOrderId must inject the spot broker id".into())]);
+            assert((legacyOcoLimitClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (legacyOcoLimitClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit legacy oco limitClientOrderId must inject the spot broker id".into())]);
+            assert((legacyOcoStopClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (legacyOcoStopClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit legacy oco stopClientOrderId must inject the spot broker id".into())]);
             let mut implicitOtoListRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -4032,9 +4032,9 @@ if _try_result.is_err() {
             let otoListClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOtoListRequest, Value::Str("listClientOrderId".into()), &[]);
             let otoWorkingClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOtoListRequest, Value::Str("workingClientOrderId".into()), &[]);
             let otoPendingClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOtoListRequest, Value::Str("pendingClientOrderId".into()), &[]);
-            assert(((otoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit oto listClientOrderId must inject the spot broker id".into())]);
-            assert(((otoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit oto workingClientOrderId must inject the spot broker id".into())]);
-            assert(((otoPendingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otoPendingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit oto pendingClientOrderId must inject the spot broker id".into())]);
+            assert((otoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit oto listClientOrderId must inject the spot broker id".into())]);
+            assert((otoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit oto workingClientOrderId must inject the spot broker id".into())]);
+            assert((otoPendingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (otoPendingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit oto pendingClientOrderId must inject the spot broker id".into())]);
             let mut implicitOpoListRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -4059,9 +4059,9 @@ if _try_result.is_err() {
             let opoListClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOpoListRequest, Value::Str("listClientOrderId".into()), &[]);
             let opoWorkingClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOpoListRequest, Value::Str("workingClientOrderId".into()), &[]);
             let opoPendingClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOpoListRequest, Value::Str("pendingClientOrderId".into()), &[]);
-            assert(((opoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit opo listClientOrderId must inject the spot broker id".into())]);
-            assert(((opoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit opo workingClientOrderId must inject the spot broker id".into())]);
-            assert(((opoPendingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opoPendingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit opo pendingClientOrderId must inject the spot broker id".into())]);
+            assert((opoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit opo listClientOrderId must inject the spot broker id".into())]);
+            assert((opoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit opo workingClientOrderId must inject the spot broker id".into())]);
+            assert((opoPendingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opoPendingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit opo pendingClientOrderId must inject the spot broker id".into())]);
             let mut implicitOpocoListRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -4090,10 +4090,10 @@ if _try_result.is_err() {
             let opocoWorkingClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOpocoListRequest, Value::Str("workingClientOrderId".into()), &[]);
             let opocoPendingAboveClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOpocoListRequest, Value::Str("pendingAboveClientOrderId".into()), &[]);
             let opocoPendingBelowClientOrderId: Option<String> = exchange.safe_string_opt(&implicitOpocoListRequest, Value::Str("pendingBelowClientOrderId".into()), &[]);
-            assert(((opocoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit opoco listClientOrderId must inject the spot broker id".into())]);
-            assert(((opocoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit opoco workingClientOrderId must inject the spot broker id".into())]);
-            assert(((opocoPendingAboveClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoPendingAboveClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit opoco pendingAboveClientOrderId must inject the spot broker id".into())]);
-            assert(((opocoPendingBelowClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoPendingBelowClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false }))), &[Value::Str("binance - implicit opoco pendingBelowClientOrderId must inject the spot broker id".into())]);
+            assert((opocoListClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoListClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit opoco listClientOrderId must inject the spot broker id".into())]);
+            assert((opocoWorkingClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoWorkingClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit opoco workingClientOrderId must inject the spot broker id".into())]);
+            assert((opocoPendingAboveClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoPendingAboveClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit opoco pendingAboveClientOrderId must inject the spot broker id".into())]);
+            assert((opocoPendingBelowClientOrderId.is_some()) && ((if let (Some(__h), Some(__n)) = (opocoPendingBelowClientOrderId.as_deref(), (spotId).as_str()) { __h.starts_with(__n) } else { false })), &[Value::Str("binance - implicit opoco pendingBelowClientOrderId must inject the spot broker id".into())]);
             // the cancel-replace endpoint creates a new order and takes newClientOrderId for it
             let mut implicitCancelReplaceRequest: Value = Value::Map({
                 let m = indexmap::IndexMap::new();
@@ -4120,7 +4120,7 @@ if _try_result.is_err() {
             assert((cancelReplaceClientOrderId != Value::Null), &[Value::Str("binance - implicit cancel-replace must inject newClientOrderId".into())]);
             assert((cancelReplaceClientOrderId.as_str().zip(spotId.as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "binance - implicit cancel-replace newClientOrderId: ", cancelReplaceClientOrderId).into()), " does not start with spotId").into()), spotId).into())]);
         }
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4139,7 +4139,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            spotOrderRequest = jsonParse(exchange.last_request_body());
+            spotOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let spotOrder: Value = exchange.safe_dict(&spotOrderRequest, Value::Int(0), &[Value::Map({
             let m = indexmap::IndexMap::new();
@@ -4158,7 +4158,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT:USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            swapOrderRequest = jsonParse(exchange.last_request_body());
+            swapOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let swapOrder: Value = exchange.safe_dict(&swapOrderRequest, Value::Int(0), &[Value::Map({
             let m = indexmap::IndexMap::new();
@@ -4168,7 +4168,7 @@ if _try_result.is_err() {
         assert((matches!((clientOrderIdSwap.as_str(), idString.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "okx - swap clientOrderId: ", clientOrderIdSwap).into()), " does not start with id: ").into()), idString).into())]);
         let swapTag: Value = swapOrder.as_map().and_then(|__m| __m.get("tag")).cloned().unwrap_or(Value::Null);
         assert((swapTag == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "okx - id: ", id).into()), " different from swap tag: ").into()), swapTag).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4188,7 +4188,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let requestParams: Value = exchange.safe_dict(&request, Value::Str("params".into()), &[Value::Map({
             let m = indexmap::IndexMap::new();
@@ -4196,7 +4196,7 @@ if _try_result.is_err() {
         })]);
         let brokerId: Value = requestParams.as_map().and_then(|__m| __m.get("broker_id")).cloned().unwrap_or(Value::Null);
         assert((brokerId == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "cryptocom - id: ", id).into()), " different from  broker_id: ").into()), brokerId).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4223,7 +4223,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("Referer")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "bybit - id: ", id).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4284,7 +4284,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("OPEN-API-PARTNER")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "bithumb - id: ", id).into()), " not in headers (public endpoints).").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4318,7 +4318,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDC:USDC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         assert((request.as_map().and_then(|__m| __m.get("builderId")).cloned().unwrap_or(Value::Null) == builderId), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "extended - builderId: ", request.as_map().and_then(|__m| __m.get("builderId")).cloned().unwrap_or(Value::Null)).into()), " different from options: ").into()), builderId).into())]);
         assert((request.as_map().and_then(|__m| __m.get("builderFee")).cloned().unwrap_or(Value::Null) == builderFeeRate), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "extended - builderFee: ", request.as_map().and_then(|__m| __m.get("builderFee")).cloned().unwrap_or(Value::Null)).into()), " different from options: ").into()), builderFeeRate).into())]);
@@ -4336,11 +4336,11 @@ if _try_result.is_err() {
             })]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         assert((request.as_map().and_then(|__m| __m.get("builderFee")).cloned().unwrap_or(Value::Null).as_str() == Some("0.0002")), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "extended - builderFee: ", request.as_map().and_then(|__m| __m.get("builderFee")).cloned().unwrap_or(Value::Null)).into()), " does not take the params value 0.0002").into())]);
         assert((request.as_map().and_then(|__m| __m.get("builderId")).cloned().unwrap_or(Value::Null) == builderId), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "extended - builderId: ", request.as_map().and_then(|__m| __m.get("builderId")).cloned().unwrap_or(Value::Null)).into()), " changed by a builderFeeRate param").into())]);
-        assert(Value::Bool(!(matches!(&request, Value::Dict(__d) if __d.contains_key("builderFeeRate")))), &[Value::Str("extended - builderFeeRate param leaked into the request".into())]);
+        assert(!(matches!(&request, Value::Dict(__d) if __d.contains_key("builderFeeRate"))), &[Value::Str("extended - builderFeeRate param leaked into the request".into())]);
         // sandbox: the builder is only attached when passed explicitly in params
         exchange.set_sandbox_mode(Value::Bool(true));
         request = Value::Map({
@@ -4351,9 +4351,9 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDC:USDC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
-        assert(Value::Bool(!(matches!(&request, Value::Dict(__d) if __d.contains_key("builderId")))), &[Value::Str("extended - sandbox attached builderId from options".into())]);
+        assert(!(matches!(&request, Value::Dict(__d) if __d.contains_key("builderId"))), &[Value::Str("extended - sandbox attached builderId from options".into())]);
         request = Value::Map({
             let m = indexmap::IndexMap::new();
             m
@@ -4367,11 +4367,11 @@ if _try_result.is_err() {
             })]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         assert((request.as_map().and_then(|__m| __m.get("builderId")).cloned().unwrap_or(Value::Null).as_str() == Some("999")), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "extended - sandbox builderId: ", request.as_map().and_then(|__m| __m.get("builderId")).cloned().unwrap_or(Value::Null)).into()), " does not take the params value 999").into())]);
         assert((request.as_map().and_then(|__m| __m.get("builderFee")).cloned().unwrap_or(Value::Null).as_str() == Some("0.0003")), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "extended - sandbox builderFee: ", request.as_map().and_then(|__m| __m.get("builderFee")).cloned().unwrap_or(Value::Null)).into()), " does not take the params value 0.0003").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4457,7 +4457,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("KC-API-PARTNER")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "kucoin - id: ", id).into()), " not in headers for swap uta orders.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4506,7 +4506,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("KC-API-PARTNER")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "kucoinfutures - id: ", id).into()), " not in headers for uta orders.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4532,7 +4532,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("X-CHANNEL-API-CODE")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "bitget - id: ", id).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4559,7 +4559,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("source")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "mexc - id: ", id).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4579,7 +4579,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            spotOrderRequest = jsonParse(exchange.last_request_body());
+            spotOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let clientOrderId: Value = spotOrderRequest.as_map().and_then(|__m| __m.get("client-order-id")).cloned().unwrap_or(Value::Null);
         let idString: Value = Value::from(id);
@@ -4593,7 +4593,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT:USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            swapOrderRequest = jsonParse(exchange.last_request_body());
+            swapOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let mut swapInverseOrderRequest: Value = Value::Map({
             let m = indexmap::IndexMap::new();
@@ -4603,13 +4603,13 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USD:BTC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            swapInverseOrderRequest = jsonParse(exchange.last_request_body());
+            swapInverseOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let clientOrderIdSwap: Value = swapOrderRequest.as_map().and_then(|__m| __m.get("channel_code")).cloned().unwrap_or(Value::Null);
         assert((matches!((clientOrderIdSwap.as_str(), idString.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "htx - swap channel_code ", clientOrderIdSwap).into()), " does not start with id: ").into()), idString).into())]);
         let clientOrderIdInverse: Value = swapInverseOrderRequest.as_map().and_then(|__m| __m.get("channel_code")).cloned().unwrap_or(Value::Null);
         assert((matches!((clientOrderIdInverse.as_str(), idString.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "htx - swap inverse channel_code ", clientOrderIdInverse).into()), " does not start with id: ").into()), idString).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4629,7 +4629,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            spotOrderRequest = jsonParse(exchange.last_request_body());
+            spotOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let brokerId: Value = spotOrderRequest.as_map().and_then(|__m| __m.get("broker_id")).cloned().unwrap_or(Value::Null);
         let idString: Value = Value::from(id);
@@ -4647,11 +4647,11 @@ if _try_result.is_err() {
             })]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            stopOrderRequest = jsonParse(exchange.last_request_body());
+            stopOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let clientOrderIdStop: Value = stopOrderRequest.as_map().and_then(|__m| __m.get("brokerId")).cloned().unwrap_or(Value::Null);
         assert((matches!((clientOrderIdStop.as_str(), idString.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "woo - brokerId: ", clientOrderIdStop).into()), " does not start with id: ").into()), idString).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4678,7 +4678,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("X-SOURCE-KEY")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "bingx - id: ", id).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4697,12 +4697,12 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let clientOrderId: Value = request.as_map().and_then(|__m| __m.get("clOrdID")).cloned().unwrap_or(Value::Null);
         let idString: Value = Value::from(id);
         assert((matches!((clientOrderId.as_str(), idString.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "phemex - clOrdID: ", clientOrderId).into()), " does not start with id: ").into()), idString).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4721,12 +4721,12 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("LTC/USDT:USDT".into()), Value::Str("market".into()), Value::Str("buy".into()), Value::Int(1)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let brokerId: Value = request.as_map().and_then(|__m| __m.get("brokerId")).cloned().unwrap_or(Value::Null);
         let idString: Value = Value::from(id);
         assert((matches!((brokerId.as_str(), idString.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "blofin - brokerId: ", brokerId).into()), " does not start with id: ").into()), idString).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4746,7 +4746,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("SOL/USDC:USDC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(100)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let action: Value = exchange.safe_dict(&request, Value::Str("action".into()), &[Value::Map({
             let m = indexmap::IndexMap::new();
@@ -4758,7 +4758,7 @@ if _try_result.is_err() {
         })]);
         let brokerId: Value = Value::Str(format!("{}", (builder.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null))).into());
         assert((brokerId == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "hyperliquid - brokerId: ", brokerId).into()), " does not start with id: ").into()), id).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4786,15 +4786,15 @@ if _try_result.is_err() {
             // buy/sell are GET endpoints, so the label is in the query string, not a JSON body
             let url: Value = exchange.last_request_url();
             let urlParts: Value = Value::Array(if let Some(__s) = url.as_str() { __s.split("?").map(Value::from).collect() } else { Vec::new() });
-            assert((Value::Int(urlParts.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(1).as_f64().unwrap_or(f64::NAN)), &[Value::Str(format!("{}{}", "last_request_url has no query string: ", url).into())]);
+            assert(Value::Int(urlParts.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(1).as_f64().unwrap_or(f64::NAN), &[Value::Str(format!("{}{}", "last_request_url has no query string: ", url).into())]);
             let queryStr: Option<String> = exchange.safe_string_opt(&urlParts, Value::Int(1), &[]);
             let query: Value = self.urlencoded_to_dict(queryStr.map(Value::from).unwrap_or(Value::Null));
             clientOrderId = query.as_map().and_then(|__m| __m.get("label")).cloned().unwrap_or(Value::Null);
         }
         // the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
-        assert(((clientOrderId != Value::Null) && (clientOrderId.as_str().zip((Value::Str(format!("{}{}", id, "-").into())).as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p)))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "clientOrderId ", clientOrderId).into()),
+        assert((clientOrderId != Value::Null) && (clientOrderId.as_str().zip((Value::Str(format!("{}{}", id, "-").into())).as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "clientOrderId ", clientOrderId).into()),
             " does not start with the brokerId prefix ").into()), id).into()), "-").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4814,11 +4814,11 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let mut clientOrderId: Value = request.as_map().and_then(|__m| __m.get("client_order_id")).cloned().unwrap_or(Value::Null);
         assert((matches!(clientOrderId.as_str(), Some(__h) if __h.starts_with(format!("{}", id).as_str()))), &[Value::Str("clientOrderId does not start with id".into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4842,11 +4842,11 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDC:USDC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let brokerId: Value = request.as_map().and_then(|__m| __m.get("order_tag")).cloned().unwrap_or(Value::Null);
         assert((brokerId == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "woofipro - id: ", id).into()), " different from  broker_id: ").into()), brokerId).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4865,7 +4865,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            spotOrderRequest = jsonParse(exchange.last_request_body());
+            spotOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let spotMedia: Value = spotOrderRequest.as_map().and_then(|__m| __m.get("media")).cloned().unwrap_or(Value::Null);
         assert((spotMedia == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "xt - id: ", id).into()), " different from swap tag: ").into()), spotMedia).into())]);
@@ -4877,11 +4877,11 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT:USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            swapOrderRequest = jsonParse(exchange.last_request_body());
+            swapOrderRequest = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let swapMedia: Value = swapOrderRequest.as_map().and_then(|__m| __m.get("clientMedia")).cloned().unwrap_or(Value::Null);
         assert((swapMedia == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "xt - id: ", id).into()), " different from swap tag: ").into()), swapMedia).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4942,7 +4942,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("PARADEX-PARTNER")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "paradex - id: ", id).into()), " not in headers").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4968,7 +4968,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("INPUT-SOURCE")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "hashkey - id: ", id).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -4986,11 +4986,11 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("sell".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let tag: Value = Value::Str("ccxt".into());
         assert((request.as_map().and_then(|__m| __m.get("tag")).cloned().unwrap_or(Value::Null) == tag), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "cryptomus - tag: ", tag).into()), " not in request.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -5022,10 +5022,10 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("LBTC/USDC".into()), Value::Str("limit".into()), Value::Str("sell".into()), Value::Float(0.01), Value::Int(3000), params]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         assert((request.as_map().and_then(|__m| __m.get("referral_code")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "derive - referral_code: ", id).into()), " not in request.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -5049,11 +5049,11 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDC:USDC".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let brokerId: Value = request.as_map().and_then(|__m| __m.get("order_tag")).cloned().unwrap_or(Value::Null);
         assert((brokerId == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "modetrade - id: ", id).into()), " different from  broker_id: ").into()), brokerId).into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -5081,7 +5081,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("X-Broker-Id")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "backpack - id: ", id).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -5107,7 +5107,7 @@ if _try_result.is_err() {
 }) });
         }
         assert((reqHeaders.as_map().and_then(|__m| __m.get("X-BB-API-PLATFORM")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "toobit - id: ", id).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);
@@ -5127,7 +5127,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         let mut clientOrderId: Value = request.as_map().and_then(|__m| __m.get("newClientOrderId")).cloned().unwrap_or(Value::Null);
         assert((matches!((clientOrderId.as_str(), id.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "weex - newClientOrderId: ", clientOrderId).into()), " for spot order does not start with id: ").into()), id).into())]);
@@ -5135,7 +5135,7 @@ if _try_result.is_err() {
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("BTC/USDT:USDT".into()), Value::Str("limit".into()), Value::Str("buy".into()), Value::Int(1), Value::Int(20000)]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
-            request = jsonParse(exchange.last_request_body());
+            request = exchange.last_request_body().as_str().and_then(|__s| serde_json::from_str::<serde_json::Value>(__s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
         clientOrderId = request.as_map().and_then(|__m| __m.get("newClientOrderId")).cloned().unwrap_or(Value::Null);
         assert((matches!((clientOrderId.as_str(), id.as_str()), (Some(__h), Some(__p)) if __h.starts_with(__p))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "weex - newClientOrderId: ", clientOrderId).into()), " for swap order does not start with id: ").into()), id).into())]);
@@ -5163,7 +5163,7 @@ if _try_result.is_err() {
         assert((reqHeaders.as_map().and_then(|__m| __m.get("X-FB-CLIENT")).cloned().unwrap_or(Value::Null) == id), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "foxbit - id: ", id).into()), " not in headers.").into())]);
         let version: Value = exchange.get_ccxt_version();
         assert((reqHeaders.as_map().and_then(|__m| __m.get("X-FB-CLIENT-VERSION")).cloned().unwrap_or(Value::Null) == version), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", "foxbit - version: ", version).into()), " not in headers.").into())]);
-        if !is_true(&isSync()) {
+        if !isSync() {
             close(exchange.clone()).await;
         }
         return Value::Bool(true);

@@ -1168,7 +1168,7 @@ impl Bithumb {
                     m.insert("timestamp".to_string(), Value::Int(self.milliseconds()));
                 m
             });
-            let jwtToken: String = jwt(&payload, self.encode(&self.secret), Value::Str("sha256".into()), Value::Bool(false), Value::Null);
+            let jwtToken: String = self.jwt(&payload, self.encode(&self.secret), "sha256", false, None);
             wsOptions.insert("token".into(), Value::from(jwtToken.as_str()));
             wsOptions.insert("options".into(), Value::Map({
     let mut m = indexmap::IndexMap::new();

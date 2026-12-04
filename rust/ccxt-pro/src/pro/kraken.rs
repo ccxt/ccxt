@@ -1269,11 +1269,11 @@ impl Kraken {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " watchOrderBook accepts limit values of 10, 25, 100, 500 and 1000 only")));
             }
         }
-        let mut orderbook: Value = self.watch_multi_helper("orderbook", "book", &[&symbols, &Value::Map({
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multi_helper("orderbook", "book", &[&symbols, &Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("limit".to_string(), Value::from(limit));
     m
-}), &self.extend(Value::Map(requiredParams), &[&params])]).await;
+}), &self.extend(Value::Map(requiredParams), &[&params])]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1627,7 +1627,7 @@ impl Kraken {
                 }
             }
             let payload: String = payloadArray.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join("");
-            let localChecksum: i64 = self.crc32(&[Value::from(payload), Value::Bool(false)]);
+            let localChecksum: i64 = self.crc32(&payload, false);
             if (Some(localChecksum) != c) {
                 let error: crate::ExchangeError = crate::exchange_errors::checksum_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), self.orderbook_checksum_message(Value::from(symbol.as_deref()))));
                 client.remove_subscription(messageHash.as_deref());

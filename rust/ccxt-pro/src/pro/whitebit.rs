@@ -337,7 +337,7 @@ impl Whitebit {
         let priceInterval: Option<String> = self.safe_string_k_opt(&params, "priceInterval", &[&defaultPriceInterval]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("priceInterval".into()), &[]);
         let reqParams: crate::value::List = std::sync::Arc::new(vec![Value::from((market).id.as_deref()), Value::from(limitValue), priceInterval.map(Value::from).unwrap_or(Value::Null), Value::Bool(true)]);
-        let mut orderbook: Value = self.watch_public(messageHash.as_str(), method.as_str(), &reqParams, &[Value::Dict(paramsOmitted)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public(messageHash.as_str(), method.as_str(), &reqParams, &[Value::Dict(paramsOmitted)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1079,7 +1079,7 @@ impl Whitebit {
         if (fetchBalanceSnapshot == Some(true)) {
             let messageHash: String = format!("{}{}", type_var, ":fetchBalanceSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash), type_var, Value::from(subscriptionHash)]);
             }
         }
@@ -1097,7 +1097,7 @@ impl Whitebit {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            client.resolve(Value::Dict(self.balance.clone()), &subscriptionHash);
+            __ch.resolve(Value::Dict(self.balance.clone()), &subscriptionHash);
         }
 }
 
@@ -1416,7 +1416,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //
         //     { error: null, result: { status: "success" }, id: 1656084550 }
         //
-        let mut future: Value = (client).futures.clone().as_map().and_then(|__m| __m.get("authenticated")).cloned().unwrap_or(Value::Null);
+        let mut future: crate::pro::ws_client::Flight = client.get_future("authenticated");
         future.resolve(Value::Int(1), None);
         return std::sync::Arc::clone(message);
 }

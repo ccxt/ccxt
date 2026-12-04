@@ -806,7 +806,7 @@ impl Htx {
         if !(market).spot {
             method = Value::Null;
         }
-        let mut orderbook: Value = self.subscribe_public(url.as_deref(), symbolValue.as_deref(), Some(messageHash.as_str()), &[&method, &paramsExtended]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe_public(url.as_deref(), symbolValue.as_deref(), Some(messageHash.as_str()), &[&method, &paramsExtended]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -908,7 +908,7 @@ impl Htx {
             }
             let snapshotLimit: Option<i64> = self.safe_integer_k(&subscription, "limit", &[]).as_i64();
             let snapshotOrderBook: crate::pro::order_book::Book = self.order_book(&[Value::from(&snapshot), Value::from(snapshotLimit)]);
-            client.resolve(Value::from(&snapshotOrderBook), id.as_deref());
+            __ch.resolve(Value::from(&snapshotOrderBook), id.as_deref());
             if (sequence.is_none()) || ((nonce.is_some() && sequence.is_some() && nonce < sequence)) {
                 let maxAttempts: Option<i64> = self.parse_to_int(self.handle_option(Value::Str("watchOrderBook".into()), Value::Str("maxRetries".into()), &[Value::Int(3)]));
                 let numAttempts: i64 = self.safe_integer_k(&subscription, "numAttempts", &[Value::Int(0)]).as_i64().unwrap_or(0);
@@ -943,7 +943,7 @@ impl Htx {
                 if (symbol.is_some()) {
                     CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
                 }
-                client.resolve(Value::from(&orderbook), messageHash.as_deref());
+                __ch.resolve(Value::from(&orderbook), messageHash.as_deref());
             }
          #[allow(unreachable_code)] { false }})).await;
 match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
@@ -990,7 +990,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             m
         });
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            let mut orderbook: Value = self.watch(url.as_deref(), &(Value::Str(format!("{}", requestId).into())), Value::Map(request), &(Value::Str(format!("{}", requestId).into())), Value::Map(snapshotSubscription)).await;
+            let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &(Value::Str(format!("{}", requestId).into())), Value::Map(request), &(Value::Str(format!("{}", requestId).into())), Value::Map(snapshotSubscription)).await.into();
             return orderbook.limit();
          #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
@@ -1131,6 +1131,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     pub fn handle_order_book(&mut self, mut client: Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         //
@@ -1205,7 +1206,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             orderbook.cache_push(message);
         }  else {
             self.handle_order_book_message(&client, &message);
-            client.resolve(Value::from(&orderbook), messageHash.as_deref());
+            __ch.resolve(Value::from(&orderbook), messageHash.as_deref());
         }
 }
 
@@ -1482,6 +1483,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     }
 
     pub fn handle_order(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         //
@@ -1724,11 +1726,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
         self.orders.append(parsedOrder);
-        client.resolve(Value::from(&self.orders), messageHash.as_deref());
+        __ch.resolve(Value::from(&self.orders), messageHash.as_deref());
         if (messageHash.is_some()) && (marketId.is_some()) {
             if (messageHash.as_deref() == Some("orders")) {
                 let specificMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash.as_deref().unwrap_or("null"), ".").into()), marketId.as_deref().map(str::to_lowercase).map(Value::from).unwrap_or(Value::Null));
-                client.resolve(Value::from(&self.orders), specificMessageHash.as_str());
+                __ch.resolve(Value::from(&self.orders), specificMessageHash.as_str());
             }
         }
         // when we make a global subscription (for contracts only) our message hash can't have a symbol/currency attached
@@ -1740,7 +1742,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut genericMessageHash: Option<String> = (if let Some(__s) = messageHash.as_deref() { Some(__s.replace(format!("{}{}", ".", lowercaseId).as_str(), "")) } else { None });
         let lowerCaseBaseId: String = self.safe_string_lower_k(&market, "baseId", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         genericMessageHash = (if let Some(__s) = genericMessageHash.as_deref() { Some(__s.replace(format!("{}{}", ".", lowerCaseBaseId).as_str(), "")) } else { None });
-        client.resolve(Value::from(&self.orders), genericMessageHash.as_deref());
+        __ch.resolve(Value::from(&self.orders), genericMessageHash.as_deref());
 }
 
     pub fn parse_ws_order(&self, order: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -2148,6 +2150,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     }
 
     pub fn handle_positions(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         //    {
         //        op: 'notify',
@@ -2244,7 +2247,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                         let mut j: i64 = 0;
                     let mut __for_first_3: bool = true;
                     while { if !__for_first_3 { j += 1; } __for_first_3 = false; j < (messageHashes.len() as i64) } {
-                    client.resolve(Value::from(vec![]), &messageHashes.get(j as usize).cloned().unwrap_or(Value::Null));
+                    __ch.resolve(Value::from(vec![]), &messageHashes.get(j as usize).cloned().unwrap_or(Value::Null));
                 }
                 }
             }
@@ -2292,6 +2295,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     pub fn resolve_positions_by_margin_mode(&self, client: &Value, mut marginMode: Value, mut marginModePositions: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let messageHashes: Vec<Value> = self.find_message_hashes(client, Value::Str(format!("{}{}", marginMode, ":positions::").into())).to_vec();
         {
                         let mut j: i64 = 0;
@@ -2303,11 +2307,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let symbols: crate::value::List = crate::value::List::new(if let Some(__s) = symbolsString.as_deref() { __s.split(",").map(Value::from).collect() } else { Vec::new() });
             let positions: crate::value::List = self.filter_by_array_list(&marginModePositions, Value::Str("symbol".into()), &symbols);
             if !(self.is_empty(&positions).as_bool() == Some(true)) {
-                client.resolve(Value::Arr(positions), messageHash.as_deref());
+                __ch.resolve(Value::Arr(positions), messageHash.as_deref());
             }
         }
         }
-        client.resolve(marginModePositions, &(Value::Str(format!("{}{}", marginMode, ":positions").into())));
+        __ch.resolve(marginModePositions, &(Value::Str(format!("{}{}", marginMode, ":positions").into())));
 }
 
 /*
@@ -2571,7 +2575,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(account)); }
             }
             { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-            client.resolve(Value::Dict(self.balance.clone()), channel.as_deref());
+            __ch.resolve(Value::Dict(self.balance.clone()), channel.as_deref());
         }  else {
             // contract balance
             let mut topic: Option<String> = (match message.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
@@ -2599,7 +2603,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }
                 }
                 { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-                client.resolve(Value::Dict(self.balance.clone()), "account");
+                __ch.resolve(Value::Dict(self.balance.clone()), "account");
                 return;
             }
             let dataLength: i64 = data.len() as i64;
@@ -2648,7 +2652,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(unifiedAccount)); }
                 }
                 { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
-                client.resolve(Value::Dict(self.balance.clone()), "accounts_unify");
+                __ch.resolve(Value::Dict(self.balance.clone()), "accounts_unify");
             }  else if (subType.as_deref() == Some("linear")) {
                 let margin: Option<String> = self.safe_string_k_opt(&subscription, "margin", &[]);
                 if (margin.as_deref() == Some("cross")) {
@@ -2699,7 +2703,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }
                 }
             }
-            client.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
+            __ch.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
         }
 }
 
@@ -2978,7 +2982,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         //        "data": { "user-id": "35930539" }
         //    }
         //
-        let mut promise: Value = (client).futures.clone().as_map().and_then(|__m| __m.get("auth")).cloned().unwrap_or(Value::Null);
+        let mut promise: crate::pro::ws_client::Flight = client.get_future("auth");
         promise.resolve(message, None);
 }
 
@@ -3172,6 +3176,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
 
     pub fn handle_my_trade(&mut self, client: &Value, message: impl Into<crate::Value>, optional_args: &[Value]) {
         let message: Value = message.into();
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let extendParams = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3287,10 +3292,10 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                         self.myTrades.append(Value::Dict(parsed));
                     }
                 }
-                client.resolve(Value::from(&self.myTrades), messageHash.as_deref());
+                __ch.resolve(Value::from(&self.myTrades), messageHash.as_deref());
                 if (messageHash.as_deref() == Some("trade")) && (contractCode.is_some()) {
                     let specificMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash.as_deref().unwrap_or("null"), ".").into()), contractCode.as_deref().map(str::to_lowercase).map(Value::from).unwrap_or(Value::Null));
-                    client.resolve(Value::from(&self.myTrades), specificMessageHash.as_str());
+                    __ch.resolve(Value::from(&self.myTrades), specificMessageHash.as_str());
                 }
             }  else {
                 // this trades object is artificially created
@@ -3314,7 +3319,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                 // messageHash here is the orders one, so
                 // we have to recreate the trades messageHash = orderMessageHash + ':' + 'trade'
                 let tradesHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash.as_deref().unwrap_or("null"), ":").into()), "trade");
-                client.resolve(Value::from(&self.myTrades), tradesHash.as_str());
+                __ch.resolve(Value::from(&self.myTrades), tradesHash.as_str());
                 // when we make an global order sub we have to send the channel like this
                 // ch = orders_cross.* and we store messageHash = 'orders_cross'
                 // however it is returned with the specific order update symbol: ch = orders_cross.btc-usd
@@ -3325,7 +3330,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                 let lowerCaseBaseId: String = self.safe_string_lower_k(&market, "baseId", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 genericOrderHash = (if let Some(__s) = genericOrderHash.as_deref() { Some(__s.replace(format!("{}{}", ".", lowerCaseBaseId).as_str(), "")) } else { None });
                 let genericTradesHash: String = format!("{}{}", Value::Str(format!("{}{}", genericOrderHash.as_deref().unwrap_or("null"), ":").into()), "trade");
-                client.resolve(Value::from(&self.myTrades), genericTradesHash.as_str());
+                __ch.resolve(Value::from(&self.myTrades), genericTradesHash.as_str());
             }
         }
 }

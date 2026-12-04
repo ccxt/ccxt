@@ -610,7 +610,7 @@ impl Upbit {
                     m.insert("nonce".to_string(), Value::from(self.uuid(&[])));
                 m
             });
-            let token: String = jwt(&auth, self.encode(&self.secret), Value::Str("sha256".into()), Value::Bool(false), Value::Null);
+            let token: String = self.jwt(&auth, self.encode(&self.secret), "sha256", false, None);
             wsOptions.insert("token".into(), Value::from(token.as_str()));
             wsOptions.insert("options".into(), Value::Map({
     let mut m = indexmap::IndexMap::new();

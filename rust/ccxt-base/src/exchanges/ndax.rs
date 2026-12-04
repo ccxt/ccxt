@@ -1943,7 +1943,7 @@ impl Ndax {
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pending2faToken".into(), pending2faToken.map(Value::from).unwrap_or(Value::Null)); }
             request = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("Code".to_string(), totp(self.twofa.clone()));
+                    m.insert("Code".to_string(), Value::from(self.totp(self.twofa.as_str().unwrap_or(""))));
                 m
             });
             let __ws_arg_1 = self.extend(Value::Map(request), &[params]);
@@ -3362,7 +3362,7 @@ impl Ndax {
         let withdrawRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("TfaType".to_string(), Value::Str("Google".into()));
-                m.insert("TFaCode".to_string(), totp(self.twofa.clone()));
+                m.insert("TFaCode".to_string(), Value::from(self.totp(self.twofa.as_str().unwrap_or(""))));
                 m.insert("Payload".to_string(), json_stringify(&Value::Map(withdrawPayload)));
             m
         });

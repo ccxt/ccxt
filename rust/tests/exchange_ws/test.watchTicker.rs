@@ -22,14 +22,14 @@ pub async fn testWatchTicker(mut exchange: Value, mut skippedProperties: Value, 
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_ticker", vec![symbol.clone()]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
             success = false;
         }
         now = exchange.milliseconds();
         if success && (response != Value::Null) {
-            assert!(crate::test_helpers::is_true(&((matches!(&response, Value::Dict(_))))));
+            assert!((matches!(&response, Value::Dict(_))));
             testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), response, symbol.clone());
             if ((now - startTime)) > maxIdleTime {
                 idle = true;

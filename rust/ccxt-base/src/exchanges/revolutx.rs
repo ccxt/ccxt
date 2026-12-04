@@ -464,7 +464,7 @@ impl crate::exchange::DerivedExchange for Revolutx {
             }
             let requestPath: String = format!("{}{}", "/api/", implodedPath);
             let message: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", timestamp, (if let Some(__s) = method.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null })).into()), requestPath).into()), queryString).into()), bodyString.as_deref().unwrap_or("null"));
-            let signature: String = eddsa(self.encode(Value::from(message)), self.privateKey.clone(), Value::Str("ed25519".into()));
+            let signature: String = self.eddsa(self.encode(Value::from(message)), &self.privateKey, "ed25519");
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("X-Revx-API-Key".to_string(), self.apiKey.clone());

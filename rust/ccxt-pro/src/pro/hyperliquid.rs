@@ -557,7 +557,7 @@ impl Hyperliquid {
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
         self.wait_for_pending_unsubscribe(url.as_deref().unwrap_or_default(), messageHash.as_str()).await;
-        let mut orderbook: Value = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Null).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Null).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2602,9 +2602,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if (__ch.has_subscription(unsubHash.as_str())) {
                 // share the unWatch caller's future; a lost ack is timed out so the watch cannot hang
                 let timeout: i64 = self.safe_integer_k(&self.options, "unsubscribeTimeout", &[Value::Int(10000)]).as_i64().unwrap_or(10000);
-                self.delay(Value::from(timeout), &[Value::Str("expire_pending_unsubscribe".into()), client.clone(), Value::from(subHash), Value::from(unsubHash.as_str())]).await;
+                self.delay(Value::from(timeout), &[Value::Str("expire_pending_unsubscribe".into()), client, Value::from(subHash), Value::from(unsubHash.as_str())]).await;
                 let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-                    crate::exchange_stubs::ws_await_flight(&client.future(unsubHash.as_str())).await;
+                    crate::exchange_stubs::ws_await_flight(&__ch.future(unsubHash.as_str())).await;
                  #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
                     if !(e.names("RequestTimeout")) {

@@ -4643,7 +4643,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let usesPrivKey: bool = self.uses_private_key(); // py transpiler needs this line separated
         let secretOrPrivkey: Option<String> = (if usesPrivKey { self.privateKey.as_str().map(str::to_owned) } else { self.secret.as_str().map(str::to_owned) });
         let privateKeyWithoutZero: Value = self.remove0x_prefix(secretOrPrivkey.map(Value::from).unwrap_or(Value::Null));
-        let signature: crate::value::Dict = ecdsa(Value::from(self.hash(&ethEncodedMessage, "keccak", &[Value::Str("hex".into())])), privateKeyWithoutZero.clone(), Value::Str("secp256k1".into()), Value::Null);
+        let signature: crate::value::Dict = self.ecdsa(&self.hash(&ethEncodedMessage, "keccak", &[Value::Str("hex".into())]), privateKeyWithoutZero.as_str().unwrap_or(""), "secp256k1", None);
         let rHex: String = self.safe_string_k(&signature, "r", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let sHex: String = self.safe_string_k(&signature, "s", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let mut signatureEntry: indexmap::IndexMap<String, Value> = ({

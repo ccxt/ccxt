@@ -11,15 +11,15 @@ use super::*;
 pub async fn testLoadMarkets(mut exchange: Value, mut skippedProperties: Value) -> Value {
     let method: Value = Value::Str("loadMarkets".into());
     let mut markets: Value = crate::live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
-    assert!(crate::test_helpers::is_true(&((matches!(&exchange.markets(), Value::Dict(_))))));
-    assert!(crate::test_helpers::is_true(&((matches!(&exchange.symbols(), Value::Arr(_))))));
-    let symbolsLength: i64 = exchange.symbols().len() as i64;
-    assert!(crate::test_helpers::is_true(&((exchange.markets() != Value::Null))));
+    assert!((matches!(&exchange.markets(), Value::Dict(_))));
+    assert!((matches!(&exchange.symbols(), Value::Arr(_))));
+    let mut symbolsLength: i64 = exchange.symbols().len() as i64;
+    assert!((exchange.markets() != Value::Null));
     let marketKeys: Vec<Value> = exchange.markets().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect();
-    let marketKeysLength: i64 = marketKeys.len() as i64;
-    assert!(crate::test_helpers::is_true(&((symbolsLength > 0))));
-    assert!(crate::test_helpers::is_true(&((marketKeysLength > 0))));
-    assert!(crate::test_helpers::is_true(&((symbolsLength == marketKeysLength))));
+    let mut marketKeysLength: i64 = marketKeys.len() as i64;
+    assert!(symbolsLength > 0);
+    assert!(marketKeysLength > 0);
+    assert!((symbolsLength == marketKeysLength));
     let marketsDict: Value = exchange.extend(markets, &[Value::Map({
         let m = indexmap::IndexMap::new();
         m
@@ -56,13 +56,13 @@ pub async fn testLoadMarkets(mut exchange: Value, mut skippedProperties: Value) 
         let mType: Value = marketTypes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
         if (exchange.has().as_map().and_then(|__m| mType.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) != Value::Null) && (exchange.has().as_map().and_then(|__m| mType.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() != Some(false)) {
             let skipMarketTypes: Value = Value::Bool((matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("optionsNotLoadedByDefault"))) && (mType.as_str() == Some("option")));
-            assert!(crate::test_helpers::is_true(&(Value::Bool(is_true(&exchange.in_array(mType.clone(), Value::from(collectedTypes.clone()))) || is_true(&skipMarketTypes)))));
+            assert!(exchange.in_array(mType.clone(), Value::from(collectedTypes.clone())) || skipMarketTypes.as_bool() == Some(true));
         }  else if (exchange.has().as_map().and_then(|__m| mType.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() == Some(false)) {
             // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
             // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
             // in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
             let isKnownException: Value = (Value::Bool(matches!((&skippedProperties, &mType), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
-            assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.in_array(mType.clone(), Value::from(collectedTypes.clone()))) || is_true(&isKnownException)))));
+            assert!(!exchange.in_array(mType.clone(), Value::from(collectedTypes.clone())) || isKnownException.as_bool() == Some(true));
         }
     }
     }

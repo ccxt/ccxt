@@ -13,7 +13,7 @@ pub async fn testWatchOHLCVForSymbols(mut exchange: Value, mut skippedProperties
     let mut now: Value = Value::Int(exchange.milliseconds());
     let ends: Value = (match (&(now), &(Value::Int(15000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
     let timeframeKeys: Value = Value::Array(exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    assert!(crate::test_helpers::is_true(&((Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+    assert!(Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
     // prefer 1m timeframe if available, otherwise return the first one
     let mut chosenTimeframeKey: Value = Value::Str("1m".into());
     if !exchange.in_array(chosenTimeframeKey.clone(), timeframeKeys.clone()) {
@@ -38,7 +38,7 @@ pub async fn testWatchOHLCVForSymbols(mut exchange: Value, mut skippedProperties
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
             success = false;
@@ -47,17 +47,17 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         if success && (response != Value::Null) {
             let assertionMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), " ").into()), symbol).into()), " ").into()),
                 chosenTimeframeKey).into()), " | ").into()), exchange.json(response.clone()));
-            assert!(crate::test_helpers::is_true(&((matches!(&response, Value::Dict(_))))));
-            assert!(crate::test_helpers::is_true(&((matches!((&response, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))))));
+            assert!((matches!(&response, Value::Dict(_))));
+            assert!((matches!((&response, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
             let symbolObjRaw: Value = response.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null);
-            assert!(crate::test_helpers::is_true(&((matches!(&symbolObjRaw, Value::Dict(_))))));
+            assert!((matches!(&symbolObjRaw, Value::Dict(_))));
             let symbolObj: Value = exchange.extend(symbolObjRaw, &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             })]);
-            assert!(crate::test_helpers::is_true(&((matches!((&symbolObj, &chosenTimeframeKey), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))))));
+            assert!((matches!((&symbolObj, &chosenTimeframeKey), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
             let ohlcvs: Value = symbolObj.as_map().and_then(|__m| chosenTimeframeKey.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null);
-            assert!(crate::test_helpers::is_true(&((matches!(&ohlcvs, Value::Arr(_))))));
+            assert!((matches!(&ohlcvs, Value::Arr(_))));
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_0: bool = true;

@@ -213,12 +213,12 @@ impl Extended {
         if ((query.chars().count() as i64)) > 0 {
             url.push_str(&format!("{}{}", "?", query));
         }
-        let mut orderbook: Value = self.watch(url.as_str(), &messageHash[..], Value::Null, &messageHash[..], Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from(symbolValue));
-                m.insert("limit".to_string(), Value::from(limit));
-            m
-        })).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_str(), &messageHash[..], Value::Null, &messageHash[..], Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbolValue));
+        m.insert("limit".to_string(), Value::from(limit));
+    m
+})).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

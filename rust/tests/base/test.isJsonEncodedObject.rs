@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -14,19 +13,19 @@ pub fn testIsJsonEncodedObject() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.is_json_encoded_object(&[Value::Str("{\"key\":\"value\"}".into())])))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.is_json_encoded_object(&[Value::Str("{}".into())])))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.is_json_encoded_object(&[Value::Str("[]".into())])))));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{\"key\":\"value\"}".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{}".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("[]".into())]));
     // todo: the belows  are not ideal, but currently valid
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.is_json_encoded_object(&[Value::Str("{x".into())])))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.is_json_encoded_object(&[Value::Str("[x".into())])))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.is_json_encoded_object(&[Value::Str("{".into())])))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.is_json_encoded_object(&[Value::Str("[".into())])))));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{x".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("[x".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("[".into())]));
     // invalid
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("x".into())]))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("".into())]))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("}".into())]))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("]".into())]))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("null".into())]))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("undefined".into())]))))));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("x".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("}".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("]".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("null".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("undefined".into())]));
 }

@@ -466,7 +466,7 @@ impl Nado {
             let snapshot: crate::types::OrderBook = (match self.fetch_order_book(symbol.as_str().unwrap_or_default(), limit, Value::Null).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             { let __cv = self.order_book(&[crate::types::IntoRaw::into_raw(snapshot), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, &(Value::from((market).symbol.clone())), __cv); }
         }
-        let mut orderbook: Value = self.watch_public(Some("book_depth"), Some(&market), messageHash.as_str(), &[Value::Dict(params)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public(Some("book_depth"), Some(&market), messageHash.as_str(), &[Value::Dict(params)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -540,7 +540,7 @@ impl Nado {
             }
         }
         }
-        let mut orderbook: Value = self.watch_public_multiple(Some("book_depth"), Value::from(markets), &messageHashes, Value::Null, &[&Value::Dict(params)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public_multiple(Some("book_depth"), Value::from(markets), &messageHashes, Value::Null, &[&Value::Dict(params)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2542,7 +2542,7 @@ impl Nado {
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(timestamp));
         orderbook.set_book_meta("maxTimestamp", (match __pro_message.get("max_timestamp").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        client.resolve(Value::from(&orderbook), messageHash.as_str());
+        __ch.resolve(Value::from(&orderbook), messageHash.as_str());
 }
 
     pub fn handle_execute_response(&self, client: &mut crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
@@ -2610,7 +2610,7 @@ impl Nado {
                 self.clean_unsubscription(client, Value::from(messageHash.as_deref()), Value::from(unsubscribeHash.as_deref()), &[]);
                 self.handle_unsubscription_cache(messageHash.as_deref().unwrap_or_default());
             }
-            client.resolve(Value::Bool(true), unsubscribeHash.as_deref());
+            __ch.resolve(Value::Bool(true), unsubscribeHash.as_deref());
             return;
         }
         let subscriptions: Vec<Value> = __ch.subscription_keys();
@@ -2628,7 +2628,7 @@ impl Nado {
                 self.clean_unsubscription(client, Value::from(messageHash.as_deref()), Value::from(unsubscribeHash.as_deref()), &[]);
                 self.handle_unsubscription_cache(messageHash.as_deref().unwrap_or_default());
             }
-            client.resolve(Value::Bool(true), unsubscribeHash.as_deref());
+            __ch.resolve(Value::Bool(true), unsubscribeHash.as_deref());
             return;
         }
         }

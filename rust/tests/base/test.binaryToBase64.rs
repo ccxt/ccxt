@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -24,34 +23,34 @@ pub fn testBinaryToBase64() {
     // @SKIP_START_GO
     // Test 1: Simple binary from string
     let binary1: Value = helperStrToBinary(exchange.clone_self(), Value::Str("hello".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary1, &[])).as_str() == Some("aGVsbG8=")))));
+    assert!((Value::from(exchange.binary_to_base64(binary1, &[])).as_str() == Some("aGVsbG8=")));
     // Test 2: Binary with space in original
     let binary2: Value = helperStrToBinary(exchange.clone_self(), Value::Str("hello world".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary2, &[])).as_str() == Some("aGVsbG8gd29ybGQ=")))));
+    assert!((Value::from(exchange.binary_to_base64(binary2, &[])).as_str() == Some("aGVsbG8gd29ybGQ=")));
     // Test 3: Short binary
     let binary3: Value = helperStrToBinary(exchange.clone_self(), Value::Str("test".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary3, &[])).as_str() == Some("dGVzdA==")))));
+    assert!((Value::from(exchange.binary_to_base64(binary3, &[])).as_str() == Some("dGVzdA==")));
     // Test 4: Empty binary
     let binary4: Value = helperStrToBinary(exchange.clone_self(), Value::Str("".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary4, &[])).as_str() == Some("")))));
+    assert!((Value::from(exchange.binary_to_base64(binary4, &[])).as_str() == Some("")));
     // Test 5: Single byte
     let binary5: Value = helperStrToBinary(exchange.clone_self(), Value::Str("a".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary5, &[])).as_str() == Some("YQ==")))));
+    assert!((Value::from(exchange.binary_to_base64(binary5, &[])).as_str() == Some("YQ==")));
     // Test 6: Two bytes
     let binary6: Value = helperStrToBinary(exchange.clone_self(), Value::Str("ab".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary6, &[])).as_str() == Some("YWI=")))));
+    assert!((Value::from(exchange.binary_to_base64(binary6, &[])).as_str() == Some("YWI=")));
     // Test 7: Three bytes (no padding)
     let binary7: Value = helperStrToBinary(exchange.clone_self(), Value::Str("abc".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary7, &[])).as_str() == Some("YWJj")))));
+    assert!((Value::from(exchange.binary_to_base64(binary7, &[])).as_str() == Some("YWJj")));
     // Test 8: JSON-like binary
     let binary8: Value = helperStrToBinary(exchange.clone_self(), Value::Str("{\"key\":\"value\"}".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary8, &[])).as_str() == Some("eyJrZXkiOiJ2YWx1ZSJ9")))));
+    assert!((Value::from(exchange.binary_to_base64(binary8, &[])).as_str() == Some("eyJrZXkiOiJ2YWx1ZSJ9")));
     // Test 9: Numbers as binary
     let binary9: Value = helperStrToBinary(exchange.clone_self(), Value::Str("123456".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary9, &[])).as_str() == Some("MTIzNDU2")))));
+    assert!((Value::from(exchange.binary_to_base64(binary9, &[])).as_str() == Some("MTIzNDU2")));
     // Test 10: Special characters
     let binary10: Value = helperStrToBinary(exchange.clone_self(), Value::Str("hello+world/test".into()));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.binary_to_base64(binary10, &[])).as_str() == Some("aGVsbG8rd29ybGQvdGVzdA==")))));
+    assert!((Value::from(exchange.binary_to_base64(binary10, &[])).as_str() == Some("aGVsbG8rd29ybGQvdGVzdA==")));
     // @SKIP_END_GO
-    assert!(crate::test_helpers::is_true(&((exchange.safe_string(Value::Null, Value::Str("key".into()), &[]) == Value::Null))));
+    assert!((exchange.safe_string(Value::Null, Value::Str("key".into()), &[]) == Value::Null));
 }

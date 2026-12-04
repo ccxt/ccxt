@@ -3477,7 +3477,7 @@ impl Bitrue {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires a symbol argument")));
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut response: Value = Value::Null;
+        let mut response: Option<crate::value::Dict> = None;
         let mut data: Value = Value::from(vec![]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3504,8 +3504,8 @@ impl Bitrue {
         }  else if (market).spot {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
             let __ws_arg_36 = self.extend(Value::Map(request), &[&params]);
-            response = self.spot_v2_private_get_my_trades(&[&__ws_arg_36]).await;
-            data = response;
+            let spotResponse: Value = self.call_method(Value::Str("spot_v2_private_get_my_trades".into()), &[&__ws_arg_36]).await;
+            data = spotResponse;
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchMyTrades only support spot & swap markets")));
         }

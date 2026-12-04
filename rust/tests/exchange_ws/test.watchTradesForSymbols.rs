@@ -23,21 +23,21 @@ pub async fn testWatchTradesForSymbols(mut exchange: Value, mut skippedPropertie
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_trades_for_symbols", vec![symbols.clone()]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
             success = false;
         }
         now = Value::Int(exchange.milliseconds());
         if success && (response != Value::Null) {
-            assert!(crate::test_helpers::is_true(&((matches!(&response, Value::Arr(_))))));
+            assert!((matches!(&response, Value::Arr(_))));
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_0: bool = true;
                 while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (response.len() as i64) } {
                 let trade: Value = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
                 let symbol: Value = trade.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-                assert!(crate::test_helpers::is_true(&((symbol != Value::Null))));
+                assert!((symbol != Value::Null));
                 testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trade.clone(), symbol.clone(), now.clone(), Value::Bool(true));
                 crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), trade, Value::Str("symbol".into()), symbols.clone()]);
                 if !exchange.in_array(symbol.clone(), Value::from(returnedSymbols.clone())) {
@@ -51,8 +51,8 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             }
         }
     }
-    let receivedLength: i64 = returnedSymbols.len() as i64;
-    assert!(crate::test_helpers::is_true(&((receivedLength > 0))));
+    let mut receivedLength: i64 = returnedSymbols.len() as i64;
+    assert!(receivedLength > 0);
     if !allReceived {
         // an illiquid symbol may not trade inside the window, that is the market and not a bug
         println!("{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", logText, "warning: only received part of symbols before the deadline: ").into()), exchange.json(Value::from(returnedSymbols))).into()));

@@ -867,7 +867,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (levels.is_some()) {
             name = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "depth@", marketId).into()), ",").into()), levels.as_deref().unwrap_or("null"));
         }
-        let mut orderbook: Value = self.subscribe(Value::from(name), "public", "watchOrderBook", Some(&market), &[Value::Null, Value::Dict(paramsOmitted)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(Value::from(name), "public", "watchOrderBook", Some(&market), &[Value::Null, Value::Dict(paramsOmitted)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1171,7 +1171,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = "fetchPositionsSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash)]);
             }
         }
@@ -1196,7 +1196,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::from(&self.positions), None);
-            client.resolve(Value::from(&self.positions), "position::contract");
+            __ch.resolve(Value::from(&self.positions), "position::contract");
         }
 }
 

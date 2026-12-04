@@ -76,7 +76,7 @@ fn fetchTickersAmountsTest(mut exchange: Value, mut skippedProperties: Value, mu
         let notInactiveSymbolsLength: i64 = nonInactiveMarkets.len() as i64;
         let obtainedTickersLength: i64 = tickersValues.len() as i64;
         let minRatio: f64 = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-        assert!(crate::test_helpers::is_true(&(((obtainedTickersLength as f64) >= (((notInactiveSymbolsLength as f64) * minRatio))))));
+        assert!((obtainedTickersLength as f64) >= (((notInactiveSymbolsLength as f64) * minRatio)));
         //
         // ensure tickers length is less than markets length
         //
@@ -85,6 +85,6 @@ fn fetchTickersAmountsTest(mut exchange: Value, mut skippedProperties: Value, mu
             return;
         }
         let allMarketsLength: Value = Value::Int(Value::Array(allMarkets.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64);
-        assert!(crate::test_helpers::is_true(&(((obtainedTickersLength as f64) <= allMarketsLength.as_f64().unwrap_or(f64::NAN)))));
+        assert!((obtainedTickersLength as f64) <= allMarketsLength.as_f64().unwrap_or(f64::NAN));
     }
 }

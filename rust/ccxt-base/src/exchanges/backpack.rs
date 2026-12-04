@@ -1173,7 +1173,7 @@ impl crate::exchange::DerivedExchange for Backpack {
             }
             let secretBytes: crate::value::Bytes = self.base64_to_binary(&self.secret, &[]);
             let seed: crate::value::Bytes = crate::value::Bytes(std::sync::Arc::new(secretBytes.0.iter().take(32).cloned().collect()));
-            let signature: String = eddsa(self.encode(payload.map(Value::from).unwrap_or(Value::Null)), &seed, Value::Str("ed25519".into()));
+            let signature: String = self.eddsa(self.encode(payload.map(Value::from).unwrap_or(Value::Null)), &seed, "ed25519");
             headersSigned = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("X-Timestamp".to_string(), ts.map(Value::from).unwrap_or(Value::Null));

@@ -97,7 +97,7 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
         let collateralString: Value = exchange.safe_string(&entry, Value::Str("collateral".into()), &[]);
         let initialMarginString: Value = exchange.safe_string(&entry, Value::Str("initialMargin".into()), &[]);
         let unrealizedPnlString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("unrealizedPnl".into()), &[]);
-        if (entryPriceString.is_some()) && (liquidationPriceString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&entryPriceString, &Value::Str("0".into()))) && is_true(&ccxt::precise::Precise::stringGt(&liquidationPriceString, &Value::Str("0".into()))) {
+        if (entryPriceString.is_some()) && (liquidationPriceString.is_some()) && ccxt::precise::Precise::stringGt(&entryPriceString, &Value::Str("0".into())).as_bool() == Some(true) && ccxt::precise::Precise::stringGt(&liquidationPriceString, &Value::Str("0".into())).as_bool() == Some(true) {
             if (side.as_deref() == Some("long")) {
                 crate::tests_support::shared::assert_less(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("liquidationPrice".into()), Value::from(entryPriceString.as_deref()).clone()]);
             }  else if (side.as_deref() == Some("short")) {
@@ -110,11 +110,11 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
             let expectedCollateral: Option<String> = ccxt::precise::Precise::stringAdd(&marginString, &unrealizedPnlString).as_str().map(str::to_owned);
             let collateralDiff: Option<String> = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&collateralString, &expectedCollateral)).as_str().map(str::to_owned);
             let collateralTolerance: Option<String> = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringAbs(&marginString), &Value::Str("0.05".into())).as_str().map(str::to_owned);
-            assert!(crate::test_helpers::is_true(&(ccxt::precise::Precise::stringLe(&collateralDiff, &collateralTolerance))));
+            assert!(ccxt::precise::Precise::stringLe(&collateralDiff, &collateralTolerance).as_bool() == Some(true));
         }
         let mut entryMarginString: Value = marginString;
         if (entryMarginString == Value::Null) && (collateralString != Value::Null) {
-            if (unrealizedPnlString.is_some()) && !is_true(&ccxt::precise::Precise::stringEq(&collateralString, &initialMarginString)) {
+            if (unrealizedPnlString.is_some()) && !(ccxt::precise::Precise::stringEq(&collateralString, &initialMarginString).as_bool() == Some(true)) {
                 entryMarginString = ccxt::precise::Precise::stringSub(&collateralString, &unrealizedPnlString);
             }  else {
                 entryMarginString = collateralString;
@@ -122,19 +122,19 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
         }  else if (entryMarginString == Value::Null) && (initialMarginString != Value::Null) {
             entryMarginString = initialMarginString;
         }
-        let hasEntryMargin: bool = (entryMarginString != Value::Null) && is_true(&ccxt::precise::Precise::stringGt(&entryMarginString, &Value::Str("0".into())));
-        let hasEntryPrice: bool = (entryPriceString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&entryPriceString, &Value::Str("0".into())));
-        let hasLiqPrice: bool = (liquidationPriceString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&liquidationPriceString, &Value::Str("0".into())));
-        let hasContracts: bool = (contractsString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&contractsString, &Value::Str("0".into())));
-        let hasContractSize: bool = (contractSizeString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&contractSizeString, &Value::Str("0".into())));
-        let hasMm: bool = (maintenanceMarginString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&maintenanceMarginString, &Value::Str("0".into())));
+        let hasEntryMargin: bool = (entryMarginString != Value::Null) && ccxt::precise::Precise::stringGt(&entryMarginString, &Value::Str("0".into())).as_bool() == Some(true);
+        let hasEntryPrice: bool = (entryPriceString.is_some()) && ccxt::precise::Precise::stringGt(&entryPriceString, &Value::Str("0".into())).as_bool() == Some(true);
+        let hasLiqPrice: bool = (liquidationPriceString.is_some()) && ccxt::precise::Precise::stringGt(&liquidationPriceString, &Value::Str("0".into())).as_bool() == Some(true);
+        let hasContracts: bool = (contractsString.is_some()) && ccxt::precise::Precise::stringGt(&contractsString, &Value::Str("0".into())).as_bool() == Some(true);
+        let hasContractSize: bool = (contractSizeString.is_some()) && ccxt::precise::Precise::stringGt(&contractSizeString, &Value::Str("0".into())).as_bool() == Some(true);
+        let hasMm: bool = (maintenanceMarginString.is_some()) && ccxt::precise::Precise::stringGt(&maintenanceMarginString, &Value::Str("0".into())).as_bool() == Some(true);
         if hasEntryMargin && hasEntryPrice && hasLiqPrice && hasContracts && hasContractSize && hasMm {
             let symbolForMarket: Value = (if (symbol != Value::Null) { symbol } else { exchange.safe_string(&entry, Value::Str("symbol".into()), &[]) });
             let mut market: Value = Value::Null;
             if (symbolForMarket != Value::Null) && (exchange.markets() != Value::Null) && (crate::tests_support::shared::market_exists(&exchange, &symbolForMarket)) {
                 market = exchange.market(symbolForMarket);
             }
-            let isInverse: bool = (market != Value::Null) && is_true(&exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]));
+            let isInverse: bool = (market != Value::Null) && exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]).as_bool() == Some(true);
             let mut priceDiff: Option<String> = None;
             if isInverse {
                 let invEntry: Option<String> = ccxt::precise::Precise::stringDiv(&Value::Str("1".into()), &entryPriceString).as_str().map(str::to_owned);
@@ -145,10 +145,10 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
             }
             let lossFromEntry: Option<String> = ccxt::precise::Precise::stringMul(&priceDiff, &ccxt::precise::Precise::stringMul(&contractsString, &contractSizeString)).as_str().map(str::to_owned);
             let calculatedMm: Value = ccxt::precise::Precise::stringSub(&entryMarginString, &lossFromEntry);
-            assert!(crate::test_helpers::is_true(&(ccxt::precise::Precise::stringGt(&calculatedMm, &Value::Str("0".into())))));
+            assert!(ccxt::precise::Precise::stringGt(&calculatedMm, &Value::Str("0".into())).as_bool() == Some(true));
             let mmDiff: Option<String> = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&calculatedMm, &maintenanceMarginString)).as_str().map(str::to_owned);
             let maxTolerance: Option<String> = ccxt::precise::Precise::stringMul(&entryMarginString, &Value::Str("0.05".into())).as_str().map(str::to_owned);
-            assert!(crate::test_helpers::is_true(&(ccxt::precise::Precise::stringLe(&mmDiff, &maxTolerance))));
+            assert!(ccxt::precise::Precise::stringLe(&mmDiff, &maxTolerance).as_bool() == Some(true));
         }
     }
 }

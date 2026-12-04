@@ -2265,7 +2265,7 @@ impl crate::exchange::DerivedExchange for Bybit {
                 }
                 let mut signature: Option<String> = None;
                 if self.secret.as_str().unwrap_or("").contains("PRIVATE KEY") {
-                    signature = Some(rsa(authFull.clone(), self.secret.clone(), Value::Str("sha256".into())));
+                    signature = Some(self.rsa(authFull.as_str().unwrap_or(""), self.secret.as_str().unwrap_or(""), "sha256"));
                 }  else {
                     signature = Some(self.hmac(self.encode(authFull), self.encode(&self.secret), "sha256", &[]));
                 }
@@ -2287,7 +2287,7 @@ impl crate::exchange::DerivedExchange for Bybit {
                 let auth: Value = Value::from(self.rawencode(&sortedQuery, &[Value::Bool(true)]));
                 let mut signature: String = self.hmac(self.encode(&auth), self.encode(&self.secret), "sha256", &[]);
                 if self.secret.as_str().unwrap_or("").contains("PRIVATE KEY") {
-                    signature = rsa(auth, self.secret.clone(), Value::Str("sha256".into()));
+                    signature = self.rsa(auth.as_str().unwrap_or(""), self.secret.as_str().unwrap_or(""), "sha256");
                 }
                 if (method.as_str() == Some("POST")) {
                     let isSpot: bool = baseUrl.contains("spot");

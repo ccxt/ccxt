@@ -22,7 +22,7 @@ pub async fn testWatchPositions(mut exchange: Value, mut skippedProperties: Valu
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
             now = Value::Int(exchange.milliseconds());
@@ -53,7 +53,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             positionsForSymbols = crate::live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::from(vec![symbol.clone()])]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
             now = Value::Int(exchange.milliseconds());
@@ -61,9 +61,9 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             success2 = false;
         }
         if success2 {
-            assert!(crate::test_helpers::is_true(&((matches!(&positionsForSymbols, Value::Arr(_))))));
+            assert!((matches!(&positionsForSymbols, Value::Arr(_))));
             // max theoretical 4 positions: two for one-way-mode and two for two-way mode
-            assert!(crate::test_helpers::is_true(&((Value::Int(positionsForSymbols.len() as i64).as_f64().unwrap_or(f64::NAN) <= Value::Int(4).as_f64().unwrap_or(f64::NAN)))));
+            assert!(Value::Int(positionsForSymbols.len() as i64).as_f64().unwrap_or(f64::NAN) <= Value::Int(4).as_f64().unwrap_or(f64::NAN));
             now = Value::Int(exchange.milliseconds());
             {
                                 let mut i: i64 = 0;

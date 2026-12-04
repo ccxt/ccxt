@@ -1801,8 +1801,7 @@ impl crate::exchange::DerivedExchange for Gate {
             let settle: Value = self.safe_dict(&params, Value::Int(0), &[]);
             pathImploded = self.implode_params(Value::from(path), settle);
             // remove the first element from params
-            let anyParams: crate::value::List = self.to_array_t(params);
-            query = Value::Arr(self.array_slice(Value::Arr(anyParams), Value::Int(1), &[]));
+            query = Value::Arr(self.array_slice(params, Value::Int(1), &[]));
         }  else if (matches!(&params, Value::Arr(_))) {
             // endpoints like createOrders use an array instead of an object
             // so we infer the settle from one of the elements

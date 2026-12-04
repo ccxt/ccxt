@@ -4795,7 +4795,7 @@ impl Deribit {
             m
         });
         if (self.twofa != Value::Null) {
-            request.insert("tfa".into(), totp(self.twofa.clone()));
+            request.insert("tfa".into(), Value::from(self.totp(self.twofa.as_str().unwrap_or(""))));
         }
         let __ws_arg_41 = self.extend(Value::Map(request), &[&paramsWithdrawTag]);
         let response: crate::value::Dict = self.private_get_withdraw(&[&__ws_arg_41]).await.unwrap_or_default();

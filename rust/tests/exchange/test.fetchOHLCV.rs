@@ -15,7 +15,7 @@ pub async fn testFetchOHLCV(mut exchange: Value, mut skippedProperties: Value, m
         let m = indexmap::IndexMap::new();
         m
     }));
-    assert!(crate::test_helpers::is_true(&((Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN))))); // prefer 1m timeframe if available, otherwise return the first one
+    assert!(Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)); // prefer 1m timeframe if available, otherwise return the first one
     let mut chosenTimeframeKey: Value = Value::Str("1m".into());
     if !exchange.in_array(chosenTimeframeKey.clone(), timeframeKeys.clone()) {
         chosenTimeframeKey = timeframeKeys.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
@@ -55,7 +55,7 @@ fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mu
         let m = indexmap::IndexMap::new();
         m
     }));
-    assert!(crate::test_helpers::is_true(&((matches!(&ohlcvs, Value::Arr(_))))));
+    assert!((matches!(&ohlcvs, Value::Arr(_))));
     let now: Value = Value::Int(exchange.milliseconds());
     {
                 let mut i: i64 = 0;
@@ -65,18 +65,18 @@ fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mu
     }
     }
     let durationMs: Value = (match (&(Value::Int(exchange.parse_timeframe(timeframe))), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null });
-    let barsLength: i64 = ohlcvs.len() as i64;
+    let mut barsLength: i64 = ohlcvs.len() as i64;
     // check bars amounts, to be between 0 and limit
     // less then limit
     if (limit != Value::Null) {
-        assert!(crate::test_helpers::is_true(&(((barsLength as f64) <= limit.as_f64().unwrap_or(f64::NAN)))));
+        assert!((barsLength as f64) <= limit.as_f64().unwrap_or(f64::NAN));
     }
     // ensure bars amount is more than zero
     if (barsLength == 0) {
         // zero-amount of bars should not be tolerated for major exchanges, because it would indicate implementation issue
         // so unless the target exchange (probably mostly lower end exchanges) is skipped, we should assert that
         if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareAmountToZero"))) {
-            assert!(crate::test_helpers::is_true(&((barsLength > 0))));
+            assert!(barsLength > 0);
         }
         return;
     }
@@ -85,25 +85,25 @@ fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mu
         let mut __for_first_3: bool = true;
         while { if !__for_first_3 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_3 = false; i.as_f64().unwrap_or(f64::NAN) < (barsLength as f64) } {
         let ohlcv: Value = exchange.safe_list(&ohlcvs, i.clone(), &[Value::from(vec![])]);
-        let barTs: Value = exchange.safe_integer(&ohlcv, Value::Int(0), &[]);
+        let mut barTs: Value = exchange.safe_integer(&ohlcv, Value::Int(0), &[]);
         if (barTs != Value::Null) {
             // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
             if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareTimestampToSince"))) {
                 if (i.as_f64() == Some(0.0)) && (since != Value::Null) {
-                    assert!(crate::test_helpers::is_true(&((barTs.as_f64().unwrap_or(f64::NAN) >= since.as_f64().unwrap_or(f64::NAN)))));
+                    assert!(barTs.as_f64().unwrap_or(f64::NAN) >= since.as_f64().unwrap_or(f64::NAN));
                 }
             }
             // if this is the last bar, then check if it's <= now
             if (i.as_f64() == Value::Int((barsLength - 1)).as_f64()) {
                 if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareToNow"))) {
-                    assert!(crate::test_helpers::is_true(&((barTs.as_f64().unwrap_or(f64::NAN) <= now.as_f64().unwrap_or(f64::NAN)))));
+                    assert!(barTs.as_f64().unwrap_or(f64::NAN) <= now.as_f64().unwrap_or(f64::NAN));
                 }
                 // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
                 if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareTimestampToLimit"))) {
                     if (since != Value::Null) && (limit != Value::Null) {
                         let maxExpectedTs: Value = (match (&(since), &(((match (&(limit), &(durationMs)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
                             _ => Value::Null })))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                        assert!(crate::test_helpers::is_true(&((barTs.as_f64().unwrap_or(f64::NAN) <= maxExpectedTs.as_f64().unwrap_or(f64::NAN)))));
+                        assert!(barTs.as_f64().unwrap_or(f64::NAN) <= maxExpectedTs.as_f64().unwrap_or(f64::NAN));
                     }
                 }
             }
@@ -114,13 +114,13 @@ fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mu
                 let barTsInt: Option<i64> = exchange.safe_integer(&ohlcv, Value::Int(0), &[]).as_i64();
                 let previousBarTs: Option<i64> = exchange.safe_integer(exchange.safe_list(&ohlcvs, (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
                     Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &[]), Value::Int(0), &[]).as_i64();
-                assert!(crate::test_helpers::is_true(&(((barTsInt.is_some()) && (previousBarTs.is_some())))));
+                assert!((barTsInt.is_some()) && (previousBarTs.is_some()));
                 if (barTsInt.is_some()) && (previousBarTs.is_some()) {
-                    let diffBetweenCurrentAndPrevious: Value = Value::from((if let (Some(__l), Some(__r)) = (barTsInt, previousBarTs) { Some(__l - __r) } else { None }));
-                    assert!(crate::test_helpers::is_true(&((diffBetweenCurrentAndPrevious.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+                    let mut diffBetweenCurrentAndPrevious: Value = Value::from((if let (Some(__l), Some(__r)) = (barTsInt, previousBarTs) { Some(__l - __r) } else { None }));
+                    assert!(diffBetweenCurrentAndPrevious.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
                     // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                    let isRoundNumber: Value = exchange.is_round_number((match ((diffBetweenCurrentAndPrevious).as_f64(), (durationMs).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
-                    assert!(crate::test_helpers::is_true(&(isRoundNumber)));
+                    let mut isRoundNumber: Value = exchange.is_round_number((match ((diffBetweenCurrentAndPrevious).as_f64(), (durationMs).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
+                    assert!(isRoundNumber.as_bool() == Some(true));
                 }
             }
         }

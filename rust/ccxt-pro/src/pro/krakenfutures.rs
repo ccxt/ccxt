@@ -271,11 +271,11 @@ impl Krakenfutures {
         let optional_args: &[Value] = &__optional_args;
         let mut limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
-        let mut orderbook: Value = self.watch_multi_helper("orderbook", "book", &[&symbols, &Value::Map({
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_multi_helper("orderbook", "book", &[&symbols, &Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("limit".to_string(), Value::from(limit));
     m
-}), &Value::Dict(params)]).await;
+}), &Value::Dict(params)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))

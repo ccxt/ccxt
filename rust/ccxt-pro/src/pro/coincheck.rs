@@ -187,6 +187,7 @@ impl Coincheck {
     }
 
     pub fn handle_order_book(&mut self, mut client: Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __message_empty = Vec::new();
         let message = message.as_array().unwrap_or(&__message_empty);
         //
@@ -216,7 +217,7 @@ impl Coincheck {
         let orderbook: crate::pro::order_book::Book = self.order_book(&[Value::Dict(snapshot)]);
         CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
         let messageHash: String = format!("{}{}", "orderbook:", symbol);
-        client.resolve(Value::from(&orderbook), messageHash.as_str());
+        __ch.resolve(Value::from(&orderbook), messageHash.as_str());
 }
 
 /*
@@ -264,6 +265,7 @@ impl Coincheck {
     }
 
     pub fn handle_trades(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let __message_empty = Vec::new();
         let message = message.as_array().unwrap_or(&__message_empty);
         //
@@ -298,7 +300,7 @@ impl Coincheck {
         }
         }
         let messageHash: String = format!("{}{}", "trade:", symbol);
-        client.resolve(Value::from(&stored), messageHash.as_str());
+        __ch.resolve(Value::from(&stored), messageHash.as_str());
 }
 
     pub fn parse_ws_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {

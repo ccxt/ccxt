@@ -3224,7 +3224,7 @@ pub trait ExchangeBase:
             // parse trades if they haven't already been parsed
             let tradesAreParsed: bool = (firstTrade.is_some()) && (matches!(firstTrade.as_deref(), Some(__d) if __d.contains_key("info"))) && (matches!(firstTrade.as_deref(), Some(__d) if __d.contains_key("id")));
             if !tradesAreParsed {
-                trades = Value::Arr(self.parse_trades(self.safe_value_k(&orderDict, "trades", &[Value::from(vec![])]), market, &[]));
+                trades = Value::Arr(self.parse_trades(self.safe_list_k(&orderDict, "trades", &[Value::from(vec![])]), market, &[]));
             }  else {
                 trades = self.safe_list_k(&orderDict, "trades", &[Value::from(vec![])]);
             }
@@ -4850,8 +4850,8 @@ pub trait ExchangeBase:
         let priceKey = get_arg(optional_args, 3, Value::Int(0));
         let amountKey = get_arg(optional_args, 4, Value::Int(1));
         let countOrIdKey = get_arg(optional_args, 5, Value::Int(2));
-        let bids: crate::value::List = self.parse_order_book_bids_asks(self.safe_value(&orderbook, bidsKey, &[Value::from(vec![])]), &[priceKey.clone(), amountKey.clone(), countOrIdKey.clone()]);
-        let asks: crate::value::List = self.parse_order_book_bids_asks(self.safe_value(orderbook, asksKey, &[Value::from(vec![])]), &[priceKey, amountKey, countOrIdKey]);
+        let bids: crate::value::List = self.parse_order_book_bids_asks(self.safe_list(&orderbook, bidsKey, &[Value::from(vec![])]), &[priceKey.clone(), amountKey.clone(), countOrIdKey.clone()]);
+        let asks: crate::value::List = self.parse_order_book_bids_asks(self.safe_list(orderbook, asksKey, &[Value::from(vec![])]), &[priceKey, amountKey, countOrIdKey]);
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), symbol);
@@ -4873,8 +4873,8 @@ pub trait ExchangeBase:
         let priceKey = get_arg(optional_args, 3, Value::Int(0));
         let amountKey = get_arg(optional_args, 4, Value::Int(1));
         let countOrIdKey = get_arg(optional_args, 5, Value::Int(2));
-        let bids: crate::value::List = self.parse_order_book_bids_asks_l3(self.safe_value(&orderbook, bidsKey, &[Value::from(vec![])]), &[priceKey.clone(), amountKey.clone(), countOrIdKey.clone()]);
-        let asks: crate::value::List = self.parse_order_book_bids_asks_l3(self.safe_value(orderbook, asksKey, &[Value::from(vec![])]), &[priceKey, amountKey, countOrIdKey]);
+        let bids: crate::value::List = self.parse_order_book_bids_asks_l3(self.safe_list(&orderbook, bidsKey, &[Value::from(vec![])]), &[priceKey.clone(), amountKey.clone(), countOrIdKey.clone()]);
+        let asks: crate::value::List = self.parse_order_book_bids_asks_l3(self.safe_list(orderbook, asksKey, &[Value::from(vec![])]), &[priceKey, amountKey, countOrIdKey]);
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), symbol);
@@ -6261,7 +6261,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn oath(&self) -> Value {
         if (self.twofa != Value::Null) {
-            return totp(self.twofa.clone());
+            return Value::from(self.totp(self.twofa.as_str().unwrap_or("")));
         }  else {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " exchange.twofa has not been set for 2FA Two-Factor Authentication")));
         }
@@ -8243,11 +8243,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     let m = indexmap::IndexMap::new();
     m
 })]), None)), &[&params]);
-            std::sync::Arc::make_mut(&mut result).push(Value::Dict(address));
+            if (codes == Value::Null) || (self.in_array(self.safe_string_k(&address, "currency", &[]), &codes)) {
+                std::sync::Arc::make_mut(&mut result).push(Value::Dict(address));
+            }
         }
-        }
-        if (codes != Value::Null) {
-            result = self.to_array_t(Value::Arr(self.filter_by_array_list(&result, Value::Str("currency".into()), codes)));
         }
         if indexed.as_bool() == Some(true) {
             result = self.to_array_t(self.filter_by_array(&result, Value::Str("currency".into()), Value::Null, &[indexed]));
@@ -10397,7 +10396,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }
             }
         }
-        client.resolve(Value::Bool(true), &unsubHash);
+        __ch.resolve(Value::Bool(true), &unsubHash);
 }
 
     fn clean_cache(&mut self, mut subscription: Value) {

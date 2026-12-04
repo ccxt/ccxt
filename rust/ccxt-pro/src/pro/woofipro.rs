@@ -315,7 +315,7 @@ impl Woofipro {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let mut orderbook: Value = self.watch_public(topic.as_str(), &message).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.watch_public(topic.as_str(), &message).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -942,7 +942,7 @@ impl Woofipro {
                 let parts: Vec<Value> = Value::Array(if let Some(__s) = self.secret.as_str() { __s.split("ed25519:").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
                 secret = parts.get(1).cloned().unwrap_or(Value::Null);
             }
-            let signature: String = eddsa(self.encode(Value::from(ts.as_str())), self.base58_to_binary(secret, &[]), Value::Str("ed25519".into()));
+            let signature: String = self.eddsa(self.encode(Value::from(ts.as_str())), self.base58_to_binary(secret, &[]), "ed25519");
             let request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("event".to_string(), Value::from(event));
@@ -1475,7 +1475,7 @@ impl Woofipro {
         if (fetchPositionsSnapshot == Some(true)) {
             let messageHash: String = "fetchPositionsSnapshot".to_string();
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_positions_snapshot".into()), client, Value::from(messageHash)]);
             }
         }  else {
@@ -1502,7 +1502,7 @@ impl Woofipro {
         let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
         if ((future != crate::pro::ws_client::Flight::default())) {
             future.resolve(Value::from(&self.positions), None);
-            client.resolve(Value::from(&self.positions), "positions");
+            __ch.resolve(Value::from(&self.positions), "positions");
         }
 }
 

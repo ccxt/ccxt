@@ -2101,7 +2101,7 @@ impl Phemex {
         let status: Option<String> = self.safe_string_k_opt(&result, "status", &[]);
         let messageHash: String = "authenticated".to_string();
         if (status.as_deref() == Some("success")) {
-            client.resolve(message.clone(), messageHash.as_str());
+            __ch.resolve(message.clone(), messageHash.as_str());
         }  else {
             let error: crate::ExchangeError = crate::exchange_errors::authentication_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message)));
             __ch.reject(error, messageHash.as_str());

@@ -952,7 +952,7 @@ impl Poloniex {
         let nameOptionparamsNameVariable = self.handle_option_string_and_params(params, Value::Str("watchOrderBook".into()), Value::Str("name".into()), &[Value::from(name)]);
         let nameOption: Option<String> = nameOptionparamsNameVariable.0.as_str().map(str::to_owned);
         let paramsName: crate::value::Dict = nameOptionparamsNameVariable.1;
-        let mut orderbook: Value = self.subscribe(nameOption.as_deref().unwrap_or_default(), nameOption.as_deref().unwrap_or_default(), false, &[Value::from(vec![symbol]), Value::Dict(paramsName)]).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe(nameOption.as_deref().unwrap_or_default(), nameOption.as_deref().unwrap_or_default(), false, &[Value::from(vec![symbol]), Value::Dict(paramsName)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1083,7 +1083,7 @@ impl Poloniex {
         if fetchBalanceSnapshot {
             let messageHash: String = format!("{}{}", Value::from(type_var), ":fetchBalanceSnapshot");
             if !(__ch.has_future(messageHash.as_str())) {
-                client.future(messageHash.as_str());
+                __ch.future(messageHash.as_str());
                 self.spawn(&[Value::Str("load_balance_snapshot".into()), client, Value::from(messageHash), Value::from(type_var)]);
             }
         }
@@ -1127,7 +1127,7 @@ impl Poloniex {
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
             future.resolve(Value::Null, None);
-            client.resolve(Value::Dict(self.balance.clone()), &type_var);
+            __ch.resolve(Value::Dict(self.balance.clone()), &type_var);
         }
 }
 

@@ -4,7 +4,6 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -14,12 +13,12 @@ pub fn testStrip() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str(" asd".into()), &[]).as_str() == Some("asd")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str("    asd".into()), &[]).as_str() == Some("asd")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str("asd ".into()), &[]).as_str() == Some("asd")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str("asd    ".into()), &[]).as_str() == Some("asd")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str(" asd ".into()), &[]).as_str() == Some("asd")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str("    asd    ".into()), &[]).as_str() == Some("asd")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str("asd".into()), &[]).as_str() == Some("asd")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.strip(Value::Str("".into()), &[]).as_str() == Some("")))));
+    assert!((exchange.strip(Value::Str(" asd".into()), &[]).as_str() == Some("asd")));
+    assert!((exchange.strip(Value::Str("    asd".into()), &[]).as_str() == Some("asd")));
+    assert!((exchange.strip(Value::Str("asd ".into()), &[]).as_str() == Some("asd")));
+    assert!((exchange.strip(Value::Str("asd    ".into()), &[]).as_str() == Some("asd")));
+    assert!((exchange.strip(Value::Str(" asd ".into()), &[]).as_str() == Some("asd")));
+    assert!((exchange.strip(Value::Str("    asd    ".into()), &[]).as_str() == Some("asd")));
+    assert!((exchange.strip(Value::Str("asd".into()), &[]).as_str() == Some("asd")));
+    assert!((exchange.strip(Value::Str("".into()), &[]).as_str() == Some("")));
 }

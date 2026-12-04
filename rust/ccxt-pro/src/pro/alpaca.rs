@@ -1027,7 +1027,7 @@ impl Alpaca {
         let data: crate::value::Dict = __pro_message.key_dict("data");
         let status: Option<String> = self.safe_string_k_opt(&data, "status", &[]);
         if (T.as_deref() == Some("success")) || (status.as_deref() == Some("authorized")) {
-            let mut promise: Value = __ch.futures.clone().as_map().and_then(|__m| __m.get("authenticated")).cloned().unwrap_or(Value::Null);
+            let mut promise: crate::pro::ws_client::Flight = __ch.get_future("authenticated");
             promise.resolve(message, None);
             return;
         }

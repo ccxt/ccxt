@@ -1236,7 +1236,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         m.insert("accountId".to_string(), accountId.map(Value::from).unwrap_or(Value::Null));
     m
 })]).await;
-        let mut orderbook: Value = crate::exchange_stubs::ws_await_flight(&future).await;
+        let mut orderbook: Option<crate::pro::order_book::Book> = crate::exchange_stubs::ws_await_flight(&future).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1430,7 +1430,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             CacheStore::put(&mut self.orderbooks, &symbol, orderbook.clone());
         }
         orderbook.reset(Value::Dict(snapshot));
-        client.resolve(Value::from(&orderbook), messageHash.as_str());
+        __ch.resolve(Value::from(&orderbook), messageHash.as_str());
 }
 
 /*
@@ -1632,13 +1632,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 })]));
         }
-        client.resolve(Value::from(&self.orders), "orders");
+        __ch.resolve(Value::from(&self.orders), "orders");
         let mut keys: Vec<Value> = Value::Array(symbols.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_17: bool = true;
             while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (keys.len() as i64) } {
-            client.resolve(Value::from(&self.orders), &(Value::Str(format!("{}{}", "orders::", keys.get(i as usize).cloned().unwrap_or(Value::Null)).into())));
+            __ch.resolve(Value::from(&self.orders), &(Value::Str(format!("{}{}", "orders::", keys.get(i as usize).cloned().unwrap_or(Value::Null)).into())));
         }
         }
 }
@@ -1979,7 +1979,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         if (authenticated == Some(true)) {
             __ch.add_subscription(&Value::Str("ibkrAuthenticated".into()), Value::Bool(true));
-            client.resolve(Value::Bool(true), "authenticated");
+            __ch.resolve(Value::Bool(true), "authenticated");
         }  else {
             __ch.add_subscription(&Value::Str("ibkrAuthenticated".into()), Value::Bool(false));
             if matches!(self.safe_bool_k(&self.options, "useGateway", &[Value::Bool(false)]), Value::Bool(true)) {
@@ -2038,7 +2038,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let topic: String = (match __pro_message.get("topic").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }).as_str().unwrap_or("").to_string();
         if (topic == "system") && !matches!(self.safe_bool_k(&__ch.subscriptions, "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
             __ch.add_subscription(&Value::Str("ibkrConnected".into()), Value::Bool(true));
-            client.resolve(Value::Bool(true), "connected");
+            __ch.resolve(Value::Bool(true), "connected");
         }
         if (topic.starts_with("smd+")) {
             self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(&client), Value::from(message));

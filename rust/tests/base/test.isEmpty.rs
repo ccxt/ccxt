@@ -4,36 +4,35 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIsEmpty() {
-    let exchange = crate::tests_support::make_exchange(Value::Map({
+    let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(exchange.is_empty(Value::Null))));
-    assert!(crate::test_helpers::is_true(&(exchange.is_empty(Value::Null))));
-    assert!(crate::test_helpers::is_true(&(exchange.is_empty(Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    })))));
-    assert!(crate::test_helpers::is_true(&(exchange.is_empty(Value::from(vec![])))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_empty(Value::Map({
+    assert!(exchange.is_empty(Value::Null).as_bool() == Some(true));
+    assert!(exchange.is_empty(Value::Null).as_bool() == Some(true));
+    assert!(exchange.is_empty(Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})).as_bool() == Some(true));
+    assert!(exchange.is_empty(Value::from(vec![])).as_bool() == Some(true));
+    assert!(!(exchange.is_empty(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("foo".to_string(), Value::Int(1));
     m
-})))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_empty(Value::from(vec![Value::Int(1), Value::Int(2)])))))));
+})).as_bool() == Some(true)));
+    assert!(!(exchange.is_empty(Value::from(vec![Value::Int(1), Value::Int(2)])).as_bool() == Some(true)));
     // below are scalars, so they are not checked.
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_empty(Value::Str("".into())))))));
+    assert!(!(exchange.is_empty(Value::Str("".into())).as_bool() == Some(true)));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_empty(Value::Int(0)))))));
+    assert!(!(exchange.is_empty(Value::Int(0)).as_bool() == Some(true)));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_empty(Value::Bool(false)))))));
+    assert!(!(exchange.is_empty(Value::Bool(false)).as_bool() == Some(true)));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.is_empty(Value::Str("non-empty string".into())))))));
+    assert!(!(exchange.is_empty(Value::Str("non-empty string".into())).as_bool() == Some(true)));
 }

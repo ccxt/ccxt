@@ -22,7 +22,7 @@ pub async fn testWatchBalance(mut exchange: Value, mut skippedProperties: Value,
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_balance", vec![]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
             now = exchange.milliseconds();
