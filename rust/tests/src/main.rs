@@ -221,4 +221,24 @@ mod cargo_test_gate {
             }
         }
     }
+
+    #[test]
+    fn exchange_ops_extend_merges_maps_via_base_exchange() {
+        use crate::test_helpers::ExchangeOps;
+        use ccxt::Value;
+        let ex = Value::Null;
+        let mut m1 = indexmap::IndexMap::new();
+        m1.insert("a".to_string(), Value::Int(1));
+        m1.insert("b".to_string(), Value::Int(2));
+        let mut m2 = indexmap::IndexMap::new();
+        m2.insert("b".to_string(), Value::Int(20));
+        m2.insert("c".to_string(), Value::Int(3));
+        let merged = ex.extend(Value::Map(m1), &[Value::Map(m2)]);
+        let map = merged.as_map().expect("extend returns map");
+        assert_eq!(map.get("a"), Some(&Value::Int(1)));
+        assert_eq!(map.get("b"), Some(&Value::Int(20)));
+        assert_eq!(map.get("c"), Some(&Value::Int(3)));
+        let from_null = ex.extend(Value::Null, &[Value::Map(indexmap::IndexMap::new())]);
+        assert!(from_null.as_map().is_some_and(|m| m.is_empty()));
+    }
 }
