@@ -528,8 +528,18 @@ public partial class BaseExchange
         => this.setMarkets(FromTyped(markets), currencies);
     public virtual Dictionary<string, object> filterOutByArray(IList<object> objects, string key, object values)
         => (Dictionary<string, object>)this.filterOutByArray(objects, key, values, true);
-    public virtual Dictionary<string, object> filterByArray(object objects, string key, object values)
+    public virtual List<object> getListFromObjectValues(IDictionary<string, object> objects, string key)
+        => this.getListFromObjectValues(objects == null ? null : new List<object>(objects.Values), key);
+    public virtual Dictionary<string, object> filterByArray(IList<object> objects, string key, object values)
         => (Dictionary<string, object>)this.filterByArray(objects, key, values, true);
+    public virtual Dictionary<string, object> filterByArray(IDictionary<string, object> objects, string key, object values)
+        => (Dictionary<string, object>)this.filterByArray(objects == null ? null : new List<object>(objects.Values), key, values, true);
+    public virtual object filterByArray(IDictionary<string, object> objects, string key, object values = null, bool? indexed = null)
+        => this.filterByArray(objects == null ? null : new List<object>(objects.Values), key, values, indexed);
+    public virtual object filterByArrayPositions(IDictionary<string, object> objects, string key, object values = null)
+        => this.filterByArrayPositions(objects == null ? null : new List<object>(objects.Values), key, values);
+    public virtual object filterByArrayTickers(IDictionary<string, object> objects, string key, object values = null)
+        => this.filterByArrayTickers(objects == null ? null : new List<object>(objects.Values), key, values);
 
     public virtual Task<List<T>> fetchPaginatedCallDeterministic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
         => this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, null, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);

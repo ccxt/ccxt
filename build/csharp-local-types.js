@@ -11415,6 +11415,11 @@ CORE_LIST_ARGS['parseOrderBookBidsAsks'] = Object.assign ({}, CORE_LIST_ARGS['pa
 CORE_LIST_ARGS['parseOrderBookBidsAsksL3'] = Object.assign ({}, CORE_LIST_ARGS['parseOrderBookBidsAsksL3'] ?? {}, { 0: 'IList<object>' });
 CORE_LIST_ARGS['parseTrades'] = Object.assign ({}, CORE_LIST_ARGS['parseTrades'] ?? {}, { 0: 'IList<object>' });
 CORE_LIST_ARGS['parseTradesHelper'] = Object.assign ({}, CORE_LIST_ARGS['parseTradesHelper'] ?? {}, { 1: 'IList<object>' });
+// ---- H143-C04: typed list parameters for filterByArray family and getListFromObjectValues ----
+CORE_LIST_ARGS['getListFromObjectValues'] = Object.assign ({}, CORE_LIST_ARGS['getListFromObjectValues'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['filterByArray'] = Object.assign ({}, CORE_LIST_ARGS['filterByArray'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['filterByArrayPositions'] = Object.assign ({}, CORE_LIST_ARGS['filterByArrayPositions'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['filterByArrayTickers'] = Object.assign ({}, CORE_LIST_ARGS['filterByArrayTickers'] ?? {}, { 0: 'IList<object>' });
 // `Math.min (limit, 1000)` with a null-guarded `Int64?` limit prints `Math.Min(limit.Value, 1000)`; it differs from mathMin only in the literal's Int32 box, which request writes p...
 function minMaxGuardedNullableOperand (csharp, call, node) {
     if ((node?.kind !== ts.SyntaxKind.Identifier) || (parameterArithmeticType (csharp, node) !== 'Int64?')) { return false; }
@@ -13211,7 +13216,7 @@ export const VENUE_LIST_ARGS = {
     'bingx': { 'parseMarketLeverageTiers': [ 0 ] },
     'bitget': { 'parseMarketLeverageTiers': [ 0 ] },
     'blofin': { 'parseMarketLeverageTiers': [ 0 ] },
-    'bybit': { 'parseMarketLeverageTiers': [ 0 ] },
+    'bybit': { 'parseMarketLeverageTiers': [ 0 ], 'parseLeverageTiers': [ 0 ] },
     'kucoin': { 'parseMarketLeverageTiers': [ 0 ] },
     'okx': { 'parseMarketLeverageTiers': [ 0 ], 'parseDepositWithdrawFees': [ 0 ] },
     'xt': { 'parseLeverageTiers': [ 0 ] },
@@ -19981,4 +19986,144 @@ export function installH142C02TestTyping (transpiler) {
             return undefined;
         };
     }
+}
+// ---- H143-C04: concrete typing for aster fetchFundingRates & pro filterByArray* watch locals ----
+const H143C04_PRO_WATCH_LOCALS = {
+    'ts/src/pro/binance.ts': { 'fetchPositionsWs': { varName: 'result', type: 'List<object>', suffix: '' } },
+    'ts/src/pro/hyperliquid.ts': { 'watchTickers': { varName: 'tickers', type: 'Dictionary<string, object>', suffix: '' } },
+    'ts/src/pro/pacifica.ts': { 'watchTickers': { varName: 'tickers', type: 'Dictionary<string, object>', suffix: '' } },
+    'ts/src/pro/bitvavo.ts': {
+        'watchTickers': { varName: 'tickers', type: 'List<object>', suffix: 'Typed' },
+        'watchBidsAsks': { varName: 'tickers', type: 'List<object>', suffix: 'Typed' },
+    },
+    'ts/src/pro/onetrading.ts': { 'watchTickers': { varName: 'tickers', type: 'Dictionary<string, object>', suffix: 'Typed' } },
+    'ts/src/pro/modetrade.ts': {
+        'watchTickers': { varName: 'tickers', type: 'List<object>', suffix: '' },
+        'watchBidsAsks': { varName: 'tickers', type: 'List<object>', suffix: '' },
+    },
+    'ts/src/pro/woo.ts': { 'watchTickers': { varName: 'tickers', type: 'List<object>', suffix: '' } },
+    'ts/src/pro/woofipro.ts': {
+        'watchTickers': { varName: 'tickers', type: 'List<object>', suffix: '' },
+        'watchBidsAsks': { varName: 'tickers', type: 'List<object>', suffix: '' },
+    },
+    'ts/src/pro/nado.ts': {
+        'watchTickers': { varName: 'ticker', type: 'Dictionary<string, object>', suffix: '' },
+        'watchBidsAsks': { varName: 'ticker', type: 'Dictionary<string, object>', suffix: '' },
+    },
+    'ts/src/pro/hitbtc.ts': {
+        'watchTickers': { varName: 'newTickers', type: 'Dictionary<string, object>', suffix: '' },
+        'watchBidsAsks': { varName: 'newTickers', type: 'Dictionary<string, object>', suffix: '' },
+    },
+};
+const H143C04_COMPANION_WRAPPERS = {
+    'ts/src/pro/bitvavo.ts': new Set ([ 'watchPublicMultiple' ]),
+    'ts/src/pro/onetrading.ts': new Set ([ 'watchMany' ]),
+};
+function h143c04NormalizedFile (node) {
+    return String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/').replace (/\.nooverloads\.\d+(?=\.ts$)/, '');
+}
+function h143c04MatchKey (file, table) {
+    for (const k of Object.keys (table)) {
+        if (file.endsWith (k)) { return k; }
+    }
+    return undefined;
+}
+function h143c04WatchSpec (node) {
+    const file = h143c04NormalizedFile (node);
+    const key = h143c04MatchKey (file, H143C04_PRO_WATCH_LOCALS);
+    if (key === undefined) { return undefined; }
+    const fn = enclosingFunction (node);
+    const mname = (fn?.kind === ts.SyntaxKind.MethodDeclaration) ? fn.name?.text : undefined;
+    return (mname !== undefined) ? H143C04_PRO_WATCH_LOCALS[key][mname] : undefined;
+}
+function h143c04IsAsterFundingRates (node) {
+    if (!h143c04NormalizedFile (node).endsWith ('ts/src/aster.ts')) { return false; }
+    const fn = enclosingFunction (node);
+    return fn?.kind === ts.SyntaxKind.MethodDeclaration && fn.name?.text === 'fetchFundingRates';
+}
+function h143c04IsBlofinWatchOrders (node) {
+    if (!h143c04NormalizedFile (node).endsWith ('ts/src/pro/blofin.ts')) { return false; }
+    const fn = enclosingFunction (node);
+    return fn?.kind === ts.SyntaxKind.MethodDeclaration && fn.name?.text === 'watchOrdersForSymbols';
+}
+export function installH143C04ToArrayTyping (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._h143C04Patched) { return; }
+    csharp._h143C04Patched = true;
+    if (typeof csharp.csharpExpressionTypeResolver === 'function') {
+        const upstreamExpr = csharp.csharpExpressionTypeResolver.bind (csharp);
+        csharp.csharpExpressionTypeResolver = (node) => {
+            if (node?.kind === ts.SyntaxKind.Identifier) {
+                if (node.text === 'response' && h143c04IsAsterFundingRates (node)) { return 'List<object>'; }
+                if (node.text === 'newest' && h143c04IsBlofinWatchOrders (node)) { return 'IList<object>'; }
+                const spec = h143c04WatchSpec (node);
+                if (spec !== undefined && node.text === spec.varName) { return spec.type; }
+            }
+            return upstreamExpr (node);
+        };
+    }
+    if (typeof csharp.csharpDeclaredLocalDictType === 'function') {
+        const upstreamDict = csharp.csharpDeclaredLocalDictType.bind (csharp);
+        csharp.csharpDeclaredLocalDictType = (node) => {
+            if (node?.kind === ts.SyntaxKind.Identifier) {
+                const spec = h143c04WatchSpec (node);
+                if (spec !== undefined && node.text === spec.varName && spec.type === 'Dictionary<string, object>') {
+                    return 'Dictionary<string, object>';
+                }
+            }
+            return upstreamDict (node);
+        };
+    }
+    const upstreamCall = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        if (h143c04IsAsterFundingRates (node) && node?.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && node.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+                && node.expression.name?.text === 'fapiPublicGetV3PremiumIndex' && node.arguments?.length === 1) {
+            const arg = csharp.printNode (node.arguments[0], identation).trim ();
+            return 'this.callAsync<List<object>>("fapiPublicGetV3PremiumIndex", ' + arg + ')';
+        }
+        const spec = h143c04WatchSpec (node);
+        if (spec !== undefined && node?.parent?.kind === ts.SyntaxKind.AwaitExpression
+                && node.parent.parent?.kind === ts.SyntaxKind.VariableDeclaration
+                && node.parent.parent.name?.kind === ts.SyntaxKind.Identifier
+                && node.parent.parent.name.text === spec.varName) {
+            return h105c01InjectTypeArg (upstreamCall (node, identation), spec.type, spec.suffix);
+        }
+        return upstreamCall (node, identation);
+    };
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const declarations = node?.declarations;
+        if (declarations?.length === 1) {
+            const decl = declarations[0];
+            const iden = csharp.getIden (identation);
+            if (decl?.name?.kind === ts.SyntaxKind.Identifier) {
+                if (decl.name.text === 'response' && h143c04IsAsterFundingRates (decl) && decl.initializer?.kind === ts.SyntaxKind.AwaitExpression) {
+                    return iden + 'List<object> response = ' + csharp.printNode (decl.initializer, identation).trim ();
+                }
+                if (decl.name.text === 'newest' && h143c04IsBlofinWatchOrders (decl) && decl.initializer !== undefined) {
+                    return iden + 'IList<object> newest = ' + csharp.printNode (decl.initializer, identation).trim ();
+                }
+                const spec = h143c04WatchSpec (decl);
+                if (spec !== undefined && decl.name.text === spec.varName && decl.initializer?.kind === ts.SyntaxKind.AwaitExpression) {
+                    return iden + spec.type + ' ' + spec.varName + ' = ' + csharp.printNode (decl.initializer, identation).trim ();
+                }
+            }
+        }
+        return upstreamDecl (node, identation);
+    };
+    const upstreamMethod = csharp.printMethodDeclaration.bind (csharp);
+    csharp.printMethodDeclaration = (node, identation) => {
+        const printed = upstreamMethod (node, identation);
+        if (node?.kind !== ts.SyntaxKind.MethodDeclaration || typeof printed !== 'string') { return printed; }
+        const file = h143c04NormalizedFile (node);
+        const key = h143c04MatchKey (file, H143C04_COMPANION_WRAPPERS);
+        if (key === undefined || !H143C04_COMPANION_WRAPPERS[key].has (node.name?.text)) { return printed; }
+        const sig = /^([ \t]*)public async (?:virtual |override |new )*Task<object> ([A-Za-z_]\w*)\(([^\n)]*)\)\s*$/m.exec (printed);
+        if (sig === null || printed.includes (' ' + sig[2] + 'Typed<T>(')) { return printed; }
+        const [ , lead, mname, paramList ] = sig;
+        const argNames = h105c01ParamNames (paramList);
+        if (argNames.some ((a) => a === undefined)) { return printed; }
+        return printed + '\n\n' + lead + 'private async Task<T> ' + mname + 'Typed<T>(' + paramList + ')\n' + lead + '{\n' + lead + '    return (T)(await this.' + mname + '(' + argNames.join (', ') + '));\n' + lead + '}';
+    };
 }

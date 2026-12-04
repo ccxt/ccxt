@@ -1,11 +1,12 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using ccxt.pro;
 
 namespace Tests;
 
-// A ws cache is a List<object> written by the receive loop. toArray and the generic
-// filterBy*SinceLimit family must read its published snapshot, never the live list,
-// or an off-loop reader races the writer (ArgumentOutOfRangeException).
+// A ws cache is a SlimConcurrentList<object> written by the receive loop. Its ToArray()
+// snapshot, filterByArray, and the generic filterBy*SinceLimit family must read the published
+// snapshot, never the live list, or an off-loop reader races the writer.
 public partial class BaseTest
 {
     public void testWsCacheSnapshotReads()
@@ -16,12 +17,15 @@ public partial class BaseTest
         {
             cache.append(orderRow("BTC/USDT", i.ToString(), "timestamp", 1000 + i));
         }
-        var viaToArray = exchange.toArray(cache);
-        Assert(!ReferenceEquals(viaToArray, cache), "toArray on a ws cache must return its snapshot, not the live list");
+        var snapshot = cache.ToArray();
+        Assert(!ReferenceEquals(snapshot, cache), "ToArray on a ws cache must return its snapshot, not the live list");
+        var viaFilterByArray = (IList<object>)exchange.filterByArray(cache, "symbol", null, false);
+        Assert(!ReferenceEquals(viaFilterByArray, cache), "filterByArray on a ws cache must read its snapshot, not the live list");
         var viaFilter = exchange.filterBySinceLimit<object>(cache, 1000, null, "timestamp", false);
         Assert(viaFilter.Count == 3, "filterBySinceLimit on a ws cache: expected 3 rows, got " + viaFilter.Count);
         cache.append(orderRow("BTC/USDT", "3", "timestamp", 1003));
-        Assert(viaToArray.Count == 3, "a toArray snapshot must not change when the cache appends, got " + viaToArray.Count);
+        Assert(snapshot.Length == 3, "a cache snapshot must not change when the cache appends, got " + snapshot.Length);
+        Assert(viaFilterByArray.Count == 3, "a filterByArray snapshot must not change when the cache appends, got " + viaFilterByArray.Count);
 
         // concurrent writer: every read goes through the published array, so no read throws
         var live = new ArrayCache(50);
@@ -38,12 +42,14 @@ public partial class BaseTest
             for (var round = 0; round < 20000 && !writer.IsCompleted; round++)
             {
                 exchange.filterBySinceLimit<object>(live, 1000, null, "timestamp", false);
-                exchange.filterBySymbolSinceLimit<object>(live, "BTC/USDT", 1000, null, false);
-                var rows = exchange.toArray(live);
-                for (var j = 0; j < rows.Count; j++)
+                exchange.filterBySymbolSinceLimit<object>(live, "BTC/USDT", 1000, null, "timestamp", false);
+                var filtered = (IList<object>)exchange.filterByArray(live, "symbol", null, false);
+                var rows = live.ToArray();
+                for (var j = 0; j < rows.Length; j++)
                 {
                     Assert(rows[j] != null, "a snapshot row must stay readable while the cache appends");
                 }
+                Assert(filtered != null, "filterByArray on a live cache must return a readable snapshot");
             }
         }
         finally

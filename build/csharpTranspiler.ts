@@ -3407,6 +3407,21 @@ class NewTranspiler {
             }
             break;
         }
+        // ---- H143-C04: snapshot live ws caches passed to filterByArray(IList<object>, ...) ----
+        const filterByArrayRe = /^(\s*)public virtual object filterByArray\(IList<object> objects, (.*)\)\s*$/;
+        for (let i = 0; i < lines.length; i++) {
+            const sig = filterByArrayRe.exec (lines[i]);
+            if (!sig) { continue; }
+            const bounds = this.methodBodyBounds (lines, i, sig[1]);
+            if (bounds === undefined) { continue; }
+            for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                lines[j] = lines[j].replace (
+                    /^(\s*)IList<object> objectsValue = (?:this\.toArray\(objects\)|objects);$/,
+                    '$1IList<object> objectsValue = (objects is ccxt.pro.SlimConcurrentList<object> live) ? live.ToArray() : objects;'
+                );
+            }
+            break;
+        }
         return lines.join ('\n');
     }
     // The C# type the nearest in-scope declaration of `name` at or before `at` gives it, or '' when no declaration is in scope. Walks back line by line to the enclosing public method ...
