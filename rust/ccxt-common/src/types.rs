@@ -7,6 +7,24 @@
 use indexmap::IndexMap as HashMap;
 use crate::Value;
 
+fn value_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::Float(f) => Some(*f),
+        Value::Int(n)   => Some(*n as f64),
+        Value::Str(s)   => s.parse::<f64>().ok(),
+        _               => None,
+    }
+}
+
+fn value_i64(v: &Value) -> Option<i64> {
+    match v {
+        Value::Int(n)   => Some(*n),
+        Value::Float(f) => Some(*f as i64),
+        Value::Str(s)   => s.parse::<i64>().ok(),
+        _               => None,
+    }
+}
+
 /// A `{ min, max }` bound from a market's `limits` block. Either side may be
 /// absent when the venue does not declare it.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -17,8 +35,7 @@ pub struct MinMax {
 
 impl MinMax {
     fn from_value(v: &Value) -> Self {
-        use crate::value::safe_number;
-        MinMax { min: safe_number(v, "min", None), max: safe_number(v, "max", None) }
+        MinMax { min: value_f64(v.at("min")), max: value_f64(v.at("max")) }
     }
     /// `true` when `amount` is within the bound (an absent side never fails).
     pub fn contains(&self, amount: f64) -> bool {
@@ -90,7 +107,7 @@ pub struct Market {
 
 impl Market {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number};
+        use crate::value::safe_string;
         let mut m = Market::default();
         m.id      = safe_string(&v, "id",     None);
         m.symbol  = safe_string(&v, "symbol", None).unwrap_or_default();
@@ -115,15 +132,15 @@ impl Market {
         m.stock   = v.at("stock").as_bool();
         m.prediction = v.at("prediction").as_bool();
         m.quanto  = v.at("quanto").as_bool();
-        m.contract_size = safe_number(&v, "contractSize", None);
-        m.expiry  = crate::value::safe_integer(&v, "expiry", None);
+        m.contract_size = value_f64(v.at("contractSize"));
+        m.expiry  = value_i64(v.at("expiry"));
         m.expiry_datetime = safe_string(&v, "expiryDatetime", None);
-        m.strike  = safe_number(&v, "strike", None);
+        m.strike  = value_f64(v.at("strike"));
         m.option_type = safe_string(&v, "optionType", None);
         m.product = safe_string(&v, "product", None);
-        m.created = crate::value::safe_integer(&v, "created", None);
-        m.taker   = safe_number(&v, "taker", None);
-        m.maker   = safe_number(&v, "maker", None);
+        m.created = value_i64(v.at("created"));
+        m.taker   = value_f64(v.at("taker"));
+        m.maker   = value_f64(v.at("maker"));
         let limits = v.at("limits");
         m.limits = MarketLimits {
             amount:   MinMax::from_value(limits.at("amount")),
@@ -133,11 +150,11 @@ impl Market {
         };
         let precision = v.at("precision");
         m.precision = MarketPrecision {
-            amount: safe_number(precision, "amount", None),
-            price:  safe_number(precision, "price",  None),
-            cost:   safe_number(precision, "cost",   None),
-            base:   safe_number(precision, "base",   None),
-            quote:  safe_number(precision, "quote",  None),
+            amount: value_f64(precision.at("amount")),
+            price:  value_f64(precision.at("price")),
+            cost:   value_f64(precision.at("cost")),
+            base:   value_f64(precision.at("base")),
+            quote:  value_f64(precision.at("quote")),
         };
         m.raw     = v;
         m
@@ -173,29 +190,29 @@ pub struct Ticker {
 
 impl Ticker {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut t = Ticker::default();
         t.symbol         = safe_string(&v, "symbol",      None).unwrap_or_default();
-        t.timestamp      = safe_integer(&v, "timestamp",  None);
+        t.timestamp      = value_i64(v.at("timestamp"));
         t.datetime       = safe_string(&v, "datetime",    None);
-        t.high           = safe_number(&v, "high",         None);
-        t.low            = safe_number(&v, "low",          None);
-        t.bid            = safe_number(&v, "bid",          None);
-        t.bid_volume     = safe_number(&v, "bidVolume",    None);
-        t.ask            = safe_number(&v, "ask",          None);
-        t.ask_volume     = safe_number(&v, "askVolume",    None);
-        t.vwap           = safe_number(&v, "vwap",         None);
-        t.open           = safe_number(&v, "open",         None);
-        t.close          = safe_number(&v, "close",        None);
-        t.last           = safe_number(&v, "last",         None);
-        t.previous_close = safe_number(&v, "previousClose", None);
-        t.change         = safe_number(&v, "change",       None);
-        t.percentage     = safe_number(&v, "percentage",   None);
-        t.average        = safe_number(&v, "average",      None);
-        t.base_volume    = safe_number(&v, "baseVolume",   None);
-        t.quote_volume   = safe_number(&v, "quoteVolume",  None);
-        t.index_price    = safe_number(&v, "indexPrice",   None);
-        t.mark_price     = safe_number(&v, "markPrice",    None);
+        t.high           = value_f64(v.at("high"));
+        t.low            = value_f64(v.at("low"));
+        t.bid            = value_f64(v.at("bid"));
+        t.bid_volume     = value_f64(v.at("bidVolume"));
+        t.ask            = value_f64(v.at("ask"));
+        t.ask_volume     = value_f64(v.at("askVolume"));
+        t.vwap           = value_f64(v.at("vwap"));
+        t.open           = value_f64(v.at("open"));
+        t.close          = value_f64(v.at("close"));
+        t.last           = value_f64(v.at("last"));
+        t.previous_close = value_f64(v.at("previousClose"));
+        t.change         = value_f64(v.at("change"));
+        t.percentage     = value_f64(v.at("percentage"));
+        t.average        = value_f64(v.at("average"));
+        t.base_volume    = value_f64(v.at("baseVolume"));
+        t.quote_volume   = value_f64(v.at("quoteVolume"));
+        t.index_price    = value_f64(v.at("indexPrice"));
+        t.mark_price     = value_f64(v.at("markPrice"));
         t.raw = v;
         t
     }
@@ -221,19 +238,19 @@ pub struct Trade {
 
 impl Trade {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut t = Trade::default();
         t.id             = safe_string(&v, "id",        None);
         t.order          = safe_string(&v, "order",     None);
         t.symbol         = safe_string(&v, "symbol",    None).unwrap_or_default();
-        t.timestamp      = safe_integer(&v, "timestamp", None);
+        t.timestamp      = value_i64(v.at("timestamp"));
         t.datetime       = safe_string(&v, "datetime",  None);
         t.trade_type     = safe_string(&v, "type",      None);
         t.side           = safe_string(&v, "side",      None);
         t.taker_or_maker = safe_string(&v, "takerOrMaker", None);
-        t.price          = safe_number(&v, "price",     None);
-        t.amount         = safe_number(&v, "amount",    None);
-        t.cost           = safe_number(&v, "cost",      None);
+        t.price          = value_f64(v.at("price"));
+        t.amount         = value_f64(v.at("amount"));
+        t.cost           = value_f64(v.at("cost"));
         t.fee            = match v.at("fee").to_owned() {
             fee @ Value::Dict(_) => Some(Fee::from_value(fee)),
             _ => None,
@@ -276,29 +293,29 @@ pub struct Order {
 
 impl Order {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut o = Order::default();
         o.id              = safe_string(&v, "id",            None);
         o.client_order_id = safe_string(&v, "clientOrderId", None);
         o.symbol          = safe_string(&v, "symbol",        None).unwrap_or_default();
-        o.timestamp       = safe_integer(&v, "timestamp",    None);
+        o.timestamp       = value_i64(v.at("timestamp"));
         o.datetime        = safe_string(&v, "datetime",      None);
-        o.last_trade_timestamp  = safe_integer(&v, "lastTradeTimestamp",  None);
-        o.last_update_timestamp = safe_integer(&v, "lastUpdateTimestamp", None);
+        o.last_trade_timestamp  = value_i64(v.at("lastTradeTimestamp"));
+        o.last_update_timestamp = value_i64(v.at("lastUpdateTimestamp"));
         o.status          = safe_string(&v, "status",        None);
         o.order_type      = safe_string(&v, "type",          None);
         o.time_in_force   = safe_string(&v, "timeInForce",   None);
         o.side            = safe_string(&v, "side",          None);
-        o.price           = safe_number(&v, "price",         None);
-        o.average         = safe_number(&v, "average",       None);
-        o.amount          = safe_number(&v, "amount",        None);
-        o.filled          = safe_number(&v, "filled",        None);
-        o.remaining       = safe_number(&v, "remaining",     None);
-        o.cost            = safe_number(&v, "cost",          None);
-        o.trigger_price     = safe_number(&v, "triggerPrice",    None);
-        o.stop_price        = safe_number(&v, "stopPrice",       None);
-        o.take_profit_price = safe_number(&v, "takeProfitPrice", None);
-        o.stop_loss_price   = safe_number(&v, "stopLossPrice",   None);
+        o.price           = value_f64(v.at("price"));
+        o.average         = value_f64(v.at("average"));
+        o.amount          = value_f64(v.at("amount"));
+        o.filled          = value_f64(v.at("filled"));
+        o.remaining       = value_f64(v.at("remaining"));
+        o.cost            = value_f64(v.at("cost"));
+        o.trigger_price     = value_f64(v.at("triggerPrice"));
+        o.stop_price        = value_f64(v.at("stopPrice"));
+        o.take_profit_price = value_f64(v.at("takeProfitPrice"));
+        o.stop_loss_price   = value_f64(v.at("stopLossPrice"));
         o.post_only       = v.at("postOnly").as_bool();
         o.reduce_only     = v.at("reduceOnly").as_bool();
         o.trades          = vec_from_value(v.at("trades"), Trade::from_value);
@@ -325,12 +342,12 @@ pub struct OrderBook {
 
 impl OrderBook {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_integer};
+        use crate::value::safe_string;
         let mut ob = OrderBook::default();
         ob.symbol    = safe_string(&v, "symbol",    None);
-        ob.timestamp = safe_integer(&v, "timestamp", None);
+        ob.timestamp = value_i64(&crate::value::KeyRead::key_read(&v, "timestamp"));
         ob.datetime  = safe_string(&v, "datetime",  None);
-        ob.nonce     = safe_integer(&v, "nonce",    None);
+        ob.nonce     = value_i64(&crate::value::KeyRead::key_read(&v, "nonce"));
         // `bids`/`asks` are arrays of `[price, amount]` pairs. Walk the
         // outer `Value::Arr` and pull the first two numeric entries of each
         // inner row. A row that isn't a 2+ element array of parseable numbers
@@ -395,12 +412,12 @@ pub struct OrderBookL3 {
 
 impl OrderBookL3 {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_integer};
+        use crate::value::safe_string;
         let mut ob = OrderBookL3::default();
         ob.symbol    = safe_string(&v, "symbol",    None);
-        ob.timestamp = safe_integer(&v, "timestamp", None);
+        ob.timestamp = value_i64(&crate::value::KeyRead::key_read(&v, "timestamp"));
         ob.datetime  = safe_string(&v, "datetime",  None);
-        ob.nonce     = safe_integer(&v, "nonce",    None);
+        ob.nonce     = value_i64(&crate::value::KeyRead::key_read(&v, "nonce"));
         // Rows are `[price, amount, orderId]`. Rows whose price/amount are not
         // parseable numbers are dropped (same policy as `OrderBook`).
         let extract_side = |key: &str| -> Vec<OrderBookL3Entry> {
@@ -512,11 +529,11 @@ pub struct Transaction {
 
 impl Transaction {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut t = Transaction::default();
         t.id           = safe_string(&v, "id",          None);
         t.txid         = safe_string(&v, "txid",        None);
-        t.timestamp    = safe_integer(&v, "timestamp",  None);
+        t.timestamp    = value_i64(v.at("timestamp"));
         t.datetime     = safe_string(&v, "datetime",    None);
         t.address      = safe_string(&v, "address",     None);
         t.address_from = safe_string(&v, "addressFrom", None);
@@ -525,10 +542,10 @@ impl Transaction {
         t.tag_from     = safe_string(&v, "tagFrom",     None);
         t.tag_to       = safe_string(&v, "tagTo",       None);
         t.tx_type      = safe_string(&v, "type",        None);
-        t.amount       = safe_number(&v, "amount",      None);
+        t.amount       = value_f64(v.at("amount"));
         t.currency     = safe_string(&v, "currency",    None);
         t.status       = safe_string(&v, "status",      None);
-        t.updated      = safe_integer(&v, "updated",    None);
+        t.updated      = value_i64(v.at("updated"));
         t.fee          = match v.at("fee").to_owned() {
             fee @ Value::Dict(_) => Some(Fee::from_value(fee)),
             _ => None,
@@ -554,13 +571,13 @@ pub struct Currency {
 
 impl Currency {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number};
+        use crate::value::safe_string;
         let mut c = Currency::default();
         c.id        = safe_string(&v, "id",   None);
         c.code      = safe_string(&v, "code", None);
         c.name      = safe_string(&v, "name", None);
         c.active    = v.at("active").as_bool();
-        c.precision = safe_number(&v, "precision", None);
+        c.precision = value_f64(v.at("precision"));
         c.raw = v;
         c
     }
@@ -605,37 +622,37 @@ pub struct Position {
 
 impl Position {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut p = Position::default();
         p.id             = safe_string(&v, "id",     None);
         p.symbol         = safe_string(&v, "symbol", None).unwrap_or_default();
-        p.timestamp      = safe_integer(&v, "timestamp", None);
+        p.timestamp      = value_i64(v.at("timestamp"));
         p.datetime       = safe_string(&v, "datetime",   None);
         p.side           = safe_string(&v, "side",   None);
-        p.contracts      = safe_number(&v, "contracts",    None);
-        p.contract_size  = safe_number(&v, "contractSize", None);
-        p.notional       = safe_number(&v, "notional",     None);
-        p.entry_price    = safe_number(&v, "entryPrice",   None);
-        p.mark_price     = safe_number(&v, "markPrice",    None);
-        p.last_price     = safe_number(&v, "lastPrice",    None);
-        p.liquidation_price = safe_number(&v, "liquidationPrice", None);
-        p.unrealized_pnl = safe_number(&v, "unrealizedPnl", None);
-        p.realized_pnl   = safe_number(&v, "realizedPnl",   None);
-        p.position_margin = safe_number(&v, "positionMargin", None);
-        p.collateral     = safe_number(&v, "collateral",   None);
-        p.leverage       = safe_number(&v, "leverage",     None);
+        p.contracts      = value_f64(v.at("contracts"));
+        p.contract_size  = value_f64(v.at("contractSize"));
+        p.notional       = value_f64(v.at("notional"));
+        p.entry_price    = value_f64(v.at("entryPrice"));
+        p.mark_price     = value_f64(v.at("markPrice"));
+        p.last_price     = value_f64(v.at("lastPrice"));
+        p.liquidation_price = value_f64(v.at("liquidationPrice"));
+        p.unrealized_pnl = value_f64(v.at("unrealizedPnl"));
+        p.realized_pnl   = value_f64(v.at("realizedPnl"));
+        p.position_margin = value_f64(v.at("positionMargin"));
+        p.collateral     = value_f64(v.at("collateral"));
+        p.leverage       = value_f64(v.at("leverage"));
         p.margin_mode    = safe_string(&v, "marginMode",   None);
         p.margin_type    = safe_string(&v, "marginType",   None);
         p.hedged         = v.at("hedged").as_bool();
-        p.maintenance_margin            = safe_number(&v, "maintenanceMargin",           None);
-        p.maintenance_margin_percentage = safe_number(&v, "maintenanceMarginPercentage", None);
-        p.initial_margin                = safe_number(&v, "initialMargin",               None);
-        p.initial_margin_percentage     = safe_number(&v, "initialMarginPercentage",     None);
-        p.margin_ratio   = safe_number(&v, "marginRatio",  None);
-        p.percentage     = safe_number(&v, "percentage",   None);
-        p.last_update_timestamp = safe_integer(&v, "lastUpdateTimestamp", None);
-        p.stop_loss_price   = safe_number(&v, "stopLossPrice",   None);
-        p.take_profit_price = safe_number(&v, "takeProfitPrice", None);
+        p.maintenance_margin            = value_f64(v.at("maintenanceMargin"));
+        p.maintenance_margin_percentage = value_f64(v.at("maintenanceMarginPercentage"));
+        p.initial_margin                = value_f64(v.at("initialMargin"));
+        p.initial_margin_percentage     = value_f64(v.at("initialMarginPercentage"));
+        p.margin_ratio   = value_f64(v.at("marginRatio"));
+        p.percentage     = value_f64(v.at("percentage"));
+        p.last_update_timestamp = value_i64(v.at("lastUpdateTimestamp"));
+        p.stop_loss_price   = value_f64(v.at("stopLossPrice"));
+        p.take_profit_price = value_f64(v.at("takeProfitPrice"));
         p.raw = v;
         p
     }
@@ -657,13 +674,13 @@ pub struct Transfer {
 
 impl Transfer {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut t = Transfer::default();
         t.id           = safe_string(&v, "id",        None);
-        t.timestamp    = safe_integer(&v, "timestamp", None);
+        t.timestamp    = value_i64(v.at("timestamp"));
         t.datetime     = safe_string(&v, "datetime",  None);
         t.currency     = safe_string(&v, "currency",  None);
-        t.amount       = safe_number(&v, "amount",    None);
+        t.amount       = value_f64(v.at("amount"));
         t.from_account = safe_string(&v, "fromAccount", None);
         t.to_account   = safe_string(&v, "toAccount",   None);
         t.status       = safe_string(&v, "status",   None);
@@ -694,20 +711,20 @@ pub struct LedgerEntry {
 
 impl LedgerEntry {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut l = LedgerEntry::default();
         l.id        = safe_string(&v, "id",        None);
-        l.timestamp = safe_integer(&v, "timestamp", None);
+        l.timestamp = value_i64(v.at("timestamp"));
         l.datetime  = safe_string(&v, "datetime",  None);
         l.direction = safe_string(&v, "direction", None);
         l.account   = safe_string(&v, "account",   None);
         l.reference_id      = safe_string(&v, "referenceId",      None);
         l.reference_account = safe_string(&v, "referenceAccount", None);
         l.entry_type = safe_string(&v, "type",     None);
-        l.amount    = safe_number(&v, "amount",    None);
+        l.amount    = value_f64(v.at("amount"));
         l.currency  = safe_string(&v, "currency",  None);
-        l.before    = safe_number(&v, "before",    None);
-        l.after     = safe_number(&v, "after",     None);
+        l.before    = value_f64(v.at("before"));
+        l.after     = value_f64(v.at("after"));
         l.status    = safe_string(&v, "status",    None);
         l.fee       = match v.at("fee").to_owned() {
             fee @ Value::Dict(_) => Some(Fee::from_value(fee)),
@@ -743,24 +760,24 @@ pub struct FundingRate {
 
 impl FundingRate {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut f = FundingRate::default();
         f.symbol       = safe_string(&v, "symbol", None).unwrap_or_default();
-        f.funding_rate = safe_number(&v, "fundingRate", None);
-        f.timestamp    = safe_integer(&v, "timestamp", None);
+        f.funding_rate = value_f64(v.at("fundingRate"));
+        f.timestamp    = value_i64(v.at("timestamp"));
         f.datetime     = safe_string(&v, "datetime", None);
-        f.mark_price    = safe_number(&v, "markPrice",    None);
-        f.index_price   = safe_number(&v, "indexPrice",   None);
-        f.interest_rate = safe_number(&v, "interestRate", None);
-        f.estimated_settle_price = safe_number(&v, "estimatedSettlePrice", None);
-        f.funding_timestamp = safe_integer(&v, "fundingTimestamp", None);
+        f.mark_price    = value_f64(v.at("markPrice"));
+        f.index_price   = value_f64(v.at("indexPrice"));
+        f.interest_rate = value_f64(v.at("interestRate"));
+        f.estimated_settle_price = value_f64(v.at("estimatedSettlePrice"));
+        f.funding_timestamp = value_i64(v.at("fundingTimestamp"));
         f.funding_datetime  = safe_string(&v, "fundingDatetime",   None);
-        f.next_funding_timestamp = safe_integer(&v, "nextFundingTimestamp", None);
+        f.next_funding_timestamp = value_i64(v.at("nextFundingTimestamp"));
         f.next_funding_datetime  = safe_string(&v, "nextFundingDatetime",   None);
-        f.next_funding_rate      = safe_number(&v, "nextFundingRate",       None);
-        f.previous_funding_timestamp = safe_integer(&v, "previousFundingTimestamp", None);
+        f.next_funding_rate      = value_f64(v.at("nextFundingRate"));
+        f.previous_funding_timestamp = value_i64(v.at("previousFundingTimestamp"));
         f.previous_funding_datetime  = safe_string(&v, "previousFundingDatetime",   None);
-        f.previous_funding_rate      = safe_number(&v, "previousFundingRate",       None);
+        f.previous_funding_rate      = value_f64(v.at("previousFundingRate"));
         f.interval     = safe_string(&v, "interval", None);
         f.raw = v;
         f
@@ -796,29 +813,29 @@ pub struct Greeks {
 
 impl Greeks {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut g = Greeks::default();
         g.symbol    = safe_string(&v, "symbol", None).unwrap_or_default();
-        g.timestamp = safe_integer(&v, "timestamp", None);
+        g.timestamp = value_i64(v.at("timestamp"));
         g.datetime  = safe_string(&v, "datetime",  None);
-        g.delta  = safe_number(&v, "delta", None);
-        g.gamma  = safe_number(&v, "gamma", None);
-        g.theta  = safe_number(&v, "theta", None);
-        g.vega   = safe_number(&v, "vega",  None);
-        g.rho    = safe_number(&v, "rho",   None);
-        g.vanna  = safe_number(&v, "vanna", None);
-        g.volga  = safe_number(&v, "volga", None);
-        g.charm  = safe_number(&v, "charm", None);
-        g.bid_size = safe_number(&v, "bidSize", None);
-        g.ask_size = safe_number(&v, "askSize", None);
-        g.bid_implied_volatility  = safe_number(&v, "bidImpliedVolatility",  None);
-        g.ask_implied_volatility  = safe_number(&v, "askImpliedVolatility",  None);
-        g.mark_implied_volatility = safe_number(&v, "markImpliedVolatility", None);
-        g.bid_price  = safe_number(&v, "bidPrice",  None);
-        g.ask_price  = safe_number(&v, "askPrice",  None);
-        g.mark_price = safe_number(&v, "markPrice", None);
-        g.last_price = safe_number(&v, "lastPrice", None);
-        g.underlying_price = safe_number(&v, "underlyingPrice", None);
+        g.delta  = value_f64(v.at("delta"));
+        g.gamma  = value_f64(v.at("gamma"));
+        g.theta  = value_f64(v.at("theta"));
+        g.vega   = value_f64(v.at("vega"));
+        g.rho    = value_f64(v.at("rho"));
+        g.vanna  = value_f64(v.at("vanna"));
+        g.volga  = value_f64(v.at("volga"));
+        g.charm  = value_f64(v.at("charm"));
+        g.bid_size = value_f64(v.at("bidSize"));
+        g.ask_size = value_f64(v.at("askSize"));
+        g.bid_implied_volatility  = value_f64(v.at("bidImpliedVolatility"));
+        g.ask_implied_volatility  = value_f64(v.at("askImpliedVolatility"));
+        g.mark_implied_volatility = value_f64(v.at("markImpliedVolatility"));
+        g.bid_price  = value_f64(v.at("bidPrice"));
+        g.ask_price  = value_f64(v.at("askPrice"));
+        g.mark_price = value_f64(v.at("markPrice"));
+        g.last_price = value_f64(v.at("lastPrice"));
+        g.underlying_price = value_f64(v.at("underlyingPrice"));
         g.raw = v;
         g
     }
@@ -835,11 +852,11 @@ pub struct Fee {
 
 impl Fee {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number};
+        use crate::value::safe_string;
         let mut f = Fee::default();
         f.currency = safe_string(&v, "currency", None);
-        f.cost     = safe_number(&v, "cost",     None);
-        f.rate     = safe_number(&v, "rate",     None);
+        f.cost     = value_f64(v.at("cost"));
+        f.rate     = value_f64(v.at("rate"));
         f.raw = v;
         f
     }
@@ -858,11 +875,11 @@ pub struct TradingFee {
 
 impl TradingFee {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number};
+        use crate::value::safe_string;
         let mut t = TradingFee::default();
         t.symbol     = safe_string(&v, "symbol", None);
-        t.maker      = safe_number(&v, "maker",  None);
-        t.taker      = safe_number(&v, "taker",  None);
+        t.maker      = value_f64(v.at("maker"));
+        t.taker      = value_f64(v.at("taker"));
         t.percentage = v.at("percentage").as_bool();
         t.tier_based = v.at("tierBased").as_bool();
         t.raw = v;
@@ -887,16 +904,16 @@ pub struct Liquidation {
 
 impl Liquidation {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut l = Liquidation::default();
         l.symbol      = safe_string(&v, "symbol", None).unwrap_or_default();
-        l.timestamp   = safe_integer(&v, "timestamp", None);
+        l.timestamp   = value_i64(v.at("timestamp"));
         l.datetime    = safe_string(&v, "datetime", None);
-        l.price       = safe_number(&v, "price", None);
-        l.base_value  = safe_number(&v, "baseValue",  None);
-        l.quote_value = safe_number(&v, "quoteValue", None);
-        l.contracts     = safe_number(&v, "contracts",    None);
-        l.contract_size = safe_number(&v, "contractSize", None);
+        l.price       = value_f64(v.at("price"));
+        l.base_value  = value_f64(v.at("baseValue"));
+        l.quote_value = value_f64(v.at("quoteValue"));
+        l.contracts     = value_f64(v.at("contracts"));
+        l.contract_size = value_f64(v.at("contractSize"));
         l.side        = safe_string(&v, "side", None);
         l.raw = v;
         l
@@ -918,15 +935,15 @@ pub struct OpenInterest {
 
 impl OpenInterest {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut o = OpenInterest::default();
         o.symbol    = safe_string(&v, "symbol", None).unwrap_or_default();
-        o.timestamp = safe_integer(&v, "timestamp", None);
+        o.timestamp = value_i64(v.at("timestamp"));
         o.datetime  = safe_string(&v, "datetime",  None);
-        o.open_interest_amount = safe_number(&v, "openInterestAmount", None);
-        o.open_interest_value  = safe_number(&v, "openInterestValue",  None);
-        o.base_volume  = safe_number(&v, "baseVolume",  None);
-        o.quote_volume = safe_number(&v, "quoteVolume", None);
+        o.open_interest_amount = value_f64(v.at("openInterestAmount"));
+        o.open_interest_value  = value_f64(v.at("openInterestValue"));
+        o.base_volume  = value_f64(v.at("baseVolume"));
+        o.quote_volume = value_f64(v.at("quoteVolume"));
         o.raw = v;
         o
     }
@@ -944,11 +961,11 @@ pub struct Status {
 
 impl Status {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_integer};
+        use crate::value::safe_string;
         let mut s = Status::default();
         s.status  = safe_string(&v, "status", None);
-        s.updated = safe_integer(&v, "updated", None);
-        s.eta     = safe_integer(&v, "eta",     None);
+        s.updated = value_i64(v.at("updated"));
+        s.eta     = value_i64(v.at("eta"));
         s.url     = safe_string(&v, "url",     None);
         s.raw = v;
         s
@@ -986,12 +1003,12 @@ pub struct Leverage {
 
 impl Leverage {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number};
+        use crate::value::safe_string;
         let mut l = Leverage::default();
         l.symbol         = safe_string(&v, "symbol", None);
         l.margin_mode    = safe_string(&v, "marginMode", None);
-        l.long_leverage  = safe_number(&v, "longLeverage", None);
-        l.short_leverage = safe_number(&v, "shortLeverage", None);
+        l.long_leverage  = value_f64(v.at("longLeverage"));
+        l.short_leverage = value_f64(v.at("shortLeverage"));
         l.raw = v;
         l
     }
@@ -1012,15 +1029,15 @@ pub struct LeverageTier {
 
 impl LeverageTier {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number};
+        use crate::value::safe_string;
         let mut t = LeverageTier::default();
-        t.tier           = safe_number(&v, "tier", None);
+        t.tier           = value_f64(v.at("tier"));
         t.symbol         = safe_string(&v, "symbol", None);
         t.currency       = safe_string(&v, "currency", None);
-        t.min_notional   = safe_number(&v, "minNotional", None);
-        t.max_notional   = safe_number(&v, "maxNotional", None);
-        t.maintenance_margin_rate = safe_number(&v, "maintenanceMarginRate", None);
-        t.max_leverage   = safe_number(&v, "maxLeverage", None);
+        t.min_notional   = value_f64(v.at("minNotional"));
+        t.max_notional   = value_f64(v.at("maxNotional"));
+        t.maintenance_margin_rate = value_f64(v.at("maintenanceMarginRate"));
+        t.max_leverage   = value_f64(v.at("maxLeverage"));
         t.raw = v;
         t
     }
@@ -1039,12 +1056,12 @@ pub struct BorrowRate {
 
 impl BorrowRate {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut r = BorrowRate::default();
         r.currency  = safe_string(&v, "currency", None);
-        r.rate      = safe_number(&v, "rate", None);
-        r.period    = safe_integer(&v, "period", None);
-        r.timestamp = safe_integer(&v, "timestamp", None);
+        r.rate      = value_f64(v.at("rate"));
+        r.period    = value_i64(v.at("period"));
+        r.timestamp = value_i64(v.at("timestamp"));
         r.datetime  = safe_string(&v, "datetime", None);
         r.raw = v;
         r
@@ -1070,15 +1087,15 @@ pub struct BorrowInterest {
 
 impl BorrowInterest {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut r = BorrowInterest::default();
         r.symbol          = safe_string(&v, "symbol", None);
         r.currency        = safe_string(&v, "currency", None);
-        r.interest        = safe_number(&v, "interest", None);
-        r.interest_rate   = safe_number(&v, "interestRate", None);
-        r.amount_borrowed = safe_number(&v, "amountBorrowed", None);
+        r.interest        = value_f64(v.at("interest"));
+        r.interest_rate   = value_f64(v.at("interestRate"));
+        r.amount_borrowed = value_f64(v.at("amountBorrowed"));
         r.margin_mode     = safe_string(&v, "marginMode", None);
-        r.timestamp       = safe_integer(&v, "timestamp", None);
+        r.timestamp       = value_i64(v.at("timestamp"));
         r.datetime        = safe_string(&v, "datetime", None);
         r.raw = v;
         r
@@ -1127,16 +1144,16 @@ pub struct MarginModification {
 
 impl MarginModification {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut m = MarginModification::default();
         m.symbol      = safe_string(&v, "symbol",     None);
         m.mod_type    = safe_string(&v, "type",       None);
         m.margin_mode = safe_string(&v, "marginMode", None);
-        m.amount      = safe_number(&v, "amount",     None);
-        m.total       = safe_number(&v, "total",      None);
+        m.amount      = value_f64(v.at("amount"));
+        m.total       = value_f64(v.at("total"));
         m.code        = safe_string(&v, "code",       None);
         m.status      = safe_string(&v, "status",     None);
-        m.timestamp   = safe_integer(&v, "timestamp", None);
+        m.timestamp   = value_i64(v.at("timestamp"));
         m.datetime    = safe_string(&v, "datetime",   None);
         m.raw = v;
         m
@@ -1161,13 +1178,13 @@ pub struct MarginLoan {
 
 impl MarginLoan {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut m = MarginLoan::default();
         m.id        = safe_string(&v, "id",        None);
         m.currency  = safe_string(&v, "currency",  None);
-        m.amount    = safe_number(&v, "amount",    None);
+        m.amount    = value_f64(v.at("amount"));
         m.symbol    = safe_string(&v, "symbol",    None);
-        m.timestamp = safe_integer(&v, "timestamp", None);
+        m.timestamp = value_i64(v.at("timestamp"));
         m.datetime  = safe_string(&v, "datetime",  None);
         m.raw = v;
         m
@@ -1193,17 +1210,17 @@ pub struct Conversion {
 
 impl Conversion {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut c = Conversion::default();
         c.id            = safe_string(&v, "id",           None);
-        c.timestamp     = safe_integer(&v, "timestamp",   None);
+        c.timestamp     = value_i64(v.at("timestamp"));
         c.datetime      = safe_string(&v, "datetime",     None);
         c.from_currency = safe_string(&v, "fromCurrency", None);
-        c.from_amount   = safe_number(&v, "fromAmount",   None);
+        c.from_amount   = value_f64(v.at("fromAmount"));
         c.to_currency   = safe_string(&v, "toCurrency",   None);
-        c.to_amount     = safe_number(&v, "toAmount",     None);
-        c.price         = safe_number(&v, "price",        None);
-        c.fee           = safe_number(&v, "fee",          None);
+        c.to_amount     = value_f64(v.at("toAmount"));
+        c.price         = value_f64(v.at("price"));
+        c.fee           = value_f64(v.at("fee"));
         c.raw = v;
         c
     }
@@ -1224,13 +1241,13 @@ pub struct ADL {
 
 impl ADL {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut a = ADL::default();
         a.symbol     = safe_string(&v, "symbol",     None);
-        a.rank       = safe_integer(&v, "rank",      None);
+        a.rank       = value_i64(v.at("rank"));
         a.rating     = safe_string(&v, "rating",     None);
-        a.percentage = safe_number(&v, "percentage", None);
-        a.timestamp  = safe_integer(&v, "timestamp", None);
+        a.percentage = value_f64(v.at("percentage"));
+        a.timestamp  = value_i64(v.at("timestamp"));
         a.datetime   = safe_string(&v, "datetime",   None);
         a.raw = v;
         a
@@ -1251,13 +1268,13 @@ pub struct LongShortRatio {
 
 impl LongShortRatio {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut r = LongShortRatio::default();
         r.symbol           = safe_string(&v, "symbol",         None);
-        r.timestamp        = safe_integer(&v, "timestamp",     None);
+        r.timestamp        = value_i64(v.at("timestamp"));
         r.datetime         = safe_string(&v, "datetime",       None);
         r.timeframe        = safe_string(&v, "timeframe",      None);
-        r.long_short_ratio = safe_number(&v, "longShortRatio", None);
+        r.long_short_ratio = value_f64(v.at("longShortRatio"));
         r.raw = v;
         r
     }
@@ -1277,11 +1294,11 @@ pub struct FundingRateHistory {
 
 impl FundingRateHistory {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut f = FundingRateHistory::default();
         f.symbol       = safe_string(&v, "symbol",      None);
-        f.funding_rate = safe_number(&v, "fundingRate", None);
-        f.timestamp    = safe_integer(&v, "timestamp",  None);
+        f.funding_rate = value_f64(v.at("fundingRate"));
+        f.timestamp    = value_i64(v.at("timestamp"));
         f.datetime     = safe_string(&v, "datetime",    None);
         f.raw = v;
         f
@@ -1303,14 +1320,14 @@ pub struct FundingHistory {
 
 impl FundingHistory {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut f = FundingHistory::default();
         f.id        = safe_string(&v, "id",         None);
         f.symbol    = safe_string(&v, "symbol",     None);
         f.code      = safe_string(&v, "code",       None);
-        f.timestamp = safe_integer(&v, "timestamp", None);
+        f.timestamp = value_i64(v.at("timestamp"));
         f.datetime  = safe_string(&v, "datetime",   None);
-        f.amount    = safe_number(&v, "amount",     None);
+        f.amount    = value_f64(v.at("amount"));
         f.raw = v;
         f
     }
@@ -1381,24 +1398,24 @@ pub struct OptionContract {
 
 impl OptionContract {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut o = OptionContract::default();
         o.currency           = safe_string(&v, "currency",          None);
         o.symbol             = safe_string(&v, "symbol",            None);
-        o.timestamp          = safe_integer(&v, "timestamp",        None);
+        o.timestamp          = value_i64(v.at("timestamp"));
         o.datetime           = safe_string(&v, "datetime",          None);
-        o.implied_volatility = safe_number(&v, "impliedVolatility", None);
-        o.open_interest      = safe_number(&v, "openInterest",      None);
-        o.bid_price          = safe_number(&v, "bidPrice",          None);
-        o.ask_price          = safe_number(&v, "askPrice",          None);
-        o.mid_price          = safe_number(&v, "midPrice",          None);
-        o.mark_price         = safe_number(&v, "markPrice",         None);
-        o.last_price         = safe_number(&v, "lastPrice",         None);
-        o.underlying_price   = safe_number(&v, "underlyingPrice",   None);
-        o.change             = safe_number(&v, "change",            None);
-        o.percentage         = safe_number(&v, "percentage",        None);
-        o.base_volume        = safe_number(&v, "baseVolume",        None);
-        o.quote_volume       = safe_number(&v, "quoteVolume",       None);
+        o.implied_volatility = value_f64(v.at("impliedVolatility"));
+        o.open_interest      = value_f64(v.at("openInterest"));
+        o.bid_price          = value_f64(v.at("bidPrice"));
+        o.ask_price          = value_f64(v.at("askPrice"));
+        o.mid_price          = value_f64(v.at("midPrice"));
+        o.mark_price         = value_f64(v.at("markPrice"));
+        o.last_price         = value_f64(v.at("lastPrice"));
+        o.underlying_price   = value_f64(v.at("underlyingPrice"));
+        o.change             = value_f64(v.at("change"));
+        o.percentage         = value_f64(v.at("percentage"));
+        o.base_volume        = value_f64(v.at("baseVolume"));
+        o.quote_volume       = value_f64(v.at("quoteVolume"));
         o.raw = v;
         o
     }
@@ -1418,12 +1435,12 @@ pub struct LastPrice {
 
 impl LastPrice {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut p = LastPrice::default();
         p.symbol    = safe_string(&v, "symbol",    None);
-        p.timestamp = safe_integer(&v, "timestamp", None);
+        p.timestamp = value_i64(v.at("timestamp"));
         p.datetime  = safe_string(&v, "datetime",  None);
-        p.price     = safe_number(&v, "price",     None);
+        p.price     = value_f64(v.at("price"));
         p.side      = safe_string(&v, "side",      None);
         p.raw = v;
         p
@@ -1450,15 +1467,15 @@ pub struct IsolatedBorrowRate {
 
 impl IsolatedBorrowRate {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         let mut r = IsolatedBorrowRate::default();
         r.symbol     = safe_string(&v, "symbol",    None);
         r.base       = safe_string(&v, "base",      None);
-        r.base_rate  = safe_number(&v, "baseRate",  None);
+        r.base_rate  = value_f64(v.at("baseRate"));
         r.quote      = safe_string(&v, "quote",     None);
-        r.quote_rate = safe_number(&v, "quoteRate", None);
-        r.period     = safe_integer(&v, "period",   None);
-        r.timestamp  = safe_integer(&v, "timestamp", None);
+        r.quote_rate = value_f64(v.at("quoteRate"));
+        r.period     = value_i64(v.at("period"));
+        r.timestamp  = value_i64(v.at("timestamp"));
         r.datetime   = safe_string(&v, "datetime",  None);
         r.raw = v;
         r
@@ -1476,8 +1493,7 @@ pub struct DepositWithdrawFeeLeg {
 
 impl DepositWithdrawFeeLeg {
     fn from_value(v: &Value) -> Self {
-        use crate::value::safe_number;
-        DepositWithdrawFeeLeg { fee: safe_number(v, "fee", None), percentage: v.at("percentage").as_bool() }
+        DepositWithdrawFeeLeg { fee: value_f64(v.at("fee")), percentage: v.at("percentage").as_bool() }
     }
 }
 
@@ -1569,7 +1585,7 @@ pub struct PredictionEvent {
 
 impl PredictionEvent {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         PredictionEvent {
             id:          safe_string(&v, "id", None).unwrap_or_default(),
             event:       safe_string(&v, "event", None).unwrap_or_default(),
@@ -1579,9 +1595,9 @@ impl PredictionEvent {
             category:    safe_string(&v, "category", None),
             active:      v.at("active").as_bool(),
             resolved:    v.at("resolved").as_bool(),
-            volume:      safe_number(&v, "volume", None),
-            liquidity:   safe_number(&v, "liquidity", None),
-            end:         safe_integer(&v, "end", None),
+            volume:      value_f64(v.at("volume")),
+            liquidity:   value_f64(v.at("liquidity")),
+            end:         value_i64(v.at("end")),
             url:         safe_string(&v, "url", None),
             raw:         v,
         }
@@ -1608,20 +1624,20 @@ pub struct PredictionSettlement {
 
 impl PredictionSettlement {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number, safe_integer};
+        use crate::value::safe_string;
         PredictionSettlement {
             id:        safe_string(&v, "id", None),
-            timestamp: safe_integer(&v, "timestamp", None),
+            timestamp: value_i64(v.at("timestamp")),
             datetime:  safe_string(&v, "datetime", None),
             outcome:   safe_string(&v, "outcome", None),
             market:    safe_string(&v, "market", None),
             result:    safe_string(&v, "result", None),
             won:       v.at("won").as_bool(),
-            amount:    safe_number(&v, "amount", None),
-            price:     safe_number(&v, "price", None),
-            cost:      safe_number(&v, "cost", None),
-            payout:    safe_number(&v, "payout", None),
-            pnl:       safe_number(&v, "pnl", None),
+            amount:    value_f64(v.at("amount")),
+            price:     value_f64(v.at("price")),
+            cost:      value_f64(v.at("cost")),
+            payout:    value_f64(v.at("payout")),
+            pnl:       value_f64(v.at("pnl")),
             raw:       v,
         }
     }
@@ -1755,6 +1771,23 @@ mod from_value_tests {
         assert_eq!(ob.bids[0], [100.5, 2.0]);
         assert_eq!(ob.bids[1], [99.0, 3.0]);
         assert!(ob.bids.iter().all(|r| !r[0].is_nan() && !r[1].is_nan()));
+    }
+
+    #[test]
+    fn order_book_reads_shared_ws_book_meta() {
+        let snap = dict(&[
+            ("symbol", Value::Str("BTC/USDT".into())),
+            ("timestamp", Value::Int(1_700_000_000_123)),
+            ("nonce", Value::Int(42)),
+            ("bids", Value::Array(vec![Value::Array(vec![Value::Float(100.0), Value::Float(1.5)])])),
+            ("asks", Value::Array(vec![])),
+        ]);
+        let ws_book = crate::pro::order_book::OrderBook::new(snap, Value::Int(10));
+        let ob = OrderBook::from_value(ws_book);
+        assert_eq!(ob.symbol.as_deref(), Some("BTC/USDT"));
+        assert_eq!(ob.timestamp, Some(1_700_000_000_123));
+        assert_eq!(ob.nonce, Some(42));
+        assert_eq!(ob.bids, vec![[100.0, 1.5]]);
     }
 
     #[test]
@@ -2304,12 +2337,12 @@ impl OrderRequest {
 
 impl FromRaw for OrderRequest {
     fn from_raw(v: Value) -> Self {
-        use crate::value::{safe_string, safe_number};
+        use crate::value::safe_string;
         let params = match v.at("params").to_owned() { Value::Dict(d) => Some(crate::Params::from(Value::Dict(d))), _ => None };
         OrderRequest {
             id: safe_string(&v, "id", None), symbol: safe_string(&v, "symbol", None), outcome: safe_string(&v, "outcome", None),
             order_type: safe_string(&v, "type", None), side: safe_string(&v, "side", None),
-            amount: safe_number(&v, "amount", None), price: safe_number(&v, "price", None), params, raw: v,
+            amount: value_f64(v.at("amount")), price: value_f64(v.at("price")), params, raw: v,
         }
     }
 }

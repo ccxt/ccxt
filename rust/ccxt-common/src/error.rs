@@ -163,8 +163,19 @@ impl CaughtError {
         }
         false
     }
-    /// The typed `ExchangeError` the text encodes (`runtime::panic_msg_to_error`).
-    pub fn to_exchange_error(&self) -> ExchangeError { crate::runtime::panic_msg_to_error(&self.raw) }
+    /// Parse the `[Kind] message` payload into a typed `ExchangeError`, falling
+    /// back to generic `ExchangeError` when no leading `[Kind]` marker is present.
+    pub fn to_exchange_error(&self) -> ExchangeError {
+        if let Some(start) = self.raw.find('[') {
+            let after = &self.raw[start + 1..];
+            if let Some(end) = after.find(']') {
+                let kind = &after[..end];
+                let rest = after[end + 1..].trim_start_matches(|c: char| c == ' ' || c == ':');
+                return ExchangeError::new(kind, rest);
+            }
+        }
+        ExchangeError::new("ExchangeError", &self.raw)
+    }
 }
 
 impl std::fmt::Display for CaughtError {
@@ -220,6 +231,10 @@ mod caught_error_tests {
         assert!(e.is_instance_of("NetworkError") && !e.names("NetworkError"));
         assert_eq!(e.to_exchange_error().kind, "RateLimitExceeded");
         assert_eq!(e.to_exchange_error().message, "slow down");
+        let colon = caught(Box::new("[BadRequest]: invalid arg")).to_exchange_error();
+        assert_eq!((colon.kind.as_str(), colon.message.as_str()), ("BadRequest", "invalid arg"));
+        let plain = caught(Box::new("plain")).to_exchange_error();
+        assert_eq!((plain.kind.as_str(), plain.message.as_str()), ("ExchangeError", "plain"));
     }
 }
 

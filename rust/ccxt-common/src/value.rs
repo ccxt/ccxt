@@ -212,7 +212,7 @@ impl From<Option<Vec<Vec<String>>>> for Value {
 /// `From<ExchangeError>` makes `error.clone()` flow into `&[Value]`
 /// slices without an explicit conversion — surfaces the typed error
 /// as a `[Kind] message`-shaped string Value, matching how
-/// `runtime::panic_msg_to_error` round-trips it back into a typed
+/// `CaughtError::to_exchange_error` round-trips it back into a typed
 /// `ExchangeError` for the caller.
 impl From<crate::ExchangeError> for Value {
     fn from(e: crate::ExchangeError) -> Self {
@@ -777,25 +777,6 @@ pub fn safe_string(obj: &Value, key: &str, default: Option<&str>) -> Option<Stri
     }
 }
 
-pub fn safe_number(obj: &Value, key: &str, default: Option<f64>) -> Option<f64> {
-    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
-    match v {
-        Value::Float(f) => Some(f),
-        Value::Int(n)   => Some(n as f64),
-        Value::Str(s)   => s.parse::<f64>().ok().or(default),
-        _               => default,
-    }
-}
-
-pub fn safe_integer(obj: &Value, key: &str, default: Option<i64>) -> Option<i64> {
-    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
-    match v {
-        Value::Int(n)   => Some(n),
-        Value::Float(f) => Some(f as i64),
-        Value::Str(s)   => s.parse::<i64>().ok().or(default),
-        _               => default,
-    }
-}
 
 // ────────────────────────────────────────────────────────────────────────────
 // WS cache helpers — operate on the `Value::Dict` marker maps produced by
@@ -1105,7 +1086,7 @@ where
 // plain thread owns it, callers hand it a job and wait for the reply. Nothing is
 // shared, so there is no lock to nest, poison or forget, and no reader can see
 // the state half-applied.
-pub(crate) type OwnerJob<S> = Box<dyn FnOnce(&mut S) + Send + 'static>;
+type OwnerJob<S> = Box<dyn FnOnce(&mut S) + Send + 'static>;
 
 pub(crate) struct OwnerThread<S> {
     tx: tokio::sync::mpsc::UnboundedSender<OwnerJob<S>>,
@@ -1213,8 +1194,8 @@ pub(crate) fn cache_row(v: &Value, i: usize) -> Value {
     match v { Value::Dict(m) if m.contains_key("__cacheKind") => cache_at(m, i), _ => Value::Null }
 }
 
-/// Public: cache buffer length, or None when `m` isn't a cache marker.
-pub(crate) fn cache_len_of_marker(m: &HashMap<String, Value>) -> Option<usize> {
+/// Cache buffer length, or None when `m` isn't a cache marker.
+fn cache_len_of_marker(m: &HashMap<String, Value>) -> Option<usize> {
     if m.contains_key("__cacheKind") { Some(cache_len_of(m)) } else { None }
 }
 
@@ -1582,7 +1563,7 @@ fn book_cache_id_of(m: &HashMap<String, Value>) -> Option<i64> {
     match m.get("__book_cache_id") { Some(Value::Int(n)) => Some(*n), _ => None }
 }
 
-pub(crate) fn book_cache_push(id: i64, v: Value) {
+fn book_cache_push(id: i64, v: Value) {
     store_op(move |s| { s.books.entry(id).or_default().cache.push(v); });
 }
 
@@ -1591,7 +1572,7 @@ fn book_cache_len(id: i64) -> usize {
 }
 
 /// Length of a cache handle Dict's backing store, or None if `m` isn't a handle.
-pub(crate) fn book_cache_len_of(m: &HashMap<String, Value>) -> Option<usize> {
+fn book_cache_len_of(m: &HashMap<String, Value>) -> Option<usize> {
     book_cache_id_of(m).map(book_cache_len)
 }
 
@@ -1608,7 +1589,7 @@ pub(crate) fn try_ws_subs_write(m: &HashMap<String, Value>, key: &str, val: &Val
 
 /// If `m` is a tagged subscription dict (`__ws_sub_ref`), persist a field write
 /// `subscription[key] = val` to the live WS client and return true.
-pub(crate) fn try_ws_sub_field_write(m: &HashMap<String, Value>, key: &str, val: &Value) -> bool {
+fn try_ws_sub_field_write(m: &HashMap<String, Value>, key: &str, val: &Value) -> bool {
     if key == "__ws_sub_ref" { return false; }
     if let Some(Value::Str(subref)) = m.get("__ws_sub_ref") {
         crate::pro::ws_client::value_sub_field_write(subref, key, val.clone());
@@ -1653,7 +1634,7 @@ fn book_cache_at(id: i64, i: usize) -> Value {
 }
 
 /// Replace a book's cache contents (from `book.cache = [...]`, usually to clear).
-pub(crate) fn book_cache_set(id: i64, items: Vec<Value>) {
+fn book_cache_set(id: i64, items: Vec<Value>) {
     store_op(move |s| { s.books.entry(id).or_default().cache = items; });
 }
 
@@ -1682,7 +1663,7 @@ pub(crate) fn cache_entries(v: &Value) -> Option<List> {
 
 /// If `m` is a shared book and `k` a meta key, write `v` to the book store and
 /// return true (the caller should skip its own Dict insert); else false.
-pub(crate) fn try_book_meta_write(m: &HashMap<String, Value>, k: &str, v: &Value) -> bool {
+fn try_book_meta_write(m: &HashMap<String, Value>, k: &str, v: &Value) -> bool {
     if is_book_meta_key(k) {
         if let Some(id) = book_id_of(m) { book_meta_set(id, k, v.clone()); return true; }
     }
@@ -1768,7 +1749,7 @@ pub(crate) fn side_entry_at(m: &HashMap<String, Value>, i: usize) -> Value {
     }
 }
 
-pub(crate) fn side_entries_len(m: &HashMap<String, Value>) -> usize {
+fn side_entries_len(m: &HashMap<String, Value>) -> usize {
     match side_id_of(m) {
         Some(id) => store_op(move |s| s.sides.get(&id).map(|c| c.entries.len()).unwrap_or(0)),
         None => match m.get("_entries") { Some(Value::Arr(a)) => a.len(), _ => 0 },

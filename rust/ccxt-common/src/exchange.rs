@@ -1516,10 +1516,8 @@ impl Exchange {
         None
     }
 
-    // safe_string/safe_number/safe_integer/safe_bool live on the transpiled
-    // side (`exchange_generated.rs`) when the `transpiled-base` feature is
-    // enabled. The free-functions in `crate::value` are the typed
-    // equivalents — used internally by hand-written code below.
+    // safe_string/safe_number/safe_integer/safe_bool live on `Exchange` /
+    // `ExchangeBase` when the `transpiled-base` feature is enabled.
 
 
 }

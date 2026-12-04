@@ -2,7 +2,7 @@
 // safeXxx, JSON round-trip) without needing any transpiled exchanges.
 
 use ccxt::value::{
-    Value, safe_string, safe_number, safe_integer,
+    Value, safe_string,
 };
 
 use ccxt::precise::Precise;
@@ -89,12 +89,13 @@ fn test_safe_helpers() -> Result<(), String> {
     m.insert("nested".to_string(),  Value::Int(123));
     let v = Value::Map(m);
 
+    let ex = ccxt::exchange::Exchange::new(None);
     assert_eq_msg!(safe_string(&v, "name", None).unwrap(),  "BTC/USDT", "safe_string hit");
     assert_eq_msg!(safe_string(&v, "missing", Some("d")).unwrap(), "d", "safe_string default");
-    assert_eq_msg!(safe_number(&v, "price", None).unwrap(),  65000.5,   "safe_number from string");
-    assert_eq_msg!(safe_integer(&v, "count", None).unwrap(), 7i64,      "safe_integer");
+    assert_eq_msg!(ex.safe_number_k(&v, "price", &[]).as_f64().unwrap(), 65000.5, "safe_number_k from string");
+    assert_eq_msg!(ex.safe_integer_k(&v, "count", &[]).as_i64().unwrap(), 7i64, "safe_integer_k");
     assert_eq_msg!(v.at("flag").as_bool().unwrap(),          true,      "at().as_bool()");
-    assert_eq_msg!(safe_integer(&v, "nested", None).unwrap(), 123i64,   "safe_integer from int");
+    assert_eq_msg!(ex.safe_integer_k(&v, "nested", &[]).as_i64().unwrap(), 123i64, "safe_integer_k from int");
     assert_true!(safe_string(&Value::Null, "x", None).is_none(),        "safe_string on null");
     Ok(())
 }

@@ -2621,7 +2621,7 @@ impl Exchange {
     pub fn parse_json_value(&self, v: Value) -> Value {
         match v {
             Value::Str(s) => {
-                let prepared = crate::runtime::quote_json_numbers(&s);
+                let prepared = quote_json_numbers(&s);
                 serde_json::from_str::<serde_json::Value>(&prepared).map(Value::from).unwrap_or(Value::Null)
             }
             // Already a parsed object/array (some fixtures store the
@@ -4152,6 +4152,39 @@ fn decode_mexc_proto(bytes: &[u8]) -> Value {
     Value::Map(m)
 }
 
+/// Wrap JSON object number values in quotes before parsing so big integer ids
+/// and high-precision decimals survive as strings (matches TS `onJsonResponse`).
+fn quote_json_numbers(s: &str) -> String {
+    let b = s.as_bytes();
+    let n = b.len();
+    let mut out: Vec<u8> = Vec::with_capacity(n + 16);
+    let mut i = 0;
+    while i < n {
+        if b[i] == b'"' && i + 1 < n && b[i + 1] == b':' {
+            out.push(b'"');
+            out.push(b':');
+            let start = i + 2;
+            let mut j = start;
+            while j < n && matches!(b[j], b'+' | b'.' | b'0'..=b'9' | b'e' | b'E' | b'-') {
+                j += 1;
+            }
+            if j > start && j < n && (b[j] == b',' || b[j] == b'}') {
+                out.push(b'"');
+                out.extend_from_slice(&b[start..j]);
+                out.push(b'"');
+                out.push(b[j]);
+                i = j + 1;
+                continue;
+            }
+            i += 2;
+            continue;
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
+}
+
 #[cfg(test)]
 mod random_tests {
     use super::*;
@@ -4178,5 +4211,15 @@ mod random_tests {
         }
         assert!(seen.len() > 1, "two calls differ");
         assert_eq!(ex.rand_number(Value::Int(0)), 0);
+    }
+
+    #[test]
+    fn parse_json_value_quotes_object_numbers_and_keeps_array_numbers() {
+        let ex = Exchange::new(None);
+        let parsed = ex.parse_json_value(Value::from(r#"{"orderId":12345678901234567890,"price":0.00010,"arr":[1,2]}"#));
+        assert_eq!(parsed.at("orderId").as_str(), Some("12345678901234567890"));
+        assert_eq!(parsed.at("price").as_str(), Some("0.00010"));
+        assert_eq!(parsed.at("arr").as_array().map(|a| a.len()), Some(2));
+        assert_eq!(parsed.at("arr").as_array().and_then(|a| a.first()).and_then(Value::as_i64), Some(1));
     }
 }
