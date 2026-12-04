@@ -19,6 +19,18 @@ public interface SharedExchangeSurface {
         return CompletableFuture.failedFuture(new NotSupported("createOrders() is not supported yet"));
     }
 
+    default CompletableFuture<?> fetchCanceledOrder(String id, String symbol, Map<String, Object> parameters) {
+        return CompletableFuture.failedFuture(new NotSupported("fetchCanceledOrder() is not supported yet"));
+    }
+
+    default CompletableFuture<?> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+        return CompletableFuture.failedFuture(new NotSupported("fetchCanceledOrders() is not supported yet"));
+    }
+
+    default CompletableFuture<?> fetchClosedOrder(String id, String symbol, Map<String, Object> parameters) {
+        return CompletableFuture.failedFuture(new NotSupported("fetchClosedOrder() is not supported yet"));
+    }
+
     default CompletableFuture<?> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         return CompletableFuture.failedFuture(new NotSupported("fetchClosedOrders() is not supported yet"));
     }
@@ -27,8 +39,16 @@ public interface SharedExchangeSurface {
         return CompletableFuture.failedFuture(new NotSupported("fetchMyTrades() is not supported yet"));
     }
 
+    default CompletableFuture<?> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
+        return CompletableFuture.failedFuture(new NotSupported("fetchOpenOrder() is not supported yet"));
+    }
+
     default CompletableFuture<?> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         return CompletableFuture.failedFuture(new NotSupported("fetchOpenOrders() is not supported yet"));
+    }
+
+    default CompletableFuture<?> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
+        return CompletableFuture.failedFuture(new NotSupported("fetchOrder() is not supported yet"));
     }
 
     default CompletableFuture<?> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
