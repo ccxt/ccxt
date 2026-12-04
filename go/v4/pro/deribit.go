@@ -321,11 +321,11 @@ func (this *Deribit) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	}
 	var request map[string]any = this.DeepExtend(message, paramsOmitted)
 
-	r3 := <-this.WatchMultiple(url, channels, request, channels, request)
+	r3 := <-this.WatchMultipleMap(url, channels, request, channels, request)
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	newTickers := r3.Value
+	var newTickers map[string]any = r3.Value
 	if this.NewUpdates {
 		var tickers map[string]any = map[string]any{}
 		var newTickersSymbol *string = this.SafeString(newTickers, "symbol")
@@ -431,11 +431,11 @@ func (this *Deribit) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	}
 	var request map[string]any = this.DeepExtend(message, params)
 
-	r1 := <-this.WatchMultiple(url, channels, request, channels, request)
+	r1 := <-this.WatchMultipleMap(url, channels, request, channels, request)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newTickers := r1.Value
+	var newTickers map[string]any = r1.Value
 	if this.NewUpdates {
 		var tickers map[string]any = map[string]any{}
 		var newTickersSymbol *string = this.SafeString(newTickers, "symbol")
@@ -758,7 +758,7 @@ func (this *Deribit) HandleMyTrades(client ccxt.ClientInterface, message map[str
 	var parsed []any = this.ParseTrades(trades)
 	var marketIds map[string]any = map[string]any{}
 	for i := 0; i < len(parsed); i++ {
-		var trade any = parsed[i]
+		var trade, _ = parsed[i].(map[string]any)
 		cachedTrades.Append(trade)
 		var symbol *string = this.SafeString(trade, "symbol")
 		if symbol != nil {
@@ -1450,22 +1450,46 @@ func (this *Deribit) HandleMessage(client ccxt.ClientInterface, message map[stri
 	if channel != nil {
 		var parts []string = strings.Split(*channel, ".")
 		var channelId *string = this.SafeString(parts, 0)
-		var userHandlers map[string]any = map[string]any{
-			"trades":    this.HandleMyTrades,
-			"portfolio": this.HandleBalance,
-			"orders":    this.HandleOrders,
+		var userHandlers map[string]int = map[string]int{
+			"trades":    1,
+			"portfolio": 2,
+			"orders":    3,
 		}
-		var handlers map[string]any = map[string]any{
-			"ticker": this.HandleTicker,
-			"quote":  this.HandleBidAsk,
-			"book":   this.HandleOrderBook,
-			"trades": this.HandleTrades,
-			"chart":  this.HandleOHLCV,
-			"user":   this.SafeValue(userHandlers, this.SafeString(parts, 1)),
+		var subMethod int
+		if keyVal := this.SafeString(parts, 1); keyVal != nil {
+			subMethod = userHandlers[*keyVal]
 		}
-		var handler any = this.SafeValue(handlers, channelId)
-		if handler != nil {
-			ccxt.CallDynamically(handler, client, message)
+		var handlers map[string]int = map[string]int{
+			"ticker": 4,
+			"quote":  5,
+			"book":   6,
+			"trades": 7,
+			"chart":  8,
+			"user":   subMethod,
+		}
+		var handler int
+		if channelId != nil {
+			handler = handlers[*channelId]
+		}
+		if handler != 0 {
+			switch handler {
+			case 1:
+				this.HandleMyTrades(client, message)
+			case 2:
+				this.HandleBalance(client, message)
+			case 3:
+				this.HandleOrders(client, message)
+			case 4:
+				this.HandleTicker(client, message)
+			case 5:
+				this.HandleBidAsk(client, message)
+			case 6:
+				this.HandleOrderBook(client, message)
+			case 7:
+				this.HandleTrades(client, message)
+			case 8:
+				this.HandleOHLCV(client, message)
+			}
 			return
 		}
 		panic(ccxt.NotSupported(this.Id + " no handler found for this message " + this.Json(message)))

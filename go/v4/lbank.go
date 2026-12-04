@@ -4113,7 +4113,7 @@ func (this *Lbank) ParsePublicDepositWithdrawFees(response []any, optionalArgs .
 	_ = codes
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(response); i++ {
-		var fee any = response[i]
+		var fee, _ = response[i].(map[string]any)
 		var canWithdraw *bool = this.SafeBool(fee, "canWithDraw", false)
 		if canWithdraw != nil && *canWithdraw {
 			var code *string = this.SafeCurrencyCode(this.SafeString(fee, "assetCode"))

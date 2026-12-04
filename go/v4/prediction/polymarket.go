@@ -764,7 +764,7 @@ func (this *Polymarket) fetchRawEventsBySearchBody(ch chan ccxt.AsyncResult[[]ma
 			}
 		}
 		for ei := 0; ei < len(allEvents); ei++ {
-			var rawEvent any = allEvents[ei]
+			var rawEvent, _ = allEvents[ei].(map[string]any)
 			var eventId *string = this.SafeString(rawEvent, "id")
 			if (eventId != nil) && (eventId == nil || *eventId != "") {
 				if _, ok := seen[*eventId]; !ok {
@@ -1069,17 +1069,20 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 		var outcomeLabels []any = []any{}
 		var clobTokenIds []any = []any{}
 		var outcomePrices []any = []any{}
-		var parsedOutcomes any = this.ParseJson(this.SafeString(market, "outcomes", "[]"))
-		var parsedTokenIds any = this.ParseJson(this.SafeString(market, "clobTokenIds", "[]"))
-		var parsedPrices any = this.ParseJson(this.SafeString(market, "outcomePrices", "[]"))
-		if parsedOutcomesList, isArr := parsedOutcomes.([]any); isArr {
-			outcomeLabels = parsedOutcomesList
+		var parsedOutcomes []any
+		parsedOutcomes, _ = this.ParseJson(this.SafeString(market, "outcomes", "[]")).([]any)
+		var parsedTokenIds []any
+		parsedTokenIds, _ = this.ParseJson(this.SafeString(market, "clobTokenIds", "[]")).([]any)
+		var parsedPrices []any
+		parsedPrices, _ = this.ParseJson(this.SafeString(market, "outcomePrices", "[]")).([]any)
+		if parsedOutcomes != nil {
+			outcomeLabels = parsedOutcomes
 		}
-		if parsedTokenIdsList, isArr := parsedTokenIds.([]any); isArr {
-			clobTokenIds = parsedTokenIdsList
+		if parsedTokenIds != nil {
+			clobTokenIds = parsedTokenIds
 		}
-		if parsedPricesList, isArr := parsedPrices.([]any); isArr {
-			outcomePrices = parsedPricesList
+		if parsedPrices != nil {
+			outcomePrices = parsedPrices
 		}
 		var outcomeLabelsLength int = len(outcomeLabels)
 		var clobTokenIdsLength int = len(clobTokenIds)
@@ -1122,7 +1125,7 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 			// effectively-final copies: Java emits the object literal below as an anonymous
 			// inner class, which cannot capture a reassigned local
 			var winner *bool = winnerRaw
-			var settleFraction any = settleFractionRaw
+			var settleFraction *int64 = settleFractionRaw
 			outcomes = append(outcomes, map[string]any{
 				"outcome":        outcomeHandle,
 				"outcomeId":      clobTokenId,
@@ -2218,7 +2221,7 @@ func (this *Polymarket) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	}
 	var filteredTrades []any = []any{}
 	for i := 0; i < len(rawTrades); i++ {
-		var trade any = rawTrades[i]
+		var trade, _ = rawTrades[i].(map[string]any)
 		var tradeAsset *string = this.SafeString(trade, "asset")
 		if tradeAsset == tokenId || (tradeAsset != nil && tokenId != nil && *tradeAsset == *tokenId) {
 			filteredTrades = append(filteredTrades, trade)
@@ -3354,7 +3357,20 @@ func (this *Polymarket) SignClobOrder(message map[string]any, exchangeAddress st
 	// ethAbiEncode needs portable value types: bytes32 as binary, uint256 as bigint
 	// raw hex/decimal strings encode in ethers/JS but throw in the python/php codecs
 	var orderTypeHash []byte = this.HashBinary(this.Encode(orderTypeString), ccxt.Keccak)
-	var contentsData any = this.EthAbiEncode([]any{"bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32", "bytes32"}, []any{orderTypeHash, this.ConvertToBigInt(message["salt"]), message["maker"], message["signer"], this.ConvertToBigInt(message["tokenId"]), this.ConvertToBigInt(message["makerAmount"]), this.ConvertToBigInt(message["takerAmount"]), message["side"], message["signatureType"], this.ConvertToBigInt(message["timestamp"]), this.Base16ToBinary(this.Remove0xPrefix(message["metadata"])), this.Base16ToBinary(this.Remove0xPrefix(message["builder"]))})
+	var contentsData any = this.EthAbiEncode([]any{"bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32", "bytes32"}, []any{
+		orderTypeHash,
+		this.ConvertToBigInt(message["salt"]),
+		message["maker"],
+		message["signer"],
+		this.ConvertToBigInt(message["tokenId"]),
+		this.ConvertToBigInt(message["makerAmount"]),
+		this.ConvertToBigInt(message["takerAmount"]),
+		message["side"],
+		message["signatureType"],
+		this.ConvertToBigInt(message["timestamp"]),
+		this.Base16ToBinary(this.Remove0xPrefix(message["metadata"])),
+		this.Base16ToBinary(this.Remove0xPrefix(message["builder"])),
+	})
 	var contentsHash string = "0x" + this.HashString(contentsData, ccxt.Keccak, "hex")
 	var domainTypeHash []byte = this.HashBinary(this.Encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"), ccxt.Keccak)
 	var nameHash []byte = this.HashBinary(this.Encode(domainName), ccxt.Keccak)
@@ -3672,7 +3688,7 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	}
 	var result []any = []any{}
 	for rei := 0; rei < len(rawEvents); rei++ {
-		var rawEvent any = rawEvents[rei]
+		var rawEvent, _ = rawEvents[rei].(map[string]any)
 		var eventForParsing any = rawEvent
 		var ccxtMarkets []any = this.ParseEventToMarkets(eventForParsing)
 		var ccxtMarketsLength int = len(ccxtMarkets)
@@ -3850,7 +3866,7 @@ func (this *Polymarket) ParseEvent(rawEvent map[string]any) map[string]any {
 	//     "deploying": false,
 	//     "requiresTranslation": false
 	// }
-	var marketsList any = this.ParseEventToMarkets(rawEvent)
+	var marketsList []any = this.ParseEventToMarkets(rawEvent)
 	var slug *string = this.SafeString(rawEvent, "slug")
 	// gamma events use camelCase keys (createdAt/endDate/image/updatedAt/closed)
 	// the snake_case fallbacks cover older payload shapes
@@ -4038,7 +4054,7 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 				panic(ccxt.ArgumentsRequired(this.Id + " " + path + " requires a privateKey"))
 			}
 			// the L1 signer/owner is the EOA behind the privateKey (walletAddress is the proxy/deposit wallet, not the signer)
-			var address any = this.EthChecksumAddress(this.EthGetAddressFromPrivateKey(this.PrivateKey))
+			var address string = this.EthChecksumAddress(this.EthGetAddressFromPrivateKey(this.PrivateKey))
 			var timestamp string = strconv.FormatInt(this.Seconds(), 10)
 			var nonce *int64 = this.SafeInteger(params, "nonce", 0)
 			var l1signature string = this.SignClobAuth(address, timestamp, nonce)
@@ -4472,14 +4488,14 @@ func (this *Polymarket) HandleOrderBookDelta(client ccxt.ClientInterface, event 
 		var price *float64 = this.SafeNumber(change, "price")
 		var size *float64 = this.SafeNumber(change, "size")
 		var isBuy bool = (this.SafeStringUpper(change, "side", "") != nil && *this.SafeStringUpper(change, "side", "") == "BUY")
-		var side any
+		var side ccxt.IOrderBookSide
 		if isBuy {
 			side = orderbook.GetBids()
 		} else {
 			side = orderbook.GetAsks()
 		}
 		// storeArray([price, size]) inserts/updates or removes (size=0) the level
-		var sideRef any = side
+		var sideRef ccxt.IOrderBookSide = side
 		sideRef.(ccxt.IOrderBookSide).StoreArray([]any{price, size})
 		orderbook.SetTimestamp(timestamp)
 		orderbook.SetDatetime(this.Iso8601(timestamp))
@@ -4509,7 +4525,7 @@ func (this *Polymarket) HandleTrade(client ccxt.ClientInterface, event map[strin
 	var price *float64 = this.SafeNumber(event, "price")
 	var amount *float64 = this.SafeNumber(event, "size")
 	var market map[string]any = this.SafeOutcome(tokenId)
-	var trade any = this.SafePredictionTrade(map[string]any{
+	var trade map[string]any = this.SafePredictionTrade(map[string]any{
 		"id":           this.SafeString(event, "transaction_hash"),
 		"info":         event,
 		"timestamp":    timestamp,
@@ -4871,11 +4887,12 @@ func (this *Polymarket) subscribeUserChannelBody(ch chan ccxt.AsyncResult[ccxt.A
 	// the user channel authenticates inside the subscribe frame, not via HMAC headers
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var apiKey any
+	var apiKey *string
 	if this.ApiKey != "" {
-		apiKey = this.ApiKey
-	} else if derefPtr := this.SafeString(this.Options, "l2ApiKey"); derefPtr != nil {
-		apiKey = *derefPtr
+		apiKeyStr := this.ApiKey
+		apiKey = &apiKeyStr
+	} else {
+		apiKey = this.SafeString(this.Options, "l2ApiKey")
 	}
 	var secret *string = nil
 	if this.Secret != "" {
@@ -4884,11 +4901,12 @@ func (this *Polymarket) subscribeUserChannelBody(ch chan ccxt.AsyncResult[ccxt.A
 	} else {
 		secret = this.SafeString(this.Options, "l2Secret")
 	}
-	var passphrase any
+	var passphrase *string
 	if this.Password != "" {
-		passphrase = this.Password
-	} else if derefPtr := this.SafeString(this.Options, "l2Passphrase"); derefPtr != nil {
-		passphrase = *derefPtr
+		passphraseStr := this.Password
+		passphrase = &passphraseStr
+	} else {
+		passphrase = this.SafeString(this.Options, "l2Passphrase")
 	}
 	var auth map[string]any = map[string]any{
 		"apiKey":     apiKey,
@@ -4931,7 +4949,7 @@ func (this *Polymarket) HandleMyTrade(client ccxt.ClientInterface, event map[str
 		this.MyTrades = ccxt.NewArrayCacheByOutcomeById(limit)
 	}
 	var stored ccxt.WsArrayCache = this.MyTrades
-	var parsed any = this.ParsePredictionTrade(this.Extend(map[string]any{}, event))
+	var parsed map[string]any = this.ParsePredictionTrade(this.Extend(map[string]any{}, event))
 	stored.Append(parsed)
 	client.Resolve(stored, "myTrades")
 	var outcome *string = this.SafeString(parsed, "outcome")

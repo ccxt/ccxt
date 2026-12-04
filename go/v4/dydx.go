@@ -1589,7 +1589,7 @@ func (this *Dydx) SignHash(hash string, privateKey string) map[string]any {
 func (this *Dydx) SignMessage(message any, privateKey string) map[string]any {
 	return this.SignHash(this.HashMessage(message), privateKey[max(len(privateKey)-64, 0):])
 }
-func (this *Dydx) SignOnboardingAction() any {
+func (this *Dydx) SignOnboardingAction() map[string]any {
 	var message map[string]any = map[string]any{
 		"action": "dYdX Chain Onboarding",
 	}
@@ -1620,16 +1620,19 @@ func (this *Dydx) SignDydxTx(privateKey string, message any, memo *string, chain
 	var signatureS string = *this.SafeString(signature, "s", "")
 	return this.EncodeDydxTxRaw(signDoc, signatureR+signatureS)
 }
-func (this *Dydx) RetrieveCredentials() any {
+func (this *Dydx) RetrieveCredentials() map[string]any {
 	var credentials any = this.SafeDict(this.Options, "dydxCredentials")
 	if credentials != nil {
-		return this.SafeDict(this.Options, "dydxCredentials", map[string]any{})
+		if res, ok := this.Options["dydxCredentials"].(map[string]any); ok {
+			return res
+		}
+		return map[string]any{}
 	}
 	var privateKeyOption *string = this.SafeString(this.Options, "privateKey")
 	if privateKeyOption != nil {
 		credentials = this.RetrieveDydxCredentials(privateKeyOption)
 	} else {
-		var signature any = this.SignOnboardingAction()
+		var signature map[string]any = this.SignOnboardingAction()
 		credentials = this.RetrieveDydxCredentials(this.HashMessage(this.Base16ToBinary(*this.SafeString(signature, "r", "") + *this.SafeString(signature, "s", ""))))
 	}
 	var derived map[string]any = this.Extend(map[string]any{}, credentials)
@@ -1638,7 +1641,10 @@ func (this *Dydx) RetrieveCredentials() any {
 		"publicKey":  this.BinaryToBase16(derived["publicKey"]),
 	}
 	this.Options["dydxCredentials"] = credentials
-	return this.SafeDict(this.Options, "dydxCredentials", map[string]any{})
+	if res, ok := this.Options["dydxCredentials"].(map[string]any); ok {
+		return res
+	}
+	return map[string]any{}
 }
 func (this *Dydx) FetchDydxAccountAsync() <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
@@ -1891,7 +1897,10 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 		"typeUrl": "/dydxprotocol.clob.MsgPlaceOrder",
 		"value":   orderPayload,
 	}
-	var paramsOmitted any = this.Omit(paramsGoodTillBlockTimeInSeconds, []any{"reduceOnly", "reduce_only", "clientOrderId", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit", "latestBlockHeight", "goodTillBlock", "goodTillBlockTimeInSeconds", "subaccountId"})
+	var paramsOmitted map[string]any
+	if paramsGoodTillBlockTimeInSecondsDict, ok := paramsGoodTillBlockTimeInSeconds.(map[string]any); ok {
+		paramsOmitted = this.OmitDict(paramsGoodTillBlockTimeInSecondsDict, []any{"reduceOnly", "reduce_only", "clientOrderId", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit", "latestBlockHeight", "goodTillBlock", "goodTillBlockTimeInSeconds", "subaccountId"})
+	}
 	var walletAddress string = this.GetWalletAddress()
 	var clobPairId *int64 = this.SafeInteger(marketInfo, "clobPairId", 0)
 	var subaccountIdValue int64 = 0
@@ -2007,7 +2016,7 @@ func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 			panic(r.Err)
 		}
 	}
-	var credentials any = this.RetrieveCredentials()
+	var credentials map[string]any = this.RetrieveCredentials()
 
 	r1 := <-this.FetchDydxAccountAsync()
 	if r1.Err != nil {
@@ -2159,7 +2168,7 @@ func (this *Dydx) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 			goodTillBlock = &goodTillBlockValue
 		}
 	}
-	var credentials any = this.RetrieveCredentials()
+	var credentials map[string]any = this.RetrieveCredentials()
 
 	r2 := <-this.FetchDydxAccountAsync()
 	if r2.Err != nil {
@@ -2266,7 +2275,7 @@ func (this *Dydx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 		goodTillBlockValue := *latestBlockHeight + 20
 		goodTillBlock = &goodTillBlockValue
 	}
-	var credentials any = this.RetrieveCredentials()
+	var credentials map[string]any = this.RetrieveCredentials()
 
 	r2 := <-this.FetchDydxAccountAsync()
 	if r2.Err != nil {
@@ -2629,7 +2638,7 @@ func (this *Dydx) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 			panic(ArgumentsRequired(this.Id + " transfer requires fromSubaccountId and toSubaccountId."))
 		}
 	}
-	var credentials any = this.RetrieveCredentials()
+	var credentials map[string]any = this.RetrieveCredentials()
 
 	r1 := <-this.FetchDydxAccountAsync()
 	if r1.Err != nil {
@@ -2910,7 +2919,7 @@ func (this *Dydx) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 		panic(ArgumentsRequired(this.Id + " withdraw requires subaccountId."))
 	}
 	var currency map[string]any = this.Currency(&code)
-	var credentials any = this.RetrieveCredentials()
+	var credentials map[string]any = this.RetrieveCredentials()
 
 	r1 := <-this.FetchDydxAccountAsync()
 	if r1.Err != nil {

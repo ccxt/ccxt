@@ -368,7 +368,7 @@ func (this *Apex) watchTopicsBody(ch chan ccxt.AsyncResult[any], url string, mes
 		}
 	}
 	var newTopicsLength int = len(newTopics)
-	var message any = nil
+	var message map[string]any = nil
 	if newTopicsLength > 0 {
 		var request map[string]any = map[string]any{
 			"op":   "subscribe",
@@ -1432,23 +1432,43 @@ func (this *Apex) HandleMessage(client ccxt.ClientInterface, message map[string]
 		return
 	}
 	var topic *string = this.SafeString2(message, "topic", "op", "")
-	var methods map[string]any = map[string]any{
-		"ws_zk_accounts_v3": this.HandleAccount,
-		"orderBook":         this.HandleOrderBook,
-		"depth":             this.HandleOrderBook,
-		"candle":            this.HandleOHLCV,
-		"kline":             this.HandleOHLCV,
-		"ticker":            this.HandleTicker,
-		"instrumentInfo":    this.HandleTicker,
-		"trade":             this.HandleTrades,
-		"recentlyTrade":     this.HandleTrades,
-		"pong":              this.HandlePong,
-		"auth":              this.HandleAuthenticate,
-		"ping":              this.HandlePing,
+	var methods map[string]int = map[string]int{
+		"ws_zk_accounts_v3": 1,
+		"orderBook":         2,
+		"depth":             2,
+		"candle":            3,
+		"kline":             3,
+		"ticker":            4,
+		"instrumentInfo":    4,
+		"trade":             5,
+		"recentlyTrade":     5,
+		"pong":              6,
+		"auth":              7,
+		"ping":              8,
 	}
-	var exacMethod any = this.SafeValue(methods, topic)
-	if exacMethod != nil {
-		ccxt.CallDynamically(exacMethod, client, message)
+	var exacMethod int
+	if topic != nil {
+		exacMethod = methods[*topic]
+	}
+	if exacMethod != 0 {
+		switch exacMethod {
+		case 1:
+			this.HandleAccount(client, message)
+		case 2:
+			this.HandleOrderBook(client, message)
+		case 3:
+			this.HandleOHLCV(client, message)
+		case 4:
+			this.HandleTicker(client, message)
+		case 5:
+			this.HandleTrades(client, message)
+		case 6:
+			this.HandlePong(client, message)
+		case 7:
+			this.HandleAuthenticate(client, message)
+		case 8:
+			this.HandlePing(client, message)
+		}
 		return
 	}
 	var keys []string = nil
@@ -1461,8 +1481,25 @@ func (this *Apex) HandleMessage(client ccxt.ClientInterface, message map[string]
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		if strings.Index(*topic, keys[i]) >= 0 {
-			var method any = methods[key]
-			ccxt.CallDynamically(method, client, message)
+			var method int = methods[key]
+			switch method {
+			case 1:
+				this.HandleAccount(client, message)
+			case 2:
+				this.HandleOrderBook(client, message)
+			case 3:
+				this.HandleOHLCV(client, message)
+			case 4:
+				this.HandleTicker(client, message)
+			case 5:
+				this.HandleTrades(client, message)
+			case 6:
+				this.HandlePong(client, message)
+			case 7:
+				this.HandleAuthenticate(client, message)
+			case 8:
+				this.HandlePing(client, message)
+			}
 			return
 		}
 	}

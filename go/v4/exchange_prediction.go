@@ -2178,7 +2178,7 @@ func (this *PredictionExchange) ParsePredictionTrades(trades any, optionalArgs .
 		if rowsDict158254 == nil {
 			rowsDict158254 = map[string]any{}
 		}
-		var parsed any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionTrade(rowsDict158254, outcomeObj)
+		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionTrade(rowsDict158254, outcomeObj)
 		var trade map[string]any = this.Extend(parsed, params)
 		results = append(results, trade)
 	}

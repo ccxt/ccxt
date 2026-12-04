@@ -777,15 +777,27 @@ func (this *Bittrade) HandleSubject(client ccxt.ClientInterface, message map[str
 	var typeVar *string = this.SafeString(parts, 0)
 	if typeVar != nil && *typeVar == "market" {
 		var methodName *string = this.SafeString(parts, 2)
-		var methods map[string]any = map[string]any{
-			"mbp":    this.HandleOrderBook,
-			"detail": this.HandleTicker,
-			"trade":  this.HandleTrades,
-			"kline":  this.HandleOHLCV,
+		var methods map[string]int = map[string]int{
+			"mbp":    1,
+			"detail": 2,
+			"trade":  3,
+			"kline":  4,
 		}
-		var method any = this.SafeValue(methods, methodName)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if methodName != nil {
+			method = methods[*methodName]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleOrderBook(client, message)
+			case 2:
+				this.HandleTicker(client, message)
+			case 3:
+				this.HandleTrades(client, message)
+			case 4:
+				this.HandleOHLCV(client, message)
+			}
 		}
 	}
 }

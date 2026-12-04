@@ -1410,7 +1410,7 @@ func (this *Hashkey) ParseCurrency(rawCurrency any) map[string]any {
 	}
 	var parsedNetworks map[string]any = map[string]any{}
 	for j := 0; j < len(networks); j++ {
-		var network any = networks[j]
+		var network, _ = networks[j].(map[string]any)
 		var networkId *string = this.SafeString(network, "chainType")
 		var networkCode *string = this.NetworkIdToCode(networkId, code)
 		if networkCode != nil {
@@ -4694,7 +4694,7 @@ func (this *Hashkey) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 	var rates []any = []any{}
 	var rows []any = this.ToArray(response)
 	for i := 0; i < len(rows); i++ {
-		var entry any = rows[i]
+		var entry, _ = rows[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(entry, "settleTime")
 		rates = append(rates, map[string]any{
 			"info":        entry,
@@ -5344,7 +5344,7 @@ func (this *Hashkey) ParseMarketLeverageTiers(info any, optionalArgs ...any) []a
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var tiers []any = []any{}
 	for i := 0; i < len(riskLimits); i++ {
-		var tier any = riskLimits[i]
+		var tier, _ = riskLimits[i].(map[string]any)
 		var initialMarginRate *string = this.SafeString(tier, "initialMargin")
 		tiers = append(tiers, map[string]any{
 			"tier":                  this.Sum(i, 1),

@@ -783,7 +783,7 @@ func (this *Coinbaseinternational) HandlePositions(client ccxt.ClientInterface, 
 	var positions []any = this.ParsePositions(rawPositions)
 	var positionsLength int = len(positions)
 	for i := 0; i < positionsLength; i++ {
-		var position any = positions[i]
+		var position, _ = positions[i].(map[string]any)
 		if this.SafeString(position, "side") == nil {
 			// flat (direction: zero) position, the cache is keyed by side so reset both sides
 			var shortPosition map[string]any = this.Extend(position, map[string]any{
@@ -2272,26 +2272,52 @@ func (this *Coinbaseinternational) HandleMessage(client ccxt.ClientInterface, me
 		var parts []string = strings.Split(*channel, ".")
 		var channelId *string = this.SafeString(parts, 0)
 		var userChannel *string = this.SafeString(parts, 1)
-		var userHandlers map[string]any = map[string]any{
-			"portfolio": this.HandleBalance,
-			"trades":    this.HandleMyTrades,
-			"orders":    this.HandleOrders,
-			"changes":   this.HandlePositions,
+		var userHandlers map[string]int = map[string]int{
+			"portfolio": 1,
+			"trades":    2,
+			"orders":    3,
+			"changes":   4,
 		}
-		var handlers map[string]any = map[string]any{
-			"ticker":             this.HandleTicker,
-			"incremental_ticker": this.HandleTicker,
-			"quote":              this.HandleBidAsk,
-			"book":               this.HandleOrderBook,
-			"trades":             this.HandleTrades,
-			"chart":              this.HandleOHLCV,
-			"user":               this.SafeValue(userHandlers, userChannel),
+		var subMethod int
+		if userChannel != nil {
+			subMethod = userHandlers[*userChannel]
 		}
-		var handler any = this.SafeValue(handlers, channelId)
-		if handler == nil {
+		var handlers map[string]int = map[string]int{
+			"ticker":             5,
+			"incremental_ticker": 5,
+			"quote":              6,
+			"book":               7,
+			"trades":             8,
+			"chart":              9,
+			"user":               subMethod,
+		}
+		var handler int
+		if channelId != nil {
+			handler = handlers[*channelId]
+		}
+		if handler == 0 {
 			panic(ccxt.NotSupported(this.Id + " no handler found for websocket channel " + *channel))
 		}
-		ccxt.CallDynamically(handler, client, message)
+		switch handler {
+		case 1:
+			this.HandleBalance(client, message)
+		case 2:
+			this.HandleMyTrades(client, message)
+		case 3:
+			this.HandleOrders(client, message)
+		case 4:
+			this.HandlePositions(client, message)
+		case 5:
+			this.HandleTicker(client, message)
+		case 6:
+			this.HandleBidAsk(client, message)
+		case 7:
+			this.HandleOrderBook(client, message)
+		case 8:
+			this.HandleTrades(client, message)
+		case 9:
+			this.HandleOHLCV(client, message)
+		}
 		return
 	}
 	var requestId *string = this.SafeString(message, "id")
@@ -2905,7 +2931,13 @@ func (this *Coinbaseinternational) fetchOrdersWsBody(ch chan ccxt.AsyncResult[[]
 		panic(r1.Err)
 	}
 	result := r1.Value
-	var orders any = this.SafeList(result, "orders", result)
+	var orders []any
+	if resultDict, ok := result.(map[string]any); ok {
+		orders, _ = resultDict["orders"].([]any)
+	}
+	if orders == nil {
+		orders, _ = result.([]any)
+	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.ParseOrders(orders, market, since, limit))}
 	return nil

@@ -2814,7 +2814,7 @@ func (this *Delta) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 	var request map[string]any = map[string]any{
 		"product_id": market["numericId"],
 	}
-	var response any = this.PrivateDeleteOrdersAll(this.Extend(request, params))
+	var response <-chan EndpointResult[map[string]any] = this.PrivateDeleteOrdersAll(this.Extend(request, params))
 
 	//
 	//     {

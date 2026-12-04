@@ -1998,7 +1998,7 @@ func (this *Coinbase) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface],
 		// https://github.com/ccxt/ccxt/issues/6066
 		if typeVar == "crypto" {
 			for j := 0; j < len(data); j++ {
-				var quoteCurrency any = data[j]
+				var quoteCurrency, _ = data[j].(map[string]any)
 				var quoteId *string = this.SafeString(quoteCurrency, "id")
 				var quote *string = this.SafeCurrencyCode(quoteId)
 				if (quote == nil) || (quoteId == nil) {
@@ -2816,7 +2816,7 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	var networks map[string]any = map[string]any{}
 	var networksById map[string]any = map[string]any{}
 	for i := 0; i < len(currencies); i++ {
-		var currency any = currencies[i]
+		var currency, _ = currencies[i].(map[string]any)
 		var assetId *string = this.SafeString(currency, "asset_id")
 		var id *string = this.SafeString2(currency, "id", "code")
 		var code *string = this.SafeCurrencyCode(id)
@@ -3586,7 +3586,11 @@ func (this *Coinbase) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 		response = r2.Value
 		// an explicit params.cursor means the caller pages manually
 		if this.SafeString(paramsMarketType, "cursor") == nil {
-			var accounts any = this.SafeList(response, "accounts", []any{})
+			var accounts []any
+			accounts, _ = response["accounts"].([]any)
+			if accounts == nil {
+				accounts = []any{}
+			}
 			var page any = response
 			var cursor *string = this.SafeString(page, "cursor")
 			for (*this.SafeBool(page, "has_next", false)) && (cursor != nil) && (cursor == nil || *cursor != "") {
@@ -4103,12 +4107,13 @@ func (this *Coinbase) ParseLedgerEntry(item map[string]any, optionalArgs ...any)
 	var typeVar *string = this.ParseLedgerEntryType(this.SafeString(item, "type"))
 	var status *string = this.ParseLedgerEntryStatus(this.SafeString(item, "status"))
 	var path *string = this.SafeString(item, "resource_path")
-	var accountId any = nil
+	var accountId *string = nil
 	if path != nil {
 		var parts []string = strings.Split(*path, "/")
 		var numParts int = len(parts)
 		if numParts > 3 {
-			accountId = parts[3]
+			accountIdStr := parts[3]
+			accountId = &accountIdStr
 		}
 	}
 	return this.SafeLedgerEntry(map[string]any{
@@ -7312,7 +7317,7 @@ func (this *Coinbase) ParsePortfolioDetails(portfolioData map[string]any) []any 
 		var availableBalance *float64 = this.ParseNumber(availableBalanceStr)
 		var totalBalanceFiatStr string = *this.SafeString(position, "total_balance_fiat", "0")
 		var totalBalanceFiat *float64 = this.ParseNumber(totalBalanceFiatStr)
-		var holdAmount any = 0
+		var holdAmount float64 = 0
 		if (totalBalanceFiat != nil) && (availableBalance != nil) && (*totalBalanceFiat > *availableBalance) {
 			holdAmount = (*totalBalanceFiat - *availableBalance)
 		}

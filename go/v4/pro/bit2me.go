@@ -955,7 +955,7 @@ func (this *Bit2me) HandleCancelOrders(client ccxt.ClientInterface, message map[
 	var notDeleted, _ = data["ordersNotDeletedReasons"].([]any)
 	var orders []any = []any{}
 	for i := 0; i < len(deleted); i++ {
-		var entry any = deleted[i]
+		var entry, _ = deleted[i].(map[string]any)
 		orders = append(orders, ccxt.OrderToMap(this.SafeOrder(map[string]any{
 			"info":   entry,
 			"id":     this.SafeString(entry, "id"),
@@ -963,7 +963,7 @@ func (this *Bit2me) HandleCancelOrders(client ccxt.ClientInterface, message map[
 		})))
 	}
 	for i := 0; i < len(notDeleted); i++ {
-		var entry any = notDeleted[i]
+		var entry, _ = notDeleted[i].(map[string]any)
 		orders = append(orders, ccxt.OrderToMap(this.SafeOrder(map[string]any{
 			"info":   entry,
 			"id":     this.SafeString(entry, "id"),
@@ -1241,22 +1241,46 @@ func (this *Bit2me) HandleMessage(client ccxt.ClientInterface, message map[strin
 		this.HandleErrorMessage(client, message)
 		return
 	}
-	var methods map[string]any = map[string]any{
-		"order-book":          this.HandleOrderBook,
-		"public-trades":       this.HandleTrades,
-		"my-orders":           this.HandleOrder,
-		"my-trades":           this.HandleMyTrade,
-		"my-balance":          this.HandleBalance,
-		"added-order":         this.HandleCreateOrder,
-		"canceled-order":      this.HandleCancelOrder,
-		"canceled-orders":     this.HandleCancelOrders,
-		"canceled-all-orders": this.HandleCancelAllOrders,
-		"subscribe":           this.HandleSubscriptionStatus,
-		"unsubscribe":         this.HandleSubscriptionStatus,
+	var methods map[string]int = map[string]int{
+		"order-book":          1,
+		"public-trades":       2,
+		"my-orders":           3,
+		"my-trades":           4,
+		"my-balance":          5,
+		"added-order":         6,
+		"canceled-order":      7,
+		"canceled-orders":     8,
+		"canceled-all-orders": 9,
+		"subscribe":           10,
+		"unsubscribe":         10,
 	}
-	var method any = this.SafeValue(methods, event)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if event != nil {
+		method = methods[*event]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleOrderBook(client, message)
+		case 2:
+			this.HandleTrades(client, message)
+		case 3:
+			this.HandleOrder(client, message)
+		case 4:
+			this.HandleMyTrade(client, message)
+		case 5:
+			this.HandleBalance(client, message)
+		case 6:
+			this.HandleCreateOrder(client, message)
+		case 7:
+			this.HandleCancelOrder(client, message)
+		case 8:
+			this.HandleCancelOrders(client, message)
+		case 9:
+			this.HandleCancelAllOrders(client, message)
+		case 10:
+			this.HandleSubscriptionStatus(client, message)
+		}
 	}
 }
 

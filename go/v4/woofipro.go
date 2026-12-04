@@ -1192,9 +1192,9 @@ func (this *Woofipro) ParseCurrency(rawCurrency any) map[string]any {
 		"info": token,
 	})
 }
-func (this *Woofipro) ParseTokenAndFeeTemp(item map[string]any, feeTokenKey string, feeAmountKey string) any {
+func (this *Woofipro) ParseTokenAndFeeTemp(item map[string]any, feeTokenKey string, feeAmountKey string) map[string]any {
 	var feeCost *string = this.SafeString(item, feeAmountKey)
-	var fee any = nil
+	var fee map[string]any = nil
 	if feeCost != nil {
 		var feeCurrencyId *string = this.SafeString(item, feeTokenKey)
 		var feeCurrencyCode *string = this.SafeCurrencyCode(feeCurrencyId)
@@ -1243,7 +1243,7 @@ func (this *Woofipro) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var price *string = this.SafeString(trade, "executed_price")
 	var amount *string = this.SafeString(trade, "executed_quantity")
 	var order_id *string = this.SafeString(trade, "order_id")
-	var fee any = this.ParseTokenAndFeeTemp(this.Extend(map[string]any{}, trade), "fee_asset", "fee")
+	var fee map[string]any = this.ParseTokenAndFeeTemp(this.Extend(map[string]any{}, trade), "fee_asset", "fee")
 	var side *string = this.SafeStringLower(trade, "side")
 	var id *string = this.SafeString(trade, "id")
 	var takerOrMaker *string = nil
@@ -3998,7 +3998,7 @@ func (this *Woofipro) ParseLedgerEntry(item map[string]any, optionalArgs ...any)
 		direction = "out"
 	}
 	var timestamp *int64 = this.SafeInteger(item, "created_time")
-	var fee any = this.ParseTokenAndFeeTemp(item, "fee_token", "fee_amount")
+	var fee map[string]any = this.ParseTokenAndFeeTemp(item, "fee_token", "fee_amount")
 	return this.SafeLedgerEntry(map[string]any{
 		"id":               this.SafeString(item, "id"),
 		"currency":         code,
@@ -4076,7 +4076,7 @@ func (this *Woofipro) ParseTransaction(transaction map[string]any, optionalArgs 
 		movementDirectionStr := "withdrawal"
 		movementDirection = &movementDirectionStr
 	}
-	var fee any = this.ParseTokenAndFeeTemp(transaction, "fee_token", "fee_amount")
+	var fee map[string]any = this.ParseTokenAndFeeTemp(transaction, "fee_token", "fee_amount")
 	var addressTo *string = this.SafeString(transaction, "target_address")
 	var addressFrom *string = this.SafeString(transaction, "source_address")
 	var timestamp *int64 = this.SafeInteger(transaction, "created_time")

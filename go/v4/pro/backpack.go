@@ -77,12 +77,12 @@ func (this *Backpack) Describe() map[string]any {
  * @param {object} params exchange-specific parameters
  * @returns {object} local parameters with the validated stock selector
  */
-func (this *Backpack) PrepareWsStockParamsAsync(methodName string, params map[string]any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Backpack) PrepareWsStockParamsAsync(methodName string, params map[string]any) <-chan ccxt.AsyncResult[map[string]any] {
+	ch := make(chan ccxt.AsyncResult[map[string]any], 1)
 	go this.prepareWsStockParamsBody(ch, methodName, params)
 	return ch
 }
-func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[any], methodName string, params map[string]any) any {
+func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[map[string]any], methodName string, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	stock, query := this.HandleOptionBoolAndParamsNullable(params, methodName, "stock", nil)
@@ -95,11 +95,11 @@ func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[any], me
 	}
 	if stock == nil {
 
-		ch <- ccxt.AsyncResult[any]{Value: query}
+		ch <- ccxt.AsyncResult[map[string]any]{Value: query}
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[any]{Value: this.Extend(query, map[string]any{
+	ch <- ccxt.AsyncResult[map[string]any]{Value: this.Extend(query, map[string]any{
 		"stock": *stock,
 	})}
 	return nil
@@ -155,7 +155,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	var stock *bool = this.SafeBool(query, "stock", false)
 	var explicitSource *string = this.SafeString(query, "source")
 	var channel *string = this.SafeString(query, "channel")
@@ -279,7 +279,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 	if symbolsResolvedLength == 0 {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + methodName + "() requires at least one matching market"))
 	}
-	var payload any = this.Omit(query, []any{"stock", "source", "interval", "channel"})
+	var payload map[string]any = this.OmitDict(query, []any{"stock", "source", "interval", "channel"})
 	if unwatch {
 		var topicsLength int = len(topics)
 		if topicsLength > 0 {
@@ -928,7 +928,7 @@ func (this *Backpack) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 
 	r1 := <-this.WatchOHLCVForSymbolsAsync([][]any{[]any{symbol, timeframe}}, since, limit, query)
 	if r1.Err != nil {
@@ -968,7 +968,7 @@ func (this *Backpack) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 
 	r1 := <-this.UnWatchOHLCVForSymbolsAsync([][]any{[]any{symbol, timeframe}}, query)
 	if r1.Err != nil {
@@ -1010,7 +1010,7 @@ func (this *Backpack) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	var symbolsLength int = len(symbolsAndTimeframes)
 	if (symbolsLength == 0) || !(len(symbolsAndTimeframes) > 0 && symbolsAndTimeframes[0] != nil) {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']"))
@@ -1077,7 +1077,7 @@ func (this *Backpack) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	var symbolsLength int = len(symbolsAndTimeframes)
 	if (symbolsLength == 0) || !(len(symbolsAndTimeframes) > 0 && symbolsAndTimeframes[0] != nil) {
 		panic(ccxt.ArgumentsRequired(this.Id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']"))
@@ -1222,7 +1222,7 @@ func (this *Backpack) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 
 	r1 := <-this.WatchTradesForSymbolsAsync([]any{symbol}, since, limit, query)
 	if r1.Err != nil {
@@ -1258,7 +1258,7 @@ func (this *Backpack) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol s
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 
 	r1 := <-this.UnWatchTradesForSymbolsAsync([]string{symbol}, query)
 	if r1.Err != nil {
@@ -1300,7 +1300,7 @@ func (this *Backpack) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	if this.Markets == nil {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -1372,7 +1372,7 @@ func (this *Backpack) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	if this.Markets == nil {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -1552,7 +1552,7 @@ func (this *Backpack) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 
 	r1 := <-this.WatchOrderBookForSymbolsAsync([]any{symbol}, limit, query)
 	if r1.Err != nil {
@@ -1592,7 +1592,7 @@ func (this *Backpack) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	if this.Markets == nil {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -1649,7 +1649,7 @@ func (this *Backpack) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbo
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 
 	r1 := <-this.UnWatchOrderBookForSymbolsAsync([]string{symbol}, query)
 	if r1.Err != nil {
@@ -1685,7 +1685,7 @@ func (this *Backpack) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bo
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	if this.Markets == nil {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -1880,7 +1880,7 @@ func (this *Backpack) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	if this.Markets == nil {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -1960,7 +1960,7 @@ func (this *Backpack) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optional
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	if this.Markets == nil {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -2126,7 +2126,7 @@ func (this *Backpack) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 	var stock *bool = this.SafeBool(query, "stock", false)
 	var securitiesList, _ = this.Options["securities"].([]any)
 	if (stock != nil && *stock) && (securitiesList == nil) {
@@ -2200,7 +2200,7 @@ func (this *Backpack) unWatchBalanceBody(ch chan ccxt.AsyncResult[bool], optiona
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	query := r.Value
+	var query map[string]any = r.Value
 
 	r1 := <-this.WatchPrivateAsync([]any{"account.balanceUpdate"}, []string{"unsubscribe:balance"}, this.Omit(query, "stock"), true)
 	if r1.Err != nil {

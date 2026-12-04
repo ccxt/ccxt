@@ -607,7 +607,7 @@ func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 		//     ]
 		//
 		for i := 0; i < len(response); i++ {
-			var entry any = response[i]
+			var entry, _ = response[i].(map[string]any)
 			var marketId *string = this.SafeString(entry, "market")
 			var baseId *string = nil
 			var quoteId *string = nil
@@ -1840,7 +1840,7 @@ func (this *Bithumb) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var generationTwoTimestamp *int64 = this.SafeInteger(trade, "timestamp")
-	var timestamp any = generationTwoTimestamp
+	var timestamp *int64 = generationTwoTimestamp
 	var isGenerationTwo bool = (generationTwoTimestamp != nil)
 	var transactionDatetime *string = this.SafeString(trade, "transaction_date")
 	if transactionDatetime != nil {
@@ -1857,13 +1857,15 @@ func (this *Bithumb) ParseTrade(trade any, optionalArgs ...any) Trade {
 			var kstTimestamp *int64 = this.Parse8601(*transactionDate + " " + *transactionTime)
 			timestamp = kstTimestamp
 			if (kstTimestamp != nil) && (!isGenerationTwo) {
-				timestamp = (*kstTimestamp - (9 * 3600000)) // they report UTC + 9 hours, server in Korean timezone
+				timestampVal := (*kstTimestamp - (9 * 3600000)) // they report UTC + 9 hours, server in Korean timezone
+				timestamp = &timestampVal
 			}
 		} else {
 			var productTimestamp *int64 = this.SafeIntegerProduct(trade, "transaction_date", 0.001)
 			timestamp = productTimestamp
 			if (productTimestamp != nil) && (!isGenerationTwo) {
-				timestamp = (*productTimestamp - (9 * 3600000)) // they report UTC + 9 hours, server in Korean timezone
+				timestampVal2 := (*productTimestamp - (9 * 3600000)) // they report UTC + 9 hours, server in Korean timezone
+				timestamp = &timestampVal2
 			}
 		}
 	}
@@ -2794,11 +2796,12 @@ func (this *Bithumb) ParseOrder(order map[string]any, optionalArgs ...any) Order
 			typeVar = &typeVarStr2
 		}
 	}
-	var amount any = this.FixCommaNumber(this.SafeStringN(order, []any{"order_qty", "units", "volume"}))
-	var remaining any = this.FixCommaNumber(this.SafeString2(order, "units_remaining", "remaining_volume"))
+	var amount *string = this.FixCommaNumber(this.SafeStringN(order, []any{"order_qty", "units", "volume"}))
+	var remaining *string = this.FixCommaNumber(this.SafeString2(order, "units_remaining", "remaining_volume"))
 	if remaining == nil {
 		if status != nil && *status == "closed" {
-			remaining = "0"
+			remainingVal := "0"
+			remaining = &remainingVal
 		} else if status == nil || *status != "canceled" {
 			remaining = amount
 		}
@@ -4213,7 +4216,7 @@ func (this *Bithumb) ParseDepositAddress(response map[string]any, optionalArgs .
 		"tag":      this.SafeString(response, "secondary_address"),
 	})
 }
-func (this *Bithumb) FixCommaNumber(numberStr *string) any {
+func (this *Bithumb) FixCommaNumber(numberStr *string) *string {
 	// some endpoints need this https://github.com/ccxt/ccxt/issues/11031
 	if numberStr == nil {
 		return nil

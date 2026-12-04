@@ -870,7 +870,7 @@ func (this *Phemex) Describe() map[string]any {
 		},
 	})
 }
-func (this *Phemex) ParseSafeNumber(optionalArgs ...any) any {
+func (this *Phemex) ParseSafeNumber(optionalArgs ...any) *float64 {
 	var value *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = value
 	if value == nil {
@@ -1081,8 +1081,8 @@ func (this *Phemex) ParseSpotMarket(market map[string]any) map[string]any {
 		return nil
 	}
 	var status *string = this.SafeString(market, "status")
-	var precisionAmount any = this.ParseSafeNumber(this.SafeString(market, "baseTickSize"))
-	var precisionPrice any = this.ParseSafeNumber(this.SafeString(market, "quoteTickSize"))
+	var precisionAmount *float64 = this.ParseSafeNumber(this.SafeString(market, "baseTickSize"))
+	var precisionPrice *float64 = this.ParseSafeNumber(this.SafeString(market, "quoteTickSize"))
 	return this.SafeMarketStructure(map[string]any{
 		"id":             id,
 		"symbol":         *base + "/" + *quote,
@@ -1677,16 +1677,17 @@ func (this *Phemex) ToEp(price any, optionalArgs ...any) any {
 	}
 	return this.ToEn(price, this.SafeInteger(this.SafeDict(market, "info"), "priceScale"))
 }
-func (this *Phemex) FromEn(en *string, scale *int64) any {
+func (this *Phemex) FromEn(en *string, scale *int64) *string {
 	if (en == nil) || (scale == nil) {
 		return nil
 	}
 	precise := NewPrecise(en)
 	precise.Decimals += int(this.ParseToInt(scale))
 	precise.Reduce()
-	return precise.ToString()
+	res := precise.ToString()
+	return &res
 }
-func (this *Phemex) FromEp(ep *string, optionalArgs ...any) any {
+func (this *Phemex) FromEp(ep *string, optionalArgs ...any) *string {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	if (ep == nil) || (market == nil) {
@@ -1694,7 +1695,7 @@ func (this *Phemex) FromEp(ep *string, optionalArgs ...any) any {
 	}
 	return this.FromEn(ep, this.SafeInteger(this.SafeDict(market, "info"), "priceScale"))
 }
-func (this *Phemex) FromEv(ev *string, optionalArgs ...any) any {
+func (this *Phemex) FromEv(ev *string, optionalArgs ...any) *string {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	if (ev == nil) || (market == nil) {
@@ -1702,7 +1703,7 @@ func (this *Phemex) FromEv(ev *string, optionalArgs ...any) any {
 	}
 	return this.FromEn(ev, this.SafeInteger(this.SafeDict(market, "info"), "valueScale"))
 }
-func (this *Phemex) FromEr(er *string, optionalArgs ...any) any {
+func (this *Phemex) FromEr(er *string, optionalArgs ...any) *string {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	if (er == nil) || (market == nil) {
@@ -1935,14 +1936,14 @@ func (this *Phemex) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var timestamp *int64 = this.SafeIntegerProduct(ticker, "timestamp", 0.000001)
-	var last any = this.FromEp(this.SafeString2(ticker, "lastEp", "closeRp"), marketResolved)
-	var quoteVolume any = this.FromEr(this.SafeString2(ticker, "turnoverEv", "turnoverRv"), marketResolved)
+	var last *string = this.FromEp(this.SafeString2(ticker, "lastEp", "closeRp"), marketResolved)
+	var quoteVolume *string = this.FromEr(this.SafeString2(ticker, "turnoverEv", "turnoverRv"), marketResolved)
 	var volume *string = this.SafeString(ticker, "volume")
-	var baseVolume any = volume
+	var baseVolume *string = volume
 	if volume == nil {
 		baseVolume = this.FromEv(this.SafeString2(ticker, "volumeEv", "volumeRq"), marketResolved)
 	}
-	var open any = this.FromEp(this.SafeString(ticker, "openEp"), marketResolved)
+	var open *string = this.FromEp(this.SafeString(ticker, "openEp"), marketResolved)
 	return this.SafeTicker(map[string]any{
 		"symbol":        symbol,
 		"timestamp":     timestamp,
@@ -2623,9 +2624,9 @@ func (this *Phemex) ParseSpotBalance(response map[string]any) map[string]any {
 		var balanceEv *string = this.SafeString(balance, "balanceEv")
 		var lockedTradingBalanceEv *string = this.SafeString(balance, "lockedTradingBalanceEv")
 		var lockedWithdrawEv *string = this.SafeString(balance, "lockedWithdrawEv")
-		var total any = this.FromEn(balanceEv, scale)
-		var lockedTradingBalance any = this.FromEn(lockedTradingBalanceEv, scale)
-		var lockedWithdraw any = this.FromEn(lockedWithdrawEv, scale)
+		var total *string = this.FromEn(balanceEv, scale)
+		var lockedTradingBalance *string = this.FromEn(lockedTradingBalanceEv, scale)
+		var lockedWithdraw *string = this.FromEn(lockedWithdrawEv, scale)
 		var used *string = Precise.StringAdd(lockedTradingBalance, lockedWithdraw)
 		var lastUpdateTimeNs *int64 = this.SafeIntegerProduct(balance, "lastUpdateTimeNs", 0.000001)
 		if (timestamp == nil) || (lastUpdateTimeNs == nil) {
@@ -3029,18 +3030,18 @@ func (this *Phemex) ParseSpotOrder(order map[string]any, optionalArgs ...any) ma
 	var marketId *string = this.SafeString(order, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var symbol *string = this.SafeString(marketResolved, "symbol")
-	var price any = this.FromEp(this.SafeString(order, "priceEp"), marketResolved)
-	var amount any = this.FromEv(this.SafeString(order, "baseQtyEv"), marketResolved)
+	var price *string = this.FromEp(this.SafeString(order, "priceEp"), marketResolved)
+	var amount *string = this.FromEv(this.SafeString(order, "baseQtyEv"), marketResolved)
 	var remaining *string = this.OmitZero(this.FromEv(this.SafeString(order, "leavesBaseQtyEv"), marketResolved))
-	var filled any = this.FromEv(this.SafeString2(order, "cumBaseQtyEv", "cumBaseValueEv"), marketResolved)
-	var cost any = this.FromEr(this.SafeString2(order, "cumQuoteValueEv", "quoteQtyEv"), marketResolved)
-	var average any = this.FromEp(this.SafeString(order, "avgPriceEp"), marketResolved)
+	var filled *string = this.FromEv(this.SafeString2(order, "cumBaseQtyEv", "cumBaseValueEv"), marketResolved)
+	var cost *string = this.FromEr(this.SafeString2(order, "cumQuoteValueEv", "quoteQtyEv"), marketResolved)
+	var average *string = this.FromEp(this.SafeString(order, "avgPriceEp"), marketResolved)
 	var status *string = this.ParseOrderStatus(this.SafeString(order, "ordStatus"))
 	var side *string = this.SafeStringLower(order, "side")
 	var typeVar *string = this.ParseOrderType(this.SafeString(order, "ordType"))
 	var timestamp *int64 = this.SafeIntegerProduct2(order, "actionTimeNs", "createTimeNs", 0.000001)
 	var fee map[string]any = nil
-	var feeCost any = this.FromEv(this.SafeString(order, "cumFeeEv"), marketResolved)
+	var feeCost *string = this.FromEv(this.SafeString(order, "cumFeeEv"), marketResolved)
 	if feeCost != nil {
 		fee = map[string]any{
 			"cost":     feeCost,
@@ -3197,7 +3198,7 @@ func (this *Phemex) ParseSwapOrder(order map[string]any, optionalArgs ...any) ma
 	var side *string = this.ParseOrderSide(this.SafeStringLower(order, "side"))
 	var typeVar *string = this.ParseOrderType(this.SafeString(order, "orderType"))
 	var priceRp *string = this.SafeString(order, "priceRp")
-	var price any = priceRp
+	var price *string = priceRp
 	if priceRp == nil {
 		price = this.FromEp(this.SafeString(order, "priceEp"), marketResolved)
 	}
@@ -3220,13 +3221,11 @@ func (this *Phemex) ParseSwapOrder(order map[string]any, optionalArgs ...any) ma
 	var timeInForce *string = this.ParseTimeInForce(this.SafeString(order, "timeInForce"))
 	var triggerPrice *string = this.OmitZero(this.SafeString2(order, "stopPx", "stopPxRp"))
 	var postOnly bool = (timeInForce != nil && *timeInForce == "PO")
-	var reduceOnly any
-	if derefPtr := this.SafeBool(order, "reduceOnly"); derefPtr != nil {
-		reduceOnly = *derefPtr
-	}
+	var reduceOnly *bool = this.SafeBool(order, "reduceOnly")
 	var execInst *string = this.SafeString(order, "execInst")
 	if execInst != nil && *execInst == "ReduceOnly" {
-		reduceOnly = true
+		reduceOnlyBool := true
+		reduceOnly = &reduceOnlyBool
 	}
 	var takeProfit *string = this.SafeString(order, "takeProfitRp")
 	var stopLoss *string = this.SafeString(order, "stopLossRp")
@@ -4096,7 +4095,13 @@ func (this *Phemex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string
 		response = r3.Value
 	}
 	var data any = this.SafeValue(response, "data", map[string]any{})
-	var rows any = this.SafeList(data, "rows", data)
+	var rows []any
+	if dataDict, ok := data.(map[string]any); ok {
+		rows, _ = dataDict["rows"].([]any)
+	}
+	if rows == nil {
+		rows, _ = data.([]any)
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(rows, market, since, limit))}
 	return nil
@@ -5628,10 +5633,10 @@ func (this *Phemex) ParseFundingRate(contract map[string]any, optionalArgs ...an
 	var marketId *string = this.SafeString(contract, "symbol")
 	var symbol *string = this.SafeSymbol(marketId, market)
 	var timestamp *int64 = this.SafeIntegerProduct(contract, "timestamp", 0.000001)
-	var markEp any = this.FromEp(this.SafeString(contract, "markEp"), market)
-	var indexEp any = this.FromEp(this.SafeString(contract, "indexEp"), market)
-	var fundingRateEr any = this.FromEr(this.SafeString(contract, "fundingRateEr"), market)
-	var nextFundingRateEr any = this.FromEr(this.SafeString(contract, "predFundingRateEr"), market)
+	var markEp *string = this.FromEp(this.SafeString(contract, "markEp"), market)
+	var indexEp *string = this.FromEp(this.SafeString(contract, "indexEp"), market)
+	var fundingRateEr *string = this.FromEr(this.SafeString(contract, "fundingRateEr"), market)
+	var nextFundingRateEr *string = this.FromEr(this.SafeString(contract, "predFundingRateEr"), market)
 	return FundingRateFromMap(map[string]any{
 		"info":                     contract,
 		"symbol":                   symbol,
@@ -6459,7 +6464,7 @@ func (this *Phemex) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 	var id *string = this.SafeString(transfer, "linkKey")
 	var status *string = this.SafeString(transfer, "status")
 	var amountEv *string = this.SafeString(transfer, "amountEv")
-	var amountTransfered any = this.FromEv(amountEv)
+	var amountTransfered *string = this.FromEv(amountEv)
 	var currencyId *string = this.SafeString(transfer, "currency")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
 	var side *int64 = this.SafeInteger(transfer, "side")
@@ -7137,11 +7142,11 @@ func (this *Phemex) ParseConversion(conversion any, optionalArgs ...any) Convers
 	var toCode *string = this.SafeCurrencyCode(toCoin, toCurrency)
 	var fromValueScale *int64 = this.SafeInteger(fromCurrency, "valueScale")
 	var toValueScale *int64 = this.SafeInteger(toCurrency, "valueScale")
-	var fromAmount any = this.FromEn(this.SafeString(conversion, "fromAmountEv"), fromValueScale)
+	var fromAmount *string = this.FromEn(this.SafeString(conversion, "fromAmountEv"), fromValueScale)
 	if (fromAmount == nil) && (quoteArgs != nil) {
 		fromAmount = this.FromEn(this.SafeString(quoteArgs, "origin"), fromValueScale)
 	}
-	var toAmount any = this.FromEn(this.SafeString(conversion, "toAmountEv"), toValueScale)
+	var toAmount *string = this.FromEn(this.SafeString(conversion, "toAmountEv"), toValueScale)
 	if (toAmount == nil) && (quoteArgs != nil) {
 		toAmount = this.FromEn(this.SafeString(quoteArgs, "proceeds"), toValueScale)
 	}

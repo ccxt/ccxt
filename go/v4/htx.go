@@ -2420,10 +2420,7 @@ func (this *Htx) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any], opt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var r1ValueBox any = nil
-		if r1.Value != nil {
-			r1ValueBox = r1.Value
-		}
+		var r1ValueBox map[string]any = r1.Value
 		result[symbol] = r1ValueBox
 	}
 
@@ -3780,15 +3777,13 @@ func (this *Htx) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var order *string = this.SafeString2(trade, "order-id", "order_id")
 	var side *string = this.SafeString2(trade, "direction", "side")
 	var rawType *string = this.SafeString(trade, "type")
-	var typeVar any
-	if derefPtr := this.SafeString(trade, "type"); derefPtr != nil {
-		typeVar = *derefPtr
-	}
+	var typeVar *string = this.SafeString(trade, "type")
 	if (rawType != nil) && (strings.Index(*rawType, "-") >= 0) {
 		var typeParts []string = strings.Split(*rawType, "-")
 		sideStr := typeParts[0]
 		side = &sideStr
-		typeVar = typeParts[1]
+		typeVarStr := typeParts[1]
+		typeVar = &typeVarStr
 	}
 	var takerOrMaker *string = this.SafeStringLower(trade, "role")
 	var priceString *string = this.SafeString2(trade, "price", "trade_price")
@@ -4171,9 +4166,15 @@ func (this *Htx) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string,
 	//         "ts": 1781066959396
 	//     }
 	//
-	var trades any = this.SafeList(response, "data")
+	var trades []any
+	trades, _ = response["data"].([]any)
 	if trades == nil {
-		trades = this.SafeList(this.SafeDict(response, "data"), "trades", []any{})
+		if innerDict, ok := response["data"].(map[string]any); ok {
+			trades, _ = innerDict["trades"].([]any)
+		}
+		if trades == nil {
+			trades = []any{}
+		}
 	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
@@ -4973,7 +4974,7 @@ func (this *Htx) NetworkCodeToId(networkCode *string, optionalArgs ...any) *stri
 	if uniqueNetworkId != nil {
 		return uniqueNetworkId
 	} else {
-		var networkTitle any = this.Exchange.NetworkCodeToId(networkCode, currencyCode)
+		var networkTitle *string = this.Exchange.NetworkCodeToId(networkCode, currencyCode)
 		return this.SafeString(uniqueNetworkIds, networkTitle, networkTitle)
 	}
 }
@@ -5260,7 +5261,7 @@ func (this *Htx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 				var balances, _ = entry["list"].([]any)
 				var subResult map[string]any = map[string]any{}
 				for j := 0; j < len(balances); j++ {
-					var balance any = balances[j]
+					var balance, _ = balances[j].(map[string]any)
 					var currencyId *string = this.SafeString(balance, "currency")
 					var code *string = this.SafeCurrencyCode(currencyId)
 					if code != nil {
@@ -5286,7 +5287,7 @@ func (this *Htx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 				balances, _ = dataMap["list"].([]any)
 			}
 			for i := 0; i < len(balances); i++ {
-				var balance any = balances[i]
+				var balance, _ = balances[i].(map[string]any)
 				var currencyId *string = this.SafeString(balance, "currency")
 				var code *string = this.SafeCurrencyCode(currencyId)
 				if code != nil {
@@ -5562,9 +5563,18 @@ func (this *Htx) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalA
 	//         "ts": 1780967407144
 	//     }
 	//
-	var order any = this.SafeDict(response, "data")
+	var order map[string]any
+	order, _ = response["data"].(map[string]any)
 	if order == nil {
-		order = this.SafeDict(this.SafeList(response, "data", []any{}), 0, map[string]any{})
+		order = nil
+		var valList []any
+		valList, _ = response["data"].([]any)
+		if 0 < len(valList) {
+			order, _ = valList[0].(map[string]any)
+		}
+		if order == nil {
+			order = map[string]any{}
+		}
 	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, order), market)}
@@ -5880,9 +5890,15 @@ func (this *Htx) fetchContractOrdersBody(ch chan AsyncResult[[]Order], optionalA
 			}
 		}
 	}
-	var orders any = this.SafeList(response, "data")
+	var orders []any
+	orders, _ = response["data"].([]any)
 	if orders == nil {
-		orders = this.SafeList(this.SafeDict(response, "data"), "orders", []any{})
+		if innerDict, ok := response["data"].(map[string]any); ok {
+			orders, _ = innerDict["orders"].([]any)
+		}
+		if orders == nil {
+			orders = []any{}
+		}
 	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
@@ -6669,9 +6685,15 @@ func (this *Htx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 	//         "ts": 1780739390596
 	//     }
 	//
-	var orders any = this.SafeList(response, "data")
+	var orders []any
+	orders, _ = response["data"].([]any)
 	if orders == nil {
-		orders = this.SafeList(this.SafeDict(response, "data"), "orders", []any{})
+		if innerDict, ok := response["data"].(map[string]any); ok {
+			orders, _ = innerDict["orders"].([]any)
+		}
+		if orders == nil {
+			orders = []any{}
+		}
 	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
@@ -8534,7 +8556,7 @@ func (this *Htx) ParseCancelOrders(orders map[string]any) []any {
 	var data, _ = orders["data"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		var order any = data[i]
+		var order, _ = data[i].(map[string]any)
 		result = append(result, OrderToMap(this.SafeOrder(map[string]any{
 			"info":          order,
 			"id":            this.SafeString(order, "order_id"),
@@ -8551,7 +8573,7 @@ func (this *Htx) ParseCancelOrders(orders map[string]any) []any {
 		})))
 	}
 	for i := 0; i < len(failed); i++ {
-		var order any = failed[i]
+		var order, _ = failed[i].(map[string]any)
 		result = append(result, OrderToMap(this.SafeOrder(map[string]any{
 			"info":          order,
 			"id":            this.SafeString2(order, "order-id", "order_id"),
@@ -8977,7 +8999,7 @@ func (this *Htx) fetchWithdrawAddressesBody(ch chan AsyncResult[[]DepositAddress
 	var allAddresses []any = this.ParseDepositAddresses(data, []string{*this.SafeString(currency, "code", "")}, false, map[string]any{})
 	var addresses []any = []any{}
 	for i := 0; i < len(allAddresses); i++ {
-		var address any = allAddresses[i]
+		var address, _ = allAddresses[i].(map[string]any)
 		var noteMatch bool = (note == nil) || (this.SafeString(address, "note") == note || (this.SafeString(address, "note") != nil && note != nil && *this.SafeString(address, "note") == *note))
 		var networkMatch bool = (networkCode == nil) || (this.SafeString(address, "network") == networkCode || (this.SafeString(address, "network") != nil && networkCode != nil && *this.SafeString(address, "network") == *networkCode))
 		if noteMatch && networkMatch {
@@ -9967,7 +9989,7 @@ func (this *Htx) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHi
 		var linearRates []any
 		linearRates, _ = response["data"].([]any)
 		for i := 0; i < len(linearRates); i++ {
-			var entry any = linearRates[i]
+			var entry, _ = linearRates[i].(map[string]any)
 			var marketId *string = this.SafeString(entry, "contract_code")
 			var symbolInner *string = this.SafeSymbol(marketId, market)
 			var timestamp *int64 = this.SafeInteger(entry, "funding_time")
@@ -11207,7 +11229,10 @@ func (this *Htx) fetchPositionBody(ch chan AsyncResult[Position], symbol string,
 	} else {
 		account = this.SafeDict(data, 0)
 	}
-	var omitted any = this.Omit(account, []any{"positions"})
+	var omitted map[string]any
+	if accountDict, ok := account.(map[string]any); ok {
+		omitted = this.OmitDict(accountDict, []any{"positions"})
+	}
 	var positions []any
 	if accountMap, ok := account.(map[string]any); ok {
 		positions, _ = accountMap["positions"].([]any)
@@ -11216,7 +11241,7 @@ func (this *Htx) fetchPositionBody(ch chan AsyncResult[Position], symbol string,
 	if (*this.SafeBool(market, "future", false)) && (*this.SafeBool(market, "inverse", false)) {
 		var marketId *string = this.SafeString(market, "id")
 		for i := 0; i < len(positions); i++ {
-			var entry any = positions[i]
+			var entry, _ = positions[i].(map[string]any)
 			if this.SafeString(entry, "contract_code") == marketId || (this.SafeString(entry, "contract_code") != nil && marketId != nil && *this.SafeString(entry, "contract_code") == *marketId) {
 				position = entry
 				break

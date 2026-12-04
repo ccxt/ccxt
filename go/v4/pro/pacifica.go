@@ -171,11 +171,11 @@ func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 		panic(ccxt.NotSupported(this.Id + " createOrderWs() do not support set position tpsl type of order. Check provided arguments correctly!"))
 	}
 
-	r1 := <-this.Watch(url, requestId, wsRequest, requestId)
+	r1 := <-this.WatchMap(url, requestId, wsRequest, requestId)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 	//
 	// market order
 	// {
@@ -215,8 +215,8 @@ func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 		status = "open"
 	}
 	var order map[string]any
-	if responseMap, ok := response.(map[string]any); ok {
-		order, _ = responseMap["data"].(map[string]any)
+	if response != nil {
+		order, _ = response["data"].(map[string]any)
 	}
 	var orderId *string = this.SafeString(order, "i")
 	var clientOrderId *string = this.SafeString(order, "I")
@@ -288,11 +288,11 @@ func (this *Pacifica) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 	var wsRequest map[string]any = this.WrapAsPostAction(batchOperationType, request)
 	var requestId *string = this.SafeString(wsRequest, "id")
 
-	r1 := <-this.Watch(url, requestId, wsRequest, requestId)
+	r1 := <-this.WatchMap(url, requestId, wsRequest, requestId)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 	// {
 	//   "code": 200,
 	//   "data": {
@@ -316,8 +316,8 @@ func (this *Pacifica) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 		status = "open"
 	}
 	var order map[string]any
-	if responseMap, ok := response.(map[string]any); ok {
-		order, _ = responseMap["data"].(map[string]any)
+	if response != nil {
+		order, _ = response["data"].(map[string]any)
 	}
 	var orderId *string = this.SafeString(order, "i")
 	var clientOrderId *string = this.SafeString(order, "I")
@@ -386,11 +386,11 @@ func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 	var wsRequest map[string]any = this.WrapAsPostAction(batchOperationType, request)
 	var requestId *string = this.SafeString(wsRequest, "id")
 
-	r1 := <-this.Watch(url, requestId, wsRequest, requestId)
+	r1 := <-this.WatchMap(url, requestId, wsRequest, requestId)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 	//
 	// {
 	//   "code": 200,
@@ -415,8 +415,8 @@ func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 	// }
 	//
 	var data map[string]any
-	if responseMap, ok := response.(map[string]any); ok {
-		data, _ = responseMap["data"].(map[string]any)
+	if response != nil {
+		data, _ = response["data"].(map[string]any)
 	}
 	var results, _ = data["results"].([]any)
 	var ordersToReturn []any = []any{}
@@ -501,11 +501,11 @@ func (this *Pacifica) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id
 	var wsRequest map[string]any = this.WrapAsPostAction(operationType, request)
 	var requestId *string = this.SafeString(wsRequest, "id")
 
-	r1 := <-this.Watch(url, requestId, wsRequest, requestId)
+	r1 := <-this.WatchMap(url, requestId, wsRequest, requestId)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 	//
 	//  {
 	//   "code": 200,
@@ -531,8 +531,8 @@ func (this *Pacifica) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id
 		status = "open"
 	}
 	var order map[string]any
-	if responseMap, ok := response.(map[string]any); ok {
-		order, _ = responseMap["data"].(map[string]any)
+	if response != nil {
+		order, _ = response["data"].(map[string]any)
 	}
 	var orderId *string = this.SafeString(order, "i")
 	var clientOrderId *string = this.SafeString(order, "I")
@@ -596,11 +596,11 @@ func (this *Pacifica) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 	var wsRequest map[string]any = this.WrapAsPostAction(operationType, request)
 	var requestId *string = this.SafeString(wsRequest, "id")
 
-	r1 := <-this.Watch(url, requestId, wsRequest, requestId)
+	r1 := <-this.WatchMap(url, requestId, wsRequest, requestId)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 
 	//  {
 	//   "code": 200,
@@ -895,11 +895,11 @@ func (this *Pacifica) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 		},
 	}
 
-	r1 := <-this.Watch(url, messageHash, this.Extend(request, params), messageHash)
+	r1 := <-this.WatchMap(url, messageHash, this.Extend(request, params), messageHash)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	tickers := r1.Value
+	var tickers map[string]any = r1.Value
 	if this.NewUpdates {
 
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.FilterByArrayTickers(tickers, "symbol", symbolsNormalized))}
@@ -2122,20 +2122,37 @@ func (this *Pacifica) HandleMessage(client ccxt.ClientInterface, message map[str
 	}
 	var postType *string = this.SafeString(message, "type")
 	var topic string = *this.SafeString(message, "channel", "")
-	var methods map[string]any = map[string]any{
-		"pong":                  this.HandlePong,
-		"trades":                this.HandleTrades,
-		"book":                  this.HandleOrderBook,
-		"candle":                this.HandleOHLCV,
-		"account_order_updates": this.HandleOrder,
-		"account_trades":        this.HandleMyTrades,
-		"prices":                this.HandleWsTickers,
-		"subscribe":             this.HandleSubscriptionResponse,
-		"unsubscribe":           this.HandleSubscriptionResponse,
+	var methods map[string]int = map[string]int{
+		"pong":                  1,
+		"trades":                2,
+		"book":                  3,
+		"candle":                4,
+		"account_order_updates": 5,
+		"account_trades":        6,
+		"prices":                7,
+		"subscribe":             8,
+		"unsubscribe":           8,
 	}
-	var exacMethod any = this.SafeValue(methods, topic)
-	if exacMethod != nil {
-		ccxt.CallDynamically(exacMethod, client, message)
+	var exacMethod int = methods[topic]
+	if exacMethod != 0 {
+		switch exacMethod {
+		case 1:
+			this.HandlePong(client, message)
+		case 2:
+			this.HandleTrades(client, message)
+		case 3:
+			this.HandleOrderBook(client, message)
+		case 4:
+			this.HandleOHLCV(client, message)
+		case 5:
+			this.HandleOrder(client, message)
+		case 6:
+			this.HandleMyTrades(client, message)
+		case 7:
+			this.HandleWsTickers(client, message)
+		case 8:
+			this.HandleSubscriptionResponse(client, message)
+		}
 		return
 	}
 	if postType != nil {
@@ -2152,8 +2169,25 @@ func (this *Pacifica) HandleMessage(client ccxt.ClientInterface, message map[str
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		if strings.Index(topic, keys[i]) >= 0 {
-			var method any = methods[key]
-			ccxt.CallDynamically(method, client, message)
+			var method int = methods[key]
+			switch method {
+			case 1:
+				this.HandlePong(client, message)
+			case 2:
+				this.HandleTrades(client, message)
+			case 3:
+				this.HandleOrderBook(client, message)
+			case 4:
+				this.HandleOHLCV(client, message)
+			case 5:
+				this.HandleOrder(client, message)
+			case 6:
+				this.HandleMyTrades(client, message)
+			case 7:
+				this.HandleWsTickers(client, message)
+			case 8:
+				this.HandleSubscriptionResponse(client, message)
+			}
 			return
 		}
 	}

@@ -2490,7 +2490,8 @@ func (this *Bitrue) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		if isMarketBuyWithPrice {
 			var cost *string = this.SafeString(paramsRequiresPrice, "cost")
 			if (price == nil) && (cost == nil) {
-				panic(InvalidOrder(this.Id + " createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options[\"createMarketBuyOrderRequiresPrice\"] = false to supply the cost in the amount argument (the exchange-specific behaviour)"))
+				panic(InvalidOrder(this.Id + " createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for " +
+					"you from price and amount, or, alternatively, add .options[\"createMarketBuyOrderRequiresPrice\"] = false to supply the cost in the amount argument (the exchange-specific behaviour)"))
 			} else {
 				var amountString *string = this.NumberToString(amount)
 				var priceString *string = this.NumberToString(price)
@@ -3150,10 +3151,11 @@ func (this *Bitrue) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 	if since != nil {
 		request["startTime"] = *since
 	}
-	var limitResolved any = nil
+	var limitResolved *int64 = nil
 	if limit != nil {
 		if *limit > 1000 {
-			limitResolved = 1000
+			limitResolvedVal := int64(1000)
+			limitResolved = &limitResolvedVal
 		} else {
 			limitResolved = limit
 		}
@@ -4202,7 +4204,7 @@ func (this *Bitrue) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 	}
 	var bodyResult any = requestBody
-	var headersResult any = requestHeaders
+	var headersResult map[string]any = requestHeaders
 	return map[string]any{
 		"url":     url,
 		"method":  method,
@@ -4287,7 +4289,7 @@ func (this *Bitrue) CalculateRateLimiterCost(api []string, method string, path s
 		var limit *int64 = this.SafeInteger(params, "limit")
 		var byLimit, _ = config["byLimit"].([]any)
 		for i := 0; i < len(byLimit); i++ {
-			var entry any = byLimit[i]
+			var entry, _ = byLimit[i].([]any)
 			var threshold *int64 = this.SafeInteger(entry, 0)
 			if (limit != nil) && (threshold != nil) && (*limit <= *threshold) {
 				return this.SafeNumber(entry, 1)

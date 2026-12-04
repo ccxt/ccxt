@@ -222,12 +222,12 @@ func (this *Hitbtc) subscribePublicBody(ch chan ccxt.AsyncResult[any], name stri
  * @param {object} [params] extra parameters specific to the hitbtc api
  * @returns {boolean} true once the exchange acknowledges the unsubscribe
  */
-func (this *Hitbtc) UnSubscribePublicAsync(name string, messageHashPrefix string, symbols []string, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Hitbtc) UnSubscribePublicAsync(name string, messageHashPrefix string, symbols []string, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unSubscribePublicBody(ch, name, messageHashPrefix, symbols, subscription, optionalArgs...)
 	return ch
 }
-func (this *Hitbtc) unSubscribePublicBody(ch chan ccxt.AsyncResult[any], name string, messageHashPrefix string, symbols []string, subscription map[string]any, optionalArgs ...any) any {
+func (this *Hitbtc) unSubscribePublicBody(ch chan ccxt.AsyncResult[bool], name string, messageHashPrefix string, symbols []string, subscription map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -260,7 +260,19 @@ func (this *Hitbtc) unSubscribePublicBody(ch chan ccxt.AsyncResult[any], name st
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- ccxt.AsyncResult[any]{Value: r.Value}
+	var resolved bool
+	switch resolvedBox := r.Value.(type) {
+	case bool:
+		resolved = resolvedBox
+	case []any:
+		resolved = len(resolvedBox) > 0
+	case map[string]any:
+		resolved = true
+	case nil:
+	default:
+		panic(ccxt.ExchangeError("resolved value is not bool"))
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
 
@@ -1021,19 +1033,7 @@ func (this *Hitbtc) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Hitbtc) HandleTrades(client ccxt.ClientInterface, message map[string]any) map[string]any {
@@ -1255,19 +1255,7 @@ func (this *Hitbtc) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Hitbtc) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) map[string]any {
@@ -2137,24 +2125,42 @@ func (this *Hitbtc) HandleMessage(client ccxt.ClientInterface, message map[strin
 				channel = &channelStr
 			}
 		}
-		var methods map[string]any = map[string]any{
-			"candles":         this.HandleOHLCV,
-			"ticker":          this.HandleTicker,
-			"trades":          this.HandleTrades,
-			"orderbook":       this.HandleOrderBook,
-			"orderbook/top":   this.HandleBidAsk,
-			"spot_order":      this.HandleOrder,
-			"spot_orders":     this.HandleOrder,
-			"margin_order":    this.HandleOrder,
-			"margin_orders":   this.HandleOrder,
-			"futures_order":   this.HandleOrder,
-			"futures_orders":  this.HandleOrder,
-			"spot_balance":    this.HandleBalance,
-			"futures_balance": this.HandleBalance,
+		var methods map[string]int = map[string]int{
+			"candles":         1,
+			"ticker":          2,
+			"trades":          3,
+			"orderbook":       4,
+			"orderbook/top":   5,
+			"spot_order":      6,
+			"spot_orders":     6,
+			"margin_order":    6,
+			"margin_orders":   6,
+			"futures_order":   6,
+			"futures_orders":  6,
+			"spot_balance":    7,
+			"futures_balance": 7,
 		}
-		var method any = this.SafeValue(methods, channel)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if channel != nil {
+			method = methods[*channel]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleOHLCV(client, message)
+			case 2:
+				this.HandleTicker(client, message)
+			case 3:
+				this.HandleTrades(client, message)
+			case 4:
+				this.HandleOrderBook(client, message)
+			case 5:
+				this.HandleBidAsk(client, message)
+			case 6:
+				this.HandleOrder(client, message)
+			case 7:
+				this.HandleBalance(client, message)
+			}
 		}
 	} else {
 		var result any = this.SafeValue(message, "result")

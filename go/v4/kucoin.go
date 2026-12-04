@@ -2184,7 +2184,7 @@ func (this *Kucoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var fetchTickersFees any = true
+	var fetchTickersFees bool = true
 	var paramsRequest map[string]any = nil
 	fetchTickersFees, paramsRequest = this.HandleOptionBoolAndParams(params, "fetchMarkets", "fetchTickersFees", true)
 	var uta bool = false
@@ -2206,7 +2206,11 @@ func (this *Kucoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	}
 	var defaultTypes []any = []any{"spot", "swap", "future", "contract"}
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
-	var types any = this.SafeList(fetchMarketsOptions, "types", defaultTypes)
+	var types []any
+	types, _ = fetchMarketsOptions["types"].([]any)
+	if types == nil {
+		types = defaultTypes
+	}
 	var credentialsSet bool = this.CheckRequiredCredentials(false)
 	var requestMarginables bool = credentialsSet && (*this.SafeBool(paramsRequest, "marginables", true))
 	paramsRequest = this.OmitDict(paramsRequest, "marginables")
@@ -2415,7 +2419,7 @@ func (this *Kucoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	var tickersById map[string]any = this.IndexBy(tickerItems, "symbol")
 	var result []any = []any{}
 	for i := 0; i < len(symbolsData); i++ {
-		var market any = symbolsData[i]
+		var market, _ = symbolsData[i].(map[string]any)
 		var id *string = this.SafeString(market, "symbol")
 		if id == nil {
 			continue
@@ -2823,7 +2827,7 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	var symbolsData []any = this.ArrayConcat(spotData, contractSymbolsData)
 	var result []any = []any{}
 	for i := 0; i < len(symbolsData); i++ {
-		var market any = symbolsData[i]
+		var market, _ = symbolsData[i].(map[string]any)
 		var id *string = this.SafeString(market, "symbol")
 		var baseId *string = this.SafeString(market, "baseCurrency")
 		var quoteId *string = this.SafeString(market, "quoteCurrency")
@@ -3066,7 +3070,8 @@ func (this *Kucoin) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 		}
 		response = r2.Value
 	}
-	var brokenCurrencies any = this.HandleOption("fetchCurrencies", "brokenCurrencies", []any{})
+	var brokenCurrencies []any
+	brokenCurrencies, _ = this.HandleOption("fetchCurrencies", "brokenCurrencies", []any{}).([]any)
 	var filteredCurrencies any = this.FilterOutByArray(this.SafeList(response, "data", []any{}), "currency", brokenCurrencies, true) // remove broken entries
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(filteredCurrencies)}
@@ -3223,7 +3228,7 @@ func (this *Kucoin) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalAr
 	}
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		var account any = data[i]
+		var account, _ = data[i].(map[string]any)
 		var accountId *string = this.SafeString(account, "id")
 		var currencyId *string = this.SafeString(account, "currency")
 		var code *string = this.SafeCurrencyCode(currencyId)
@@ -8347,9 +8352,9 @@ func (this *Kucoin) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	var uta bool = r1.Value
 	var paramsRequest map[string]any = nil
 	uta, paramsRequest = this.HandleOptionBoolAndParams(params, "fetchOrder", "uta", uta)
-	var paramsOmitted any = paramsRequest
+	var paramsOmitted map[string]any = paramsRequest
 	if uta == true {
-		paramsOmitted = this.Omit(paramsRequest, "uta")
+		paramsOmitted = this.OmitDict(paramsRequest, "uta")
 	}
 	if uta == true {
 
@@ -8536,9 +8541,18 @@ func (this *Kucoin) fetchSpotOrderBody(ch chan AsyncResult[Order], id string, op
 			response = r10.Value
 		}
 	}
-	var responseData any = this.SafeDict(response, "data")
+	var responseData map[string]any
+	responseData, _ = response["data"].(map[string]any)
 	if responseData == nil {
-		responseData = this.SafeDict(this.SafeList(response, "data", []any{}), 0, map[string]any{})
+		responseData = nil
+		var valList []any
+		valList, _ = response["data"].([]any)
+		if 0 < len(valList) {
+			responseData, _ = valList[0].(map[string]any)
+		}
+		if responseData == nil {
+			responseData = map[string]any{}
+		}
 	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, responseData), market)}
@@ -10141,12 +10155,14 @@ func (this *Kucoin) ParseSpotOrUtaTrade(trade any, optionalArgs ...any) map[stri
 	var nanoseconds *int64 = this.SafeInteger2(trade, "time", "ts")
 	var createdAt *int64 = this.SafeInteger(trade, "createdAt")
 	// if it's a historical v1 trade, the exchange returns timestamp in seconds
-	var timestamp any = createdAt
+	var timestamp *int64 = createdAt
 	if (this.SafeString(trade, "dealValue") != nil) && (createdAt != nil) {
-		timestamp = *createdAt * 1000
+		timestampVal := *createdAt * 1000
+		timestamp = &timestampVal
 	}
 	if nanoseconds != nil {
-		timestamp = this.ParseToInt(float64(*nanoseconds) / 1000000)
+		timestampVal2 := this.ParseToInt(float64(*nanoseconds) / 1000000)
+		timestamp = &timestampVal2
 	}
 	var priceString *string = this.SafeString2(trade, "price", "dealPrice")
 	var amountString *string = this.SafeString2(trade, "size", "amount")
@@ -10279,12 +10295,14 @@ func (this *Kucoin) ParseContractTrade(trade any, optionalArgs ...any) map[strin
 	var nanoseconds *int64 = this.SafeInteger(trade, "ts")
 	var createdAt *int64 = this.SafeInteger(trade, "createdAt")
 	// if it's a historical v1 trade, the exchange returns timestamp in seconds
-	var timestamp any = createdAt
+	var timestamp *int64 = createdAt
 	if (this.SafeString(trade, "dealValue") != nil) && (createdAt != nil) {
-		timestamp = *createdAt * 1000
+		timestampVal := *createdAt * 1000
+		timestamp = &timestampVal
 	}
 	if nanoseconds != nil {
-		timestamp = this.ParseToInt(float64(*nanoseconds) / 1000000)
+		timestampVal2 := this.ParseToInt(float64(*nanoseconds) / 1000000)
+		timestamp = &timestampVal2
 	}
 	var priceString *string = this.SafeString2(trade, "price", "dealPrice")
 	var amountString *string = this.SafeString2(trade, "size", "amount")
@@ -10715,25 +10733,27 @@ func (this *Kucoin) ParseTransaction(transaction map[string]any, optionalArgs ..
 			typeVar = "deposit"
 		}
 	}
-	var createdAtMs any
+	var createdAtMs *int64
 	if createdAt == nil {
 		createdAtMs = nil
 	} else {
-		createdAtMs = *createdAt * 1000
+		createdAtMsVal := *createdAt * 1000
+		createdAtMs = &createdAtMsVal
 	}
-	var updatedAtMs any
+	var updatedAtMs *int64
 	if updatedAt == nil {
 		updatedAtMs = nil
 	} else {
-		updatedAtMs = *updatedAt * 1000
+		updatedAtMsVal := *updatedAt * 1000
+		updatedAtMs = &updatedAtMsVal
 	}
-	var timestamp any
+	var timestamp *int64
 	if isV1 {
 		timestamp = createdAtMs
 	} else {
 		timestamp = createdAt
 	}
-	var updated any
+	var updated *int64
 	if isV1 {
 		updated = updatedAtMs
 	} else {
@@ -11502,7 +11522,7 @@ func (this *Kucoin) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 		data, _ = response["data"].(map[string]any)
 		var accounts, _ = data["accounts"].([]any)
 		for i := 0; i < len(accounts); i++ {
-			var balance any = accounts[i]
+			var balance, _ = accounts[i].(map[string]any)
 			var currencyId *string = this.SafeString(balance, "currency")
 			var codeInner *string = this.SafeCurrencyCode(currencyId)
 			if codeInner != nil {
@@ -12367,7 +12387,8 @@ func (this *Kucoin) ParseLedgerEntry(item map[string]any, optionalArgs ...any) L
 					}
 				}()
 				// try block:
-				var parsed any = this.ParseJson(context)
+				var parsed map[string]any
+				parsed, _ = this.ParseJson(context).(map[string]any)
 				var orderId *string = this.SafeString(parsed, "orderId")
 				var tradeId *string = this.SafeString(parsed, "tradeId")
 				// transactions only have an orderId but for trades we wish to use tradeId
@@ -14221,13 +14242,14 @@ func (this *Kucoin) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchFundingRateHistory", "uta", &uta)
 	var paramsOmitted map[string]any = this.OmitDict(paramsUta, "until")
 	var start *int64 = since
-	var end any = until
+	var end *int64 = until
 	if since == nil {
 		startValue := int64(0)
 		start = &startValue
 	}
 	if until == nil {
-		end = this.Milliseconds()
+		endVal := this.Milliseconds()
+		end = &endVal
 	}
 	var response map[string]any = nil
 	var resultKey string = "data"
@@ -14451,7 +14473,7 @@ func (this *Kucoin) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory
 	}
 	var fees []any = []any{}
 	for i := 0; i < len(dataList); i++ {
-		var listItem any = dataList[i]
+		var listItem, _ = dataList[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger2(listItem, "timePoint", "settlementTime")
 		var marketId *string = this.SafeString(listItem, "symbol")
 		fees = append(fees, map[string]any{

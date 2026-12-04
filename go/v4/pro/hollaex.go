@@ -845,17 +845,31 @@ func (this *Hollaex) HandleMessage(client ccxt.ClientInterface, message map[stri
 		this.HandlePong(client, message)
 		return
 	}
-	var methods map[string]any = map[string]any{
-		"trade":     this.HandleTrades,
-		"orderbook": this.HandleOrderBook,
-		"order":     this.HandleOrder,
-		"wallet":    this.HandleBalance,
-		"usertrade": this.HandleMyTrades,
+	var methods map[string]int = map[string]int{
+		"trade":     1,
+		"orderbook": 2,
+		"order":     3,
+		"wallet":    4,
+		"usertrade": 5,
 	}
 	var topic *string = this.SafeString(message, "topic")
-	var method any = this.SafeValue(methods, topic)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if topic != nil {
+		method = methods[*topic]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleTrades(client, message)
+		case 2:
+			this.HandleOrderBook(client, message)
+		case 3:
+			this.HandleOrder(client, message)
+		case 4:
+			this.HandleBalance(client, message)
+		case 5:
+			this.HandleMyTrades(client, message)
+		}
 	}
 }
 func (this *Hollaex) Ping(client ccxt.ClientInterface) any {

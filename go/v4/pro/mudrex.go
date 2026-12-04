@@ -184,11 +184,11 @@ func (this *Mudrex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	}
 	var request map[string]any = this.Extend(subscribe, params)
 
-	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")

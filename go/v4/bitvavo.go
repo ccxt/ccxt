@@ -762,7 +762,8 @@ func (this *Bitvavo) ParseCurrency(rawCurrency any) map[string]any {
 	//         },
 	//     ]
 	//
-	var fiatCurrencies any = this.HandleOption("fetchCurrencies", "fiatCurrencies", []any{})
+	var fiatCurrencies []any
+	fiatCurrencies, _ = this.HandleOption("fetchCurrencies", "fiatCurrencies", []any{}).([]any)
 	var id *string = this.SafeString(rawCurrency, "symbol")
 	var code *string = this.SafeCurrencyCode(id)
 	var isFiat bool = this.InArray(code, fiatCurrencies)

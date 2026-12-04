@@ -280,12 +280,12 @@ func (this *Bullish) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHash
  * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
  * @returns {any} status of the unwatch request
  */
-func (this *Bullish) UnsubscribePrivateAsync(topic string, subscribeHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Bullish) UnsubscribePrivateAsync(topic string, subscribeHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unsubscribePrivateBody(ch, topic, subscribeHash, optionalArgs...)
 	return ch
 }
-func (this *Bullish) unsubscribePrivateBody(ch chan ccxt.AsyncResult[any], topic string, subscribeHash string, optionalArgs ...any) any {
+func (this *Bullish) unsubscribePrivateBody(ch chan ccxt.AsyncResult[bool], topic string, subscribeHash string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var request map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -342,7 +342,19 @@ func (this *Bullish) unsubscribePrivateBody(ch chan ccxt.AsyncResult[any], topic
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
+	var resolved bool
+	switch resolvedBox := r1.Value.(type) {
+	case bool:
+		resolved = resolvedBox
+	case []any:
+		resolved = len(resolvedBox) > 0
+	case map[string]any:
+		resolved = true
+	case nil:
+	default:
+		panic(ccxt.ExchangeError("resolved value is not bool"))
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
 
@@ -868,19 +880,7 @@ func (this *Bullish) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalA
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Bullish) HandleOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -1088,19 +1088,7 @@ func (this *Bullish) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optiona
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Bullish) HandleMyTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -1443,19 +1431,7 @@ func (this *Bullish) unWatchPositionsBody(ch chan ccxt.AsyncResult[bool], option
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Bullish) HandlePositions(client ccxt.ClientInterface, message map[string]any) {

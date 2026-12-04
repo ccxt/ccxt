@@ -677,16 +677,28 @@ func (this *P2b) HandleMessage(client ccxt.ClientInterface, message map[string]a
 		return
 	}
 	var method *string = this.SafeString(message, "method")
-	var methods map[string]any = map[string]any{
-		"depth.update": this.HandleOrderBook,
-		"price.update": this.HandleTicker,
-		"kline.update": this.HandleOHLCV,
-		"state.update": this.HandleTicker,
-		"deals.update": this.HandleTrade,
+	var methods map[string]int = map[string]int{
+		"depth.update": 1,
+		"price.update": 2,
+		"kline.update": 3,
+		"state.update": 2,
+		"deals.update": 4,
 	}
-	var endpoint any = this.SafeValue(methods, method)
-	if endpoint != nil {
-		ccxt.CallDynamically(endpoint, client, message)
+	var endpoint int
+	if method != nil {
+		endpoint = methods[*method]
+	}
+	if endpoint != 0 {
+		switch endpoint {
+		case 1:
+			this.HandleOrderBook(client, message)
+		case 2:
+			this.HandleTicker(client, message)
+		case 3:
+			this.HandleOHLCV(client, message)
+		case 4:
+			this.HandleTrade(client, message)
+		}
 	}
 }
 func (this *P2b) HandleErrorMessage(client ccxt.ClientInterface, message map[string]any) bool {

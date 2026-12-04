@@ -4058,7 +4058,10 @@ func (this *Blofin) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string,
 	}
 	var market map[string]any = this.Market(symbol)
 	var request []any = []any{}
-	var method any = this.HandleOption("cancelOrders", "method", "privatePostTradeCancelBatchOrders")
+	var method string = "privatePostTradeCancelBatchOrders"
+	if methodOpt, _ := this.HandleOptionStringAndParams(map[string]any{}, "cancelOrders", "method", "privatePostTradeCancelBatchOrders"); methodOpt != nil {
+		method = *methodOpt
+	}
 	var clientOrderIds []string = this.ParseIds(this.SafeValue(params, "clientOrderId"))
 	var tpslIds []string = this.ParseIds(this.SafeValue(params, "tpslId"))
 	var trigger *bool = this.SafeBoolN(params, []any{"stop", "trigger", "tpsl"})

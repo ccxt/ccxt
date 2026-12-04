@@ -247,11 +247,11 @@ func (this *Aster) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 		"params": subscriptionArgs,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.Omit(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, this.Omit(paramsCallerMethodName, "callerMethodName")), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newTicker := r1.Value
+	var newTicker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var newTickerSymbol *string = this.SafeString(newTicker, "symbol")
@@ -488,11 +488,11 @@ func (this *Aster) watchMarkPricesBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 		"params": subscriptionArgs,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, paramsOmitted), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, paramsOmitted), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newTicker := r1.Value
+	var newTicker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var newTickerSymbol *string = this.SafeString(newTicker, "symbol")
@@ -731,11 +731,11 @@ func (this *Aster) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		"params": subscriptionArgs,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, params), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newTicker := r1.Value
+	var newTicker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var newTickerSymbol *string = this.SafeString(newTicker, "symbol")
@@ -1736,7 +1736,7 @@ func (this *Aster) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	symboltimeframestoredVariable := r1.Value
+	var symboltimeframestoredVariable []any = r1.Value
 	symbol := symboltimeframestoredVariable[0]
 	timeframe := symboltimeframestoredVariable[1]
 	stored := symboltimeframestoredVariable[2]
@@ -2276,7 +2276,7 @@ func (this *Aster) HandleBalance(client ccxt.ClientInterface, message map[string
 	var B, _ = messageValue["B"].([]any)
 	var wallet string = *this.SafeString(this.Options, "wallet", "wb")
 	for i := 0; i < len(B); i++ {
-		var entry any = B[i]
+		var entry, _ = B[i].(map[string]any)
 		var currencyId *string = this.SafeString(entry, "a")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
@@ -2371,24 +2371,14 @@ func (this *Aster) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position],
 		return nil
 	}
 
-	r3 := <-this.WatchMultiple(url, messageHashes, nil, []any{typeVar})
+	r3 := <-this.WatchMultipleList(url, messageHashes, nil, []any{typeVar})
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	newPositions := r3.Value
+	var newPositions []any = r3.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newPositions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
 		return nil
 	}
 
@@ -2482,7 +2472,7 @@ func (this *Aster) HandlePositions(client ccxt.ClientInterface, message map[stri
 	var rawPositions, _ = data["P"].([]any)
 	var newPositions []any = []any{}
 	for i := 0; i < len(rawPositions); i++ {
-		var rawPosition any = rawPositions[i]
+		var rawPosition, _ = rawPositions[i].(map[string]any)
 		var position map[string]any = this.ParseWsPosition(rawPosition)
 		var timestamp *int64 = this.SafeInteger(message, "E")
 		if position != nil {
@@ -2505,7 +2495,7 @@ func (this *Aster) HandlePositions(client ccxt.ClientInterface, message map[stri
 	var messageHashes []string = this.FindMessageHashes(ccxt.AsClient(client), messageHash)
 	if !this.IsEmpty(messageHashes) {
 		for i := 0; i < len(newPositions); i++ {
-			var position any = newPositions[i]
+			var position, _ = newPositions[i].(map[string]any)
 			var symbolMessageHash string = messageHash + "::" + *this.SafeString(position, "symbol", "")
 			client.Resolve(position, symbolMessageHash)
 		}
@@ -2971,7 +2961,7 @@ func (this *Aster) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		}
 	}
 	var rawStatus *string = this.SafeString(order, "X")
-	var status any = this.ParseOrderStatus(rawStatus)
+	var status *string = this.ParseOrderStatus(rawStatus)
 	var clientOrderId *string = this.SafeString2(order, "C", "caid")
 	if (clientOrderId == nil) || (len(*clientOrderId) == 0) {
 		clientOrderId = this.SafeString(order, "c")

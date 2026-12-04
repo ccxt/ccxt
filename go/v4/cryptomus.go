@@ -968,11 +968,11 @@ func (this *Cryptomus) createOrderBody(ch chan AsyncResult[Order], symbol string
 	var priceToString *string = this.NumberToString(price)
 	var paramsCost map[string]any = this.OmitDict(paramsOmitted, "cost")
 	var costParam *string = this.SafeString(paramsOmitted, "cost")
-	var cost any = costParam
+	var cost *string = costParam
 	var response map[string]any = nil
 	if typeVar == "market" {
 		requiresPriceAndParamsSlot0, requiresPriceAndParamsSlot1 := this.HandleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true)
-		var paramsMarket any = paramsCost
+		var paramsMarket map[string]any = paramsCost
 		if sideBuy {
 			paramsMarket = requiresPriceAndParamsSlot1
 		}

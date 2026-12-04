@@ -1053,9 +1053,9 @@ func (this *Bitget) unWatchChannelBody(ch chan ccxt.AsyncResult[bool], symbol st
 	uta, paramsUta := this.HandleOptionBoolAndParams(params, methodName, "uta", false)
 	privateChannel, paramsPrivateChannel := this.HandleOptionBoolAndParams(paramsUta, methodName, "privateChannel", false)
 	instType, paramsInstType := this.GetInstType(methodName, market, uta, paramsPrivateChannel)
-	var paramsRequest any = paramsInstType
+	var paramsRequest map[string]any = paramsInstType
 	if uta {
-		paramsRequest = this.Omit(this.Extend(paramsInstType, map[string]any{
+		paramsRequest = this.OmitDict(this.Extend(paramsInstType, map[string]any{
 			"uta": true,
 		}), "interval")
 	}
@@ -1617,7 +1617,7 @@ func (this *Bitget) HandleTrades(client ccxt.ClientInterface, message map[string
 	// fix chronological order by reversing
 	for i := 0; i < length; i++ {
 		var index int64 = (int64(length) - int64(i)) - 1
-		var rawTrade any = data[index]
+		var rawTrade, _ = data[index].(map[string]any)
 		var parsed map[string]any = this.ParseWsTrade(rawTrade, market)
 		stored.Append(parsed)
 	}
@@ -1826,7 +1826,7 @@ func (this *Bitget) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 	if hasSymbols {
 		market = this.GetMarketFromSymbols(symbolsNormalized)
 	}
-	var paramsInstType any = paramsUta
+	var paramsInstType map[string]any = paramsUta
 	if hasSymbols {
 		var instTypePtr *string = nil
 		instTypePtr, paramsInstType = this.GetInstType("watchPositions", market, uta, paramsUta)
@@ -1851,7 +1851,7 @@ func (this *Bitget) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 		channel = "position"
 	}
 	args[topicOrChannel] = channel
-	var paramsRequest any = paramsInstType
+	var paramsRequest map[string]any = paramsInstType
 	if uta {
 		paramsRequest = this.Extend(paramsInstType, map[string]any{
 			"uta": true,
@@ -2179,7 +2179,7 @@ func (this *Bitget) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 	}
 	var useSpotInstType bool = ((symbol == nil) && (typeVar != nil && *typeVar == "spot"))
 	var instType any = "SPOT"
-	var paramsInstType any = paramsSubType
+	var paramsInstType map[string]any = paramsSubType
 	if !useSpotInstType {
 		var instTypePtr *string = nil
 		instTypePtr, paramsInstType = this.GetInstType("watchOrders", market, uta, paramsSubType)
@@ -2228,7 +2228,7 @@ func (this *Bitget) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		topicOrChannel = "topic"
 	}
 	args[topicOrChannel] = channel
-	var paramsRequest any = paramsMarginMode
+	var paramsRequest map[string]any = paramsMarginMode
 	if uta {
 		paramsRequest = this.Extend(paramsMarginMode, map[string]any{
 			"uta": true,
@@ -2769,7 +2769,7 @@ func (this *Bitget) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 	uta, paramsUta := this.HandleOptionBoolAndParams(paramsMarketType, "watchMyTrades", "uta", false)
 	var useSpotInstType bool = ((symbol == nil) && (typeVar != nil && *typeVar == "spot"))
 	var instType any = "SPOT"
-	var paramsInstType any = paramsUta
+	var paramsInstType map[string]any = paramsUta
 	if !useSpotInstType {
 		var instTypePtr *string = nil
 		instTypePtr, paramsInstType = this.GetInstType("watchMyTrades", market, uta, paramsUta)
@@ -2791,7 +2791,7 @@ func (this *Bitget) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 		topicOrChannel = "topic"
 	}
 	args[topicOrChannel] = "fill"
-	var paramsRequest any = paramsInstType
+	var paramsRequest map[string]any = paramsInstType
 	if uta {
 		paramsRequest = this.Extend(paramsInstType, map[string]any{
 			"uta": true,
@@ -3023,7 +3023,7 @@ func (this *Bitget) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 		topicOrChannel = "topic"
 	}
 	args[topicOrChannel] = channel
-	var paramsRequest any = paramsInstType
+	var paramsRequest map[string]any = paramsInstType
 	if isStockOrUta {
 		paramsRequest = this.Extend(paramsInstType, map[string]any{
 			"uta": true,

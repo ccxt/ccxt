@@ -1086,7 +1086,7 @@ func (this *Bitfinex) HandleOrderBook(client ccxt.ClientInterface, message []any
 				deltas, _ = message[1].([]any)
 			}
 			for i := 0; i < len(deltas); i++ {
-				var rawDelta any = deltas[i]
+				var rawDelta, _ = deltas[i].([]any)
 				var delta2 *float64 = this.SafeNumber(rawDelta, 2)
 				var size any
 				if (delta2 != nil) && (!(*delta2 >= 0)) {
@@ -1946,15 +1946,27 @@ func (this *Bitfinex) HandleMessage(client ccxt.ClientInterface, message map[str
 	//
 	var event *string = this.SafeString(message, "event")
 	if event != nil {
-		var methods map[string]any = map[string]any{
-			"info":         this.HandleSystemStatus,
-			"subscribed":   this.HandleSubscriptionStatus,
-			"unsubscribed": this.HandleUnsubscriptionStatus,
-			"auth":         this.HandleAuthenticationMessage,
+		var methods map[string]int = map[string]int{
+			"info":         1,
+			"subscribed":   2,
+			"unsubscribed": 3,
+			"auth":         4,
 		}
-		var method any = this.SafeValue(methods, event)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if event != nil {
+			method = methods[*event]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleSystemStatus(client, message)
+			case 2:
+				this.HandleSubscriptionStatus(client, message)
+			case 3:
+				this.HandleUnsubscriptionStatus(client, message)
+			case 4:
+				this.HandleAuthenticationMessage(client, message)
+			}
 		}
 	}
 }

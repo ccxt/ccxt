@@ -453,7 +453,7 @@ func (this *Toobit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	symboltimeframestoredVariable := r1.Value
+	var symboltimeframestoredVariable []any = r1.Value
 	symbol := symboltimeframestoredVariable[0]
 	timeframe := symboltimeframestoredVariable[1]
 	stored := symboltimeframestoredVariable[2]
@@ -628,11 +628,11 @@ func (this *Toobit) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		"event":  "sub",
 	}
 
-	r1 := <-this.WatchMultiple(*this.SafeString(this.UrlsApi["ws"], "common", "")+"/quote/ws/v1", messageHashes, this.Extend(request, params), messageHashes)
+	r1 := <-this.WatchMultipleMap(*this.SafeString(this.UrlsApi["ws"], "common", "")+"/quote/ws/v1", messageHashes, this.Extend(request, params), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -1062,7 +1062,7 @@ func (this *Toobit) HandleBalance(client ccxt.ClientInterface, message map[strin
 		typeBalance["datetime"] = nil
 	}
 	for i := 0; i < len(data); i++ {
-		var balance any = data[i]
+		var balance, _ = data[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "a")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
@@ -1446,24 +1446,14 @@ func (this *Toobit) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 		return nil
 	}
 
-	r3 := <-this.Watch(url, messageHash, nil, messageHash)
+	r3 := <-this.WatchList(url, messageHash, nil, messageHash)
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	newPositions := r3.Value
+	var newPositions []any = r3.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newPositions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
 		return nil
 	}
 

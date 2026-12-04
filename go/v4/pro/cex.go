@@ -423,11 +423,11 @@ func (this *Cex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticke
 	}
 	var request map[string]any = this.DeepExtend(message, params)
 
-	r1 := <-this.Watch(url, messageHash, request, messageHash)
+	r1 := <-this.WatchMap(url, messageHash, request, messageHash)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	var tickerSymbol *string = this.SafeString(ticker, "symbol")
 	if (symbolsNormalized != nil) && !this.InArray(tickerSymbol, symbolsNormalized) {
 
@@ -1017,10 +1017,13 @@ func (this *Cex) HandleOrderUpdate(client ccxt.ClientInterface, message map[stri
 	}
 	var storedOrders ccxt.WsArrayCache = this.Orders
 	var ordersBySymbol map[string]any = storedOrders.(*ccxt.ArrayCache).Hashmap[symbol]
-	var order any = this.SafeDict(ordersBySymbol, orderId)
+	var order map[string]any
+	if orderId != nil {
+		order, _ = ordersBySymbol[*orderId].(map[string]any)
+	}
 	if order == nil {
 		// market comes from safeMarket, so the parser never takes its undefined returns here
-		order = this.ParseWsOrderUpdate(data, market)
+		order, _ = this.ParseWsOrderUpdate(data, market).(map[string]any)
 	}
 	var orderUpdate map[string]any = map[string]any{}
 	orderUpdate["remaining"] = remains
@@ -1656,11 +1659,11 @@ func (this *Cex) fetchOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id strin
 		"data": data,
 	}
 
-	r2 := <-this.Watch(url, messageHash, request, messageHash)
+	r2 := <-this.WatchMap(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
 	return nil
@@ -1720,11 +1723,11 @@ func (this *Cex) fetchOpenOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], o
 		"data": data,
 	}
 
-	r2 := <-this.Watch(url, messageHash, request, messageHash)
+	r2 := <-this.WatchList(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response []any = r2.Value
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.ParseOrders(response, market, since, limit, params))}
 	return nil
@@ -1786,11 +1789,11 @@ func (this *Cex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol 
 		"data": data,
 	}
 
-	r2 := <-this.Watch(url, messageHash, request, messageHash)
+	r2 := <-this.WatchMap(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	rawOrder := r2.Value
+	var rawOrder map[string]any = r2.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, rawOrder), market)}
 	return nil
@@ -1858,11 +1861,11 @@ func (this *Cex) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string
 		"data": data,
 	}
 
-	r2 := <-this.Watch(url, messageHash, request, messageHash, messageHash)
+	r2 := <-this.WatchMap(url, messageHash, request, messageHash, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
 	return nil
@@ -1917,11 +1920,11 @@ func (this *Cex) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id stri
 		"data": data,
 	}
 
-	r2 := <-this.Watch(url, messageHash, request, messageHash, messageHash)
+	r2 := <-this.WatchMap(url, messageHash, request, messageHash, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
 	return nil
@@ -2069,32 +2072,66 @@ func (this *Cex) HandleMessage(client ccxt.ClientInterface, message map[string]a
 		return
 	}
 	var event *string = this.SafeString(message, "e")
-	var handlers map[string]any = map[string]any{
-		"auth":                     this.HandleAuthenticationMessage,
-		"connected":                this.HandleConnected,
-		"tick":                     this.HandleTicker,
-		"ticker":                   this.HandleTicker,
-		"init-ohlcv-data":          this.HandleInitOHLCV,
-		"ohlcv24":                  this.HandleOHLCV24,
-		"ohlcv1m":                  this.HandleOHLCV1m,
-		"ohlcv":                    this.HandleOHLCV,
-		"get-balance":              this.HandleBalance,
-		"order-book-subscribe":     this.HandleOrderBookSnapshot,
-		"md_update":                this.HandleOrderBookUpdate,
-		"open-orders":              this.ResolveData,
-		"order":                    this.HandleOrderUpdate,
-		"history-update":           this.HandleTrade,
-		"history":                  this.HandleTradesSnapshot,
-		"tx":                       this.HandleTransaction,
-		"place-order":              this.ResolveData,
-		"cancel-replace-order":     this.ResolveData,
-		"cancel-order":             this.ResolveData,
-		"mass-cancel-place-orders": this.ResolveData,
-		"get-order":                this.ResolveData,
+	var handlers map[string]int = map[string]int{
+		"auth":                     1,
+		"connected":                2,
+		"tick":                     3,
+		"ticker":                   3,
+		"init-ohlcv-data":          4,
+		"ohlcv24":                  5,
+		"ohlcv1m":                  6,
+		"ohlcv":                    7,
+		"get-balance":              8,
+		"order-book-subscribe":     9,
+		"md_update":                10,
+		"open-orders":              11,
+		"order":                    12,
+		"history-update":           13,
+		"history":                  14,
+		"tx":                       15,
+		"place-order":              11,
+		"cancel-replace-order":     11,
+		"cancel-order":             11,
+		"mass-cancel-place-orders": 11,
+		"get-order":                11,
 	}
-	var handler any = this.SafeValue(handlers, event)
-	if handler != nil {
-		ccxt.CallDynamically(handler, client, message)
+	var handler int
+	if event != nil {
+		handler = handlers[*event]
+	}
+	if handler != 0 {
+		switch handler {
+		case 1:
+			this.HandleAuthenticationMessage(client, message)
+		case 2:
+			this.HandleConnected(client, message)
+		case 3:
+			this.HandleTicker(client, message)
+		case 4:
+			this.HandleInitOHLCV(client, message)
+		case 5:
+			this.HandleOHLCV24(client, message)
+		case 6:
+			this.HandleOHLCV1m(client, message)
+		case 7:
+			this.HandleOHLCV(client, message)
+		case 8:
+			this.HandleBalance(client, message)
+		case 9:
+			this.HandleOrderBookSnapshot(client, message)
+		case 10:
+			this.HandleOrderBookUpdate(client, message)
+		case 11:
+			this.ResolveData(client, message)
+		case 12:
+			this.HandleOrderUpdate(client, message)
+		case 13:
+			this.HandleTrade(client, message)
+		case 14:
+			this.HandleTradesSnapshot(client, message)
+		case 15:
+			this.HandleTransaction(client, message)
+		}
 	}
 }
 func (this *Cex) HandleAuthenticationMessage(client ccxt.ClientInterface, message map[string]any) {

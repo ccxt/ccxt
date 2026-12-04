@@ -1647,14 +1647,8 @@ func (this *Mexc) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 		panic(r1.Err)
 	}
 	var spotMarketswapMarketVariable [][]any = StructListsToLists(r1.Value, MarketInterfaceToMap)
-	var spotMarket any = nil
-	if spotMarketswapMarketVariable[0] != nil {
-		spotMarket = spotMarketswapMarketVariable[0]
-	}
-	var swapMarket any = nil
-	if spotMarketswapMarketVariable[1] != nil {
-		swapMarket = spotMarketswapMarketVariable[1]
-	}
+	var spotMarket []any = spotMarketswapMarketVariable[0]
+	var swapMarket []any = spotMarketswapMarketVariable[1]
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(spotMarket, swapMarket))}
 	return nil

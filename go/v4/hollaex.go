@@ -2927,7 +2927,7 @@ func (this *Hollaex) Sign(path string, optionalArgs ...any) map[string]any {
 		requestHeaders["api-signature"] = signature
 	}
 	var bodyResult any = requestBody
-	var headersResult any = requestHeaders
+	var headersResult map[string]any = requestHeaders
 	return map[string]any{
 		"url":     url,
 		"method":  method,

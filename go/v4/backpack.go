@@ -944,7 +944,7 @@ func (this *Backpack) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	}
 	if includeRfq {
 		for i := 0; i < len(securities); i++ {
-			var security any = securities[i]
+			var security, _ = securities[i].(map[string]any)
 			var assetId *string = this.SafeString(security, "asset")
 			if assetId == nil {
 				continue
@@ -1312,12 +1312,12 @@ func (this *Backpack) fetchSecuritiesBody(ch chan AsyncResult[[]map[string]any],
  * @param {boolean} [params.stock] selects tokenized stock data; inferred from symbol when omitted
  * @returns {object} indicative quote with availability, session constraints and non-guaranteed prices
  */
-func (this *Backpack) FetchStockIndicativeQuoteAsync(symbol *string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Backpack) FetchStockIndicativeQuoteAsync(symbol *string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.fetchStockIndicativeQuoteBody(ch, symbol, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Backpack) fetchStockIndicativeQuoteBody(ch chan AsyncResult[any], symbol *string, side string, amount any, optionalArgs ...any) any {
+func (this *Backpack) fetchStockIndicativeQuoteBody(ch chan AsyncResult[map[string]any], symbol *string, side string, amount any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1349,7 +1349,7 @@ func (this *Backpack) fetchStockIndicativeQuoteBody(ch chan AsyncResult[any], sy
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ch <- AsyncResult[any]{Value: r1.Raw}
+	ch <- AsyncResult[map[string]any]{Value: r1.Value}
 	return nil
 }
 
@@ -1485,7 +1485,7 @@ func (this *Backpack) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fro
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		initialQuote, _ := r1.Value.(map[string]any)
+		var initialQuote map[string]any = r1.Value
 		var initialPrice *string = this.SafeString(initialQuote, "price")
 		if !(*this.SafeBool(initialQuote, "available", false)) || (initialPrice == nil) {
 			panic(InvalidOrder(this.Id + " fetchConvertQuote() stock indicative quote unavailable: " + *this.SafeString(initialQuote, "reason", "priceUnavailable")))
@@ -1514,15 +1514,15 @@ func (this *Backpack) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fro
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	quote := r2.Value
+	var quote map[string]any = r2.Value
 	if !(*this.SafeBool(quote, "available", false)) || (this.SafeString(quote, "price") == nil) {
 		panic(InvalidOrder(this.Id + " fetchConvertQuote() stock indicative quote unavailable: " + *this.SafeString(quote, "reason", "priceUnavailable")))
 	}
 	if !fromIsBase {
 		var quoteQuantity *string = this.SafeString(quote, "quoteQuantity")
 		var quantityFilter map[string]any
-		if quoteMap, ok := quote.(map[string]any); ok {
-			quantityFilter, _ = quoteMap["quantityFilter"].(map[string]any)
+		if quote != nil {
+			quantityFilter, _ = quote["quantityFilter"].(map[string]any)
 		}
 		var stepSize *string = this.SafeString(quantityFilter, "stepSize")
 		if (quoteQuantity != nil) && (stepSize != nil) && Precise.StringGt(quoteQuantity, this.NumberToString(amount)) {
@@ -1621,7 +1621,7 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		accepted := r1.Value
+		var accepted map[string]any = r1.Value
 
 		ch <- AsyncResult[Conversion]{Value: this.ParseConversion(accepted, this.Currency(&fromCode), this.Currency(&toCode))}
 		return nil
@@ -1652,7 +1652,10 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 				if r2.Err != nil {
 					panic(r2.Err)
 				}
-				indicative := r2.Value
+				var indicative any = nil
+				if r2.Value != nil {
+					indicative = r2.Value
+				}
 				if !(*this.SafeBool(indicative, "available", false)) {
 					panic(InvalidOrder(this.Id + " createConvertTrade() stock indicative quote unavailable: " + *this.SafeString(indicative, "reason", "priceUnavailable")))
 				}
@@ -1676,7 +1679,10 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 			if r3.Err != nil {
 				panic(r3.Err)
 			}
-			indicative := r3.Value
+			var indicative any = nil
+			if r3.Value != nil {
+				indicative = r3.Value
+			}
 			if !(*this.SafeBool(indicative, "available", false)) {
 				panic(InvalidOrder(this.Id + " createConvertTrade() stock indicative quote unavailable: " + *this.SafeString(indicative, "reason", "priceUnavailable")))
 			}
@@ -1720,10 +1726,7 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 	if r4.Err != nil {
 		panic(r4.Err)
 	}
-	var order any = nil
-	if r4.Value != nil {
-		order = r4.Value
-	}
+	var order map[string]any = r4.Value
 
 	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(order, this.Currency(&fromCode), this.Currency(&toCode))}
 	return nil
@@ -1885,7 +1888,7 @@ func (this *Backpack) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	}
 	var stockExplicitlyDisabled bool = !(*this.SafeBool2(params, "stock", "defaultStock", true))
 	var needsExternalRfqTickers bool = (source == "Venue") && (this.SafeString(query, "source") == nil) && hasRfqSymbol && !stockExplicitlyDisabled
-	var requestParams any = query
+	var requestParams map[string]any = query
 	if (source == "External") && (stockOnly || hasStockSymbol) && !stockExplicitlyDisabled {
 		requestParams = this.Extend(query, map[string]any{
 			"stock": true,
@@ -2486,7 +2489,7 @@ func (this *Backpack) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 	var rates []any = []any{}
 	var rawRates []any = this.ToArray(response)
 	for i := 0; i < len(rawRates); i++ {
-		var rate any = rawRates[i]
+		var rate, _ = rawRates[i].(map[string]any)
 		var datetime *string = this.SafeString(rate, "intervalEndTimestamp")
 		var timestamp *int64 = this.Parse8601(datetime)
 		rates = append(rates, map[string]any{
@@ -2903,7 +2906,8 @@ func (this *Backpack) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	}
 	var response map[string]any = r1.Value
 	if stock {
-		var securities any = this.SafeList(this.Options, "securities")
+		var securities []any
+		securities, _ = this.Options["securities"].([]any)
 		if securities == nil {
 
 			r2 := <-this.FetchSecuritiesAsync()
@@ -3524,7 +3528,7 @@ func (this *Backpack) createRfqOrderBody(ch chan AsyncResult[map[string]any], sy
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		indicative, _ := r1.Value.(map[string]any)
+		var indicative map[string]any = r1.Value
 		var indicativePrice *string = this.SafeString(indicative, "price")
 		if !(*this.SafeBool(indicative, "available", false)) || (indicativePrice == nil) {
 			panic(InvalidOrder(this.Id + " createOrder() stock indicative quote unavailable: " + *this.SafeString(indicative, "reason", "priceUnavailable")))
@@ -3588,12 +3592,12 @@ func (this *Backpack) createRfqOrderBody(ch chan AsyncResult[map[string]any], sy
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *Backpack) AcceptRfqQuoteAsync(id string, quoteId string, symbol *string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Backpack) AcceptRfqQuoteAsync(id string, quoteId string, symbol *string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.acceptRfqQuoteBody(ch, id, quoteId, symbol, optionalArgs...)
 	return ch
 }
-func (this *Backpack) acceptRfqQuoteBody(ch chan AsyncResult[any], id string, quoteId string, symbol *string, optionalArgs ...any) any {
+func (this *Backpack) acceptRfqQuoteBody(ch chan AsyncResult[map[string]any], id string, quoteId string, symbol *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3619,7 +3623,7 @@ func (this *Backpack) acceptRfqQuoteBody(ch chan AsyncResult[any], id string, qu
 	}
 	var response map[string]any = r1.Value
 
-	ch <- AsyncResult[any]{Value: OrderToMap(this.ParseOrder(response, market))}
+	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(response, market))}
 	return nil
 }
 
@@ -4854,7 +4858,7 @@ func (this *Backpack) FetchStockIndicativeQuote(symbol *string, side string, amo
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	var res map[string]any = r.Value
 	return res, nil
 }
 

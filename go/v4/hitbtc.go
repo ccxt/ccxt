@@ -1079,7 +1079,7 @@ func (this *Hitbtc) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	//        },
 	//    }
 	//
-	var enhancedArray any = this.AddKeyInArrayItems(response, "_coin_id")
+	var enhancedArray []any = this.AddKeyInArrayItems(response, "_coin_id")
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(enhancedArray)}
 	return nil

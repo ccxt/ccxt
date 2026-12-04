@@ -2131,7 +2131,7 @@ func (this *Kraken) HandleOrders(client ccxt.ClientInterface, message map[string
 			if id != nil {
 				previousOrder, _ = previousOrders[*id].(map[string]any)
 			}
-			var newOrder any = parsed
+			var newOrder map[string]any = parsed
 			if previousOrder != nil {
 				var newRawOrder map[string]any = this.Extend(previousOrder["info"], parsed["info"])
 				newOrder = this.ParseWsOrder(newRawOrder)
@@ -2559,36 +2559,74 @@ func (this *Kraken) HandleMessage(client ccxt.ClientInterface, message map[strin
 			}
 			channel = &channelStr
 		}
-		var methods map[string]any = map[string]any{
-			"balances": this.HandleBalance,
-			"book":     this.HandleOrderBook,
-			"ohlc":     this.HandleOHLCV,
-			"ticker":   this.HandleTicker,
-			"trade":    this.HandleTrades,
-			"myTrades": this.HandleMyTrades,
-			"orders":   this.HandleOrders,
+		var methods map[string]int = map[string]int{
+			"balances": 1,
+			"book":     2,
+			"ohlc":     3,
+			"ticker":   4,
+			"trade":    5,
+			"myTrades": 6,
+			"orders":   7,
 		}
-		var method any = this.SafeValue(methods, channel)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if channel != nil {
+			method = methods[*channel]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleBalance(client, message)
+			case 2:
+				this.HandleOrderBook(client, message)
+			case 3:
+				this.HandleOHLCV(client, message)
+			case 4:
+				this.HandleTicker(client, message)
+			case 5:
+				this.HandleTrades(client, message)
+			case 6:
+				this.HandleMyTrades(client, message)
+			case 7:
+				this.HandleOrders(client, message)
+			}
 		}
 	}
 	if this.HandleErrorMessage(client, message) == true {
 		var event *string = this.SafeString2(message, "event", "method")
-		var methods map[string]any = map[string]any{
-			"heartbeat":          this.HandleHeartbeat,
-			"systemStatus":       this.HandleSystemStatus,
-			"subscriptionStatus": this.HandleSubscriptionStatus,
-			"unsubscribe":        this.HandleUnsubscriptionStatus,
-			"add_order":          this.HandleCreateEditOrder,
-			"amend_order":        this.HandleCreateEditOrder,
-			"cancel_order":       this.HandleCancelOrder,
-			"cancel_all":         this.HandleCancelAllOrders,
-			"pong":               this.HandlePong,
+		var methods map[string]int = map[string]int{
+			"heartbeat":          1,
+			"systemStatus":       2,
+			"subscriptionStatus": 3,
+			"unsubscribe":        4,
+			"add_order":          5,
+			"amend_order":        5,
+			"cancel_order":       6,
+			"cancel_all":         7,
+			"pong":               8,
 		}
-		var method any = this.SafeValue(methods, event)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if event != nil {
+			method = methods[*event]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleHeartbeat(client, message)
+			case 2:
+				this.HandleSystemStatus(client, message)
+			case 3:
+				this.HandleSubscriptionStatus(client, message)
+			case 4:
+				this.HandleUnsubscriptionStatus(client, message)
+			case 5:
+				this.HandleCreateEditOrder(client, message)
+			case 6:
+				this.HandleCancelOrder(client, message)
+			case 7:
+				this.HandleCancelAllOrders(client, message)
+			case 8:
+				this.HandlePong(client, message)
+			}
 		}
 	}
 }

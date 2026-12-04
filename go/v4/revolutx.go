@@ -493,9 +493,10 @@ func (this *Revolutx) ParseCurrency(currency any) map[string]any {
 	} else {
 		typeVar = "fiat"
 	}
-	var precision any
+	var precision *float64
 	if scale != nil {
-		precision = math.Pow(10, float64((-*scale)))
+		precisionVal := math.Pow(10, float64((-*scale)))
+		precision = &precisionVal
 	} else {
 		precision = nil
 	}
@@ -1167,7 +1168,7 @@ func (this *Revolutx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 		account["free"] = this.SafeString(balance, "available")
 		var reserved *string = this.SafeString(balance, "reserved")
 		var staked *string = this.SafeString(balance, "staked")
-		var used any = reserved
+		var used *string = reserved
 		if staked != nil {
 			if reserved == nil {
 				used = staked

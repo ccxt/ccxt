@@ -1201,7 +1201,7 @@ func (this *Modetrade) ParseWsOrder(order any, optionalArgs ...any) map[string]a
 		remaining = ccxt.Precise.StringSub(remaining, totalExecQuantity)
 	}
 	var rawStatus *string = this.SafeString(order, "status")
-	var status any = this.ParseOrderStatus(rawStatus)
+	var status *string = this.ParseOrderStatus(rawStatus)
 	var trades any = nil
 	var clientOrderId *string = this.SafeString(order, "clientOrderId")
 	var triggerPrice *float64 = this.SafeNumber(order, "triggerPrice")

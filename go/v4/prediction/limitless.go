@@ -451,10 +451,10 @@ func (this *Limitless) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketIn
 	// into regular rows before parsing (a group row itself has no tokens)
 	var expandedRaw []any = this.ExpandGroupRows(allRaw)
 	for i := 0; i < len(expandedRaw); i++ {
-		var raw any = expandedRaw[i]
+		var raw, _ = expandedRaw[i].(map[string]any)
 		var groupId *string = this.SafeStringN(raw, []any{"groupSlug", "groupId"}, this.SafeString(raw, "slug"))
 		var eventKey string = this.ShortenSlug(groupId)
-		var m any = this.ParseMarket(raw)
+		var m map[string]any = this.ParseMarket(raw)
 		markets = append(markets, m)
 		if eventKey != "" {
 			var eventGroup, _ = eventGroups[eventKey].(map[string]any)
@@ -659,7 +659,7 @@ func (this *Limitless) ParseMarket(raw any) map[string]any {
 		// effectively-final copies for the object literal below (Java cannot capture a
 		// reassigned local into the anonymous inner class it emits for a map literal)
 		var winner *bool = winnerRaw
-		var settleFraction any = settleFractionRaw
+		var settleFraction *int = settleFractionRaw
 		outcomes = append(outcomes, map[string]any{
 			"outcome":        outcomeHandle,
 			"outcomeId":      tokenId,
@@ -1076,7 +1076,8 @@ func (this *Limitless) ParseEvent(event map[string]any) map[string]any {
 	var markets []any = []any{}
 	var rawMarkets, _ = event["markets"].([]any)
 	// aggregate 24h volume across the markets so sort by volume works
-	var totalVolume any = 0
+	totalVolumeInit := float64(0)
+	var totalVolume *float64 = &totalVolumeInit
 	for i := 0; i < len(rawMarkets); i++ {
 		var rawMarket any = rawMarkets[i]
 		// an already-parsed ccxt market row carries the unified 'market' handle + outcomes
@@ -1100,7 +1101,7 @@ func (this *Limitless) ParseEvent(event map[string]any) map[string]any {
 		}
 		// use volumeFormatted (human units) — the raw `volume` is 1e-6 fixed-point, which would
 		// make the event volume 1,000,000x too big and useless for cross-venue ranking
-		totalVolume = this.Sum(totalVolume, this.SafeNumber(marketInfo, "volumeFormatted", 0))
+		totalVolume = this.SumFloat64(totalVolume, this.SafeNumber(marketInfo, "volumeFormatted", 0))
 	}
 	return this.Extend(map[string]any{
 		"id":               groupId,
@@ -2408,7 +2409,8 @@ func (this *Limitless) ParsePredictionOrder(order map[string]any, optionalArgs .
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var data, _ = order["data"].(map[string]any)
-	var rawOrder, _ = data["order"].(map[string]any)
+	var rawOrder map[string]any
+	rawOrder, _ = data["order"].(map[string]any)
 	if rawOrder == nil {
 		rawOrder = order
 	}
@@ -2780,7 +2782,7 @@ func (this *Limitless) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var makerAmount any = nil
 	var takerAmount any = nil
 	var isMarket bool = (typeVar == "market")
-	var postOnly any = false
+	var postOnly bool = false
 	postOnly, paramsValue = this.HandlePostOnly(isMarket, false, paramsValue)
 	var timeInForce *string = this.SafeString(paramsValue, "timeInForce")
 	paramsValue = this.OmitDict(paramsValue, "timeInForce")
@@ -2940,7 +2942,17 @@ func (this *Limitless) SignMessage(message any, privateKey string) string {
 func (this *Limitless) SignEvmTransaction(tx map[string]any, privateKey string) string {
 	// builds and signs an EIP-1559 (type 0x02) transaction, returning the signed raw tx hex
 	var accessList string = this.RlpEncodeList([]any{})
-	var fields []any = []any{this.RlpEncodeBytes(this.IntToRlpHex(this.SafeInteger(tx, "chainId"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "nonce"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxPriorityFeePerGas"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxFeePerGas"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "gasLimit"))), this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "to"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "value", "0x0"))), this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "data", "0x"))), accessList}
+	var fields []any = []any{
+		this.RlpEncodeBytes(this.IntToRlpHex(this.SafeInteger(tx, "chainId"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "nonce"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxPriorityFeePerGas"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxFeePerGas"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "gasLimit"))),
+		this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "to"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "value", "0x0"))),
+		this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "data", "0x"))),
+		accessList,
+	}
 	var payload string = "02" + this.RlpEncodeList(fields)
 	var hashHex string = this.HashString(this.Base16ToBinary(payload), ccxt.Keccak, "hex")
 	var signature map[string]any = ccxt.Ecdsa(hashHex, this.Remove0xPrefix(privateKey), ccxt.Secp256k1, nil)
@@ -3521,7 +3533,7 @@ func (this *Limitless) ParsePredictionTrade(trade map[string]any, optionalArgs .
 		label = "yes"
 	}
 	labelStr := label
-	var outcome any = this.GetOutcomeBySlugAndLabel(slug, &labelStr, market)
+	var outcome map[string]any = this.GetOutcomeBySlugAndLabel(slug, &labelStr, market)
 	var tradeOutcome *string = this.SafeString(outcome, "outcome")
 	var literal269441 map[string]any = map[string]any{
 		"id":           id,
@@ -3549,7 +3561,7 @@ func (this *Limitless) ParsePredictionTrade(trade map[string]any, optionalArgs .
 	}
 	return this.SafePredictionTrade(literal269441)
 }
-func (this *Limitless) GetOutcomeBySlugAndLabel(slug *string, label *string, optionalArgs ...any) any {
+func (this *Limitless) GetOutcomeBySlugAndLabel(slug *string, label *string, optionalArgs ...any) map[string]any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var mkt map[string]any = this.SafeMarket(slug, market)
@@ -3720,7 +3732,7 @@ func (this *Limitless) GetPositionFromClobEntry(label *string, entry map[string]
 	}
 	var rawMarket, _ = entry["market"].(map[string]any)
 	var slug *string = this.SafeString(rawMarket, "slug")
-	var outcomeObj any = this.GetOutcomeBySlugAndLabel(slug, label)
+	var outcomeObj map[string]any = this.GetOutcomeBySlugAndLabel(slug, label)
 	var parsed map[string]any = this.ParsePredictionPosition(position, outcomeObj)
 	parsed["contracts"] = this.ParseNumber(this.ApplyScale(contracts, false))
 	var latestTrade, _ = entry["latestTrade"].(map[string]any)
@@ -3901,7 +3913,7 @@ func (this *Limitless) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	var expandedMarkets []any = this.ExpandGroupRows(rawMarkets)
 	var rawMarketsLength int = len(expandedMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var raw any = expandedMarkets[i]
+		var raw, _ = expandedMarkets[i].(map[string]any)
 		var groupId *string = this.SafeStringN(raw, []any{"groupSlug", "groupId"}, this.SafeString(raw, "slug"))
 		var eventKey string = this.ShortenSlug(groupId)
 		var m map[string]any = this.ParseMarket(raw)

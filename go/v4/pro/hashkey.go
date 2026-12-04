@@ -573,10 +573,7 @@ func (this *Hashkey) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var r1ValueBox any = nil
-	if r1.Value != nil {
-		r1ValueBox = r1.Value
-	}
+	var r1ValueBox []any = r1.Value
 	var orders ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1ValueBox)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
@@ -642,11 +639,11 @@ func (this *Hashkey) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var timestamp *int64 = this.SafeInteger(order, "O")
 	var rawSide *string = this.SafeStringLower(order, "S")
-	var side any = this.ParseOrderSideValue(rawSide)
+	var side *string = this.ParseOrderSideValue(rawSide)
 	var rawType *string = this.SafeString(order, "o")
 	var rawTimeInForce *string = this.SafeString(order, "f")
-	var timeInForce any = this.ParseOrderTimeInForceValue(rawType, rawTimeInForce)
-	var typeVar any = this.ParseOrderType(rawType)
+	var timeInForce *string = this.ParseOrderTimeInForceValue(rawType, rawTimeInForce)
+	var typeVar *string = this.ParseOrderType(rawType)
 	if *this.SafeBool(marketResolved, "contract", false) {
 		typeVar = nil
 	}
@@ -733,10 +730,7 @@ func (this *Hashkey) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var r1ValueBox1 any = nil
-	if r1.Value != nil {
-		r1ValueBox1 = r1.Value
-	}
+	var r1ValueBox1 []any = r1.Value
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1ValueBox1)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
@@ -907,24 +901,14 @@ func (this *Hashkey) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 	}
 	var url string = this.GetPrivateUrl(listenKey)
 
-	r2 := <-this.WatchMultiple(url, messageHashes, nil, messageHashes)
+	r2 := <-this.WatchMultipleList(url, messageHashes, nil, messageHashes)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	positions := r2.Value
+	var positions []any = r2.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := positions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(positions)}
 		return nil
 	}
 

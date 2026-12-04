@@ -781,7 +781,7 @@ func (this *Xt) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes47515 := r1.Value
+	var retRes47515 bool = r1.Value
 	ch <- ccxt.AsyncResult[bool]{Value: retRes47515}
 	return nil
 }

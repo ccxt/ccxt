@@ -2337,7 +2337,8 @@ func (this *Grvt) ParseTransaction(transaction map[string]any, optionalArgs ...a
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
 	var metaData *string = this.OmitZero(this.SafeString(transaction, "transfer_metadata"))
 	if metaData != nil {
-		var parsedMeta any = this.ParseJson(metaData)
+		var parsedMeta map[string]any
+		parsedMeta, _ = this.ParseJson(metaData).(map[string]any)
 		direction = this.SafeStringLower(parsedMeta, "direction")
 		txId = this.SafeString(parsedMeta, "provider_tx_id")
 		networkCode = this.NetworkIdToCode(this.SafeString(parsedMeta, "chainid"), code)
@@ -2481,12 +2482,13 @@ func (this *Grvt) FilterTransfersByType(transfers []any, transferType string, on
 	var matchedResults []any = []any{}
 	var nonMatchedResults []any = []any{}
 	for i := 0; i < len(transfers); i++ {
-		var transfer any = transfers[i]
+		var transfer, _ = transfers[i].(map[string]any)
 		var fromAccount string = *this.SafeString(transfer, "fromAccount", "")
 		var toAccount string = *this.SafeString(transfer, "toAccount", "")
 		if (onlyMainAccount && (fromAccount == "0") && (toAccount == "0")) || (!onlyMainAccount && ((fromAccount != "0") || (toAccount != "0"))) {
 			var metadata *string = this.SafeString(this.SafeDict(transfer, "info", map[string]any{}), "transfer_metadata")
-			var parsedMetadata any = this.ParseJson(metadata)
+			var parsedMetadata map[string]any
+			parsedMetadata, _ = this.ParseJson(metadata).(map[string]any)
 			var direction *string = this.SafeString(parsedMetadata, "direction")
 			if direction != nil && *direction == transferType {
 				matchedResults = append(matchedResults, transfer)
@@ -4446,7 +4448,7 @@ func (this *Grvt) CreateSignedRequest(request map[string]any, structureType stri
 	_ = currencyObj
 	signerAddress := GetArg(optionalArgs, 1, nil)
 	_ = signerAddress
-	var messageData any = nil
+	var messageData map[string]any = nil
 	var requestSignature, _ = request["signature"].(map[string]any)
 	if structureType == "EIP712_TRANSFER_TYPE" {
 		var amountMultiplier int64 = this.ConvertToBigIntCustom("1000000")

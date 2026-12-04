@@ -2999,7 +2999,7 @@ func (this *Coinbaseexchange) ParseTransaction(transaction map[string]any, optio
 	var currencyId *string = this.SafeString(transaction, "currency")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
 	var amountRaw *float64 = this.SafeNumber(transaction, "amount")
-	var amount any = amountRaw
+	var amount *float64 = amountRaw
 	var typeVar *string = this.SafeString(transaction, "type")
 	var address *string = this.SafeString(details, "crypto_address")
 	address = this.SafeString(transaction, "crypto_address", address)
@@ -3015,7 +3015,8 @@ func (this *Coinbaseexchange) ParseTransaction(transaction map[string]any, optio
 		var feeCost *float64 = this.SafeNumber(details, "fee")
 		if feeCost != nil {
 			if amountRaw != nil {
-				amount = (*amountRaw - *feeCost)
+				amountVal := (*amountRaw - *feeCost)
+				amount = &amountVal
 			}
 			fee["cost"] = feeCost
 			fee["currency"] = code
@@ -3148,7 +3149,7 @@ func (this *Coinbaseexchange) Sign(path string, optionalArgs ...any) map[string]
 			}
 		}
 		var what string = nonce + method + request + payload
-		var secret any = nil
+		var secret []byte = nil
 
 		{
 			func(this *Coinbaseexchange) (ret_ any) {

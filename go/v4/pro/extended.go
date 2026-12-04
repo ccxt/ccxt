@@ -791,14 +791,14 @@ func (this *Extended) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.Funding
 		url += "?" + query
 	}
 
-	r1 := <-this.Watch(url, messageHash, nil, messageHash, map[string]any{
+	r1 := <-this.WatchMap(url, messageHash, nil, messageHash, map[string]any{
 		"symbol":      symbolValue,
 		"messageHash": messageHash,
 	})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes55615 := r1.Value
+	var retRes55615 map[string]any = r1.Value
 	ch <- ccxt.AsyncResult[ccxt.FundingRate]{Value: ccxt.FundingRateFromMap(retRes55615)}
 	return nil
 }
@@ -891,7 +891,7 @@ func (this *Extended) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], 
 		url += "?" + query
 	}
 
-	r1 := <-this.Watch(url, messageHash, nil, messageHash, map[string]any{
+	r1 := <-this.WatchMap(url, messageHash, nil, messageHash, map[string]any{
 		"name":        "markPrice",
 		"symbol":      symbolValue,
 		"messageHash": messageHash,
@@ -899,7 +899,7 @@ func (this *Extended) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes63015 := r1.Value
+	var retRes63015 map[string]any = r1.Value
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(retRes63015)}
 	return nil
 }

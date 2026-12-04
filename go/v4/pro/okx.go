@@ -596,11 +596,11 @@ func (this *Okx) watchFundingRatesBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	}
 	var url string = this.GetUrl(channel, "public")
 
-	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	fundingRate := r1.Value
+	var fundingRate map[string]any = r1.Value
 	if this.NewUpdates {
 		var fundingSymbol *string = this.SafeString(fundingRate, "symbol")
 		var result map[string]any = map[string]any{}
@@ -1131,11 +1131,11 @@ func (this *Okx) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 		"args": args,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newTickers := r1.Value
+	var newTickers map[string]any = r1.Value
 	if this.NewUpdates {
 		var tickers map[string]any = map[string]any{}
 		var newTickersSymbol *string = this.SafeString(newTickers, "symbol")
@@ -1324,24 +1324,14 @@ func (this *Okx) watchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt
 	}
 	var url string = this.GetUrl(channel, "public")
 
-	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
+	r1 := <-this.WatchMultipleList(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newLiquidations := r1.Value
+	var newLiquidations []any = r1.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newLiquidations.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(newLiquidations)}
 		return nil
 	}
 
@@ -1460,24 +1450,14 @@ func (this *Okx) watchMyLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[[]cc
 	}
 	var url string = this.GetUrl(channel, "private")
 
-	r2 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, paramsOmitted), messageHashes)
+	r2 := <-this.WatchMultipleList(url, messageHashes, this.DeepExtend(request, paramsOmitted), messageHashes)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	newLiquidations := r2.Value
+	var newLiquidations []any = r2.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newLiquidations.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(newLiquidations)}
 		return nil
 	}
 
@@ -1781,7 +1761,7 @@ func (this *Okx) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]ma
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	symboltimeframecandlesVariable := r1.Value
+	var symboltimeframecandlesVariable []any = r1.Value
 	symbol := symboltimeframecandlesVariable[0]
 	timeframe := symboltimeframecandlesVariable[1]
 	candles := symboltimeframecandlesVariable[2]
@@ -3150,7 +3130,7 @@ func (this *Okx) HandleOrders(client ccxt.ClientInterface, message map[string]an
 		var marketIds []string = []string{}
 		var parsed []any = this.ParseOrders(orders)
 		for i := 0; i < len(parsed); i++ {
-			var order any = parsed[i]
+			var order, _ = parsed[i].(map[string]any)
 			stored.Append(order)
 			var symbol string = *this.SafeString(order, "symbol", "")
 			var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
@@ -3751,7 +3731,8 @@ func (this *Okx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 							var msg *string = this.SafeString(message, "msg")
 							if (msg != nil) && strings.HasPrefix(*msg, "Illegal request: {") {
 								var stringifiedJson string = strings.Replace(*msg, "Illegal request: ", "", 1)
-								var parsedJson any = this.ParseJson(stringifiedJson)
+								var parsedJson map[string]any
+								parsedJson, _ = this.ParseJson(stringifiedJson).(map[string]any)
 								id = this.SafeString(parsedJson, "id")
 							}
 						}
@@ -3848,21 +3829,37 @@ func (this *Okx) HandleMessage(client ccxt.ClientInterface, message map[string]a
 	// if (table === undefined) {
 	var event *string = this.SafeString2(message, "event", "op")
 	if event != nil {
-		var methods map[string]any = map[string]any{
-			"login":               this.HandleAuthenticate,
-			"subscribe":           this.HandleSubscriptionStatus,
-			"unsubscribe":         this.HandleUnsubscription,
-			"order":               this.HandlePlaceOrders,
-			"batch-orders":        this.HandlePlaceOrders,
-			"amend-order":         this.HandlePlaceOrders,
-			"batch-amend-orders":  this.HandlePlaceOrders,
-			"cancel-order":        this.HandlePlaceOrders,
-			"batch-cancel-orders": this.HandleCancelOrders,
-			"mass-cancel":         this.HandleCancelAllOrders,
+		var methods map[string]int = map[string]int{
+			"login":               1,
+			"subscribe":           2,
+			"unsubscribe":         3,
+			"order":               4,
+			"batch-orders":        4,
+			"amend-order":         4,
+			"batch-amend-orders":  4,
+			"cancel-order":        4,
+			"batch-cancel-orders": 5,
+			"mass-cancel":         6,
 		}
-		var method any = this.SafeValue(methods, event)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if event != nil {
+			method = methods[*event]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleAuthenticate(client, message)
+			case 2:
+				this.HandleSubscriptionStatus(client, message)
+			case 3:
+				this.HandleUnsubscription(client, message)
+			case 4:
+				this.HandlePlaceOrders(client, message)
+			case 5:
+				this.HandleCancelOrders(client, message)
+			case 6:
+				this.HandleCancelAllOrders(client, message)
+			}
 		}
 	} else {
 		var arg, _ = message["arg"].(map[string]any)
@@ -3870,35 +3867,57 @@ func (this *Okx) HandleMessage(client ccxt.ClientInterface, message map[string]a
 		if channel == nil {
 			return
 		}
-		var methods map[string]any = map[string]any{
-			"bbo-tbt":              this.HandleOrderBook,
-			"books":                this.HandleOrderBook,
-			"books5":               this.HandleOrderBook,
-			"books-rpi":            this.HandleOrderBook,
-			"books50-l2-tbt":       this.HandleOrderBook,
-			"books-l2-tbt":         this.HandleOrderBook,
-			"tickers":              this.HandleTicker,
-			"mark-price":           this.HandleTicker,
-			"positions":            this.HandlePositions,
-			"index-tickers":        this.HandleTicker,
-			"sprd-tickers":         this.HandleTicker,
-			"block-tickers":        this.HandleTicker,
-			"trades":               this.HandleTrades,
-			"trades-all":           this.HandleTrades,
-			"account":              this.HandleBalance,
-			"funding-rate":         this.HandleFundingRate,
-			"orders":               this.HandleOrders,
-			"orders-algo":          this.HandleOrders,
-			"liquidation-orders":   this.HandleLiquidation,
-			"balance_and_position": this.HandleBalanceAndPosition,
+		var methods map[string]int = map[string]int{
+			"bbo-tbt":              1,
+			"books":                1,
+			"books5":               1,
+			"books-rpi":            1,
+			"books50-l2-tbt":       1,
+			"books-l2-tbt":         1,
+			"tickers":              2,
+			"mark-price":           2,
+			"positions":            3,
+			"index-tickers":        2,
+			"sprd-tickers":         2,
+			"block-tickers":        2,
+			"trades":               4,
+			"trades-all":           4,
+			"account":              5,
+			"funding-rate":         6,
+			"orders":               7,
+			"orders-algo":          7,
+			"liquidation-orders":   8,
+			"balance_and_position": 9,
 		}
-		var method any = this.SafeValue(methods, channel)
-		if method == nil {
+		var method int
+		if channel != nil {
+			method = methods[*channel]
+		}
+		if method == 0 {
 			if strings.Index(*channel, "candle") == 0 {
 				this.HandleOHLCV(client, message)
 			}
 		} else {
-			ccxt.CallDynamically(method, client, message)
+			switch method {
+			case 1:
+				this.HandleOrderBook(client, message)
+			case 2:
+				this.HandleTicker(client, message)
+			case 3:
+				this.HandlePositions(client, message)
+			case 4:
+				this.HandleTrades(client, message)
+			case 5:
+				this.HandleBalance(client, message)
+			case 6:
+				this.HandleFundingRate(client, message)
+			case 7:
+				this.HandleOrders(client, message)
+			case 8:
+				this.HandleLiquidation(client, message)
+			case 9:
+				this.HandleBalanceAndPosition(client, message)
+			}
 		}
 	}
 }

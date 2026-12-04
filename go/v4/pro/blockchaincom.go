@@ -698,7 +698,7 @@ func (this *Blockchaincom) HandleOrders(client ccxt.ClientInterface, message map
 	} else if event != nil && *event == "snapshot" {
 		var orders, _ = message["orders"].([]any)
 		for i := 0; i < len(orders); i++ {
-			var order any = orders[i]
+			var order, _ = orders[i].(map[string]any)
 			var parsedOrder map[string]any = this.ParseWsOrder(order)
 			cachedOrders.Append(parsedOrder)
 		}

@@ -2034,20 +2034,23 @@ func (this *Hyperliquid) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol str
 	var until *int64 = this.SafeInteger(params, "until", this.Milliseconds())
 	var useTail bool = (since == nil)
 	var originalSince *int64 = since
-	var startTime any = since
+	var startTime *int64 = since
 	if since == nil {
 		if limit != nil {
 			// optimization if limit is provided
 			var timeframeInMilliseconds int64 = this.ParseTimeframe(timeframe) * 1000
 			var calculatedStartTime int64 = *until - (timeframeInMilliseconds * *limit)
 			if calculatedStartTime < 0 {
-				startTime = 0
+				startTimeVal := int64(0)
+				startTime = &startTimeVal
 			} else {
-				startTime = calculatedStartTime
+				startTimeVal2 := calculatedStartTime
+				startTime = &startTimeVal2
 			}
 			useTail = false
 		} else {
-			startTime = 0
+			startTimeVal3 := int64(0)
+			startTime = &startTimeVal3
 		}
 	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"until"})
@@ -2248,7 +2251,7 @@ func (this *Hyperliquid) ConstructPhantomAgent(hash any, isTestnet bool) map[str
 		"connectionId": hash,
 	}
 }
-func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string, nonce any, optionalArgs ...any) any {
+func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string, nonce any, optionalArgs ...any) []byte {
 	expiresAfter := GetArg(optionalArgs, 0, nil)
 	_ = expiresAfter
 	var dataBinary []uint8 = this.Packb(action)
@@ -2270,7 +2273,7 @@ func (this *Hyperliquid) SignL1Action(action map[string]any, nonce any, optional
 	_ = vaultAdress
 	var expiresAfter *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
 	_ = expiresAfter
-	var hash any = this.ActionHash(action, vaultAdress, nonce, expiresAfter)
+	var hash []byte = this.ActionHash(action, vaultAdress, nonce, expiresAfter)
 	var isTestnet *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var phantomAgent map[string]any = this.ConstructPhantomAgent(hash, *isTestnet)
 	// const data: Dict = {
@@ -6012,7 +6015,8 @@ func (this *Hyperliquid) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTier
 		if k := this.SafeString(asset, "marginTableId"); k != nil {
 			assetTable, _ = tablesById[*k].(map[string]any)
 		}
-		var marginTiers any = this.SafeList(assetTable, "marginTiers")
+		var marginTiers []any
+		marginTiers, _ = assetTable["marginTiers"].([]any)
 		if marginTiers == nil {
 			// margin table ids below 50 are not listed, they stand for a single tier at the max leverage of the asset
 			marginTiers = []any{map[string]any{
@@ -6318,7 +6322,7 @@ func (this *Hyperliquid) modifyMarginHelperBody(ch chan AsyncResult[MarginModifi
 	var market map[string]any = this.Market(&symbol)
 	var asset int64 = this.ParseToInt(market["baseId"])
 	var szAbs int64 = this.ParseToInt(Precise.StringMul(this.AmountToPrecision(&symbol, amount), "1000000"))
-	var sz any
+	var sz int64
 	if typeVar == "reduce" {
 		sz = -szAbs
 	} else {

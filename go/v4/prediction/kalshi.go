@@ -440,7 +440,7 @@ func (this *Kalshi) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInter
 		var rawMarkets, _ = response["markets"].([]any)
 		var rawMarketsLength int = len(rawMarkets)
 		for i := 0; i < len(rawMarkets); i++ {
-			var raw any = rawMarkets[i]
+			var raw, _ = rawMarkets[i].(map[string]any)
 			var parsed []any = this.ParseBinaryMarketToOutcomes(raw)
 			var eventTicker *string = this.SafeString(raw, "event_ticker")
 			var eventTitle *string = this.SafeString(raw, "title", eventTicker)
@@ -560,7 +560,13 @@ func (this *Kalshi) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOut
 
 		}
 		if response != nil {
-			var rawMarket any = this.SafeDict(response, "market", response)
+			var rawMarket map[string]any
+			if responseDict, ok := response.(map[string]any); ok {
+				rawMarket, _ = responseDict["market"].(map[string]any)
+			}
+			if rawMarket == nil {
+				rawMarket, _ = response.(map[string]any)
+			}
 			var parsed map[string]any = this.ParseMarket(rawMarket)
 			if this.Markets == nil {
 				this.Markets = map[string]any{}
@@ -901,7 +907,7 @@ func (this *Kalshi) ParseMarket(raw any) map[string]any {
 		// effectively-final copies for the object literal below (Java cannot capture a
 		// reassigned local into the anonymous inner class it emits for a map literal)
 		var winner *bool = winnerRaw
-		var settleFraction any = settleFractionRaw
+		var settleFraction *int = settleFractionRaw
 		var outcomeSuffix string = ""
 		if oi > 0 {
 			outcomeSuffix = "-NO"
@@ -1297,7 +1303,7 @@ func (this *Kalshi) ParsePredictionTicker(raw map[string]any, optionalArgs ...an
 	var last *float64 = this.SafeNumber(raw, "last_price_dollars")
 	var bid *float64 = nil
 	var ask *float64 = nil
-	var close any = nil
+	var close *float64 = nil
 	if isNo {
 		bid = noBid
 		ask = noAsk
@@ -1784,9 +1790,10 @@ func (this *Kalshi) ParseOHLCV(ohlcv any, optionalArgs ...any) ccxt.OHLCV {
 	// threaded in from fetchOHLCV to stamp the candle at its OPEN (CCXT convention)
 	var endTimestamp *int64 = this.SafeTimestamp(ohlcv, "end_period_ts")
 	var durationSeconds int64 = *this.SafeInteger(this.Options, "ohlcvCandleDurationSeconds", 0)
-	var timestamp any = endTimestamp
+	var timestamp *int64 = endTimestamp
 	if endTimestamp != nil {
-		timestamp = *endTimestamp - (durationSeconds * 1000)
+		timestampVal := *endTimestamp - (durationSeconds * 1000)
+		timestamp = &timestampVal
 	}
 	return ccxt.OHLCVFromList([]any{timestamp, this.SafeNumber(price, "open_dollars", previous), this.SafeNumber(price, "high_dollars", previous), this.SafeNumber(price, "low_dollars", previous), this.SafeNumber(price, "close_dollars", previous), this.SafeNumber(ohlcv, "volume_fp", 0)})
 }
@@ -1983,7 +1990,7 @@ func (this *Kalshi) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	var wantedOutcome *string = this.SafeString(wantedOutcomeObj, "outcome")
 	var result []any = []any{}
 	for i := 0; i < len(trades); i++ {
-		var trade any = trades[i]
+		var trade, _ = trades[i].(map[string]any)
 		if (wantedOutcome == nil) || (this.SafeString(trade, "outcome") == wantedOutcome || (this.SafeString(trade, "outcome") != nil && wantedOutcome != nil && *this.SafeString(trade, "outcome") == *wantedOutcome)) {
 			result = append(result, trade)
 		}
@@ -2272,7 +2279,7 @@ func (this *Kalshi) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	var wantedOutcome *string = this.SafeString(wantedOutcomeObj, "outcome")
 	var result []any = []any{}
 	for i := 0; i < len(parsed); i++ {
-		var settlement any = parsed[i]
+		var settlement, _ = parsed[i].(map[string]any)
 		if (wantedOutcome == nil) || (this.SafeString(settlement, "outcome") == wantedOutcome || (this.SafeString(settlement, "outcome") != nil && wantedOutcome != nil && *this.SafeString(settlement, "outcome") == *wantedOutcome)) {
 			result = append(result, settlement)
 		}
@@ -2676,25 +2683,21 @@ func (this *Kalshi) ParsePredictionOrder(order map[string]any, optionalArgs ...a
 	if labelIsNo {
 		centsKey = "no_price"
 	}
-	var price any
-	if derefPtr := this.SafeNumber(order, dollarsKey); derefPtr != nil {
-		price = *derefPtr
-	}
+	var price *float64 = this.SafeNumber(order, dollarsKey)
 	if price == nil {
 		var priceCents *float64 = this.SafeNumber(order, centsKey)
 		if priceCents != nil {
-			price = (*priceCents / 100)
+			priceVal := (*priceCents / 100)
+			price = &priceVal
 		}
 	}
 	// V2 counts are fixed-point (*_count_fp); legacy used count / filled_count
 	var amount *float64 = this.SafeNumber2(order, "initial_count_fp", "count")
 	var filled *float64 = this.SafeNumber2(order, "fill_count_fp", "filled_count", 0)
-	var remaining any
-	if derefPtr := this.SafeNumber(order, "remaining_count_fp"); derefPtr != nil {
-		remaining = *derefPtr
-	}
+	var remaining *float64 = this.SafeNumber(order, "remaining_count_fp")
 	if (remaining == nil) && (amount != nil) && (filled != nil) {
-		remaining = (*amount - *filled)
+		remainingVal := (*amount - *filled)
+		remaining = &remainingVal
 	}
 	var ts *int64 = this.Parse8601(this.SafeString(order, "created_time"))
 	var literal193641 map[string]any = map[string]any{
@@ -3613,8 +3616,10 @@ func (this *Kalshi) ParseEvent(rawEvent map[string]any) map[string]any {
 	// aggregate volume/liquidity from the markets and derive the creation time so sort works
 	// kalshi event payloads carry no status/end_date_iso/resolved of their own, so active,
 	// resolved and the resolution deadline are aggregated from the child markets too
-	var totalVolume any = 0
-	var totalLiquidity any = 0
+	totalVolumeInit := float64(0)
+	var totalVolume *float64 = &totalVolumeInit
+	totalLiquidityInit := float64(0)
+	var totalLiquidity *float64 = &totalLiquidityInit
 	// seeded from the first market, which the loop re-reads, so the min/max stays the same
 	var firstMarket map[string]any
 	if 0 < len(rawMarkets) {
@@ -3625,11 +3630,11 @@ func (this *Kalshi) ParseEvent(rawEvent map[string]any) map[string]any {
 	var allResolved bool = true
 	var latestClose *int64 = this.Parse8601(this.SafeString(firstMarket, "close_time"))
 	for i := 0; i < len(rawMarkets); i++ {
-		var rawMarket any = rawMarkets[i]
-		var parsed any = this.ParseMarket(rawMarket)
+		var rawMarket, _ = rawMarkets[i].(map[string]any)
+		var parsed map[string]any = this.ParseMarket(rawMarket)
 		marketsList = append(marketsList, parsed)
-		totalVolume = this.Sum(totalVolume, this.SafeNumber2(rawMarket, "volume_fp", "volume", 0))
-		totalLiquidity = this.Sum(totalLiquidity, this.SafeNumber2(rawMarket, "liquidity_dollars", "liquidity", 0))
+		totalVolume = this.SumFloat64(totalVolume, this.SafeNumber2(rawMarket, "volume_fp", "volume", 0))
+		totalLiquidity = this.SumFloat64(totalLiquidity, this.SafeNumber2(rawMarket, "liquidity_dollars", "liquidity", 0))
 		var marketCreated *int64 = this.Parse8601(this.SafeString(rawMarket, "open_time"))
 		if (marketCreated != nil) && ((earliestCreated == nil) || (earliestCreated != nil && *marketCreated < *earliestCreated)) {
 			earliestCreated = marketCreated

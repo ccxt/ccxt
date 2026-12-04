@@ -306,7 +306,7 @@ func (this *Onetrading) HandleTicker(client ccxt.ClientInterface, message map[st
 	var tickers, _ = message["ticker_updates"].([]any)
 	var datetime *string = this.SafeString(message, "time")
 	for i := 0; i < len(tickers); i++ {
-		var ticker any = tickers[i]
+		var ticker, _ = tickers[i].(map[string]any)
 		var marketId *string = this.SafeString(ticker, "instrument")
 		var symbol *string = this.SafeSymbol(marketId)
 		var timestamp *int64 = this.Parse8601(datetime)
@@ -1530,35 +1530,61 @@ func (this *Onetrading) HandleMessage(client ccxt.ClientInterface, message map[s
 		return
 	}
 	var typeVar *string = this.SafeString(message, "type")
-	var handlers map[string]any = map[string]any{
-		"ORDER_BOOK_UPDATE":        this.HandleOrderBook,
-		"ORDER_BOOK_SNAPSHOT":      this.HandleOrderBook,
-		"ACTIVE_ORDERS_SNAPSHOT":   this.HandleOrders,
-		"INACTIVE_ORDERS_SNAPSHOT": this.HandleOrders,
-		"ACCOUNT_UPDATE":           this.HandleAccountUpdate,
-		"BALANCES_SNAPSHOT":        this.HandleBalanceSnapshot,
-		"SUBSCRIPTIONS":            this.HandleSubscriptions,
-		"SUBSCRIPTION_UPDATED":     this.HandleSubscriptions,
-		"PRICE_TICK":               this.HandleTicker,
-		"PRICE_TICK_HISTORY":       this.HandleSubscriptions,
-		"HEARTBEAT":                this.HandleHeartbeat,
-		"MARKET_TICKER_UPDATES":    this.HandleTicker,
-		"PRICE_POINT_UPDATES":      this.HandlePricePointUpdates,
-		"CANDLESTICK_SNAPSHOT":     this.HandleOHLCV,
-		"CANDLESTICK":              this.HandleOHLCV,
-		"AUTHENTICATED":            this.HandleAuthenticationMessage,
-		"FILL":                     this.HandleTrading,
-		"DONE":                     this.HandleTrading,
-		"BOOKED":                   this.HandleTrading,
-		"UPDATE":                   this.HandleTrading,
-		"TRACKED":                  this.HandleTrading,
-		"TRIGGERED":                this.HandleTrading,
-		"STOP_TRACKED":             this.HandleTrading,
-		"STOP_TRIGGERED":           this.HandleTrading,
+	var handlers map[string]int = map[string]int{
+		"ORDER_BOOK_UPDATE":        1,
+		"ORDER_BOOK_SNAPSHOT":      1,
+		"ACTIVE_ORDERS_SNAPSHOT":   2,
+		"INACTIVE_ORDERS_SNAPSHOT": 2,
+		"ACCOUNT_UPDATE":           3,
+		"BALANCES_SNAPSHOT":        4,
+		"SUBSCRIPTIONS":            5,
+		"SUBSCRIPTION_UPDATED":     5,
+		"PRICE_TICK":               6,
+		"PRICE_TICK_HISTORY":       5,
+		"HEARTBEAT":                7,
+		"MARKET_TICKER_UPDATES":    6,
+		"PRICE_POINT_UPDATES":      8,
+		"CANDLESTICK_SNAPSHOT":     9,
+		"CANDLESTICK":              9,
+		"AUTHENTICATED":            10,
+		"FILL":                     11,
+		"DONE":                     11,
+		"BOOKED":                   11,
+		"UPDATE":                   11,
+		"TRACKED":                  11,
+		"TRIGGERED":                11,
+		"STOP_TRACKED":             11,
+		"STOP_TRIGGERED":           11,
 	}
-	var handler any = this.SafeValue(handlers, typeVar)
-	if handler != nil {
-		ccxt.CallDynamically(handler, client, message)
+	var handler int
+	if typeVar != nil {
+		handler = handlers[*typeVar]
+	}
+	if handler != 0 {
+		switch handler {
+		case 1:
+			this.HandleOrderBook(client, message)
+		case 2:
+			this.HandleOrders(client, message)
+		case 3:
+			this.HandleAccountUpdate(client, message)
+		case 4:
+			this.HandleBalanceSnapshot(client, message)
+		case 5:
+			this.HandleSubscriptions(client, message)
+		case 6:
+			this.HandleTicker(client, message)
+		case 7:
+			this.HandleHeartbeat(client, message)
+		case 8:
+			this.HandlePricePointUpdates(client, message)
+		case 9:
+			this.HandleOHLCV(client, message)
+		case 10:
+			this.HandleAuthenticationMessage(client, message)
+		case 11:
+			this.HandleTrading(client, message)
+		}
 	}
 }
 func (this *Onetrading) HandlePricePointUpdates(client ccxt.ClientInterface, message map[string]any) map[string]any {

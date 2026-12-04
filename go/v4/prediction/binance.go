@@ -423,10 +423,7 @@ func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				var detail any = nil
-				if r.Value != nil {
-					detail = r.Value
-				}
+				var detail map[string]any = r.Value
 				result = append(result, detail)
 			}
 		}
@@ -514,10 +511,7 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var detail any = nil
-		if r1.Value != nil {
-			detail = r1.Value
-		}
+		var detail map[string]any = r1.Value
 		rawTopics = []any{detail}
 	} else {
 		var listingRequest map[string]any = map[string]any{}
@@ -570,7 +564,7 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 		var parsedMarkets, _ = parsedEvent["markets"].([]any)
 		var parsedMarketsLength int = len(parsedMarkets)
 		for mi := 0; mi < parsedMarketsLength; mi++ {
-			var m any = parsedMarkets[mi]
+			var m, _ = parsedMarkets[mi].(map[string]any)
 			// prediction market rows are keyed by the unified 'market' handle
 			var handle *string = this.SafeString(m, "market")
 			if handle != nil {
@@ -886,7 +880,7 @@ func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic map[string]any) ma
 			}
 		}
 		var winner *bool = winnerRaw
-		var settleFraction any = settleFractionRaw
+		var settleFraction *int = settleFractionRaw
 		outcomes = append(outcomes, map[string]any{
 			"id":             tokenId,
 			"outcomeId":      tokenId,
@@ -1737,7 +1731,7 @@ func (this *Binance) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var filtered []any = []any{}
 	var positionsLength int = len(positions)
 	for i := 0; i < positionsLength; i++ {
-		var position any = positions[i]
+		var position, _ = positions[i].(map[string]any)
 		var positionOutcome *string = this.SafeString(position, "outcome")
 		if positionOutcome != nil {
 			if _, ok := requestedOutcomeSymbols[*positionOutcome]; ok {

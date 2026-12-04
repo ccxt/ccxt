@@ -1300,7 +1300,7 @@ func (this *Woo) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var price *string = this.SafeString2(trade, "executed_price", "executedPrice")
 	var amount *string = this.SafeString2(trade, "executed_quantity", "executedQuantity")
 	var order_id *string = this.SafeString2(trade, "order_id", "orderId")
-	var fee any = this.ParseTokenAndFeeTemp(this.Extend(map[string]any{}, trade), []any{"fee_asset", "feeAsset"}, []any{"fee"})
+	var fee map[string]any = this.ParseTokenAndFeeTemp(this.Extend(map[string]any{}, trade), []any{"fee_asset", "feeAsset"}, []any{"fee"})
 	var cost *string = Precise.StringMul(price, amount)
 	var side *string = this.SafeStringLower(trade, "side")
 	var id *string = this.SafeString(trade, "id")
@@ -1331,9 +1331,9 @@ func (this *Woo) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"info":         trade,
 	}, marketResolved)
 }
-func (this *Woo) ParseTokenAndFeeTemp(item map[string]any, feeTokenKeys any, feeAmountKeys any) any {
+func (this *Woo) ParseTokenAndFeeTemp(item map[string]any, feeTokenKeys any, feeAmountKeys any) map[string]any {
 	var feeCost *string = this.SafeStringN(item, feeAmountKeys)
-	var fee any = nil
+	var fee map[string]any = nil
 	if feeCost != nil {
 		var feeCurrencyId *string = this.SafeStringN(item, feeTokenKeys)
 		var feeCurrencyCode *string = this.SafeCurrencyCode(feeCurrencyId)
@@ -2085,8 +2085,20 @@ func (this *Woo) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 		}
 		response = r2.Value
 	}
-	var data any = this.SafeDict(response, "data", map[string]any{})
-	data = this.SafeDict(this.SafeList(data, "rows"), 0, data)
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
+	var dataNext map[string]any
+	var valList []any
+	valList, _ = data["rows"].([]any)
+	if 0 < len(valList) {
+		dataNext, _ = valList[0].(map[string]any)
+	}
+	if dataNext != nil {
+		data = dataNext
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(data, map[string]any{
 		"timestamp": this.SafeString(response, "timestamp"),
@@ -2433,7 +2445,7 @@ func (this *Woo) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], t
 			panic(r.Err)
 		}
 	}
-	var triggerAfter any = 0
+	var triggerAfter int64 = 0
 	if (true) && (timeout > 0) {
 		if timeout > 900000 {
 			triggerAfter = 900000
@@ -3984,7 +3996,7 @@ func (this *Woo) ParseLedgerEntry(item map[string]any, optionalArgs ...any) Ledg
 		direction = "in"
 	}
 	var timestamp *int64 = this.SafeTimestamp(item, "createdTime")
-	var fee any = this.ParseTokenAndFeeTemp(item, []any{"feeToken"}, []any{"feeAmount"})
+	var fee map[string]any = this.ParseTokenAndFeeTemp(item, []any{"feeToken"}, []any{"feeAmount"})
 	return this.SafeLedgerEntry(map[string]any{
 		"info":             item,
 		"id":               this.SafeString(item, "id"),
@@ -4193,7 +4205,7 @@ func (this *Woo) ParseTransaction(transaction map[string]any, optionalArgs ...an
 		movementDirectionStr := "withdrawal"
 		movementDirection = &movementDirectionStr
 	}
-	var fee any = this.ParseTokenAndFeeTemp(transaction, []any{"fee_token", "feeToken"}, []any{"fee_amount", "feeAmount"})
+	var fee map[string]any = this.ParseTokenAndFeeTemp(transaction, []any{"fee_token", "feeToken"}, []any{"fee_amount", "feeAmount"})
 	var addressTo *string = this.SafeStringN(transaction, []any{"target_address", "targetAddress", "addressTo"})
 	var addressFrom *string = this.SafeString2(transaction, "source_address", "sourceAddress")
 	var timestamp *int64 = this.SafeTimestampN(transaction, []any{"created_time", "createdTime"}, this.SafeInteger(transaction, "timestamp"))

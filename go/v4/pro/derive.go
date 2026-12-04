@@ -365,11 +365,11 @@ func (this *Derive) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 		"method": "subscribe",
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes, subscription)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, params), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var tickerSymbol string = *this.SafeString(ticker, "symbol", "")
@@ -1561,20 +1561,10 @@ func (this *Derive) HandleBalance(client ccxt.ClientInterface, message map[strin
 			account = this.Account()
 		}
 		// the channel and the balance state are both subaccount-scoped, so the streamed new_balance is the authoritative absolute total
-		if account != nil {
-			if ptrValue := this.SafeString(entry, "new_balance"); ptrValue != nil {
-				account["total"] = *ptrValue
-			} else {
-				account["total"] = nil
-			}
-		}
+		account["total"] = this.SafeString(entry, "new_balance")
 		// the margin requirements the rest free/used model needs are not part of the stream, so stale snapshot values are dropped instead of reporting free + used != total
-		if account != nil {
-			account["free"] = nil
-		}
-		if account != nil {
-			account["used"] = nil
-		}
+		account["free"] = nil
+		account["used"] = nil
 		subBalance[*code] = account
 		updated = true
 	}
@@ -1636,14 +1626,14 @@ func (this *Derive) HandleMessage(client ccxt.ClientInterface, message map[strin
 	if this.HandleErrorMessage(client, message) == true {
 		return
 	}
-	var methods map[string]any = map[string]any{
-		"orderbook":   this.HandleOrderBook,
-		"ticker":      this.HandleTicker,
-		"ticker_slim": this.HandleTicker,
-		"trades":      this.HandleTrade,
-		"orders":      this.HandleOrder,
-		"mytrades":    this.HandleMyTrade,
-		"balances":    this.HandleBalance,
+	var methods map[string]int = map[string]int{
+		"orderbook":   1,
+		"ticker":      2,
+		"ticker_slim": 2,
+		"trades":      3,
+		"orders":      4,
+		"mytrades":    5,
+		"balances":    6,
 	}
 	var event *string = nil
 	var params, _ = message["params"].(map[string]any)
@@ -1663,9 +1653,25 @@ func (this *Derive) HandleMessage(client ccxt.ClientInterface, message map[strin
 			}
 		}
 	}
-	var method any = this.SafeValue(methods, event)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if event != nil {
+		method = methods[*event]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleOrderBook(client, message)
+		case 2:
+			this.HandleTicker(client, message)
+		case 3:
+			this.HandleTrade(client, message)
+		case 4:
+			this.HandleOrder(client, message)
+		case 5:
+			this.HandleMyTrade(client, message)
+		case 6:
+			this.HandleBalance(client, message)
+		}
 		return
 	}
 	if _, ok := message["id"]; ok {

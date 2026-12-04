@@ -1015,10 +1015,10 @@ func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArg
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var encryptionKey any = this.ReadFile(encryptionPemPath)
+	var encryptionKey string = this.ReadFile(encryptionPemPath)
 	var dhPrime *string = this.ConvertToBigInt("0x" + this.ReadDhParam(dhParamPemPath))
 	// the access token secret is encrypted with the consumer's public encryption key
-	var decrypted any = this.DecryptPrivateKey(encryptionKey, this.Secret)
+	var decrypted []byte = this.DecryptPrivateKey(encryptionKey, this.Secret)
 	var accessTokenSecretHex string = this.BinaryToBase16(decrypted)
 	this.Options["accessTokenSecretHex"] = accessTokenSecretHex // prepended to the signature base string in sign ()
 	this.Options["serviceAccountsLoaded"] = false               // a new brokerage session needs iserver/accounts again
@@ -1835,7 +1835,7 @@ func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string
 		positionAssetClasses = []any{"CRYPTO"}
 	}
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position, _ = positions[i].(map[string]any)
 		// portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
 		var assetClass *string = this.SafeString2(position, "secType", "assetClass")
 		if !this.InArray(assetClass, positionAssetClasses) {
@@ -2191,7 +2191,7 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]ma
 			secdefs, _ = secdefsDict["secdef"].([]any)
 		}
 		for j := 0; j < len(secdefs); j++ {
-			var secdef any = secdefs[j]
+			var secdef, _ = secdefs[j].(map[string]any)
 			var conid string = *this.SafeString(secdef, "conid", "")
 			var entry, _ = plainEntries[conid].(map[string]any)
 			entries = append(entries, this.Extend(entry, secdef))
@@ -2328,12 +2328,12 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
  * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
  * @returns {string[]} the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
  */
-func (this *Interactivebrokers) FetchCoinbaseDerivativesSymbolsAsync() <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Interactivebrokers) FetchCoinbaseDerivativesSymbolsAsync() <-chan AsyncResult[[]any] {
+	ch := make(chan AsyncResult[[]any], 1)
 	go this.fetchCoinbaseDerivativesSymbolsBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) fetchCoinbaseDerivativesSymbolsBody(ch chan AsyncResult[any]) any {
+func (this *Interactivebrokers) fetchCoinbaseDerivativesSymbolsBody(ch chan AsyncResult[[]any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var scanTypes []string = []string{"MOST_ACTIVE", "NOT_YET_TRADED_TODAY"} // these two ones cover all coinbase symbols
@@ -2385,7 +2385,7 @@ func (this *Interactivebrokers) fetchCoinbaseDerivativesSymbolsBody(ch chan Asyn
 		}
 	}
 
-	ch <- AsyncResult[any]{Value: result}
+	ch <- AsyncResult[[]any]{Value: result}
 	return nil
 }
 
@@ -2422,7 +2422,7 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	coinbaseDerivSymbols := r.Value
+	var coinbaseDerivSymbols []any = r.Value
 	var cmeSymbols []string = nil
 	if cryptoCmeFutureSymbols != nil {
 		cmeSymbols = make([]string, 0, len(cryptoCmeFutureSymbols))
@@ -2480,7 +2480,7 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 			contracts, _ = responseMap[symbols[i]].([]any)
 		}
 		for j := 0; j < len(contracts); j++ {
-			var contract any = contracts[j]
+			var contract, _ = contracts[j].(map[string]any)
 			var conid *string = this.SafeString(contract, "conid")
 			if conid != nil {
 				entries[*conid] = contract
@@ -2508,7 +2508,7 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 	var withFutures bool = this.InArray("future", types)
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market, _ = markets[i].(map[string]any)
 		var parsedType *string = this.SafeString(market, "type")
 		if withSwaps && (parsedType != nil && *parsedType == "swap") {
 			result = append(result, market)
@@ -2560,7 +2560,7 @@ func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[any], op
 	for i := 0; i < len(responses); i++ {
 		var cfds, _ = responses[i].([]any)
 		for j := 0; j < len(cfds); j++ {
-			var cfd any = cfds[j]
+			var cfd, _ = cfds[j].(map[string]any)
 			var conid *string = this.SafeString(cfd, "conid")
 			if conid != nil {
 				entries[*conid] = cfd
@@ -2926,7 +2926,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 	for i := 0; i < len(contractResults); i++ {
 		var contracts, _ = contractResults[i].([]any)
 		for j := 0; j < len(contracts); j++ {
-			var contract any = contracts[j]
+			var contract, _ = contracts[j].(map[string]any)
 			var conid *string = this.SafeString(contract, "conid")
 			if conid != nil {
 				entries[*conid] = contract
@@ -2996,7 +2996,7 @@ func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[any], 
 		//     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
 		//
 		for k := 0; k < len(stocks); k++ {
-			var stock any = stocks[k]
+			var stock, _ = stocks[k].(map[string]any)
 			var stockConid *string = this.SafeString(stock, "conid")
 			if stockConid != nil {
 				entries[*stockConid] = stock
@@ -3708,7 +3708,7 @@ func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response []any = r2.Value
 
 	//
 	//     [
@@ -3744,12 +3744,12 @@ func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} the raw snapshot items
  */
-func (this *Interactivebrokers) IbkrFetchSnapshotAsync(symbols []string, fields string, readyFields []string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Interactivebrokers) IbkrFetchSnapshotAsync(symbols []string, fields string, readyFields []string, optionalArgs ...any) <-chan AsyncResult[[]any] {
+	ch := make(chan AsyncResult[[]any], 1)
 	go this.ibkrFetchSnapshotBody(ch, symbols, fields, readyFields, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[any], symbols []string, fields string, readyFields []string, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[[]any], symbols []string, fields string, readyFields []string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3766,14 +3766,14 @@ func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[any], 
 		"conids": strings.Join(conids, ","),
 		"fields": fields,
 	}
-	var response any = []any{}
+	var response []any = []any{}
 	for i := 0; int64(i) <= retries; i++ {
 
 		r := <-this.WebapiGetV1ApiIserverMarketdataSnapshot(this.Extend(request, params))
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		response = r.Raw
+		response = r.Value
 		if this.IbkrSnapshotReady(response, readyFields) {
 			break
 		}
@@ -3783,7 +3783,7 @@ func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[any], 
 		}
 	}
 
-	ch <- AsyncResult[any]{Value: response}
+	ch <- AsyncResult[[]any]{Value: response}
 	return nil
 }
 func (this *Interactivebrokers) IbkrSnapshotReady(response any, fieldIds []string) bool {
@@ -3855,7 +3855,7 @@ func (this *Interactivebrokers) fetchBidsAsksBody(ch chan AsyncResult[map[string
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response []any = r2.Value
 
 	//
 	//     [ { "84": "82836.00", "85": "0.00018171", "86": "82843.75", "88": "0.27167244", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
@@ -3906,7 +3906,7 @@ func (this *Interactivebrokers) fetchLastPricesBody(ch chan AsyncResult[map[stri
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response []any = r2.Value
 
 	//
 	//     [ { "31": "82838.50", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
@@ -3972,7 +3972,7 @@ func (this *Interactivebrokers) fetchMarkPricesBody(ch chan AsyncResult[map[stri
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response []any = r2.Value
 
 	//
 	//     [ { "7635": "82840.25", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
@@ -4030,7 +4030,7 @@ func (this *Interactivebrokers) fetchOpenInterestsBody(ch chan AsyncResult[map[s
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response, _ := r2.Value.([]any)
+	var response []any = r2.Value
 
 	//
 	//     [ { "31": "82838.50", "7697": "12345", "conidEx": "770561201", "_updated": 1791449398940, "conid": 770561201 } ]
@@ -5990,7 +5990,7 @@ func (this *Interactivebrokers) ParseTrade(trade any, optionalArgs ...any) Trade
 		//
 		var transactionMarketId *string = this.SafeString(trade, "conid")
 		var transactionMarket map[string]any = this.SafeMarket(transactionMarketId, market)
-		var transactionTimestamp any = this.ParseTransactionDate(this.SafeString(trade, "date"))
+		var transactionTimestamp *int64 = this.ParseTransactionDate(this.SafeString(trade, "date"))
 		var qty *string = this.SafeString(trade, "qty")
 		var typeId *string = this.SafeStringLower(trade, "type")
 		var transactionSide *string = nil
@@ -6481,7 +6481,7 @@ func (this *Interactivebrokers) Sign(path string, optionalArgs ...any) map[strin
 		// the live session token request is signed with RSA-SHA256,
 		// its parameters (diffie_hellman_challenge) are sent as oauth parameters in the Authorization header
 		var accessTokenSecretHex *string = this.SafeString(this.Options, "accessTokenSecretHex", "")
-		var signatureKey any = this.ReadFile(this.Options["signaturePemPath"])
+		var signatureKey string = this.ReadFile(this.Options["signaturePemPath"])
 		oauthParams["oauth_signature_method"] = "RSA-SHA256"
 		var authParams map[string]any = this.Extend(oauthParams, query)
 		var auth string = this.IbkrBaseString(method, baseUrl, authParams, accessTokenSecretHex)

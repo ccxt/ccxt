@@ -1355,7 +1355,7 @@ func (this *Aster) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 	//
 	var fapiRowsFiltered []any = []any{}
 	for i := 0; i < len(fapiRows); i++ {
-		var market any = fapiRows[i]
+		var market, _ = fapiRows[i].(map[string]any)
 		// tmp skip some markets with base = undefined
 		if this.SafeString(market, "baseAsset") != nil {
 			fapiRowsFiltered = append(fapiRowsFiltered, market)
@@ -5159,7 +5159,7 @@ func (this *Aster) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalA
 		panic(NotSupported(this.Id + ".options[\"fetchPositions\"][\"method\"] or params[\"method\"] = \"" + *defaultMethod + "\" is invalid, please choose between \"account\" and \"positionRisk\""))
 	}
 }
-func (this *Aster) ParseAccountPositions(account map[string]any, filterClosed bool) any {
+func (this *Aster) ParseAccountPositions(account map[string]any, filterClosed bool) []any {
 	var positions []any
 	positions, _ = account["positions"].([]any)
 	var assets []any
@@ -5199,7 +5199,7 @@ func (this *Aster) ParseAccountPositions(account map[string]any, filterClosed bo
 				balance, _ = balances[*code].(map[string]any)
 			}
 			if balance != nil {
-				var parsed any = this.ParseAccountPosition(this.Extend(positions[i], map[string]any{
+				var parsed map[string]any = this.ParseAccountPosition(this.Extend(positions[i], map[string]any{
 					"crossMargin":        this.SafeString(balance, "crossMargin"),
 					"crossWalletBalance": this.SafeString(balance, "crossWalletBalance"),
 				}), market)
@@ -5209,7 +5209,7 @@ func (this *Aster) ParseAccountPositions(account map[string]any, filterClosed bo
 	}
 	return result
 }
-func (this *Aster) ParseAccountPosition(position map[string]any, optionalArgs ...any) any {
+func (this *Aster) ParseAccountPosition(position map[string]any, optionalArgs ...any) map[string]any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var marketId *string = this.SafeString(position, "symbol")
@@ -5438,7 +5438,7 @@ func (this *Aster) fetchAccountPositionsBody(ch chan AsyncResult[[]Position], op
 	var response map[string]any = r2.Value
 	filterClosedValue, _ := this.HandleOptionBoolAndParams(params, "fetchAccountPositions", "filterClosed", false)
 	filterClosed := &filterClosedValue
-	var result any = this.ParseAccountPositions(response, *filterClosed)
+	var result []any = this.ParseAccountPositions(response, *filterClosed)
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}

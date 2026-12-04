@@ -614,7 +614,7 @@ func (this *Krakenfutures) HandlePositions(client ccxt.ClientInterface, message 
 	}
 	var newPositions []any = []any{}
 	for i := 0; i < len(rawPositions); i++ {
-		var rawPosition any = rawPositions[i]
+		var rawPosition, _ = rawPositions[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(message, "timestamp")
 		var position map[string]any = this.ParseWsPosition(rawPosition, nil, timestamp)
 		newPositions = append(newPositions, position)
@@ -1342,7 +1342,7 @@ func (this *Krakenfutures) HandleOrderSnapshot(client ccxt.ClientInterface, mess
 	var cachedOrders ccxt.WsArrayCache = this.Orders
 	var snapshotIds map[string]any = map[string]any{}
 	for i := 0; i < len(orders); i++ {
-		var order any = orders[i]
+		var order, _ = orders[i].(map[string]any)
 		var parsed map[string]any = this.ParseWsOrder(order)
 		var symbol *string = this.SafeString(parsed, "symbol")
 		if symbol != nil {
@@ -2297,26 +2297,50 @@ func (this *Krakenfutures) HandleMessage(client ccxt.ClientInterface, message ma
 		client.SetLastPong(this.Milliseconds())
 	} else if event == nil {
 		var feed *string = this.SafeString(message, "feed")
-		var methods map[string]any = map[string]any{
-			"ticker":                       this.HandleTicker,
-			"ticker_lite":                  this.HandleBidAsk,
-			"trade":                        this.HandleTrade,
-			"trade_snapshot":               this.HandleTrade,
-			"book":                         this.HandleOrderBook,
-			"book_snapshot":                this.HandleOrderBookSnapshot,
-			"open_orders_verbose":          this.HandleOrder,
-			"open_orders_verbose_snapshot": this.HandleOrderSnapshot,
-			"fills":                        this.HandleMyTrades,
-			"fills_snapshot":               this.HandleMyTrades,
-			"open_orders":                  this.HandleOrder,
-			"open_orders_snapshot":         this.HandleOrderSnapshot,
-			"balances":                     this.HandleBalance,
-			"balances_snapshot":            this.HandleBalance,
-			"open_positions":               this.HandlePositions,
+		var methods map[string]int = map[string]int{
+			"ticker":                       1,
+			"ticker_lite":                  2,
+			"trade":                        3,
+			"trade_snapshot":               3,
+			"book":                         4,
+			"book_snapshot":                5,
+			"open_orders_verbose":          6,
+			"open_orders_verbose_snapshot": 7,
+			"fills":                        8,
+			"fills_snapshot":               8,
+			"open_orders":                  6,
+			"open_orders_snapshot":         7,
+			"balances":                     9,
+			"balances_snapshot":            9,
+			"open_positions":               10,
 		}
-		var method any = this.SafeValue(methods, feed)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if feed != nil {
+			method = methods[*feed]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleTicker(client, message)
+			case 2:
+				this.HandleBidAsk(client, message)
+			case 3:
+				this.HandleTrade(client, message)
+			case 4:
+				this.HandleOrderBook(client, message)
+			case 5:
+				this.HandleOrderBookSnapshot(client, message)
+			case 6:
+				this.HandleOrder(client, message)
+			case 7:
+				this.HandleOrderSnapshot(client, message)
+			case 8:
+				this.HandleMyTrades(client, message)
+			case 9:
+				this.HandleBalance(client, message)
+			case 10:
+				this.HandlePositions(client, message)
+			}
 		}
 	}
 }

@@ -118,8 +118,15 @@ func (this *Coinbaseinternational) Describe() map[string]any {
 			"api": map[string]any{
 				"rest": "https://drb.coinbase.com/api/v2",
 			},
-			"www":      "https://international.coinbase.com",
-			"doc":      []any{"https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview", "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/technical#authentication", "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication", "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication#generating-a-jwt", "https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/access-and-refresh-tokens", "https://docs.deribit.com"},
+			"www": "https://international.coinbase.com",
+			"doc": []any{
+				"https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview",
+				"https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/technical#authentication",
+				"https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication",
+				"https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication#generating-a-jwt",
+				"https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/access-and-refresh-tokens",
+				"https://docs.deribit.com",
+			},
 			"fees":     []any{"https://help.coinbase.com/en/international-exchange/trading-deposits-withdrawals/international-exchange-fees"},
 			"referral": "",
 		},
@@ -867,17 +874,19 @@ func (this *Coinbaseinternational) ParseMarket(market any) map[string]any {
 			symbol = *base + "/" + *quote + ":" + *settle
 		}
 	}
-	var linear any
+	var linear *bool
 	if isSpot {
 		linear = nil
 	} else {
-		linear = (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+		linearBool := (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+		linear = &linearBool
 	}
-	var inverse any
+	var inverse *bool
 	if isSpot {
 		inverse = nil
 	} else {
-		inverse = (settle != quote && (settle == nil || quote == nil || *settle != *quote))
+		inverseBool := (settle != quote && (settle == nil || quote == nil || *settle != *quote))
+		inverse = &inverseBool
 	}
 	var marketSettle *string
 	if isSpot {
@@ -1476,10 +1485,7 @@ func (this *Coinbaseinternational) fetchTickersBody(ch chan AsyncResult[map[stri
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var ticker any = nil
-		if !StructAbsent(r1.Value) {
-			ticker = StructBox(r1.Value, TickerToMap)
-		}
+		var ticker map[string]any = StructResultMap(r1.Value, TickerToMap)
 		tickers[symbol] = ticker
 	}
 
@@ -2663,7 +2669,7 @@ func (this *Coinbaseinternational) fetchDepositsWithdrawalsBody(ch chan AsyncRes
 	}
 	var transactions []any = []any{}
 	for i := 0; i < len(logs); i++ {
-		var transaction any = logs[i]
+		var transaction, _ = logs[i].(map[string]any)
 		var transactionType *string = this.SafeString(transaction, "type")
 		if (transactionType != nil && *transactionType == "deposit") || (transactionType != nil && *transactionType == "withdrawal") {
 			transactions = append(transactions, transaction)

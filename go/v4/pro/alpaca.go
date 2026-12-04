@@ -916,7 +916,7 @@ func (this *Alpaca) HandleConnected(client ccxt.ClientInterface, message any) an
 }
 func (this *Alpaca) HandleCryptoMessage(client ccxt.ClientInterface, message []any) {
 	for i := 0; i < len(message); i++ {
-		var data any = message[i]
+		var data, _ = message[i].(map[string]any)
 		var T *string = this.SafeString(data, "T")
 		var msg *string = this.SafeString(data, "msg")
 		if T != nil && *T == "subscription" {
@@ -946,14 +946,24 @@ func (this *Alpaca) HandleCryptoMessage(client ccxt.ClientInterface, message []a
 }
 func (this *Alpaca) HandleTradingMessage(client ccxt.ClientInterface, message map[string]any) {
 	var stream *string = this.SafeString(message, "stream")
-	var methods map[string]any = map[string]any{
-		"authorization": this.HandleAuthenticate,
-		"listening":     this.HandleSubscription,
-		"trade_updates": this.HandleTradeUpdate,
+	var methods map[string]int = map[string]int{
+		"authorization": 1,
+		"listening":     2,
+		"trade_updates": 3,
 	}
-	var method any = this.SafeValue(methods, stream)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if stream != nil {
+		method = methods[*stream]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleAuthenticate(client, message)
+		case 2:
+			this.HandleSubscription(client, message)
+		case 3:
+			this.HandleTradeUpdate(client, message)
+		}
 	}
 }
 func (this *Alpaca) HandleMessage(client ccxt.ClientInterface, message map[string]any) {

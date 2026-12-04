@@ -916,7 +916,7 @@ func (this *Cryptocom) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], 
 	if currencyMap == nil {
 		currencyMap = map[string]any{}
 	}
-	var enhancedArray any = this.AddKeyInArrayItems(currencyMap, "_coin_id")
+	var enhancedArray []any = this.AddKeyInArrayItems(currencyMap, "_coin_id")
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(enhancedArray)}
 	return nil
@@ -1154,15 +1154,17 @@ func (this *Cryptocom) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 			contractBool4 := true
 			contract = &contractBool4
 		}
-		var isLinear any
+		var isLinear *bool
 		if contract != nil && *contract == true {
-			isLinear = true
+			isLinearBool := true
+			isLinear = &isLinearBool
 		} else {
 			isLinear = nil
 		}
-		var isInverse any
+		var isInverse *bool
 		if contract != nil && *contract == true {
-			isInverse = false
+			isInverseBool := false
+			isInverse = &isInverseBool
 		} else {
 			isInverse = nil
 		}

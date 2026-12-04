@@ -965,7 +965,7 @@ func (this *Toobit) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	var coins, _ = r.Value["coins"].([]any)
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(coins); i++ {
-		var coin any = coins[i]
+		var coin, _ = coins[i].(map[string]any)
 		var parsed map[string]any = this.ParseCurrency(coin)
 		if parsed != nil {
 			var code string = *this.SafeString(parsed, "code", "")
@@ -1760,7 +1760,7 @@ func (this *Toobit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	//
 	var rows []any = []any{}
 	for i := 0; i < len(response); i++ {
-		var ticker any = response[i]
+		var ticker, _ = response[i].(map[string]any)
 		var marketId *string = this.SafeString(ticker, "s")
 		if (marketId != nil) && (this.Markets_by_id != nil) {
 			if _, ok := this.Markets_by_id[*marketId]; ok {

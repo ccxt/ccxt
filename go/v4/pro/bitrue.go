@@ -529,7 +529,7 @@ func (this *Bitrue) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var messageHash string = "orderbook:" + *symbol
 	client.Resolve(orderbook, messageHash)
 }
-func (this *Bitrue) FindSwapMarketByWsBaseQuote(wsBaseQuote string) any {
+func (this *Bitrue) FindSwapMarketByWsBaseQuote(wsBaseQuote string) map[string]any {
 	// callers pass safeStringLower (parts, 2, ''), a plain string in every port
 	if this.Markets == nil {
 		return nil
@@ -566,12 +566,12 @@ func (this *Bitrue) ParseContractBidsAsks(bidsAsks []any, symbol string) []any {
 		var level, _ = bidsAsks[i].([]any)
 		var price *float64 = this.SafeNumber(level, 0)
 		var rawAmount *float64 = this.SafeNumber(level, 1)
-		var amount any = this.ConvertFromRawQuantity(symbol, rawAmount)
+		var amount *float64 = this.ConvertFromRawQuantity(symbol, rawAmount)
 		result = append(result, []any{price, amount})
 	}
 	return result
 }
-func (this *Bitrue) ConvertFromRawQuantity(symbol string, rawQuantity *float64) any {
+func (this *Bitrue) ConvertFromRawQuantity(symbol string, rawQuantity *float64) *float64 {
 	if rawQuantity == nil {
 		return nil
 	}
@@ -583,7 +583,8 @@ func (this *Bitrue) ConvertFromRawQuantity(symbol string, rawQuantity *float64) 
 	if contractSize == nil {
 		return rawQuantity
 	}
-	return (*rawQuantity * *contractSize)
+	res := (*rawQuantity * *contractSize)
+	return &res
 }
 
 /**
@@ -791,7 +792,7 @@ func (this *Bitrue) HandleTrades(client ccxt.ClientInterface, message map[string
 	var channel *string = this.SafeString(message, "channel")
 	var parts []string = strings.Split(*channel, "_")
 	var wsBaseQuote string = *this.SafeStringLower(parts, 2, "")
-	var market any = this.FindSwapMarketByWsBaseQuote(wsBaseQuote)
+	var market map[string]any = this.FindSwapMarketByWsBaseQuote(wsBaseQuote)
 	var symbol *string = this.SafeString(market, "symbol")
 	if symbol == nil {
 		return
@@ -828,7 +829,7 @@ func (this *Bitrue) ParseWsTrade(trade any, optionalArgs ...any) map[string]any 
 	var sideLower *string = this.SafeStringLower(trade, "side")
 	var priceString *string = this.SafeString(trade, "price")
 	var rawVol *float64 = this.SafeNumber(trade, "vol")
-	var baseAmount any = this.ConvertFromRawQuantity(symbol, rawVol)
+	var baseAmount *float64 = this.ConvertFromRawQuantity(symbol, rawVol)
 	return ccxt.TradeToMap(this.SafeTrade(map[string]any{
 		"info":         trade,
 		"id":           nil,
@@ -997,7 +998,7 @@ func (this *Bitrue) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var channel *string = this.SafeString(message, "channel")
 	var parts []string = strings.Split(*channel, "_")
 	var wsBaseQuote string = *this.SafeStringLower(parts, 2, "")
-	var market any = this.FindSwapMarketByWsBaseQuote(wsBaseQuote)
+	var market map[string]any = this.FindSwapMarketByWsBaseQuote(wsBaseQuote)
 	var symbol *string = this.SafeString(market, "symbol")
 	if symbol == nil {
 		return
@@ -1046,7 +1047,7 @@ func (this *Bitrue) ParseWsOHLCV(tick any, optionalArgs ...any) ccxt.OHLCV {
 	var low *float64 = this.SafeNumber(tick, "low")
 	var close *float64 = this.SafeNumber(tick, "close")
 	var rawVol *float64 = this.SafeNumber(tick, "vol")
-	var baseVolume any = this.ConvertFromRawQuantity(symbol, rawVol)
+	var baseVolume *float64 = this.ConvertFromRawQuantity(symbol, rawVol)
 	return ccxt.OHLCVFromList([]any{timestamp, open, high, low, close, baseVolume})
 }
 
@@ -1123,7 +1124,7 @@ func (this *Bitrue) HandleTicker(client ccxt.ClientInterface, message map[string
 	var channel *string = this.SafeString(message, "channel")
 	var parts []string = strings.Split(*channel, "_")
 	var wsBaseQuote string = *this.SafeStringLower(parts, 2, "")
-	var market any = this.FindSwapMarketByWsBaseQuote(wsBaseQuote)
+	var market map[string]any = this.FindSwapMarketByWsBaseQuote(wsBaseQuote)
 	var symbol *string = this.SafeString(market, "symbol")
 	if symbol == nil {
 		return
@@ -1144,8 +1145,8 @@ func (this *Bitrue) ParseWsTicker(tick map[string]any, market any, optionalArgs 
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var rawVol *float64 = this.SafeNumber(tick, "vol")
 	var rawAmount *float64 = this.SafeNumber(tick, "amount")
-	var baseVolume any = this.ConvertFromRawQuantity(symbol, rawVol)
-	var quoteVolume any = this.ConvertFromRawQuantity(symbol, rawAmount)
+	var baseVolume *float64 = this.ConvertFromRawQuantity(symbol, rawVol)
+	var quoteVolume *float64 = this.ConvertFromRawQuantity(symbol, rawAmount)
 	var close *float64 = this.SafeNumber(tick, "close")
 	var rose *string = this.SafeString(tick, "rose")
 	var percentage *string = ccxt.Precise.StringMul(rose, "100")

@@ -3517,7 +3517,7 @@ func (this *Tokocrypto) CalculateRateLimiterCost(api []string, method string, pa
 	} else if _, ok := paramsDict["limit"]; ok {
 		var limit *int64 = this.SafeInteger(paramsDict, "limit")
 		for i := 0; i < len(byLimit); i++ {
-			var entry any = byLimit[i]
+			var entry, _ = byLimit[i].([]any)
 			var entryLimit *int64 = this.SafeInteger(entry, 0)
 			if (limit != nil) && (entryLimit != nil) && (*limit <= *entryLimit) {
 				return this.SafeInteger(entry, 1)

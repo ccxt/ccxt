@@ -663,7 +663,8 @@ func (this *Grvt) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 		this.Ohlcvs[*symbol] = map[string]any{}
 	}
 	if _, ok := this.Ohlcvs[*symbol][*timeframe]; !ok {
-		var limit any = this.HandleOption("watchOHLCV", "limit", 1000)
+		var limit int64
+		limit, _ = this.HandleOptionIntegerAndParams(map[string]any{}, "watchOHLCV", "limit", 1000)
 		if this.Ohlcvs[*symbol] != nil {
 			this.Ohlcvs[*symbol][*timeframe] = ccxt.NewArrayCacheByTimestamp(limit)
 		}
@@ -760,7 +761,7 @@ func (this *Grvt) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 	}
 	limitOption, paramsLimitOption := this.HandleOptionIntegerAndParams(paramsChannel, "watchOrderBook", "limit", 100)
 	var limitString string = strconv.FormatInt(limitOption, 10)
-	var paramsLimit any = paramsLimitOption
+	var paramsLimit map[string]any = paramsLimitOption
 	if limit != nil {
 		limitString = strconv.FormatInt(*limit, 10)
 		paramsLimit = paramsChannel

@@ -1411,20 +1411,23 @@ func (this *Coinbaseexchange) HandleErrorMessage(client ccxt.ClientInterface, me
 }
 func (this *Coinbaseexchange) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	var typeVar *string = this.SafeString(message, "type")
-	var methods map[string]any = map[string]any{
-		"snapshot":  this.HandleOrderBook,
-		"l2update":  this.HandleOrderBook,
-		"subscribe": this.HandleSubscriptionStatus,
-		"ticker":    this.HandleTicker,
-		"received":  this.HandleOrder,
-		"open":      this.HandleOrder,
-		"change":    this.HandleOrder,
-		"done":      this.HandleOrder,
-		"error":     this.HandleErrorMessage,
+	var methods map[string]int = map[string]int{
+		"snapshot":  1,
+		"l2update":  1,
+		"subscribe": 2,
+		"ticker":    3,
+		"received":  4,
+		"open":      4,
+		"change":    4,
+		"done":      4,
+		"error":     5,
 	}
 	var authenticated bool = strings.HasSuffix(client.GetUrl(), "?")
-	var method any = this.SafeValue(methods, typeVar)
-	if method == nil {
+	var method int
+	if typeVar != nil {
+		method = methods[*typeVar]
+	}
+	if method == 0 {
 		if typeVar != nil && *typeVar == "match" {
 			if authenticated {
 				this.HandleMyTrade(client, message)
@@ -1434,7 +1437,18 @@ func (this *Coinbaseexchange) HandleMessage(client ccxt.ClientInterface, message
 			}
 		}
 	} else {
-		ccxt.CallDynamically(method, client, message)
+		switch method {
+		case 1:
+			this.HandleOrderBook(client, message)
+		case 2:
+			this.HandleSubscriptionStatus(client, message)
+		case 3:
+			this.HandleTicker(client, message)
+		case 4:
+			this.HandleOrder(client, message)
+		case 5:
+			this.HandleErrorMessage(client, message)
+		}
 	}
 }
 

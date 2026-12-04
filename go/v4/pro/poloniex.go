@@ -579,7 +579,7 @@ func (this *Poloniex) HandleOrderRequest(client ccxt.ClientInterface, message ma
 	var data, _ = message["data"].([]any)
 	var orders []any = []any{}
 	for i := 0; i < len(data); i++ {
-		var order any = data[i]
+		var order, _ = data[i].(map[string]any)
 		var parsedOrder map[string]any = this.ParseWsOrder(order)
 		orders = append(orders, parsedOrder)
 	}
@@ -1027,11 +1027,12 @@ func (this *Poloniex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var symbolResolved any
+	var symbolResolved *string
 	if symbol == nil {
 		symbolResolved = nil
 	} else {
-		symbolResolved = this.Symbol(symbol)
+		symbolResolvedStr := this.Symbol(symbol)
+		symbolResolved = &symbolResolvedStr
 	}
 	var symbols any
 	if symbolResolved == nil {
@@ -1095,11 +1096,12 @@ func (this *Poloniex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var symbolResolved any
+	var symbolResolved *string
 	if symbol == nil {
 		symbolResolved = nil
 	} else {
-		symbolResolved = this.Symbol(symbol)
+		symbolResolvedStr := this.Symbol(symbol)
+		symbolResolved = &symbolResolvedStr
 	}
 	var symbols any
 	if symbolResolved == nil {
@@ -2044,42 +2046,62 @@ func (this *Poloniex) HandleMessage(client ccxt.ClientInterface, message map[str
 		this.HandleUnsubscription(client, message)
 		return
 	}
-	var methods map[string]any = map[string]any{
-		"candles_minute_1":  this.HandleOHLCV,
-		"candles_minute_5":  this.HandleOHLCV,
-		"candles_minute_10": this.HandleOHLCV,
-		"candles_minute_15": this.HandleOHLCV,
-		"candles_minute_30": this.HandleOHLCV,
-		"candles_hour_1":    this.HandleOHLCV,
-		"candles_hour_2":    this.HandleOHLCV,
-		"candles_hour_4":    this.HandleOHLCV,
-		"candles_hour_6":    this.HandleOHLCV,
-		"candles_hour_12":   this.HandleOHLCV,
-		"candles_day_1":     this.HandleOHLCV,
-		"candles_day_3":     this.HandleOHLCV,
-		"candles_week_1":    this.HandleOHLCV,
-		"candles_month_1":   this.HandleOHLCV,
-		"book":              this.HandleOrderBook,
-		"book_lv2":          this.HandleOrderBook,
-		"ticker":            this.HandleTicker,
-		"trades":            this.HandleTrade,
-		"orders":            this.HandleOrder,
-		"balances":          this.HandleBalance,
-		"createOrder":       this.HandleOrderRequest,
-		"cancelOrder":       this.HandleOrderRequest,
-		"cancelAllOrders":   this.HandleOrderRequest,
-		"auth":              this.HandleAuthenticate,
+	var methods map[string]int = map[string]int{
+		"candles_minute_1":  1,
+		"candles_minute_5":  1,
+		"candles_minute_10": 1,
+		"candles_minute_15": 1,
+		"candles_minute_30": 1,
+		"candles_hour_1":    1,
+		"candles_hour_2":    1,
+		"candles_hour_4":    1,
+		"candles_hour_6":    1,
+		"candles_hour_12":   1,
+		"candles_day_1":     1,
+		"candles_day_3":     1,
+		"candles_week_1":    1,
+		"candles_month_1":   1,
+		"book":              2,
+		"book_lv2":          2,
+		"ticker":            3,
+		"trades":            4,
+		"orders":            5,
+		"balances":          6,
+		"createOrder":       7,
+		"cancelOrder":       7,
+		"cancelAllOrders":   7,
+		"auth":              8,
 	}
-	var method any = this.SafeValue(methods, typeVar)
+	var method int
+	if typeVar != nil {
+		method = methods[*typeVar]
+	}
 	if typeVar != nil && *typeVar == "auth" {
 		this.HandleAuthenticate(client, message)
 	} else if typeVar == nil {
 		this.HandleOrderRequest(client, message)
-	} else if method != nil {
+	} else if method != 0 {
 		var data, _ = message["data"].([]any)
 		var dataLength int = len(data)
 		if dataLength > 0 {
-			ccxt.CallDynamically(method, client, message)
+			switch method {
+			case 1:
+				this.HandleOHLCV(client, message)
+			case 2:
+				this.HandleOrderBook(client, message)
+			case 3:
+				this.HandleTicker(client, message)
+			case 4:
+				this.HandleTrade(client, message)
+			case 5:
+				this.HandleOrder(client, message)
+			case 6:
+				this.HandleBalance(client, message)
+			case 7:
+				this.HandleOrderRequest(client, message)
+			case 8:
+				this.HandleAuthenticate(client, message)
+			}
 		}
 	}
 }

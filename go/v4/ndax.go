@@ -2134,16 +2134,15 @@ func (this *Ndax) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	var defaultAccountId *int64 = this.SafeInteger2(this.Options, "accountId", "AccountId", this.ParseToInt(this.SafeString(this.SafeDict(this.Accounts, 0), "id")))
 	var accountId *int64 = this.SafeInteger2(params, "accountId", "AccountId", defaultAccountId)
 	var clientOrderId *int64 = this.SafeInteger2(params, "ClientOrderId", "clientOrderId")
-	var orderType any
-	if derefPtr := this.SafeInteger(this.SafeDict(this.Options, "orderTypes", map[string]any{}), this.Capitalize(typeVar)); derefPtr != nil {
-		orderType = *derefPtr
-	}
+	var orderType *int64 = this.SafeInteger(this.SafeDict(this.Options, "orderTypes", map[string]any{}), this.Capitalize(typeVar))
 	var triggerPrice *string = this.SafeString(params, "triggerPrice")
 	if triggerPrice != nil {
 		if typeVar == "market" {
-			orderType = 3
+			orderTypeVal := int64(3)
+			orderType = &orderTypeVal
 		} else if typeVar == "limit" {
-			orderType = 4
+			orderTypeVal2 := int64(4)
+			orderType = &orderTypeVal2
 		}
 	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"accountId", "AccountId", "clientOrderId", "ClientOrderId", "triggerPrice"})
@@ -3417,7 +3416,8 @@ func (this *Ndax) ParseTransaction(transaction map[string]any, optionalArgs ...a
 			typeVar = &typeVarStr2
 		}
 	}
-	var templateForm any = this.ParseJson(this.SafeString2(transaction, "TemplateForm", "DepositInfo"))
+	var templateForm map[string]any
+	templateForm, _ = this.ParseJson(this.SafeString2(transaction, "TemplateForm", "DepositInfo")).(map[string]any)
 	var updated *int64 = this.SafeInteger(transaction, "LastUpdateTimeStamp")
 	if templateForm != nil {
 		updated = this.SafeInteger(templateForm, "LastUpdated", updated)

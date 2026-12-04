@@ -536,11 +536,11 @@ func (this *Mexc) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 		"params": topics,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, paramsMarketType), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, paramsMarketType), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var tickers map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -881,7 +881,7 @@ func (this *Mexc) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 	//    }
 	// }
 	//
-	var parsed any = nil
+	var parsed []any = nil
 	var market map[string]any = nil
 	var timeframe *string = nil
 	if _, ok := message["publicSpotKline"]; ok {
@@ -1418,7 +1418,7 @@ func (this *Mexc) HandleTrades(client ccxt.ClientInterface, message map[string]a
 		}
 	}
 	for j := 0; j < len(trades); j++ {
-		var parsedTrade any = nil
+		var parsedTrade map[string]any = nil
 		if *this.SafeBool(market, "spot", false) {
 			parsedTrade = this.ParseWsTrade(this.SafeDict(trades, j), market)
 		} else {
@@ -1554,7 +1554,7 @@ func (this *Mexc) HandleMyTrade(client ccxt.ClientInterface, message map[string]
 	var marketId *string = this.SafeString2(message, "s", "symbol", futuresMarketId)
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
-	var trade any = nil
+	var trade map[string]any = nil
 	if *this.SafeBool(market, "spot", false) {
 		trade = this.ParseWsTrade(data, market)
 	} else if data != nil {
@@ -2873,30 +2873,54 @@ func (this *Mexc) HandleMessage(client ccxt.ClientInterface, message map[string]
 		var parts []string = strings.Split(*c, "@")
 		channel = this.SafeString(parts, 1, "")
 	}
-	var methods map[string]any = map[string]any{
-		"public.deals.v3.api":          this.HandleTrades,
-		"push.deal":                    this.HandleTrades,
-		"public.kline.v3.api":          this.HandleOHLCV,
-		"push.kline":                   this.HandleOHLCV,
-		"public.bookTicker.v3.api":     this.HandleTicker,
-		"public.miniTicker.v3.api":     this.HandleTicker,
-		"public.miniTickers.v3.api":    this.HandleTickers,
-		"push.ticker":                  this.HandleTicker,
-		"push.tickers":                 this.HandleTickers,
-		"public.increase.depth.v3.api": this.HandleOrderBook,
-		"push.depth":                   this.HandleOrderBook,
-		"private.orders.v3.api":        this.HandleOrder,
-		"push.personal.order":          this.HandleOrder,
-		"private.account.v3.api":       this.HandleBalance,
-		"push.personal.asset":          this.HandleBalance,
-		"private.deals.v3.api":         this.HandleMyTrade,
-		"push.personal.order.deal":     this.HandleMyTrade,
-		"pong":                         this.HandlePong,
-		"push.funding.rate":            this.HandleFundingRate,
+	var methods map[string]int = map[string]int{
+		"public.deals.v3.api":          1,
+		"push.deal":                    1,
+		"public.kline.v3.api":          2,
+		"push.kline":                   2,
+		"public.bookTicker.v3.api":     3,
+		"public.miniTicker.v3.api":     3,
+		"public.miniTickers.v3.api":    4,
+		"push.ticker":                  3,
+		"push.tickers":                 4,
+		"public.increase.depth.v3.api": 5,
+		"push.depth":                   5,
+		"private.orders.v3.api":        6,
+		"push.personal.order":          6,
+		"private.account.v3.api":       7,
+		"push.personal.asset":          7,
+		"private.deals.v3.api":         8,
+		"push.personal.order.deal":     8,
+		"pong":                         9,
+		"push.funding.rate":            10,
 	}
-	var method any = this.SafeValue(methods, channel)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if channel != nil {
+		method = methods[*channel]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleTrades(client, message)
+		case 2:
+			this.HandleOHLCV(client, message)
+		case 3:
+			this.HandleTicker(client, message)
+		case 4:
+			this.HandleTickers(client, message)
+		case 5:
+			this.HandleOrderBook(client, message)
+		case 6:
+			this.HandleOrder(client, message)
+		case 7:
+			this.HandleBalance(client, message)
+		case 8:
+			this.HandleMyTrade(client, message)
+		case 9:
+			this.HandlePong(client, message)
+		case 10:
+			this.HandleFundingRate(client, message)
+		}
 	}
 }
 func (this *Mexc) Ping(client ccxt.ClientInterface) any {

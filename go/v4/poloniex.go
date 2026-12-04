@@ -2737,7 +2737,7 @@ func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 			orderParams = map[string]any{}
 		}
 		// the request body is a bare list, so there is no room for common params - extend each order with them instead
-		var extendedParams any = this.Extend(orderParams, params)
+		var extendedParams map[string]any = this.Extend(orderParams, params)
 		var request map[string]any = map[string]any{
 			"symbol": marketInner["id"],
 			"side":   this.SafeStringUpper(rawOrder, "side"),
@@ -4908,9 +4908,13 @@ func (this *Poloniex) ParseTransaction(transaction map[string]any, optionalArgs 
 	// if it's being parsed from "withdraw()" method, get the original response
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var transactionValue any = transaction
+	var transactionValue map[string]any = transaction
 	if _, ok := transaction["withdrawNetworkEntry"]; ok {
-		transactionValue = this.SafeDict(transaction, "response", map[string]any{})
+		if transactionValueMap, ok := transaction["response"].(map[string]any); ok {
+			transactionValue = transactionValueMap
+		} else {
+			transactionValue = map[string]any{}
+		}
 	}
 	var timestamp *int64 = this.SafeTimestamp(transactionValue, "timestamp")
 	var currencyId *string = this.SafeString(transactionValue, "currency")

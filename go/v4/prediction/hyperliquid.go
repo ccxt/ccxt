@@ -167,7 +167,7 @@ func (this *Hyperliquid) Nonce() int64 {
  * @param {int} side outcome side, 0 = YES, 1 = NO
  * @returns {int} the outcome side encoding
  */
-func (this *Hyperliquid) OutcomeEncoding(outcomeId any, side int64) any {
+func (this *Hyperliquid) OutcomeEncoding(outcomeId any, side int64) int64 {
 	var outcomeIdInt int64 = this.ParseToInt(outcomeId)
 	return 10*outcomeIdInt + side
 }
@@ -530,8 +530,8 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeK
 	sideSpecs, _ = outcomeInfo["sideSpecs"].([]any)
 	var desc map[string]any = this.ParseOutcomeDescription(description)
 	var parentSymbol string = this.BuildOutcomeParentSymbol(desc, outcomeKey, name, question)
-	var yesEncoding any = this.OutcomeEncoding(outcomeId, 0)
-	var noEncoding any = this.OutcomeEncoding(outcomeId, 1)
+	var yesEncoding int64 = this.OutcomeEncoding(outcomeId, 0)
+	var noEncoding int64 = this.OutcomeEncoding(outcomeId, 1)
 	var yesOutcomeSymbol string = parentSymbol + ":YES"
 	var noOutcomeSymbol string = parentSymbol + ":NO"
 	// Parse expiry from description
@@ -937,12 +937,10 @@ func (this *Hyperliquid) ParsePredictionTicker(raw map[string]any, optionalArgs 
 		return nil
 	}()
 	// Use synthetic mid if no l2Book
-	var mid any
-	if derefPtr := this.SafeNumber(raw, "mid"); derefPtr != nil {
-		mid = *derefPtr
-	}
+	var mid *float64 = this.SafeNumber(raw, "mid")
 	if (mid == nil) && (bid != nil) && (ask != nil) {
-		mid = ((*bid + *ask) / 2)
+		midVal := ((*bid + *ask) / 2)
+		mid = &midVal
 	}
 	// day volume lives on the parent market's ctx; resolve it from the outcome's parent market
 	var parentSymbol *string = this.SafeString(mkt, "market")
@@ -2003,9 +2001,12 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	var deduped map[string]any = map[string]any{}
 	for i := 0; i < len(historicalOrders); i++ {
 		var raw any = historicalOrders[i]
-		var entry any = this.SafeDict(raw, "order")
+		var entry map[string]any
+		if rawDict, ok := raw.(map[string]any); ok {
+			entry, _ = rawDict["order"].(map[string]any)
+		}
 		if entry == nil {
-			entry = raw
+			entry, _ = raw.(map[string]any)
 		}
 		var oid *string = this.SafeString(entry, "oid")
 		if oid != nil {
@@ -2092,7 +2093,11 @@ func (this *Hyperliquid) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	}
 	orderStatusResponse := r.Value
 	var orderStatus map[string]any = this.InfoDict(orderStatusResponse)
-	var orderWrapper any = this.SafeDict(orderStatus, "order", orderStatus)
+	var orderWrapper map[string]any
+	orderWrapper, _ = orderStatus["order"].(map[string]any)
+	if orderWrapper == nil {
+		orderWrapper = orderStatus
+	}
 	var parsed map[string]any = this.ParsePredictionOrder(this.Extend(map[string]any{}, orderWrapper), nil)
 	if outcome != nil {
 
@@ -2741,7 +2746,7 @@ func (this *Hyperliquid) ConstructPhantomAgent(hash any, isTestnet bool) map[str
 		"connectionId": hash,
 	}
 }
-func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string, nonce int64) any {
+func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string, nonce int64) []byte {
 	var dataBinary []uint8 = this.Packb(action)
 	var dataHex string = this.BinaryToBase16(dataBinary)
 	var data string = dataHex
@@ -2759,7 +2764,7 @@ func (this *Hyperliquid) SignL1Action(action map[string]any, nonce int64, option
 	var vaultAddress *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
 	_ = vaultAddress
 	this.CheckRequiredCredentials(true)
-	var hash any = this.ActionHash(action, vaultAddress, nonce)
+	var hash []byte = this.ActionHash(action, vaultAddress, nonce)
 	var isTestnet *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var phantomAgent map[string]any = this.ConstructPhantomAgent(hash, *isTestnet)
 	var zeroAddress *string = this.SafeString(this.Options, "zeroAddress")

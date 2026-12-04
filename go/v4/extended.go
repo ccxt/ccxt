@@ -3595,14 +3595,14 @@ func (this *Extended) ParsePosition(position map[string]any, optionalArgs ...any
 		"takeProfitPrice":             this.SafeNumber(position, "tpTriggerPrice"),
 	})
 }
-func (this *Extended) GetExtendedStarkAmount(amount *string, resolution *int64, roundUp bool) any {
+func (this *Extended) GetExtendedStarkAmount(amount *string, resolution *int64, roundUp bool) *string {
 	var resolutionString *string = this.NumberToString(resolution)
 	var precise *string = Precise.StringMul(amount, resolutionString)
 	var result string = this.DecimalToPrecision(precise, TRUNCATE, 0, DECIMAL_PLACES, NO_PADDING)
 	if roundUp && Precise.StringGt(precise, result) {
 		return Precise.StringAdd(result, "1")
 	}
-	return result
+	return &result
 }
 func (this *Extended) FetchExtendedAccountAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
@@ -3652,14 +3652,14 @@ func (this *Extended) CreateOrderSettlementData(isBuy bool, amountString *string
 	var syntheticResolution *int64 = this.SafeInteger(params, "syntheticResolution")
 	var collateralResolution *int64 = this.SafeInteger(params, "collateralResolution")
 	var quoteAmount *string = Precise.StringMul(amountString, priceString)
-	var baseAmount any = this.GetExtendedStarkAmount(amountString, syntheticResolution, isBuy)
-	var collateralAmount any = this.GetExtendedStarkAmount(quoteAmount, collateralResolution, isBuy)
+	var baseAmount *string = this.GetExtendedStarkAmount(amountString, syntheticResolution, isBuy)
+	var collateralAmount *string = this.GetExtendedStarkAmount(quoteAmount, collateralResolution, isBuy)
 	if isBuy {
 		collateralAmount = Precise.StringNeg(collateralAmount)
 	} else {
 		baseAmount = Precise.StringNeg(baseAmount)
 	}
-	var feeAmount any = this.GetExtendedStarkAmount(Precise.StringMul(totalFee, quoteAmount), collateralResolution, true)
+	var feeAmount *string = this.GetExtendedStarkAmount(Precise.StringMul(totalFee, quoteAmount), collateralResolution, true)
 	var settlement map[string]any = map[string]any{
 		"starkKey":           starkKey,
 		"collateralPosition": collateralPosition,
@@ -3673,7 +3673,8 @@ func (this *Extended) CreateOrderSettlementData(isBuy bool, amountString *string
 		"salt":               nonce,
 	}
 	var msgHash string = this.GetExtendedOrderMsgHash(settlement)
-	var sig any = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
+	var sig []any
+	sig, _ = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey)).([]any)
 	var r string = this.GetExtendedSignatureHex(*this.SafeString(sig, 0, "0"))
 	var s string = this.GetExtendedSignatureHex(*this.SafeString(sig, 1, "0"))
 	settlement["r"] = r
@@ -3695,7 +3696,7 @@ func (this *Extended) CreateWithdrawalSettlementData(address string, amountStrin
 	if (positionId == nil) || (collateralId == nil) || (resolution == nil) || (starkKey == nil) {
 		panic(BadRequest(this.Id + " withdraw() requires currency starkexId/starkexResolution, account l2Vault and account l2Key"))
 	}
-	var amount any = this.GetExtendedStarkAmount(amountString, resolution, false)
+	var amount *string = this.GetExtendedStarkAmount(amountString, resolution, false)
 	var settlement map[string]any = map[string]any{
 		"recipient":    recipient,
 		"positionId":   positionId,
@@ -3707,7 +3708,8 @@ func (this *Extended) CreateWithdrawalSettlementData(address string, amountStrin
 		"salt": nonce,
 	}
 	var msgHash string = this.GetExtendedWithdrawalMsgHash(settlement, *starkKey)
-	var sig any = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
+	var sig []any
+	sig, _ = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey)).([]any)
 	settlement["signature"] = map[string]any{
 		"r": this.GetExtendedSignatureHex(*this.SafeString(sig, 0, "0")),
 		"s": this.GetExtendedSignatureHex(*this.SafeString(sig, 1, "0")),
@@ -3728,7 +3730,7 @@ func (this *Extended) CreateTransferSettlementData(amountString *string, currenc
 	if (fromVault == nil) || (fromL2Key == nil) || (collateralId == nil) || (resolution == nil) {
 		panic(BadRequest(this.Id + " transfer() requires currency starkexId/starkexResolution, account l2Vault and account l2Key"))
 	}
-	var transferAmount any = this.GetExtendedStarkAmount(amountString, resolution, false)
+	var transferAmount *string = this.GetExtendedStarkAmount(amountString, resolution, false)
 	var settlement map[string]any = map[string]any{
 		"amount":              transferAmount,
 		"assetId":             collateralId,
@@ -3740,7 +3742,8 @@ func (this *Extended) CreateTransferSettlementData(amountString *string, currenc
 		"senderPublicKey":     fromL2Key,
 	}
 	var msgHash string = this.GetExtendedTransferMsgHash(settlement)
-	var sig any = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
+	var sig []any
+	sig, _ = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey)).([]any)
 	settlement["signature"] = map[string]any{
 		"r": this.GetExtendedSignatureHex(*this.SafeString(sig, 0, "0")),
 		"s": this.GetExtendedSignatureHex(*this.SafeString(sig, 1, "0")),
@@ -4947,7 +4950,7 @@ func (this *Extended) GetExtendedSignatureHex(signature string) string {
 	}
 	return "0x" + this.GetExtendedDecimalToBase16(signature)
 }
-func (this *Extended) GetExtendedDomainHash() any {
+func (this *Extended) GetExtendedDomainHash() *string {
 	var domainTypeHash *string = this.ConvertToBigInt(this.ExtendedStarknetGetSelectorFromName("\"StarknetDomain\"(\"name\":\"shortstring\",\"version\":\"shortstring\",\"chainId\":\"shortstring\",\"revision\":\"shortstring\")"))
 	var restUrl string = *this.SafeString(this.Urls["api"], "rest", "")
 	var isTestnet bool = (strings.Index(restUrl, "sepolia") >= 0)
@@ -4959,8 +4962,9 @@ func (this *Extended) GetExtendedDomainHash() any {
 	return this.ConvertToBigInt(this.ExtendedStarknetComputePoseidonHashOnElements([]any{domainTypeHash, this.GetExtendedStringToFelt("Perpetuals"), this.GetExtendedStringToFelt("v0"), this.GetExtendedStringToFelt(chainId), this.ConvertToBigInt("1")}))
 }
 func (this *Extended) GetExtendedOrderMsgHash(settlement map[string]any) string {
-	var orderTypeHash *string = this.ConvertToBigInt(this.ExtendedStarknetGetSelectorFromName("\"Order\"(\"position_id\":\"felt\",\"base_asset_id\":\"AssetId\",\"base_amount\":\"i64\",\"quote_asset_id\":\"AssetId\",\"quote_amount\":\"i64\",\"fee_asset_id\":\"AssetId\",\"fee_amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"))
-	var domainHash any = this.GetExtendedDomainHash()
+	var orderTypeHash *string = this.ConvertToBigInt(this.ExtendedStarknetGetSelectorFromName("\"Order\"(\"position_id\":\"felt\",\"base_asset_id\":\"AssetId\",\"base_amount\":\"i64\",\"quote_asset_id\":\"AssetId\",\"quote_amount\":\"i64\",\"fee_asset_id\":\"AssetId\",\"fee_amount\":\"u64\",\"expiration\":\"Timestamp\"," +
+		"\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"))
+	var domainHash *string = this.GetExtendedDomainHash()
 	// Order fields
 	var positionId *string = this.ConvertToBigInt(this.SafeString(settlement, "collateralPosition", "0"))
 	var baseAssetId string = *this.SafeString(settlement, "baseAssetId", "0")
@@ -4979,16 +4983,32 @@ func (this *Extended) GetExtendedOrderMsgHash(settlement map[string]any) string 
 }
 func (this *Extended) GetExtendedWithdrawalMsgHash(settlement map[string]any, starkKey string) string {
 	var withdrawalTypeHash *string = this.ConvertToBigInt(this.ExtendedStarknetGetSelectorFromName("\"Withdrawal\"(\"recipient\":\"felt\",\"position_id\":\"PositionId\",\"collateral_id\":\"AssetId\",\"amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"))
-	var domainHash any = this.GetExtendedDomainHash()
+	var domainHash *string = this.GetExtendedDomainHash()
 	var expiration, _ = settlement["expiration"].(map[string]any)
-	var withdrawalHash *string = this.ConvertToBigInt(this.ExtendedStarknetComputePoseidonHashOnElements([]any{withdrawalTypeHash, this.ConvertToBigInt(this.SafeString(settlement, "recipient", "0")), this.ConvertToBigInt(this.SafeString(settlement, "positionId", "0")), this.ConvertToBigInt(this.SafeString(settlement, "collateralId", "0")), this.ConvertToBigInt(this.SafeString(settlement, "amount", "0")), this.ConvertToBigInt(this.SafeString(expiration, "seconds", "0")), this.ConvertToBigInt(this.SafeString(settlement, "salt", "0"))}))
+	var withdrawalHash *string = this.ConvertToBigInt(this.ExtendedStarknetComputePoseidonHashOnElements([]any{
+		withdrawalTypeHash,
+		this.ConvertToBigInt(this.SafeString(settlement, "recipient", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "positionId", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "collateralId", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "amount", "0")),
+		this.ConvertToBigInt(this.SafeString(expiration, "seconds", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "salt", "0")),
+	}))
 	return this.ExtendedStarknetComputePoseidonHashOnElements([]any{this.GetExtendedStringToFelt("StarkNet Message"), domainHash, this.ConvertToBigInt(starkKey), withdrawalHash})
 }
 func (this *Extended) GetExtendedTransferMsgHash(settlement map[string]any) string {
 	var transferTypeHash *string = this.ConvertToBigInt(this.ExtendedStarknetGetSelectorFromName("\"Transfer\"(\"sender_position_id\":\"PositionId\",\"receiver_position_id\":\"PositionId\",\"asset_id\":\"AssetId\",\"amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"))
-	var domainHash any = this.GetExtendedDomainHash()
+	var domainHash *string = this.GetExtendedDomainHash()
 	var senderPublicKey *string = this.ConvertToBigInt(this.SafeString(settlement, "senderPublicKey", "0"))
-	var transferHash *string = this.ConvertToBigInt(this.ExtendedStarknetComputePoseidonHashOnElements([]any{transferTypeHash, this.ConvertToBigInt(this.SafeString(settlement, "senderPositionId", "0")), this.ConvertToBigInt(this.SafeString(settlement, "receiverPositionId", "0")), this.ConvertToBigInt(this.SafeString(settlement, "assetId", "0")), this.ConvertToBigInt(this.SafeString(settlement, "amount", "0")), this.ConvertToBigInt(this.SafeString(settlement, "expirationTimestamp", "0")), this.ConvertToBigInt(this.SafeString(settlement, "nonce", "0"))}))
+	var transferHash *string = this.ConvertToBigInt(this.ExtendedStarknetComputePoseidonHashOnElements([]any{
+		transferTypeHash,
+		this.ConvertToBigInt(this.SafeString(settlement, "senderPositionId", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "receiverPositionId", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "assetId", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "amount", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "expirationTimestamp", "0")),
+		this.ConvertToBigInt(this.SafeString(settlement, "nonce", "0")),
+	}))
 	return this.ExtendedStarknetComputePoseidonHashOnElements([]any{this.GetExtendedStringToFelt("StarkNet Message"), domainHash, senderPublicKey, transferHash})
 }
 func (this *Extended) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {

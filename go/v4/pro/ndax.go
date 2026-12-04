@@ -407,7 +407,8 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 				}
 			}
 			var length int = len(stored.ToArray())
-			var previous any = this.SafeValue(stored, length-1)
+			var previous []any
+			previous, _ = this.SafeValue(stored, length-1).([]any)
 			var previousTimestamp *int64 = this.SafeInteger(previous, 0)
 			if (length > 0) && (previousTimestamp != nil) && (*previousTimestamp == candleTimestamp) {
 				var parsedHigh *float64 = this.SafeFloat(ohlcv, 1)
@@ -617,7 +618,7 @@ func (this *Ndax) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 		var amount *float64 = this.SafeFloat(bidask, 8)
 		var side *int64 = this.SafeInteger(bidask, 9)
 		// 0 buy, 1 sell, 2 short reserved for future use, 3 unknown
-		var orderbookSide any
+		var orderbookSide ccxt.IOrderBookSide
 		if side != nil && *side == 0 {
 			orderbookSide = orderbook.GetBids()
 		} else {

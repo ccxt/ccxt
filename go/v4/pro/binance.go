@@ -511,24 +511,14 @@ func (this *Binance) watchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[[]
 		"id": requestId,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, paramsValue), subscriptionHashes, subscribe)
+	r1 := <-this.WatchMultipleList(url, messageHashes, this.Extend(request, paramsValue), subscriptionHashes, subscribe)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newLiquidations := r1.Value
+	var newLiquidations []any = r1.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newLiquidations.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(newLiquidations)}
 		return nil
 	}
 
@@ -790,24 +780,14 @@ func (this *Binance) watchMyLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[
 	var listenKey *string = this.SafeString(optionsType, "listenKey")
 	var url string = this.GetPrivateWsUrl(typeVar, listenKey)
 
-	r2 := <-this.WatchMultiple(url, messageHashes, nil, []any{typeVar})
+	r2 := <-this.WatchMultipleList(url, messageHashes, nil, []any{typeVar})
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	newLiquidations := r2.Value
+	var newLiquidations []any = r2.Value
 	if this.NewUpdates {
 
-		var resolved1 []any
-		switch resolved1Box := newLiquidations.(type) {
-		case []any:
-			resolved1 = resolved1Box
-		case ccxt.IArrayCache:
-			resolved1 = resolved1Box.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(resolved1)}
+		ch <- ccxt.AsyncResult[[]ccxt.Liquidation]{Value: ccxt.LiquidationsFromList(newLiquidations)}
 		return nil
 	}
 
@@ -1239,11 +1219,11 @@ func (this *Binance) fetchOrderBookWsBody(ch chan ccxt.AsyncResult[ccxt.OrderBoo
 		"method": this.HandleFetchOrderBook,
 	}
 
-	r1 := <-this.Watch(url, messageHash, message, messageHash, subscription)
+	r1 := <-this.WatchMap(url, messageHash, message, messageHash, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	snapshot := r1.Value
+	var snapshot map[string]any = r1.Value
 	var symbolEntry map[string]any = map[string]any{
 		"symbol": market["symbol"],
 	}
@@ -2372,7 +2352,7 @@ func (this *Binance) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	res := r2.Value
+	var res []any = r2.Value
 	symboltimeframecandlesVariable := res
 	symbol := symboltimeframecandlesVariable[0]
 	timeframe := symboltimeframecandlesVariable[1]
@@ -2699,11 +2679,11 @@ func (this *Binance) fetchTickerWsBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sy
 		"params": this.SignParams(this.Extend(payload, paramsMethod)),
 	}
 
-	r1 := <-this.Watch(url, messageHash, message, messageHash, subscription)
+	r1 := <-this.WatchMap(url, messageHash, message, messageHash, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(ticker)}
 	return nil
@@ -5158,7 +5138,7 @@ func (this *Binance) HandleBalance(client ccxt.ClientInterface, message map[stri
 			return
 		}
 		for i := 0; i < len(B); i++ {
-			var entry any = B[i]
+			var entry, _ = B[i].(map[string]any)
 			var currencyId *string = this.SafeString(entry, "a")
 			var code *string = this.SafeCurrencyCode(currencyId)
 			var account map[string]any = this.Account()
@@ -6467,7 +6447,7 @@ func (this *Binance) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 		}
 	}
 	var rawStatus *string = this.SafeString(order, "X")
-	var status any = this.ParseOrderStatus(rawStatus)
+	var status *string = this.ParseOrderStatus(rawStatus)
 	var clientOrderId *string = this.SafeString2(order, "C", "caid")
 	if (clientOrderId == nil) || (len(*clientOrderId) == 0) {
 		clientOrderId = this.SafeString(order, "c")
@@ -6945,24 +6925,14 @@ func (this *Binance) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 		return nil
 	}
 
-	r3 := <-this.Watch(url, messageHash, nil, typeVar)
+	r3 := <-this.WatchList(url, messageHash, nil, typeVar)
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	newPositions := r3.Value
+	var newPositions []any = r3.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newPositions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
 		return nil
 	}
 

@@ -1524,7 +1524,13 @@ func (this *Onetrading) ParseTrade(trade any, optionalArgs ...any) Trade {
 	if tradeMap, ok := trade.(map[string]any); ok {
 		feeInfo, _ = tradeMap["fee"].(map[string]any)
 	}
-	var tradeValue any = this.SafeDict(trade, "trade", trade)
+	var tradeValue map[string]any
+	if tradeDict, ok := trade.(map[string]any); ok {
+		tradeValue, _ = tradeDict["trade"].(map[string]any)
+	}
+	if tradeValue == nil {
+		tradeValue, _ = trade.(map[string]any)
+	}
 	var timestamp *int64 = this.SafeInteger(tradeValue, "trade_timestamp")
 	if timestamp == nil {
 		timestamp = this.Parse8601(this.SafeString(tradeValue, "time"))

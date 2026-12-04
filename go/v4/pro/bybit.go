@@ -812,7 +812,7 @@ func (this *Bybit) HandleTicker(client ccxt.ClientInterface, message map[string]
 		return
 	}
 	var symbol string = ""
-	var tickerInput any = data
+	var tickerInput map[string]any = data
 	if updateType == "delta" {
 		var topicParts []string = strings.Split(topic, ".")
 		var topicLength int = len(topicParts)
@@ -1371,7 +1371,16 @@ func (this *Bybit) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Or
 			"option":  []any{25, 100},
 			"default": []any{1, 50, 200, 1000},
 		}
-		var selectedLimits any = this.SafeList2(limits, market["type"], "default", []any{})
+		var selectedLimits []any
+		if keyVal := this.SafeString(market, "type"); keyVal != nil {
+			selectedLimits, _ = limits[*keyVal].([]any)
+		}
+		if selectedLimits == nil {
+			selectedLimits, _ = limits["default"].([]any)
+		}
+		if selectedLimits == nil {
+			selectedLimits = []any{}
+		}
 		if !this.InArray(limit, selectedLimits) {
 			panic(ccxt.BadRequest(this.Id + " watchOrderBookForSymbols(): for " + *this.SafeString(market, "type", "") + " markets limit can be one of: " + this.Json(selectedLimits)))
 		}
@@ -2224,7 +2233,7 @@ func (this *Bybit) HandleMyTrades(client ccxt.ClientInterface, message map[strin
 		if rawTrade == nil {
 			rawTrade = map[string]any{}
 		}
-		var parsed any = nil
+		var parsed map[string]any = nil
 		if spot && !executionFast {
 			parsed = this.ParseWsTrade(rawTrade)
 		} else {
@@ -3474,8 +3483,8 @@ func (this *Bybit) watchTopicsBody(ch chan ccxt.AsyncResult[any], url string, me
 			}
 		}
 	}
-	var message any = nil
-	var subscription any = nil
+	var message map[string]any = nil
+	var subscription map[string]any = nil
 	var newTopicsLength int = len(newTopics)
 	if newTopicsLength > 0 {
 		var reqId int64 = this.RequestId()
@@ -3734,34 +3743,64 @@ func (this *Bybit) HandleMessage(client ccxt.ClientInterface, message map[string
 		this.HandleSubscriptionStatus(client, message)
 		return
 	}
-	var methods map[string]any = map[string]any{
-		"orderbook":               this.HandleOrderBook,
-		"kline":                   this.HandleOHLCV,
-		"order":                   this.HandleOrder,
-		"stopOrder":               this.HandleOrder,
-		"ticker":                  this.HandleTicker,
-		"trade":                   this.HandleTrades,
-		"publicTrade":             this.HandleTrades,
-		"depth":                   this.HandleOrderBook,
-		"wallet":                  this.HandleBalance,
-		"outboundAccountInfo":     this.HandleBalance,
-		"execution":               this.HandleMyTrades,
-		"execution.fast":          this.HandleMyTrades,
-		"ticketInfo":              this.HandleMyTrades,
-		"user.openapi.perp.trade": this.HandleMyTrades,
-		"position":                this.HandlePositions,
-		"liquidation":             this.HandleLiquidation,
-		"allLiquidation":          this.HandleLiquidation,
-		"pong":                    this.HandlePong,
-		"order.create":            this.HandleOrderWs,
-		"order.amend":             this.HandleOrderWs,
-		"order.cancel":            this.HandleOrderWs,
-		"auth":                    this.HandleAuthenticate,
-		"unsubscribe":             this.HandleUnSubscribe,
+	var methods map[string]int = map[string]int{
+		"orderbook":               1,
+		"kline":                   2,
+		"order":                   3,
+		"stopOrder":               3,
+		"ticker":                  4,
+		"trade":                   5,
+		"publicTrade":             5,
+		"depth":                   1,
+		"wallet":                  6,
+		"outboundAccountInfo":     6,
+		"execution":               7,
+		"execution.fast":          7,
+		"ticketInfo":              7,
+		"user.openapi.perp.trade": 7,
+		"position":                8,
+		"liquidation":             9,
+		"allLiquidation":          9,
+		"pong":                    10,
+		"order.create":            11,
+		"order.amend":             11,
+		"order.cancel":            11,
+		"auth":                    12,
+		"unsubscribe":             13,
 	}
-	var exacMethod any = this.SafeValue(methods, topic)
-	if exacMethod != nil {
-		ccxt.CallDynamically(exacMethod, client, message)
+	var exacMethod int
+	if topic != nil {
+		exacMethod = methods[*topic]
+	}
+	if exacMethod != 0 {
+		switch exacMethod {
+		case 1:
+			this.HandleOrderBook(client, message)
+		case 2:
+			this.HandleOHLCV(client, message)
+		case 3:
+			this.HandleOrder(client, message)
+		case 4:
+			this.HandleTicker(client, message)
+		case 5:
+			this.HandleTrades(client, message)
+		case 6:
+			this.HandleBalance(client, message)
+		case 7:
+			this.HandleMyTrades(client, message)
+		case 8:
+			this.HandlePositions(client, message)
+		case 9:
+			this.HandleLiquidation(client, message)
+		case 10:
+			this.HandlePong(client, message)
+		case 11:
+			this.HandleOrderWs(client, message)
+		case 12:
+			this.HandleAuthenticate(client, message)
+		case 13:
+			this.HandleUnSubscribe(client, message)
+		}
 		return
 	}
 	// 'order' is a substring of 'orderbook', so an orderbook topic like
@@ -3782,8 +3821,35 @@ func (this *Bybit) HandleMessage(client ccxt.ClientInterface, message map[string
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		if strings.Index(*topic, key) >= 0 {
-			var method any = methods[key]
-			ccxt.CallDynamically(method, client, message)
+			var method int = methods[key]
+			switch method {
+			case 1:
+				this.HandleOrderBook(client, message)
+			case 2:
+				this.HandleOHLCV(client, message)
+			case 3:
+				this.HandleOrder(client, message)
+			case 4:
+				this.HandleTicker(client, message)
+			case 5:
+				this.HandleTrades(client, message)
+			case 6:
+				this.HandleBalance(client, message)
+			case 7:
+				this.HandleMyTrades(client, message)
+			case 8:
+				this.HandlePositions(client, message)
+			case 9:
+				this.HandleLiquidation(client, message)
+			case 10:
+				this.HandlePong(client, message)
+			case 11:
+				this.HandleOrderWs(client, message)
+			case 12:
+				this.HandleAuthenticate(client, message)
+			case 13:
+				this.HandleUnSubscribe(client, message)
+			}
 			return
 		}
 	}

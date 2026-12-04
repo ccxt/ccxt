@@ -2761,7 +2761,7 @@ func (this *Foxbit) ParseLedgerEntry(item map[string]any, optionalArgs ...any) L
 	var currencySymbol *string = this.SafeCurrencyCode(exchangeSymbol)
 	var direction string = "in"
 	var amount *float64 = this.SafeNumber(item, "amount")
-	var realAmount any = amount
+	var realAmount *float64 = amount
 	var balance *float64 = this.SafeNumber(item, "balance")
 	var fee map[string]any = map[string]any{
 		"cost":     this.SafeNumber(item, "fee"),
@@ -2779,7 +2779,8 @@ func (this *Foxbit) ParseLedgerEntry(item map[string]any, optionalArgs ...any) L
 		before = &beforeValue
 		if 0 > *amount {
 			direction = "out"
-			realAmount = (-*amount)
+			realAmountVal := (-*amount)
+			realAmount = &realAmountVal
 		}
 	}
 	return LedgerEntryFromMap(map[string]any{

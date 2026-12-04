@@ -1629,14 +1629,8 @@ func (this *Xt) fetchSwapAndFutureMarketsBody(ch chan AsyncResult[[]MarketInterf
 	//         ]
 	//     }
 	//
-	var markets0Box any = nil
-	if markets[0] != nil {
-		markets0Box = markets[0]
-	}
-	var markets1Box any = nil
-	if markets[1] != nil {
-		markets1Box = markets[1]
-	}
+	var markets0Box map[string]any = markets[0]
+	var markets1Box map[string]any = markets[1]
 	var swapAndFutureMarkets []any = this.ArrayConcat(this.SafeList(markets0Box, "result", []any{}), this.SafeList(markets1Box, "result", []any{}))
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(swapAndFutureMarkets))}
@@ -6742,9 +6736,10 @@ func (this *Xt) ParseFundingRate(contract map[string]any, optionalArgs ...any) F
 	var symbol *string = this.SafeSymbol(marketId, market, "_", "swap")
 	var timestamp *int64 = this.SafeInteger(contract, "nextCollectionTime")
 	var collectionInterval *string = this.SafeString(contract, "collectionInternal")
-	var interval any
+	var interval *string
 	if collectionInterval != nil {
-		interval = (*collectionInterval + "h")
+		intervalStr := (*collectionInterval + "h")
+		interval = &intervalStr
 	} else {
 		interval = nil
 	}
@@ -7159,7 +7154,7 @@ func (this *Xt) ParseFundingHistory(contract map[string]any, optionalArgs ...any
 func (this *Xt) IndexPositionBreakList(breakList []any) map[string]any {
 	var breakBySymbolSide map[string]any = map[string]any{}
 	for i := 0; i < len(breakList); i++ {
-		var breakEntry any = breakList[i]
+		var breakEntry, _ = breakList[i].(map[string]any)
 		// xt is hedge-mode only (positionSide is always 'LONG'/'SHORT' on every
 		// endpoint, including here and on position/list; there is no one-way/net
 		// mode that would report 'BOTH', see setLeverage()/setMarginMode() which

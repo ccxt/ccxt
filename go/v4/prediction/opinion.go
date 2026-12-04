@@ -247,7 +247,7 @@ func (this *Opinion) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
 		// flatMarkets.length - otherwise expansion makes the comparison meaningless
 		var total *int64 = this.SafeInteger(result, "total")
 		for i := 0; i < rawMarketsLength; i++ {
-			var raw any = rawMarkets[i]
+			var raw, _ = rawMarkets[i].(map[string]any)
 			fetchedRawRows = append(fetchedRawRows, raw)
 			var marketType *int64 = this.SafeInteger(raw, "marketType")
 			if marketType != nil && *marketType == 1 {
@@ -596,7 +596,7 @@ func (this *Opinion) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 		var eventMarkets, _ = event["markets"].([]any)
 		var eventMarketsLength int = len(eventMarkets)
 		for mi := 0; mi < eventMarketsLength; mi++ {
-			var m any = eventMarkets[mi]
+			var m, _ = eventMarkets[mi].(map[string]any)
 			var marketKey *string = this.SafeString(m, "market")
 			if marketKey != nil {
 				this.AddMarketsEntry(marketKey, m)
@@ -1205,7 +1205,7 @@ func (this *Opinion) loadQuoteTokenBody(ch chan ccxt.AsyncResult[map[string]any]
 	var listLength int = len(list)
 	var quoteTokens map[string]any = map[string]any{}
 	for i := 0; i < listLength; i++ {
-		var entry any = list[i]
+		var entry, _ = list[i].(map[string]any)
 		var address *string = this.SafeStringLower(entry, "quoteTokenAddress")
 		if address != nil {
 			quoteTokens[*address] = entry
@@ -2570,7 +2570,7 @@ func (this *Opinion) HandleMessage(client ccxt.ClientInterface, message map[stri
  * @param {int} outcomeSide 1 for the yes token, 2 for the no token
  * @returns {object} the outcome object, or undefined
  */
-func (this *Opinion) OpinionOutcomeByMarketIdSide(marketId *int64, outcomeSide *int64) any {
+func (this *Opinion) OpinionOutcomeByMarketIdSide(marketId *int64, outcomeSide *int64) map[string]any {
 	if (marketId == nil) || (this.Markets == nil) {
 		return nil
 	}
@@ -2594,7 +2594,11 @@ func (this *Opinion) OpinionOutcomeByMarketIdSide(marketId *int64, outcomeSide *
 			} else {
 				index = 0
 			}
-			return this.SafeDict(outcomes, index)
+			if index >= 0 && index < len(outcomes) {
+				res, _ := outcomes[index].(map[string]any)
+				return res
+			}
+			return nil
 		}
 	}
 	return nil
@@ -2727,7 +2731,7 @@ func (this *Opinion) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	}
 	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*sym]
 	var sideStr *string = this.SafeString(message, "side")
-	var bookSide any
+	var bookSide ccxt.IOrderBookSide
 	if sideStr != nil && *sideStr == "bids" {
 		bookSide = orderbook.GetBids()
 	} else {
@@ -2900,7 +2904,7 @@ func (this *Opinion) HandleTrades(client ccxt.ClientInterface, message map[strin
 	if sym == nil {
 		return
 	}
-	var trade any = this.SafePredictionTrade(map[string]any{
+	var trade map[string]any = this.SafePredictionTrade(map[string]any{
 		"id":           nil,
 		"info":         message,
 		"timestamp":    nil,
@@ -3038,7 +3042,7 @@ func (this *Opinion) HandleOrder(client ccxt.ClientInterface, message map[string
 	//
 	var marketId *int64 = this.SafeInteger(message, "marketId")
 	var outcomeSide *int64 = this.SafeInteger(message, "outcomeSide")
-	var outcomeObj any = this.OpinionOutcomeByMarketIdSide(marketId, outcomeSide)
+	var outcomeObj map[string]any = this.OpinionOutcomeByMarketIdSide(marketId, outcomeSide)
 	var timestamp *int64 = this.SafeTimestamp(message, "createdAt")
 	// unlike the REST order body (0 buy / 1 sell), the websocket channel uses 1 buy / 2 sell
 	// per the docs and confirmed live
@@ -3156,10 +3160,10 @@ func (this *Opinion) HandleMyTrade(client ccxt.ClientInterface, message map[stri
 	//
 	var marketId *int64 = this.SafeInteger(message, "marketId")
 	var outcomeSide *int64 = this.SafeInteger(message, "outcomeSide")
-	var outcomeObj any = this.OpinionOutcomeByMarketIdSide(marketId, outcomeSide)
+	var outcomeObj map[string]any = this.OpinionOutcomeByMarketIdSide(marketId, outcomeSide)
 	var sym *string = this.SafeString(outcomeObj, "outcome")
 	var timestamp *int64 = this.SafeTimestamp(message, "createdAt")
-	var trade any = this.SafePredictionTrade(map[string]any{
+	var trade map[string]any = this.SafePredictionTrade(map[string]any{
 		"id":           this.SafeString(message, "tradeNo"),
 		"info":         message,
 		"timestamp":    timestamp,

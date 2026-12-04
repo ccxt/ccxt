@@ -1091,7 +1091,8 @@ func (this *Gemini) fetchMarketsFromAPIBody(ch chan AsyncResult[[]MarketInterfac
 		}
 	} else {
 		// use trading-pairs info, if it was fetched
-		var tradingPairs any = this.SafeList(this.Options, "tradingPairs")
+		var tradingPairs []any
+		tradingPairs, _ = this.Options["tradingPairs"].([]any)
 		if tradingPairs != nil {
 			var indexedTradingPairs map[string]any = this.IndexBy(tradingPairs, 0)
 			for i := 0; i < len(marketIds); i++ {
@@ -1200,7 +1201,8 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 				settleId = this.SafeString(conflictingMarket, "quote")
 			}
 		} else {
-			var quoteCurrenciesOption any = this.HandleOption("fetchMarketsFromAPI", "quoteCurrencies", []any{})
+			var quoteCurrenciesOption []any
+			quoteCurrenciesOption, _ = this.HandleOption("fetchMarketsFromAPI", "quoteCurrencies", []any{}).([]any)
 			var quoteCurrencies []string = []string{}
 			var quoteCurrenciesList []string = this.SafeStringList([]any{quoteCurrenciesOption}, []any{0})
 			if quoteCurrenciesList != nil {
@@ -1454,14 +1456,8 @@ func (this *Gemini) fetchTickerV1AndV2Body(ch chan AsyncResult[Ticker], symbol s
 		panic(r1.Err)
 	}
 	var tickerAtickerBVariable []map[string]any = StructSliceToMaps(r1.Value, TickerToMap)
-	var tickerA any = nil
-	if tickerAtickerBVariable[0] != nil {
-		tickerA = tickerAtickerBVariable[0]
-	}
-	var tickerB any = nil
-	if tickerAtickerBVariable[1] != nil {
-		tickerB = tickerAtickerBVariable[1]
-	}
+	var tickerA map[string]any = tickerAtickerBVariable[0]
+	var tickerB map[string]any = tickerAtickerBVariable[1]
 
 	ch <- AsyncResult[Ticker]{Value: TickerFromMap(this.DeepExtend(tickerA, map[string]any{
 		"open":       this.SafeString(tickerB, "open"),

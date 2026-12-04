@@ -349,7 +349,7 @@ func (this *Sxbet) FilterRawMarketsByFixture(rawMarkets []any, sportXeventId str
 	var result []any = []any{}
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var raw any = rawMarkets[i]
+		var raw, _ = rawMarkets[i].(map[string]any)
 		if this.SafeString(raw, "sportXeventId") != nil && *this.SafeString(raw, "sportXeventId") == sportXeventId {
 			result = append(result, raw)
 		}
@@ -612,7 +612,7 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 	var order []string = []string{}
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var raw any = rawMarkets[i]
+		var raw, _ = rawMarkets[i].(map[string]any)
 		var sportXeventId *string = this.SafeString(raw, "sportXeventId")
 		if sportXeventId == nil {
 			continue
@@ -634,7 +634,7 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 		var evMarkets, _ = event["markets"].([]any)
 		var evMarketsLength int = len(evMarkets)
 		for j := 0; j < evMarketsLength; j++ {
-			var m any = evMarkets[j]
+			var m, _ = evMarkets[j].(map[string]any)
 			var marketKey string = *this.SafeString(m, "market", "")
 			this.AddMarketsEntry(marketKey, m)
 		}
@@ -743,7 +743,7 @@ func (this *Sxbet) ParseEvent(fixtureId string, rawMarkets []any) map[string]any
 	var leagueLabel *string = nil
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var raw any = rawMarkets[i]
+		var raw, _ = rawMarkets[i].(map[string]any)
 		var parsed map[string]any = this.ParseSxbetMarket(raw)
 		if parsed == nil {
 			panic(ccxt.ExchangeError(this.Id + " parseEvent() could not resolve parsed market"))

@@ -542,7 +542,8 @@ func (this *Bitteam) ParseMarket(market any) map[string]any {
 	var timeStart *string = this.SafeString(market, "timeStart")
 	var created *int64 = this.Parse8601(timeStart)
 	var minCost *float64 = nil
-	var currenciesValuedInUsd any = this.HandleOption("fetchMarkets", "currenciesValuedInUsd", map[string]any{})
+	var currenciesValuedInUsd map[string]any
+	currenciesValuedInUsd, _ = this.HandleOption("fetchMarkets", "currenciesValuedInUsd", map[string]any{}).(map[string]any)
 	var quoteInUsd *bool = this.SafeBool(currenciesValuedInUsd, quote, false)
 	if quoteInUsd != nil && *quoteInUsd {
 		var settings map[string]any

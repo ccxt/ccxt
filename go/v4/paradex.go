@@ -1773,7 +1773,7 @@ func (this *Paradex) FilterLoadedSummaries(summaries []any, optionalArgs ...any)
 		return result
 	}
 	for i := 0; i < len(summaries); i++ {
-		var summary any = summaries[i]
+		var summary, _ = summaries[i].(map[string]any)
 		var marketId *string = this.SafeString(summary, "symbol")
 		if marketId != nil {
 			if _, ok := marketsById[*marketId]; ok {
@@ -3518,7 +3518,7 @@ func (this *Paradex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string
 	results, _ = response["results"].([]any)
 	var orders []any = []any{}
 	for i := 0; i < len(results); i++ {
-		var result any = results[i]
+		var result, _ = results[i].(map[string]any)
 		var marketId *string = this.SafeString(result, "market")
 		var market map[string]any = this.SafeMarket(marketId)
 		var status *string = this.SafeString(result, "status")
@@ -4445,7 +4445,7 @@ func (this *Paradex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 			panic(r2.Err)
 		}
 		var transactions []any = r2.Value
-		var transactionsOfKind any = this.FilterTransactionsByKind(transactions, "DEPOSIT")
+		var transactionsOfKind []any = this.FilterTransactionsByKind(transactions, "DEPOSIT")
 
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false))}
 		return nil
@@ -4557,7 +4557,7 @@ func (this *Paradex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 			panic(r2.Err)
 		}
 		var transactions []any = r2.Value
-		var transactionsOfKind any = this.FilterTransactionsByKind(transactions, "WITHDRAWAL")
+		var transactionsOfKind []any = this.FilterTransactionsByKind(transactions, "WITHDRAWAL")
 
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false))}
 		return nil
@@ -4840,7 +4840,7 @@ func (this *Paradex) ParseTransaction(transaction map[string]any, optionalArgs .
 		"fee":         nil,
 	})
 }
-func (this *Paradex) FilterTransactionsByKind(transactions []any, kind string) any {
+func (this *Paradex) FilterTransactionsByKind(transactions []any, kind string) []any {
 	var result []any = []any{}
 	for i := 0; i < len(transactions); i++ {
 		var info map[string]any

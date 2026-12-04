@@ -1309,7 +1309,7 @@ func (this *Bigone) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 		return nil
 	}
 }
-func (this *Bigone) ParseContractBidsAsks(bidsAsks map[string]any) any {
+func (this *Bigone) ParseContractBidsAsks(bidsAsks map[string]any) []any {
 	var bidsAsksKeys []string = nil
 	if bidsAsks != nil {
 		bidsAsksKeys = make([]string, 0, len(bidsAsks))
@@ -1338,8 +1338,8 @@ func (this *Bigone) ParseContractOrderBook(orderbook map[string]any, symbol stri
 	if responseAsks == nil {
 		responseAsks = map[string]any{}
 	}
-	var bids any = this.ParseContractBidsAsks(responseBids)
-	var asks any = this.ParseContractBidsAsks(responseAsks)
+	var bids []any = this.ParseContractBidsAsks(responseBids)
+	var asks []any = this.ParseContractBidsAsks(responseAsks)
 	return map[string]any{
 		"symbol":    symbol,
 		"bids":      this.FilterByLimit(this.SortBy(bids, 0, true), limit, "timestamp", false),

@@ -870,11 +870,11 @@ func (this *Cryptocom) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt
 		"nonce": id,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, params), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -1077,11 +1077,11 @@ func (this *Cryptocom) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccx
 		"nonce": id,
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, params), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newTickers := r1.Value
+	var newTickers map[string]any = r1.Value
 	if this.NewUpdates {
 		var tickers map[string]any = map[string]any{}
 		var newTickersSymbol *string = this.SafeString(newTickers, "symbol")
@@ -1462,24 +1462,14 @@ func (this *Cryptocom) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positi
 		return nil
 	}
 
-	r3 := <-this.Watch(url, messageHash, this.Extend(request, params))
+	r3 := <-this.WatchList(url, messageHash, this.Extend(request, params))
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	newPositions := r3.Value
+	var newPositions []any = r3.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newPositions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
 		return nil
 	}
 
@@ -2139,16 +2129,16 @@ func (this *Cryptocom) HandleErrorMessage(client ccxt.ClientInterface, message m
 	}
 }
 func (this *Cryptocom) HandleSubscribe(client ccxt.ClientInterface, message map[string]any) {
-	var methods map[string]any = map[string]any{
-		"candlestick":           this.HandleOHLCV,
-		"ticker":                this.HandleTicker,
-		"trade":                 this.HandleTrades,
-		"book":                  this.HandleOrderBook,
-		"book.update":           this.HandleOrderBook,
-		"user.order":            this.HandleOrders,
-		"user.trade":            this.HandleTrades,
-		"user.balance":          this.HandleBalance,
-		"user.position_balance": this.HandlePositions,
+	var methods map[string]int = map[string]int{
+		"candlestick":           1,
+		"ticker":                2,
+		"trade":                 3,
+		"book":                  4,
+		"book.update":           4,
+		"user.order":            5,
+		"user.trade":            3,
+		"user.balance":          6,
+		"user.position_balance": 7,
 	}
 	var result map[string]any
 	result, _ = message["result"].(map[string]any)
@@ -2167,9 +2157,27 @@ func (this *Cryptocom) HandleSubscribe(client ccxt.ClientInterface, message map[
 		// channel might be user.order.BTC_USDT
 		this.HandleOrders(client, result)
 	}
-	var method any = this.SafeValue(methods, channel)
-	if method != nil {
-		ccxt.CallDynamically(method, client, result)
+	var method int
+	if channel != nil {
+		method = methods[*channel]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleOHLCV(client, result)
+		case 2:
+			this.HandleTicker(client, result)
+		case 3:
+			this.HandleTrades(client, result)
+		case 4:
+			this.HandleOrderBook(client, result)
+		case 5:
+			this.HandleOrders(client, result)
+		case 6:
+			this.HandleBalance(client, result)
+		case 7:
+			this.HandlePositions(client, result)
+		}
 	}
 }
 func (this *Cryptocom) HandleMessage(client ccxt.ClientInterface, message map[string]any) {

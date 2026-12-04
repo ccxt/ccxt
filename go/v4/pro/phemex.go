@@ -57,14 +57,15 @@ func (this *Phemex) Describe() map[string]any {
 		},
 	})
 }
-func (this *Phemex) FromEn(en *string, scale any) any {
+func (this *Phemex) FromEn(en *string, scale any) *string {
 	if en == nil {
 		return nil
 	}
 	precise := ccxt.NewPrecise(en)
 	precise.Decimals += int(*this.SafeInteger([]any{scale}, 0, 0))
 	precise.Reduce()
-	return precise.String()
+	res := precise.String()
+	return &res
 }
 func (this *Phemex) RequestId() int64 {
 	var requestId int64 = this.NextRequestId("requestId")
@@ -94,7 +95,7 @@ func (this *Phemex) ParseSwapTicker(ticker map[string]any, optionalArgs ...any) 
 	var marketValue map[string]any = marketResolved
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var timestamp *int64 = this.SafeIntegerProduct(ticker, "timestamp", 0.000001)
-	var lastString any = this.FromEp(this.SafeString(ticker, "close"), marketValue)
+	var lastString *string = this.FromEp(this.SafeString(ticker, "close"), marketValue)
 	var last *float64 = this.ParseNumber(lastString)
 	var quoteVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, "turnover"), marketValue))
 	var baseVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, "volume"), marketValue))
@@ -156,7 +157,7 @@ func (this *Phemex) ParsePerpetualTicker(ticker any, optionalArgs ...any) any {
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var marketValue map[string]any = marketResolved
 	var symbol *string = this.SafeString(marketResolved, "symbol")
-	var lastString any = this.FromEp(this.SafeString(ticker, 4), marketValue)
+	var lastString *string = this.FromEp(this.SafeString(ticker, 4), marketValue)
 	var last *float64 = this.ParseNumber(lastString)
 	var quoteVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, 6), marketValue))
 	var baseVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, 5), marketValue))
@@ -400,7 +401,7 @@ func (this *Phemex) HandleBalance(client ccxt.ClientInterface, message []any, ty
 		var scale *int64 = this.SafeInteger(currency, "valueScale", 8)
 		var account map[string]any = this.Account()
 		var usedRv *string = this.SafeString(balance, "totalUsedBalanceRv")
-		var used any = usedRv
+		var used *string = usedRv
 		if usedRv == nil {
 			var usedEv *string = this.SafeString(balance, "totalUsedBalanceEv")
 			if usedEv == nil {
@@ -411,7 +412,7 @@ func (this *Phemex) HandleBalance(client ccxt.ClientInterface, message []any, ty
 			used = this.FromEn(usedEv, scale)
 		}
 		var totalRv *string = this.SafeString(balance, "accountBalanceRv")
-		var total any = totalRv
+		var total *string = totalRv
 		if totalRv == nil {
 			var totalEv *string = this.SafeString2(balance, "accountBalanceEv", "balanceEv")
 			total = this.FromEn(totalEv, scale)
@@ -654,11 +655,11 @@ func (this *Phemex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	}
 	var request map[string]any = this.DeepExtend(subscribe, params)
 
-	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -886,12 +887,12 @@ func (this *Phemex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
 	return nil
 }
-func (this *Phemex) UnSubscribePublicAsync(method string, subMessageHash string, marketParams []any, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Phemex) UnSubscribePublicAsync(method string, subMessageHash string, marketParams []any, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unSubscribePublicBody(ch, method, subMessageHash, marketParams, subscription, optionalArgs...)
 	return ch
 }
-func (this *Phemex) unSubscribePublicBody(ch chan ccxt.AsyncResult[any], method string, subMessageHash string, marketParams []any, subscription map[string]any, optionalArgs ...any) any {
+func (this *Phemex) unSubscribePublicBody(ch chan ccxt.AsyncResult[bool], method string, subMessageHash string, marketParams []any, subscription map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -915,7 +916,19 @@ func (this *Phemex) unSubscribePublicBody(ch chan ccxt.AsyncResult[any], method 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- ccxt.AsyncResult[any]{Value: r.Value}
+	var resolved bool
+	switch resolvedBox := r.Value.(type) {
+	case bool:
+		resolved = resolvedBox
+	case []any:
+		resolved = len(resolvedBox) > 0
+	case map[string]any:
+		resolved = true
+	case nil:
+	default:
+		panic(ccxt.ExchangeError("resolved value is not bool"))
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
 
@@ -966,19 +979,7 @@ func (this *Phemex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 
@@ -1034,19 +1035,7 @@ func (this *Phemex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Phemex) HandleUnSubscription(client ccxt.ClientInterface, message map[string]any) {
@@ -1082,7 +1071,7 @@ func (this *Phemex) HandleUnSubscription(client ccxt.ClientInterface, message ma
 func (this *Phemex) CustomHandleDelta(bookside any, delta any, optionalArgs ...any) {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var bidAsk any = this.CustomParseBidAsk(delta, 0, 1, market)
+	var bidAsk []any = this.CustomParseBidAsk(delta, 0, 1, market)
 	bookside.(ccxt.IOrderBookSide).StoreArray(bidAsk)
 }
 func (this *Phemex) CustomHandleDeltas(bookside any, deltas []any, optionalArgs ...any) {
@@ -1380,7 +1369,7 @@ func (this *Phemex) HandleMyTrades(client ccxt.ClientInterface, message []any) {
 	var marketIds map[string]any = map[string]any{}
 	var typeVar *string = nil
 	for i := 0; i < tradesLength; i++ {
-		var rawTrade any = message[i]
+		var rawTrade, _ = message[i].(map[string]any)
 		var marketId *string = this.SafeString(rawTrade, "symbol")
 		var market map[string]any = this.SafeMarket(marketId)
 		var parsed map[string]any = ccxt.TradeToMap(this.ParseTrade(rawTrade))
@@ -1723,7 +1712,7 @@ func (this *Phemex) HandleOrders(client ccxt.ClientInterface, message map[string
 	var typeVar *string = nil
 	var stored ccxt.WsArrayCache = this.Orders
 	for i := 0; i < len(parsedOrders); i++ {
-		var parsed any = parsedOrders[i]
+		var parsed, _ = parsedOrders[i].(map[string]any)
 		stored.Append(parsed)
 		var symbol string = *this.SafeString(parsed, "symbol", "")
 		var market map[string]any = this.Market(&symbol)
@@ -1891,9 +1880,9 @@ func (this *Phemex) ParseWSSwapOrder(order any, optionalArgs ...any) any {
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var marketValue map[string]any = marketResolved
 	var symbol *string = this.SafeString(marketResolved, "symbol")
-	var status any = this.ParseOrderStatus(this.SafeString(order, "ordStatus"))
+	var status *string = this.ParseOrderStatus(this.SafeString(order, "ordStatus"))
 	var side *string = this.SafeStringLower(order, "side")
-	var typeVar any = this.ParseOrderType(this.SafeString(order, "ordType"))
+	var typeVar *string = this.ParseOrderType(this.SafeString(order, "ordType"))
 	var price *string = this.SafeString(order, "priceRp", this.FromEp(this.SafeString(order, "priceEp"), marketValue))
 	var amount *string = this.SafeString(order, "orderQty")
 	var filled *string = this.SafeString(order, "cumQty")
@@ -2030,9 +2019,9 @@ func (this *Phemex) HandleMessage(client ccxt.ClientInterface, message map[strin
 	// }
 	var id string = *this.SafeString(message, "id", "")
 	if client.SubscriptionHas(id) {
-		var method any = client.SubscriptionSafe(id)
+		var method bool = (client.SubscriptionSafe(id) == true)
 		client.SubscriptionDel(id)
-		if method != true {
+		if !method {
 			this.HandleAuthenticate(client, message)
 			return
 		}

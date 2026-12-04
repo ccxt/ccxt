@@ -294,12 +294,12 @@ func (this *Paradex) UnsubscribedChannels(url string, channels []string) []int {
  * @param {object} [params] extra parameters merged into the request
  * @returns {boolean} true once the reply is in
  */
-func (this *Paradex) SendUnsubscribeAsync(url string, unsubHash string, request map[string]any, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Paradex) SendUnsubscribeAsync(url string, unsubHash string, request map[string]any, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.sendUnsubscribeBody(ch, url, unsubHash, request, subscription, optionalArgs...)
 	return ch
 }
-func (this *Paradex) sendUnsubscribeBody(ch chan ccxt.AsyncResult[any], url string, unsubHash string, request map[string]any, subscription map[string]any, optionalArgs ...any) any {
+func (this *Paradex) sendUnsubscribeBody(ch chan ccxt.AsyncResult[bool], url string, unsubHash string, request map[string]any, subscription map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// an error reply rejects the unwatch only, the watchers keep their subscription
@@ -318,7 +318,19 @@ func (this *Paradex) sendUnsubscribeBody(ch chan ccxt.AsyncResult[any], url stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- ccxt.AsyncResult[any]{Value: r.Value}
+	var resolved bool
+	switch resolvedBox := r.Value.(type) {
+	case bool:
+		resolved = resolvedBox
+	case []any:
+		resolved = len(resolvedBox) > 0
+	case map[string]any:
+		resolved = true
+	case nil:
+	default:
+		panic(ccxt.ExchangeError("resolved value is not bool"))
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
 
@@ -335,12 +347,12 @@ func (this *Paradex) sendUnsubscribeBody(ch chan ccxt.AsyncResult[any], url stri
  * @param {object} [params] extra parameters merged into each unsubscribe request
  * @returns {boolean} true once every channel is unsubscribed
  */
-func (this *Paradex) UnsubscribeChannelsAsync(url string, topic string, channels []string, subMessageHashes []any, symbols any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Paradex) UnsubscribeChannelsAsync(url string, topic string, channels []string, subMessageHashes []any, symbols any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unsubscribeChannelsBody(ch, url, topic, channels, subMessageHashes, symbols, optionalArgs...)
 	return ch
 }
-func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[any], url string, topic string, channels []string, subMessageHashes []any, symbols any, optionalArgs ...any) any {
+func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[bool], url string, topic string, channels []string, subMessageHashes []any, symbols any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// catch block:
@@ -380,7 +392,7 @@ func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[any], url 
 		}
 	}
 
-	ch <- ccxt.AsyncResult[any]{Value: true}
+	ch <- ccxt.AsyncResult[bool]{Value: true}
 	return nil
 }
 
@@ -458,12 +470,12 @@ func (this *Paradex) unsubscribeChannelsFromBody(ch chan ccxt.AsyncResult[any], 
  * @param {object} [params] extra parameters merged into the unsubscribe request
  * @returns {boolean} true once unsubscribed
  */
-func (this *Paradex) UnsubscribeChannelAtAsync(url string, topic string, channel string, subMessageHashes []any, symbols any, index int, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Paradex) UnsubscribeChannelAtAsync(url string, topic string, channel string, subMessageHashes []any, symbols any, index int, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unsubscribeChannelAtBody(ch, url, topic, channel, subMessageHashes, symbols, index, optionalArgs...)
 	return ch
 }
-func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[any], url string, topic string, channel string, subMessageHashes []any, symbols any, index int, optionalArgs ...any) any {
+func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[bool], url string, topic string, channel string, subMessageHashes []any, symbols any, index int, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -490,7 +502,7 @@ func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[any], url
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- ccxt.AsyncResult[any]{Value: r.Value}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
 	return nil
 }
 
@@ -914,19 +926,7 @@ func (this *Paradex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol st
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 
@@ -974,19 +974,7 @@ func (this *Paradex) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 
@@ -1361,19 +1349,7 @@ func (this *Paradex) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[boo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Paradex) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -1820,19 +1796,7 @@ func (this *Paradex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optional
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var resolved bool
-		switch resolvedBox := r1.Value.(type) {
-		case bool:
-			resolved = resolvedBox
-		case []any:
-			resolved = len(resolvedBox) > 0
-		case map[string]any:
-			resolved = true
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not bool"))
-		}
-		ch <- ccxt.AsyncResult[bool]{Value: resolved}
+		ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 		return nil
 	}
 	var request map[string]any = map[string]any{
@@ -1856,19 +1820,7 @@ func (this *Paradex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optional
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var resolved1 bool
-	switch resolved1Box := r2.Value.(type) {
-	case bool:
-		resolved1 = resolved1Box
-	case []any:
-		resolved1 = len(resolved1Box) > 0
-	case map[string]any:
-		resolved1 = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved1}
+	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
 	return nil
 }
 
@@ -2163,19 +2115,7 @@ func (this *Paradex) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optiona
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Paradex) HandleBidAsk(client ccxt.ClientInterface, message map[string]any) {
@@ -2552,24 +2492,14 @@ func (this *Paradex) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 		"messageHashes": messageHashes,
 	}
 
-	r2 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, params), []any{channel}, subscription)
+	r2 := <-this.WatchMultipleList(url, messageHashes, this.DeepExtend(request, params), []any{channel}, subscription)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	newPositions := r2.Value
+	var newPositions []any = r2.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newPositions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
 		return nil
 	}
 
@@ -2618,7 +2548,7 @@ func (this *Paradex) HandlePositions(client ccxt.ClientInterface, message map[st
 	var side *string = this.SafeString(position, "side")
 	var cached []any = this.FilterBySymbolSinceLimit(cache, symbol, nil, nil, true)
 	for i := 0; i < len(cached); i++ {
-		var previous any = cached[i]
+		var previous, _ = cached[i].(map[string]any)
 		var previousSide *string = this.SafeString(previous, "side")
 		var previousContracts *string = this.SafeString(previous, "contracts")
 		var isOpposite bool = (side != nil) && (previousSide != nil) && (*previousSide != *side)
@@ -2892,19 +2822,7 @@ func (this *Paradex) unWatchFundingRateBody(ch chan ccxt.AsyncResult[bool], symb
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r1.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 
@@ -2958,11 +2876,11 @@ func (this *Paradex) watchFundingRatesBody(ch chan ccxt.AsyncResult[map[string]c
 		"id": request["id"],
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, params), messageHashes, subscription)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.DeepExtend(request, params), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newFundingRates := r1.Value
+	var newFundingRates map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var newFundingRatesSymbol *string = this.SafeString(newFundingRates, "symbol")
@@ -3842,20 +3760,42 @@ func (this *Paradex) HandleStreamMessage(client ccxt.ClientInterface, message ma
 		var channel *string = this.SafeString(data, "channel")
 		var parts []string = strings.Split(*channel, ".")
 		var name *string = this.SafeString(parts, 0)
-		var methods map[string]any = map[string]any{
-			"trades":          this.HandleTrade,
-			"order_book":      this.HandleOrderBook,
-			"bbo":             this.HandleBidAsk,
-			"markets_summary": this.HandleTicker,
-			"orders":          this.HandleOrder,
-			"funding_data":    this.HandleFundingRate,
-			"fills":           this.HandleMyTrade,
-			"positions":       this.HandlePositions,
-			"account":         this.HandleBalance,
+		var methods map[string]int = map[string]int{
+			"trades":          1,
+			"order_book":      2,
+			"bbo":             3,
+			"markets_summary": 4,
+			"orders":          5,
+			"funding_data":    6,
+			"fills":           7,
+			"positions":       8,
+			"account":         9,
 		}
-		var method any = this.SafeValue(methods, name)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		var method int
+		if name != nil {
+			method = methods[*name]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandleTrade(client, message)
+			case 2:
+				this.HandleOrderBook(client, message)
+			case 3:
+				this.HandleBidAsk(client, message)
+			case 4:
+				this.HandleTicker(client, message)
+			case 5:
+				this.HandleOrder(client, message)
+			case 6:
+				this.HandleFundingRate(client, message)
+			case 7:
+				this.HandleMyTrade(client, message)
+			case 8:
+				this.HandlePositions(client, message)
+			case 9:
+				this.HandleBalance(client, message)
+			}
 		}
 	}
 }

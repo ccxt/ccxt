@@ -698,10 +698,7 @@ func (this *Bittrade) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any]
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var limits any = nil
-		if r1.Value != nil {
-			limits = r1.Value
-		}
+		var limits map[string]any = r1.Value
 		if symbol != nil {
 			result[*symbol] = limits
 		}
@@ -862,7 +859,7 @@ func (this *Bittrade) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	}
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market, _ = markets[i].(map[string]any)
 		var baseId *string = this.SafeString(market, "base-currency")
 		var quoteId *string = this.SafeString(market, "quote-currency")
 		var base *string = this.SafeCurrencyCode(baseId)
@@ -2673,7 +2670,7 @@ func (this *Bittrade) ParseCancelOrders(orders map[string]any) []any {
 		})))
 	}
 	for i := 0; i < len(failed); i++ {
-		var order any = failed[i]
+		var order, _ = failed[i].(map[string]any)
 		result = append(result, OrderToMap(this.SafeOrder(map[string]any{
 			"info":          order,
 			"id":            this.SafeString2(order, "order-id", "order_id"),

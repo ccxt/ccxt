@@ -1686,7 +1686,7 @@ func (this *Woo) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 	var typeVar *string = this.SafeStringLower(order, "type")
 	var filled *string = this.SafeString2(order, "totalExecutedQuantity", "executed")
 	var rawStatus *string = this.SafeString2(order, "status", "algoStatus")
-	var status any = this.ParseOrderStatus(rawStatus)
+	var status *string = this.ParseOrderStatus(rawStatus)
 	var trades any = nil
 	var clientOrderId *string = this.SafeString(order, "clientOrderId")
 	var triggerPrice *string = this.SafeString(order, "triggerPrice")
@@ -2302,36 +2302,104 @@ func (this *Woo) HandleMessage(client ccxt.ClientInterface, message map[string]a
 	if this.HandleErrorMessage(client, message) == true {
 		return
 	}
-	var methods map[string]any = map[string]any{
-		"ping":                  this.HandlePing,
-		"pong":                  this.HandlePong,
-		"subscribe":             this.HandleSubscribe,
-		"unsubscribe":           this.HandleUnSubscription,
-		"orderbook":             this.HandleOrderBook,
-		"orderbookupdate":       this.HandleOrderBook,
-		"ticker":                this.HandleTicker,
-		"tickers":               this.HandleTickers,
-		"kline":                 this.HandleOHLCV,
-		"auth":                  this.HandleAuth,
-		"executionreport":       this.HandleOrderUpdate,
-		"algoexecutionreportv2": this.HandleOrderUpdate,
-		"trade":                 this.HandleTrade,
-		"balance":               this.HandleBalance,
-		"position":              this.HandlePositions,
-		"bbos":                  this.HandleBidAsk,
-		"estfundingrate":        this.HandleFundingRate,
+	var methods map[string]int = map[string]int{
+		"ping":                  1,
+		"pong":                  2,
+		"subscribe":             3,
+		"unsubscribe":           4,
+		"orderbook":             5,
+		"orderbookupdate":       5,
+		"ticker":                6,
+		"tickers":               7,
+		"kline":                 8,
+		"auth":                  9,
+		"executionreport":       10,
+		"algoexecutionreportv2": 10,
+		"trade":                 11,
+		"balance":               12,
+		"position":              13,
+		"bbos":                  14,
+		"estfundingrate":        15,
 	}
 	var event *string = this.SafeString(message, "event")
-	var method any = this.SafeValue(methods, event)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if event != nil {
+		method = methods[*event]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandlePing(client, message)
+		case 2:
+			this.HandlePong(client, message)
+		case 3:
+			this.HandleSubscribe(client, message)
+		case 4:
+			this.HandleUnSubscription(client, message)
+		case 5:
+			this.HandleOrderBook(client, message)
+		case 6:
+			this.HandleTicker(client, message)
+		case 7:
+			this.HandleTickers(client, message)
+		case 8:
+			this.HandleOHLCV(client, message)
+		case 9:
+			this.HandleAuth(client, message)
+		case 10:
+			this.HandleOrderUpdate(client, message)
+		case 11:
+			this.HandleTrade(client, message)
+		case 12:
+			this.HandleBalance(client, message)
+		case 13:
+			this.HandlePositions(client, message)
+		case 14:
+			this.HandleBidAsk(client, message)
+		case 15:
+			this.HandleFundingRate(client, message)
+		}
 		return
 	}
 	var topic *string = this.SafeString(message, "topic")
 	if topic != nil {
-		method = this.SafeValue(methods, topic)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+		method = 0
+		if topic != nil {
+			method = methods[*topic]
+		}
+		if method != 0 {
+			switch method {
+			case 1:
+				this.HandlePing(client, message)
+			case 2:
+				this.HandlePong(client, message)
+			case 3:
+				this.HandleSubscribe(client, message)
+			case 4:
+				this.HandleUnSubscription(client, message)
+			case 5:
+				this.HandleOrderBook(client, message)
+			case 6:
+				this.HandleTicker(client, message)
+			case 7:
+				this.HandleTickers(client, message)
+			case 8:
+				this.HandleOHLCV(client, message)
+			case 9:
+				this.HandleAuth(client, message)
+			case 10:
+				this.HandleOrderUpdate(client, message)
+			case 11:
+				this.HandleTrade(client, message)
+			case 12:
+				this.HandleBalance(client, message)
+			case 13:
+				this.HandlePositions(client, message)
+			case 14:
+				this.HandleBidAsk(client, message)
+			case 15:
+				this.HandleFundingRate(client, message)
+			}
 			return
 		}
 		var splitTopic []string = strings.Split(*topic, "@")
@@ -2341,17 +2409,85 @@ func (this *Woo) HandleMessage(client ccxt.ClientInterface, message map[string]a
 			if name == nil {
 				return
 			}
-			method = this.SafeValue(methods, name)
-			if method != nil {
-				ccxt.CallDynamically(method, client, message)
+			method = 0
+			if name != nil {
+				method = methods[*name]
+			}
+			if method != 0 {
+				switch method {
+				case 1:
+					this.HandlePing(client, message)
+				case 2:
+					this.HandlePong(client, message)
+				case 3:
+					this.HandleSubscribe(client, message)
+				case 4:
+					this.HandleUnSubscription(client, message)
+				case 5:
+					this.HandleOrderBook(client, message)
+				case 6:
+					this.HandleTicker(client, message)
+				case 7:
+					this.HandleTickers(client, message)
+				case 8:
+					this.HandleOHLCV(client, message)
+				case 9:
+					this.HandleAuth(client, message)
+				case 10:
+					this.HandleOrderUpdate(client, message)
+				case 11:
+					this.HandleTrade(client, message)
+				case 12:
+					this.HandleBalance(client, message)
+				case 13:
+					this.HandlePositions(client, message)
+				case 14:
+					this.HandleBidAsk(client, message)
+				case 15:
+					this.HandleFundingRate(client, message)
+				}
 				return
 			}
 			var splitName []string = strings.Split(*name, "_")
 			var splitNameLength int = len(splitTopic)
 			if splitNameLength == 2 {
-				method = this.SafeValue(methods, this.SafeString(splitName, 0))
-				if method != nil {
-					ccxt.CallDynamically(method, client, message)
+				method = 0
+				if keyVal := this.SafeString(splitName, 0); keyVal != nil {
+					method = methods[*keyVal]
+				}
+				if method != 0 {
+					switch method {
+					case 1:
+						this.HandlePing(client, message)
+					case 2:
+						this.HandlePong(client, message)
+					case 3:
+						this.HandleSubscribe(client, message)
+					case 4:
+						this.HandleUnSubscription(client, message)
+					case 5:
+						this.HandleOrderBook(client, message)
+					case 6:
+						this.HandleTicker(client, message)
+					case 7:
+						this.HandleTickers(client, message)
+					case 8:
+						this.HandleOHLCV(client, message)
+					case 9:
+						this.HandleAuth(client, message)
+					case 10:
+						this.HandleOrderUpdate(client, message)
+					case 11:
+						this.HandleTrade(client, message)
+					case 12:
+						this.HandleBalance(client, message)
+					case 13:
+						this.HandlePositions(client, message)
+					case 14:
+						this.HandleBidAsk(client, message)
+					case 15:
+						this.HandleFundingRate(client, message)
+					}
 				}
 			}
 		}

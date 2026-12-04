@@ -1126,7 +1126,11 @@ func (this *Bitstamp) HandleUnsubscriptionStatus(client ccxt.ClientInterface, me
 	}
 	var subHash *string = this.SafeString(subscription, "subHash")
 	var topic *string = this.SafeString(subscription, "topic")
-	var symbols any = this.SafeList(subscription, "symbols", []any{})
+	var symbols []any
+	symbols, _ = subscription["symbols"].([]any)
+	if symbols == nil {
+		symbols = []any{}
+	}
 	// the base cleanCache only prunes trades/orderbooks per symbol and
 	// would wipe the whole orders/myTrades cache - rebuild those without
 	// the unsubscribed symbols instead, so the markets that are still
@@ -1159,7 +1163,7 @@ func (this *Bitstamp) HandleUnsubscriptionStatus(client ccxt.ClientInterface, me
 func (this *Bitstamp) PruneCachedBySymbols(newCache ccxt.WsArrayCache, cache ccxt.WsArrayCache, symbols any) ccxt.WsArrayCache {
 	var entries []any = this.ToArray(cache)
 	for i := 0; i < len(entries); i++ {
-		var entry any = entries[i]
+		var entry, _ = entries[i].(map[string]any)
 		var entrySymbol *string = this.SafeString(entry, "symbol")
 		if !this.InArray(entrySymbol, symbols) {
 			newCache.Append(entry)

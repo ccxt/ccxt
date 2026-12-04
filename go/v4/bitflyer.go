@@ -404,7 +404,7 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	markets = this.ArrayConcat(markets, this.ToArray(eu_markets))
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market, _ = markets[i].(map[string]any)
 		var id *string = this.SafeString(market, "product_code")
 		var currencies []string = strings.Split(*id, "_")
 		var marketType *string = this.SafeString(market, "market_type")
@@ -484,18 +484,14 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			continue
 		}
 		var symbol string = *base + "/" + *quote
-		var taker any
-		if derefPtr := this.SafeNumber(this.Fees["trading"], "taker"); derefPtr != nil {
-			taker = *derefPtr
-		}
-		var maker any
-		if derefPtr := this.SafeNumber(this.Fees["trading"], "maker"); derefPtr != nil {
-			maker = *derefPtr
-		}
+		var taker *float64 = this.SafeNumber(this.Fees["trading"], "taker")
+		var maker *float64 = this.SafeNumber(this.Fees["trading"], "maker")
 		var contract bool = swap || future
 		if contract {
-			maker = 0
-			taker = 0
+			makerVal := float64(0)
+			maker = &makerVal
+			takerVal := float64(0)
+			taker = &takerVal
 			settleStr := "JPY"
 			settle = &settleStr
 			symbol = symbol + ":" + *settle

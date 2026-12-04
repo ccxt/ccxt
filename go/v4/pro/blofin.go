@@ -226,19 +226,7 @@ func (this *Blofin) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
 	return nil
 }
 func (this *Blofin) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -595,11 +583,11 @@ func (this *Blofin) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	}
 	var request map[string]any = this.GetSubscriptionRequest(args)
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, paramsMarketType), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.DeepExtend(request, paramsMarketType), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var tickers map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -817,19 +805,7 @@ func (this *Blofin) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], s
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var resolved bool
-	switch resolvedBox := r.Value.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
 	return nil
 }
 func (this *Blofin) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -1090,7 +1066,7 @@ func (this *Blofin) watchOrdersForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Or
 	orders := r2.Value
 	// every symbol shares one orders cache, so filter by the requested symbols and count
 	// per symbol only when exactly one is requested
-	var requestedSymbols any = nil
+	var requestedSymbols []string = nil
 	var countSymbol any = nil
 	var unifiedSymbols []string = this.MarketSymbols(symbols, nil, true, false, false)
 	if unifiedSymbols != nil {
@@ -1447,12 +1423,12 @@ func (this *Blofin) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], isPu
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
 	return nil
 }
-func (this *Blofin) UnsubscribeMultipleWrapperAsync(channelName string, callerMethodName string, symbolsArray any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Blofin) UnsubscribeMultipleWrapperAsync(channelName string, callerMethodName string, symbolsArray any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unsubscribeMultipleWrapperBody(ch, channelName, callerMethodName, symbolsArray, optionalArgs...)
 	return ch
 }
-func (this *Blofin) unsubscribeMultipleWrapperBody(ch chan ccxt.AsyncResult[any], channelName string, callerMethodName string, symbolsArray any, optionalArgs ...any) any {
+func (this *Blofin) unsubscribeMultipleWrapperBody(ch chan ccxt.AsyncResult[bool], channelName string, callerMethodName string, symbolsArray any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// underlier method for the public unWatch* methods, sends the same topics as watchMultipleWrapper
@@ -1512,7 +1488,19 @@ func (this *Blofin) unsubscribeMultipleWrapperBody(ch chan ccxt.AsyncResult[any]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
+	var resolved bool
+	switch resolvedBox := r1.Value.(type) {
+	case bool:
+		resolved = resolvedBox
+	case []any:
+		resolved = len(resolvedBox) > 0
+	case map[string]any:
+		resolved = true
+	case nil:
+	default:
+		panic(ccxt.ExchangeError("resolved value is not bool"))
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
 func (this *Blofin) HandleUnsubscription(client ccxt.ClientInterface, message map[string]any) {

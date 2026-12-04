@@ -1004,7 +1004,7 @@ func (this *Whitebit) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	//   }
 	// }
 	//
-	var enhancedArray any = this.AddKeyInArrayItems(response, "_coin_id")
+	var enhancedArray []any = this.AddKeyInArrayItems(response, "_coin_id")
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(enhancedArray)}
 	return nil
@@ -2101,7 +2101,7 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 				// Search for order in active orders response (array format)
 				var orders []any = this.ToArray(response)
 				for i := 0; i < len(orders); i++ {
-					var order any = orders[i]
+					var order, _ = orders[i].(map[string]any)
 					var orderId *string = this.SafeString(order, "orderId", "")
 					if orderId != nil && *orderId == id {
 						var marketId *string = this.SafeString(order, "market")
@@ -2165,7 +2165,7 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 					var marketNew map[string]any = this.SafeMarket(marketId, nil, "_")
 					var marketOrders, _ = response[marketId].([]any)
 					for j := 0; j < len(marketOrders); j++ {
-						var order any = marketOrders[j]
+						var order, _ = marketOrders[j].(map[string]any)
 						var orderId *string = this.SafeString(order, "id", "")
 						if orderId != nil && *orderId == id {
 
@@ -3394,14 +3394,8 @@ func (this *Whitebit) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 		panic(r1.Err)
 	}
 	var openOrdersclosedOrdersVariable [][]any = StructListsToLists(r1.Value, OrderToMap)
-	var openOrders any = nil
-	if openOrdersclosedOrdersVariable[0] != nil {
-		openOrders = openOrdersclosedOrdersVariable[0]
-	}
-	var closedOrders any = nil
-	if openOrdersclosedOrdersVariable[1] != nil {
-		closedOrders = openOrdersclosedOrdersVariable[1]
-	}
+	var openOrders []any = openOrdersclosedOrdersVariable[0]
+	var closedOrders []any = openOrdersclosedOrdersVariable[1]
 	var allOrders []any = this.ArrayConcat(openOrders, closedOrders)
 	// Sort by timestamp (most recent first)
 	var sortedOrders []any = this.SortBy(allOrders, "timestamp", true)

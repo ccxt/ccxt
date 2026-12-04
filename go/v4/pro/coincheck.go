@@ -265,7 +265,10 @@ func (this *Coincheck) ParseWsTrade(trade any, optionalArgs ...any) map[string]a
 	}, market))
 }
 func (this *Coincheck) HandleListMessage(client ccxt.ClientInterface, message []any) {
-	var data any = this.SafeList(message, 0)
+	var data []any
+	if 0 < len(message) {
+		data, _ = message[0].([]any)
+	}
 	if data == nil {
 		this.HandleOrderBook(client, message)
 	} else {

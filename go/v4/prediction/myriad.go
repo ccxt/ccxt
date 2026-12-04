@@ -1025,7 +1025,17 @@ func (this *Myriad) SignEvmTransaction(tx map[string]any, privateKey string) str
 	// tx fields (nonce/gas/fees/value) are hex strings; chainId is an int. Verified
 	// byte-identical to ethers' serialization
 	var accessList string = this.RlpEncodeList([]any{})
-	var fields []any = []any{this.RlpEncodeBytes(this.IntToRlpHex(this.SafeInteger(tx, "chainId"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "nonce"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxPriorityFeePerGas"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxFeePerGas"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "gasLimit"))), this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "to"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "value", "0x0"))), this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "data", "0x"))), accessList}
+	var fields []any = []any{
+		this.RlpEncodeBytes(this.IntToRlpHex(this.SafeInteger(tx, "chainId"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "nonce"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxPriorityFeePerGas"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxFeePerGas"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "gasLimit"))),
+		this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "to"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "value", "0x0"))),
+		this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "data", "0x"))),
+		accessList,
+	}
 	var payload string = "02" + this.RlpEncodeList(fields)
 	var hashHex string = this.HashString(this.Base16ToBinary(payload), ccxt.Keccak, "hex")
 	var signature map[string]any = ccxt.Ecdsa(hashHex, this.Remove0xPrefix(privateKey), ccxt.Secp256k1, nil)
@@ -1430,10 +1440,7 @@ func (this *Myriad) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var placed any = nil
-		if !ccxt.StructAbsent(r1.Value) {
-			placed = ccxt.StructBox(r1.Value, ccxt.PredictionOrderToMap)
-		}
+		var placed map[string]any = ccxt.StructResultMap(r1.Value, ccxt.PredictionOrderToMap)
 		result = append(result, placed)
 	}
 
@@ -1559,18 +1566,15 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var gasLimit *string = this.SafeString(params, "gasLimit", "0xaae60")
 	var sideStr string = sideLower
 	var quoteParams map[string]any = this.OmitDict(params, []any{"rpcUrl", "rpc", "token", "tokenAddress", "gasLimit", "costDenominated", "quote", "transactionHash", "txHash", "skipAllowance", "skipWaitForReceipt"})
-	var quote any = this.SafeDict(params, "quote")
+	var quote map[string]any
+	quote, _ = params["quote"].(map[string]any)
 	if quote == nil {
 
 		r1 := <-this.FetchTradeQuoteAsync(outcome, sideStr, amount, quoteParams)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		if r1.Value == nil {
-			quote = nil
-		} else {
-			quote = r1.Value
-		}
+		quote = r1.Value
 	}
 	var calldata *string = this.SafeString(this.SafeDict(quote, "info", map[string]any{}), "calldata")
 	if calldata == nil {
@@ -3080,7 +3084,7 @@ func (this *Myriad) ParseMyriadMarket(raw any, optionalArgs ...any) map[string]a
 		// effectively-final copies for the object literal below (Java cannot capture a
 		// reassigned local into the anonymous inner class it emits for a map literal)
 		var winner *bool = winnerRaw
-		var settleFraction any = settleFractionRaw
+		var settleFraction *int = settleFractionRaw
 		outcomes = append(outcomes, map[string]any{
 			"id":             outcomeCompositeId,
 			"outcomeId":      outcomeCompositeId,
@@ -3817,7 +3821,7 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	var selectedOutcome any = nil
 	var outcomeSelected bool = false
 	for i := 0; i < len(outcomes); i++ {
-		var oc any = outcomes[i]
+		var oc, _ = outcomes[i].(map[string]any)
 		var currentId *string = this.SafeString(oc, "id", this.SafeString(oc, "outcomeId"))
 		var currentTitle *string = this.SafeString(oc, "title", this.SafeString(oc, "label"))
 		if (outcomeId != nil) && (currentId != nil && *currentId == *outcomeId) {
@@ -3837,7 +3841,7 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	}
 	if chartsList != nil {
 		for i := 0; i < len(chartsList); i++ {
-			var chartObj any = chartsList[i]
+			var chartObj, _ = chartsList[i].(map[string]any)
 			if this.SafeString(chartObj, "timeframe") == bucketKey || (this.SafeString(chartObj, "timeframe") != nil && bucketKey != nil && *this.SafeString(chartObj, "timeframe") == *bucketKey) {
 				chart = chartObj
 				break
@@ -3874,7 +3878,7 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	}
 	var usablePoints []any = []any{}
 	for i := 0; i < len(points); i++ {
-		var point any = points[i]
+		var point, _ = points[i].(map[string]any)
 		var pointOpen *float64 = this.SafeNumber(point, "open")
 		var pointPrice *float64 = this.SafeNumber(point, "price", this.SafeNumber(point, "value"))
 		var pointTs *int64 = this.SafeInteger(point, "timestamp")
@@ -4225,10 +4229,7 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var rawMarket any = nil
-			if r1.Value != nil {
-				rawMarket = r1.Value
-			}
+			var rawMarket map[string]any = r1.Value
 			rawMarkets = []any{rawMarket}
 		} else {
 
@@ -4236,10 +4237,7 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			var rawQuestion any = nil
-			if r2.Value != nil {
-				rawQuestion = r2.Value
-			}
+			var rawQuestion map[string]any = r2.Value
 			rawQuestions = []any{rawQuestion}
 		}
 	} else {
@@ -4738,10 +4736,10 @@ func (this *Myriad) HandleOrderBook(client ccxt.ClientInterface, data map[string
 			continue
 		}
 		var orderbook ccxt.OrderBookInterface = this.Orderbooks[*sym]
-		var price any = this.FromWei(this.SafeString(change, "price"))
-		var amount any = this.FromWei(this.SafeString(change, "amount"))
+		var price *float64 = this.FromWei(this.SafeString(change, "price"))
+		var amount *float64 = this.FromWei(this.SafeString(change, "amount"))
 		var sideStr *string = this.SafeString(change, "side")
-		var bookSide any
+		var bookSide ccxt.IOrderBookSide
 		if sideStr != nil && *sideStr == "bid" {
 			bookSide = orderbook.GetBids()
 		} else {
@@ -4902,7 +4900,7 @@ func (this *Myriad) HandleTrades(client ccxt.ClientInterface, data map[string]an
 	// the trades channel reports human-decimal values (averagePrice "0.14", totalAmount "1"),
 	// unlike the orders channel which is 1e18-scaled — so read them directly without fromWei
 	var fees, _ = taker["totalFees"].(map[string]any)
-	var trade any = this.SafePredictionTrade(map[string]any{
+	var trade map[string]any = this.SafePredictionTrade(map[string]any{
 		"id":           txHash,
 		"info":         data,
 		"timestamp":    ts,
@@ -4951,7 +4949,7 @@ func (this *Myriad) HandleTrades(client ccxt.ClientInterface, data map[string]an
 				var makerMarket map[string]any = this.SafeMarket(makerSym)
 				var makerOutcomeObj map[string]any = this.SafeOutcome(makerSym)
 				var makerFees, _ = maker["fees"].(map[string]any)
-				var makerTrade any = this.SafePredictionTrade(map[string]any{
+				var makerTrade map[string]any = this.SafePredictionTrade(map[string]any{
 					"id":           txHash,
 					"info":         maker,
 					"timestamp":    ts,
@@ -5191,7 +5189,7 @@ func (this *Myriad) HandleTicker(client ccxt.ClientInterface, data map[string]an
 		}
 		var market map[string]any = this.SafeMarket(sym)
 		var outcomeObj map[string]any = this.SafeOutcome(sym)
-		var last any = this.FromWei(this.SafeString(oc, "last"))
+		var last *float64 = this.FromWei(this.SafeString(oc, "last"))
 		var ticker map[string]any = this.SafePredictionTicker(map[string]any{
 			"outcome":       sym,
 			"outcomeId":     this.SafeString2(outcomeObj, "outcomeId", "id"),
@@ -5287,9 +5285,9 @@ func (this *Myriad) HandleOrder(client ccxt.ClientInterface, data map[string]any
 	var outcomeId *string = this.SafeString(data, "outcome")
 	var sym *string = this.MarketOutcomeToSymbol(networkId, marketId, outcomeId)
 	var outcomeObj map[string]any = this.SafeOutcome(sym)
-	var price any = this.FromWei(this.SafeString(data, "price"))
-	var amount any = this.FromWei(this.SafeString(data, "amount"))
-	var filled any = this.FromWei(this.SafeString(data, "filledAmount"))
+	var price *float64 = this.FromWei(this.SafeString(data, "price"))
+	var amount *float64 = this.FromWei(this.SafeString(data, "amount"))
+	var filled *float64 = this.FromWei(this.SafeString(data, "filledAmount"))
 	var status *string = this.ParseOrderStatus(this.SafeStringLower(data, "status"))
 	var tif *string = this.SafeStringUpper(data, "timeInForce")
 	var isMarketTif bool = (tif != nil && *tif == "FOK") || (tif != nil && *tif == "FAK")
@@ -5392,23 +5390,14 @@ func (this *Myriad) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		"id": requestId,
 	}
 
-	r3 := <-this.Watch(url, messageHash, subscribeMsg, channel)
+	r3 := <-this.WatchList(url, messageHash, subscribeMsg, channel)
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	positions := r3.Value
+	var positions []any = r3.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := positions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
+		var resolved []any = positions
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionPosition]{Value: ccxt.PredictionPositionsFromList(resolved)}
 		return nil
 	}
@@ -5510,7 +5499,7 @@ func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]
 		this.Options["positionBalances"] = balances
 		contracts = this.ParseNumber(updated)
 	}
-	var parsed any = this.SafePredictionPosition(map[string]any{
+	var parsed map[string]any = this.SafePredictionPosition(map[string]any{
 		"info":          data,
 		"id":            posId,
 		"outcome":       sym,

@@ -387,16 +387,28 @@ func (this *Independentreserve) HandleSubscriptions(client ccxt.ClientInterface,
 }
 func (this *Independentreserve) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	var event *string = this.SafeString(message, "Event")
-	var handlers map[string]any = map[string]any{
-		"Subscriptions":     this.HandleSubscriptions,
-		"Heartbeat":         this.HandleHeartbeat,
-		"Trade":             this.HandleTrades,
-		"OrderBookSnapshot": this.HandleOrderBook,
-		"OrderBookChange":   this.HandleOrderBook,
+	var handlers map[string]int = map[string]int{
+		"Subscriptions":     1,
+		"Heartbeat":         2,
+		"Trade":             3,
+		"OrderBookSnapshot": 4,
+		"OrderBookChange":   4,
 	}
-	var handler any = this.SafeValue(handlers, event)
-	if handler != nil {
-		ccxt.CallDynamically(handler, client, message)
+	var handler int
+	if event != nil {
+		handler = handlers[*event]
+	}
+	if handler != 0 {
+		switch handler {
+		case 1:
+			this.HandleSubscriptions(client, message)
+		case 2:
+			this.HandleHeartbeat(client, message)
+		case 3:
+			this.HandleTrades(client, message)
+		case 4:
+			this.HandleOrderBook(client, message)
+		}
 		return
 	}
 	panic(ccxt.NotSupported(this.Id + " received an unsupported message: " + this.Json(message)))

@@ -625,14 +625,15 @@ func (this *Btcmarkets) ParseTransaction(transaction map[string]any, optionalArg
 	var txid *string = this.SafeString(cryptoPaymentDetail, "txId")
 	var addressRaw *string = this.SafeString(cryptoPaymentDetail, "address")
 	var address *string = nil
-	var tag any = nil
+	var tag *string = nil
 	if addressRaw != nil {
 		var addressParts []string = strings.Split(*addressRaw, "?dt=")
 		var numParts int = len(addressParts)
 		if numParts > 1 {
 			addressStr := addressParts[0]
 			address = &addressStr
-			tag = addressParts[1]
+			tagStr := addressParts[1]
+			tag = &tagStr
 		} else {
 			address = addressRaw
 		}

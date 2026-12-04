@@ -1373,7 +1373,7 @@ func (this *Bingx) ParseCurrency(rawCurrency any) map[string]any {
 	}
 	var networks map[string]any = map[string]any{}
 	for j := 0; j < len(networkList); j++ {
-		var rawNetwork any = networkList[j]
+		var rawNetwork, _ = networkList[j].(map[string]any)
 		var network *string = this.SafeString(rawNetwork, "network")
 		var networkCode *string = this.NetworkIdToCode(network, code)
 		var limits map[string]any = map[string]any{
@@ -1609,7 +1609,7 @@ func (this *Bingx) ParseMarket(market any) map[string]any {
 	}
 	var fees map[string]any
 	fees, _ = this.Fees[typeVar].(map[string]any)
-	var contractSize any = nil
+	var contractSize *float64 = nil
 	if swap {
 		if checkIsInverse {
 			contractSize = inverseContractSize
@@ -8974,18 +8974,20 @@ func (this *Bingx) Sign(path string, optionalArgs ...any) map[string]any {
 		this.CheckRequiredCredentials(true)
 		var isJsonContentType bool = (((typeVar == "subAccount") || (typeVar == "account/transfer")) && (method == "POST"))
 		var parsedParams map[string]any = nil
-		var encodeRequest any = nil
+		var encodeRequest *string = nil
 		if isJsonContentType {
-			encodeRequest = this.CustomEncode(paramsSorted)
+			encodeRequestStr := this.CustomEncode(paramsSorted)
+			encodeRequest = &encodeRequestStr
 		} else {
 			parsedParams = this.ParseParams(paramsSorted)
-			encodeRequest = this.Rawencode(parsedParams, true)
+			encodeRequestStr2 := this.Rawencode(parsedParams, true)
+			encodeRequest = &encodeRequestStr2
 		}
-		var encodeRequestSafe any
+		var encodeRequestSafe string
 		if encodeRequest == nil {
 			encodeRequestSafe = ""
 		} else {
-			encodeRequestSafe = encodeRequest
+			encodeRequestSafe = *encodeRequest
 		}
 		var signature string = this.Hmac(this.Encode(encodeRequestSafe), this.Encode(this.Secret), sha256)
 		requestHeaders = map[string]any{

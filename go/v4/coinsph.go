@@ -849,7 +849,7 @@ func (this *Coinsph) CalculateRateLimiterCost(api []string, method string, path 
 		var symbolsAmount int = len(symbols)
 		var byNumberOfSymbols, _ = config["byNumberOfSymbols"].([]any)
 		for i := 0; i < len(byNumberOfSymbols); i++ {
-			var entry any = byNumberOfSymbols[i]
+			var entry, _ = byNumberOfSymbols[i].([]any)
 			var threshold *int64 = this.SafeInteger(entry, 0)
 			if (threshold != nil) && (int64(symbolsAmount) >= *threshold) {
 				return this.SafeInteger(entry, 1)
@@ -858,7 +858,7 @@ func (this *Coinsph) CalculateRateLimiterCost(api []string, method string, path 
 	} else if _, ok := config["byLimit"]; ok && (limit != nil) {
 		var byLimit, _ = config["byLimit"].([]any)
 		for i := 0; i < len(byLimit); i++ {
-			var entry any = byLimit[i]
+			var entry, _ = byLimit[i].([]any)
 			var threshold *int64 = this.SafeInteger(entry, 0)
 			if (threshold != nil) && (*limit >= *threshold) {
 				return this.SafeInteger(entry, 1)

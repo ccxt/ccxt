@@ -861,7 +861,7 @@ func (this *Polymarket) fetchTickersBody(ch chan AsyncResult[map[string]Ticker],
 	var merged map[string]any = map[string]any{}
 	var statistics []any = responses[1]
 	for i := 0; i < len(statistics); i++ {
-		var entry any = statistics[i]
+		var entry, _ = statistics[i].(map[string]any)
 		var instrumentId *string = this.SafeString(entry, "instrument_id")
 		// the 24 hourly kline rows are dropped from the merged payload to keep tickers light, candles are served by fetchOHLCV
 		if instrumentId != nil {
@@ -870,7 +870,7 @@ func (this *Polymarket) fetchTickersBody(ch chan AsyncResult[map[string]Ticker],
 	}
 	var bbos []any = responses[2]
 	for i := 0; i < len(bbos); i++ {
-		var entry any = bbos[i]
+		var entry, _ = bbos[i].(map[string]any)
 		var instrumentId *string = this.SafeString(entry, "instrument_id")
 		var previous map[string]any
 		if instrumentId != nil {
@@ -887,7 +887,7 @@ func (this *Polymarket) fetchTickersBody(ch chan AsyncResult[map[string]Ticker],
 	var tickers []any = responses[0]
 	var result []any = []any{}
 	for i := 0; i < len(tickers); i++ {
-		var entry any = tickers[i]
+		var entry, _ = tickers[i].(map[string]any)
 		var instrumentId *string = this.SafeString(entry, "instrument_id")
 		var previous map[string]any
 		if instrumentId != nil {
@@ -1707,7 +1707,7 @@ func (this *Polymarket) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trad
 	schedule, _ = response["fee_schedule"].([]any)
 	var byCategory map[string]any = map[string]any{}
 	for i := 0; i < len(schedule); i++ {
-		var entry any = schedule[i]
+		var entry, _ = schedule[i].(map[string]any)
 		var category *string = this.SafeString(entry, "category")
 		if category != nil {
 			byCategory[*category] = entry
@@ -1775,7 +1775,7 @@ func (this *Polymarket) CreateOrderRequest(market map[string]any, typeVar *strin
 	var isMarketOrder bool = (typeVar != nil && *typeVar == "market")
 	var timeInForce *string = this.SafeStringUpper(params, "timeInForce")
 	var isPostOnlyTimeInForce bool = (timeInForce != nil && *timeInForce == "PO")
-	var postOnly any = false
+	var postOnly bool = false
 	var paramsOmitted map[string]any = params
 	postOnly, paramsOmitted = this.HandlePostOnly(isMarketOrder, isPostOnlyTimeInForce, paramsOmitted)
 	if isMarketOrder {
@@ -3987,12 +3987,12 @@ func (this *Polymarket) createProxyCredentialsBody(ch chan AsyncResult[map[strin
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the session credentials, holding the proxy address, the proxy private key, the secret and the expiry timestamp
  */
-func (this *Polymarket) LoadProxyCredentialsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Polymarket) LoadProxyCredentialsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.loadProxyCredentialsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Polymarket) loadProxyCredentialsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Polymarket) loadProxyCredentialsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4003,13 +4003,13 @@ func (this *Polymarket) loadProxyCredentialsBody(ch chan AsyncResult[any], optio
 		var margin int64 = *this.SafeInteger(this.Options, "proxyRefreshMargin", 3600000)
 		if expires == nil {
 
-			ch <- AsyncResult[any]{Value: credentials}
+			ch <- AsyncResult[map[string]any]{Value: credentials}
 			return nil
 		}
 		var refreshAfter int64 = this.ParseToInt(*expires - margin)
 		if this.Milliseconds() < refreshAfter {
 
-			ch <- AsyncResult[any]{Value: credentials}
+			ch <- AsyncResult[map[string]any]{Value: credentials}
 			return nil
 		}
 	}
@@ -4018,11 +4018,7 @@ func (this *Polymarket) loadProxyCredentialsBody(ch chan AsyncResult[any], optio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if r.Value == nil {
-		ch <- AsyncResult[any]{Value: nil}
-	} else {
-		ch <- AsyncResult[any]{Value: r.Value}
-	}
+	ch <- AsyncResult[map[string]any]{Value: r.Value}
 	return nil
 }
 
@@ -4050,7 +4046,7 @@ func (this *Polymarket) signPerpsOpBody(ch chan AsyncResult[map[string]any], sig
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	credentials, _ := r.Value.(map[string]any)
+	var credentials map[string]any = r.Value
 	var packed []uint8 = this.Packb(signable)
 	var dataHash string = this.HashMessage(packed)
 	var ts int64 = this.Milliseconds()
@@ -4178,7 +4174,10 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 	var baseUrl string = *this.SafeString(this.Urls["api"], apiType, "")
 	var implodedPath string = this.ImplodeParams(path, params)
 	var url string = baseUrl + "/" + implodedPath
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any
+	if paramsDict, ok := params.(map[string]any); ok {
+		query = this.OmitDict(paramsDict, this.ExtractParams(path))
+	}
 	var headersResolved map[string]any = map[string]any{
 		"Accept": "application/json",
 	}

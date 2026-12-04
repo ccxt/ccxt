@@ -1506,7 +1506,8 @@ func (this *Upbit) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFe
 	var fetchMarketResponse []any = MarketInterfacesToList(r1.Value)
 	var response map[string]any = map[string]any{}
 	for i := 0; i < len(fetchMarketResponse); i++ {
-		var item any = this.SafeDict(fetchMarketResponse, i)
+		var item map[string]any
+		item, _ = fetchMarketResponse[i].(map[string]any)
 		var element map[string]any = map[string]any{}
 		element["maker"] = this.SafeNumber(item, "maker")
 		element["taker"] = this.SafeNumber(item, "taker")
@@ -1651,22 +1652,18 @@ func (this *Upbit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, t
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, timeframe, since, &limitResolved, false))}
 	return nil
 }
-func (this *Upbit) CalcOrderPrice(symbol string, optionalArgs ...any) any {
+func (this *Upbit) CalcOrderPrice(symbol string, optionalArgs ...any) *string {
 	amount := GetArg(optionalArgs, 0, nil)
 	_ = amount
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 1, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var quoteAmount any = nil
+	var quoteAmount *string = nil
 	var createMarketBuyOrderRequiresPrice *bool = this.SafeBool(this.Options, "createMarketBuyOrderRequiresPrice", false)
 	var cost *string = this.SafeString(params, "cost")
 	if cost != nil {
-		if derefPtr := this.CostToPrecision(&symbol, cost); derefPtr != nil {
-			quoteAmount = *derefPtr
-		} else {
-			quoteAmount = nil
-		}
+		quoteAmount = this.CostToPrecision(&symbol, cost)
 	} else if createMarketBuyOrderRequiresPrice != nil && *createMarketBuyOrderRequiresPrice {
 		if (price == nil) || (amount == nil) {
 			panic(InvalidOrder(this.Id + " createOrder() requires the price and amount argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument"))
@@ -1674,20 +1671,12 @@ func (this *Upbit) CalcOrderPrice(symbol string, optionalArgs ...any) any {
 		var amountString *string = this.NumberToString(amount)
 		var priceString *string = this.NumberToString(price)
 		var costRequest *string = Precise.StringMul(amountString, priceString)
-		if derefPtr := this.CostToPrecision(&symbol, costRequest); derefPtr != nil {
-			quoteAmount = *derefPtr
-		} else {
-			quoteAmount = nil
-		}
+		quoteAmount = this.CostToPrecision(&symbol, costRequest)
 	} else {
 		if amount == nil {
 			panic(ArgumentsRequired(this.Id + " When createMarketBuyOrderRequiresPrice is false, \"amount\" is required and should be the total quote amount to spend."))
 		}
-		if derefPtr := this.CostToPrecision(&symbol, amount); derefPtr != nil {
-			quoteAmount = *derefPtr
-		} else {
-			quoteAmount = nil
-		}
+		quoteAmount = this.CostToPrecision(&symbol, amount)
 	}
 	if quoteAmount == nil {
 		panic(ArgumentsRequired(this.Id + " calcOrderPrice() could not determine quote amount"))
@@ -1770,7 +1759,7 @@ func (this *Upbit) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 	} else if typeVar == "market" {
 		if side == "buy" {
 			request["ord_type"] = "price"
-			var orderPrice any = this.CalcOrderPrice(symbol, amount, price, params)
+			var orderPrice *string = this.CalcOrderPrice(symbol, amount, price, params)
 			request["price"] = orderPrice
 		} else {
 			if false {
@@ -1787,7 +1776,7 @@ func (this *Upbit) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 		paramsOrdType = this.OmitDict(paramsOrdType, []any{"ordType", "ord_type"})
 		request["ord_type"] = "best"
 		if side == "buy" {
-			var orderPrice any = this.CalcOrderPrice(symbol, amount, price, paramsOrdType)
+			var orderPrice *string = this.CalcOrderPrice(symbol, amount, price, paramsOrdType)
 			request["price"] = orderPrice
 		} else {
 			if false {
@@ -1988,7 +1977,7 @@ func (this *Upbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol s
 	} else if typeVar == "market" {
 		if side == "buy" {
 			request["new_ord_type"] = "price"
-			var orderPrice any = this.CalcOrderPrice(symbol, amount, price, paramsOmitted)
+			var orderPrice *string = this.CalcOrderPrice(symbol, amount, price, paramsOmitted)
 			request["new_price"] = orderPrice
 		} else {
 			if amount == nil {
@@ -2009,7 +1998,7 @@ func (this *Upbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol s
 	if customType != nil && *customType == "best" {
 		request["new_ord_type"] = "best"
 		if side == "buy" {
-			var orderPrice any = this.CalcOrderPrice(symbol, amount, price, paramsOrdType)
+			var orderPrice *string = this.CalcOrderPrice(symbol, amount, price, paramsOrdType)
 			request["new_price"] = orderPrice
 		} else {
 			if amount == nil {

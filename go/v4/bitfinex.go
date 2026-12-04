@@ -920,7 +920,13 @@ func (this *Bitfinex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	if futuresMarketsInfo == nil {
 		futuresMarketsInfo = []any{}
 	}
-	var marginIds any = this.SafeList(response, 3, []any{})
+	var marginIds []any
+	if 3 < len(response) {
+		marginIds, _ = response[3].([]any)
+	}
+	if marginIds == nil {
+		marginIds = []any{}
+	}
 	var markets []any = this.ArrayConcat(spotMarketsInfo, futuresMarketsInfo)
 	this.Options["marginIds"] = marginIds
 
@@ -931,7 +937,11 @@ func (this *Bitfinex) ParseMarket(pairObj any) map[string]any {
 	//
 	//     [ 'AAVE:USD', [ null, null, null, "0.02", "5000.0", null, null, null, null, null, null, null ] ]
 	//
-	var marginIds any = this.SafeList(this.Options, "marginIds", []any{})
+	var marginIds []any
+	marginIds, _ = this.Options["marginIds"].([]any)
+	if marginIds == nil {
+		marginIds = []any{}
+	}
 	var id *string = this.SafeStringUpper(pairObj, 0, "")
 	var market []any
 	if marketList, ok := pairObj.([]any); ok && len(marketList) > 1 {
@@ -1641,7 +1651,8 @@ func (this *Bitfinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 			panic(r.Err)
 		}
 	}
-	var precision any = this.HandleOption("fetchOrderBook", "precision", "R0")
+	var precision *string
+	precision, _ = this.HandleOptionStringAndParams(map[string]any{}, "fetchOrderBook", "precision", "R0")
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol":    market["id"],
@@ -1674,7 +1685,7 @@ func (this *Bitfinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	}
 	var orders []any = this.ToArray(orderbook)
 	for i := 0; i < len(orders); i++ {
-		var order any = orders[i]
+		var order, _ = orders[i].([]any)
 		var price *float64 = this.SafeNumber(order, priceIndex)
 		var signedAmount *string = this.SafeString(order, 2)
 		var amount *string = Precise.StringAbs(signedAmount)
@@ -4746,7 +4757,7 @@ func (this *Bitfinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 	var rawRatesData []any = this.ToArray(response)
 	var rates []any = []any{}
 	for i := 0; i < len(rawRatesData); i++ {
-		var fr any = rawRatesData[i]
+		var fr, _ = rawRatesData[i].(map[string]any)
 		rates = append(rates, this.ParseFundingRateHistoryRow(fr, market))
 	}
 	var reversedArray []any = []any{}

@@ -1119,9 +1119,10 @@ func (this *Weex) ParseCurrency(rawCurrency any) map[string]any {
 	}
 	var networksLength int = len(networkKeys)
 	var emptyChains bool = (networksLength == 0) // non-functional coins
-	var valueForEmpty any
+	var valueForEmpty *bool
 	if emptyChains {
-		valueForEmpty = false
+		valueForEmptyBool := false
+		valueForEmpty = &valueForEmptyBool
 	} else {
 		valueForEmpty = nil
 	}

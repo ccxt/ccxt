@@ -2016,7 +2016,7 @@ func (this *Bullish) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 	var rates []any = []any{}
 	var result []any = this.ToArray(response)
 	for i := 0; i < len(result); i++ {
-		var entry any = result[i]
+		var entry, _ = result[i].(map[string]any)
 		var datetime *string = this.SafeString(entry, "updatedAtDatetime")
 		rates = append(rates, map[string]any{
 			"info":        entry,
@@ -3442,7 +3442,13 @@ func (this *Bullish) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress]
 	//
 	var safeResponse []any = this.ToArray(response)
 	var length int = len(safeResponse)
-	var data any = this.SafeDict(safeResponse, 0, map[string]any{})
+	var data map[string]any
+	if 0 < len(safeResponse) {
+		data, _ = safeResponse[0].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 	var networkParam *string = nil
 	networkParam, _ = this.HandleNetworkCodeAndParams(params)
 	var networkDefinedByUser bool = (networkParam != nil)
@@ -3820,7 +3826,7 @@ func (this *Bullish) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 	var until *int64 = this.SafeInteger(paramsPaginate, "until")
 	// since and until are mandatory for this endpoint, set until to now if both are undefined
 	var untilMissing bool = (since == nil) && (until == nil)
-	var paramsUntil any = paramsPaginate
+	var paramsUntil map[string]any = paramsPaginate
 	if untilMissing {
 		paramsUntil = this.Extend(paramsPaginate, map[string]any{
 			"until": this.Milliseconds(),

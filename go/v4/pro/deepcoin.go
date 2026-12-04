@@ -526,16 +526,10 @@ func (this *Deepcoin) ParseWsTicker(ticker map[string]any, optionalArgs ...any) 
 	var last *float64 = this.SafeNumber(ticker, "N")
 	var bid *float64 = this.SafeNumber(ticker, "BP1")
 	var ask *float64 = this.SafeNumber(ticker, "AP1")
-	var baseVolume any
-	if derefPtr := this.SafeNumber(ticker, "V"); derefPtr != nil {
-		baseVolume = *derefPtr
-	}
-	var quoteVolume any
-	if derefPtr := this.SafeNumber(ticker, "T"); derefPtr != nil {
-		quoteVolume = *derefPtr
-	}
+	var baseVolume *float64 = this.SafeNumber(ticker, "V")
+	var quoteVolume *float64 = this.SafeNumber(ticker, "T")
 	if *this.SafeBool(market, "inverse", false) {
-		var temp any = baseVolume
+		var temp *float64 = baseVolume
 		baseVolume = quoteVolume
 		quoteVolume = temp
 	}
@@ -1269,10 +1263,7 @@ func (this *Deepcoin) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var r1ValueBox any = nil
-	if r1.Value != nil {
-		r1ValueBox = r1.Value
-	}
+	var r1ValueBox []any = r1.Value
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1ValueBox)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
@@ -1389,10 +1380,7 @@ func (this *Deepcoin) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var r1ValueBox1 any = nil
-	if r1.Value != nil {
-		r1ValueBox1 = r1.Value
-	}
+	var r1ValueBox1 []any = r1.Value
 	var orders ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1ValueBox1)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
@@ -1580,24 +1568,14 @@ func (this *Deepcoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	}
 	var url string = *this.SafeString(this.UrlsApi["ws"], "private", "") + "?listenKey=" + listenKey
 
-	r2 := <-this.WatchMultiple(url, messageHashes, params, []any{"private"})
+	r2 := <-this.WatchMultipleList(url, messageHashes, params, []any{"private"})
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	positions := r2.Value
+	var positions []any = r2.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := positions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(positions)}
 		return nil
 	}
 

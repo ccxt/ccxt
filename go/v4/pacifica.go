@@ -1360,7 +1360,7 @@ func (this *Pacifica) ParseAccountSettings(settings []any) map[string]any {
 	}
 	var settingsBySymbol map[string]any = map[string]any{}
 	for i := 0; i < settingsLen; i++ {
-		var setting any = settings[i]
+		var setting, _ = settings[i].(map[string]any)
 		var marketId *string = this.SafeString(setting, "symbol")
 		var market MarketInterface = MarketInterfaceFromMap(this.SafeMarket(marketId))
 		var symbol string = market.Symbol
@@ -2237,7 +2237,8 @@ func (this *Pacifica) CreateOrderRequest(symbol *string, typeVar string, side *s
 	if isMarket {
 		operationType = "create_market_order"
 		sigPayload["reduce_only"] = reduceOnly
-		var defaultSlippage any = this.HandleOption("createOrder", "defaultSlippage", "0.5")
+		var defaultSlippage *string
+		defaultSlippage, _ = this.HandleOptionStringAndParams(map[string]any{}, "createOrder", "defaultSlippage", "0.5")
 		var slippage *string = this.SafeString2(params, "slippage", "slippage_percent", defaultSlippage)
 		sigPayload["slippage_percent"] = slippage
 	} else if (isTakeProfitOrder || isStopLossOrder) && (price == nil) {
@@ -2956,7 +2957,7 @@ func (this *Pacifica) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 	var data []any = this.AddPaginationCursorToResult(response)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		var entry any = data[i]
+		var entry, _ = data[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(entry, "created_at")
 		result = append(result, map[string]any{
 			"info":        entry,

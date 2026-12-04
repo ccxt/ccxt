@@ -3993,7 +3993,7 @@ func (this *Bitget) fetchDefaultMarketsBody(ch chan AsyncResult[[]MarketInterfac
 	//
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market, _ = markets[i].(map[string]any)
 		var quoteId *string = this.SafeString(market, "quoteCoin")
 		var baseId *string = this.SafeString(market, "baseCoin")
 		var quote *string = this.SafeCurrencyCode(quoteId)
@@ -4086,8 +4086,16 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 		var amountStep *string = this.ParsePrecision(amountDecimals)
 		pricePrecision = this.ParseNumber(priceStep)
 		amountPrecision = this.ParseNumber(amountStep)
-		var crossMarginPairs any = this.SafeList(this.Options, "crossMarginPairsData", []any{})
-		var isolatedMarginPairs any = this.SafeList(this.Options, "isolatedMarginPairsData", []any{})
+		var crossMarginPairs []any
+		crossMarginPairs, _ = this.Options["crossMarginPairsData"].([]any)
+		if crossMarginPairs == nil {
+			crossMarginPairs = []any{}
+		}
+		var isolatedMarginPairs []any
+		isolatedMarginPairs, _ = this.Options["isolatedMarginPairsData"].([]any)
+		if isolatedMarginPairs == nil {
+			isolatedMarginPairs = []any{}
+		}
 		var hasCrossMargin bool = this.InArray(marketId, crossMarginPairs)
 		var hasIsolatedMargin bool = this.InArray(marketId, isolatedMarginPairs)
 		marginModes = map[string]any{
@@ -4179,9 +4187,10 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 	if quote != nil && *quote == "USDT" {
 		minCost = this.SafeNumber(market, "minTradeUSDT")
 	}
-	var contractSize any
+	var contractSize *int64
 	if contract {
-		contractSize = 1
+		contractSizeVal := int64(1)
+		contractSize = &contractSizeVal
 	} else {
 		contractSize = nil
 	}
@@ -4380,7 +4389,7 @@ func (this *Bitget) fetchUtaMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	//
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market, _ = markets[i].(map[string]any)
 		var quoteId *string = this.SafeString(market, "quoteCoin")
 		var baseId *string = this.SafeString(market, "baseCoin")
 		var quote *string = this.SafeCurrencyCode(quoteId)
@@ -4523,9 +4532,10 @@ func (this *Bitget) ParseUtaMarket(market any, stock bool) map[string]any {
 	if status != nil {
 		active = ((status != nil && *status == "online") || (status != nil && *status == "normal"))
 	}
-	var contractSize any
+	var contractSize *int64
 	if contract {
-		contractSize = 1
+		contractSizeVal := int64(1)
+		contractSize = &contractSizeVal
 	} else {
 		contractSize = nil
 	}
@@ -4658,7 +4668,8 @@ func (this *Bitget) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	return nil
 }
 func (this *Bitget) ParseCurrency(rawCurrency any) map[string]any {
-	var fiatCurrencies any = this.HandleOption("fetchCurrencies", "fiatCurrencies", []any{})
+	var fiatCurrencies []any
+	fiatCurrencies, _ = this.HandleOption("fetchCurrencies", "fiatCurrencies", []any{}).([]any)
 	var entry any = rawCurrency
 	var id *string = this.SafeString(entry, "coin") // we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
 	var code *string = this.SafeCurrencyCode(id)
@@ -8342,7 +8353,7 @@ func (this *Bitget) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 			}
 			var feeObject any = nil
 			for i := 0; i < len(feeValues); i++ {
-				var feeValue any = feeValues[i]
+				var feeValue, _ = feeValues[i].(map[string]any)
 				var feeValueCoinCode *string = this.SafeString(feeValue, "feeCoinCode")
 				if feeValueCoinCode != nil {
 					feeObject = feeValue
@@ -8366,13 +8377,15 @@ func (this *Bitget) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		timeInForceStr := "PO"
 		timeInForce = &timeInForceStr
 	}
-	var reduceOnly any = nil
+	var reduceOnly *bool = nil
 	var reduceOnlyRaw *string = this.SafeString(order, "reduceOnly")
 	if reduceOnlyRaw != nil {
 		if reduceOnlyRaw != nil && *reduceOnlyRaw == "NO" {
-			reduceOnly = false
+			reduceOnlyBool := false
+			reduceOnly = &reduceOnlyBool
 		} else {
-			reduceOnly = true
+			reduceOnlyBool2 := true
+			reduceOnly = &reduceOnlyBool2
 		}
 	}
 	var price *string = nil
@@ -8399,7 +8412,7 @@ func (this *Bitget) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	}
 	var side *string = this.SafeString(order, "side")
 	var posMode *string = this.SafeString(order, "posMode")
-	if (posMode != nil && *posMode == "hedge_mode") && (reduceOnly == true) {
+	if (posMode != nil && *posMode == "hedge_mode") && (reduceOnly != nil && *reduceOnly == true) {
 		var sideStr string
 		if side != nil && *side == "buy" {
 			sideStr = "sell"
@@ -10641,7 +10654,7 @@ func (this *Bitget) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	if since != nil {
 		request["startTime"] = *since
 	}
-	var sinceDefault any = nil
+	var sinceDefault *int64 = nil
 	if limit != nil {
 		request["limit"] = *limit
 	}
@@ -10684,7 +10697,8 @@ func (this *Bitget) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	} else if typeVar != nil && *typeVar == "spot" {
 		if marginMode != nil {
 			if since == nil {
-				sinceDefault = this.Milliseconds() - 7776000000
+				sinceDefaultVal := this.Milliseconds() - 7776000000
+				sinceDefault = &sinceDefaultVal
 				request["startTime"] = sinceDefault
 			}
 			if marginMode != nil && *marginMode == "isolated" {
@@ -10748,7 +10762,7 @@ func (this *Bitget) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 			response = r10.Value
 		}
 	}
-	var sinceResolved any
+	var sinceResolved *int64
 	if sinceDefault == nil {
 		sinceResolved = since
 	} else {
@@ -13411,7 +13425,7 @@ func (this *Bitget) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 	}
 	var rates []any = []any{}
 	for i := 0; i < len(result); i++ {
-		var entry any = result[i]
+		var entry, _ = result[i].(map[string]any)
 		var marketId *string = this.SafeString(entry, "symbol")
 		var symbolInner *string = this.SafeSymbol(marketId, market)
 		var timestamp *int64 = this.SafeInteger2(entry, "fundingTime", "fundingRateTimestamp")
@@ -16969,9 +16983,12 @@ func (this *Bitget) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = this.ImplodeHostname(apiUrl) + payload
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any
+	if paramsDict, ok := params.(map[string]any); ok {
+		query = this.OmitDict(paramsDict, this.ExtractParams(path))
+	}
 	if !signed && (method == "GET") {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url = url + "?" + this.Urlencode(query)
 		}
 	}

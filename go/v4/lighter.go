@@ -556,7 +556,7 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		res := r2.Value
+		var res LighterSigner = r2.Value
 
 		r3 := <-this.HandleBuilderFeeApprovalAsync(this.ParseToInt(accountIndex), this.ParseToInt(apiKeyIndex))
 		if r3.Err != nil {
@@ -1180,7 +1180,7 @@ func (this *Lighter) CreateOrderRequest(symbol *string, typeVar string, side str
 	accountIndex, paramsAccountIndex := this.HandleOptionAndParams2(paramsApiKeyIndex, "createOrder", "accountIndex", "account_index")
 	nonce, paramsNonce := this.HandleOptionAndParams(paramsAccountIndex, "createOrder", "nonce")
 	orderExpiryOption, paramsOrderExpiry := this.HandleOptionIntegerAndParams(paramsNonce, "createOrder", "orderExpiry", 0)
-	var orderExpiry any = orderExpiryOption
+	var orderExpiry int64 = orderExpiryOption
 	if nonce != nil {
 		request["nonce"] = nonce
 	}
@@ -1871,7 +1871,7 @@ func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	var markets []any = this.ArrayConcat(spotMarkets, swapMarkets)
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market, _ = markets[i].(map[string]any)
 		var id *string = this.SafeString(market, "market_id")
 		var typeVar *string = this.SafeString(market, "market_type")
 		if typeVar != nil && *typeVar == "perp" {
@@ -3456,9 +3456,10 @@ func (this *Lighter) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	}
 	var reduceOnlyAsBool *bool = this.SafeBool(order, "reduce_only")
 	var reduceOnlyAsInteger *int64 = this.SafeInteger(order, "reduce_only")
-	var reduceOnly any = reduceOnlyAsBool
+	var reduceOnly *bool = reduceOnlyAsBool
 	if (reduceOnlyAsBool == nil) && (reduceOnlyAsInteger != nil) {
-		reduceOnly = (reduceOnlyAsInteger != nil && *reduceOnlyAsInteger == 1)
+		reduceOnlyVal := (reduceOnlyAsInteger != nil && *reduceOnlyAsInteger == 1)
+		reduceOnly = &reduceOnlyVal
 	}
 	var status *string = this.SafeString(order, "status")
 	return this.SafeOrder(map[string]any{

@@ -2005,7 +2005,7 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 	}
 	maxCalls, paramsPaginationCalls := this.HandleOptionIntegerAndParams(params, "fetchMyTrades", "paginationCalls", 10)
 	// every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
-	var pageSize any
+	var pageSize int64
 	if limit == nil {
 		pageSize = 0
 	} else {
@@ -2014,7 +2014,7 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 	var allRows []any = []any{}
 	var transactionsCount int = 0
 	var calls int = 0
-	var offset any = 0
+	var offset int64 = 0
 	var paging bool = true
 	for paging {
 		var request map[string]any = map[string]any{}
@@ -2032,7 +2032,7 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 		data, _ = response["data"].([]any)
 		var dataLength int = len(data)
 		for i := 0; i < len(data); i++ {
-			var entry any = data[i]
+			var entry, _ = data[i].(map[string]any)
 			allRows = append(allRows, entry)
 			if this.SafeString(entry, "fee_type") != nil && *this.SafeString(entry, "fee_type") == "TRANSACTION" {
 				// count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
@@ -2044,10 +2044,10 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 		calls = calls + 1
 		paging = false
 		// the page cap bounds the walk when the requested symbol has few or no rows anywhere near the top of the history
-		if (limit != nil) && (dataLength == pageSize) {
+		if (limit != nil) && (int64(dataLength) == pageSize) {
 			if (int64(transactionsCount) < *limit) && (int64(calls) < maxCalls) {
 				// this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
-				offset = this.Sum(offset, pageSize)
+				offset = offset + pageSize
 				paging = true
 			}
 		}
@@ -2058,7 +2058,7 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 	var transactions []any = []any{}
 	var transactionKeys []string = []string{}
 	for i := 0; i < len(allRows); i++ {
-		var entry any = allRows[i]
+		var entry, _ = allRows[i].(map[string]any)
 		var feeType *string = this.SafeString(entry, "fee_type")
 		var pairKey string = *this.SafeString(entry, "symbol", "") + ":" + *this.SafeString(entry, "created_at", "") + ":" + *this.SafeString(entry, "transaction_amount", "")
 		if feeType != nil && *feeType == "TRANSACTION" {

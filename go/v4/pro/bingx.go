@@ -1166,11 +1166,11 @@ func (this *Bingx) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol
 		"params":      paramsSubType,
 	}
 
-	r1 := <-this.Watch(url, messageHash, this.Extend(request, paramsSubType), subscriptionHash, subscriptionArgs)
+	r1 := <-this.WatchList(url, messageHash, this.Extend(request, paramsSubType), subscriptionHash, subscriptionArgs)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	result, _ := r1.Value.([]any)
+	var result []any = r1.Value
 	var ohlcv any = result[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
@@ -1311,7 +1311,7 @@ func (this *Bingx) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optio
 	}
 	var uuid string = this.Uuid()
 	var baseUrl *string = nil
-	var request any = nil
+	var request map[string]any = nil
 	if typeVar != nil && *typeVar == "swap" {
 		if subType != nil && *subType == "inverse" {
 			panic(ccxt.NotSupported(this.Id + " watchOrders is not supported for inverse swap markets yet"))
@@ -1424,7 +1424,7 @@ func (this *Bingx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opt
 	}
 	var uuid string = this.Uuid()
 	var baseUrl *string = nil
-	var request any = nil
+	var request map[string]any = nil
 	if typeVar != nil && *typeVar == "swap" {
 		if subType != nil && *subType == "inverse" {
 			panic(ccxt.NotSupported(this.Id + " watchMyTrades is not supported for inverse swap markets yet"))
@@ -1509,7 +1509,7 @@ func (this *Bingx) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opt
 	if isSpot {
 		subscriptionHash = spotSubHash
 	}
-	var request any = nil
+	var request map[string]any = nil
 	var baseUrl *string = nil
 	var uuid string = this.Uuid()
 	if typeVar != nil && *typeVar == "swap" {
@@ -1682,24 +1682,14 @@ func (this *Bingx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position],
 		return nil
 	}
 
-	r3 := <-this.Watch(url, messageHash, nil, subscriptionHash, subscription)
+	r3 := <-this.WatchList(url, messageHash, nil, subscriptionHash, subscription)
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	newPositions := r3.Value
+	var newPositions []any = r3.Value
 	if this.NewUpdates {
 
-		var resolved []any
-		switch resolvedBox := newPositions.(type) {
-		case []any:
-			resolved = resolvedBox
-		case ccxt.IArrayCache:
-			resolved = resolvedBox.ToArray()
-		case nil:
-		default:
-			panic(ccxt.ExchangeError("resolved value is not []any"))
-		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
 		return nil
 	}
 
@@ -1854,7 +1844,7 @@ func (this *Bingx) HandlePositions(client ccxt.ClientInterface, message map[stri
 	var rawPositions, _ = data["P"].([]any)
 	var newPositions []any = []any{}
 	for i := 0; i < len(rawPositions); i++ {
-		var rawPosition any = rawPositions[i]
+		var rawPosition, _ = rawPositions[i].(map[string]any)
 		var position map[string]any = this.ParseWsPosition(rawPosition)
 		var symbol *string = this.SafeString(position, "symbol")
 		if symbol == nil {
@@ -2427,7 +2417,7 @@ func (this *Bingx) HandleBalance(client ccxt.ClientInterface, message map[string
 		typeBalance["datetime"] = nil
 	}
 	for i := 0; i < len(data); i++ {
-		var balance any = data[i]
+		var balance, _ = data[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "a")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()

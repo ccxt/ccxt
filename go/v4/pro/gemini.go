@@ -551,7 +551,7 @@ func (this *Gemini) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		var bidsSnapshot []any = []any{}
 		var asksSnapshot []any = []any{}
 		for i := 0; i < len(changes); i++ {
-			var delta any = changes[i]
+			var delta, _ = changes[i].([]any)
 			var bidAsk []any = []any{this.SafeNumber(delta, 1), this.SafeNumber(delta, 2)}
 			if this.SafeString(delta, 0) != nil && *this.SafeString(delta, 0) == "buy" {
 				bidsSnapshot = append(bidsSnapshot, bidAsk)
@@ -568,7 +568,7 @@ func (this *Gemini) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		return
 	}
 	for i := 0; i < len(changes); i++ {
-		var delta any = changes[i]
+		var delta, _ = changes[i].([]any)
 		var price *float64 = this.SafeNumber(delta, 1)
 		var size *float64 = this.SafeNumber(delta, 2)
 		if this.SafeString(delta, 0) != nil && *this.SafeString(delta, 0) == "buy" {
@@ -1133,20 +1133,29 @@ func (this *Gemini) HandleMessage(client ccxt.ClientInterface, message map[strin
 	if reason != nil && *reason == "error" {
 		this.HandleError(client, message)
 	}
-	var methods map[string]any = map[string]any{
-		"l2_updates":       this.HandleL2Updates,
-		"trade":            this.HandleTrade,
-		"subscription_ack": this.HandleSubscription,
-		"heartbeat":        this.HandleHeartbeat,
+	var methods map[string]int = map[string]int{
+		"l2_updates":       1,
+		"trade":            2,
+		"subscription_ack": 3,
+		"heartbeat":        4,
 	}
 	var typeVar string = *this.SafeString(message, "type", "")
 	if strings.Index(typeVar, "candles") >= 0 {
 		this.HandleOHLCV(client, message)
 		return
 	}
-	var method any = this.SafeValue(methods, typeVar)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int = methods[typeVar]
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleL2Updates(client, message)
+		case 2:
+			this.HandleTrade(client, message)
+		case 3:
+			this.HandleSubscription(client, message)
+		case 4:
+			this.HandleHeartbeat(client, message)
+		}
 	}
 	// handle multimarketdata
 	if typeVar == "update" {

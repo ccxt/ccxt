@@ -2876,7 +2876,7 @@ func (this *Zebpay) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var url string = *baseApiUrl + tail + suffix
 	var headersResolved map[string]any = headersSigned
-	var bodyResolved any = bodySigned
+	var bodyResolved *string = bodySigned
 	return map[string]any{
 		"url":     url,
 		"method":  method,

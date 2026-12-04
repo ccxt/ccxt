@@ -711,9 +711,10 @@ func (this *Apex) ParseCurrency(currency any) map[string]any {
 	}
 	var networksLength int = len(networkKeys)
 	var emptyChains bool = (networksLength == 0) // non-functional coins
-	var valueForEmpty any
+	var valueForEmpty *bool
 	if emptyChains {
-		valueForEmpty = false
+		valueForEmptyBool := false
+		valueForEmpty = &valueForEmptyBool
 	} else {
 		valueForEmpty = nil
 	}
@@ -2221,7 +2222,7 @@ func (this *Apex) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		var signature any = r3.Value
+		var signature string = r3.Value
 		var request map[string]any = map[string]any{
 			"amount":           amount,
 			"expireTime":       expireTime,

@@ -1330,7 +1330,7 @@ func (this *Coinbase) HandleOrder(client ccxt.ClientInterface, message map[strin
 			continue
 		}
 		for j := 0; j < len(responseOrders); j++ {
-			var responseOrder any = responseOrders[j]
+			var responseOrder, _ = responseOrders[j].(map[string]any)
 			var parsed map[string]any = this.ParseWsOrder(responseOrder)
 			var cachedOrders ccxt.WsArrayCache = this.Orders
 			var marketId *string = this.SafeString(responseOrder, "product_id")
@@ -1575,15 +1575,15 @@ func (this *Coinbase) HandleHeartbeats(client ccxt.ClientInterface, message map[
 }
 func (this *Coinbase) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	var channel *string = this.SafeString(message, "channel")
-	var methods map[string]any = map[string]any{
-		"subscriptions": this.HandleSubscriptionStatus,
-		"ticker":        this.HandleTickers,
-		"ticker_batch":  this.HandleTickers,
-		"candles":       this.HandleOHLCV,
-		"market_trades": this.HandleTrade,
-		"user":          this.HandleOrder,
-		"l2_data":       this.HandleOrderBook,
-		"heartbeats":    this.HandleHeartbeats,
+	var methods map[string]int = map[string]int{
+		"subscriptions": 1,
+		"ticker":        2,
+		"ticker_batch":  2,
+		"candles":       3,
+		"market_trades": 4,
+		"user":          5,
+		"l2_data":       6,
+		"heartbeats":    7,
 	}
 	var typeVar *string = this.SafeString(message, "type")
 	if typeVar != nil && *typeVar == "error" {
@@ -1595,9 +1595,27 @@ func (this *Coinbase) HandleMessage(client ccxt.ClientInterface, message map[str
 		}
 		panic(ccxt.ExchangeError(errorMessageValue))
 	}
-	var method any = this.SafeValue(methods, channel)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if channel != nil {
+		method = methods[*channel]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleSubscriptionStatus(client, message)
+		case 2:
+			this.HandleTickers(client, message)
+		case 3:
+			this.HandleOHLCV(client, message)
+		case 4:
+			this.HandleTrade(client, message)
+		case 5:
+			this.HandleOrder(client, message)
+		case 6:
+			this.HandleOrderBook(client, message)
+		case 7:
+			this.HandleHeartbeats(client, message)
+		}
 	}
 }
 

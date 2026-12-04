@@ -1021,7 +1021,7 @@ func (this *Kraken) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	if currencies == nil {
 		currencies = map[string]any{}
 	}
-	var enhancedArray any = this.AddKeyInArrayItems(currencies, "_coin_id")
+	var enhancedArray []any = this.AddKeyInArrayItems(currencies, "_coin_id")
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(enhancedArray)}
 	return nil
@@ -1073,7 +1073,10 @@ func (this *Kraken) ParseCurrency(rawCurrency any) map[string]any {
 		panic(ExchangeError(this.Id + " parseCurrency() missing code"))
 	}
 	var isFiat bool = (strings.Index(*code, ".HOLD") >= 0)
-	var rawCurrencyOmitted any = this.Omit(rawCurrency, "_coin_id")
+	var rawCurrencyOmitted map[string]any
+	if rawCurrencyDict, ok := rawCurrency.(map[string]any); ok {
+		rawCurrencyOmitted = this.OmitDict(rawCurrencyDict, "_coin_id")
+	}
 	var ternaryStr90820 string = "crypto"
 	if isFiat {
 		ternaryStr90820 = "fiat"
@@ -1287,13 +1290,22 @@ func (this *Kraken) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	//     }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var orderbook any = this.SafeDict(result, market["id"])
+	var orderbook map[string]any
+	if keyVal := this.SafeString(market, "id"); keyVal != nil {
+		orderbook, _ = result[*keyVal].(map[string]any)
+	}
 	// sometimes kraken returns wsname instead of market id
 	// https://github.com/ccxt/ccxt/issues/8662
 	var marketInfo, _ = market["info"].(map[string]any)
 	var wsName *string = this.SafeString(marketInfo, "wsname")
 	if wsName != nil {
-		orderbook = this.SafeDict(result, wsName, orderbook)
+		var orderbookNext map[string]any
+		if wsName != nil {
+			orderbookNext, _ = result[*wsName].(map[string]any)
+		}
+		if orderbookNext != nil {
+			orderbook = orderbookNext
+		}
 	}
 
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderbook, symbol))}
@@ -3339,7 +3351,7 @@ func (this *Kraken) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string
 			rawTradesWithIds[rawTradeId] = rawTradeWithId
 		}
 		var trades []any = this.ParseTrades(this.ToArray(rawTradesWithIds), nil, since, limit)
-		var tradesFilteredBySymbol any = this.FilterBySymbol(trades, symbolResolved)
+		var tradesFilteredBySymbol []any = this.FilterBySymbol(trades, symbolResolved)
 		result = this.ArrayConcat(result, tradesFilteredBySymbol)
 	}
 

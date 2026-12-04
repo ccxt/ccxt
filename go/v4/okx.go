@@ -4351,7 +4351,7 @@ func (this *Okx) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHi
 	var data []any
 	data, _ = response["data"].([]any)
 	for i := 0; i < len(data); i++ {
-		var rate any = data[i]
+		var rate, _ = data[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(rate, "fundingTime")
 		rates = append(rates, map[string]any{
 			"info":        rate,
@@ -4909,7 +4909,7 @@ func (this *Okx) CreateOrderRequest(symbol string, typeVar string, side string, 
 				// quote_ccy: sz refers to units of quote currency
 				createMarketBuyOrderRequiresPrice, paramsRequiresPrice := this.HandleOptionBoolAndParams(orderParams, "createOrder", "createMarketBuyOrderRequiresPrice", true)
 				var notionalParam *float64 = this.SafeNumber2(paramsRequiresPrice, "cost", "sz")
-				var notional any = notionalParam
+				var notional *float64 = notionalParam
 				orderParams = this.OmitDict(paramsRequiresPrice, []any{"cost", "sz"})
 				if createMarketBuyOrderRequiresPrice {
 					if price != nil {
@@ -4920,7 +4920,9 @@ func (this *Okx) CreateOrderRequest(symbol string, typeVar string, side string, 
 							notional = this.ParseNumber(quoteAmount)
 						}
 					} else if notionalParam == nil {
-						panic(InvalidOrder(this.Id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra parameter (the exchange-specific behaviour)"))
+						panic(InvalidOrder(this.Id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you " +
+							"from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra " +
+							"parameter (the exchange-specific behaviour)"))
 					}
 				} else {
 					if notionalParam == nil {
@@ -8498,15 +8500,12 @@ func (this *Okx) ParseTransaction(transaction map[string]any, optionalArgs ...an
 	var status *string = this.ParseTransactionStatus(this.SafeString(transaction, "state"))
 	var txid *string = this.SafeString(transaction, "txId")
 	var timestamp *int64 = this.SafeInteger(transaction, "ts")
-	var feeCost any = nil
+	var feeCost *float64 = nil
 	if typeVar == "deposit" {
-		feeCost = 0
+		feeCostVal := float64(0)
+		feeCost = &feeCostVal
 	} else {
-		if derefPtr := this.SafeNumber(transaction, "fee"); derefPtr != nil {
-			feeCost = *derefPtr
-		} else {
-			feeCost = nil
-		}
+		feeCost = this.SafeNumber(transaction, "fee")
 	}
 	// todo parse tags
 	return TransactionFromMap(map[string]any{
@@ -9509,7 +9508,7 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 			if paramsList, isArr := params.([]any); isArr {
 				var taggedOrders []any = []any{}
 				for i := 0; i < len(paramsList); i++ {
-					var entry any = paramsList[i]
+					var entry, _ = paramsList[i].(map[string]any)
 					var clientOrderId *string = this.SafeString(entry, "clOrdId")
 					if clientOrderId == nil {
 						var taggedEntry map[string]any = this.Extend(map[string]any{}, entry)

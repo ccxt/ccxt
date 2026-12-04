@@ -246,11 +246,11 @@ func (this *Bithumb) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 		message = this.Extend(message, paramsOmitted)
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, message, messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, message, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	newTicker := r1.Value
+	var newTicker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var newTickerSymbol *string = this.SafeString(newTicker, "symbol")
@@ -331,9 +331,13 @@ func (this *Bithumb) HandleTicker(client ccxt.ClientInterface, message map[strin
 	//
 	var content, _ = message["content"].(map[string]any)
 	var isGenerationTwo bool = (content == nil)
-	var tickerMessage any = message
+	var tickerMessage map[string]any = message
 	if !isGenerationTwo {
-		tickerMessage = this.SafeDict(message, "content", map[string]any{})
+		if tickerMessageMap, ok := message["content"].(map[string]any); ok {
+			tickerMessage = tickerMessageMap
+		} else {
+			tickerMessage = map[string]any{}
+		}
 	}
 	var marketId *string = this.SafeString2(tickerMessage, "symbol", "code")
 	if marketId == nil {
@@ -828,7 +832,7 @@ func (this *Bithumb) HandleTrades(client ccxt.ClientInterface, message map[strin
 		rawTrades = []any{message}
 	}
 	for i := 0; i < len(rawTrades); i++ {
-		var rawTrade any = rawTrades[i]
+		var rawTrade, _ = rawTrades[i].(map[string]any)
 		var marketId *string = this.SafeString2(rawTrade, "symbol", "code")
 		if marketId == nil {
 			continue
@@ -1026,11 +1030,11 @@ func (this *Bithumb) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 		"type": messageHash,
 	})
 
-	r2 := <-this.Watch(url, messageHash, request, messageHash)
+	r2 := <-this.WatchMap(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	balance := r2.Value
+	var balance map[string]any = r2.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(balance)}
 	return nil

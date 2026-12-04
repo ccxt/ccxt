@@ -1262,7 +1262,7 @@ func (this *Btse) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 	var rates []any = this.ParseFundingRateHistories(data, market, since, limit)
 	var result []any = []any{}
 	for i := 0; i < len(rates); i++ {
-		var rate any = rates[i]
+		var rate, _ = rates[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(rate, "timestamp")
 		if (timestamp == nil) || (*timestamp <= *until) {
 			result = append(result, rate)
@@ -2132,7 +2132,7 @@ func (this *Btse) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 	var trades []any = this.ParseTrades(data, market, since, limit)
 	var result []any = []any{}
 	for i := 0; i < len(trades); i++ {
-		var trade any = trades[i]
+		var trade, _ = trades[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(trade, "timestamp")
 		if (timestamp == nil) || (*timestamp <= *until) {
 			result = append(result, trade)
@@ -2299,7 +2299,13 @@ func (this *Btse) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 		}
 		response = r3.Raw
 	}
-	var rows any = this.SafeList(response, "data", response)
+	var rows []any
+	if responseDict, ok := response.(map[string]any); ok {
+		rows, _ = responseDict["data"].([]any)
+	}
+	if rows == nil {
+		rows, _ = response.([]any)
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(rows, market, since, limit))}
 	return nil
@@ -4152,7 +4158,13 @@ func (this *Btse) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 	//         }
 	//     ]
 	//
-	var rows any = this.SafeList(response, "data", response)
+	var rows []any
+	if responseDict, ok := response.(map[string]any); ok {
+		rows, _ = responseDict["data"].([]any)
+	}
+	if rows == nil {
+		rows, _ = response.([]any)
+	}
 
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(rows, currency, since, limit))}
 	return nil
@@ -4357,7 +4369,13 @@ func (this *Btse) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 	//
 	// the response is a bare array of position rows
 	//
-	var rows any = this.SafeList(response, "data", response)
+	var rows []any
+	if responseDict, ok := response.(map[string]any); ok {
+		rows, _ = responseDict["data"].([]any)
+	}
+	if rows == nil {
+		rows, _ = response.([]any)
+	}
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(rows, symbolsNormalized))}
 	return nil
@@ -4830,7 +4848,13 @@ func (this *Btse) closePositionBody(ch chan AsyncResult[Order], symbol string, o
 		panic(r1.Err)
 	}
 	response := r1.Value
-	var order any = this.SafeDict(response, 0, response)
+	var order map[string]any
+	if responseList, ok := response.([]any); ok && 0 < len(responseList) {
+		order, _ = responseList[0].(map[string]any)
+	}
+	if order == nil {
+		order, _ = response.(map[string]any)
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, order), market)}
 	return nil
@@ -5038,7 +5062,8 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 		var status *string = this.SafeString(row, "status")
 		if status != nil {
 			var rowMessage *string = this.SafeString(row, "message")
-			var embedded any = this.ParseJson(rowMessage)
+			var embedded map[string]any
+			embedded, _ = this.ParseJson(rowMessage).(map[string]any)
 			if embedded != nil {
 				rowMessage = this.SafeString(embedded, "default_msg", rowMessage)
 			}

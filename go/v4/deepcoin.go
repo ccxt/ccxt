@@ -733,9 +733,10 @@ func (this *Deepcoin) ParseMarket(market any) map[string]any {
 	var maxAmount *float64 = this.ParseNumber(Precise.StringMax(maxMarketSize, maxLimitSize))
 	var state *string = this.SafeString(market, "state")
 	var isMargin bool = spot && (Precise.StringGt(maxLeverage, "1"))
-	var isInverse any
+	var isInverse *bool
 	if swap {
-		isInverse = (isLinear == nil || *isLinear != true)
+		isInverseBool := (isLinear == nil || *isLinear != true)
+		isInverse = &isInverseBool
 	} else {
 		isInverse = nil
 	}
@@ -1146,16 +1147,10 @@ func (this *Deepcoin) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var last *string = this.SafeString(ticker, "last")
 	var open *string = this.SafeString(ticker, "open24h")
-	var quoteVolume any
-	if derefPtr := this.SafeString(ticker, "volCcy24h"); derefPtr != nil {
-		quoteVolume = *derefPtr
-	}
-	var baseVolume any
-	if derefPtr := this.SafeString(ticker, "vol24h"); derefPtr != nil {
-		baseVolume = *derefPtr
-	}
+	var quoteVolume *string = this.SafeString(ticker, "volCcy24h")
+	var baseVolume *string = this.SafeString(ticker, "vol24h")
 	if (*this.SafeBool(marketResolved, "swap", false)) && (*this.SafeBool(marketResolved, "inverse", false)) {
-		var temp any = baseVolume
+		var temp *string = baseVolume
 		baseVolume = quoteVolume
 		quoteVolume = temp
 	}

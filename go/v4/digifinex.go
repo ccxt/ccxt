@@ -914,7 +914,7 @@ func (this *Digifinex) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface]
 	var response []any = this.ArrayConcat(spotData, swapData)
 	var result []any = []any{}
 	for i := 0; i < len(response); i++ {
-		var market any = response[i]
+		var market, _ = response[i].(map[string]any)
 		var id *string = this.SafeString2(market, "symbol", "instrument_id")
 		var baseId *string = this.SafeString2(market, "base_asset", "base_currency")
 		var quoteId *string = this.SafeString2(market, "quote_asset", "quote_currency")
@@ -945,23 +945,26 @@ func (this *Digifinex) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface]
 		}
 		var spot bool = (settle == nil)
 		var swap bool = !spot
-		var margin any
+		var margin *bool
 		if marginMode != nil {
-			margin = true
+			marginBool := true
+			margin = &marginBool
 		} else {
 			margin = nil
 		}
 		var symbol string = *base + "/" + *quote
 		var isInverse *bool = nil
-		var isLinear any = nil
+		var isLinear *bool = nil
 		if swap {
 			typeVar = "swap"
 			symbol = *base + "/" + *quote + ":" + *settle
 			isInverse = this.SafeBool(market, "is_inverse")
 			if isInverse == nil || *isInverse != true {
-				isLinear = true
+				isLinearBool := true
+				isLinear = &isLinearBool
 			} else {
-				isLinear = false
+				isLinearBool2 := false
+				isLinear = &isLinearBool2
 			}
 			var isTrading *bool = this.SafeBool(market, "isTrading", false)
 			if isTrading != nil && *isTrading {
@@ -2501,7 +2504,7 @@ func (this *Digifinex) CreateOrderRequest(symbol *string, typeVar *string, side 
 	if swap {
 		var reduceOnly *bool = this.SafeBool(paramsMarginMode, "reduceOnly", false)
 		var timeInForce *string = this.SafeString(paramsMarginMode, "timeInForce")
-		var orderType any = nil
+		var orderType *int64 = nil
 		if side != nil && *side == "buy" {
 			var requestType int
 			if reduceOnly != nil && *reduceOnly {
@@ -2520,24 +2523,28 @@ func (this *Digifinex) CreateOrderRequest(symbol *string, typeVar *string, side 
 			request["type"] = requestType
 		}
 		if isLimitOrder {
-			orderType = 0
+			orderTypeVal := int64(0)
+			orderType = &orderTypeVal
 		}
 		if timeInForce != nil && *timeInForce == "FOK" {
-			orderType = func() int {
-				if isMarketOrder {
-					return 15
-				}
-				return 9
-			}()
+			if isMarketOrder {
+				orderTypeVal2 := int64(15)
+				orderType = &orderTypeVal2
+			} else {
+				orderTypeVal3 := int64(9)
+				orderType = &orderTypeVal3
+			}
 		} else if timeInForce != nil && *timeInForce == "IOC" {
-			orderType = func() int {
-				if isMarketOrder {
-					return 13
-				}
-				return 4
-			}()
+			if isMarketOrder {
+				orderTypeVal4 := int64(13)
+				orderType = &orderTypeVal4
+			} else {
+				orderTypeVal5 := int64(4)
+				orderType = &orderTypeVal5
+			}
 		} else if (timeInForce != nil && *timeInForce == "GTC") || (isMarketOrder) {
-			orderType = 14
+			orderTypeVal6 := int64(14)
+			orderType = &orderTypeVal6
 		} else if timeInForce != nil && *timeInForce == "PO" {
 			postOnly = true
 		}
@@ -3106,7 +3113,7 @@ func (this *Digifinex) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 	var timestamp *int64 = nil
 	var lastTradeTimestamp *int64 = nil
 	var timeInForce *string = nil
-	var typeVar any = nil
+	var typeVar *string = nil
 	var reduceOnly *bool = nil
 	var side *string = this.SafeString(order, "type")
 	var sideRaw *string = this.SafeString(order, "type")
@@ -3127,9 +3134,11 @@ func (this *Digifinex) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 				timeInForce = &timeInForceStr3
 			}
 			if (orderType != nil && *orderType == 0) || (orderType != nil && *orderType == 1) || (orderType != nil && *orderType == 4) || (orderType != nil && *orderType == 5) || (orderType != nil && *orderType == 9) || (orderType != nil && *orderType == 10) {
-				typeVar = "limit"
+				typeVarStr2 := "limit"
+				typeVar = &typeVarStr2
 			} else {
-				typeVar = "market"
+				typeVarStr3 := "market"
+				typeVar = &typeVarStr3
 			}
 		}
 		// 1 open long, 2 open short, 3 close long, 4 close short
@@ -3165,9 +3174,11 @@ func (this *Digifinex) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 			if numParts > 1 {
 				sideStr := parts[0]
 				side = &sideStr
-				typeVar = parts[1]
+				typeVarStr4 := parts[1]
+				typeVar = &typeVarStr4
 			} else {
-				typeVar = "limit"
+				typeVarStr5 := "limit"
+				typeVar = &typeVarStr5
 			}
 		}
 	}
@@ -4781,7 +4792,7 @@ func (this *Digifinex) ParseBorrowRates(info []any, codeKey string) map[string]a
 	//
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(info); i++ {
-		var item any = info[i]
+		var item, _ = info[i].(map[string]any)
 		var currency *string = this.SafeString(item, codeKey)
 		var code *string = this.SafeCurrencyCode(currency)
 		var borrowRate map[string]any = this.ParseBorrowRate(item)
@@ -6396,7 +6407,10 @@ func (this *Digifinex) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + payload
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any
+	if paramsDict, ok := params.(map[string]any); ok {
+		query = this.OmitDict(paramsDict, this.ExtractParams(path))
+	}
 	var urlencoded string = ""
 	if signed && (pathPart == "/swap/v2") && (method == "POST") {
 		urlencoded = this.Json(params)

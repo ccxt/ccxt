@@ -152,7 +152,7 @@ func (this *Whitebit) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 	//
 	var params, _ = message["params"].([]any)
 	for i := 0; i < len(params); i++ {
-		var data any = params[i]
+		var data, _ = params[i].([]any)
 		var marketId *string = this.SafeString(data, 7)
 		var market map[string]any = this.SafeMarket(marketId)
 		var symbol string = *this.SafeString(market, "symbol", "")
@@ -1221,7 +1221,7 @@ func (this *Whitebit) watchMultipleSubscriptionBody(ch chan ccxt.AsyncResult[any
 			client = entry
 		}
 	}
-	var request any = nil
+	var request map[string]any = nil
 	var marketIds []any = []any{}
 	if client == nil {
 		var subscription map[string]any = map[string]any{}
@@ -1538,21 +1538,39 @@ func (this *Whitebit) HandleMessage(client ccxt.ClientInterface, message map[str
 		this.HandleSubscriptionStatus(client, message)
 		return
 	}
-	var methods map[string]any = map[string]any{
-		"market_update":         this.HandleTicker,
-		"trades_update":         this.HandleTrades,
-		"depth_update":          this.HandleOrderBook,
-		"candles_update":        this.HandleOHLCV,
-		"ordersPending_update":  this.HandleOrder,
-		"ordersExecuted_update": this.HandleOrder,
-		"balanceSpot_update":    this.HandleBalance,
-		"balanceMargin_update":  this.HandleBalance,
-		"deals_update":          this.HandleMyTrades,
+	var methods map[string]int = map[string]int{
+		"market_update":         1,
+		"trades_update":         2,
+		"depth_update":          3,
+		"candles_update":        4,
+		"ordersPending_update":  5,
+		"ordersExecuted_update": 5,
+		"balanceSpot_update":    6,
+		"balanceMargin_update":  6,
+		"deals_update":          7,
 	}
 	var topic *string = this.SafeString(message, "method")
-	var method any = this.SafeValue(methods, topic)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if topic != nil {
+		method = methods[*topic]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleTicker(client, message)
+		case 2:
+			this.HandleTrades(client, message)
+		case 3:
+			this.HandleOrderBook(client, message)
+		case 4:
+			this.HandleOHLCV(client, message)
+		case 5:
+			this.HandleOrder(client, message)
+		case 6:
+			this.HandleBalance(client, message)
+		case 7:
+			this.HandleMyTrades(client, message)
+		}
 	}
 }
 func (this *Whitebit) HandleSubscriptionStatus(client ccxt.ClientInterface, message map[string]any) {

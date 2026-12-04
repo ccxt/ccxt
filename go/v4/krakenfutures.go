@@ -1087,7 +1087,7 @@ func (this *Krakenfutures) fetchTradingFeesBody(ch chan AsyncResult[map[string]T
 	feeSchedules, _ = response["feeSchedules"].([]any)
 	var schedulesByUid map[string]any = map[string]any{}
 	for i := 0; i < len(feeSchedules); i++ {
-		var schedule any = feeSchedules[i]
+		var schedule, _ = feeSchedules[i].(map[string]any)
 		var uid *string = this.SafeString(schedule, "uid")
 		if uid != nil {
 			schedulesByUid[*uid] = schedule
@@ -3928,7 +3928,7 @@ func (this *Krakenfutures) ParseBalance(response map[string]any) map[string]any 
 	}
 	for i := 0; i < len(currencyIds); i++ {
 		var currencyId string = currencyIds[i]
-		var balance any = balances[currencyId]
+		var balance, _ = balances[currencyId].(map[string]any)
 		var code *string = this.SafeCurrencyCode(&currencyId)
 		if code == nil {
 			continue
@@ -4629,7 +4629,7 @@ func (this *Krakenfutures) ParseMarketLeverageTiers(info any, optionalArgs ...an
 		return tiers
 	}
 	for i := 0; i < len(marginLevels); i++ {
-		var tier any = marginLevels[i]
+		var tier, _ = marginLevels[i].(map[string]any)
 		var initialMargin *string = this.SafeString(tier, "initialMargin")
 		var minNotional *float64 = this.SafeNumber2(tier, "numNonContractUnits", "contracts")
 		tiers = append(tiers, map[string]any{

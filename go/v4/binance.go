@@ -4514,7 +4514,7 @@ func (this *Binance) MintTokenizedAsset(underlyingAsset string, underlyingAssetA
 		"underlyingAssetAmount": underlyingAssetAmount,
 		"timestamp":             this.Milliseconds(),
 	}
-	var response any = this.SapiPostEquityTokenizedRedeem(this.Extend(request, params))
+	var response <-chan EndpointResult[map[string]any] = this.SapiPostEquityTokenizedRedeem(this.Extend(request, params))
 	//
 	//     {
 	//         "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
@@ -4545,7 +4545,7 @@ func (this *Binance) RedeemTokenizedAsset(tokenizedAsset string, tokenizedAssetA
 		"tokenizedAssetAmount": tokenizedAssetAmount,
 		"timestamp":            this.Milliseconds(),
 	}
-	var response any = this.SapiPostEquityTokenizedRedeem(this.Extend(request, params))
+	var response <-chan EndpointResult[map[string]any] = this.SapiPostEquityTokenizedRedeem(this.Extend(request, params))
 	//
 	//     {
 	//         "issuerRequestId": "d9a01aa5-c8b0-46bb-bc58-43b7e122ec20",
@@ -4575,7 +4575,7 @@ func (this *Binance) TokenizedConvertStatus(issuerRequestId string, convertType 
 		"convertType":     convertType,
 		"timestamp":       this.Milliseconds(),
 	}
-	var response any = this.SapiGetEquityTokenizedConvertStatus(this.Extend(request, params))
+	var response <-chan EndpointResult[map[string]any] = this.SapiGetEquityTokenizedConvertStatus(this.Extend(request, params))
 	//
 	//     {
 	//         "underlyingAsset": "AAPL",
@@ -4623,7 +4623,7 @@ func (this *Binance) TokenizedConvertHistory(optionalArgs ...any) any {
 		request["size"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, params)
-	var response any = this.SapiGetEquityTokenizedHistory(this.Extend(requestUntil, paramsUntil))
+	var response <-chan EndpointResult[map[string]any] = this.SapiGetEquityTokenizedHistory(this.Extend(requestUntil, paramsUntil))
 	//
 	//     {
 	//         "rows": [
@@ -12439,13 +12439,15 @@ func (this *Binance) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	}
 	var isContractLimit bool = (typeVar != nil && *typeVar == "option") || (*this.SafeBool(market, "contract", false))
 	// above 1000, returns error
-	var limitContract any = limit
+	var limitContract *int64 = limit
 	if (limit != nil) && isContractLimit {
-		limitContract = min(*limit, 1000)
+		limitContractVal := min(*limit, 1000)
+		limitContract = &limitContractVal
 	}
-	var limitResolved any = limitContract
+	var limitResolved *int64 = limitContract
 	if (limit != nil) && stock {
-		limitResolved = min(*limit, 100)
+		limitResolvedVal := min(*limit, 100)
+		limitResolved = &limitResolvedVal
 	}
 	if limit != nil {
 		if stock {
@@ -13316,12 +13318,14 @@ func (this *Binance) ParseTransaction(transaction map[string]any, optionalArgs .
 		}
 	}
 	var internalInteger *int64 = this.SafeInteger(transaction, "transferType")
-	var internal any = nil
+	var internal *bool = nil
 	if internalInteger != nil {
 		if internalInteger == nil || *internalInteger != 0 {
-			internal = true
+			internalBool := true
+			internal = &internalBool
 		} else {
-			internal = false
+			internalBool2 := false
+			internal = &internalBool2
 		}
 	}
 	var networkId *string = this.SafeString(transaction, "network")
@@ -14539,7 +14543,7 @@ func (this *Binance) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 		var taker *float64 = this.SafeNumber(this.SafeValue(this.SafeValue(feeTiers, "taker"), feeTier), 1)
 		for i := 0; i < len(symbols); i++ {
 			var symbol string = symbols[i]
-			var market any = markets[symbol]
+			var market, _ = markets[symbol].(map[string]any)
 			if *this.SafeBool(market, "linear", false) {
 				linearFees[symbol] = map[string]any{
 					"info": map[string]any{
@@ -14587,7 +14591,7 @@ func (this *Binance) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 		var taker *float64 = this.SafeNumber(this.SafeValue(this.SafeValue(feeTiers, "taker"), feeTier), 1)
 		for i := 0; i < len(symbols); i++ {
 			var symbol string = symbols[i]
-			var market any = markets[symbol]
+			var market, _ = markets[symbol].(map[string]any)
 			if *this.SafeBool(market, "inverse", false) {
 				inverseFees[symbol] = map[string]any{
 					"info": map[string]any{
@@ -14977,7 +14981,7 @@ func (this *Binance) ParseFundingRate(contract map[string]any, optionalArgs ...a
 		"interval":                 intervalString,
 	})
 }
-func (this *Binance) ParseAccountPositions(account map[string]any, filterClosed bool) any {
+func (this *Binance) ParseAccountPositions(account map[string]any, filterClosed bool) []any {
 	var positions []any
 	positions, _ = account["positions"].([]any)
 	var assets []any
@@ -15011,7 +15015,7 @@ func (this *Binance) ParseAccountPositions(account map[string]any, filterClosed 
 		if !filterClosed || isPositionOpen {
 			// sometimes not all the codes are correctly returned...
 			if _, ok := balances[marginCode]; ok {
-				var parsed any = this.ParseAccountPosition(this.Extend(positions[i], map[string]any{
+				var parsed map[string]any = this.ParseAccountPosition(this.Extend(positions[i], map[string]any{
 					"crossMargin":        this.SafeString(balances[marginCode], "crossMargin"),
 					"crossWalletBalance": this.SafeString(balances[marginCode], "crossWalletBalance"),
 				}), market)
@@ -15021,7 +15025,7 @@ func (this *Binance) ParseAccountPositions(account map[string]any, filterClosed 
 	}
 	return result
 }
-func (this *Binance) ParseAccountPosition(position map[string]any, optionalArgs ...any) any {
+func (this *Binance) ParseAccountPosition(position map[string]any, optionalArgs ...any) map[string]any {
 	//
 	// usdm
 	//
@@ -15151,7 +15155,7 @@ func (this *Binance) ParseAccountPosition(position map[string]any, optionalArgs 
 	}
 	var maintenanceMarginPercentageString *string = nil
 	for i := 0; i < len(leverageBracket); i++ {
-		var bracket any = leverageBracket[i]
+		var bracket, _ = leverageBracket[i].([]any)
 		if Precise.StringLt(notionalStringAbs, this.SafeString(bracket, 0)) {
 			break
 		}
@@ -15390,7 +15394,7 @@ func (this *Binance) ParsePositionRisk(position any, optionalArgs ...any) any {
 	var notionalStringAbs *string = Precise.StringAbs(notionalString)
 	var maintenanceMarginPercentageString *string = nil
 	for i := 0; i < len(leverageBracket); i++ {
-		var bracket any = leverageBracket[i]
+		var bracket, _ = leverageBracket[i].([]any)
 		if Precise.StringLt(notionalStringAbs, this.SafeString(bracket, 0)) {
 			break
 		}
@@ -16200,7 +16204,7 @@ func (this *Binance) fetchAccountPositionsBody(ch chan AsyncResult[[]Position], 
 	}
 	filterClosedValue, _ := this.HandleOptionBoolAndParams(paramsPapi, "fetchAccountPositions", "filterClosed", false)
 	filterClosed := &filterClosedValue
-	var result any = this.ParseAccountPositions(response, *filterClosed)
+	var result []any = this.ParseAccountPositions(response, *filterClosed)
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
@@ -16397,7 +16401,7 @@ func (this *Binance) fetchPositionsRiskBody(ch chan AsyncResult[[]Position], opt
 	}
 	var positions []any = this.ToArray(response)
 	for i := 0; i < len(positions); i++ {
-		var rawPosition any = positions[i]
+		var rawPosition, _ = positions[i].(map[string]any)
 		var entryPriceString *string = this.SafeString(rawPosition, "entryPrice")
 		if Precise.StringGt(entryPriceString, "0") {
 			result = append(result, this.ParsePositionRisk(rawPosition))
@@ -17616,7 +17620,8 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 		} else {
 			panic(AuthenticationError(this.Id + " userDataStream endpoint requires `apiKey` credential"))
 		}
-	} else if (apiName == "private") || (apiName == "eapiPrivate") || ((apiName == "sapi") && (path != "system/status")) || (apiName == "sapiV2") || (apiName == "sapiV3") || (apiName == "sapiV4") || (apiName == "dapiPrivate") || (apiName == "dapiPrivateV2") || (apiName == "fapiPrivate") || (apiName == "fapiPrivateV2") || (apiName == "fapiPrivateV3") || ((apiName == "papiV2") || (apiName == "papi") && (path != "ping")) {
+	} else if (apiName == "private") || (apiName == "eapiPrivate") || ((apiName == "sapi") && (path != "system/status")) || (apiName == "sapiV2") || (apiName == "sapiV3") || (apiName == "sapiV4") || (apiName == "dapiPrivate") || (apiName == "dapiPrivateV2") ||
+		(apiName == "fapiPrivate") || (apiName == "fapiPrivateV2") || (apiName == "fapiPrivateV3") || ((apiName == "papiV2") || (apiName == "papi") && (path != "ping")) {
 		this.CheckRequiredCredentials(true)
 		if (strings.Index(url, "testnet.binancefuture.com") > -1) && this.IsSandboxModeEnabled && (!(*this.SafeBool(this.Options, "disableFuturesSandboxWarning", false))) {
 			panic(NotSupported(this.Id + " testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead."))
@@ -17894,7 +17899,7 @@ func (this *Binance) CalculateRateLimiterCost(api []string, method string, path 
 		var limit *int64 = this.SafeInteger(params, "limit")
 		var byLimit, _ = config["byLimit"].([]any)
 		for i := 0; i < len(byLimit); i++ {
-			var entry any = byLimit[i]
+			var entry, _ = byLimit[i].([]any)
 			var entryLimit int64 = *this.SafeInteger(entry, 0, 0)
 			if (limit != nil) && (*limit <= entryLimit) {
 				return this.SafeInteger(entry, 1)
@@ -19803,7 +19808,8 @@ func (this *Binance) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any],
 	var markets []any = marketsRecv
 	var tradingLimits map[string]any = map[string]any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = this.SafeValue(markets, i)
+		var market map[string]any
+		market, _ = markets[i].(map[string]any)
 		var symbol *string = this.SafeString(market, "symbol")
 		if market == nil {
 			panic(ExchangeError(this.Id + " fetchTradingLimits() could not resolve market"))
@@ -20326,7 +20332,7 @@ func (this *Binance) fetchConvertCurrenciesBody(ch chan AsyncResult[Currencies],
 	var result map[string]any = map[string]any{}
 	var assets []any = this.ToArray(response)
 	for i := 0; i < len(assets); i++ {
-		var entry any = assets[i]
+		var entry, _ = assets[i].(map[string]any)
 		var id *string = this.SafeString(entry, "asset")
 		var code *string = this.SafeCurrencyCode(id)
 		if code != nil {

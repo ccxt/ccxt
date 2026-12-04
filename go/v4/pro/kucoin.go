@@ -120,10 +120,11 @@ func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChan
 	if urls == nil {
 		urls = map[string]any{}
 	}
-	var future any = this.SafeValue(urls, connectId)
+	var future *ccxt.Future
+	future, _ = urls[connectId].(*ccxt.Future)
 	if future != nil {
 
-		r := <-future.(*ccxt.Future).Await()
+		r := <-future.Await()
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -144,9 +145,9 @@ func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChan
 	// fetch different urls and overwrite each other
 	urls[connectId] = this.Spawn(this.NegotiateHelperAsync, privateChannel, connectId, params)
 	this.Options["urls"] = urls
-	future = urls[connectId]
+	future, _ = urls[connectId].(*ccxt.Future)
 
-	r1 := <-future.(*ccxt.Future).Await()
+	r1 := <-future.Await()
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -190,8 +191,9 @@ func (this *Kucoin) negotiateHelperBody(ch chan ccxt.AsyncResult[string], privat
 						if urls == nil {
 							urls = map[string]any{}
 						}
-						var future any = this.SafeValue(urls, connectId)
-						future.(*ccxt.Future).Reject(e)
+						var future *ccxt.Future
+						future, _ = urls[connectId].(*ccxt.Future)
+						future.Reject(e)
 						this.Options["urls"] = this.Omit(urls, connectId)
 						return nil
 					}(this)
@@ -826,7 +828,7 @@ func (this *Kucoin) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		methodStr := "/contractMarket/ticker"
 		method = &methodStr
 	}
-	var query any = paramsSpotMethod
+	var query map[string]any = paramsSpotMethod
 	if isFuturesMethod {
 		query = paramsUta
 	}
@@ -1243,10 +1245,7 @@ func (this *Kucoin) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var ticker any = nil
-	if r1.Value != nil {
-		ticker = r1.Value
-	}
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var tickers map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -4000,7 +3999,7 @@ func (this *Kucoin) watchPositionBody(ch chan ccxt.AsyncResult[ccxt.Position], o
 	this.SetPositionCache(client, *symbol)
 	var fetchPositionSnapshot bool = this.HandleOption("watchPosition", "fetchPositionSnapshot", true) == true
 	var awaitPositionSnapshot bool = this.HandleOption("watchPosition", "awaitPositionSnapshot", true) == true
-	var currentPosition any = this.GetCurrentPosition(*symbol)
+	var currentPosition map[string]any = this.GetCurrentPosition(*symbol)
 	if (fetchPositionSnapshot == true) && (awaitPositionSnapshot == true) && (currentPosition == nil) {
 
 		r2 := <-client.Future("fetchPositionSnapshot:" + *symbol)
@@ -4129,7 +4128,7 @@ func (this *Kucoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true))}
 	return nil
 }
-func (this *Kucoin) GetCurrentPosition(symbol string) any {
+func (this *Kucoin) GetCurrentPosition(symbol string) map[string]any {
 	if this.Positions == nil {
 		return nil
 	}
@@ -4141,7 +4140,11 @@ func (this *Kucoin) GetCurrentPosition(symbol string) any {
 			values = append(values, objectValue)
 		}
 	}
-	return this.SafeDict(values, 0)
+	if len(values) > 0 {
+		res, _ := values[0].(map[string]any)
+		return res
+	}
+	return nil
 }
 func (this *Kucoin) SetPositionsCache(client ccxt.ClientInterface, uta bool) {
 	if !(this.IsEmpty(this.Positions)) {
@@ -4327,7 +4330,7 @@ func (this *Kucoin) HandlePosition(client ccxt.ClientInterface, message map[stri
 	var marketId *string = this.SafeString(parts, 1)
 	var symbol *string = this.SafeSymbol(marketId, nil, "")
 	var cache ccxt.WsArrayCache = this.Positions
-	var currentPosition any = this.GetCurrentPosition(*symbol)
+	var currentPosition map[string]any = this.GetCurrentPosition(*symbol)
 	var messageHash string = "position:" + *symbol
 	var data map[string]any
 	data, _ = message["data"].(map[string]any)
@@ -4392,7 +4395,7 @@ func (this *Kucoin) HandleUtaPosition(client ccxt.ClientInterface, message map[s
 	var marketId *string = this.SafeString(data, "s")
 	var symbol *string = this.SafeSymbol(marketId)
 	var cache ccxt.WsArrayCache = this.Positions
-	var currentPosition any = this.GetCurrentPosition(*symbol)
+	var currentPosition map[string]any = this.GetCurrentPosition(*symbol)
 	var newPosition map[string]any = this.ParseWsUtaPosition(data)
 	var keys []string = nil
 	if newPosition != nil {
@@ -4879,16 +4882,30 @@ func (this *Kucoin) HandleErrorMessage(client ccxt.ClientInterface, message map[
 }
 func (this *Kucoin) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	var typeVar *string = this.SafeString2(message, "type", "message")
-	var methods map[string]any = map[string]any{
-		"welcome": this.HandleSystemStatus,
-		"ack":     this.HandleSubscriptionStatus,
-		"message": this.HandleSubject,
-		"pong":    this.HandlePong,
-		"error":   this.HandleErrorMessage,
+	var methods map[string]int = map[string]int{
+		"welcome": 1,
+		"ack":     2,
+		"message": 3,
+		"pong":    4,
+		"error":   5,
 	}
-	var method any = this.SafeValue(methods, typeVar)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if typeVar != nil {
+		method = methods[*typeVar]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleSystemStatus(client, message)
+		case 2:
+			this.HandleSubscriptionStatus(client, message)
+		case 3:
+			this.HandleSubject(client, message)
+		case 4:
+			this.HandlePong(client, message)
+		case 5:
+			this.HandleErrorMessage(client, message)
+		}
 	} else if _, ok := message["T"]; ok {
 		this.HandleSubject(client, message)
 	} else if _, ok := message["result"]; ok {

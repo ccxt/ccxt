@@ -1240,20 +1240,8 @@ func (this *Gate) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArg
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes84215 := r.Value
-	var resolved bool
-	switch resolvedBox := retRes84215.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	var retRes84215 bool = r.Value
+	ch <- ccxt.AsyncResult[bool]{Value: retRes84215}
 	return nil
 }
 func (this *Gate) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -1341,20 +1329,8 @@ func (this *Gate) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalAr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes89315 := r.Value
-	var resolved bool
-	switch resolvedBox := retRes89315.(type) {
-	case bool:
-		resolved = resolvedBox
-	case []any:
-		resolved = len(resolvedBox) > 0
-	case map[string]any:
-		resolved = true
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not bool"))
-	}
-	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	var retRes89315 bool = r.Value
+	ch <- ccxt.AsyncResult[bool]{Value: retRes89315}
 	return nil
 }
 func (this *Gate) HandleBidAsk(client ccxt.ClientInterface, message map[string]any) {
@@ -1458,12 +1434,12 @@ func (this *Gate) subscribeWatchTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[
  * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
  * @returns {any} status of the unwatch request
  */
-func (this *Gate) UnSubscribeTickersAndBidsAsksAsync(symbols any, callerMethodName string, prefix string, topic string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Gate) UnSubscribeTickersAndBidsAsksAsync(symbols any, callerMethodName string, prefix string, topic string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unSubscribeTickersAndBidsAsksBody(ch, symbols, callerMethodName, prefix, topic, optionalArgs...)
 	return ch
 }
-func (this *Gate) unSubscribeTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[any], symbols any, callerMethodName string, prefix string, topic string, optionalArgs ...any) any {
+func (this *Gate) unSubscribeTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[bool], symbols any, callerMethodName string, prefix string, topic string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1494,7 +1470,7 @@ func (this *Gate) unSubscribeTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[any
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 	return nil
 }
 func (this *Gate) HandleTickerAndBidAsk(objectName string, client ccxt.ClientInterface, message map[string]any) {
@@ -1763,7 +1739,7 @@ func (this *Gate) HandleTrades(client ccxt.ClientInterface, message map[string]a
 	}
 	var parsedTrades []any = this.ParseTrades(result)
 	for i := 0; i < len(parsedTrades); i++ {
-		var trade any = parsedTrades[i]
+		var trade, _ = parsedTrades[i].(map[string]any)
 		var symbol string = *this.SafeString(trade, "symbol", "")
 		var cachedTrades ccxt.WsArrayCache = this.Trades[symbol]
 		if cachedTrades == nil {
@@ -2156,7 +2132,7 @@ func (this *Gate) HandleMyTrades(client ccxt.ClientInterface, message map[string
 	var parsed []any = this.ParseTrades(result)
 	var marketIds map[string]any = map[string]any{}
 	for i := 0; i < len(parsed); i++ {
-		var trade any = parsed[i]
+		var trade, _ = parsed[i].(map[string]any)
 		cachedTrades.Append(trade)
 		var symbol *string = this.SafeString(trade, "symbol")
 		if symbol != nil {
@@ -2381,7 +2357,7 @@ func (this *Gate) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 		market = this.GetMarketFromSymbols(symbolsNormalized)
 	}
 	marketType, marketQuery := this.HandleMarketTypeAndParams("watchPositions", market, params)
-	var query any = marketQuery
+	var query map[string]any = marketQuery
 	var typeVar *string = marketType
 	var messageHash string = "swap:positions"
 	if (marketType != nil) && (marketType == nil || *marketType != "spot") {
@@ -3206,22 +3182,28 @@ func (this *Gate) HandleBalanceSubscription(client ccxt.ClientInterface, message
 }
 func (this *Gate) HandleSubscriptionStatus(client ccxt.ClientInterface, message map[string]any) {
 	var channel *string = this.SafeString(message, "channel")
-	var methods map[string]any = map[string]any{
-		"balance":                   this.HandleBalanceSubscription,
-		"spot.order_book_update":    this.HandleOrderBookSubscription,
-		"futures.order_book_update": this.HandleOrderBookSubscription,
-		"options.order_book_update": this.HandleOrderBookSubscription,
+	var methods map[string]int = map[string]int{
+		"balance":                   1,
+		"spot.order_book_update":    2,
+		"futures.order_book_update": 2,
+		"options.order_book_update": 2,
 	}
 	var id *string = this.SafeString(message, "id")
 	if id == nil {
 		return
 	}
-	if channel != nil {
-		if _, ok := methods[*channel]; ok {
-			var subscriptionHash *string = this.SafeString(client.SubscriptionsSnapshot(), id)
-			var subscription any = client.SubscriptionSafe(subscriptionHash)
-			var method any = methods[*channel]
-			ccxt.CallDynamically(method, client, message, subscription)
+	if channel != nil && methods[*channel] != 0 {
+		var subscriptionHash *string = this.SafeString(client.SubscriptionsSnapshot(), id)
+		var subscription map[string]any = client.SubscriptionDict(subscriptionHash)
+		var method int
+		if channel != nil {
+			method = methods[*channel]
+		}
+		switch method {
+		case 1:
+			this.HandleBalanceSubscription(client, message, subscription)
+		case 2:
+			this.HandleOrderBookSubscription(client, message, subscription)
 		}
 	}
 	if client.SubscriptionHas(id) {

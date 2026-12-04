@@ -2552,7 +2552,7 @@ func (this *Alpaca) fetchTransactionsHelperBody(ch chan AsyncResult[[]Transactio
 			ledger = activities
 		}
 		for i := 0; i < len(ledger); i++ {
-			var entry any = ledger[i]
+			var entry, _ = ledger[i].(map[string]any)
 			var activityType *string = this.SafeString(entry, "activity_type")
 			var amount *string = this.SafeString(entry, "net_amount")
 			var isIncoming bool = (activityType != nil && *activityType == "CSD") || ((activityType != nil && *activityType == "TRANS") && !Precise.StringLt(amount, "0"))
@@ -2597,7 +2597,7 @@ func (this *Alpaca) fetchTransactionsHelperBody(ch chan AsyncResult[[]Transactio
 		transfers = response
 	}
 	for i := 0; i < len(transfers); i++ {
-		var entry any = transfers[i]
+		var entry, _ = transfers[i].(map[string]any)
 		var direction *string = this.SafeString(entry, "direction")
 		if direction != nil && *direction == typeVar {
 			results = append(results, entry)

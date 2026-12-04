@@ -674,7 +674,7 @@ func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], sy
 		placeOrder["trigger"] = trigger
 	}
 	var rawAppendix *string = this.SafeString(paramsRecvWindow, "appendix")
-	var appendix any = rawAppendix
+	var appendix *string = rawAppendix
 	if rawAppendix == nil {
 		appendix = this.CreateOrderAppendix(isTriggerOrder, paramsRecvWindow)
 	}
@@ -835,7 +835,7 @@ func (this *Nado) editOrderRequestBody(ch chan AsyncResult[map[string]any], id s
 	var cancelNonce *string = this.CreateOrderNonce(recvWindow)
 	var orderNonce *string = Precise.StringAdd(cancelNonce, "1")
 	var rawAppendix *string = this.SafeString(paramsRecvWindow, "appendix")
-	var appendix any = rawAppendix
+	var appendix *string = rawAppendix
 	if rawAppendix == nil {
 		appendix = this.CreateOrderAppendix(false, paramsRecvWindow)
 	}
@@ -2314,7 +2314,7 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	// dict keeps int keys, so indexBy would never match the safeString lookups below
 	var pairsById map[string]any = map[string]any{}
 	for i := 0; i < len(pairs); i++ {
-		var rawPair any = pairs[i]
+		var rawPair, _ = pairs[i].(map[string]any)
 		var pairProductId *string = this.SafeString(rawPair, "product_id")
 		if pairProductId != nil {
 			pairsById[*pairProductId] = rawPair
@@ -2322,7 +2322,7 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	}
 	var assetsById map[string]any = map[string]any{}
 	for i := 0; i < len(assets); i++ {
-		var rawAsset any = assets[i]
+		var rawAsset, _ = assets[i].(map[string]any)
 		var assetProductId *string = this.SafeString(rawAsset, "product_id")
 		if assetProductId != nil {
 			assetsById[*assetProductId] = rawAsset
@@ -2330,7 +2330,7 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	}
 	var assetsByCode map[string]any = map[string]any{}
 	for i := 0; i < len(assets); i++ {
-		var rawAsset any = assets[i]
+		var rawAsset, _ = assets[i].(map[string]any)
 		var assetSymbol *string = this.SafeString(rawAsset, "symbol")
 		var assetCode *string = this.SafeCurrencyCode(this.RemoveMarketSuffix(assetSymbol))
 		if assetCode == nil {
@@ -2354,7 +2354,7 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	}
 	var markets []any = []any{}
 	for i := 0; i < len(symbols); i++ {
-		var market any = symbols[i]
+		var market, _ = symbols[i].(map[string]any)
 		var id *string = this.SafeString(market, "product_id")
 		var pair map[string]any
 		if id != nil {
@@ -2518,7 +2518,8 @@ func (this *Nado) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optio
 	var result map[string]any = map[string]any{}
 	var assets []any = this.ToArray(response)
 	for i := 0; i < len(assets); i++ {
-		var currency any = this.SafeValue(assets, i)
+		var currency map[string]any
+		currency, _ = assets[i].(map[string]any)
 		var parsed map[string]any = this.ParseCurrency(currency)
 		var code *string = this.SafeString(parsed, "code")
 		if code == nil {
@@ -4019,7 +4020,7 @@ func (this *Nado) CreateOrderNonce(recvWindow any) *string {
 	var entropy int64 = this.RandNumber(6)
 	return Precise.StringAdd(highBits, this.NumberToString(entropy))
 }
-func (this *Nado) CreateOrderAppendix(isTriggerOrder bool, optionalArgs ...any) any {
+func (this *Nado) CreateOrderAppendix(isTriggerOrder bool, optionalArgs ...any) *string {
 	// | value   | builder | builder fee rate | reserved | trigger | reduce only | order type | isolated | version |
 	// | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
 	// | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
@@ -4038,7 +4039,8 @@ func (this *Nado) CreateOrderAppendix(isTriggerOrder bool, optionalArgs ...any) 
 	} else if (timeInForce != nil) && (timeInForce == nil || *timeInForce != "GTC") {
 		panic(BadRequest(this.Id + " createOrder() only supports timeInForce values GTC, IOC, FOK, or PO"))
 	}
-	var appendix any = "1" // version
+	appendixStr := "1" // version
+	var appendix *string = &appendixStr
 	if orderType != 0 {
 		appendix = Precise.StringAdd(appendix, Precise.StringMul(this.NumberToString(orderType), "512"))
 	}

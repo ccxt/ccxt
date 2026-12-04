@@ -615,10 +615,7 @@ func (this *Lighter) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var newTicker any = nil
-	if r1.Value != nil {
-		newTicker = r1.Value
-	}
+	var newTicker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var newTickerSymbol *string = this.SafeString(newTicker, "symbol")
@@ -1868,11 +1865,11 @@ func (this *Lighter) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sym
 		"id": requestId,
 	}
 
-	r1 := <-this.Watch(url, messageHash, message, messageHash, subscription)
+	r1 := <-this.WatchMap(url, messageHash, message, messageHash, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	rawMessage := r1.Value
+	var rawMessage map[string]any = r1.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, this.DeepExtend(rawMessage, order)), market)}
 	return nil
@@ -1928,11 +1925,11 @@ func (this *Lighter) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id 
 		"id": requestId,
 	}
 
-	r1 := <-this.Watch(url, messageHash, message, messageHash, subscription)
+	r1 := <-this.WatchMap(url, messageHash, message, messageHash, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	rawMessage := r1.Value
+	var rawMessage map[string]any = r1.Value
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, rawMessage), market)}
 	return nil
@@ -1986,11 +1983,11 @@ func (this *Lighter) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order
 		"id": requestId,
 	}
 
-	r1 := <-this.Watch(url, messageHash, message, messageHash, subscription)
+	r1 := <-this.WatchMap(url, messageHash, message, messageHash, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	rawMessage := r1.Value
+	var rawMessage map[string]any = r1.Value
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.ParseOrders([]any{rawMessage}))}
 	return nil

@@ -1030,7 +1030,7 @@ func (this *Hibachi) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
 	return nil
 }
-func (this *Hibachi) OrderMessage(market map[string]any, nonce int64, feeRate any, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hibachi) OrderMessage(market map[string]any, nonce int64, feeRate any, typeVar string, side string, amount any, optionalArgs ...any) []byte {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var sideInternal int = 0
@@ -1118,7 +1118,7 @@ func (this *Hibachi) CreateOrderRequest(nonce int64, symbol *string, typeVar *st
 	if (price != nil) && (price == nil || *price != 0) {
 		priceInternal = this.PriceToPrecision(symbol, price)
 	}
-	var message any = this.OrderMessage(market, nonce, feeRate, *typeVar, *side, amount, price)
+	var message []byte = this.OrderMessage(market, nonce, feeRate, *typeVar, *side, amount, price)
 	var signature string = this.SignMessage(message, this.PrivateKey)
 	var request map[string]any = map[string]any{
 		"symbol":         this.SafeString(market, "id"),
@@ -1291,7 +1291,7 @@ func (this *Hibachi) EditOrderRequest(nonce int64, id *string, symbol *string, t
 	var takerFee *float64 = this.SafeNumber(market, "taker", 0)
 	var makerFee *float64 = this.SafeNumber(market, "maker", 0)
 	var feeRate *float64 = this.ParseNumber(Precise.StringMax(this.NumberToString(takerFee), this.NumberToString(makerFee)))
-	var message any = this.OrderMessage(market, nonce, feeRate, *typeVar, *side, amount, price)
+	var message []byte = this.OrderMessage(market, nonce, feeRate, *typeVar, *side, amount, price)
 	var signature string = this.SignMessage(message, this.PrivateKey)
 	var request map[string]any = map[string]any{
 		"orderId":         id,

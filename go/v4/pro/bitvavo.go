@@ -784,7 +784,7 @@ func (this *Bitvavo) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	symboltimeframecandlesVariable := r1.Value
+	var symboltimeframecandlesVariable []any = r1.Value
 	symbol := symboltimeframecandlesVariable[0]
 	timeframe := symboltimeframecandlesVariable[1]
 	candles := symboltimeframecandlesVariable[2]
@@ -2733,8 +2733,8 @@ func (this *Bitvavo) HandleSubscriptionStatus(client ccxt.ClientInterface, messa
 	//     }
 	//
 	var subscriptions, _ = message["subscriptions"].(map[string]any)
-	var methods map[string]any = map[string]any{
-		"book": this.HandleOrderBookSubscriptions,
+	var methods map[string]int = map[string]int{
+		"book": 1,
 	}
 	var names []string = nil
 	if subscriptions != nil {
@@ -2745,10 +2745,14 @@ func (this *Bitvavo) HandleSubscriptionStatus(client ccxt.ClientInterface, messa
 	}
 	for i := 0; i < len(names); i++ {
 		var name string = names[i]
-		var method any = this.SafeValue(methods, name)
-		if method != nil {
-			var subscription any = this.SafeValue(subscriptions, name)
-			ccxt.CallDynamically(method, client, message, subscription)
+		var method int = methods[name]
+		if method != 0 {
+			var subscription []any
+			subscription, _ = subscriptions[name].([]any)
+			switch method {
+			case 1:
+				this.HandleOrderBookSubscriptions(client, message, subscription)
+			}
 		}
 	}
 	return message
@@ -2924,46 +2928,138 @@ func (this *Bitvavo) HandleMessage(client ccxt.ClientInterface, message map[stri
 	if error != nil {
 		this.HandleErrorMessage(client, message)
 	}
-	var eventMethods map[string]any = map[string]any{
-		"subscribed":   this.HandleSubscriptionStatus,
-		"unsubscribed": this.HandleUnsubscriptionStatus,
-		"book":         this.HandleOrderBook,
-		"trade":        this.HandleTrade,
-		"candle":       this.HandleOHLCV,
-		"ticker24h":    this.HandleTicker,
-		"authenticate": this.HandleAuthenticationMessage,
-		"order":        this.HandleOrder,
-		"fill":         this.HandleMyTrade,
+	var eventMethods map[string]int = map[string]int{
+		"subscribed":   1,
+		"unsubscribed": 2,
+		"book":         3,
+		"trade":        4,
+		"candle":       5,
+		"ticker24h":    6,
+		"authenticate": 7,
+		"order":        8,
+		"fill":         9,
 	}
 	var event *string = this.SafeString(message, "event")
-	var method any = this.SafeValue(eventMethods, event)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	var method int
+	if event != nil {
+		method = eventMethods[*event]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleSubscriptionStatus(client, message)
+		case 2:
+			this.HandleUnsubscriptionStatus(client, message)
+		case 3:
+			this.HandleOrderBook(client, message)
+		case 4:
+			this.HandleTrade(client, message)
+		case 5:
+			this.HandleOHLCV(client, message)
+		case 6:
+			this.HandleTicker(client, message)
+		case 7:
+			this.HandleAuthenticationMessage(client, message)
+		case 8:
+			this.HandleOrder(client, message)
+		case 9:
+			this.HandleMyTrade(client, message)
+		case 10:
+			this.HandleOrderBookSnapshot(client, message)
+		case 11:
+			this.HandleSingleOrder(client, message)
+		case 12:
+			this.HandleFetchBalance(client, message)
+		case 13:
+			this.HandleMultipleOrders(client, message)
+		case 14:
+			this.HandleTradingFees(client, message)
+		case 15:
+			this.HandleDeposits(client, message)
+		case 16:
+			this.HandleWithdraws(client, message)
+		case 17:
+			this.HandleWithdraw(client, message)
+		case 18:
+			this.HandleMyTrades(client, message)
+		case 19:
+			this.HandleFetchCurrencies(client, message)
+		case 20:
+			this.HandleFetchOHLCV(client, message)
+		case 21:
+			this.HandleMarkets(client, message)
+		}
 		return
 	}
-	var actionMethods map[string]any = map[string]any{
-		"getBook":                     this.HandleOrderBookSnapshot,
-		"privateCreateOrder":          this.HandleSingleOrder,
-		"privateUpdateOrder":          this.HandleSingleOrder,
-		"privateGetBalance":           this.HandleFetchBalance,
-		"privateCancelOrders":         this.HandleMultipleOrders,
-		"privateGetOrders":            this.HandleMultipleOrders,
-		"privateGetOrder":             this.HandleSingleOrder,
-		"privateCancelOrder":          this.HandleSingleOrder,
-		"privateGetOrdersOpen":        this.HandleMultipleOrders,
-		"privateGetAccount":           this.HandleTradingFees,
-		"privateGetDepositHistory":    this.HandleDeposits,
-		"privateGetWithdrawalHistory": this.HandleWithdraws,
-		"privateWithdrawAssets":       this.HandleWithdraw,
-		"privateGetTrades":            this.HandleMyTrades,
-		"getAssets":                   this.HandleFetchCurrencies,
-		"getCandles":                  this.HandleFetchOHLCV,
-		"getMarkets":                  this.HandleMarkets,
+	var actionMethods map[string]int = map[string]int{
+		"getBook":                     10,
+		"privateCreateOrder":          11,
+		"privateUpdateOrder":          11,
+		"privateGetBalance":           12,
+		"privateCancelOrders":         13,
+		"privateGetOrders":            13,
+		"privateGetOrder":             11,
+		"privateCancelOrder":          11,
+		"privateGetOrdersOpen":        13,
+		"privateGetAccount":           14,
+		"privateGetDepositHistory":    15,
+		"privateGetWithdrawalHistory": 16,
+		"privateWithdrawAssets":       17,
+		"privateGetTrades":            18,
+		"getAssets":                   19,
+		"getCandles":                  20,
+		"getMarkets":                  21,
 	}
 	var action *string = this.SafeString(message, "action")
-	method = this.SafeValue(actionMethods, action)
-	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+	method = 0
+	if action != nil {
+		method = actionMethods[*action]
+	}
+	if method != 0 {
+		switch method {
+		case 1:
+			this.HandleSubscriptionStatus(client, message)
+		case 2:
+			this.HandleUnsubscriptionStatus(client, message)
+		case 3:
+			this.HandleOrderBook(client, message)
+		case 4:
+			this.HandleTrade(client, message)
+		case 5:
+			this.HandleOHLCV(client, message)
+		case 6:
+			this.HandleTicker(client, message)
+		case 7:
+			this.HandleAuthenticationMessage(client, message)
+		case 8:
+			this.HandleOrder(client, message)
+		case 9:
+			this.HandleMyTrade(client, message)
+		case 10:
+			this.HandleOrderBookSnapshot(client, message)
+		case 11:
+			this.HandleSingleOrder(client, message)
+		case 12:
+			this.HandleFetchBalance(client, message)
+		case 13:
+			this.HandleMultipleOrders(client, message)
+		case 14:
+			this.HandleTradingFees(client, message)
+		case 15:
+			this.HandleDeposits(client, message)
+		case 16:
+			this.HandleWithdraws(client, message)
+		case 17:
+			this.HandleWithdraw(client, message)
+		case 18:
+			this.HandleMyTrades(client, message)
+		case 19:
+			this.HandleFetchCurrencies(client, message)
+		case 20:
+			this.HandleFetchOHLCV(client, message)
+		case 21:
+			this.HandleMarkets(client, message)
+		}
 	}
 }
 

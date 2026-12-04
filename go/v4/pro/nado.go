@@ -1051,10 +1051,7 @@ func (this *Nado) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var r2ValueBox any = nil
-	if r2.Value != nil {
-		r2ValueBox = r2.Value
-	}
+	var r2ValueBox []any = r2.Value
 	var orders ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r2ValueBox)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
@@ -1192,10 +1189,7 @@ func (this *Nado) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opti
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var r2ValueBox1 any = nil
-	if r2.Value != nil {
-		r2ValueBox1 = r2.Value
-	}
+	var r2ValueBox1 []any = r2.Value
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r2ValueBox1)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
@@ -2080,7 +2074,7 @@ func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamT
 		var messageHash string = *this.SafeString(messageHashes, i, "")
 		var clientSubscription bool = client.SubscriptionSafe(messageHash) != nil
 		if !clientSubscription {
-			var market any = markets[i]
+			var market, _ = markets[i].(map[string]any)
 			var id int64 = this.RequestId()
 			var requestParams any
 			if subscriptionParams == nil {
@@ -2415,7 +2409,7 @@ func (this *Nado) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		remaining = this.ParseX18(amountString)
 	}
 	var filled *float64 = this.ParseX18(this.SafeString(order, "filled_qty"))
-	var average any = this.ParseX18(this.SafeString(order, "filled_price"))
+	var average *float64 = this.ParseX18(this.SafeString(order, "filled_price"))
 	var reason *string = this.SafeString(order, "reason")
 	var status *string = nil
 	if reason != nil && *reason == "placed" {

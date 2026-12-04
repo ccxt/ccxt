@@ -1812,8 +1812,44 @@ func (this *Gate) Describe() map[string]any {
 				"maker":      this.ParseNumber("0.002"),
 				"taker":      this.ParseNumber("0.002"),
 				"tiers": map[string]any{
-					"maker": []any{[]any{0.0, 0.002}, []any{1.5, 0.00185}, []any{3.0, 0.00175}, []any{6.0, 0.00165}, []any{12.5, 0.00155}, []any{25.0, 0.00145}, []any{75.0, 0.00135}, []any{200.0, 0.00125}, []any{500.0, 0.00115}, []any{1250.0, 0.00105}, []any{2500.0, 0.00095}, []any{3000.0, 0.00085}, []any{6000.0, 0.00075}, []any{11000.0, 0.00065}, []any{20000.0, 0.00055}, []any{40000.0, 0.00055}, []any{75000.0, 0.00055}},
-					"taker": []any{[]any{0.0, 0.002}, []any{1.5, 0.00195}, []any{3.0, 0.00185}, []any{6.0, 0.00175}, []any{12.5, 0.00165}, []any{25.0, 0.00155}, []any{75.0, 0.00145}, []any{200.0, 0.00135}, []any{500.0, 0.00125}, []any{1250.0, 0.00115}, []any{2500.0, 0.00105}, []any{3000.0, 0.00095}, []any{6000.0, 0.00085}, []any{11000.0, 0.00075}, []any{20000.0, 0.00065}, []any{40000.0, 0.00065}, []any{75000.0, 0.00065}},
+					"maker": []any{
+						[]any{0.0, 0.002},
+						[]any{1.5, 0.00185},
+						[]any{3.0, 0.00175},
+						[]any{6.0, 0.00165},
+						[]any{12.5, 0.00155},
+						[]any{25.0, 0.00145},
+						[]any{75.0, 0.00135},
+						[]any{200.0, 0.00125},
+						[]any{500.0, 0.00115},
+						[]any{1250.0, 0.00105},
+						[]any{2500.0, 0.00095},
+						[]any{3000.0, 0.00085},
+						[]any{6000.0, 0.00075},
+						[]any{11000.0, 0.00065},
+						[]any{20000.0, 0.00055},
+						[]any{40000.0, 0.00055},
+						[]any{75000.0, 0.00055},
+					},
+					"taker": []any{
+						[]any{0.0, 0.002},
+						[]any{1.5, 0.00195},
+						[]any{3.0, 0.00185},
+						[]any{6.0, 0.00175},
+						[]any{12.5, 0.00165},
+						[]any{25.0, 0.00155},
+						[]any{75.0, 0.00145},
+						[]any{200.0, 0.00135},
+						[]any{500.0, 0.00125},
+						[]any{1250.0, 0.00115},
+						[]any{2500.0, 0.00105},
+						[]any{3000.0, 0.00095},
+						[]any{6000.0, 0.00085},
+						[]any{11000.0, 0.00075},
+						[]any{20000.0, 0.00065},
+						[]any{40000.0, 0.00065},
+						[]any{75000.0, 0.00065},
+					},
 				},
 			},
 			"swap": map[string]any{
@@ -1823,8 +1859,44 @@ func (this *Gate) Describe() map[string]any {
 				"maker":      this.ParseNumber("0.0"),
 				"taker":      this.ParseNumber("0.0005"),
 				"tiers": map[string]any{
-					"maker": []any{[]any{0.0, 0.0000}, []any{1.5, -0.00005}, []any{3.0, -0.00005}, []any{6.0, -0.00005}, []any{12.5, -0.00005}, []any{25.0, -0.00005}, []any{75.0, -0.00005}, []any{200.0, -0.00005}, []any{500.0, -0.00005}, []any{1250.0, -0.00005}, []any{2500.0, -0.00005}, []any{3000.0, -0.00008}, []any{6000.0, -0.01000}, []any{11000.0, -0.01002}, []any{20000.0, -0.01005}, []any{40000.0, -0.02000}, []any{75000.0, -0.02005}},
-					"taker": []any{[]any{0.0, 0.00050}, []any{1.5, 0.00048}, []any{3.0, 0.00046}, []any{6.0, 0.00044}, []any{12.5, 0.00042}, []any{25.0, 0.00040}, []any{75.0, 0.00038}, []any{200.0, 0.00036}, []any{500.0, 0.00034}, []any{1250.0, 0.00032}, []any{2500.0, 0.00030}, []any{3000.0, 0.00030}, []any{6000.0, 0.00030}, []any{11000.0, 0.00030}, []any{20000.0, 0.00030}, []any{40000.0, 0.00030}, []any{75000.0, 0.00030}},
+					"maker": []any{
+						[]any{0.0, 0.0000},
+						[]any{1.5, -0.00005},
+						[]any{3.0, -0.00005},
+						[]any{6.0, -0.00005},
+						[]any{12.5, -0.00005},
+						[]any{25.0, -0.00005},
+						[]any{75.0, -0.00005},
+						[]any{200.0, -0.00005},
+						[]any{500.0, -0.00005},
+						[]any{1250.0, -0.00005},
+						[]any{2500.0, -0.00005},
+						[]any{3000.0, -0.00008},
+						[]any{6000.0, -0.01000},
+						[]any{11000.0, -0.01002},
+						[]any{20000.0, -0.01005},
+						[]any{40000.0, -0.02000},
+						[]any{75000.0, -0.02005},
+					},
+					"taker": []any{
+						[]any{0.0, 0.00050},
+						[]any{1.5, 0.00048},
+						[]any{3.0, 0.00046},
+						[]any{6.0, 0.00044},
+						[]any{12.5, 0.00042},
+						[]any{25.0, 0.00040},
+						[]any{75.0, 0.00038},
+						[]any{200.0, 0.00036},
+						[]any{500.0, 0.00034},
+						[]any{1250.0, 0.00032},
+						[]any{2500.0, 0.00030},
+						[]any{3000.0, 0.00030},
+						[]any{6000.0, 0.00030},
+						[]any{11000.0, 0.00030},
+						[]any{20000.0, 0.00030},
+						[]any{40000.0, 0.00030},
+						[]any{75000.0, 0.00030},
+					},
 				},
 			},
 		},
@@ -2984,7 +3056,10 @@ func (this *Gate) GetMarginMode(trigger bool, params any) (*string, map[string]a
 	 */
 	var defaultMarginMode *string = this.SafeStringLower2(this.Options, "defaultMarginMode", "marginMode", "spot") // 'margin' is isolated margin on gate's api
 	var marginMode *string = this.SafeStringLower2(params, "marginMode", "account", defaultMarginMode)
-	var paramsOmitted any = this.Omit(params, []any{"marginMode", "account"})
+	var paramsOmitted map[string]any
+	if paramsDict, ok := params.(map[string]any); ok {
+		paramsOmitted = this.OmitDict(paramsDict, []any{"marginMode", "account"})
+	}
 	if marginMode != nil && *marginMode == "cross" {
 		marginModeStr := "cross_margin"
 		marginMode = &marginModeStr
@@ -6657,10 +6732,11 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 		}
 	}
 	var priceIsUndefined bool = (price == nil)
-	var priceResolved any = price
+	var priceResolved *float64 = price
 	var zeroPrice bool = isMarketOrder && (contract != nil && *contract == true)
 	if zeroPrice {
-		priceResolved = 0
+		priceResolvedVal := float64(0)
+		priceResolved = &priceResolvedVal
 	}
 	var contractAmount int64 = 0
 	var signedAmount *string = nil
@@ -8149,7 +8225,8 @@ func (this *Gate) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status s
 		var spotResult []any = []any{}
 		for i := 0; i < len(response); i++ {
 			var responseEntry, _ = response[i].(map[string]any)
-			var ordersInner any = this.SafeValue(responseEntry, "orders")
+			var ordersInner []any
+			ordersInner, _ = responseEntry["orders"].([]any)
 			spotResult = this.ArrayConcat(spotResult, ordersInner)
 		}
 		result = spotResult
@@ -10016,7 +10093,7 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 	var typeVar string = api[1]        // spot, margin, future, delivery
 	var query any = this.Omit(params, this.ExtractParams(path))
 	var pathImploded string = ""
-	var bodyJson any = nil
+	var bodyJson *string = nil
 	var signedHeaders map[string]any = nil
 	var containsSettle bool = (strings.Index(path, "settle") > -1)
 	if containsSettle && (strings.HasSuffix(path, "batch_cancel_orders")) {
@@ -10085,7 +10162,8 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 				url += "?" + queryString
 			}
 			if method == "PATCH" {
-				bodyJson = this.Json(query)
+				bodyJsonStr := this.Json(query)
+				bodyJson = &bodyJsonStr
 			}
 		} else {
 			var urlQueryParams map[string]any
@@ -10100,13 +10178,14 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 				url += "?" + queryString
 			}
 			query = this.Omit(query, "query")
-			bodyJson = this.Json(query)
+			bodyJsonStr2 := this.Json(query)
+			bodyJson = &bodyJsonStr2
 		}
-		var bodyPayload any
+		var bodyPayload string
 		if bodyJson == nil {
 			bodyPayload = ""
 		} else {
-			bodyPayload = bodyJson
+			bodyPayload = *bodyJson
 		}
 		var bodySignature string = this.HashString(this.Encode(bodyPayload), sha512, "hex")
 		var nonce int64 = this.Nonce()
@@ -10131,7 +10210,7 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 		headersResolved["X-Gate-Size-Decimal"] = "1"
 	}
-	var bodyResolved any = bodyJson
+	var bodyResolved *string = bodyJson
 	return map[string]any{
 		"url":     url,
 		"method":  method,

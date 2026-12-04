@@ -5233,8 +5233,7 @@ func (this *Bybit) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	unifiedEnabledRecv, _ := r1.Value, r1.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r1.Value
 	var enableUnifiedMargin *bool = this.SafeBool(unifiedEnabled, 0, false)
 	var enableUnifiedAccount *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var isUnifiedAccount bool = (enableUnifiedMargin != nil && *enableUnifiedMargin) || (enableUnifiedAccount != nil && *enableUnifiedAccount)
@@ -5771,8 +5770,7 @@ func (this *Bybit) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order],
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	typesRecv, _ := r1.Value, r1.Value != nil
-	var types []any = typesRecv
+	var types []any = r1.Value
 	var enableUnifiedAccount *bool = this.SafeBool(types, 1, false)
 	if enableUnifiedAccount == nil || *enableUnifiedAccount != true {
 		panic(NotSupported(this.Id + " createMarketSellOrderWithCost() supports UTA accounts only"))
@@ -5854,8 +5852,7 @@ func (this *Bybit) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	partsRecv, _ := r1.Value, r1.Value != nil
-	var parts []any = partsRecv
+	var parts []any = r1.Value
 	var enableUnifiedAccount *bool = this.SafeBool(parts, 1, false)
 	var isTrailingOrder bool = (this.SafeString2(params, "trailingAmount", "trailingStop") != nil)
 	var isStopLossOrder bool = (this.SafeString(params, "stopLossPrice") != nil)
@@ -6252,8 +6249,7 @@ func (this *Bybit) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	accountsRecv, _ := r1.Value, r1.Value != nil
-	var accounts []any = accountsRecv
+	var accounts []any = r1.Value
 	var isUta *bool = this.SafeBool(accounts, 1, false)
 	var ordersRequests []any = []any{}
 	var orderSymbols []any = []any{}
@@ -6768,8 +6764,7 @@ func (this *Bybit) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	typesRecv, _ := r1.Value, r1.Value != nil
-	var types []any = typesRecv
+	var types []any = r1.Value
 	var enableUnifiedAccount *bool = this.SafeBool(types, 1, false)
 	if enableUnifiedAccount == nil || *enableUnifiedAccount != true {
 		panic(NotSupported(this.Id + " cancelOrders() supports UTA accounts only"))
@@ -6938,8 +6933,7 @@ func (this *Bybit) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orde
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	typesRecv, _ := r1.Value, r1.Value != nil
-	var types []any = typesRecv
+	var types []any = r1.Value
 	var enableUnifiedAccount *bool = this.SafeBool(types, 1, false)
 	if enableUnifiedAccount == nil || *enableUnifiedAccount != true {
 		panic(NotSupported(this.Id + " cancelOrdersForSymbols() supports UTA accounts only"))
@@ -7075,8 +7069,7 @@ func (this *Bybit) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	unifiedEnabledRecv, _ := r1.Value, r1.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r1.Value
 	var enableUnifiedMargin *bool = this.SafeBool(unifiedEnabled, 0, false)
 	var enableUnifiedAccount *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var isUnifiedAccount bool = (enableUnifiedMargin != nil && *enableUnifiedMargin) || (enableUnifiedAccount != nil && *enableUnifiedAccount)
@@ -7256,8 +7249,7 @@ func (this *Bybit) fetchOrderBody(ch chan AsyncResult[Order], id string, optiona
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	unifiedEnabledRecv, _ := r1.Value, r1.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r1.Value
 	var enableUnifiedMargin *bool = this.SafeBool(unifiedEnabled, 0, false)
 	var enableUnifiedAccount *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var isUnifiedAccount bool = (enableUnifiedMargin != nil && *enableUnifiedMargin) || (enableUnifiedAccount != nil && *enableUnifiedAccount)
@@ -8760,8 +8752,7 @@ func (this *Bybit) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalA
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	unifiedEnabledRecv, _ := r2.Value, r2.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r2.Value
 	var enableUnified *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var currency map[string]any = nil
 	var currencyKey string = "coin"
@@ -9058,8 +9049,7 @@ func (this *Bybit) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	accountsRecv, _ := r.Value, r.Value != nil
-	var accounts []any = accountsRecv
+	var accounts []any = r.Value
 	var isUta *bool = this.SafeBool(accounts, 1, false)
 	accountTypeOption, paramsAccountType := this.HandleOptionStringAndParams(paramsWithdrawTag, "withdraw", "accountType")
 	var defaultAccountType string
@@ -9760,8 +9750,7 @@ func (this *Bybit) setMarginModeBody(ch chan AsyncResult[map[string]any], margin
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	unifiedEnabledRecv, _ := r1.Value, r1.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r1.Value
 	var enableUnifiedMargin *bool = this.SafeBool(unifiedEnabled, 0, false)
 	var enableUnifiedAccount *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var isUnifiedAccount bool = (enableUnifiedMargin != nil && *enableUnifiedMargin) || (enableUnifiedAccount != nil && *enableUnifiedAccount)
@@ -12958,8 +12947,7 @@ func (this *Bybit) fetchConvertCurrenciesBody(ch chan AsyncResult[Currencies], o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	unifiedEnabledRecv, _ := r1.Value, r1.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r1.Value
 	var enableUnifiedMargin *bool = this.SafeBool(unifiedEnabled, 0, false)
 	var enableUnifiedAccount *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var isUnifiedAccount bool = (enableUnifiedMargin != nil && *enableUnifiedMargin) || (enableUnifiedAccount != nil && *enableUnifiedAccount)
@@ -13092,8 +13080,7 @@ func (this *Bybit) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fromCo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	unifiedEnabledRecv, _ := r1.Value, r1.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r1.Value
 	var enableUnifiedMargin *bool = this.SafeBool(unifiedEnabled, 0, false)
 	var enableUnifiedAccount *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var isUnifiedAccount bool = (enableUnifiedMargin != nil && *enableUnifiedMargin) || (enableUnifiedAccount != nil && *enableUnifiedAccount)
@@ -13246,8 +13233,7 @@ func (this *Bybit) fetchConvertTradeBody(ch chan AsyncResult[Conversion], id str
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	unifiedEnabledRecv, _ := r1.Value, r1.Value != nil
-	var unifiedEnabled []any = unifiedEnabledRecv
+	var unifiedEnabled []any = r1.Value
 	var enableUnifiedMargin *bool = this.SafeBool(unifiedEnabled, 0, false)
 	var enableUnifiedAccount *bool = this.SafeBool(unifiedEnabled, 1, false)
 	var isUnifiedAccount bool = (enableUnifiedMargin != nil && *enableUnifiedMargin) || (enableUnifiedAccount != nil && *enableUnifiedAccount)

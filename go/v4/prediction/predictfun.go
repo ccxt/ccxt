@@ -661,7 +661,7 @@ func (this *Predictfun) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		var parsedMarkets, _ = parsedEvent["markets"].([]any)
 		var parsedMarketsLength int = len(parsedMarkets)
 		for mi := 0; mi < parsedMarketsLength; mi++ {
-			var m any = parsedMarkets[mi]
+			var m, _ = parsedMarkets[mi].(map[string]any)
 			// prediction market rows are keyed by the unified 'market' handle
 			var handle *string = this.SafeString(m, "market")
 			if handle != nil {
@@ -821,7 +821,7 @@ func (this *Predictfun) fetchRawTopicsByQueriesBody(ch chan ccxt.AsyncResult[[]m
 		rawMarkets, _ = data["markets"].([]any)
 		var rawMarketsLength int = len(rawMarkets)
 		for mi := 0; mi < rawMarketsLength; mi++ {
-			var rawMarket any = rawMarkets[mi]
+			var rawMarket, _ = rawMarkets[mi].(map[string]any)
 			var marketSlug *string = this.SafeString(rawMarket, "categorySlug")
 			if marketSlug != nil {
 				if _, ok := orphanMarkets[*marketSlug]; ok {
@@ -1306,7 +1306,7 @@ func (this *Predictfun) ParseTopicMarket(rawMarket any, rawTopic map[string]any)
 	var resolvedOutcomeRaw *string = nil
 	var rawOutcomesLength int = len(rawOutcomes)
 	for oi := 0; oi < rawOutcomesLength; oi++ {
-		var rawOutcome any = rawOutcomes[oi]
+		var rawOutcome, _ = rawOutcomes[oi].(map[string]any)
 		// a label can carry a formatted price ("$1,800+"), and it goes into the outcome
 		// handle verbatim - strip the same formatting the title gets
 		var rawLabel string = *this.SafeStringUpper(rawOutcome, "name", "")
@@ -1329,7 +1329,7 @@ func (this *Predictfun) ParseTopicMarket(rawMarket any, rawTopic map[string]any)
 				settleFractionRaw = &settleFractionRawVal2
 			}
 		}
-		var settleFraction any = settleFractionRaw
+		var settleFraction *int64 = settleFractionRaw
 		var literal118727 map[string]any = map[string]any{
 			"id":             tokenId,
 			"outcomeId":      tokenId,
@@ -1645,7 +1645,7 @@ func (this *Predictfun) ParsePredictionTicker(ticker map[string]any, optionalArg
 	var rawOutcome any = map[string]any{}
 	var outcomeFound bool = false
 	for i := 0; i < rawOutcomesLength; i++ {
-		var candidate any = rawOutcomes[i]
+		var candidate, _ = rawOutcomes[i].(map[string]any)
 		var candidateIndexSet *int64 = this.SafeInteger(candidate, "indexSet")
 		if candidateIndexSet == indexSet || (candidateIndexSet != nil && indexSet != nil && *candidateIndexSet == *indexSet) {
 			rawOutcome = candidate
@@ -1776,7 +1776,7 @@ func (this *Predictfun) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 		var makers, _ = entry["makers"].([]any)
 		var makersLength int = len(makers)
 		for j := 0; j < makersLength; j++ {
-			var maker any = makers[j]
+			var maker, _ = makers[j].(map[string]any)
 			var makerSigner *string = this.SafeStringLower(maker, "signer")
 			if makerSigner != nil && *makerSigner == wallet {
 				var makerParty map[string]any = this.Extend(maker, map[string]any{
@@ -1882,7 +1882,11 @@ func (this *Predictfun) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		var takerOutcome, _ = taker["outcome"].(map[string]any)
 		var takerIndexSet *int64 = this.SafeInteger(takerOutcome, "indexSet")
 		var outcomeIndexSet *int64 = this.SafeInteger(info, "indexSet")
-		var partyToParse any = this.SafeDict(entry, "taker", map[string]any{})
+		var partyToParse map[string]any
+		partyToParse, _ = entry["taker"].(map[string]any)
+		if partyToParse == nil {
+			partyToParse = map[string]any{}
+		}
 		if takerIndexSet == outcomeIndexSet || (takerIndexSet != nil && outcomeIndexSet != nil && *takerIndexSet == *outcomeIndexSet) {
 			// a public print carries no takerOrMaker: the unified fetchTrades contract allows
 			// only 'taker' or nothing there, and the leg that matches the requested outcome is
@@ -1911,7 +1915,7 @@ func (this *Predictfun) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 				}
 				var makerIndexSet *int64 = this.SafeInteger(makerOutcome, "indexSet")
 				if makerIndexSet == outcomeIndexSet || (makerIndexSet != nil && outcomeIndexSet != nil && *makerIndexSet == *outcomeIndexSet) {
-					partyToParse = maker
+					partyToParse, _ = maker.(map[string]any)
 					partyToParse = this.Extend(partyToParse, makerParty)
 					flattenTrades = append(flattenTrades, this.Extend(entry, map[string]any{
 						"partyToParse": partyToParse,
@@ -1942,7 +1946,7 @@ func (this *Predictfun) ParsePredictionTrade(trade map[string]any, optionalArgs 
 	// it carries rather than from the outcome the caller asked for
 	var partyOutcome, _ = party["outcome"].(map[string]any)
 	var tokenId *string = this.SafeString(partyOutcome, "onChainId")
-	var outcomeObj any = this.OutcomeForToken(tokenId, market)
+	var outcomeObj map[string]any = this.OutcomeForToken(tokenId, market)
 	var role *string = this.SafeString(party, "role")
 	// a resting maker fills at its own price, so the party price is the execution price for
 	// that leg. the taker's party price is only its limit: the settlement records what it
@@ -2607,7 +2611,7 @@ func (this *Predictfun) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	var result []any = []any{}
 	var parsedLength int = len(parsed)
 	for i := 0; i < parsedLength; i++ {
-		var position any = parsed[i]
+		var position, _ = parsed[i].(map[string]any)
 		var outcomeId *string = this.SafeString(position, "outcomeId")
 		if outcomeId != nil {
 			if _, ok := wanted[*outcomeId]; ok {
@@ -2683,7 +2687,7 @@ func (this *Predictfun) ParsePredictionPosition(position map[string]any, optiona
 	var rawOutcome, _ = position["outcome"].(map[string]any)
 	var rawMarket, _ = position["market"].(map[string]any)
 	var tokenId *string = this.SafeString(rawOutcome, "onChainId")
-	var outcomeObj any = this.OutcomeForToken(tokenId, market)
+	var outcomeObj map[string]any = this.OutcomeForToken(tokenId, market)
 	// shares are collateral wei, the usd figures come back already scaled
 	var contracts *string = ccxt.Precise.StringDiv(this.SafeString(position, "amount"), "1000000000000000000")
 	var entryPrice *string = this.SafeString(position, "averageBuyPriceUsd")
@@ -2708,7 +2712,7 @@ func (this *Predictfun) ParsePredictionPosition(position map[string]any, optiona
 	var resolved bool = settled || (marketStatus != nil && *marketStatus == "RESOLVED") || (marketStatus != nil && *marketStatus == "SETTLED")
 	var won *bool = nil
 	var settleFraction *string = nil
-	var payout any = nil
+	var payout *string = nil
 	if settled {
 		wonBool := (outcomeStatus != nil && *outcomeStatus == "WON")
 		won = &wonBool
@@ -2721,13 +2725,10 @@ func (this *Predictfun) ParsePredictionPosition(position map[string]any, optiona
 		settleFraction = &settleFractionStr
 		// a winning share redeems for one unit of collateral, a losing one for nothing
 		if won != nil && *won {
-			if derefPtr := contracts; derefPtr != nil {
-				payout = *derefPtr
-			} else {
-				payout = nil
-			}
+			payout = contracts
 		} else {
-			payout = "0"
+			payoutStr := "0"
+			payout = &payoutStr
 		}
 	}
 	// pnl is realized once the market has resolved, unrealized while it is still trading
@@ -3228,7 +3229,7 @@ func (this *Predictfun) ParsePredictionOrder(order map[string]any, optionalArgs 
 	var topLevelHash *string = this.SafeString2(order, "hash", "orderHash")
 	var orderHash *string = this.SafeString(data, "hash", topLevelHash)
 	var tokenId *string = this.SafeString(data, "tokenId")
-	var outcomeObj any = this.OutcomeForToken(tokenId, market)
+	var outcomeObj map[string]any = this.OutcomeForToken(tokenId, market)
 	// the contract order carries the economics: a buy offers collateral for shares while a
 	// sell offers shares for collateral, so which leg is the size depends on the side
 	var rawSide *string = this.SafeString(data, "side")
@@ -3448,7 +3449,17 @@ func (this *Predictfun) AdapterAddress(isYieldBearing bool) *string {
  */
 func (this *Predictfun) SignEvmTransaction(tx map[string]any, privateKey string) string {
 	var accessList string = this.RlpEncodeList([]any{})
-	var fields []any = []any{this.RlpEncodeBytes(this.IntToRlpHex(this.SafeInteger(tx, "chainId"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "nonce"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxPriorityFeePerGas"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxFeePerGas"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "gasLimit"))), this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "to"))), this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "value", "0x0"))), this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "data", "0x"))), accessList}
+	var fields []any = []any{
+		this.RlpEncodeBytes(this.IntToRlpHex(this.SafeInteger(tx, "chainId"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "nonce"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxPriorityFeePerGas"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "maxFeePerGas"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "gasLimit"))),
+		this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "to"))),
+		this.RlpEncodeBytes(this.HexToRlpBytes(this.SafeString(tx, "value", "0x0"))),
+		this.RlpEncodeBytes(this.Remove0xPrefix(this.SafeString(tx, "data", "0x"))),
+		accessList,
+	}
 	var payload string = "02" + this.RlpEncodeList(fields)
 	var hashHex string = this.HashString(this.Base16ToBinary(payload), ccxt.Keccak, "hex")
 	var signature map[string]any = ccxt.Ecdsa(hashHex, this.Remove0xPrefix(privateKey), ccxt.Secp256k1, nil)
@@ -3569,10 +3580,7 @@ func (this *Predictfun) approveBody(ch chan ccxt.AsyncResult[any], optionalArgs 
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			var receipt any = nil
-			if r2.Value != nil {
-				receipt = r2.Value
-			}
+			var receipt map[string]any = r2.Value
 			receipts = append(receipts, receipt)
 		}
 
@@ -4305,7 +4313,7 @@ func (this *Predictfun) RequestId() int64 {
  * @param {object} [market] the outcome the caller asked about
  * @returns {object} the outcome object, or a stub keyed by the token id when it is not cached
  */
-func (this *Predictfun) OutcomeForToken(tokenId *string, optionalArgs ...any) any {
+func (this *Predictfun) OutcomeForToken(tokenId *string, optionalArgs ...any) map[string]any {
 	// the list endpoints (orders, matches, positions) answer for the whole wallet rather than
 	// for the outcome asked about, so the caller's outcome is only a hint. safeOutcome falls
 	// back to it on any cache miss, which stamped the requested outcome onto rows from other

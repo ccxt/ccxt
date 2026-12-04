@@ -509,14 +509,14 @@ func (this *Bit2c) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol str
 	var bids []any = []any{}
 	var asks []any = []any{}
 	for i := 0; i < len(rawBids); i++ {
-		var bidRow any = rawBids[i]
+		var bidRow, _ = rawBids[i].([]any)
 		var bidAmount *string = this.SafeString(bidRow, 1)
 		if Precise.StringGt(bidAmount, "0") {
 			bids = append(bids, bidRow)
 		}
 	}
 	for i := 0; i < len(rawAsks); i++ {
-		var askRow any = rawAsks[i]
+		var askRow, _ = rawAsks[i].([]any)
 		var askAmount *string = this.SafeString(askRow, 1)
 		if Precise.StringGt(askAmount, "0") {
 			asks = append(asks, askRow)
