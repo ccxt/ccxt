@@ -809,45 +809,54 @@ func (this *BaseExchange) ReadDhParam(path any) string {
 	if err != nil {
 		panic(ExchangeError(this.Id + " readDhParam() invalid base64 in the DH_param file: " + err.Error()))
 	}
-	pos := 0
-	readByte := func() int {
-		if pos >= len(der) {
-			panic(ExchangeError(this.Id + " readDhParam() unexpected end of the DH_param file"))
-		}
-		b := int(der[pos])
-		pos++
-		return b
-	}
-	readLen := func() int {
-		length := readByte()
-		if length&0x80 != 0 {
-			n := length & 0x7f
-			length = 0
-			for i := 0; i < n; i++ {
-				length = (length << 8) | readByte()
-			}
-		}
-		return length
-	}
-	readInt := func() string {
-		if readByte() != 0x02 {
-			panic(ExchangeError(this.Id + " readDhParam() expected INTEGER while reading DH_param file"))
-		}
-		length := readLen()
-		if pos+length > len(der) {
-			panic(ExchangeError(this.Id + " readDhParam() unexpected end of the DH_param file"))
-		}
-		hexValue := hex.EncodeToString(der[pos : pos+length])
-		pos += length
-		return strings.TrimPrefix(hexValue, "00") // strip sign byte
-	}
-	if readByte() != 0x30 {
+	r := dhDerReader{der: der, id: this.Id}
+	if r.readByte() != 0x30 {
 		panic(ExchangeError(this.Id + " readDhParam() expected SEQUENCE while reading DH_param file"))
 	}
-	readLen()
-	prime := readInt()
-	readInt() // generator
+	r.readLen()
+	prime := r.readInt()
+	r.readInt() // generator
 	return prime
+}
+
+type dhDerReader struct {
+	der []byte
+	pos int
+	id  string
+}
+
+func (r *dhDerReader) readByte() int {
+	if r.pos >= len(r.der) {
+		panic(ExchangeError(r.id + " readDhParam() unexpected end of the DH_param file"))
+	}
+	b := int(r.der[r.pos])
+	r.pos++
+	return b
+}
+
+func (r *dhDerReader) readLen() int {
+	length := r.readByte()
+	if length&0x80 != 0 {
+		n := length & 0x7f
+		length = 0
+		for i := 0; i < n; i++ {
+			length = (length << 8) | r.readByte()
+		}
+	}
+	return length
+}
+
+func (r *dhDerReader) readInt() string {
+	if r.readByte() != 0x02 {
+		panic(ExchangeError(r.id + " readDhParam() expected INTEGER while reading DH_param file"))
+	}
+	length := r.readLen()
+	if r.pos+length > len(r.der) {
+		panic(ExchangeError(r.id + " readDhParam() unexpected end of the DH_param file"))
+	}
+	hexValue := hex.EncodeToString(r.der[r.pos : r.pos+length])
+	r.pos += length
+	return strings.TrimPrefix(hexValue, "00") // strip sign byte
 }
 
 // ModPow returns (base ^ exponent) mod modulus; arguments may be *big.Int, integers, decimal or 0x-prefixed hex strings, result is a decimal string (same form as ConvertToBigInt)

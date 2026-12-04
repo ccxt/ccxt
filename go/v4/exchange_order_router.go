@@ -259,8 +259,12 @@ func NewOrderRouter(config map[string]any) (*OrderRouter, error) {
 		httpClient: &http.Client{},
 	}
 	router.Transport = router.Request
-	router.NowMs = func() float64 { return float64(time.Now().UnixMilli()) }
+	router.NowMs = orderRouterNowMs
 	return router, nil
+}
+
+func orderRouterNowMs() float64 {
+	return float64(time.Now().UnixMilli())
 }
 
 //  ---------------------------------------------------------------------------
