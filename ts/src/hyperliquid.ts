@@ -1561,6 +1561,7 @@ export default class hyperliquid extends Exchange {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1585,7 +1586,10 @@ export default class hyperliquid extends Exchange {
             'last': this.safeNumber (ticker, 'price'),
             'bid': this.safeNumber (bidAsk, 0),
             'ask': this.safeNumber (bidAsk, 1),
+            'baseVolume': this.safeNumber (ticker, 'dayBaseVlm'),
             'quoteVolume': this.safeNumber (ticker, 'dayNtlVlm'),
+            'markPrice': this.safeNumber (ticker, 'markPx'),
+            'indexPrice': this.safeNumber (ticker, 'oraclePx'),
             'info': ticker,
         }, marketResolved);
     }
