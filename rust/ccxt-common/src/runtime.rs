@@ -14,20 +14,7 @@ use crate::Value;
 use indexmap::IndexMap as HashMap;
 use std::sync::Arc;
 
-// ── numeric / arithmetic ─────────────────────────────────────────────────────
-
-/// `as_f64` for the typed `in_array` needles (numbers, numeric strings and bools read as a number).
-pub(crate) fn value_as_f64(v: &Value) -> Option<f64> { as_f64(v) }
-
-fn as_f64(v: &Value) -> Option<f64> {
-    match v {
-        Value::Int(n)   => Some(*n as f64),
-        Value::Float(f) => Some(*f),
-        Value::Str(s)   => s.parse().ok(),
-        Value::Bool(b)  => Some(if *b { 1.0 } else { 0.0 }),
-        _ => None,
-    }
-}
+// ── stringification ──────────────────────────────────────────────────────────
 
 pub fn stringify_param(v: &Value) -> String { stringify_simple(v) }
 

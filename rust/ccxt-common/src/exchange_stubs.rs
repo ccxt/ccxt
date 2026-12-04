@@ -44,7 +44,7 @@ impl InArrayNeedle for bool {
     fn needle_eq(&self, x: &Value) -> bool {
         match x {
             Value::Bool(y) => y == self,
-            _ => crate::runtime::value_as_f64(x) == Some(if *self { 1.0 } else { 0.0 }),
+            _ => x.as_f64() == Some(if *self { 1.0 } else { 0.0 }),
         }
     }
 }
@@ -52,7 +52,7 @@ impl InArrayNeedle for f64 {
     fn needle_eq(&self, x: &Value) -> bool {
         match x {
             Value::Float(y) => y == self,
-            _ => crate::runtime::value_as_f64(x) == Some(*self),
+            _ => x.as_f64() == Some(*self),
         }
     }
 }
@@ -60,7 +60,7 @@ impl InArrayNeedle for str {
     fn needle_eq(&self, x: &Value) -> bool {
         match x {
             Value::Str(y) => y.as_ref() == self,
-            _ => matches!((crate::runtime::value_as_f64(x), self.parse::<f64>().ok()), (Some(a), Some(b)) if a == b),
+            _ => matches!((x.as_f64(), self.parse::<f64>().ok()), (Some(a), Some(b)) if a == b),
         }
     }
 }
@@ -74,7 +74,7 @@ impl InArrayNeedle for i64 {
     fn needle_eq(&self, x: &Value) -> bool {
         match x {
             Value::Int(y) => y == self,
-            _ => crate::runtime::value_as_f64(x) == Some(*self as f64),
+            _ => x.as_f64() == Some(*self as f64),
         }
     }
 }
@@ -745,7 +745,7 @@ pub fn enqueue_spawn(name: &str, args: Vec<Value>) {
 /// of `delay`. Used for the venues' periodic self-rescheduling loops
 /// (`keepAliveListenKey`, token refresh, …), which must fire on their own
 /// cadence rather than on the next inbound frame.
-pub fn enqueue_spawn_after(name: &str, args: Vec<Value>, ms: i64) {
+fn enqueue_spawn_after(name: &str, args: Vec<Value>, ms: i64) {
     let due_at = std::time::Instant::now() + std::time::Duration::from_millis(ms.max(0) as u64);
     SPAWN_QUEUE.with(|q| {
         q.borrow_mut().push(QueuedSpawn {
@@ -992,7 +992,6 @@ impl Exchange {
     pub fn safe_list_k_or_o(&self, obj: impl crate::value::KeyRead, key: &str, d: impl std::borrow::Borrow<Value>) -> Option<crate::value::List> { self.safe_list_k_o(obj, key).or_else(|| if let Value::Arr(a) = d.borrow() { Some(a.clone()) } else { None }) }
     pub fn safe_dict_or(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, d: impl std::borrow::Borrow<Value>) -> crate::value::Dict { self.safe_dict_or_o(obj, key, d).unwrap_or_default() }
     pub fn safe_dict_or_o(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, d: impl std::borrow::Borrow<Value>) -> Option<crate::value::Dict> { if let Value::Dict(m) = self.safe_value(obj, scalar_key(&key), &[]) { Some(m) } else if let Value::Dict(m) = d.borrow() { Some(std::sync::Arc::clone(m)) } else { None } }
-    pub fn safe_list_or(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, d: impl std::borrow::Borrow<Value>) -> crate::value::List { self.safe_list_or_o(obj, key, d).unwrap_or_default() }
     pub fn safe_list_or_o(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, d: impl std::borrow::Borrow<Value>) -> Option<crate::value::List> { self.safe_list_o(obj, key).or_else(|| if let Value::Arr(a) = d.borrow() { Some(a.clone()) } else { None }) }
 
     /// Twins of `safe_dict2` / `safe_list2`: the first key's member that is a map / list, else the second's, else the
@@ -1001,8 +1000,7 @@ impl Exchange {
     pub fn safe_dict2_t(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value) -> crate::value::Dict { self.safe_dict2_o(obj, k1, k2).unwrap_or_default() }
     pub fn safe_list2_o(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value) -> Option<crate::value::List> { let r = |k: Value| obj.read(&Value::Str(key_str(&k).into())); if let Value::Arr(a) = r(k1) { Some(a) } else if let Value::Arr(a) = r(k2) { Some(a) } else { None } }
     pub fn safe_list2_t(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value) -> crate::value::List { self.safe_list2_o(obj, k1, k2).unwrap_or_default() }
-    pub fn safe_list2_or_o(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, d: Value) -> Option<crate::value::List> { match (self.safe_list2_o(obj, k1, k2), d) { (Some(a), _) | (None, Value::Arr(a)) => Some(a), _ => None } }
-    pub fn safe_list2_or(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, d: Value) -> crate::value::List { self.safe_list2_or_o(obj, k1, k2, d).unwrap_or_default() }
+    pub fn safe_list2_or(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, d: Value) -> crate::value::List { match (self.safe_list2_o(obj, k1, k2), d) { (Some(a), _) | (None, Value::Arr(a)) => a, _ => Default::default() } }
 
     pub fn safe_value(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, optional_args: &[Value]) -> Value {
         // Match TS `prop` semantics: an empty string is treated as
@@ -1251,27 +1249,6 @@ impl Exchange {
         cased_or_default(self.safe_string_n_opt(obj, keys, &[]), true, optional_args)
     }
 
-    /// `super.X(...)` from derived exchanges — routes back to the base
-    /// Exchange impl. These stubs return Value::Null; they exist so
-    /// transpiled `self.super_X()` calls type-check.
-    pub fn super_currency(&self, _code: Option<&str>) -> Value {
-        Value::Null
-    }
-    pub fn super_handle_errors(
-        &self,
-        _code: Value,
-        _reason: Value,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-        _response: Value,
-        _request_headers: Value,
-        _request_body: Value,
-    ) -> Value {
-        Value::Null
-    }
-
     // ── request bookkeeping (hand-written, above the transpile marker) ──
     // These live above the `METHODS BELOW THIS LINE ...` marker in
     // `ts/src/base/Exchange.ts` (plain assignments in most languages), so
@@ -1371,9 +1348,6 @@ impl Exchange {
             crate::runtime::get_arg(args, 1, Value::Null),
         )
     }
-    pub fn safe_order_tracker(&self, _args: &[Value]) -> Value {
-        Value::Null
-    }
     pub async fn un_watch(&mut self, _topic: Value, _args: &[Value]) -> Value {
         Value::Null
     }
@@ -1424,12 +1398,6 @@ impl Exchange {
             None => Value::Null,
         }
     }
-    /// `loadOrderBook` — WS helper used by some bookkeeping methods.
-    /// Stubbed identically to the unwatch flow.
-    pub async fn load_order_book(&mut self, _args: &[Value]) -> Value {
-        Value::Null
-    }
-
     // ── hand-written base helpers ──────────────────────────────────────────
     // These live above the `METHODS BELOW THIS LINE ARE TRANSPILED` marker in
     // ts/src/base/Exchange.ts, so they are language-specific hand-written code
@@ -1457,12 +1425,6 @@ impl Exchange {
                 .join(" ");
             panic!("{}", crate::exchange_errors::create_error(&stringify_param(error_class), message));
         }
-    }
-
-    /// `checkRequiredDependencies()` — a no-op in Rust; all crypto deps are
-    /// compiled in.
-    pub fn check_required_dependencies(&self) -> Value {
-        Value::Null
     }
 
     /// `randNumber(size)` — a random integer with `size` decimal digits.
@@ -1523,19 +1485,6 @@ impl Exchange {
             ),
             _ => content,
         }
-    }
-
-    /// `binaryConcatArray(arrayOfChunks)` — concatenates hex-string chunks.
-    pub fn binary_concat_array(&self, arr: Value) -> Value {
-        let mut out = String::new();
-        if let Value::Arr(items) = &arr {
-            for it in items.iter() {
-                if let Value::Str(s) = it {
-                    out.push_str(s);
-                }
-            }
-        }
-        Value::Str(out.into())
     }
 
     /// `uuid5(namespace, name)` — RFC-4122 v5 (SHA-1 based) UUID.
@@ -1676,11 +1625,6 @@ impl Exchange {
                 "{id} {what}() signing is not implemented in the Rust port yet"
             ).into(),))
         );
-    }
-
-    /// `axolotl(payload, hexKey, ed25519)` — curve25519 signing (Waves exchange).
-    pub fn axolotl(&self, _payload: Value, _hex_key: Value, _ed25519: Value) -> Value {
-        self.crypto_not_supported("axolotl")
     }
 
     /// `retrieveStarkAccount(signature, accountClassHash, accountProxyClassHash)`.
@@ -2836,9 +2780,6 @@ impl Exchange {
         Value::Map(m)
     }
 
-    pub fn base16ToBinary(&self, hex: Value, optional_args: &[Value]) -> crate::value::Bytes {
-        self.base16_to_binary(hex, optional_args)
-    }
     pub fn base58_to_binary(&self, s: Value, _optional_args: &[Value]) -> crate::value::Bytes {
         match &s {
             Value::Str(s) => crate::value::Bytes::of(&base58_decode(s).unwrap_or_default()),
@@ -2954,9 +2895,6 @@ impl Exchange {
             out.extend(crate::exchange::value_to_bytes(v));
         }
         crate::value::Bytes::of(&out)
-    }
-    pub fn stringToBase64(&self, s: Value, optional_args: &[Value]) -> String {
-        self.string_to_base64(s, optional_args)
     }
     /// `binaryToString(buffer)` — decodes a byte buffer as UTF-8.
     pub fn binary_to_string(&self, b: impl Into<Value>, _optional_args: &[Value]) -> String {
@@ -3112,7 +3050,7 @@ impl Exchange {
         format!("0x{}", crate::exchange::hex_encode(&hash[12..32]))
     }
     /// ensures the file path has a whitelisted extension, so users are safeguarded from arbitrary file access
-    pub fn ensure_whitelisted_file(&self, p: &Value) {
+    fn ensure_whitelisted_file(&self, p: &Value) {
         let path = match p {
             Value::Str(s) => s.to_string(),
             _ => panic!("invalid file path: {}", stringify_param(p)),
@@ -3157,12 +3095,6 @@ impl Exchange {
             "{}/",
             std::env::temp_dir().to_string_lossy().trim_end_matches('/')
         ).into())
-    }
-    pub fn get_property(&self, obj: Value, key: Value) -> Value {
-        match obj {
-            Value::Dict(m) => m.get(stringify_param(&key).as_str()).cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        }
     }
     pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
         let infix = match optional_args.get(0) {
@@ -3588,34 +3520,6 @@ impl Exchange {
     ) -> Value {
         self.socks_proxy_callback.clone()
     }
-    pub fn ws_proxy_callback_fn(
-        &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-    ) -> Value {
-        Value::Null
-    }
-    pub fn wss_proxy_callback_fn(
-        &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-    ) -> Value {
-        Value::Null
-    }
-    pub fn ws_socks_proxy_callback_fn(
-        &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-    ) -> Value {
-        Value::Null
-    }
-
     pub fn init_throttler(&mut self) { /* stub */
     }
     /// Leaky-bucket rate limiter, mirroring `ts/src/base/functions/throttle.ts`.
