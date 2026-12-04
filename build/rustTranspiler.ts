@@ -5,6 +5,7 @@ import { basename } from 'path';
 import { createFolderRecursively, overwriteFile, writeFile, checkCreateFolder } from './fsLocal.js';
 import { platform } from 'process';
 import fs from 'fs';
+import { generateRustSharedSessions, sharedRustVenues } from './generateRustWrappers.js';
 import log from 'ololog';
 import ansi from 'ansicolor';
 import { isMainEntry } from "./transpile.js";
@@ -5506,56 +5507,84 @@ export class RustTranspilerBuilder {
         return out;
     }
 
-    promoteSelfMutMethods(content: string, extraMutSeeds?: Set<string>, wsSeeds = false): string {
-        // Single pass over the source mapping each fn → its body slice.
-        // Iterate until a fixed point: any caller of a known-mut method
-        // also becomes mut. Without this, `handle_message(&self, …)`
-        // that calls `self.handle_order(...)` (which mutates) stays
-        // `&self` and the borrow-check fails inside the body.
-        type Fn = { name: string; selfStart: number; bodyStart: number; bodyEnd: number };
-        const fns: Fn[] = [];
-        const headRe = /\b(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\s*&self\b/g;
-        let m: RegExpExecArray | null;
-        while ((m = headRe.exec(content)) !== null) {
-            const selfStart = content.indexOf('&self', m.index);
-            const braceIdx  = content.indexOf('{', selfStart);
-            if (braceIdx < 0) continue;
-            let depth = 1, j = braceIdx + 1, inStr = false, escape = false;
-            while (j < content.length && depth > 0) {
-                const c = content[j];
-                if (escape) { escape = false; j++; continue; }
-                if (c === '\\' && inStr) { escape = true; j++; continue; }
-                if (c === '"') { inStr = !inStr; j++; continue; }
-                if (!inStr) {
-                    // Skip line comments (`// … \n`) and block comments
-                    // (`/* … */`). Transpiled parse-methods carry doc-comments
-                    // with JSON examples whose `{`/`}` are unbalanced; counting
-                    // them made the body scan overshoot into a later async
-                    // method, falsely promoting the receiver to `&mut self`
-                    // (and forcing the unsound `&`→`&mut` dispatch cast).
-                    if (c === '/' && content[j + 1] === '/') {
-                        j += 2;
-                        while (j < content.length && content[j] !== '\n') j++;
-                        continue;
-                    }
-                    if (c === '/' && content[j + 1] === '*') {
-                        j += 2;
-                        while (j < content.length && !(content[j] === '*' && content[j + 1] === '/')) j++;
-                        j += 2;
-                        continue;
-                    }
-                    // Skip char literals (`'{'`, `'}'`, `'\''`) so a brace
-                    // character isn't miscounted.
-                    if (c === "'" && content[j + 2] === "'" && content[j + 1] !== '\\') { j += 3; continue; }
-                    if (c === "'" && content[j + 1] === '\\' && content[j + 3] === "'") { j += 4; continue; }
-                    if (c === '{') depth++;
-                    else if (c === '}') depth--;
+    /** Offset-preserving code mask for receiver/borrow analysis, including Rust
+     * raw strings, char literals (not lifetimes), and nested block comments. */
+    private selfMutationCode(content: string): string {
+        const out = content.split('');
+        const blank = (from: number, to: number) => {
+            for (let j = from; j < to; j++) if (out[j] !== '\n' && out[j] !== '\r') out[j] = ' ';
+        };
+        for (let i = 0; i < content.length;) {
+            let end = i;
+            if (content.startsWith('//', i)) {
+                const newline = content.indexOf('\n', i);
+                end = newline < 0 ? content.length : newline;
+            } else if (content.startsWith('/*', i)) {
+                let depth = 1;
+                end = i + 2;
+                while (end < content.length && depth > 0) {
+                    if (content.startsWith('/*', end)) { depth++; end += 2; }
+                    else if (content.startsWith('*/', end)) { depth--; end += 2; }
+                    else end++;
                 }
-                if (depth === 0) break;
-                j++;
+            } else {
+                const raw = /[rbc]/.test(content[i]) && !/[A-Za-z0-9_]/.test(content[i - 1] ?? '')
+                    ? /^(?:br|cr|r)(#*)"/.exec(content.slice(i)) : null;
+                if (raw !== null) {
+                    const terminator = '"' + raw[1];
+                    const close = content.indexOf(terminator, i + raw[0].length);
+                    end = close < 0 ? content.length : close + terminator.length;
+                } else if (content[i] === '"') {
+                    end = RustTranspilerBuilder.skipRustStringLiteral(content, i);
+                } else if (content[i] === "'") {
+                    const char = /^'(?:[^'\\\r\n]|\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|[^\r\n]))'/.exec(content.slice(i));
+                    if (char !== null) end = i + char[0].length;
+                }
             }
-            fns.push({ name: m[1], selfStart, bodyStart: braceIdx, bodyEnd: j + 1 });
+            if (end > i) { blank(i, end); i = end; }
+            else i++;
         }
+        return out.join('');
+    }
+
+    private selfMethodScopes(content: string) {
+        const masked = this.selfMutationCode(content);
+        const methods: Array<{ name: string, selfStart: number, selfEnd: number, isMut: boolean, bodyStart: number, bodyEnd: number }> = [];
+        const head = /\bfn\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{};]*?>\s*)?\(/g;
+        for (let m; (m = head.exec(masked)) !== null;) {
+            const open = head.lastIndex - 1;
+            const paramsEnd = containerOpClose(masked, open);
+            if (paramsEnd < 0) continue;
+            const receiver = /^\s*(&\s*(?:'[A-Za-z_][A-Za-z0-9_]*\s+)?(?:mut\s+)?self)\b/.exec(masked.slice(open + 1, paramsEnd));
+            let bodyStart = paramsEnd + 1;
+            while (bodyStart < masked.length && masked[bodyStart] !== '{' && masked[bodyStart] !== ';') {
+                if (masked[bodyStart] === '(' || masked[bodyStart] === '[') {
+                    const end = containerOpClose(masked, bodyStart);
+                    if (end < 0) break;
+                    bodyStart = end + 1;
+                } else bodyStart++;
+            }
+            if (masked[bodyStart] !== '{') continue;
+            const close = containerOpClose(masked, bodyStart);
+            if (close < 0) continue;
+            head.lastIndex = close + 1;
+            if (receiver === null) continue;
+            const selfStart = open + 1 + receiver[0].indexOf('&');
+            methods.push({ name: m[1], selfStart, selfEnd: selfStart + receiver[1].length,
+                isMut: /\bmut\b/.test(receiver[1]), bodyStart, bodyEnd: close + 1 });
+        }
+        return { masked, methods };
+    }
+
+    private selfFieldCoercions(masked: string) {
+        const sites: Array<{ start: number, end: number, place: string }> = [];
+        const rx = /\bunsafe\s*\{\s*(?:crate::runtime::)?coerce_value_to_mut\s*\(\s*&\s*(self(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_]*)+)\s*\)\s*\}/g;
+        for (const m of masked.matchAll(rx)) sites.push({ start: m.index!, end: m.index! + m[0].length, place: m[1].replace(/\s+/g, '') });
+        return sites;
+    }
+
+    promoteSelfMutMethods(content: string, extraMutSeeds?: Set<string>, wsSeeds = false): string {
+        const { masked, methods: fns } = this.selfMethodScopes(content);
         // Seed mutSet with known base methods that take `&mut self`.
         // These don't appear in our own `fns` scan since they live in
         // `exchange_generated.rs` / `exchange_stubs.rs`, but call sites
@@ -5582,6 +5611,7 @@ export class RustTranspilerBuilder {
         if (extraMutSeeds) {
             for (const name of extraMutSeeds) mutSet.add(name);
         }
+        if (wsSeeds) for (const f of fns) if (f.isMut) mutSet.add(f.name);
         // Seed: every fn that directly assigns to `self.<field>`, mutates a
         // field through a `&mut self.<field>` reference (add_element_to_object /
         // set_value / append_to_array — how WS handlers update their orderbook/
@@ -5593,13 +5623,13 @@ export class RustTranspilerBuilder {
         const refMutRe = /&mut\s+self\.[a-zA-Z_]/;
         const dispatchRe = /\.call\(&\[/;
         for (const f of fns) {
-            const body = content.slice(f.bodyStart, f.bodyEnd);
+            const body = masked.slice(f.bodyStart, f.bodyEnd);
             // The `&mut self.field` / `.call(&[` seeds are WS-only: they promote
             // handle_* cache handlers (and the dispatch entry points) so their
             // writes persist. Gated to WS so the REST/prediction transpile — and
             // its long-green output — is byte-for-byte unchanged.
             const seeded = directMutRe.test(body)
-                || (wsSeeds && (refMutRe.test(body) || dispatchRe.test(body)));
+                || (wsSeeds && (refMutRe.test(body) || dispatchRe.test(body) || this.selfFieldCoercions(body).length > 0));
             if (seeded) mutSet.add(f.name);
         }
         // Fixed-point: any fn that calls a known-mut method joins the set.
@@ -5608,11 +5638,11 @@ export class RustTranspilerBuilder {
             changed = false;
             for (const f of fns) {
                 if (mutSet.has(f.name)) continue;
-                const body = content.slice(f.bodyStart, f.bodyEnd);
+                const body = masked.slice(f.bodyStart, f.bodyEnd);
                 for (const mutName of mutSet) {
                     // `self.parent.<m>(…)` (WS calling into its REST
                     // parent) needs `&mut self` just like `self.<m>(…)`.
-                    if (new RegExp(`\\bself\\.(?:parent\\.)?${mutName}\\s*\\(`).test(body)) {
+                    if (new RegExp(`\\bself\\s*\\.\\s*(?:parent\\s*\\.\\s*)*${mutName}\\s*\\(`).test(body)) {
                         mutSet.add(f.name);
                         changed = true;
                         break;
@@ -5625,8 +5655,9 @@ export class RustTranspilerBuilder {
         const sorted = [...fns].sort((a, b) => b.selfStart - a.selfStart);
         let out = content;
         for (const f of sorted) {
-            if (!mutSet.has(f.name)) continue;
-            out = out.slice(0, f.selfStart) + '&mut self' + out.slice(f.selfStart + '&self'.length);
+            if (f.isMut || !mutSet.has(f.name)) continue;
+            const receiver = content.slice(f.selfStart, f.selfEnd).replace(/\bself$/, 'mut self');
+            out = out.slice(0, f.selfStart) + receiver + out.slice(f.selfEnd);
         }
         return out;
     }
@@ -7731,124 +7762,71 @@ export class RustTranspilerBuilder {
     }
 
     stripMutSelfFieldClones(content: string): string {
-        const fnRe = /\bpub\s+(?:async\s+)?fn\s+[a-zA-Z_][a-zA-Z0-9_]*\s*\(\s*&mut self\b/g;
-        let out = '';
-        let last = 0;
-        let m: RegExpExecArray | null;
-        while ((m = fnRe.exec(content)) !== null) {
-            const braceIdx = content.indexOf('{', m.index + m[0].length);
-            if (braceIdx < 0) break;
-            let depth = 1, j = braceIdx + 1, inStr = false, escape = false;
-            while (j < content.length && depth > 0) {
-                const c = content[j];
-                if (escape) { escape = false; j++; continue; }
-                if (c === '\\' && inStr) { escape = true; j++; continue; }
-                if (c === '"') { inStr = !inStr; j++; continue; }
-                // Skip `//` line comments — exchange .rs files keep TS's
-                // documentation comments verbatim, and many include a `{`
-                // in the JSON example (e.g. `// "data": {`). Counting
-                // those as opens would leave the depth unbalanced and the
-                // outer loop would `break` mid-file, skipping all
-                // subsequent functions (silently — that's how kucoin's
-                // fetch_deposit_addresses_by_network kept its broken
-                // `&mut self.options.clone()`).
-                if (!inStr && c === '/' && content[j + 1] === '/') {
-                    const nl = content.indexOf('\n', j);
-                    j = nl < 0 ? content.length : nl + 1;
-                    continue;
-                }
-                if (!inStr) { if (c === '{') depth++; else if (c === '}') depth--; }
-                if (depth === 0) break;
-                j++;
+        const { masked, methods } = this.selfMethodScopes(content);
+        const edits: Edit[] = [];
+        for (const method of methods) {
+            if (!method.isMut) continue;
+            const body = masked.slice(method.bodyStart, method.bodyEnd);
+            for (const m of body.matchAll(/&mut\s+self\.([A-Za-z_][A-Za-z0-9_]*)\.clone\(\)/g)) {
+                edits.push({ start: method.bodyStart + m.index!, end: method.bodyStart + m.index! + m[0].length, text: `&mut self.${m[1]}` });
             }
-            if (depth !== 0) break;
-            const body = content.slice(braceIdx, j + 1)
-                .replace(/&mut self\.([a-zA-Z_][a-zA-Z0-9_]*)\.clone\(\)/g, '&mut self.$1');
-            out += content.slice(last, braceIdx) + body;
-            last = j + 1;
-            fnRe.lastIndex = last;
         }
-        out += content.slice(last);
+        let out = content;
+        for (const edit of edits.reverse()) out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
         return out;
     }
 
     /**
-     * Undo the `&self` encoding of a nested-key write once the enclosing method
-     * has become `&mut self`. `this.options['k1'][k2] = v` in a `&self` method
-     * is emitted as a forged borrow —
-     * `get_value_mut(unsafe { crate::runtime::coerce_value_to_mut(&self.options) }, &k1)` —
-     * while the same write in a `&mut self` method can borrow the real field:
-     * `get_value_mut(&mut self.options, &k1)`. Same field, same `get_value_mut`
-     * (both reach `Arc::make_mut` for a dict), no cast. Receiver promotion runs
-     * before this pass, so handlers that `stripMutSelfFieldClones` saw as `&self`
-     * are covered too.
-     * Stays a cast when an arg after the receiver of the same
-     * `add_element_to_object` call mentions `self`: `&mut self.<field>` plus a
-     * whole-`self` borrow in the same call is E0502.
+     * Lower forged self-field borrows only within mutable methods and a known
+     * nonescaping mutation region. Do not move arguments or branch bodies:
+     * borrowed results and evaluation order make generic hoisting unsound.
      */
-    nativeMutSelfCoerceMutSites(content: string): string {
-        const rx = /get_value_mut\(\s*unsafe \{ crate::runtime::coerce_value_to_mut\(&self\.([a-zA-Z_][a-zA-Z0-9_]*)\) \}\s*,/g;
-        const rewriteBody = (body: string): string => body.replace(rx, (match: string, field: string, offset: number) => {
-            // Walk back to the opener of the enclosing `add_element_to_object(…)`.
-            let depth = 0;
-            let opener = -1;
-            for (let k = offset - 1; k >= 0; k--) {
-                const c = body[k];
-                if (c === ')') depth++;
-                else if (c === '(') {
-                    if (depth > 0) depth--;
-                    else if (body.slice(Math.max(0, k - 21), k) === 'add_element_to_object') { opener = k; break; }
+    nativeMutSelfCoerceMutSites(content: string, reportUnsupported = false): string {
+        const { masked, methods } = this.selfMethodScopes(content);
+        const edits: Edit[] = [];
+        const retained: string[] = [];
+        for (const method of methods) {
+            const body = masked.slice(method.bodyStart, method.bodyEnd);
+            for (const site of this.selfFieldCoercions(body)) {
+                let from = site.start;
+                let to = site.end;
+                let region: [number, number] | undefined;
+                // Follow only first-argument get_value_mut chains; their
+                // mutable result must end at a known mutation or if-let body.
+                while (method.isMut) {
+                    const call = /(?<![A-Za-z0-9_:.])(?:crate::(?:runtime|value)::)?(get_value_mut|add_element_to_object)\s*\(\s*(?:&mut\s*)?$/.exec(body.slice(0, from));
+                    if (call === null) break;
+                    const open = call.index + call[0].indexOf('(');
+                    const close = containerOpClose(body, open);
+                    if (close < to || !/^\s*,/.test(body.slice(to, close))) break;
+                    from = call.index;
+                    to = close + 1;
+                    if (call[1] === 'add_element_to_object') { region = [from, to]; break; }
                 }
-            }
-            if (opener < 0) return match;
-            // Balance to that call's closing `)`.
-            let d = 1, j = opener + 1, inStr = false, escape = false;
-            while (j < body.length && d > 0) {
-                const c = body[j];
-                if (escape) { escape = false; j++; continue; }
-                if (c === '\\' && inStr) { escape = true; j++; continue; }
-                if (c === '"') { inStr = !inStr; j++; continue; }
-                if (!inStr) {
-                    if (c === '(') d++;
-                    else if (c === ')') d--;
+                if (method.isMut && region === undefined) {
+                    const binding = /\bif\s+let\s+(?:crate::)?Value::(?:Dict|Arr)\s*\(\s*(?:mut\s+)?[A-Za-z_][A-Za-z0-9_]*\s*\)\s*=\s*$/.exec(body.slice(0, from));
+                    const block = /^\s*\{/.exec(body.slice(to));
+                    if (binding !== null && block !== null) {
+                        const open = to + block[0].length - 1;
+                        const close = containerOpClose(body, open);
+                        if (close >= 0) region = [binding.index, close + 1];
+                    }
                 }
-                if (d === 0) break;
-                j++;
-            }
-            if (d !== 0) return match;
-            // Args after the receiver: a bare `self` there (method call, field
-            // read) collides with `&mut self.<field>`.
-            if (/\bself\b/.test(body.slice(offset + match.length, j))) return match;
-            return `get_value_mut(&mut self.${field},`;
-        });
-        const fnRe = /\bpub\s+(?:async\s+)?fn\s+[a-zA-Z_][a-zA-Z0-9_]*\s*\(\s*&mut self\b/g;
-        let out = '';
-        let last = 0;
-        let m: RegExpExecArray | null;
-        while ((m = fnRe.exec(content)) !== null) {
-            const braceIdx = content.indexOf('{', m.index + m[0].length);
-            if (braceIdx < 0) break;
-            let depth = 1, j = braceIdx + 1, inStr = false, escape = false;
-            while (j < content.length && depth > 0) {
-                const c = content[j];
-                if (escape) { escape = false; j++; continue; }
-                if (c === '\\' && inStr) { escape = true; j++; continue; }
-                if (c === '"') { inStr = !inStr; j++; continue; }
-                if (!inStr && c === '/' && content[j + 1] === '/') {
-                    const nl = content.indexOf('\n', j);
-                    j = nl < 0 ? content.length : nl + 1;
+                const competingSelf = region !== undefined
+                    && /\bself\b/.test(body.slice(region[0], site.start) + body.slice(site.end, region[1]));
+                if (!method.isMut || region === undefined || competingSelf) {
+                    const reason = !method.isMut ? 'immutable receiver'
+                        : region === undefined ? 'unsupported or escaping mutation expression'
+                            : 'mutation region also borrows self';
+                    retained.push(`${method.name}: ${site.place} (${reason})`);
                     continue;
                 }
-                if (!inStr) { if (c === '{') depth++; else if (c === '}') depth--; }
-                if (depth === 0) break;
-                j++;
+                edits.push({ start: method.bodyStart + site.start, end: method.bodyStart + site.end, text: `&mut ${site.place}` });
             }
-            if (depth !== 0) break;
-            out += content.slice(last, braceIdx) + rewriteBody(content.slice(braceIdx, j + 1));
-            last = j + 1;
-            fnRe.lastIndex = last;
         }
-        out += content.slice(last);
+        if (reportUnsupported && retained.length > 0) log.yellow('[rust] retained self-field coercions:\n' + [...new Set(retained)].join('\n'));
+        let out = content;
+        for (const edit of edits.reverse()) out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
         return out;
     }
 
@@ -9004,7 +8982,7 @@ ${fallthrough}
             // drains and awaits them right after `handle_message`, same as `this.spawn(...)`.
             if (fact.isAsync) {
                 seen.add(name);
-                arms.push(`            "${name}" => { crate::exchange_stubs::enqueue_spawn("${name}", args.to_vec()); crate::Value::Null },`);
+                arms.push(`            "${name}" => { self.enqueue_spawn("${name}", args.to_vec()); crate::Value::Null },`);
                 continue;
             }
             if (sig.ret !== 'void' && sig.ret !== 'value' && !rustDispatch.isKeptReturn(sig.ret)) continue;
@@ -9367,7 +9345,7 @@ ${arms.join('\n')}
         );
         // Receivers are final now: a nested-key write the clone-strip had to
         // encode as `coerce_value_to_mut(&self.<field>)` can use the real field.
-        content = this.nativeMutSelfCoerceMutSites(content);
+        content = this.nativeMutSelfCoerceMutSites(content, ws);
         // Some transpiled WS methods (`fetch_order_book_snapshot`,
         // `keep_alive_listen_key`, …) have a `-> Value` signature but
         // a `()` body — TS used `Promise<void>` / no explicit return.
@@ -12008,7 +11986,8 @@ impl std::ops::DerefMut for ${coreName} {
     async transpileWS(force = false) {
         const tsFolder = './ts/src/pro';
         const inputExchanges = process.argv.slice(2).filter(x => !x.startsWith('--'));
-        const options = { rustFolder: EXCHANGES_WS_FOLDER, exchanges: inputExchanges };
+        const exchanges = inputExchanges.length === 0 ? [] : [ ...new Set ([ ...inputExchanges, ...sharedRustVenues ]) ];
+        const options = { rustFolder: EXCHANGES_WS_FOLDER, exchanges };
         await this.transpileDerivedExchangeFiles(tsFolder, options, '.ts', force, true);
         this.writeRustRegistries();
     }
@@ -12972,11 +12951,86 @@ impl std::ops::DerefMut for ${coreName} {
 // ── CLI entry point ───────────────────────────────────────────────────────────
 
 // `tsx build/rustTranspiler.ts --self-test`: the final-text passes' own fixtures; prints every failure, exits 1 on any.
+function wsNestedMutationSelfTest(): string[] {
+    const builder = Object.create(RustTranspilerBuilder.prototype) as RustTranspilerBuilder;
+    const problems: string[] = [];
+    const ok = (condition: boolean, message: string) => { if (!condition) problems.push(message); };
+    const forged = 'unsafe { crate::runtime::coerce_value_to_mut(&self.options) }';
+    const write = `add_element_to_object(get_value_mut(${forged}, &key), &url, value);`;
+    const nativeWrite = `if let Value::Dict(dict) = ${forged} { Arc::make_mut(dict).insert(key, value); }`;
+    const fixture = `impl Venue {
+    pub fn caller(&self, url: Value) -> Value { self.request_id(url) }
+    pub fn request_id(&self, url: Value) -> Value {
+        let key = Value::Str("requestId".into());
+        let value = self.safe_integer(self.options.clone(), url.clone(), &[]);
+        ${nativeWrite}
+        value
+    }
+    pub fn nested(&self, key: Value, url: Value, value: Value) { ${write} }
+    pub fn caller_again(&self, url: Value) -> Value { self.caller(url) }
+    pub fn read_only(&self) -> Value {
+        // } pub fn fake(&self) { self.options = Value::Null;
+        /* outer { /* inner } */ self.options = Value::Null; */
+        let raw = br##" } " self.options = Value::Null; "##;
+        let ch = '}';
+        let escaped = '\\u{7b}';
+        self.safe_integer(self.options.clone(), Value::Null, &[])
+    }
+    pub fn explicit_mut(&mut self) {}
+    fn calls_explicit_mut(&self) { self.explicit_mut(); }
+}`;
+    const promoted = builder.promoteSelfMutMethods(fixture, undefined, true);
+    const lowered = builder.nativeMutSelfCoerceMutSites(promoted);
+    for (const name of ['request_id', 'caller', 'caller_again', 'nested', 'calls_explicit_mut']) {
+        ok(lowered.includes(`fn ${name}(&mut self`), `${name}: receiver/caller not promoted`);
+    }
+    ok(lowered.includes('fn read_only(&self)'), 'read-only helper was promoted');
+    ok(!lowered.includes('coerce_value_to_mut('), 'supported nested writes retained a forged borrow');
+    ok(lowered.includes('get_value_mut(&mut self.options, &key)'), 'helper-chain mutable place missing');
+    ok(lowered.includes('if let Value::Dict(dict) = &mut self.options'), 'native if-let mutable place missing');
+    ok(builder.nativeMutSelfCoerceMutSites(lowered) === lowered, 'borrow lowering is not idempotent');
+    ok(builder.promoteSelfMutMethods(lowered, undefined, true) === lowered, 'promotion is not idempotent');
+    ok(builder.promoteSelfMutMethods(`fn nested(&self) { ${write} }`) === `fn nested(&self) { ${write} }`, 'new nested-write seed leaked into REST mode');
+
+    const lifetime = `fn write<'a>(&'a self, key: Value, url: Value, value: Value) { ${write} }`;
+    ok(builder.promoteSelfMutMethods(lifetime, undefined, true).includes("fn write<'a>(&'a mut self"), 'receiver lifetime lost');
+    const declaration = `trait T { fn declared(&self); fn real(&self) { ${write} } }`;
+    const declarationOut = builder.promoteSelfMutMethods(declaration, undefined, true);
+    ok(declarationOut.includes('fn declared(&self);'), 'trait declaration consumed the next method');
+    ok(declarationOut.includes('fn real(&mut self)'), 'trait default method not promoted');
+
+    for (const [label, body] of [
+        ['borrowed key', `add_element_to_object(get_value_mut(${forged}, &self.options), &url, value);`],
+        ['borrowed value', `add_element_to_object(get_value_mut(${forged}, &key), &url, self.id.clone());`],
+        ['borrow in if-let body', `if let Value::Dict(dict) = ${forged} { Arc::make_mut(dict).insert(key, self.id.clone()); }`],
+        ['escaping reference', `let stored = ${forged}; consume(stored);`],
+        ['unknown consumer', `consume(${forged});`],
+    ]) {
+        const source = `fn f(&mut self) { ${body} }`;
+        ok(builder.nativeMutSelfCoerceMutSites(source) === source, `${label}: unsupported borrow was rewritten`);
+    }
+    const immutable = `fn f(&self) { ${write} }`;
+    ok(builder.nativeMutSelfCoerceMutSites(immutable) === immutable, 'immutable receiver was globally rewritten');
+    const ignored = `fn f(&mut self) {
+        // ${forged}
+        let text = r##"${forged} &mut self.options.clone()"##;
+        /* ${forged} */
+    }`;
+    ok(builder.nativeMutSelfCoerceMutSites(ignored) === ignored, 'comments or literals were rewritten');
+    ok(builder.stripMutSelfFieldClones(ignored) === ignored, 'clone cleanup rewrote a literal');
+    const cloneSource = 'fn f(&mut self) { get_value_mut(&mut self.options.clone(), &key); }\nfn g(&self) { get_value_mut(&mut self.options.clone(), &key); }';
+    const cloneOut = builder.stripMutSelfFieldClones(cloneSource);
+    ok(cloneOut.includes('fn f(&mut self) { get_value_mut(&mut self.options, &key); }'), 'private mutable method clone not stripped');
+    ok(cloneOut.includes('fn g(&self) { get_value_mut(&mut self.options.clone(), &key); }'), 'immutable method clone was stripped');
+    return problems;
+}
+
 function rustPassesSelfTest(): string[] {
     const problems: string[] = [];
     const lists: Record<string, () => string[]> = {
         nativeContainerOpsSelfTest, arrOnlyVecPushSelfTest, rustTypedLocalsSelfTest,
         nativeBoolCalleeSelfTest, rustVecPushInlineSelfTest,
+        wsNestedMutationSelfTest,
     };
     for (const [name, fn] of Object.entries(lists)) for (const p of fn()) problems.push(`${name}: ${p}`);
     if (mapParamDispatchSelfTest() !== 0) problems.push('mapParamDispatchSelfTest');
@@ -13029,6 +13083,11 @@ if (isMainEntry(import.meta.url)) {
         t.transpileTestsMain('./rust/tests/src');
     } else {
         await t.transpileEverything(force, child, false);
+    }
+    // Shared workflows are derived from the final Rust AST, so regeneration
+    // preserves the original protocol logic and explicit ownership boundaries.
+    if (ws && !child) {
+        generateRustSharedSessions ();
     }
 }
 

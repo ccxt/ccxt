@@ -41,6 +41,13 @@ ccxt = "4.5.95"
 
 ```
 
+Rust Pro: `ccxt_pro::shared::Binance` / `Binanceusdm` are opt-in shared `&self` session handles;
+use `tokio::join!` for same-instance REST and watches. Clones share one session,
+and `close()` closes them all. Configure at construction or inspect synchronously
+with `with_core`; direct fields are not exposed. Other Rust venues and the
+low-level/dynamic visitor APIs remain single-owner. Crate-root `ccxt_pro::Binance`
+and `Binanceusdm` retain their concrete mutable API and `TypedExchange` support.
+
 ## AI Assistant Skills
 
 Install comprehensive language-specific skills for AI coding assistants (Claude Code, Cursor, Copilot, Windsurf, Codex, and 30+ others):

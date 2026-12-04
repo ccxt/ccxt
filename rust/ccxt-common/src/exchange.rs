@@ -47,7 +47,7 @@ static TIMINGS: std::sync::LazyLock<crate::value::OwnerThread<HttpTimings>> =
         crate::value::OwnerThread::spawn("ccxt-http-timings", HttpTimings::default())
     });
 
-fn timings_add(http_calls: u64, http_nanos: u64, json_nanos: u64) {
+pub(crate) fn timings_add(http_calls: u64, http_nanos: u64, json_nanos: u64) {
     TIMINGS.post(move |t| {
         t.http_calls += http_calls;
         t.http_nanos += http_nanos;
@@ -128,10 +128,15 @@ impl ThrottleHandle {
     /// Queues one request on the bucket's owner and returns once it has been
     /// served (which is what serializes concurrent callers on one instance).
     pub(crate) async fn wait(&self, refill_rate: f64, capacity: f64, delay_ms: f64, cost: f64) {
+        let done=self.queue(refill_rate,capacity,delay_ms,cost);
+        let _=done.await;
+    }
+
+    fn queue(&self,refill_rate:f64,capacity:f64,delay_ms:f64,cost:f64)->tokio::sync::oneshot::Receiver<()> {
         let (reply, done) = tokio::sync::oneshot::channel::<()>();
         let job = ThrottleJob { refill_rate, capacity, delay_ms, cost, reply };
-        if self.sender().send(job).is_err() { return; }
-        let _ = done.await;
+        let _=self.sender().send(job);
+        done
     }
 }
 
@@ -143,6 +148,8 @@ fn now_ms() -> i64 {
 }
 
 pub struct Internals {
+    pub(crate) ws_scope: crate::pro::ws_client::ClientScope,
+    pub(crate) ws_jobs: crate::pro::deferred::DeferredQueue,
     pub http_client:    Option<reqwest::Client>,
     /// `validateServerSsl` the cached `http_client` was built with, so a later flip rebuilds it.
     pub http_client_validates_ssl: bool,
@@ -297,6 +304,8 @@ impl Clone for Internals {
 impl Default for Internals {
     fn default() -> Self {
         Self {
+            ws_scope: crate::pro::ws_client::ClientScope::default(),
+            ws_jobs: crate::pro::deferred::DeferredQueue::default(),
             http_client:      None,
             http_client_validates_ssl: true,
             describe_cb:      None,
@@ -655,6 +664,16 @@ fn base_http_exceptions() -> Value {
 }
 
 impl Exchange {
+    #[doc(hidden)]
+    pub fn prepare_throttle(&self,cost:&[Value])->Option<tokio::sync::oneshot::Receiver<()>> {
+        if self.enableRateLimit!=Value::Bool(true){return None;}
+        let bucket=|key:&str|crate::get_value(&self.tokenBucket,key).as_f64();
+        let rate=self.rateLimit.as_f64().unwrap_or(0.0);
+        let refill=bucket("refillRate").unwrap_or_else(||if rate>0.0{1.0/rate}else{f64::MAX});
+        if !refill.is_finite()||refill<=0.0{return None;}
+        Some(self.internals.throttle.queue(refill,bucket("capacity").unwrap_or(1.0),bucket("delay").unwrap_or(0.001)*1000.0,
+            cost.first().and_then(Value::as_f64).unwrap_or_else(||bucket("cost").unwrap_or(1.0))))
+    }
     pub fn new(config: Option<Value>) -> Self {
         let mut ex = Exchange {
             // Base-class id (Exchange.ts describe()). A derived exchange's
@@ -1021,7 +1040,7 @@ impl Exchange {
 
     // ── http client ─────────────────────────────────────────────────────────
 
-    fn http_client(&mut self) -> &reqwest::Client {
+    pub(crate) fn http_client(&mut self) -> &reqwest::Client {
         let validates_ssl = self.validates_server_ssl();
         if self.internals.http_client_validates_ssl != validates_ssl {
             self.internals.http_client = None;
@@ -1493,7 +1512,9 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         message: Value,
         subscribe_hashes: Vec<String>,
         subscription: Value,
+        race: bool,
     ) -> impl ::std::future::Future<Output = Value> + Send { async move {
+        if hashes.is_empty() { panic!("[BadRequest] watch requires at least one message hash"); }
         let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
             .iter()
             .find_map(|v| match v { Value::Str(s) if !s.is_empty() => Some(s.to_string()), _ => None });
@@ -1509,14 +1530,16 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             }).collect(),
             _ => Vec::new(),
         };
-        let client = match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
+        let client_value = self.client(url.as_str());
+        let client_key = crate::pro::ws_client::key_of(&client_value).expect("websocket client identity");
+        let client = match crate::pro::ws_client::ensure_client_with_key(&client_key, &url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
             Ok(c) => c,
             Err(e) => panic!("{}", e),
         };
         if std::env::var("CCXT_WS_DEBUG").is_ok() {
             eprintln!("[wswait] {:?}", hashes);
         }
-        client.note_futures(&hashes);
+        let futures = client.note_futures(&hashes);
         // Subscribe once per hash. Send the message if any subscribe hash was
         // newly added, or if none were provided (mirrors TS's
         // `subscribeHashes === undefined || missingSubscriptions.length`).
@@ -1542,27 +1565,35 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         crate::runtime::add_element_to_object(
             &mut self.clients,
             &Value::Str(url.clone().into()),
-            crate::pro::ws_client::client_value(&url),
+            client_value.clone(),
         );
         // If an ancestor ws_run on this task is already driving `url`, don't
         // start a nested loop — the subscribe frame was sent above; report the
         // current settled state and let the outer loop resolve `hashes`.
         let driving = WS_DRIVEN_URLS
-            .try_with(|v| v.iter().any(|u| u == &url))
+            .try_with(|v| v.iter().any(|u| u == &client_key))
             .unwrap_or(false);
         if driving {
-            return match client.take_settled(&hashes) {
-                Some(Ok(v)) => v,
-                _ => Value::Null,
-            };
+            return futures.iter().find_map(|future| future.outcome())
+                .map(|outcome| crate::pro::ws_client::outcome_value(outcome.as_ref()))
+                .unwrap_or(Value::Null);
         }
+        // Python propagates cancellation through a single unshielded Future.
+        // watch_multiple uses a race whose cancellation only detaches waiters.
+        struct CancelSingle(Option<crate::pro::future::SharedFuture<Value>>);
+        impl Drop for CancelSingle {
+            fn drop(&mut self) {
+                if let Some(future) = &self.0 { future.cancel(); }
+            }
+        }
+        let _cancel = CancelSingle(if !race && futures.len() == 1 { Some(futures[0].clone()) } else { None });
         // Mark `url` for the duration of this drive so a nested watch on the same
         // url takes the branch above. The inner scope carries the ancestors' urls
         // plus this one, and restores the outer set on the way out.
         let mut urls = WS_DRIVEN_URLS.try_with(|v| v.clone()).unwrap_or_default();
-        urls.push(url.clone());
+        urls.push(client_key);
         WS_DRIVEN_URLS
-            .scope(urls, self.ws_drive_loop(client, hashes, url.clone()))
+            .scope(urls, self.ws_drive_loop(client, futures, url.clone()))
             .await
     } }
 
@@ -1595,7 +1626,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn ws_drive_loop(
         &mut self,
         client: std::sync::Arc<crate::pro::ws_client::ClientState>,
-        hashes: Vec<String>,
+        futures: Vec<crate::pro::future::SharedFuture<Value>>,
         url: String,
     ) -> impl ::std::future::Future<Output = Value> + Send { async move {
         loop {
@@ -1605,7 +1636,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             // the top of the iteration rather than after the dispatch below so
             // the `continue` on a fired deadline reaches it too.
             loop {
-                let batch = crate::exchange_stubs::drain_spawn_queue();
+                let batch = self.internals.ws_jobs.drain_due();
                 if batch.is_empty() { break; }
                 for (method, args) in batch {
                     if std::env::var("CCXT_WS_DEBUG").is_ok() {
@@ -1618,30 +1649,26 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                     }
                 }
             }
-            if let Some(settled) = client.take_settled(&hashes) {
-                match settled {
-                    Ok(v) => return v,
-                    Err(e) => panic!(
-                        "{}",
-                        match &e {
-                            Value::Str(s) => s.clone(),
-                            v => crate::runtime::stringify_param(v).into(),
-                        }
-                    ),
-                }
+            if let Some(outcome) = futures.iter().find_map(|future| future.outcome()) {
+                return crate::pro::ws_client::outcome_value(outcome.as_ref());
             }
             // Bound the read by the earliest pending `delay` deadline, so a
             // periodic coroutine (binance's `keepAliveListenKey`) still fires
             // on a stream that has gone quiet. `next_message` keeps its frames
             // in the client's queue, so timing out drops nothing.
-            let next_due = crate::exchange_stubs::next_spawn_due();
-            let received = match next_due {
-                Some(d) => match tokio::time::timeout(d, client.next_message()).await {
-                    Ok(m) => m,
-                    // Deadline reached: loop back round to the drain above.
-                    Err(_) => continue,
-                },
-                None => client.next_message().await,
+            let next_due = self.internals.ws_jobs.next_due();
+            let received = tokio::select! {
+                biased;
+                outcome = crate::pro::future::SharedFuture::race(&futures) => {
+                    let outcome = outcome.expect("watch requires at least one message hash");
+                    return crate::pro::ws_client::outcome_value(outcome.as_ref());
+                }
+                message = async {
+                    match next_due {
+                        Some(d) => tokio::time::timeout(d, client.next_message()).await,
+                        None => Ok(client.next_message().await),
+                    }
+                } => match message { Ok(message) => message, Err(_) => continue },
             };
             let msg = match received {
                 Some(m) => m,
@@ -1654,7 +1681,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 eprintln!("[wsmsg] {}", s.chars().take(n).collect::<String>());
             }
             let mut client_handle = crate::pro::ws_client::ClientHandle::from_value(
-                crate::pro::ws_client::client_value(&url));
+                self.client(url.as_str()));
             self.ws_handle_message(&mut client_handle, msg).await;
         }
     } }
@@ -1720,7 +1747,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let hash_s = message_hash.into().unwrap_or("null").to_string();
         let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
         let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
-        async move { self.ws_run(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+        async move { self.ws_run(url_s, vec![hash_s], message, vec![sub_hash_s], subscription, false).await }
     }
 
     fn watch_multiple<'a>(
@@ -1735,7 +1762,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let (subscribe_hashes, subscription) = (subscribe_hashes.into(), subscription.into());
         async move {
             let hashes = ws_string_list(&message_hashes);
-            self.ws_run(url_s, hashes, message, ws_string_list(&subscribe_hashes), subscription).await
+            self.ws_run(url_s, hashes, message, ws_string_list(&subscribe_hashes), subscription, true).await
         }
     }
 
