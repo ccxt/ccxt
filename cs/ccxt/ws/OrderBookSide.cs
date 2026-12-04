@@ -24,6 +24,7 @@ public interface IOrderBookSide : IList<object>
     void limit();
     void store(object price, object size, object order_id);
     IOrderBookSide Copy();
+    List<IList<object>> GetData();
 }
 
 
@@ -360,6 +361,17 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
         var copy = new OrderBookSide(this);
         // return copy.ToList() as IOrderBookSide;
         return copy;
+    }
+
+    public List<IList<object>> GetData()
+    {
+        var rows = this.Published;
+        var result = new List<IList<object>>(rows.Length);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            result.Add(rows[i] as IList<object>);
+        }
+        return result;
     }
 }
 

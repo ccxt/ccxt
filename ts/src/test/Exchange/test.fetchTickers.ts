@@ -32,7 +32,7 @@ async function fetchTickersHelperTest (exchange: Exchange, skippedProperties: ob
     testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, values, checkedSymbol);
     for (let i = 0; i < values.length; i++) {
         // todo: symbol check here
-        const ticker = values[i];
+        const ticker = exchange.safeDict (values, i);
         try {
             testTicker (exchange, skippedProperties, method, ticker, checkedSymbol);
         } catch (ex) {

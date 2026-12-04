@@ -510,8 +510,9 @@ function testCacheSafeCalls () {
     arrayCacheBySymbolById.append ({ 'symbol': 'ETH/USDT', 'id': 'order2', 'price': 3000 });
     // Use direct property access for object attributes
     const arrayCacheBySymbolByIdHashmap: Dict = arrayCacheBySymbolById.hashmap;
-    assert (arrayCacheBySymbolByIdHashmap['ETH/USDT'] !== undefined);
-    assert (arrayCacheBySymbolByIdHashmap['ETH/USDT']['order2'] !== undefined);
+    const ethOrderBucket = exchange.safeDict (arrayCacheBySymbolByIdHashmap, 'ETH/USDT');
+    assert (ethOrderBucket !== undefined);
+    assert (ethOrderBucket['order2'] !== undefined);
     const arrayCacheBySymbolByIdData = exchange.safeValue (arrayCacheBySymbolById, 'Data');
     const cacheBySymbolByIdData = arrayCacheBySymbolByIdData !== undefined ? arrayCacheBySymbolByIdData : arrayCacheBySymbolById;
     assert (cacheBySymbolByIdData.length > 0);

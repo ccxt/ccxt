@@ -18,7 +18,8 @@ async function testLoadMarkets (exchange: Exchange, skippedProperties: object) {
     const marketsDict: Dict = exchange.extend (markets, {});
     const marketValues = Object.values (marketsDict);
     for (let i = 0; i < marketValues.length; i++) {
-        testMarket (exchange, skippedProperties, method, marketValues[i]);
+        const marketItem = exchange.safeDict (marketValues, i);
+        testMarket (exchange, skippedProperties, method, marketItem);
     }
     // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
     const marketTypes = [ 'spot', 'swap', 'future', 'option', 'index' ];

@@ -1399,13 +1399,15 @@ class testMainClass {
         // todo: this might be moved in base tests later
         if (exchange.id === 'binance') {
             assert (exchange.hostname === undefined || exchange.hostname === '', 'binance.com hostname should be empty');
-            assert (exchange.urls['api']['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + exchange.urls['api']['public']);
+            const apiUrls = exchange.safeDict (exchange.urls, 'api');
+            assert (apiUrls['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + apiUrls['public']);
             const sapiApi = exchange.safeDict (exchange.api, 'sapi', {});
             const sapiGet = exchange.safeDict (sapiApi, 'get', {});
             assert (('lending/union/account' in sapiGet), 'SAPI should contain the endpoint lending/union/account, ' + jsonStringify (sapiGet));
         } else if (exchange.id === 'binanceus') {
             assert (exchange.hostname === 'binance.us', 'binance.us hostname does not match ' + exchange.hostname);
-            assert (exchange.urls['api']['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + exchange.urls['api']['public']);
+            const apiUrlsUs = exchange.safeDict (exchange.urls, 'api');
+            assert (apiUrlsUs['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + apiUrlsUs['public']);
             // todo: assert (!('lending/union/account' in exchange.api['sapi']['get']), 'SAPI should NOT contain the endpoint lending/union/account, ' + jsonStringify (exchange.api['sapi']['get']));
         }
     }
@@ -2505,7 +2507,7 @@ class testMainClass {
             const method = methodsNames[i];
             const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
-                const result = results[j];
+                const result = exchange.safeDict (results, j);
                 const oldExchangeOptions = exchange.options; // snapshot options;
                 const testExchangeOptions = exchange.safeValue (result, 'options', {});
                 // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
@@ -2584,7 +2586,7 @@ class testMainClass {
             const method = methodsNames[i];
             const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
-                const result = results[j];
+                const result = exchange.safeDict (results, j);
                 const description = exchange.safeValue (result, 'description');
                 const oldExchangeOptions = exchange.options; // snapshot options;
                 const testExchangeOptions = exchange.safeValue (result, 'options', {});

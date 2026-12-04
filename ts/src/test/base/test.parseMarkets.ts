@@ -18,7 +18,8 @@ function testParseMarkets () {
     ];
     const parsedMarkets = exchange.parseMarkets (markets);
     assert (parsedMarkets.length === 2, 'Expected 3 parsed markets');
-    assert (parsedMarkets[0] !== undefined && parsedMarkets[0]['base'] === 'BTC', 'Expected BTC as base for the first market');
+    const firstMarket = exchange.safeDict (parsedMarkets, 0);
+    assert (firstMarket !== undefined && firstMarket['base'] === 'BTC', 'Expected BTC as base for the first market');
 }
 
 export default testParseMarkets;
