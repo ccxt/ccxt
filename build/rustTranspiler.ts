@@ -6074,14 +6074,14 @@ function moveCacheHandleIntoStoreBeforeResolve(content: string): string {
         const m = put.exec (lines[i]);
         if (!m) continue;
         const [ , ind, head, h ] = m;
-        const res = new RegExp ('^' + ind + 'client\\.resolve\\(Value::from\\(&' + h + '\\), ([^;]*)\\);$').exec (lines[i + 1]);
-        if (!res || head.includes (h + '.') || res[1].includes (h)) continue;
+        const res = new RegExp ('^' + ind + '(client|__ch)\\.resolve\\(Value::from\\(&' + h + '\\), ([^;]*)\\);$').exec (lines[i + 1]);
+        if (!res || head.includes (h + '.') || res[2].includes (h)) continue;
         let j = i + 2, later = false;
         const word = new RegExp ('\\b' + h + '\\b');
         for (; j < lines.length && !/^\S/.test (lines[j]); j++) { if (!/^\s*(?:\/\/|\*|\/\*)/.test (lines[j]) && word.test (lines[j])) { later = true; break; } }
         if (later || j >= lines.length || lines[j] !== '}') continue;
         const rv = '__resolved_' + h;
-        lines.splice (i, 2, ind + 'let ' + rv + ' = Value::from(&' + h + ');', ind + head + h + ');', ind + 'client.resolve(' + rv + ', ' + res[1] + ');');
+        lines.splice (i, 2, ind + 'let ' + rv + ' = Value::from(&' + h + ');', ind + head + h + ');', ind + res[1] + '.resolve(' + rv + ', ' + res[2] + ');');
         i += 2;
     }
     return lines.join ('\n');
@@ -6270,7 +6270,7 @@ function moveClientSettleOperands(content: string): string {
     const fnStarts = rustFnStarts(content);
     const edits: [number, number, string][] = [];
     let fi = -1;
-    for (const m of content.matchAll(/\b(?:client|__ch|future)\.(?:reject|resolve)\(([A-Za-z_]\w*)\.clone\(\), /g)) {
+    for (const m of content.matchAll(/\b(?:client|__ch|future|promise)\.(?:reject|resolve)\(([A-Za-z_]\w*)\.clone\(\), /g)) {
         const name = m[1], pos = (m.index as number) + m[0].indexOf('(') + 1, end = pos + name.length + 8;
         if (name === 'self') continue;
         while (fi + 1 < fnStarts.length && fnStarts[fi + 1] <= pos) fi++;

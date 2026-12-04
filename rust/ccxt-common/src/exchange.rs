@@ -1688,7 +1688,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 let stored = Value::from(&book);
                 self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::from(deltas)]).await;
                 crate::pro::order_book::BookSlot::set_book_meta(&mut book, "cache", Value::from(Vec::<Value>::new()));
-                crate::pro::ws_client::value_resolve(&client, stored, message_hash.as_str());
+                client_handle.resolve(stored, message_hash.as_str());
                 return;
             }
             tries += 1;

@@ -151,35 +151,6 @@ impl Value {
     pub fn is_empty(&self) -> bool { self.len() == 0 }
 
     // ── duck-typed method stubs that transpiled code calls on a Value ────
-    /// `client.resolve(value, messageHash)` — stores the resolved value the
-    /// `watch` drive loop returns. Routes by the client handle's `url`.
-    pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        crate::pro::ws_client::value_resolve(self, value.into(), hash.into())
-    }
-    /// `client.future(messageHash)` — TS's atomic check-and-insert: opens a
-    /// single-flight for the hash (or joins the open one) and hands back a
-    /// handle. Registering is the whole point — it is what makes a concurrent
-    /// caller's `messageHash in client.futures` test true, so only one of them
-    /// does the work (venue `authenticate` leader election). Await the handle
-    /// with `exchange_stubs::ws_await_flight`; the transpiler emits that
-    /// wherever the TS source awaits.
-    pub fn future(&self, hash: impl Into<Value>) -> crate::pro::ws_client::Flight {
-        self.open_flight(hash.into())
-    }
-    /// Shared body of `future`: open-or-join the flight on
-    /// the client this handle names, and return a handle to it. A non-client
-    /// receiver (or a non-string hash) degrades to the old pass-the-hash-back
-    /// behaviour so unrelated transpiled code keeps compiling.
-    fn open_flight(&self, msg_hash: Value) -> crate::pro::ws_client::Flight {
-        let hash = match &msg_hash {
-            Value::Str(h) => h.to_string(),
-            _ => return crate::pro::ws_client::Flight::default(),
-        };
-        let url = crate::pro::ws_client::url_of(self);
-        let led = url.as_deref().is_some_and(|u| crate::pro::ws_client::begin_flight(u, &hash));
-        crate::pro::ws_client::Flight { url, hash: Some(hash), led, entry: false }
-    }
-
     /// Lifts this snapshot's `options` + `currencies` onto a throwaway base
     /// `Exchange` so the *transpiled* conversion methods can run against it.
     /// The afterConstruct test transpiles its call sites with `exchange:
