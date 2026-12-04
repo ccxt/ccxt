@@ -1468,15 +1468,19 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 		cachedMap := cachedMethod.(map[string]any)
 		methodValue := cachedMap["methodValue"].(reflect.Value)
 		methodType := cachedMap["methodType"].(reflect.Type)
-		numIn := derefScalar(cachedMap["numIn"]).(int)
-		isVariadic := derefScalar(cachedMap["isVariadic"]).(bool)
+		numIn := cachedMap["numIn"].(int)
+		isVariadic := cachedMap["isVariadic"].(bool)
 
 		var in []reflect.Value
 		for k := 0; k < numIn-1; k++ {
 			paramType := methodType.In(k + 1)
+			raw := any(nil)
+			if k < len(args) {
+				raw = derefScalar(args[k])
+			}
 			if paramType.Kind() == reflect.String {
 				if k < len(args) {
-					if val, ok := derefScalar(args[k]).(string); ok {
+					if val, ok := raw.(string); ok {
 						in = append(in, reflect.ValueOf(val).Convert(paramType))
 						continue
 					}
@@ -1484,8 +1488,8 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 				}
 				panic(ArgumentsRequired("expected a string argument, got <nil>: <nil>"))
 			} else if paramType.Kind() == reflect.Bool {
-				if k < len(args) && args[k] != nil && derefScalar(args[k]) != nil {
-					if val, ok := derefScalar(args[k]).(bool); ok {
+				if k < len(args) && args[k] != nil && raw != nil {
+					if val, ok := raw.(bool); ok {
 						in = append(in, reflect.ValueOf(val).Convert(paramType))
 						continue
 					}
@@ -1498,7 +1502,7 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 				panic(ArgumentsRequired("expected a boolean argument, got <nil>: <nil>"))
 			} else if paramType.Kind() == reflect.Int64 {
 				if k < len(args) {
-					if raw := derefScalar(args[k]); raw != nil {
+					if raw != nil {
 						rv := reflect.ValueOf(raw)
 						if rv.Kind() == reflect.Int || rv.Kind() == reflect.Int32 || rv.Kind() == reflect.Int64 {
 							in = append(in, reflect.ValueOf(rv.Int()).Convert(paramType))
@@ -1514,7 +1518,7 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 				panic(ArgumentsRequired("expected an integer argument, got <nil>: <nil>"))
 			} else if paramType.Kind() == reflect.Float64 && k < len(args) && args[k] != nil {
 				f := math.NaN()
-				if parsed, err := ToSafeFloat(derefScalar(args[k])); err == nil {
+				if parsed, err := ToSafeFloat(raw); err == nil {
 					f = parsed
 				}
 				in = append(in, reflect.ValueOf(f).Convert(paramType))
@@ -1529,7 +1533,7 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 						in = append(in, reflect.ValueOf(p))
 						continue
 					}
-					if raw := derefScalar(args[k]); raw != nil {
+					if raw != nil {
 						if s, ok := raw.(string); ok {
 							in = append(in, reflect.ValueOf(&s))
 							continue
@@ -1544,7 +1548,7 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 						in = append(in, reflect.ValueOf(p))
 						continue
 					}
-					if raw := derefScalar(args[k]); raw != nil {
+					if raw != nil {
 						rv := reflect.ValueOf(raw)
 						if rv.Kind() == reflect.Int || rv.Kind() == reflect.Int32 || rv.Kind() == reflect.Int64 || rv.Kind() == reflect.Int16 || rv.Kind() == reflect.Int8 {
 							v := rv.Int()
@@ -1567,7 +1571,7 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 				in = append(in, reflect.Zero(paramType))
 			} else if paramType.Kind() == reflect.Map {
 				if k < len(args) && args[k] != nil {
-					if raw := derefScalar(args[k]); raw != nil {
+					if raw != nil {
 						argValue := reflect.ValueOf(raw)
 						if argValue.Type().AssignableTo(paramType) {
 							in = append(in, argValue)
@@ -1576,7 +1580,7 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 					}
 				}
 				in = append(in, reflect.MakeMap(paramType))
-			} else if k < len(args) && args[k] != nil && derefScalar(args[k]) != nil {
+			} else if k < len(args) && args[k] != nil && raw != nil {
 				argValue := reflect.ValueOf(args[k])
 				if paramType.Kind() == reflect.Slice && argValue.Kind() == reflect.Slice && argValue.Type() != paramType && argValue.Type().Elem().Kind() == reflect.Interface {
 					// decoded JSON lists arrive as []any: rebuild them as the typed slice the method declares
@@ -1684,19 +1688,8 @@ func (this *BaseExchange) RandomBytes(length any) string {
 	return hex.EncodeToString(x)
 }
 
-func (this *BaseExchange) IsJsonEncodedObject(str any) bool {
-	str = derefScalar(str)
-	// Attempt to assert the input to a string type
-	str2, ok := str.(string)
-	if !ok {
-		return false
-	}
-
-	// Check if the string starts with "{" or "["
-	if strings.HasPrefix(str2, "{") || strings.HasPrefix(str2, "[") {
-		return true
-	}
-	return false
+func (this *BaseExchange) IsJsonEncodedObject(str string) bool {
+	return strings.HasPrefix(str, "{") || strings.HasPrefix(str, "[")
 }
 
 func (this *BaseExchange) StringToCharsArray(value any) []string {
@@ -1890,9 +1883,8 @@ func (this *BaseExchange) ExtendedStarknetGetSelectorFromName(a string) string {
 	return starknetGetSelectorFromName(a).String()
 }
 
-func (this *BaseExchange) ExtendedStarknetComputePoseidonHashOnElements(a any) string {
-	values, ok := derefScalar(a).([]any)
-	if !ok {
+func (this *BaseExchange) ExtendedStarknetComputePoseidonHashOnElements(values []any) string {
+	if values == nil {
 		panic(ExchangeError(this.Id + " extendedStarknetComputePoseidonHashOnElements() requires an array"))
 	}
 	felts := make([]*starkfelt.Felt, 0, len(values))
@@ -2399,7 +2391,7 @@ func (this *BaseExchange) newWsClient(url any) *WSClient {
 				"Agent":             finalAgent,
 				"ValidateServerSsl": this.ValidateServerSsl,
 			},
-			"DecompressBinary": this.SafeBool(this.Options, "decompressBinary", true),
+			"DecompressBinary": *this.SafeBool(this.Options, "decompressBinary", true),
 		},
 		wsOptions,
 	)
@@ -2723,7 +2715,7 @@ func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash any
 	// swallowed by Spawn and leave the watch future unresolved
 	symbol = derefScalar(symbol)
 	messageHash = derefScalar(messageHash)
-	limit := derefScalar(GetArg(optionalArgs, 0, nil))
+	limit := GetArg(optionalArgs, 0, nil)
 	params := GetArg(optionalArgs, 1, map[string]any{})
 	maxRetries := this.HandleOption("watchOrderBook", "snapshotMaxRetries", 3)
 	tries := 0

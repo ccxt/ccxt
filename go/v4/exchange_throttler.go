@@ -37,7 +37,7 @@ func newThrottlerNumbers(config map[string]any) throttlerNumbers {
 	values := make([]float64, len(keys))
 	for i := 0; i < len(keys); i++ {
 		values[i] = math.NaN()
-		switch v := derefScalar(config[keys[i]]).(type) {
+		switch v := config[keys[i]].(type) {
 		case float64:
 			values[i] = v
 		case int:
@@ -67,7 +67,7 @@ func NewThrottler(config map[string]any) *Throttler {
 	}
 	config = ExtendMap(defaultConfig, config)
 	if config["algorithm"] != "leakyBucket" {
-		config["maxWeight"] = derefScalar(config["windowSize"]).(float64) / derefScalar(config["rateLimit"]).(float64)
+		config["maxWeight"] = config["windowSize"].(float64) / config["rateLimit"].(float64)
 	}
 
 	throttler := &Throttler{

@@ -504,13 +504,14 @@ func (r EndpointResult[T]) CheckedRaw() any {
 
 func endpointValue[T any](raw any) T {
 	var out T
+	raw = derefScalar(raw)
 	switch p := any(&out).(type) {
 	case *map[string]any:
-		if asMap, ok := derefScalar(raw).(map[string]any); ok {
+		if asMap, ok := raw.(map[string]any); ok {
 			*p = asMap
 		}
 	case *string:
-		if s, ok := derefScalar(raw).(string); ok {
+		if s, ok := raw.(string); ok {
 			*p = s
 		}
 	default:

@@ -9,8 +9,7 @@ import (
 )
 
 func numericSortValue(v any) (float64, bool) {
-	// bid/ask levels carry typed pointers from the Safe* accessors
-	switch t := derefScalar(v).(type) {
+	switch t := v.(type) {
 	case int:
 		return float64(t), true
 	case int8:
@@ -43,12 +42,13 @@ func numericSortValue(v any) (float64, bool) {
 // int64 tiers as 1, 10, 2, ... which scrambled leverage tier ladders and any other
 // sortBy over a numeric field once it crossed a digit-count boundary
 func compareSortValues(a any, b any) bool {
+	a, b = derefScalar(a), derefScalar(b)
 	aF, aOk := numericSortValue(a)
 	bF, bOk := numericSortValue(b)
 	if aOk && bOk {
 		return aF < bF
 	}
-	return fmt.Sprintf("%v", derefScalar(a)) < fmt.Sprintf("%v", derefScalar(b))
+	return fmt.Sprintf("%v", a) < fmt.Sprintf("%v", b)
 }
 
 func (this *BaseExchange) SortBy(array any, value1 any, desc2 ...any) []any {
@@ -158,12 +158,11 @@ func (this *BaseExchange) SortBy2(array any, key1 any, key2 any, desc2 ...any) [
 // 	return outList
 // }
 
-func (this *BaseExchange) FilterBy(aa any, key any, value any) []any {
+func (this *BaseExchange) FilterBy(aa any, key string, value any) []any {
 	var targetA []any
 
 	// Safe* accessors store typed pointers, so both sides need normalising
 	aa = derefScalar(aa)
-	key = derefScalar(key)
 	value = derefScalar(value)
 	switch v := aa.(type) {
 	case []any:
@@ -180,7 +179,7 @@ func (this *BaseExchange) FilterBy(aa any, key any, value any) []any {
 	outList := []any{}
 	for _, elem := range targetA {
 		if m, ok := elem.(map[string]any); ok {
-			if derefScalar(m[key.(string)]) == value {
+			if derefScalar(m[key]) == value {
 				outList = append(outList, m)
 			}
 		}
@@ -268,7 +267,8 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 
 		for k, v2 := range dictX {
 			v1 := outObj.(map[string]any)[k]
-			if derefScalar(v1) != nil && derefScalar(v2) != nil &&
+			v2 = derefScalar(v2)
+			if v1 != nil && v2 != nil &&
 				reflect.TypeOf(v1).Kind() == reflect.Map &&
 				reflect.TypeOf(v2).Kind() == reflect.Map {
 
@@ -280,7 +280,7 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 				// } else {
 				// 	outObj.(map[string]any)[k] = v1
 				// }
-				outObj.(map[string]any)[k] = derefScalar(v2) // always take v2
+				outObj.(map[string]any)[k] = v2 // always take v2
 			}
 		}
 	}
@@ -386,8 +386,7 @@ func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 	return outDict
 }
 
-func (this *BaseExchange) GroupBy(trades any, key2 any) map[string]any {
-	key := derefScalar(key2).(string)
+func (this *BaseExchange) GroupBy(trades any, key string) map[string]any {
 	outDict := make(map[string]any)
 	// a typed-nil container reads like untyped nil (same panic / nil path)
 	list := derefScalar(trades).([]any)

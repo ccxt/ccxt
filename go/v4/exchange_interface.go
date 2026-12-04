@@ -165,27 +165,27 @@ type IBaseExchange interface {
 	GetFeatures() map[string]any
 	GetCache() map[string]any
 	GetRequiredCredentials() map[string]any
-	SetTimeout(timeout any)
+	SetTimeout(timeout int64)
 	SetHttpsProxy(httpsProxy any)
 	SetHttpProxy(httpProxy any)
 	SetCurrencies(currencies any)
-	SetPrivateKey(privateKey any)
-	SetAccountId(privateKey any)
-	SetWalletAddress(walletAddress any)
-	SetSecret(secret any)
-	SetToken(token any)
-	SetUid(uid any)
-	SetPassword(password any)
-	SetApiKey(apiKey any)
+	SetPrivateKey(privateKey string)
+	SetAccountId(privateKey string)
+	SetWalletAddress(walletAddress string)
+	SetSecret(secret string)
+	SetToken(token string)
+	SetUid(uid string)
+	SetPassword(password string)
+	SetApiKey(apiKey string)
 	SetAccounts(account any)
-	SetVerbose(verbose any)
+	SetVerbose(verbose bool)
 	GetLast_request_url() string
 	GetLast_request_body() *string
 	GetLast_request_headers() map[string]any
 	GetLast_response_headers() map[string]any
 	GetLastResponseHeaders() map[string]any
 	GetReturnResponseHeaders() bool
-	SetReturnResponseHeaders(val any)
+	SetReturnResponseHeaders(val bool)
 	GetHas() map[string]any
 	GetId() string
 	GetHostname() string
@@ -226,26 +226,26 @@ type ICoreExchange interface {
 	GetFeatures() map[string]any
 	GetCache() map[string]any
 	GetRequiredCredentials() map[string]any
-	SetTimeout(timeout any)
+	SetTimeout(timeout int64)
 	SetHttpsProxy(httpsProxy any)
 	SetHttpProxy(httpProxy any)
 	SetCurrencies(currencies any)
-	SetPrivateKey(privateKey any)
-	SetWalletAddress(walletAddress any)
-	SetSecret(secret any)
-	SetToken(token any)
-	SetUid(uid any)
-	SetPassword(password any)
-	SetApiKey(apiKey any)
+	SetPrivateKey(privateKey string)
+	SetWalletAddress(walletAddress string)
+	SetSecret(secret string)
+	SetToken(token string)
+	SetUid(uid string)
+	SetPassword(password string)
+	SetApiKey(apiKey string)
 	SetAccounts(account any)
-	SetVerbose(verbose any)
+	SetVerbose(verbose bool)
 	GetLast_request_url() string
 	GetLast_request_body() *string
 	GetLast_request_headers() map[string]any
-	SetFetchHistoryCacheSize(size any)
+	SetFetchHistoryCacheSize(size int)
 	GetFetchCache() []map[string]any
 	GetReturnResponseHeaders() bool
-	SetReturnResponseHeaders(val any)
+	SetReturnResponseHeaders(val bool)
 	GetHas() map[string]any
 	GetId() string
 	GetHostname() string
@@ -258,7 +258,7 @@ type ICoreExchange interface {
 	CheckRequiredCredentials(raise bool) bool
 	Sleep(milliseconds any) <-chan bool
 	Json(object any) string
-	FilterBy(aa any, key any, value any) []any
+	FilterBy(aa any, key string, value any) []any
 	IndexBy(array any, key any) map[string]any
 	Sum(args ...any) any
 	NumberToString(num any) *string
@@ -336,10 +336,10 @@ type ICoreExchange interface {
 	FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction]
 	Currency(code *string) map[string]any
 	ParseDate(datetime2 any) any
-	RoundTimeframe(timeframe any, timestamp any, direction ...any) any
+	RoundTimeframe(timeframe string, timestamp any, direction ...int) any
 	Extend(aa any, bb ...any) map[string]any
 	SafeValue2(obj any, key any, key2 any, defaultValue ...any) any
-	GroupBy(trades any, key2 any) map[string]any
+	GroupBy(trades any, key string) map[string]any
 	DecimalToPrecision(value any, roundingMode int64, numPrecisionDigits any, args ...int) string
 	NetworkCodeToId(networkCode *string, optionalArgs ...any) *string
 	NetworkIdToCode(optionalArgs ...any) *string
@@ -349,7 +349,7 @@ type ICoreExchange interface {
 	SafeStringUpper2(obj any, key any, key2 any, defaultValue ...any) *string
 	SafeInteger2(obj any, key any, key2 any, defaultValue ...any) *int64
 	SafeIntegerN(obj any, keys []any, defaultValue ...any) *int64
-	SafeIntegerProductN(obj any, keys []any, multiplier any, defaultValue ...any) *int64
+	SafeIntegerProductN(obj any, keys []any, multiplier any, defaultValue ...int64) *int64
 	SafeFloat2(obj any, key any, key2 any, defaultValue ...any) *float64
 	SafeFloat(obj any, key any, defaultValue ...any) *float64
 	SafeStringLowerN(obj any, keys []any, defaultValue ...string) *string
@@ -358,12 +358,12 @@ type ICoreExchange interface {
 	SafeStringUpper(obj any, key any, defaultValue ...any) *string
 	SafeStringLower(obj any, key any, defaultValue ...any) *string
 	SafeStringLower2(obj any, key any, key2 any, defaultValue ...any) *string
-	SafeFloatN(obj any, keys []any, defaultValue ...any) *float64
+	SafeFloatN(obj any, keys []any, defaultValue ...float64) *float64
 	SafeStringN(obj any, keys2 any, defaultValue ...any) *string
 	SafeIntegerOmitZero(obj any, key any, defaultValue ...any) *int64
 	SafeIntegerProduct(obj any, key any, multiplier any, defaultValue ...any) *int64
-	SafeIntegerProduct2(obj any, key1, key2 any, multiplier any, defaultValue ...any) *int64
-	SafeBoolN(dictionaryOrList any, keys any, optionalArgs ...any) *bool
+	SafeIntegerProduct2(obj any, key1, key2 any, multiplier any, defaultValue ...int64) *int64
+	SafeBoolN(dictionaryOrList any, keys any, optionalArgs ...bool) *bool
 	SafeBool2(dictionary any, key1 any, key2 any, optionalArgs ...any) *bool
 	SafeNumber(obj any, key any, optionalArgs ...any) *float64
 	SafeNumber2(dictionary any, key1 any, key2 any, optionalArgs ...any) *float64
@@ -374,7 +374,7 @@ type ICoreExchange interface {
 	SafeList(dictionaryOrList any, key any, optionalArgs ...any) any
 	SafeTimestamp(obj any, key any, defaultValue ...any) *int64
 	SafeNumberN(obj any, arr any, optionalArgs ...any) *float64
-	SafeTimestamp2(obj any, key1, key2 any, defaultValue ...any) *int64
+	SafeTimestamp2(obj any, key1, key2 any, defaultValue ...int64) *int64
 	SafeTimestampN(obj any, keys []any, defaultValue ...any) *int64
 	SafeList2(dictionaryOrList any, key1 any, key2 any, optionalArgs ...any) any
 	Omit(a any, parameters ...any) any

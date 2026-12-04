@@ -146,10 +146,9 @@ func (e *BaseExchange) base58ToBinary(input string) ([]byte, error) {
 }
 
 // An error can be returned, but that would not conform to the unified interface.
-func (e *BaseExchange) Base58ToBinary(pt any) []byte {
-	plainText := derefScalar(pt).(string)
+func (e *BaseExchange) Base58ToBinary(pt string) []byte {
 	// base58.Decode() only Bitcoin Aplhabet
-	b, err := e.base58ToBinary(plainText)
+	b, err := e.base58ToBinary(pt)
 	if err != nil {
 		// panic(fmt.Errorf("Base58ToBinary: %w", err)) // should panic?
 		return nil

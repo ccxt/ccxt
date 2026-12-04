@@ -6,6 +6,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 )
 
@@ -165,7 +166,7 @@ func (this *BaseExchange) OmitMap(aa any, k any) any {
 		return aa
 	}
 
-	var keys []any
+	var keys []string
 	switch k.(type) {
 	case string:
 		// keys = []string{k.(string)}
@@ -177,7 +178,7 @@ func (this *BaseExchange) OmitMap(aa any, k any) any {
 
 	outDict := make(map[string]any)
 	for key, value := range a {
-		if !this.Contains(keys, key) {
+		if !slices.Contains(keys, key) {
 			outDict[key] = value
 		}
 	}
