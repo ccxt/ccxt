@@ -56,6 +56,14 @@ public class Future {
     }
 
     /**
+     * Join the underlying future with a caller-proven type witness.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T join() {
+        return (T) this.completableFuture.join();
+    }
+
+    /**
      * Check if this future is already resolved or rejected.
      */
     public boolean isDone() {

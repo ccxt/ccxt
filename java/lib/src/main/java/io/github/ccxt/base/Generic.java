@@ -337,13 +337,13 @@ public class Generic {
 
     // ---------- sum ----------
 
-    public static Object sum(Object... args) {
-        Object res = 0;
+    public static Number sum(Object... args) {
+        Number res = 0;
         for (Object arg : args) res = sum(res, arg);
         return res;
     }
 
-    public static Object sum(Object a, Object b) {
+    public static Number sum(Object a, Object b) {
         if (a == null) a = 0;
         if (b == null) b = 0;
         double s = toDouble(a) + toDouble(b);
