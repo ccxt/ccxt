@@ -8172,6 +8172,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h143r05TypedValueFromLocals,
     h143r05TypedValueNullLocals,
     h143r06ReduceClones,
+    h144r06ReduceContainerTempClones,
     splitLongRustLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
@@ -13601,6 +13602,7 @@ function rustPassesSelfTest(): string[] {
     ok(fieldPush('append_to_array(&mut get_value(&d, k), v);') === 'append_to_array(get_value_mut(&mut d, &Value::from(k)), v);', 'rewriteInlineFieldAppends: unboxed key');
     ok(fieldPush('append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);') === 'append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);', 'rewriteInlineFieldAppends: cache handle keeps the read form');
     for (const p of h143r05SelfTest()) problems.push(`h143r05: ${p}`);
+    for (const p of h144r06SelfTest()) problems.push(`h144r06: ${p}`);
     return problems;
 }
 if (isMainEntry(import.meta.url) && process.argv.includes('--self-test')) {
@@ -14999,4 +15001,434 @@ function h143r06ReduceClones(content: string): string {
         if (ty === 'Value' || ty === 'crate::value::Dict') edits.push([pos, end, `&${name}`]);
     }
     return h143r06ApplyDisjoint(content, edits);
+}
+// ---- H144-R06: container & temp clone elimination ----
+const H144R06_KEY_READ_SAFE = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
+const H144R06_R05_SKIP = new Set(['apiKey', 'symbol', 'walletAddress', 'limit', 'type_var', 'quote', 'timeframe', 'secret', 'base']);
+function h144r06BorrowCachePut(content: string): string {
+    if (!content.includes('CacheStore::put(') && !content.includes('CacheShelves::put2(')) return content;
+    const rx = /^([ \t]*Cache(?:Store::put|Shelves::put2)\(&mut self\.[A-Za-z_]\w*, [^;]+, )([A-Za-z_]\w*)\.clone\(\)(\);)$/;
+    return content.split('\n').map(line => {
+        if (line.trimStart().startsWith('//') || !line.includes('.clone()')) return line;
+        const m = rx.exec(line);
+        if (m === null || m[2] === 'self' || H144R06_R05_SKIP.has(m[2])) return line;
+        return `${m[1]}&${m[2]}${m[3]}`;
+    }).join('\n');
+}
+function h144r06ReplaceSafeStrToOwned(content: string): string {
+    const head = ' { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => ';
+    if (!content.includes(head)) return content;
+    const masked = h143r05Mask(content);
+    const edits: Array<[number, number, string]> = [];
+    const suffix = ' }).as_str().map(str::to_owned)';
+    let from = 0;
+    while (true) {
+        const hit = content.indexOf(head, from);
+        if (hit < 0) break;
+        from = hit + head.length;
+        const lineStart = content.lastIndexOf('\n', hit) + 1;
+        if (content.slice(lineStart, hit).trimStart().startsWith('//')) continue;
+        const matchAt = content.lastIndexOf('(match ', hit);
+        if (matchAt < lineStart) continue;
+        const closeParen = h143r05FindClose(masked, matchAt, '(', ')');
+        if (closeParen < hit + head.length) continue;
+        if (!content.startsWith('.as_str().map(str::to_owned)', closeParen + 1)) continue;
+        if (content.slice(closeParen - 2, closeParen + 1) !== ' })') continue;
+        const dfltStart = hit + head.length;
+        const dfltEnd = closeParen - 2;
+        const dflt = content.slice(dfltStart, dfltEnd);
+        if (dflt.includes('\n')) continue;
+        const getExpr = content.slice(matchAt + '(match '.length, hit);
+        const repl = `(match ${getExpr} { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => (${dflt}).as_str().map(str::to_owned) })`;
+        const end = closeParen + 1 + '.as_str().map(str::to_owned)'.length;
+        const lineEnd = content.indexOf('\n', end);
+        const newLen = (lineEnd < 0 ? content.length : lineEnd) - lineStart - (end - matchAt) + repl.length;
+        if (newLen <= 398) edits.push([matchAt, end, repl]);
+    }
+    return h143r06ApplyDisjoint(content, edits);
+}
+function h144r06EliminateTempClones(content: string): string {
+    if (!/(?:__v|__a|__d|__s)\.clone\(\)/.test(content)) return content;
+    content = content.replace(
+        /\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if matches!\(__v, Value::Dict\(_\)\) => __v\.clone\(\), _ => Value::Map\(\{\n[ \t]*let m = indexmap::IndexMap::new\(\);\n[ \t]*m\n[ \t]*\}\) \}\)\.as_map\(\)\.cloned\(\)\.unwrap_or_default\(\)/g,
+        '$1.and_then(Value::as_map).cloned().unwrap_or_default()');
+    content = h144r06ReplaceSafeStrToOwned(content);
+    const safeStrPrefix = ' \\{ Some\\(Value::Str\\(__s\\)\\) if !__s\\.is_empty\\(\\) => Value::Str\\(__s\\.clone\\(\\)\\), Some\\(Value::Int\\(__n\\)\\) => Value::Str\\(__n\\.to_string\\(\\)\\.into\\(\\)\\), Some\\(Value::Float\\(__f\\)\\) => Value::Str\\(__f\\.to_string\\(\\)\\.into\\(\\)\\), _ => Value::Null \\}\\)\\.as_str\\(\\) ([=!]=) Some\\(("(?:[^"\\\\]|\\\\.)*")\\)';
+    const safeStrCmpRe = new RegExp('\\(match ([A-Za-z_]\\w*\\.get\\([^\\n{}]+\\))' + safeStrPrefix, 'g');
+    return content.split('\n').map(line => {
+        if (line.trimStart().startsWith('//') || !/(?:__v|__a|__d|__s)\.clone\(\)/.test(line)) return line;
+        let l = line
+            .replace(/\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if matches!\(__v, Value::Arr\(_\)\) => __v\.clone\(\), _ => Value::Null \}\)\.as_array\(\)\.cloned\(\)\.unwrap_or_default\(\)/g, '$1.and_then(Value::as_array).cloned().unwrap_or_default()')
+            .replace(/\(\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if matches!\(__v, Value::Arr\(_\)\) => __v\.clone\(\), _ => Value::from\(vec!\[\]\) \}\)\)\.as_array\(\)\.map\(Vec::as_slice\)\.unwrap_or_default\(\)/g, '$1.and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default()')
+            .replace(/\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if matches!\(__v, Value::Dict\(_\)\) => __v\.clone\(\), _ => Value::Null \}\) == Value::Null/g, '!matches!($1, Some(Value::Dict(_)))')
+            .replace(/Some\(__v\) if matches!\(__v, Value::Arr\(_\)\) => __v\.clone\(\),/g, 'Some(Value::Arr(__a)) => Value::from(__a),')
+            .replace(/Some\(__v\) if matches!\(__v, Value::Dict\(_\)\) => __v\.clone\(\),/g, 'Some(Value::Dict(__d)) => Value::from(__d),')
+            .replace(/\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if !matches!\(__v, Value::Null\) && !matches!\(__v, Value::Str\(__s\) if __s\.is_empty\(\)\) => __v\.clone\(\), _ => (Value::Null|Value::Int\(-?\d+\)) \}\)/g, '$1.filter(|__v| !matches!(__v, Value::Null) && !matches!(__v, Value::Str(__s) if __s.is_empty())).cloned().unwrap_or($2)')
+            .replace(safeStrCmpRe, (_all, getExpr, op, lit) => {
+                const miss = op === '==' ? 'false' : 'true';
+                return `(match ${getExpr} { Some(Value::Str(__s)) if !__s.is_empty() => __s.as_ref() ${op} ${lit}, Some(Value::Int(__n)) => __n.to_string() ${op} ${lit}, Some(Value::Float(__f)) => __f.to_string() ${op} ${lit}, _ => ${miss} })`;
+            })
+            .replace(/Some\(Value::Str\(__s\)\) if !__s\.is_empty\(\) => Value::Str\(__s\.clone\(\)\),/g, 'Some(Value::Str(__s)) if !__s.is_empty() => Value::from(__s.as_ref()),');
+        const arcArr = l
+            .replace(/Some\(Value::Arr\(__a\)\) => Some\(__a\.clone\(\)\),/g, 'Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)),')
+            .replace(/Some\(Value::Arr\(__a\)\) => __a\.clone\(\),/g, 'Some(Value::Arr(__a)) => std::sync::Arc::clone(__a),');
+        if (arcArr.length <= 398) l = arcArr;
+        const arcDict = l.replace(/if let Value::Dict\(__d\) = &([A-Za-z_]\w*) \{ __d\.clone\(\) \}/g, 'if let Value::Dict(__d) = &$1 { std::sync::Arc::clone(__d) }');
+        if (arcDict.length <= 398) l = arcDict;
+        return l;
+    }).join('\n');
+}
+function h144r06OwnedDeclOk(code: string, fnStart: number, open: number, pos: number, name: string): boolean {
+    const before = code.slice(open + 1, pos);
+    const decl = [...before.matchAll(new RegExp(`\\blet (?:mut )?${name}\\b(?:\\s*:\\s*([^=;]+?))?\\s*=\\s*(get_arg\\(|__it\\.next\\(\\))?`, 'g'))].pop();
+    let declAt: number;
+    if (decl !== undefined) {
+        if (decl[1] === undefined ? decl[2] === undefined : /^&|\bimpl\b/.test(decl[1].trim())) return false;
+        declAt = (decl.index as number) + decl[0].length;
+    } else {
+        const param = new RegExp(`[(,]\\s*(?:mut )?${name}\\s*:\\s*([^,)]+)`).exec(code.slice(fnStart, open));
+        if (param === null || /^&|\bimpl\b|^\[/.test(param[1].trim())) return false;
+        declAt = 0;
+    }
+    const afterDecl = before.slice(declAt);
+    if (new RegExp(`\\bfor (?:mut )?${name}\\b|[(|,]\\s*(?:ref )?(?:mut )?${name}\\s*[)|,]`).test(afterDecl)) return false;
+    const stack: number[] = [];
+    for (let j = 0; j < afterDecl.length; j++) {
+        if (afterDecl[j] === '{') stack.push(j);
+        else if (afterDecl[j] === '}') stack.pop();
+    }
+    const heads = stack.map(o => afterDecl.slice(afterDecl.lastIndexOf('\n', o) + 1, o));
+    return !heads.some(h => /\b(?:loop|while|for)\b|\|/.test(h));
+}
+function h144r06DeferInfoAndMoves(content: string): string {
+    // 0. Eliminate `paramsOmitted = params.clone()` in generated `handle_param_*` helpers
+    content = content.replace(
+        /^([ \t]*)let mut paramsOmitted: Value = params\.clone\(\);\n([ \t]*)if \(([^\n]+)\) \{\n([ \t]*)paramsOmitted = self\.omit\(params, ([^\n]+), &\[\]\);\n[ \t]*\}\n([ \t]*)return \(([^\n]+), if let Value::Dict\(__d\) = paramsOmitted \{ __d \} else \{ Default::default\(\) \}\);$/gm,
+        '$1let paramsOmitted: crate::value::Dict = if ($3) {\n$4self.omit_t(&params, $5, &[])\n$2} else {\n$4if let Value::Dict(__d) = params { __d } else { Default::default() }\n$2};\n$6return ($7, paramsOmitted);');
+    if (!/(?:response|params|message|trade)\.clone\(\)/.test(content)) return content;
+    // 1. Defer outer-map / balance "info" inserts for response|message|trade until after the last read
+    const masked = h143r05Mask(content);
+    const fnStarts = rustFnStarts(masked);
+    const fnAt = (pos: number): [number, number, number] | undefined => {
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) return undefined;
+        const fs = fnStarts[lo - 1], open = masked.indexOf('{', fs);
+        if (open < 0 || open > pos) return undefined;
+        const close = balancedCloseIndex(masked, open + 1);
+        return pos < close ? [fs, open, close] : undefined;
+    };
+    const edits: Array<[number, number, string]> = [];
+    const findTopStmtEnd = (scopeStart: number, scopeEnd: number, targetEnd: number): number => {
+        let depth = 0;
+        for (let i = scopeStart; i < scopeEnd; i++) {
+            const c = masked[i];
+            if (c === '{') depth++;
+            else if (c === '}') { depth--; if (depth === 0 && i >= targetEnd) return i + 1; }
+            else if (c === ';' && depth === 0 && i >= targetEnd) return i + 1;
+        }
+        return -1;
+    };
+    const tryDeferInsert = (pos: number, stmtEnd: number, valStart: number, valEnd: number, ind: string, name: string, mapVar: string | null, insertLine: string) => {
+        const f = fnAt(pos);
+        if (f === undefined) return;
+        const [fs, open, fnClose] = f;
+        if (!h144r06OwnedDeclOk(masked, fs, open, pos, name)) return;
+        const scopeEnd = h143r05ScopeEnd(masked, stmtEnd);
+        if (scopeEnd <= stmtEnd || scopeEnd > fnClose + 1) return;
+        if (new RegExp(`(?<![\\w.])${name}\\b`).test(masked.slice(scopeEnd, fnClose))) return;
+        const tailM = masked.slice(stmtEnd, scopeEnd);
+        const word = new RegExp(`(?<![\\w.])${name}\\b`, 'g');
+        const uses = [...tailM.matchAll(word)];
+        if (uses.length === 0) {
+            edits.push([valStart, valEnd, name]);
+            return;
+        }
+        const lastEnd = stmtEnd + (uses[uses.length - 1].index as number) + name.length;
+        const insertPos = findTopStmtEnd(stmtEnd, scopeEnd, lastEnd);
+        if (insertPos < 0 || insertPos > scopeEnd) return;
+        const between = masked.slice(stmtEnd, insertPos);
+        if (/\b(?:return|break|continue)\b/.test(between)) return;
+        if (mapVar !== null) {
+            const mapMove = new RegExp(`(?<![\\w.])${mapVar}\\b(?!\\.(?:insert|get|contains_key|len|is_empty)\\()`);
+            const mapUses = [...between.matchAll(new RegExp(`(?<![\\w.])${mapVar}\\b`, 'g'))];
+            for (const mu of mapUses) {
+                const mp = mu.index as number;
+                const pre = between.slice(Math.max(0, mp - 12), mp);
+                const post = between.slice(mp + mapVar.length, mp + mapVar.length + 16);
+                if (/^\.(?:insert|get|contains_key|len|is_empty)\(/.test(post)) continue;
+                if (pre.endsWith('&') && !pre.endsWith('&mut ')) continue;
+                if (mapMove.test(between.slice(mp, mp + mapVar.length + 16))) return;
+            }
+        }
+        const borrowEdits: Array<[number, number, string]> = [];
+        for (const u of uses) {
+            const uPos = stmtEnd + (u.index as number);
+            const pre = masked.slice(Math.max(stmtEnd, uPos - 56), uPos);
+            const post = masked.slice(uPos + name.length, uPos + name.length + 16);
+            if (pre.endsWith('&mut ')) return;
+            if (/^\s*=(?!=)/.test(post) && !/[!<>=&|]\s*$/.test(pre)) return;
+            if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
+            if (H144R06_KEY_READ_SAFE.test(pre)) {
+                if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
+                if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
+            }
+            return;
+        }
+        edits.push([valStart, valEnd, 'Value::Null'], ...borrowEdits, [insertPos, insertPos, `\n${ind}${insertLine}`]);
+    };
+    const outerMapRe = /^([ \t]*)let mut ([A-Za-z_]\w*): indexmap::IndexMap<String, Value> = \(\{\n[ \t]*let mut m = indexmap::IndexMap::new\(\);\n(?:[ \t]*m\.insert\([^\n;]+\);\n)*?[ \t]*m\.insert\("info"\.to_string\(\), (response|message|trade)\.clone\(\)\);\n(?:[ \t]*m\.insert\([^\n;]+\);\n)*?[ \t]*m\n[ \t]*\}\);$/gm;
+    for (const m of content.matchAll(outerMapRe)) {
+        const pos = m.index as number, ind = m[1], mapVar = m[2], name = m[3];
+        const stmtEnd = pos + m[0].length;
+        const needle = `m.insert("info".to_string(), ${name}.clone());`;
+        const inIdx = m[0].indexOf(needle);
+        if (inIdx < 0) continue;
+        const withoutInfo = m[0].slice(0, inIdx) + m[0].slice(inIdx + needle.length);
+        if (new RegExp(`(?<![\\w.])${name}\\b`).test(withoutInfo)) continue;
+        const valStart = pos + inIdx + 'm.insert("info".to_string(), '.length;
+        tryDeferInsert(pos, stmtEnd, valStart, valStart + name.length + 8, ind, name, mapVar, `${mapVar}.insert("info".into(), ${name});`);
+    }
+    const bareInfoRe = /^([ \t]*)([A-Za-z_]\w*)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\);$/gm;
+    for (const m of content.matchAll(bareInfoRe)) {
+        const pos = m.index as number, ind = m[1], mapVar = m[2], name = m[3];
+        if (mapVar === 'm') continue;
+        const valStart = pos + ind.length + `${mapVar}.insert("info".into(), `.length;
+        tryDeferInsert(pos, pos + m[0].length, valStart, valStart + name.length + 8, ind, name, mapVar, `${mapVar}.insert("info".into(), ${name});`);
+    }
+    const selfBalInfoRe = /^([ \t]*)\{ let __d = &mut self\.balance; std::sync::Arc::make_mut\(__d\)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\); \}$/gm;
+    for (const m of content.matchAll(selfBalInfoRe)) {
+        const pos = m.index as number, ind = m[1], name = m[2];
+        const valStart = pos + m[0].indexOf(`${name}.clone()`);
+        tryDeferInsert(pos, pos + m[0].length, valStart, valStart + name.length + 8, ind, name, null, `{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), ${name}); }`);
+    }
+    const arcInfoRe = /^([ \t]*)if let Value::Dict\(__d\) = &mut ([A-Za-z_]\w*) \{ std::sync::Arc::make_mut\(__d\)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\); \}$/gm;
+    for (const m of content.matchAll(arcInfoRe)) {
+        const pos = m.index as number, ind = m[1], mapVar = m[2], name = m[3];
+        const valStart = pos + m[0].indexOf(`${name}.clone()`);
+        tryDeferInsert(pos, pos + m[0].length, valStart, valStart + name.length + 8, ind, name, mapVar, `if let Value::Dict(__d) = &mut ${mapVar} { std::sync::Arc::make_mut(__d).insert("info".into(), ${name}); }`);
+    }
+    // 2. Defer dict-literal "info" inside `return ...({ ... })` for response|message|trade
+    for (const m of content.matchAll(/^([ \t]*)m\.insert\("info"\.to_string\(\), (response|message|trade)\.clone\(\)\);$/gm)) {
+        const pos = m.index as number, ind = m[1], name = m[2], rowEnd = pos + m[0].length;
+        const f = fnAt(pos);
+        if (f === undefined) continue;
+        const [fs, open, fnClose] = f;
+        const litOpen = masked.lastIndexOf('{', pos);
+        if (litOpen <= open) continue;
+        const litHead = masked.slice(litOpen, pos);
+        if (!/^\{\s*let mut m = indexmap::IndexMap::new\(\);\s*(?:m\.insert\([^\n]*\);\s*)*$/.test(litHead)) continue;
+        const litClose = balancedCloseIndex(masked, litOpen + 1);
+        if (litClose < rowEnd || litClose >= fnClose) continue;
+        const stmtStart = Math.max(masked.lastIndexOf(';', litOpen), masked.lastIndexOf('{', litOpen - 1), masked.lastIndexOf('}', litOpen - 1));
+        const stmtHead = masked.slice(stmtStart + 1, litOpen);
+        if (!/^\s*return\b/.test(stmtHead)) continue;
+        if (new RegExp(`(?<![\\w.])${name}\\b`).test(stmtHead)) continue;
+        if (!h144r06OwnedDeclOk(masked, fs, open, litOpen, name)) continue;
+        const tailCode = masked.slice(rowEnd, litClose);
+        if (/\breturn\b/.test(tailCode)) continue;
+        const endM = /\n([ \t]*)m\s*$/.exec(content.slice(rowEnd, litClose));
+        if (endM === null) continue;
+        if (content.slice(rowEnd, litClose).includes('m.insert("info".to_string(),')) continue;
+        const borrowEdits: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of tailCode.matchAll(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))) {
+            const uPos = rowEnd + (u.index as number);
+            const pre = masked.slice(Math.max(rowEnd, uPos - 56), uPos);
+            const post = masked.slice(uPos + name.length, uPos + name.length + 12);
+            if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
+            if (H144R06_KEY_READ_SAFE.test(pre)) {
+                if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
+                if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
+            }
+            ok = false; break;
+        }
+        if (!ok) continue;
+        const valAt = pos + ind.length + 'm.insert("info".to_string(), '.length;
+        edits.push([valAt, valAt + name.length + 8, 'Value::Null'], ...borrowEdits, [rowEnd + (endM.index as number), rowEnd + (endM.index as number), `\n${ind}m.insert("info".to_string(), ${name});`]);
+    }
+    content = h143r06ApplyDisjoint(content, edits);
+    // 3. Diverging return moves, trailing `return;` moves, last-use `.unwrap_or_default()`, and KeyRead/ExtendHead borrows
+    const m2 = h143r05Mask(content);
+    const fn2 = rustFnStarts(m2);
+    const fn2At = (pos: number): [number, number, number] | undefined => {
+        let lo = 0, hi = fn2.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fn2[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) return undefined;
+        const fs = fn2[lo - 1], open = m2.indexOf('{', fs);
+        if (open < 0 || open > pos) return undefined;
+        const close = balancedCloseIndex(m2, open + 1);
+        return pos < close ? [fs, open, close] : undefined;
+    };
+    const e2: Array<[number, number, string]> = [];
+    // 3a. Single-line `return ... <name>.clone() ...;` where <name> is owned and appears only once in the return stmt
+    for (const m of content.matchAll(/^([ \t]*return [^\n;]*?)(?<![\w.)\]])(response|params|message|trade)\.clone\(\)([^\n;]*;)$/gm)) {
+        const pos = m.index as number, name = m[2];
+        const line = m2.slice(pos, pos + m[0].length);
+        if (line.includes('|')) continue;
+        if (line.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
+        const f = fn2At(pos);
+        if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        const at = pos + m[1].length;
+        e2.push([at, at + name.length + 8, name]);
+    }
+    // 3b. Statement immediately followed by `return;` in the same block
+    for (const m of content.matchAll(/^([ \t]*[^\n;]*?)(?<![\w.)\]])(response|params|message|trade)\.clone\(\)([^\n;]*;\n[ \t]*return;)$/gm)) {
+        const pos = m.index as number, name = m[2];
+        const stmtLen = m[0].indexOf('\n');
+        const stmtM = m2.slice(pos, pos + stmtLen);
+        if (stmtM.includes('|')) continue;
+        if (stmtM.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
+        const f = fn2At(pos);
+        if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        const at = pos + m[1].length;
+        e2.push([at, at + name.length + 8, name]);
+    }
+    // 3c. `(if (<name>.is_some()) { <name>.clone().unwrap_or_default() } else { ... })` at last use
+    for (const m of content.matchAll(/\(if \((response|params|message|trade)\.is_some\(\)\) \{ \1\.clone\(\)\.unwrap_or_default\(\) \} else \{/g)) {
+        const pos = m.index as number, name = m[1];
+        const f = fn2At(pos);
+        if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        const closeP = h143r05FindClose(m2, pos, '(', ')');
+        if (closeP < 0) continue;
+        const afterRest = m2.slice(closeP + 1, f[2]);
+        if (new RegExp(`(?<![\\w.])${name}\\b`).test(afterRest)) continue;
+        const elseBody = m2.slice(pos + m[0].length, closeP);
+        if (new RegExp(`(?<![\\w.])${name}\\b`).test(elseBody)) continue;
+        const cloneAt = pos + `(if (${name}.is_some()) { ${name}`.length;
+        e2.push([cloneAt, cloneAt + 8, '']);
+    }
+    // 3d. KeyRead / ExtendHead borrows: `self.safe_*(<name>.clone(),` and `self.safe_order(<name>.clone(),`
+    const borrowCallRe = /\bself\.(?:safe_order|safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\((response|params|message|trade)\.clone\(\)(?=,)/g;
+    for (const m of m2.matchAll(borrowCallRe)) {
+        const name = m[1], end = (m.index as number) + m[0].length, pos = end - name.length - 8;
+        const openP = (m.index as number) + m[0].indexOf('(');
+        const closeP = h143r05FindClose(m2, openP, '(', ')');
+        if (closeP < 0) continue;
+        if (new RegExp(`(?<![\\w.])${name}\\b`).test(m2.slice(end, closeP))) continue;
+        const f = fn2At(pos);
+        if (f === undefined) continue;
+        const ty = h143r06DeclType(m2, f[0], f[1], pos, name);
+        if (ty === 'Value' || ty === 'crate::value::Dict' || ty === 'crate::value::List' || ty === 'Option<crate::value::Dict>' || ty === 'Option<crate::value::List>') {
+            e2.push([pos, end, `&${name}`]);
+        }
+    }
+    return h143r06ApplyDisjoint(content, e2);
+}
+function h144r06PromoteParamsDict(content: string): string {
+    if (!content.includes('params.clone()') || !content.includes('get_arg(optional_args,')) return content;
+    const masked = h143r05Mask(content);
+    const declRe = /^([ \t]*)let (mut )?params = get_arg\(optional_args, (\d+), Value::Map\(\{\n[ \t]*let m = indexmap::IndexMap::new\(\);\n[ \t]*m\n[ \t]*\}\)\);$/gm;
+    const allEdits: H143R05Edit[] = [];
+    const grown = new Map<number, number>();
+    const intoValCallRe = /\bself\.(?:parent\.)?(?:get_sub_account_id|post_action_request|check_type_param|check_intx_portfolio_param|handle_param_string2?|handle_option_(?:string|bool|integer)?_and_params2?|handle_trigger_option_and_params|handle_account_index|handle_api_key_index|handle_stock_params|handle_trigger_prices_and_params|get_network_code_for_currency|ibkr_implode_path|omit(?:_t|_o)?|extend(?:_t)?|safe_[a-z0-9_]+)\([^\n;]*$/;
+    const keyReadPreRe = /\bself\.safe_[a-z0-9_]+\($/;
+    const directDictArgRe = /\b(?:self\.(?:parent\.)?(?:extend(?:_t)?|omit(?:_t|_o)?|get_sub_account_id|post_action_request|check_type_param|check_intx_portfolio_param|handle_param_string2?|handle_option_(?:string|bool|integer)?_and_params2?|handle_trigger_option_and_params|handle_account_index|handle_api_key_index|handle_stock_params|handle_trigger_prices_and_params|get_network_code_for_currency|ibkr_implode_path)|Value::from)\($/;
+    const borrowDictCallRe = /\b(?:self\.(?:safe_[a-z0-9_]+|omit(?:_t|_o)?|extend(?:_t)?)|json_stringify)\(&$/;
+    let m: RegExpExecArray | null;
+    while ((m = declRe.exec(content)) !== null) {
+        const [, ind, mutKw, idx] = m;
+        const stmtEnd = m.index + m[0].length;
+        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyM = masked.slice(stmtEnd, end);
+        const bodyR = content.slice(stmtEnd, end);
+        if (!/(?<![\w.)\]])params\.clone\(\)/.test(bodyM)) continue;
+        if (h143r05HasShadow(bodyM, 'params')) continue;
+        const useRe = /(?<![\w.:$])params(?![\w$])/g;
+        const edits: H143R05Edit[] = [];
+        let ok = true, u: RegExpExecArray | null;
+        while (ok && (u = useRe.exec(bodyM)) !== null) {
+            const s = u.index, e = s + 6, abs = stmtEnd + s;
+            const preM = bodyM.slice(Math.max(0, s - 96), s);
+            const afterM = bodyM.slice(e);
+            if (/if let Value::Dict\(__d\) = &mut $/.test(preM) && /^ \{ std::sync::Arc::make_mut\(__d\)\./.test(afterM)) {
+                const headLen = 'if let Value::Dict(__d) = &mut '.length;
+                const braceOpen = e + 1;
+                const braceClose = h143r05FindClose(bodyM, braceOpen, '{', '}');
+                if (braceClose > braceOpen && bodyM[braceClose - 1] === ' ') {
+                    edits.push({ start: abs - headLen, end: abs + 6 + ' { std::sync::Arc::make_mut(__d).'.length, text: 'std::sync::Arc::make_mut(&mut params).' });
+                    edits.push({ start: stmtEnd + braceClose - 1, end: stmtEnd + braceClose + 1, text: '' });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (/&mut\s*$/.test(preM)) { ok = false; break; }
+            if (/^\s*=(?!=)/.test(afterM) && !/[!<>=&|]\s*$/.test(preM)) { ok = false; break; }
+            if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) {
+                if (/:\s*(?:Option<)?crate::value::Dict>?\s*=\s*$/.test(preM)) { ok = false; break; }
+                const lineStart = bodyM.lastIndexOf('\n', s) + 1;
+                const lineEnd = bodyM.indexOf('\n', e);
+                const lineM = bodyM.slice(lineStart, lineEnd < 0 ? bodyM.length : lineEnd);
+                const singleUseOnLine = lineM.match(/(?<![\w.:$])params(?![\w$])/g)?.length === 1;
+                if (singleUseOnLine && intoValCallRe.test(preM) && /^[,)]/.test(afterM.slice(8))) {
+                    edits.push({ start: abs, end: abs + 14, text: '&params' });
+                } else {
+                    edits.push({ start: abs, end: abs + 14, text: 'Value::from(&params)' });
+                }
+                useRe.lastIndex = e + 8;
+                continue;
+            }
+            if (afterM.startsWith('.as_map()')) {
+                edits.push({ start: abs, end: abs + 15, text: 'Some(params.as_ref())' });
+                useRe.lastIndex = e + 9;
+                continue;
+            }
+            if (/^\.(?:get|len|is_empty|contains_key)\(/.test(afterM)) continue;
+            if (bodyM[s - 1] === '&') {
+                if (borrowDictCallRe.test(preM) && /^[,)]/.test(afterM)) continue;
+                if (/\bself\.(?:extend(?:_t)?|deep_extend(?:_t)?)\([^\n;]*&\[&$/.test(preM) && afterM.startsWith('])')) continue;
+                if (/matches!\(&$/.test(preM) && /^, Value::Dict\(__d\) if __d\.contains_key\(/.test(afterM)) {
+                    const openK = e + ', Value::Dict(__d) if __d.contains_key('.length - 1;
+                    const closeK = h143r05FindClose(bodyM, openK, '(', ')');
+                    if (closeK > openK && bodyM[closeK + 1] === ')') {
+                        edits.push({ start: abs - 'matches!(&'.length, end: abs + 6 + ', Value::Dict(__d) if __d.'.length, text: 'params.' });
+                        edits.push({ start: stmtEnd + closeK + 1, end: stmtEnd + closeK + 2, text: '' });
+                        continue;
+                    }
+                }
+                ok = false; break;
+            }
+            if (keyReadPreRe.test(preM) && /^[,)]/.test(afterM)) {
+                edits.push({ start: abs, end: abs + 6, text: '&params' });
+                continue;
+            }
+            if (directDictArgRe.test(preM) && /^[,)]/.test(afterM)) continue;
+            if (/(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                edits.push({ start: abs, end: abs + 6, text: 'Value::Dict(params)' });
+                continue;
+            }
+            ok = false; break;
+        }
+        if (!ok) continue;
+        const group: H143R05Edit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}params: crate::value::Dict = get_arg_dict(optional_args, ${idx});` }, ...edits];
+        if (h143r05LineGrowthOk(content, group, grown)) allEdits.push(...group);
+    }
+    return h143r05ApplyEdits(content, allEdits);
+}
+function h144r06ReduceContainerTempClones(content: string): string {
+    content = h144r06BorrowCachePut(content);
+    content = h144r06EliminateTempClones(content);
+    content = h144r06DeferInfoAndMoves(content);
+    content = h144r06PromoteParamsDict(content);
+    return content;
+}
+function h144r06SelfTest(): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
+    const putIn = '        CacheStore::put(&mut self.trades, &symbol, stored.clone());\n        CacheShelves::put2(&mut self.ohlcvs, &symbol, &tf, stored.clone());\n';
+    const putOut = h144r06BorrowCachePut(putIn);
+    ok(putOut.includes('&stored);') && !putOut.includes('stored.clone()'), 'borrowCachePut: stored');
+    const tmpIn = '        let data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null }).as_array().cloned().unwrap_or_default();\n        let a: Option<crate::value::List> = (match message.get("d") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });\n        let s = (match m.get("k") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null });\n';
+    const tmpOut = h144r06EliminateTempClones(tmpIn);
+    ok(tmpOut.includes('message.get("data").and_then(Value::as_array).cloned().unwrap_or_default()') && tmpOut.includes('std::sync::Arc::clone(__a)') && tmpOut.includes('Value::from(__s.as_ref())') && !tmpOut.includes('.clone()'), 'eliminateTempClones: __v/__a/__s');
+    const infoIn = '    fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Value {\n        let mut response: Value = response.map_or(Value::Null, Value::from);\n        let mut result: indexmap::IndexMap<String, Value> = ({\n            let mut m = indexmap::IndexMap::new();\n                m.insert("info".to_string(), response.clone());\n            m\n        });\n        let data = self.safe_dict_k_t(response, "result");\n        return Value::Map(result);\n    }\n';
+    const infoOut = h144r06DeferInfoAndMoves(infoIn);
+    ok(!infoOut.includes('response.clone()') && infoOut.includes('self.safe_dict_k_t(&response, "result")') && infoOut.includes('result.insert("info".into(), response);'), 'deferInfoAndMoves: outer IndexMap');
+    const paramIn = '    pub async fn f(&mut self, optional_args: &[Value]) -> Value {\n        let params = get_arg(optional_args, 0, Value::Map({\n    let m = indexmap::IndexMap::new();\n    m\n}));\n        let id = self.get_sub_account_id(params.clone());\n        return self.extend(params, &[]);\n    }\n';
+    const paramOut = h144r06PromoteParamsDict(paramIn);
+    ok(paramOut.includes('let params: crate::value::Dict = get_arg_dict(optional_args, 0);') && paramOut.includes('self.get_sub_account_id(&params)') && !paramOut.includes('params.clone()'), 'promoteParamsDict: get_arg_dict');
+    const twoIfs = '    fn f(&self, mut message: Value) {\n        if a {\n            b1.insert("info".into(), message.clone());\n        }\n        if c {\n            b2.insert("info".into(), message.clone());\n        }\n    }\n';
+    const twoIfsOut = h144r06DeferInfoAndMoves(twoIfs);
+    ok(twoIfsOut.includes('b1.insert("info".into(), message.clone());') && twoIfsOut.includes('b2.insert("info".into(), message);'), 'deferInfoAndMoves: keeps clone when used in later block');
+    return problems;
 }

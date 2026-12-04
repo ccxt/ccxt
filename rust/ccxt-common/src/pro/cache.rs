@@ -171,6 +171,23 @@ impl CacheKey for Option<&str> {
     fn text(&self) -> std::borrow::Cow<'_, str> { self.unwrap_or("null").into() }
 }
 
+/// Accepts owned or borrowed cache/book handles (and their `Option` slots) for `CacheStore::put` / `CacheShelves::put2`.
+pub trait IntoCacheEntry<T> {
+    fn into_cache_entry(self) -> Option<T>;
+}
+impl IntoCacheEntry<Cache> for Cache {
+    fn into_cache_entry(self) -> Option<Cache> { Some(self) }
+}
+impl IntoCacheEntry<Cache> for Option<Cache> {
+    fn into_cache_entry(self) -> Option<Cache> { self }
+}
+impl IntoCacheEntry<Cache> for &Option<Cache> {
+    fn into_cache_entry(self) -> Option<Cache> { self.as_ref().cloned() }
+}
+impl IntoCacheEntry<Cache> for &Cache {
+    fn into_cache_entry(self) -> Option<Cache> { Some(Clone::clone(self)) }
+}
+
 /// Keyed access to a map of ws handles (`CacheMap`, `BookMap`), with the semantics the untyped
 /// dict had for the same key: `has` / `at` / `forget` match string keys only, `lookup` / `put` stringify.
 pub trait CacheStore {
@@ -178,7 +195,7 @@ pub trait CacheStore {
     fn has<K: CacheKey + ?Sized>(&self, key: &K) -> bool;
     fn at<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Self::Entry>;
     fn lookup<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Self::Entry>;
-    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, entry: impl Into<Option<Self::Entry>>);
+    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, entry: impl IntoCacheEntry<Self::Entry>);
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K);
     /// `safeValue (m, k, dflt)`: the stringified-key entry, else the (already built) default.
     fn lookup_or<K: CacheKey + ?Sized>(&self, key: &K, dflt: Self::Entry) -> Self::Entry { self.lookup(key).unwrap_or(dflt) }
@@ -190,8 +207,8 @@ impl CacheStore for CacheMap {
     fn at<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Cache> { key.strict().and_then(|k| self.get(k)).cloned() }
     fn lookup<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Cache> { self.get(key.text().as_ref()).cloned() }
     /// Writing an absent cache leaves the map as it is (the untyped dict stored a `Null` entry there).
-    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, cache: impl Into<Option<Cache>>) {
-        if let Some(c) = cache.into() { self.insert(key.text().into_owned(), c); }
+    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, cache: impl IntoCacheEntry<Cache>) {
+        if let Some(c) = cache.into_cache_entry() { self.insert(key.text().into_owned(), c); }
     }
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K) { if let Some(k) = key.strict() { self.shift_remove(k); } }
 }
@@ -215,7 +232,7 @@ pub trait CacheShelves {
     fn shelf_text<K: CacheKey + ?Sized>(&self, key: &K) -> &CacheMap;
     fn ensure<K: CacheKey + ?Sized>(&mut self, key: &K);
     fn reset<K: CacheKey + ?Sized>(&mut self, key: &K);
-    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl Into<Option<Cache>>);
+    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl IntoCacheEntry<Cache>);
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K);
     fn forget2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J);
 }
@@ -231,7 +248,7 @@ impl CacheShelves for CacheShelf {
     fn ensure<K: CacheKey + ?Sized>(&mut self, key: &K) { self.entry(key.text().into_owned()).or_default(); }
     fn reset<K: CacheKey + ?Sized>(&mut self, key: &K) { self.insert(key.text().into_owned(), CacheMap::new()); }
     /// Writing into a missing inner map is a no-op (the untyped write reached a `Null` entry).
-    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl Into<Option<Cache>>) {
+    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl IntoCacheEntry<Cache>) {
         if let Some(m) = self.get_mut(key.text().as_ref()) { m.put(inner, cache) }
     }
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K) { if let Some(k) = key.strict() { self.shift_remove(k); } }
