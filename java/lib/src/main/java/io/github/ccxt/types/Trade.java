@@ -27,18 +27,17 @@ public final class Trade extends TypedMap {
     @SuppressWarnings("unchecked")
     public Trade(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.cost = TypeHelper.safeFloat(data, "cost");
-        this.id = TypeHelper.safeString(data, "id");
-        this.order = TypeHelper.safeString(data, "order");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.type = TypeHelper.safeString(data, "type");
-        this.side = TypeHelper.safeString(data, "side");
-        this.takerOrMaker = TypeHelper.safeString(data, "takerOrMaker");
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.cost = TypeHelper.safeFloat(this.raw, "cost");
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.order = this.raw.get("order") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
+        this.takerOrMaker = this.raw.get("takerOrMaker") instanceof String s && !s.isEmpty() ? s : null;
         if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
             this.fee = new Fee(feeMap);
         }

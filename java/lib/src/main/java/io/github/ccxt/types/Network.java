@@ -18,15 +18,14 @@ public final class Network extends TypedMap {
     @SuppressWarnings("unchecked")
     public Network(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.network = TypeHelper.safeString(data, "network");
-        this.name = TypeHelper.safeString(data, "name");
-        this.active = TypeHelper.safeBool(data, "active");
-        this.fee = TypeHelper.safeFloat(data, "fee");
-        this.precision = TypeHelper.safeFloat(data, "precision");
-        this.deposit = TypeHelper.safeBool(data, "deposit");
-        this.withdraw = TypeHelper.safeBool(data, "withdraw");
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.network = this.raw.get("network") instanceof String s && !s.isEmpty() ? s : null;
+        this.name = this.raw.get("name") instanceof String s && !s.isEmpty() ? s : null;
+        this.active = this.raw.get("active") instanceof Boolean b ? b : null;
+        this.fee = TypeHelper.safeFloat(this.raw, "fee");
+        this.precision = TypeHelper.safeFloat(this.raw, "precision");
+        this.deposit = this.raw.get("deposit") instanceof Boolean b ? b : null;
+        this.withdraw = this.raw.get("withdraw") instanceof Boolean b ? b : null;
         if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
             this.limits = new NetworkLimits(limitsMap);
         }

@@ -24,14 +24,13 @@ public final class PredictionOpenInterest extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionOpenInterest(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.openInterestAmount = TypeHelper.safeFloat(data, "openInterestAmount");
-        this.openInterestValue = TypeHelper.safeFloat(data, "openInterestValue");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.market = TypeHelper.safeString(data, "market");
+        this.openInterestAmount = TypeHelper.safeFloat(this.raw, "openInterestAmount");
+        this.openInterestValue = TypeHelper.safeFloat(this.raw, "openInterestValue");
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {

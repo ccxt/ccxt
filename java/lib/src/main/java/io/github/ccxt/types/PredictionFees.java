@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 // Native dedicated prediction-market type. Mirrors the `PredictionFees`
 // interface in ts/src/base/types.ts and the Go/C# structs.
 public final class PredictionFees extends TypedMap {
@@ -13,8 +11,7 @@ public final class PredictionFees extends TypedMap {
 
     public PredictionFees(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.trading = TypeHelper.safeFloat(data, "trading");
-        this.resolution = TypeHelper.safeFloat(data, "resolution");
+        this.trading = TypeHelper.safeFloat(this.raw, "trading");
+        this.resolution = TypeHelper.safeFloat(this.raw, "resolution");
     }
 }

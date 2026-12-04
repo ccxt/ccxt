@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class MarketMarginModes extends TypedMap {
     public Boolean cross;
     public Boolean isolated;
@@ -12,8 +10,7 @@ public final class MarketMarginModes extends TypedMap {
     @SuppressWarnings("unchecked")
     public MarketMarginModes(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.cross = TypeHelper.safeBool(data, "cross");
-        this.isolated = TypeHelper.safeBool(data, "isolated");
+        this.cross = this.raw.get("cross") instanceof Boolean b ? b : null;
+        this.isolated = this.raw.get("isolated") instanceof Boolean b ? b : null;
     }
 }

@@ -14,7 +14,6 @@ public final class DepositWithdrawFees extends TypedMap {
     @SuppressWarnings("unchecked")
     public DepositWithdrawFees(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
@@ -22,7 +21,7 @@ public final class DepositWithdrawFees extends TypedMap {
             }
         }
         this.fees = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             if (!"info".equals(entry.getKey())) {
                 this.fees.put(entry.getKey(), new DepositWithdrawFee(entry.getValue()));
             }

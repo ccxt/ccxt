@@ -19,14 +19,13 @@ public final class OpenInterest extends TypedMap {
     @SuppressWarnings("unchecked")
     public OpenInterest(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.openInterestAmount = TypeHelper.safeFloat(data, "openInterestAmount");
-        this.openInterestValue = TypeHelper.safeFloat(data, "openInterestValue");
-        this.baseVolume = TypeHelper.safeFloat(data, "baseVolume");
-        this.quoteVolume = TypeHelper.safeFloat(data, "quoteVolume");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.openInterestAmount = TypeHelper.safeFloat(this.raw, "openInterestAmount");
+        this.openInterestValue = TypeHelper.safeFloat(this.raw, "openInterestValue");
+        this.baseVolume = TypeHelper.safeFloat(this.raw, "baseVolume");
+        this.quoteVolume = TypeHelper.safeFloat(this.raw, "quoteVolume");
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {

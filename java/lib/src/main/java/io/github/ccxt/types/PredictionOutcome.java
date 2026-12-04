@@ -30,24 +30,23 @@ public final class PredictionOutcome extends TypedMap {
 
     public PredictionOutcome(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.label = TypeHelper.safeString(data, "label");
-        this.market = TypeHelper.safeString(data, "market");
-        this.marketId = TypeHelper.safeString(data, "marketId");
-        this.eventId = TypeHelper.safeString(data, "event");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.bid = TypeHelper.safeFloat(data, "bid");
-        this.ask = TypeHelper.safeFloat(data, "ask");
-        this.active = TypeHelper.safeBool(data, "active");
-        this.winner = TypeHelper.safeBool(data, "winner");
-        this.settleFraction = TypeHelper.safeFloat(data, "settleFraction");
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.label = this.raw.get("label") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.marketId = this.raw.get("marketId") instanceof String s && !s.isEmpty() ? s : null;
+        this.eventId = this.raw.get("event") instanceof String s && !s.isEmpty() ? s : null;
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.bid = TypeHelper.safeFloat(this.raw, "bid");
+        this.ask = TypeHelper.safeFloat(this.raw, "ask");
+        this.active = this.raw.get("active") instanceof Boolean b ? b : null;
+        this.winner = this.raw.get("winner") instanceof Boolean b ? b : null;
+        this.settleFraction = TypeHelper.safeFloat(this.raw, "settleFraction");
         if (this.raw.get("precision") instanceof Map<?, ?> precisionMap) {
             this.precision = new Precision(precisionMap);
         }
-        this.id = TypeHelper.safeString(data, "id");
-        this.negRisk = TypeHelper.safeBool(data, "negRisk");
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.negRisk = this.raw.get("negRisk") instanceof Boolean b ? b : null;
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {

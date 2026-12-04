@@ -13,8 +13,7 @@ public final class WithdrawalResponse extends TypedMap {
     @SuppressWarnings("unchecked")
     public WithdrawalResponse(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
