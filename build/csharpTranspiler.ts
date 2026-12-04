@@ -4867,8 +4867,15 @@ class NewTranspiler {
                 [/(\w+)\.spawn\(([^,]+),(.+)\)/gm, '$1.spawn($2, new object[] {$3})'],
             ];
             if (!isWs) {
-                // REST tests hold the exchange as `BaseExchange`, so a unified call can bind neither statically (prediction is a sibling tier) nor through `dynamic`: the DLR picks the overload fr...
-                regexes = regexes.concat([ [ /await exchange\.(\w+)\(\s*\)/g, 'await invokeExchangeDynamically(exchange, "$1")' ], [ /await exchange\.(\w+)\(/g, 'await invokeExchangeDynamically(exchange, "$1", ' ], ]);
+                // REST tests hold the exchange as `BaseExchange`, so a unified call can bind neither statically (prediction is a sibling tier) nor through `dynamic`: the DLR picks the overload from the arguments' STATIC type. Typed list/dict cores route through the concrete return-typed wrappers.
+                regexes = regexes.concat([
+                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchClosedOrders|fetchTransactions|fetchDeposits|fetchFundingRateHistory|fetchLedger|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades|fetchTransfers|fetchWithdrawals)\(\s*\)/g, 'await invokeExchangeDynamicallyList(exchange, "$1")' ],
+                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchClosedOrders|fetchTransactions|fetchDeposits|fetchFundingRateHistory|fetchLedger|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades|fetchTransfers|fetchWithdrawals)\(/g, 'await invokeExchangeDynamicallyList(exchange, "$1", ' ],
+                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
+                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
+                    [ /await exchange\.(\w+)\(\s*\)/g, 'await invokeExchangeDynamically(exchange, "$1")' ],
+                    [ /await exchange\.(\w+)\(/g, 'await invokeExchangeDynamically(exchange, "$1", ' ],
+                ]);
             }
             if (isWs) {
                 // add ws-tests specific regexes
@@ -8712,9 +8719,10 @@ function h131C01RewriteSafeDeterministicCallOverride (content: string): string {
 // ---- H140-C01: route bracket-dispatched exchange calls in generated tests through invokeExchangeDynamically
 function h140C01RewriteTestCallDynamically (content: string): string {
     if (!content.includes ('callDynamically(exchange, ')) { return content; }
+    const fn = content.includes ('string method = "watchLiquidations";') ? 'invokeExchangeDynamicallyList' : 'invokeExchangeDynamically';
     return content
-        .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{\s*\}\)\)/g, 'await invokeExchangeDynamically(exchange, $1)')
-        .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{ ([^}]+) \}\)\)/g, 'await invokeExchangeDynamically(exchange, $1, $2)');
+        .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{\s*\}\)\)/g, `await ${fn}(exchange, $1)`)
+        .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{ ([^}]+) \}\)\)/g, `await ${fn}(exchange, $1, $2)`);
 }
 // ---- H140-C03: concrete struct / struct-list return identity ----
 function h140C03ReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {

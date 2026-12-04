@@ -237,23 +237,6 @@ public partial class BaseTest
 
 
     }
-    public static bool isTrue(bool a) => a;
-    public static bool isTrue(object value)
-    {
-        if (value == null) { return false; }
-        value = normalizeIntIfNeeded(value);
-        if (value is bool b) { return b; }
-        if (value is Int64 i) { return i != 0; }
-        if (value is double d) { return d != 0; }
-        if (value is string s) { return s != ""; }
-        if (value is IList<object> lo) { return lo.Count > 0; }
-        if (value is IList<string> ls) { return ls.Count > 0; }
-        if (value is IList<int> li) { return li.Count > 0; }
-        if (value is IList<Int64> l64) { return l64.Count > 0; }
-        if (value is IList<double> ld) { return ld.Count > 0; }
-        if (value is IDictionary<string, object>) { return true; }
-        return false;
-    }
     public static string rsa(object request, object secret, Delegate alg = null) => Exchange.Rsa(request, secret, alg);
     public static string sha1() => "sha1";
     public static string sha256() => "sha256";
@@ -321,7 +304,7 @@ public partial class BaseTest
     public object exchangeProp(Exchange exchange, object key, object defaultValue = null)
     {
         object value = exchange.getProperty(exchange, ((object)key).ToString());
-        if (isTrue(!isEqual(value, null)))
+        if (!isEqual(value, null))
         {
             return value;
         }
