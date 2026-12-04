@@ -1072,6 +1072,19 @@ public class Foxbit extends FoxbitApi
 
     }
 
+    /**
+     * @method
+     * @name foxbit#fetchCanceledOrders
+     * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+     * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+     * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
@@ -1080,7 +1093,31 @@ public class Foxbit extends FoxbitApi
     private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return (this.fetchOrdersByStatus("CANCELED", symbol, since, limit, parameters)).join();
+        String state = this.safeString(parameters, "state");
+        if (!java.util.Objects.equals(state, null))
+        {
+            if ((!java.util.Objects.equals(state, "CANCELED")) && (!java.util.Objects.equals(state, "PARTIALLY_CANCELED")))
+            {
+                throw new BadRequest((this.id + " fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED")) ;
+            }
+            return (this.fetchOrdersByStatus(state, symbol, since, limit, this.omit(parameters, "state"))).join();
+        }
+        if (!java.util.Objects.equals(this.safeString(parameters, "page"), null))
+        {
+            throw new BadRequest((this.id + " fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both")) ;
+        }
+        List<Order> canceled = (this.fetchOrdersByStatus("CANCELED", symbol, since, limit, parameters)).join();
+        List<Order> partiallyCanceled = (this.fetchOrdersByStatus("PARTIALLY_CANCELED", symbol, since, limit, parameters)).join();
+        List<Object> orders = this.sortBy(this.arrayConcat(canceled, partiallyCanceled), "timestamp");
+        Long pageLimit = limit;
+        if (java.util.Objects.equals(pageLimit, null))
+        {
+            pageLimit = 10L;
+        } else if ((pageLimit != null && pageLimit > 100))
+        {
+            pageLimit = 100L;
+        }
+        return this.filterBySinceLimit(orders, since, pageLimit, "timestamp", true);
 
     }
 
@@ -1451,8 +1488,7 @@ public class Foxbit extends FoxbitApi
         //     "instant_amount_executed": "290.0",
         //     "created_at": "2021-02-15T22:06:32.999Z",
         //     "trades_count": "2",
-        //     "remark": "A remarkable note for the order.",
-        //     "funds_received": "290.0"
+        //     "remark": "A remarkable note for the order."
         // }
         return this.parseOrder(response, null);
 
@@ -1521,8 +1557,7 @@ public class Foxbit extends FoxbitApi
         //         "instant_amount_executed": "290.0",
         //         "created_at": "2021-02-15T22:06:32.999Z",
         //         "trades_count": "2",
-        //         "remark": "A remarkable note for the order.",
-        //         "funds_received": "290.0"
+        //         "remark": "A remarkable note for the order."
         //         }
         //     ]
         // }
@@ -1701,7 +1736,9 @@ public class Foxbit extends FoxbitApi
         //     ]
         // }
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>() {{}});
+        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>() {{
+            put( "type", "deposit" );
+        }});
 
     }
 
@@ -1779,7 +1816,9 @@ public class Foxbit extends FoxbitApi
         //     ]
         // }
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>() {{}});
+        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>() {{
+            put( "type", "withdrawal" );
+        }});
 
     }
 
@@ -1790,9 +1829,9 @@ public class Foxbit extends FoxbitApi
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
      * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawal structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+     * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+     * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> parameters)
@@ -1803,11 +1842,23 @@ public class Foxbit extends FoxbitApi
     private Object fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
+        if (!java.util.Objects.equals(this.safeString(parameters, "page"), null))
+        {
+            throw new BadRequest((this.id + " fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals")) ;
+        }
         List<Transaction> withdrawals = (this.fetchWithdrawals(code, since, limit, parameters)).join();
         List<Transaction> deposits = (this.fetchDeposits(code, since, limit, parameters)).join();
         List<Object> allTransactions = this.arrayConcat(withdrawals, deposits);
         List<Object> result = this.sortBy(allTransactions, "timestamp");
-        return result;
+        Long pageLimit = limit;
+        if (java.util.Objects.equals(pageLimit, null))
+        {
+            pageLimit = 10L;
+        } else if ((pageLimit != null && pageLimit > 100))
+        {
+            pageLimit = 100L;
+        }
+        return this.filterBySinceLimit(result, since, pageLimit, "timestamp", true);
 
     }
 
@@ -1828,22 +1879,21 @@ public class Foxbit extends FoxbitApi
     {
 
         Map<String, Object> response = (this.statusPublicGetStatus(parameters)).join();
-        // {
-        //     "data": {
-        //       "id": 1,
-        //       "attributes": {
-        //         "status": "NORMAL",
-        //         "createdAt": "2023-05-17T18:37:05.934Z",
-        //         "updatedAt": "2024-04-17T02:33:50.945Z",
-        //         "publishedAt": "2023-05-17T18:37:07.653Z",
-        //         "locale": "pt-BR"
-        //       }
-        //     },
-        //     "meta": {
+        //
+        //     {
+        //         "data": {
+        //             "id": 14,
+        //             "documentId": "cmzs3dj03nnturhys0xfch9w",
+        //             "alert": null,
+        //             "status": "NORMAL",
+        //             "updatedAt": "2026-10-31T18:46:16.100Z",
+        //             "locale": "pt-BR"
+        //         },
+        //         "meta": {}
         //     }
-        // }
+        //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        Map<String, Object> attributes = this.safeDict(data, "attributes", new HashMap<String, Object>() {{}});
+        Map<String, Object> attributes = (Map<String, Object>) this.safeDict(data, "attributes", data);
         String statusRaw = this.safeString(attributes, "status");
         Map<String, Object> statusMap = new HashMap<String, Object>() {{
             put( "NORMAL", "ok" );
@@ -1984,13 +2034,22 @@ public class Foxbit extends FoxbitApi
         }
         Map<String, Object> response = (this.v3PrivatePostWithdrawals(this.extend(request, paramsNetworkCode))).join();
         // {
-        //     "amount": "2",
+        //     "sn": "WBZYUBF73C4GUU",
+        //     "state": "SUBMITTED",
         //     "currency_symbol": "xrp",
-        //     "network_code": "ripple",
-        //     "destination_address": "0x1234567890123456789012345678",
-        //     "destination_tag": "123456"
+        //     "amount": "2",
+        //     "fee": "0.25",
+        //     "created_at": "2026-10-07T16:45:00.000Z",
+        //     "details_crypto": {
+        //         "transaction_id": null,
+        //         "destination_address": "r00000000000000000000000000000000",
+        //         "destination_tag": "123456",
+        //         "network_code": "ripple"
+        //     }
         // }
-        return this.parseTransaction(response, null);
+        return this.extend(this.parseTransaction(response, currency), new HashMap<String, Object>() {{
+            put( "type", "withdrawal" );
+        }});
 
     }
 
@@ -2174,6 +2233,7 @@ public class Foxbit extends FoxbitApi
 
     public Trade parseTrade(Object trade, Map<String, Object> market)
     {
+        Map<String, Object> tradeMarket = this.safeMarket(this.safeString(trade, "market_symbol"), market, null, null);
         Long timestamp = this.parseDate(this.safeString(trade, "created_at"));
         String price = this.safeString(trade, "price");
         String amount = this.safeString(trade, "volume", this.safeString(trade, "quantity"));
@@ -2181,7 +2241,7 @@ public class Foxbit extends FoxbitApi
         String side = this.safeStringLower(trade, "taker_side", privateSideField);
         String cost = Precise.stringMul(price, amount);
         Map<String, Object> fee = new HashMap<String, Object>() {{
-            put( "currency", Foxbit.this.safeSymbol(Foxbit.this.safeString(trade, "fee_currency_symbol"), null, null, null) );
+            put( "currency", Foxbit.this.safeCurrencyCode(Foxbit.this.safeString(trade, "fee_currency_symbol"), null) );
             put( "cost", Foxbit.this.safeNumber(trade, "fee", null) );
             put( "rate", null );
         }};
@@ -2190,22 +2250,22 @@ public class Foxbit extends FoxbitApi
             put( "info", trade );
             put( "timestamp", timestamp );
             put( "datetime", Foxbit.this.iso8601(timestamp) );
-            put( "symbol", Foxbit.this.safeString(market, "symbol") );
-            put( "order", null );
+            put( "symbol", tradeMarket.get("symbol") );
+            put( "order", Foxbit.this.safeString(trade, "order_id") );
             put( "type", null );
             put( "side", side );
-            put( "takerOrMaker", null );
+            put( "takerOrMaker", Foxbit.this.safeStringLower(trade, "role") );
             put( "price", price );
             put( "amount", amount );
             put( "cost", cost );
             put( "fee", fee );
-        }}, market);
+        }}, tradeMarket);
     }
 
     public String parseOrderStatus(String status)
     {
         Map<String, Object> statuses = new HashMap<String, Object>() {{
-            put( "PARTIALLY_CANCELED", "open" );
+            put( "PARTIALLY_CANCELED", "canceled" );
             put( "ACTIVE", "open" );
             put( "PARTIALLY_FILLED", "open" );
             put( "FILLED", "closed" );
@@ -2237,13 +2297,7 @@ public class Foxbit extends FoxbitApi
         {
             amount = Precise.stringAdd(remaining, filled);
         }
-        String cost = this.safeString(order, "funds_received");
-        if ((java.util.Objects.equals(cost, null)) || (java.util.Objects.equals(cost, "")))
-        {
-            String priceAverage = this.safeString(order, "price_avg");
-            String priceToCalculate = this.safeString(order, "price", priceAverage);
-            cost = Precise.stringMul(priceToCalculate, amount);
-        }
+        String cost = Precise.stringMul(this.safeString(order, "price_avg"), filled);
         String side = this.safeStringLower(order, "side");
         String feeCurrency = this.safeStringUpper(marketResolved, "quoteId");
         if (java.util.Objects.equals(side, "buy"))
@@ -2259,7 +2313,7 @@ public class Foxbit extends FoxbitApi
         mapLiteral4.put("lastTradeTimestamp", null);
         mapLiteral4.put("status", this.parseOrderStatus(this.safeString(order, "state")));
         mapLiteral4.put("symbol", this.safeString(marketResolved, "symbol"));
-        mapLiteral4.put("type", this.safeString(order, "type"));
+        mapLiteral4.put("type", this.safeStringLower(order, "type"));
         mapLiteral4.put("timeInForce", this.safeString(order, "time_in_force"));
         mapLiteral4.put("postOnly", this.safeBool(order, "post_only", null));
         mapLiteral4.put("reduceOnly", null);
@@ -2302,11 +2356,16 @@ public class Foxbit extends FoxbitApi
             put( "SUBMITTING", "pending" );
             put( "SUBMITTED", "pending" );
             put( "REJECTED", "failed" );
+            put( "AWAITING_TRAVEL_RULE", "pending" );
+            put( "AWAITING_TRAVEL_RULE_REVIEW", "pending" );
             put( "CANCELLED", "canceled" );
             put( "ACCEPTED", "ok" );
             put( "WARNING", "pending" );
             put( "UNBLOCKED", "pending" );
             put( "BLOCKED", "pending" );
+            put( "MANUAL_CHARGEBACK_INITIATED", "pending" );
+            put( "CHARGEDBACK", "failed" );
+            put( "AWAITING_CONFIRMATION", "pending" );
             put( "PROCESSING", "pending" );
             put( "CANCELED", "canceled" );
             put( "FAILED", "failed" );
@@ -2317,14 +2376,9 @@ public class Foxbit extends FoxbitApi
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency)
     {
-        Map<String, Object> cryptoDetails = this.safeDict(transaction, "details_crypto", null);
+        Map<String, Object> cryptoDetails = (Map<String, Object>) this.safeDict(transaction, "details_crypto", transaction);
         String address = this.safeString2(cryptoDetails, "receiving_address", "destination_address");
-        String sn = this.safeString(transaction, "sn");
-        String type = "withdrawal";
-        if (!java.util.Objects.equals(sn, null) && sn.startsWith("D"))
-        {
-            type = "deposit";
-        }
+        String tag = this.safeString(cryptoDetails, "destination_tag");
         String fee = this.safeString(transaction, "fee", "0");
         String amount = this.safeString(transaction, "amount");
         String currencySymbol = this.safeString(transaction, "currency_symbol");
@@ -2351,14 +2405,14 @@ public class Foxbit extends FoxbitApi
             h2kMap0.put("txid", this.safeString(cryptoDetails, "transaction_id"));
             h2kMap0.put("timestamp", timestamp);
             h2kMap0.put("datetime", datetime);
-            h2kMap0.put("network", this.networkIdToCode(this.safeString(transaction, "network_code"), currencyCode));
+            h2kMap0.put("network", this.networkIdToCode(this.safeString(cryptoDetails, "network_code"), currencyCode));
             h2kMap0.put("address", address);
             h2kMap0.put("addressTo", address);
             h2kMap0.put("addressFrom", null);
-            h2kMap0.put("tag", this.safeString(transaction, "destination_tag"));
-            h2kMap0.put("tagTo", this.safeString(transaction, "destination_tag"));
+            h2kMap0.put("tag", tag);
+            h2kMap0.put("tagTo", tag);
             h2kMap0.put("tagFrom", null);
-            h2kMap0.put("type", type);
+            h2kMap0.put("type", null);
             h2kMap0.put("amount", this.parseNumber(amount));
             h2kMap0.put("currency", currencyCode);
             h2kMap0.put("status", status);

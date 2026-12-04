@@ -2239,23 +2239,32 @@ public class Gate extends GateApi
         //
         //     [
         //         {
-        //             "id": "QTUM_ETH",
-        //             "base": "QTUM",
-        //             "base_name": "Quantum",
-        //             "quote": "ETH",
-        //             "quote_name": "Ethereum",
+        //             "id": "ETH_USDT",
+        //             "base": "ETH",
+        //             "base_name": "Ethereum",
+        //             "quote": "USDT",
+        //             "quote_name": "Tether",
+        //             "trade_quotes": [],
         //             "fee": "0.2",
-        //             "min_base_amount": "0.01",
-        //             "min_quote_amount": "0.001",
-        //             "max_quote_amount": "50000",
-        //             "amount_precision": 3,
-        //             "precision": 6,
+        //             "min_base_amount": "0.001",
+        //             "min_quote_amount": "3",
+        //             "max_base_amount": "1000",
+        //             "max_quote_amount": "5000000",
+        //             "amount_precision": 4,
+        //             "precision": 2,
         //             "trade_status": "tradable",
-        //             "sell_start": 1607313600,
-        //             "buy_start": 1700492400,
+        //             "sell_start": 0,
+        //             "buy_start": 0,
         //             "type": "normal",
-        //             "trade_url": "https://www.gate.com/trade/QTUM_ETH",
-        //         }
+        //             "trade_url": "https://www.gate.com/trade/ETH_USDT",
+        //             "st_tag": false,
+        //             "up_rate": "0.08",
+        //             "down_rate": "0.08",
+        //             "slippage": "0.03",
+        //             "market_order_max_stock": "2059",
+        //             "market_order_max_money": "5000000"
+        //         },
+        //     ]
         //
         //  Margin
         //
@@ -2295,14 +2304,6 @@ public class Gate extends GateApi
             Long marginStatus = this.safeInteger(market, "status", 1); // 0 disabled, 1 enabled
             Double leverage = this.safeNumber(market, "leverage", null);
             Boolean margin = !java.util.Objects.equals(leverage, null);
-            Map<String, Object> costLimits = new HashMap<String, Object>() {{
-                put( "min", Gate.this.safeNumber(market, "min_quote_amount", null) );
-                put( "max", null );
-            }};
-            if (Boolean.TRUE.equals(margin))
-            {
-                costLimits.put("max", this.safeNumber(market, "max_quote_amount", null));
-            }
             Long buyStart = this.safeIntegerProduct(spotMarket, "buy_start", 1000); // buy_start is the trading start time, while sell_start is offline orders start time
             Long createdTs = ((((buyStart == null || buyStart != 0)))) ? buyStart : null;
             Boolean active = (java.util.Objects.equals(tradeStatus, "tradable")) || (Boolean.TRUE.equals(margin) && ((marginStatus != null && marginStatus == 1)));
@@ -2343,13 +2344,16 @@ public class Gate extends GateApi
                     }} );
                     put( "amount", new HashMap<String, Object>() {{
                         put( "min", Gate.this.safeNumber(spotMarket, "min_base_amount", amountPrecision) );
-                        put( "max", null );
+                        put( "max", Gate.this.safeNumber(market, "max_base_amount", null) );
                     }} );
                     put( "price", new HashMap<String, Object>() {{
                         put( "min", null );
                         put( "max", null );
                     }} );
-                    put( "cost", costLimits );
+                    put( "cost", new HashMap<String, Object>() {{
+                        put( "min", Gate.this.safeNumber(market, "min_quote_amount", null) );
+                        put( "max", Gate.this.safeNumber(market, "max_quote_amount", null) );
+                    }} );
                 }});
             mapLiteral2.put("created", createdTs);
             mapLiteral2.put("info", market);

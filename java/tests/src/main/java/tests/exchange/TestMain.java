@@ -204,7 +204,7 @@ public class TestMain extends BaseTest
                 String fullKey = ((exchangeId + "_") + credential);
                 String credentialEnvName = fullKey.toUpperCase(); // example: KRAKEN_APIKEY
                 Map<String, String> envVars = System.getenv();
-                Object credentialValue = (((((Map<?, ?>)envVars).containsKey(credentialEnvName)))) ? (envVars == null || credentialEnvName == null ? null : envVars.get(credentialEnvName)) : null;
+                String credentialValue = exchange.safeString2(envVars, ("CCXT_" + credentialEnvName), credentialEnvName);
                 if (!java.util.Objects.equals(credentialValue, null) && !java.util.Objects.equals(credentialValue, ""))
                 {
                     setExchangeProp(exchange, credential, credentialValue);
