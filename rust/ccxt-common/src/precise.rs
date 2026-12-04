@@ -141,7 +141,7 @@ pub fn string_div(a: &str, b: &str) -> Option<String> {
     Some(bigint_to_precise_string(&if negative { -q } else { q }, scale))
 }
 
-pub fn string_mod(a: &str, b: &str) -> Option<String> {
+fn string_mod(a: &str, b: &str) -> Option<String> {
     // Mirrors TS `mod()`: rationalize both sides onto a common scale, then
     // take the remainder of the scaled integers.
     let (ai, ad) = precise_parse_big(a)?;
@@ -295,7 +295,7 @@ fn precise_to_string(integer: i128, decimals: i32) -> String {
 /// Normalises a decimal string by stripping trailing fractional
 /// zeros (mirrors `Precise.reduce()` + `toString()`). Falls back to
 /// the input on overflow / parse failure.
-pub fn reduce_string(s: &str) -> String {
+fn reduce_string(s: &str) -> String {
     match precise_parse(s) {
         Some((integer, decimals)) => precise_to_string(integer, decimals),
         None => s.to_string(),
@@ -304,7 +304,7 @@ pub fn reduce_string(s: &str) -> String {
 
 /// Port of `Precise.stringDiv (a, b, precision)` — truncating
 /// big-integer division to exactly `precision` decimal places.
-pub fn string_div_prec(a: &str, b: &str, precision: i64) -> Option<String> {
+fn string_div_prec(a: &str, b: &str, precision: i64) -> Option<String> {
     // Fast path: i128. Any overflow (operand too large to parse, or the
     // `a_int * 10^distance` intermediate exceeding i128) falls back to the
     // arbitrary-precision BigInt path so the result matches TS exactly —
@@ -358,7 +358,7 @@ fn precise_parse_big(s: &str) -> Option<(num_bigint::BigInt, i32)> {
 /// Arbitrary-precision port of `Precise.stringDiv (a, b, precision)`.
 /// Mirrors the TS BigInt algorithm exactly; used when the i128 fast path
 /// in [`string_div_prec`] would overflow.
-pub fn string_div_prec_big(a: &str, b: &str, precision: i64) -> Option<String> {
+fn string_div_prec_big(a: &str, b: &str, precision: i64) -> Option<String> {
     let (a_int, a_dec) = precise_parse_big(a)?;
     let (b_int, b_dec) = precise_parse_big(b)?;
     if b_int.is_zero() {

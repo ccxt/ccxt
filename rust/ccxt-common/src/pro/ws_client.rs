@@ -480,14 +480,6 @@ impl ClientState {
         self.with(move |c| c.flights.get(&h).map(|s| s.open).unwrap_or(false))
     }
 
-    /// Settle an open flight and wake its waiters. Returns false (and does
-    /// nothing) when `hash` names no open flight, so `resolve`/`reject` can
-    /// fall through to their normal watch-hash behaviour.
-    pub fn flight_settle(&self, hash: &str, res: Result<Value, Value>) -> bool {
-        let h = hash.to_string();
-        self.with_mut(move |c| core_flight_settle(c, &h, res))
-    }
-
     /// Record `subscribe_hash` → `subscription`; returns true the first time
     /// (so the caller sends the subscribe frame exactly once). Mirrors TS
     /// `client.subscriptions[subscribeHash] = subscription || true`.
@@ -509,16 +501,11 @@ impl ClientState {
 
     /// Directly set a subscription entry (TS `client.subscriptions[h] = x`
     /// written from `handle_message`).
-    pub fn set_subscription(&self, subscribe_hash: &str, subscription: Value) {
+    fn set_subscription(&self, subscribe_hash: &str, subscription: Value) {
         let sh = subscribe_hash.to_string();
         self.with(move |c| {
             c.subscriptions.insert(sh, subscription);
         });
-    }
-
-    pub fn is_subscribed(&self, subscribe_hash: &str) -> bool {
-        let sh = subscribe_hash.to_string();
-        self.with(move |c| c.subscriptions.contains_key(&sh))
     }
 
     pub fn send_text(&self, s: String) -> bool {
@@ -539,37 +526,29 @@ impl ClientState {
         self.with(|c| c.outgoing.send(Message::Ping(Vec::new())).is_ok())
     }
 
-    /// Enable the mock transport: mark connected (so `ensure_client` never opens
-    /// a socket) and route `send_text` to the capture buffer.
-    pub fn mock_enable(&self) {
-        self.with_mut(|c| {
-            c.mock = true;
-            c.connected = true;
-        });
-    }
     /// Injected inbound frame → the same queue the socket reader feeds.
     pub fn mock_inject(&self, msg: Value) {
         self.with_mut(move |c| c.incoming.push_back(msg));
     }
-    pub fn is_mock(&self) -> bool { self.with(|c| c.mock) }
+    fn is_mock(&self) -> bool { self.with(|c| c.mock) }
     /// The captured outgoing frames as a `Value::Arr`.
-    pub fn mock_sent_value(&self) -> Value {
+    fn mock_sent_value(&self) -> Value {
         self.with(|c| Value::Array(c.mock_sent.clone()))
     }
     pub fn has_pending_futures(&self) -> bool {
         self.with(|c| !c.futures.is_empty())
     }
     /// Whether the mock inbound queue still holds un-consumed frames.
-    pub fn has_queued_messages(&self) -> bool {
+    fn has_queued_messages(&self) -> bool {
         self.with(|c| !c.incoming.is_empty())
     }
     /// Pop the oldest un-consumed inbound frame (static-WS harness: replay the
     /// acks an unWatch* fixture holds beyond the one that resolved the call).
-    pub fn pop_queued_message(&self) -> Option<Value> {
+    fn pop_queued_message(&self) -> Option<Value> {
         self.with(|c| c.incoming.pop_front())
     }
-    pub fn mark_ws_test_completed(&self) { self.with(|c| c.ws_test_completed = true); }
-    pub fn is_ws_test_completed(&self) -> bool { self.with(|c| c.ws_test_completed) }
+    fn mark_ws_test_completed(&self) { self.with(|c| c.ws_test_completed = true); }
+    fn is_ws_test_completed(&self) -> bool { self.with(|c| c.ws_test_completed) }
     /// Reject every pending future so a fixture whose frames don't resolve the
     /// watch fails (with a message) rather than hanging the drive loop.
     pub fn reject_pending_futures(&self, err: Value) {
@@ -582,12 +561,8 @@ impl ClientState {
         });
     }
 
-    pub fn is_closed(&self) -> bool {
+    fn is_closed(&self) -> bool {
         self.with(|c| c.closed)
-    }
-
-    pub fn is_connected(&self) -> bool {
-        self.with(|c| c.connected)
     }
 
     pub fn on_pong(&self) {
@@ -690,7 +665,7 @@ impl ClientState {
     }
 
     /// Snapshot of `rejections` as a `Value::Map { hash: error }`.
-    pub fn rejections_value(&self) -> Value {
+    fn rejections_value(&self) -> Value {
         self.with(|c| Value::Map(c.rejections.iter().map(|(h, e)| (h.to_owned(), e.to_owned())).collect()))
     }
 
@@ -1380,7 +1355,7 @@ impl ClientHandle {
 /// slot if the client has not been dialed yet (venue `authenticate` parks its
 /// flights on a never-dialed pseudo-url, because the real user-data url embeds
 /// the credential the flight is fetching).
-pub fn begin_flight(url: &str, hash: &str) -> bool {
+fn begin_flight(url: &str, hash: &str) -> bool {
     ensure_slot(url).flight_begin(hash)
 }
 
@@ -1543,7 +1518,7 @@ pub async fn ws_await_flight(handle: impl Into<Flight>) -> Value {
 }
 
 /// Extract the `url` from a client-handle `Value` (`Map{"url": ...}`).
-pub fn url_of(client: &Value) -> Option<String> {
+fn url_of(client: &Value) -> Option<String> {
     match client.at("url") {
         Value::Str(s) => Some(s.to_string()),
         _ => None,
