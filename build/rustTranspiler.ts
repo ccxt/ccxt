@@ -12844,7 +12844,7 @@ impl std::ops::DerefMut for ${coreName} {
             // TS collects test invocations into a promise array (`promises.push (this.testSafe (...))`) and resolves them with `Promise.all`. Rust can't store futures in a `Value` list, so `....
             content = this.appendAwaitToAsyncCalls(content, asyncMethods);
             // `self.<field> = <boolean expression>;` — box unboxed logical expressions for `Value` struct fields.
-            content = content.replace( /(\bself\.[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*)(?!Value::Bool\()([^;\n]*(?:\|\||&&)[^;\n]*)(;)/g, '$1Value::Bool($2)$3', );
+            content = content.replace( /(\bself\.[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*)(?!\s*Value::Bool\()([^;\n]*(?:\|\||&&)[^;\n]*)(;)/g, '$1Value::Bool($2)$3', );
             // paradex's broker-id test signs the order via `starknetSign()`, which isn't ported to the Rust runtime yet (it throws NotSupported), so the request is never built and the "CCXT i...
             content = content.replace( /\bself\.test_paradex\(\)\.await/g, 'Value::Null /* paradex broker-id skipped: starknetSign() not ported to Rust */', );
             // `continue` inside a transpiled `for`→`while` must still run the manual loop increment — labelled-block rewrite. Methods that assign to `self.<field>` need `&mut self`.
