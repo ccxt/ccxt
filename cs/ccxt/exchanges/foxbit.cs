@@ -1006,8 +1006,8 @@ public partial class foxbit : Exchange
         {
             throw new BadRequest ((this.id + " fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both")) ;
         }
-        object canceled = ccxt.BaseExchange.FromOrderList(await this.FetchOrdersByStatus("CANCELED", symbol, since, limit, parameters));
-        object partiallyCanceled = ccxt.BaseExchange.FromOrderList(await this.FetchOrdersByStatus("PARTIALLY_CANCELED", symbol, since, limit, parameters));
+        List<object> canceled = ccxt.BaseExchange.FromOrderList(await this.FetchOrdersByStatus("CANCELED", symbol, since, limit, parameters));
+        List<object> partiallyCanceled = ccxt.BaseExchange.FromOrderList(await this.FetchOrdersByStatus("PARTIALLY_CANCELED", symbol, since, limit, parameters));
         List<object> orders = this.sortBy(this.arrayConcat(canceled, partiallyCanceled), "timestamp");
         Int64? pageLimit = limit;
         if ((pageLimit == null))
