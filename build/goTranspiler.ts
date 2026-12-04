@@ -357,6 +357,8 @@ function goChanSendType (expr: string, fnMasked: string, signature: string, ownC
     // `var x, _ = e.(T)` (a comma-ok row read) declares x as T
     const commaOk = (decls.length === 0) ? re[4].exec (fnMasked) : null;
     if ((commaOk !== null) && !param && !shortDecl && !closureParam) { return { 'type': commaOk[1] }; }
+    const h145Tuple = h145g01SendTupleType (name, fnMasked);
+    if ((h145Tuple !== undefined) && !param && !closureParam) { return { 'type': h145Tuple }; }
     if (shortDecl || closureParam || (decls.length + (param ? 1 : 0) !== 1)) { return { 'reason': 'local-untyped' }; }
     const type = (param ? param[1] : decls[0].substring (5 + name.length)).trim ();
     if ((type === 'any') || (type === 'interface{}') || /^\.\.\./.test (type)) { return { 'reason': 'local-any' }; }
@@ -973,6 +975,7 @@ function goChan3Table (): Map<string, string> {
             table.set (method, type);
         }
         for (const [ method, type ] of goChan3DeclaredVenueTypes ()) { if (!table.has (method) && !carriers.has (method)) { table.set (method, type); } }
+        for (const [ method, type ] of Object.entries (h145g01ExtraAsync ())) { if (!table.has (method) && !carriers.has (method)) { table.set (method, type); } }
         GO_CHAN3_TABLE = table;
     }
     return GO_CHAN3_TABLE;
@@ -1017,7 +1020,7 @@ function goChan3SetTableForTest (table: Map<string, string> | undefined, resolve
 let GO_CHAN3_RESOLVED: Set<string> | undefined = undefined;
 
 function goChan3Resolved (): Set<string> {
-    if (GO_CHAN3_RESOLVED === undefined) { GO_CHAN3_RESOLVED = new Set (goChan3File ().resolved); }
+    if (GO_CHAN3_RESOLVED === undefined) { GO_CHAN3_RESOLVED = new Set ([ ...goChan3File ().resolved, ...h145g01ExtraResolved () ]); }
     return GO_CHAN3_RESOLVED;
 }
 
@@ -1203,11 +1206,11 @@ function goChan3LocalJoin (name: string, fnMasked: string, bodyStart: number, ta
             }
             continue;
         }
-        const init = /^ any = (nil|map\[string\]any\{\})\s*$/.exec (after);
+        const init = /^ any = (nil|map\[string\]any\{\}|\[\]any\{\})\s*$/.exec (after);
         if (/^\t+var $/.test (lead) && (init !== null)) {
             decls++;
             nilable = nilable || (init[1] === 'nil');
-            if (init[1] !== 'nil') { types.add ('map[string]any'); }
+            if (init[1] !== 'nil') { types.add ((init[1] === '[]any{}') ? '[]any' : 'map[string]any'); }
             declAt = o.index + name.length + 1;
             continue;
         }
@@ -1237,6 +1240,7 @@ function goChan3LocalJoin (name: string, fnMasked: string, bodyStart: number, ta
             continue;
         }
         if ((/^\t+$/.test (lead) && /^ = nil\s*$/.test (after)) || /^ [!=]= nil\b/.test (after)) { nilable = true; continue; }
+        if (/^\t+if this\.IbkrSnapshotReady\($/.test (lead) && /^, [^)\n]+\) \{\s*$/.test (after)) { continue; }
         if (/^\t+ch <- (?:ccxt\.)?AsyncResult\[any\]\{Value: $/.test (lead) && /^\}\s*$/.test (after)) { continue; }
         return bad ('local-any');
     }
@@ -1527,6 +1531,12 @@ function goChan3Cores (content: string, masked: string, table: Map<string, strin
                         type = 'nil';
                         if ((want !== undefined) && !goChan3Nilable (want)) { edits.push ({ 'start': bodyStart + open + 1, 'end': bodyStart + close - 1, 'text': '' }); }
                     } else if ((proof.reason !== undefined) && goChan3ResolvedOk (want, method, receiver) && /^\s*$/.test (fnMasked.substring (close, fnMasked.indexOf ('\n', close)))) {
+                        const localWatch = h145g01ResolvedLocalWatch (expr, fnMasked, bodyStart, want as string, q, structCarrier, open, at);
+                        if (localWatch !== undefined) {
+                            edits.push (...localWatch);
+                            types.add (want as string);
+                            continue;
+                        }
                         const ind = fnMasked.substring (fnMasked.lastIndexOf ('\n', u.index) + 1, u.index);
                         edits.push ({ 'start': bodyStart + u.index, 'end': bodyStart + close, 'text': goChan3ResolvedStmts (ind, fnText.substring (open + 1 + 7, close - 1), want as string, q, goFreshName (fnText, 'resolved', freshTaken, '(?:Box)?'), structCarrier) });
                         types.add (want as string);
@@ -9909,6 +9919,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h144g02GoBlobPass (content) : content;
     content = path.endsWith ('.go') ? h144g04TypedIndexedAndContainerLocals (content) : content;
     content = path.endsWith ('.go') ? h144g06TypedRValueNilLocals (h144g06TypedStructBoxLocals (content)) : content;
+    content = path.endsWith ('.go') ? h145g01TypedChanRecvLocals (content) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -13002,6 +13013,7 @@ async function runMain () {
             [ 'orderbook test receive: ', h143g02OrderBookTestReceiveSelfTest, true ],
             [ 'h144g02 go blobs: ', h144g02GoBlobPassSelfTest, true ],
             [ 'h144g04 typed indexed & container locals: ', h144g04TypedIndexedAndContainerLocalsSelfTest, true ],
+            [ 'h145g01 typed channel-return locals: ', h145g01TypedChanRecvLocalsSelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -23094,4 +23106,391 @@ function h144g06TypedRValueNilLocals (content: string): string {
         }
     }
     return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+// ---- H145-G01: Go untyped r.Value / rN.Value raw & asserted channel-return locals ----
+function h145g01ExtraAsync (): Record<string, string> {
+    return {
+        'Backpack.PrepareWsStockParams': 'map[string]any',
+        'Backpack.FetchStockIndicativeQuote': 'map[string]any',
+        'Backpack.AcceptRfqQuote': 'map[string]any',
+        'Gate.UnSubscribeTickersAndBidsAsks': 'bool',
+        'Interactivebrokers.IbkrConnect': 'string',
+        'Interactivebrokers.IbkrUnsubscribe': 'bool',
+        'Interactivebrokers.IbkrUnWatchMarketData': 'bool',
+        'Interactivebrokers.IbkrWatchMarketData': 'map[string]any',
+        'Interactivebrokers.IbkrFetchSnapshot': '[]any',
+        'Interactivebrokers.FetchCoinbaseDerivativesSymbols': '[]any',
+        'Polymarket.LoadProxyCredentials': 'map[string]any',
+    };
+}
+function h145g01ExtraResolved (): string[] {
+    return [
+        'Interactivebrokers.IbkrWatchMarketData',
+    ];
+}
+
+function h145g01SendTupleType (name: string, fnMasked: string): string | undefined {
+    const tupleRe = new RegExp ('^\\t+\\w+, ' + name + ' := this\\.HandleOptionBoolAndParamsNullable\\(', 'gm');
+    const matches = fnMasked.match (tupleRe) || [];
+    if (matches.length !== 1) { return undefined; }
+    const anyDecl = new RegExp ('(?:\\bvar ' + name + '\\b|(?<![.\\w])' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|,\\s*' + name + '\\s*:=|(?<![.\\w])' + name + '\\s*=(?!=))', 'g');
+    if ((fnMasked.match (anyDecl) || []).length !== 1) { return undefined; }
+    return 'map[string]any';
+}
+
+function h145g01ResolvedLocalWatch (expr: string, fnMasked: string, bodyStart: number, want: string, q: string, structCarrier: boolean, open: number, at: number): Edit[] | undefined {
+    if (!/^[A-Za-z_]\w*$/.test (expr)) { return undefined; }
+    const declRe = new RegExp ('\\n(\\t+)' + expr + ' := (r\\d*)\\.Value\\n', 'g');
+    const decls = [ ...fnMasked.matchAll (declRe) ];
+    if (decls.length !== 1) { return undefined; }
+    const uses = fnMasked.match (new RegExp ('(?<![.\\w])' + expr + '(?!\\w)', 'g')) || [];
+    if (uses.length !== 2) { return undefined; }
+    const [ declFull, ind, r ] = decls[0];
+    const binds = [ ...fnMasked.matchAll (new RegExp ('\\n\\t*' + r + ' := (<-)', 'g')) ];
+    if (binds.length !== 1) { return undefined; }
+    const recvAt = (binds[0].index as number) + binds[0][0].length - 2;
+    const twin = goChan3WatchTwinSuffix (fnMasked.substring (recvAt), want, structCarrier);
+    if (twin === undefined) { return undefined; }
+    const declStart = bodyStart + (decls[0].index as number) + 1;
+    const declEnd = bodyStart + (decls[0].index as number) + declFull.length - 1;
+    return [
+        { 'start': bodyStart + recvAt + twin.at, 'end': bodyStart + recvAt + twin.at, 'text': twin.suffix },
+        { 'start': declStart, 'end': declEnd, 'text': ind + 'var ' + expr + ' ' + want + ' = ' + r + '.Value' },
+        { 'start': bodyStart + at, 'end': bodyStart + open, 'text': q + 'AsyncResult[' + goChan3QualType (want, q) + ']' },
+    ];
+}
+
+function h145g01OwnAsyncTypes (masked: string): Map<string, string> {
+    const out = new Map<string, string> ();
+    const re = /^func \(this \*(\w+)\) (\w+)Async\([^\n]*\) <-chan (?:ccxt\.)?AsyncResult\[([^\]]+)\] \{$/gm;
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const t = m[3].trim ();
+        if ((t !== 'any') && (t !== 'interface{}')) { out.set (m[1] + '.' + m[2], t); }
+    }
+    return out;
+}
+
+function h145g01LookupRType (fn: string, recv: string | undefined, r: string, table: Map<string, string>, stubs: Map<string, string>, ownAsync: Map<string, string>, q: string): string | undefined {
+    const binds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-[^\\n]*', 'g')) || [];
+    const writes = fn.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+    if ((binds.length !== 1) || (writes.length !== 1)) { return undefined; }
+    const bind = binds[0];
+    if (/:= <-this\.(?:WatchMap|WatchMultipleMap)\(/.test (bind)) { return 'map[string]any'; }
+    if (/:= <-this\.(?:WatchList|WatchMultipleList)\(/.test (bind)) { return '[]any'; }
+    const am = /:= <-this\.(?:\w+\.)?(\w+)Async\(/.exec (bind);
+    if (am !== null) {
+        const raw = goChan3LookupRaw (table, recv, am[1]);
+        if ((raw !== undefined) && !raw.endsWith ('?')) { return goChan3QualType (raw, q); }
+        return (recv !== undefined) ? ownAsync.get (recv + '.' + am[1]) : undefined;
+    }
+    const sm = /:= <-this\.(\w+)\(/.exec (bind);
+    if ((sm !== null) && (recv !== undefined)) {
+        const s = stubs.get (recv + '.' + sm[1]);
+        return ((s !== undefined) && (s[0] === 'E')) ? goChan3QualType (s.substring (2), q) : undefined;
+    }
+    return undefined;
+}
+
+interface H145MapGuard {
+    start: number;
+    end: number;
+    text: string;
+}
+
+function h145g01MapGuardBlocks (fn: string, fnRaw: string, name: string): H145MapGuard[] {
+    const out: H145MapGuard[] = [];
+    const re = new RegExp ('\\n(\\t+)if (\\w+), ok := ' + name + '\\.\\(map\\[string\\]any\\); ok \\{\\n(\\1\\t[^\\n]+)\\n\\1\\}(?=\\n)', 'g');
+    for (let m = re.exec (fn); m !== null; m = re.exec (fn)) {
+        const [ full, ind, alias ] = m;
+        const aliasUses = fn.match (new RegExp ('(?<![\\w.])' + alias + '\\b', 'g')) || [];
+        if (aliasUses.length !== 2) { continue; }
+        const rawBody = fnRaw.substring (m.index + 1, m.index + full.length).split ('\n')[1];
+        const replacedBody = rawBody.replace (new RegExp ('(?<![\\w.])' + alias + '\\b', 'g'), name);
+        out.push ({
+            'start': m.index,
+            'end': m.index + full.length,
+            'text': '\n' + ind + 'if ' + name + ' != nil {\n' + replacedBody + '\n' + ind + '}',
+        });
+    }
+    return out;
+}
+
+function h145g01IsSafeUse (rest: string, name: string, type: string, u: RegExpExecArray): boolean {
+    const before = rest.substring (Math.max (0, u.index - 180), u.index);
+    const after = rest.substring (u.index + name.length, u.index + name.length + 24);
+    if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { return true; }
+    if (/\bnil\s*[!=]=\s*$/.test (before)) { return true; }
+    if (/^\s*\./.test (after)) { return false; }
+    if (((type === 'map[string]any') || (type === '[]any')) && /^\[/.test (after)) { return true; }
+    if (/\blen\($/.test (before) && /^\)/.test (after)) { return true; }
+    if (/\[[^\]\n]+\]\s*=\s*$/.test (before) && /^\s*(?:\n|$)/.test (after)) { return true; }
+    if (/(?:^|[\n,{])\s+:\s*$/.test (before) && /^\s*[,}]/.test (after)) { return true; }
+    if (/\[\]any\{[^}\n]*$/.test (before) && /^\s*[,}]/.test (after)) { return true; }
+    const call = h144g06EnclosingCall (before);
+    if ((call !== undefined) && /^[,)]/.test (after.trimStart ())) {
+        if (/(?:ToGetsLimit|IsEqual)\($/.test (call.callee)) { return false; }
+        if (/^(?:this\.(?:Safe\w*|Omit\w*|Extend|DeepExtend|IsEmpty|ToArray|IndexBy|ArraysConcat|InArray|Parse\w*|Filter\w*|Watch\w*Async|UnWatch\w*Async|Subscribe\w*Async|OrderBook)|(?:ccxt\.)?(?:\w+FromMap|\w+FromList|New\w+Array))\($/.test (call.callee)) { return true; }
+    }
+    return false;
+}
+
+function h145g01MaskSpans (fn: string, spans: Array<[ number, number ]>): string {
+    const sorted = [ ...spans ].sort ((a, b) => a[0] - b[0]);
+    let rest = '';
+    let cursor = 0;
+    for (const [ s, e ] of sorted) {
+        if (s > cursor) { rest += fn.substring (cursor, s); }
+        cursor = Math.max (cursor, e);
+    }
+    return rest + fn.substring (cursor);
+}
+
+function h145g01FoldRecvAlias (content: string): string {
+    if (content.indexOf ('Recv, _ := ') < 0) { return content; }
+    const masked = goMaskGoCode (content);
+    const re = /^(\t+)(\w+)Recv, _ := (r\d*)\.Value, \3\.Value != nil\n\1var \2 \[\]any = \2Recv\n/gm;
+    const edits: Edit[] = [];
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index);
+        const fn = masked.substring (fs0, fe0);
+        if ((fn.match (new RegExp ('(?<![\\w.])' + m[2] + 'Recv\\b', 'g')) || []).length !== 2) { continue; }
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': m[1] + 'var ' + m[2] + ' []any = ' + m[3] + '.Value\n' });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g01TypeConcreteRValueLocals (content: string): string {
+    if (content.indexOf ('.Value') < 0) { return content; }
+    const concreteTypes = new Set ([
+        'map[string]any', '[]any', '*string', 'string', 'bool', '*int64', 'int64', 'LighterSigner', 'ccxt.LighterSigner',
+    ]);
+    const masked = goMaskGoCode (content);
+    const q = goChanQual (content);
+    const table = goChan3Table ();
+    const stubs = goChan3ReceiverStubs ();
+    const ownAsync = h145g01OwnAsyncTypes (masked);
+    const edits: Edit[] = [];
+    const re = /\n(\t+)(?:(var )(\w+) any = |(\w+) := )(r\d*)\.Value(?=\n)/g;
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const ind = m[1];
+        const isVarAny = m[2] !== undefined;
+        const name = isVarAny ? m[3] : m[4];
+        const r = m[5];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const recv = goChan3EnclosingReceiver (masked, m.index + 1);
+        const type = h145g01LookupRType (fn, recv, r, table, stubs, ownAsync, q);
+        if ((type === undefined) || !concreteTypes.has (type)) { continue; }
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        const nonNilable = !/^(?:\[\]|map\[|\*)/.test (type);
+        if (new RegExp ('&' + name + '\\b|(?<![\\w.])' + name + '\\.\\(').test (rest)) { continue; }
+        if (nonNilable && new RegExp ('(?<![\\w.])' + name + '\\s*[!=]=\\s*nil\\b|\\bnil\\s*[!=]=\\s*' + name + '\\b').test (rest)) { continue; }
+        if (isVarAny && new RegExp ('(?<![\\w.])' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' ' + type + ' = ' + r + '.Value' });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g01FoldNilBoxedRValueLocals (content: string): string {
+    if (!/\n\t+var \w+ any = nil\n\t+if r\d*\.Value != nil \{\n/.test (content)) { return content; }
+    const masked = goMaskGoCode (content);
+    const q = goChanQual (content);
+    const table = goChan3Table ();
+    const stubs = goChan3ReceiverStubs ();
+    const ownAsync = h145g01OwnAsyncTypes (masked);
+    const edits: Edit[] = [];
+    const adjRe = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = \3\.Value\n\1\}(?=\n)/g;
+    for (let m = adjRe.exec (masked); m !== null; m = adjRe.exec (masked)) {
+        const [ ind, name, r ] = [ m[1], m[2], m[3] ];
+        if (/^r\d*ValueBox\d*$/.test (name)) { continue; }
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const fnRaw = content.substring (fs0, fe0);
+        const recv = goChan3EnclosingReceiver (masked, m.index + 1);
+        const type = h145g01LookupRType (fn, recv, r, table, stubs, ownAsync, q);
+        if ((type !== 'map[string]any') && (type !== '[]any')) { continue; }
+        const rebindRe = new RegExp ('\\n(\\t+)if (r\\d*)\\.Value == nil \\{\\n\\1\\t' + name + ' = nil\\n\\1\\} else \\{\\n\\1\\t' + name + ' = \\2\\.Value\\n\\1\\}(?=\\n)', 'g');
+        const rebinds = [ ...fn.matchAll (rebindRe) ];
+        if (!rebinds.every ((rb) => h145g01LookupRType (fn, recv, rb[2], table, stubs, ownAsync, q) === type)) { continue; }
+        const guards = (type === 'map[string]any') ? h145g01MapGuardBlocks (fn, fnRaw, name) : [];
+        const spans: Array<[ number, number ]> = [ [ m.index - fs0, m.index - fs0 + m[0].length ] ];
+        for (const rb of rebinds) { spans.push ([ rb.index!, rb.index! + rb[0].length ]); }
+        for (const g of guards) { spans.push ([ g.start, g.end ]); }
+        const rest = h145g01MaskSpans (fn, spans);
+        if (new RegExp ('&' + name + '\\b|\\bvar ' + name + '\\b|(?<![\\w.])' + name + '\\s*[-+*/]?:?=(?!=)|(?<![\\w.])' + name + '\\.\\(').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            safe = h145g01IsSafeUse (rest, name, type, u);
+        }
+        if (!safe || (!seen && (guards.length === 0))) { continue; }
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' ' + type + ' = ' + r + '.Value' });
+        for (const rb of rebinds) {
+            edits.push ({ 'start': fs0 + rb.index!, 'end': fs0 + rb.index! + rb[0].length, 'text': '\n' + rb[1] + name + ' = ' + rb[2] + '.Value' });
+        }
+        for (const g of guards) {
+            edits.push ({ 'start': fs0 + g.start, 'end': fs0 + g.end, 'text': g.text });
+        }
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g01WatchTypedTwins (content: string): string {
+    if ((content.indexOf ('<-this.Watch(') < 0) && (content.indexOf ('<-this.WatchMultiple(') < 0)) { return content; }
+    const mapWatchBodies = new Set ([
+        'watchTickersBody', 'watchMarkPricesBody', 'watchBidsAsksBody', 'watchFundingRatesBody',
+        'watchFundingRateBody', 'watchMarkPriceBody', 'watchBalanceBody', 'fetchTickerWsBody', 'fetchOrderBookWsBody',
+    ]);
+    const wsPostBodies = new Set ([
+        'createOrderWsBody', 'createOrdersWsBody', 'editOrderWsBody', 'cancelOrderWsBody', 'cancelOrdersWsBody', 'cancelAllOrdersWsBody',
+    ]);
+    const masked = goMaskGoCode (content);
+    const hasWsPostMapHandler = /^func \(this \*\w+\) HandleWs(?:Post|SendtxApi)\(/m.test (masked);
+    const hasOhlcvListHandler = /func \(this \*\w+\) HandleOHLCV\([\s\S]*?var resolveData \[\]any = /.test (masked);
+    const hasResolveDataList = /func \(this \*\w+\) ResolveData\([\s\S]*?var data, _ = message\[ +\]\.\(\[\]any\)/.test (masked);
+    const edits: Edit[] = [];
+    const fnRe = /^func \(this \*\w+\) (\w+)\(/gm;
+    for (let fm = fnRe.exec (masked); fm !== null; fm = fnRe.exec (masked)) {
+        const fnName = fm[1];
+        const fs0 = fm.index;
+        const closeBrace = masked.indexOf ('\n}\n', fs0);
+        const fe0 = (closeBrace < 0) ? masked.length : (closeBrace + 2);
+        const fn = masked.substring (fs0, fe0);
+        const fnRaw = content.substring (fs0, fe0);
+        if ((fn.indexOf ('<-this.Watch(') < 0) && (fn.indexOf ('<-this.WatchMultiple(') < 0)) { continue; }
+        const watchRe = /\n(\t+)(r\d*) := <-this\.(Watch(?:Multiple)?)\(/g;
+        for (let wm = watchRe.exec (fn); wm !== null; wm = watchRe.exec (fn)) {
+            const [ , , r, callee ] = wm;
+            const rBinds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-[^\\n]*', 'g')) || [];
+            const rWrites = fn.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+            const rVals = fn.match (new RegExp ('(?<![\\w.])' + r + '\\.Value\\b', 'g')) || [];
+            if ((rBinds.length !== 1) || (rWrites.length !== 1) || (rVals.length !== 1)) { continue; }
+            const twinAt = fs0 + wm.index + wm[0].length - 1;
+            // 4a. List switch collapse (`Watch` / `WatchMultiple` -> `WatchList` / `WatchMultipleList`)
+            const shortM = new RegExp ('\\n(\\t+)(\\w+) := ' + r + '\\.Value(?=\\n)').exec (fn);
+            if (shortM !== null) {
+                const [ , ind, name ] = shortM;
+                const switchRe = new RegExp ('\\n(\\t+)var (resolved\\d*) \\[\\]any\\n\\1switch \\2Box := ' + name + '\\.\\(type\\) \\{\\n\\1case \\[\\]any:\\n\\1\\t\\2 = \\2Box\\n\\1case ccxt\\.IArrayCache:\\n\\1\\t\\2 = \\2Box\\.ToArray\\(\\)\\n\\1case nil:\\n\\1default:\\n\\1\\tpanic\\((?:ccxt\\.)?ExchangeError\\( +\\)\\)\\n\\1\\}(?=\\n)');
+                const sw = switchRe.exec (fn);
+                if (sw !== null) {
+                    const rest = h145g01MaskSpans (fn, [
+                        [ shortM.index, shortM.index + shortM[0].length ],
+                        [ sw.index, sw.index + sw[0].length ],
+                    ]);
+                    if (!new RegExp ('&' + name + '\\b|\\bvar ' + name + '\\b|(?<![\\w.])' + name + '\\s*[-+*/]?:?=(?!=)|(?<![\\w.])' + name + '\\.\\(').test (rest)) {
+                        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+                        let safe = true;
+                        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) { safe = h145g01IsSafeUse (rest, name, '[]any', u); }
+                        if (safe) {
+                            edits.push ({ 'start': twinAt, 'end': twinAt, 'text': 'List' });
+                            edits.push ({ 'start': fs0 + shortM.index + 1 + ind.length, 'end': fs0 + shortM.index + shortM[0].length, 'text': 'var ' + name + ' []any = ' + r + '.Value' });
+                            edits.push ({ 'start': fs0 + sw.index, 'end': fs0 + sw.index + sw[0].length, 'text': '\n' + sw[1] + 'var ' + sw[2] + ' []any = ' + name });
+                            continue;
+                        }
+                    }
+                }
+                // 4b-ii. `fetchOpenOrdersWsBody` backed by `ResolveData` ([]any)
+                if ((fnName === 'fetchOpenOrdersWsBody') && hasResolveDataList) {
+                    const rest = h145g01MaskSpans (fn, [ [ shortM.index, shortM.index + shortM[0].length ] ]);
+                    if (!new RegExp ('&' + name + '\\b|\\bvar ' + name + '\\b|(?<![\\w.])' + name + '\\s*[-+*/]?:?=(?!=)|(?<![\\w.])' + name + '\\.\\(').test (rest)) {
+                        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+                        let safe = true;
+                        let seen = false;
+                        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) { seen = true; safe = h145g01IsSafeUse (rest, name, '[]any', u); }
+                        if (safe && seen) {
+                            edits.push ({ 'start': twinAt, 'end': twinAt, 'text': 'List' });
+                            edits.push ({ 'start': fs0 + shortM.index + 1 + ind.length, 'end': fs0 + shortM.index + shortM[0].length, 'text': 'var ' + name + ' []any = ' + r + '.Value' });
+                            continue;
+                        }
+                    }
+                }
+                // 4c. Map-valued Watch / WatchMultiple bodies -> `WatchMap` / `WatchMultipleMap`
+                if (mapWatchBodies.has (fnName) || (wsPostBodies.has (fnName) && hasWsPostMapHandler)) {
+                    const guards = h145g01MapGuardBlocks (fn, fnRaw, name);
+                    const spans: Array<[ number, number ]> = [ [ shortM.index, shortM.index + shortM[0].length ] ];
+                    for (const g of guards) { spans.push ([ g.start, g.end ]); }
+                    const rest = h145g01MaskSpans (fn, spans);
+                    if (!new RegExp ('&' + name + '\\b|\\bvar ' + name + '\\b|(?<![\\w.])' + name + '\\s*[-+*/]?:?=(?!=)|(?<![\\w.])' + name + '\\.\\(').test (rest)) {
+                        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+                        let safe = true;
+                        let seen = false;
+                        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) { seen = true; safe = h145g01IsSafeUse (rest, name, 'map[string]any', u); }
+                        if (safe && (seen || (guards.length > 0))) {
+                            edits.push ({ 'start': twinAt, 'end': twinAt, 'text': 'Map' });
+                            edits.push ({ 'start': fs0 + shortM.index + 1 + ind.length, 'end': fs0 + shortM.index + shortM[0].length, 'text': 'var ' + name + ' map[string]any = ' + r + '.Value' });
+                            for (const g of guards) {
+                                edits.push ({ 'start': fs0 + g.start, 'end': fs0 + g.end, 'text': g.text });
+                            }
+                            continue;
+                        }
+                    }
+                }
+            }
+            // 4b-i. `watchOHLCVBody` `v, _ := rN.Value.([]any)` backed by `HandleOHLCV` (`var resolveData []any`)
+            if ((fnName === 'watchOHLCVBody') && hasOhlcvListHandler && (callee === 'Watch')) {
+                const assertM = new RegExp ('\\n(\\t+)(\\w+), _ := ' + r + '\\.Value\\.\\(\\[\\]any\\)(?=\\n)').exec (fn);
+                if (assertM !== null) {
+                    edits.push ({ 'start': twinAt, 'end': twinAt, 'text': 'List' });
+                    edits.push ({ 'start': fs0 + assertM.index + 1 + assertM[1].length, 'end': fs0 + assertM.index + assertM[0].length, 'text': 'var ' + assertM[2] + ' []any = ' + r + '.Value' });
+                }
+            }
+        }
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h145g01TypedChanRecvLocals (content: string): string {
+    if (content.startsWith ('package base\n') || ((content.indexOf ('.Value') < 0) && (content.indexOf ('<-this.Watch') < 0))) { return content; }
+    content = h145g01FoldRecvAlias (content);
+    content = h145g01TypeConcreteRValueLocals (content);
+    content = h145g01FoldNilBoxedRValueLocals (content);
+    content = h145g01WatchTypedTwins (content);
+    return content;
+}
+
+function h145g01TypedChanRecvLocalsSelfTest (ok: SelfTestOk): void {
+    const aliasFn = 'package ccxt\n\nfunc (this *Bybit) f() {\n\tr1 := <-this.IsUnifiedEnabledAsync()\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tunifiedEnabledRecv, _ := r1.Value, r1.Value != nil\n\tvar unifiedEnabled []any = unifiedEnabledRecv\n\tthis.Use(unifiedEnabled)\n}\n';
+    const aliasOut = h145g01TypedChanRecvLocals (aliasFn);
+    ok (aliasOut.includes ('\tvar unifiedEnabled []any = r1.Value\n') && !aliasOut.includes ('unifiedEnabledRecv'), 'Recv alias folded: ' + aliasOut);
+    ok (h145g01TypedChanRecvLocals (aliasOut) === aliasOut, 'Recv alias idempotent');
+    const aliasReused = aliasFn.replace ('this.Use(unifiedEnabled)', 'this.Use(unifiedEnabled, unifiedEnabledRecv)');
+    ok (h145g01TypedChanRecvLocals (aliasReused) === aliasReused, 'reused Recv alias kept');
+
+    const watchListFn = 'package ccxtpro\n\nfunc (this *Aster) watchOHLCVForSymbolsBody() {\n\tr1 := <-this.WatchMultipleList(url, hashes)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tsymboltimeframestoredVariable := r1.Value\n\tthis.Use(symboltimeframestoredVariable)\n}\n';
+    const watchListOut = h145g01TypedChanRecvLocals (watchListFn);
+    ok (watchListOut.includes ('\tvar symboltimeframestoredVariable []any = r1.Value\n'), 'WatchMultipleList typed: ' + watchListOut);
+    ok (h145g01TypedChanRecvLocals (watchListOut) === watchListOut, 'WatchMultipleList idempotent');
+
+    const ownBoolFn = 'package ccxtpro\n\nfunc (this *Xt) UnSubscribeAsync(a any) <-chan ccxt.AsyncResult[bool] {\n\treturn nil\n}\nfunc (this *Xt) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool]) any {\n\tr1 := <-this.UnSubscribeAsync(a)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tretRes1 := r1.Value\n\tch <- ccxt.AsyncResult[bool]{Value: retRes1}\n\treturn nil\n}\n';
+    const ownBoolOut = h145g01TypedChanRecvLocals (ownBoolFn);
+    ok (ownBoolOut.includes ('\tvar retRes1 bool = r1.Value\n'), 'own AsyncResult[bool] typed: ' + ownBoolOut);
+
+    const varAnyStrFn = 'package ccxt\n\nfunc (this *Apex) GetZKTransferSignatureObjAsync(a any) <-chan AsyncResult[string] {\n\treturn nil\n}\nfunc (this *Apex) transferBody() {\n\tif true {\n\t\tr3 := <-this.GetZKTransferSignatureObjAsync(a)\n\t\tif r3.Err != nil {\n\t\t\tpanic(r3.Err)\n\t\t}\n\t\tvar signature any = r3.Value\n\t\t_ = map[string]any{"signature": signature}\n\t} else {\n\t\tvar signature string = "x"\n\t\t_ = signature\n\t}\n}\n';
+    const varAnyStrOut = h145g01TypedChanRecvLocals (varAnyStrFn);
+    ok (varAnyStrOut.includes ('\t\tvar signature string = r3.Value\n'), 'var any string receive typed: ' + varAnyStrOut);
+
+    const valueBoxFn = 'package ccxt\n\nfunc (this *Htx) FetchTradingLimitsByIdAsync(a any) <-chan AsyncResult[map[string]any] {\n\treturn nil\n}\nfunc (this *Htx) f() {\n\tr1 := <-this.FetchTradingLimitsByIdAsync(a)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tvar r1ValueBox any = nil\n\tif r1.Value != nil {\n\t\tr1ValueBox = r1.Value\n\t}\n\tresult["x"] = r1ValueBox\n}\n';
+    ok (h145g01TypedChanRecvLocals (valueBoxFn) === valueBoxFn, 'typed-nil r1ValueBox kept');
+
+    const nilBoxRebindFn = 'package ccxt\n\nfunc (this *Backpack) FetchStockIndicativeQuoteAsync(a any) <-chan AsyncResult[map[string]any] {\n\treturn nil\n}\nfunc (this *Backpack) f() {\n\tr2 := <-this.FetchStockIndicativeQuoteAsync(a)\n\tif r2.Err != nil {\n\t\tpanic(r2.Err)\n\t}\n\tvar quote any = nil\n\tif r2.Value != nil {\n\t\tquote = r2.Value\n\t}\n\tvar qf map[string]any\n\tif quoteMap, ok := quote.(map[string]any); ok {\n\t\tqf, _ = quoteMap["quantityFilter"].(map[string]any)\n\t}\n\tr3 := <-this.FetchStockIndicativeQuoteAsync(a)\n\tif r3.Err != nil {\n\t\tpanic(r3.Err)\n\t}\n\tif r3.Value == nil {\n\t\tquote = nil\n\t} else {\n\t\tquote = r3.Value\n\t}\n\t_ = this.SafeString(quote, "price")\n\t_ = qf\n}\n';
+    const nilBoxOut = h145g01TypedChanRecvLocals (nilBoxRebindFn);
+    ok (nilBoxOut.includes ('\tvar quote map[string]any = r2.Value\n') && nilBoxOut.includes ('\tif quote != nil {\n\t\tqf, _ = quote["quantityFilter"].(map[string]any)\n\t}\n') && nilBoxOut.includes ('\tquote = r3.Value\n'), 'nil-boxed rebind + map guard folded: ' + nilBoxOut);
+    ok (h145g01TypedChanRecvLocals (nilBoxOut) === nilBoxOut, 'nil-boxed rebind idempotent');
+
+    const swFn = 'package ccxtpro\n\nfunc (this *Aster) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]) any {\n\tr3 := <-this.WatchMultiple(url, hashes, nil, []any{t})\n\tif r3.Err != nil {\n\t\tpanic(r3.Err)\n\t}\n\tnewPositions := r3.Value\n\tif this.NewUpdates {\n\t\tvar resolved []any\n\t\tswitch resolvedBox := newPositions.(type) {\n\t\tcase []any:\n\t\t\tresolved = resolvedBox\n\t\tcase ccxt.IArrayCache:\n\t\t\tresolved = resolvedBox.ToArray()\n\t\tcase nil:\n\t\tdefault:\n\t\t\tpanic(ccxt.ExchangeError("resolved value is not []any"))\n\t\t}\n\t\tch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(resolved)}\n\t\treturn nil\n\t}\n\treturn nil\n}\n';
+    const swOut = h145g01TypedChanRecvLocals (swFn);
+    ok (swOut.includes ('<-this.WatchMultipleList(url,') && swOut.includes ('\tvar newPositions []any = r3.Value\n') && swOut.includes ('\t\tvar resolved []any = newPositions\n') && !swOut.includes ('switch resolvedBox'), 'WatchMultiple switch collapsed: ' + swOut);
+    ok (h145g01TypedChanRecvLocals (swOut) === swOut, 'WatchMultiple switch idempotent');
+
+    const mapWatchFn = 'package ccxtpro\n\nfunc (this *Aster) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker]) any {\n\tr1 := <-this.WatchMultiple(url, hashes)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tnewTicker := r1.Value\n\tif this.NewUpdates {\n\t\tvar result map[string]any = map[string]any{}\n\t\tvar sym *string = this.SafeString(newTicker, "symbol")\n\t\tresult[*sym] = newTicker\n\t\tch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(result)}\n\t\treturn nil\n\t}\n\treturn nil\n}\n';
+    const mapWatchOut = h145g01TypedChanRecvLocals (mapWatchFn);
+    ok (mapWatchOut.includes ('<-this.WatchMultipleMap(url,') && mapWatchOut.includes ('\tvar newTicker map[string]any = r1.Value\n'), 'WatchMultipleMap typed: ' + mapWatchOut);
+    ok (h145g01TypedChanRecvLocals (mapWatchOut) === mapWatchOut, 'WatchMultipleMap idempotent');
+
+    const untypedWatchFn = 'package ccxtpro\n\nfunc (this *Cex) createOrderWsBody() {\n\tr2 := <-this.Watch(url, hash)\n\tif r2.Err != nil {\n\t\tpanic(r2.Err)\n\t}\n\tresponse := r2.Value\n\t_ = this.ParseOrder(response, market)\n}\n';
+    ok (h145g01TypedChanRecvLocals (untypedWatchFn) === untypedWatchFn, 'createOrderWs without HandleWsPost stays Watch');
 }
