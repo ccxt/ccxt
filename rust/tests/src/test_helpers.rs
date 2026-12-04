@@ -545,7 +545,7 @@ pub trait ExchangeOps {
     fn safe_bool_opt(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Option<bool>;
     fn safe_dict(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
     fn safe_list(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
-    fn is_empty_string(&self, value: Value) -> Value;
+    fn is_empty_string(&self, value: impl std::borrow::Borrow<Value>) -> Value;
     fn json(&self, v: Value) -> Value;
     fn in_array(&self, needle: Value, haystack: Value) -> bool;
     fn extend(&self, a: impl ccxt::value::ExtendHead, optional_args: impl ccxt::value::MergeOperands) -> Value;
@@ -618,7 +618,7 @@ impl ExchangeOps for Value {
     fn safe_bool_opt(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Option<bool> { with_base(|e| e.safe_bool_opt(d, key, o)) }
     fn safe_dict(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_dict(d, key, o)) }
     fn safe_list(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_list(d, key, o)) }
-    fn is_empty_string(&self, value: Value) -> Value { with_base(|e| e.is_empty_string(value)) }
+    fn is_empty_string(&self, value: impl std::borrow::Borrow<Value>) -> Value { with_base(|e| e.is_empty_string(value)) }
     fn json(&self, v: Value) -> Value { with_base(|e| e.json(v)) }
     fn in_array(&self, needle: Value, haystack: Value) -> bool { with_base(|e| e.in_array(needle, haystack)) }
     fn extend(&self, a: impl ccxt::value::ExtendHead, o: impl ccxt::value::MergeOperands) -> Value { with_base(|e| e.extend(a, o)) }
