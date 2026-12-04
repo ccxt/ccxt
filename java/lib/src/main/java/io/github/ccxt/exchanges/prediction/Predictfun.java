@@ -1048,7 +1048,7 @@ public class Predictfun extends PredictfunApi
         String endDate = this.safeString(rawTopic, "endsAt");
         String created = this.safeString(rawTopic, "createdAt");
         String status = this.safeString(rawTopic, "status");
-        Object active = anyActive;
+        Boolean active = anyActive;
         if (java.util.Objects.equals(rawMarketsLength, 0))
         {
             active = (java.util.Objects.equals(status, "REGISTERED")) || (java.util.Objects.equals(status, "OPEN"));
@@ -3168,7 +3168,10 @@ public class Predictfun extends PredictfunApi
     public String signEvmTransaction(Map<String, Object> tx, String privateKey)
     {
         String accessList = this.rlpEncodeList(new ArrayList<Object>(Arrays.asList()));
-        List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex((Long) (this.safeInteger(tx, "chainId")))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
+        List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex((Long) (this.safeInteger(tx, "chainId")))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
         String payload = ("02" + this.rlpEncodeList(fields));
         String hashHex = this.hash(this.base16ToBinary(payload), keccak());
         Map<String,Object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1(), null);
@@ -3278,7 +3281,7 @@ public class Predictfun extends PredictfunApi
                 // each receipt is awaited before the next transaction goes out, so the nonce the
                 // second one looks up already counts the first
                 String approvalHash = (this.sendEvmTransaction(rpcUrl, chainId, owner, ctfToken, "0x0", approvalData, gasLimit)).join();
-                Object receipt = (this.waitForTransactionReceipt(rpcUrl, approvalHash, 60000L)).join();
+                Map<String, Object> receipt = (this.waitForTransactionReceipt(rpcUrl, approvalHash, 60000L)).join();
                 receipts.add(receipt);
             }
             return receipts;
@@ -4505,7 +4508,7 @@ public class Predictfun extends PredictfunApi
         {
             throw new AuthenticationError((this.id + " sign() requires the \"apiKey\" credential for all endpoints")) ;
         }
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
         String baseUrl = this.safeString(baseUrls, apiGroup, ((String)baseUrls.get("predictfun")));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));

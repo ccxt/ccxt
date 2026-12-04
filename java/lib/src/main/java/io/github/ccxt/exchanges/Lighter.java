@@ -838,7 +838,9 @@ public class Lighter extends LighterApi
         String r = this.safeString(signature, "r", "");
         String s = this.safeString(signature, "s", "");
         String v = this.intToBase16(this.sum(27, signature.get("v")));
-        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s", "").replace(' ', '0') + ((String)s))) + v);
+        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s",
+            "").replace(' ', '0') + ((String)s)))
+            + v);
     }
 
     public String signL1AndPrepareTxInfo(String txInfo, String message, String privateKey)
@@ -1085,7 +1087,7 @@ public class Lighter extends LighterApi
         List<Object> orderExpiryOptionparamsOrderExpiryVariable = (List<Object>) this.handleOptionIntegerAndParams(paramsNonce, "createOrder", "orderExpiry", 0L);
         Long orderExpiryOption = (Long) ((List<Object>) orderExpiryOptionparamsOrderExpiryVariable).get(0);
         Map<String, Object> paramsOrderExpiry = (Map<String, Object>) ((List<Object>) orderExpiryOptionparamsOrderExpiryVariable).get(1);
-        Object orderExpiry = orderExpiryOption;
+        Number orderExpiry = orderExpiryOption;
         if (!java.util.Objects.equals(nonce, null))
         {
             request.put("nonce", nonce);
@@ -1671,7 +1673,7 @@ public class Lighter extends LighterApi
             Object baseId = marketSymbol;
             if (!java.util.Objects.equals(marketSymbol, null) && (((String)marketSymbol).indexOf("/") != -1))
             {
-                List<Object> symbolParts = new ArrayList<Object>(Arrays.asList(((String)marketSymbol).split(java.util.regex.Pattern.quote("/"))));
+                List<String> symbolParts = new ArrayList<String>(Arrays.asList(((String)marketSymbol).split(java.util.regex.Pattern.quote("/"))));
                 baseId = (symbolParts == null || 0 >= symbolParts.size() ? null : symbolParts.get(0));
             }
             String quoteId = "USDC";
@@ -4330,9 +4332,9 @@ public class Lighter extends LighterApi
         }};
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String url = null;
         if (java.util.Objects.equals(apiName, "root"))
         {
@@ -4355,7 +4357,7 @@ public class Lighter extends LighterApi
         if (java.util.Objects.equals(apiName, "private"))
         {
             authHeaders = new HashMap<String, Object>() {{
-                put( "Authorization", Lighter.this.createAuth(((Map<String, Object>) (switch ((Object) (parameters)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); }))) );
+                put( "Authorization", Lighter.this.createAuth(parameters) );
             }};
         }
         Map<String, Object> query = this.extend(new HashMap<String, Object>() {{}}, parameters);

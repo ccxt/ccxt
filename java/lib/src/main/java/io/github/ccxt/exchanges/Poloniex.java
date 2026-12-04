@@ -1456,7 +1456,7 @@ public class Poloniex extends PoloniexApi
             Integer symbolsLength = symbolsNormalized.size();
             if ((symbolsLength != null && symbolsLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 if (java.util.Objects.equals(symbolsLength, 1))
                 {
                     request.put("symbol", market.get("id"));
@@ -2551,7 +2551,7 @@ public class Poloniex extends PoloniexApi
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         List<Object> ordersRequests = new ArrayList<Object>(Arrays.asList());
-        List<Object> ordersMarkets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> ordersMarkets = new ArrayList<Map<String, Object>>(Arrays.asList());
         Map<String, Object> market = null;
         Boolean isContract = false;
         for (var i = 0; i < orders.size(); i++)
@@ -4919,7 +4919,7 @@ public class Poloniex extends PoloniexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Boolean isArray = (parameters instanceof List);
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") && (((Map<?, ?>)parameters).containsKey("symbol")))
         {

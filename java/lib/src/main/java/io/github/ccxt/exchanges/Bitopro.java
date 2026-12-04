@@ -280,8 +280,12 @@ public class Bitopro extends BitoproApi
                     put( "maker", Bitopro.this.parseNumber("0.001") );
                     put( "taker", Bitopro.this.parseNumber("0.002") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.00194)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.0013)), new ArrayList<Object>(Arrays.asList(550000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(1300000000.0, 0.0011)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.00097)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(550000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(1300000000.0, 0.0003)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.00194)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.0013)),
+                            new ArrayList<Object>(Arrays.asList(550000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(1300000000.0, 0.0011)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.00097)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.0005)),
+                            new ArrayList<Object>(Arrays.asList(550000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(1300000000.0, 0.0003)))) );
                     }} );
                 }} );
             }} );
@@ -433,7 +437,7 @@ public class Bitopro extends BitoproApi
 
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
     {
-        Object fiatCurrencies = this.handleOption("fetchCurrencies", "fiatCurrencies", new ArrayList<Object>(Arrays.asList()));
+        List<Object> fiatCurrencies = this.handleOptionList("fetchCurrencies", "fiatCurrencies", new ArrayList<Object>(Arrays.asList()));
         String currencyId = this.safeString(rawCurrency, "currency");
         String code = this.safeCurrencyCode(currencyId, null);
         Boolean deposit = this.safeBool(rawCurrency, "deposit", null);
@@ -1123,7 +1127,7 @@ public class Bitopro extends BitoproApi
             } else
             {
                 // set open, high, low to close
-                Object closeValue = this.safeValue(copyFrom, 4);
+                Double closeValue = this.safeNumber(copyFrom, 4, null);
                 result.add(new ArrayList<Object>(Arrays.asList(timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber("0"))));
             }
             timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
@@ -2245,7 +2249,7 @@ public class Bitopro extends BitoproApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String url = ("/" + this.implodeParams(path, parameters));
         Map<String, Object> query = (Map<String, Object>) this.omit(parameters, this.extractParams(path));
         // keep `Object.keys (x).length` in one expression: the PHP transpiler rewrites that exact shape into

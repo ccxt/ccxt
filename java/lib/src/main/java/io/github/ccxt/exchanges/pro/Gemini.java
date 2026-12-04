@@ -680,7 +680,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini
             throw new NotSupported((this.id + " watchMultiple requires at least one symbol")) ;
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         if ((!Boolean.TRUE.equals(this.safeBool(firstMarket, "spot", false))) && (!Boolean.TRUE.equals(this.safeBool(firstMarket, "linear", false))))
         {
             throw new NotSupported((this.id + " watchMultiple supports only spot or linear-swap symbols")) ;

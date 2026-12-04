@@ -143,7 +143,11 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                     put( "rest", "https://drb.coinbase.com/api/v2" );
                 }} );
                 put( "www", "https://international.coinbase.com" );
-                put( "doc", new ArrayList<Object>(Arrays.asList("https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview", "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/technical#authentication", "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication", "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication#generating-a-jwt", "https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/access-and-refresh-tokens", "https://docs.deribit.com")) );
+                put( "doc", new ArrayList<Object>(Arrays.asList("https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview",
+                    "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/technical#authentication",
+                    "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication",
+                    "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication#generating-a-jwt",
+                    "https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/access-and-refresh-tokens", "https://docs.deribit.com")) );
                 put( "fees", new ArrayList<Object>(Arrays.asList("https://help.coinbase.com/en/international-exchange/trading-deposits-withdrawals/international-exchange-fees")) );
                 put( "referral", "" );
             }} );
@@ -548,8 +552,12 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                     put( "tierBased", true );
                     put( "percentage", true );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.004)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0035)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0035)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.003)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0025)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.004)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.0035)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0035)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.003)),
+                            new ArrayList<Object>(Arrays.asList(250000000.0, 0.0025)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0016)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0005)),
+                            new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)))) );
                     }} );
                 }} );
             }} );
@@ -2429,7 +2437,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> logs = this.safeList(result, "logs", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> logs = this.safeList(result, "logs", new ArrayList<Object>(Arrays.asList()));
         if (!this.isNativeDeribitCredentials())
         {
             return this.parseTransactions(logs, currency, since, limit, new HashMap<String, Object>() {{}});
@@ -2437,7 +2445,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         List<Object> transactions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < logs.size(); i++)
         {
-            Object transaction = (logs == null || i < 0 || i >= logs.size() ? null : logs.get(i));
+            Map<String, Object> transaction = (logs == null || i < 0 || i >= logs.size() ? null : logs.get(i));
             String transactionType = this.safeString(transaction, "type");
             if ((java.util.Objects.equals(transactionType, "deposit")) || (java.util.Objects.equals(transactionType, "withdrawal")))
             {
@@ -3730,7 +3738,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      */
     public String createAuthToken(Object seconds, String method, String url, Object useEddsa)
     {
-        Object uri = null;
+        String uri = null;
         if ((!java.util.Objects.equals(url, null)) && (!java.util.Objects.equals(method, null)))
         {
             String fullUri = ((method + " ") + ((String)url).replaceFirst("https://", ""));
@@ -3866,11 +3874,11 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         return this.safeString(this.options, "v2AccessToken", this.token);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String access = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String access = (api == null || 0 >= api.size() ? null : api.get(0));
         String rpcMethod = ((access + "/") + path);
-        Map<String, Object> requestParams = this.handleRouteAndParams("sign", ((Map<String, Object>) (switch ((Object) (parameters)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+        Map<String, Object> requestParams = this.handleRouteAndParams("sign", parameters);
         Boolean isNativeDeribit = this.isNativeDeribitCredentials();
         String baseApiUrl = this.safeString(this.urls.get("api"), "rest", "");
         if (Boolean.TRUE.equals(isNativeDeribit))

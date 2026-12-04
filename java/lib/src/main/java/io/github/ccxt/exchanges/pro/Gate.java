@@ -222,7 +222,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         parameters.put("textIsRequired", true);
         Map<String, Object> request = this.createOrderRequest(symbolValue, type, side, amount, price, parameters);
         (this.authenticate(url, messageType)).join();
-        Object rawOrder = (this.requestPrivate(url, request, channel, null)).join();
+        Map<String, Object> rawOrder = (this.<Map<String, Object>>requestPrivateTyped(url, request, channel, null)).join();
         Map<String, Object> order = (Map<String, Object>) this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, rawOrder), market);
         return order;
 
@@ -268,7 +268,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         String channel = (messageType + ".order_batch_place");
         String url = this.getUrlByMarket(market);
         (this.authenticate(url, messageType)).join();
-        Object rawOrders = (this.requestPrivate(url, (Map<String, Object>) (request), channel, null)).join();
+        List<Object> rawOrders = (this.<List<Object>>requestPrivateTyped(url, (Map<String, Object>) (request), channel, null)).join();
         return this.parseOrders(rawOrders, market, null, null, new HashMap<String, Object>() {{}});
 
     }
@@ -316,7 +316,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         Map<String, Object> request = requestrequestParamsVariable.first();
         Map<String, Object> requestParams = requestrequestParamsVariable.second();
         (this.authenticate(url, messageType)).join();
-        Object rawOrders = (this.requestPrivate(url, this.extend(request, requestParams), (String) (channelOption), null)).join();
+        List<Object> rawOrders = (this.<List<Object>>requestPrivateTyped(url, this.extend(request, requestParams), (String) (channelOption), null)).join();
         return this.parseOrders(rawOrders, market, null, null, new HashMap<String, Object>() {{}});
 
     }
@@ -368,7 +368,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         Map<String, Object> orderRequest = this.extend(request, new HashMap<String, Object>() {{
             put( "order_id", String.valueOf(id) );
         }});
-        Object res = (this.requestPrivate(url, this.extend(orderRequest, requestParams), channel, null)).join();
+        Map<String, Object> res = (this.<Map<String, Object>>requestPrivateTyped(url, this.extend(orderRequest, requestParams), channel, null)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, res), market);
 
     }
@@ -406,7 +406,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         String channel = (messageType + ".order_amend");
         String url = this.getUrlByMarket(market);
         (this.authenticate(url, messageType)).join();
-        Object rawOrder = (this.requestPrivate(url, extendedRequest, channel, null)).join();
+        Map<String, Object> rawOrder = (this.<Map<String, Object>>requestPrivateTyped(url, extendedRequest, channel, null)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, rawOrder), market);
 
     }
@@ -453,7 +453,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         String channel = (messageType + ".order_status");
         String url = this.getUrlByMarket(market);
         (this.authenticate(url, messageType)).join();
-        Object rawOrder = (this.requestPrivate(url, this.extend(request, requestParams), channel, null)).join();
+        Map<String, Object> rawOrder = (this.<Map<String, Object>>requestPrivateTyped(url, this.extend(request, requestParams), channel, null)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, rawOrder), market);
 
     }
@@ -549,7 +549,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         String channel = (messageType + ".order_list");
         String url = this.getUrlByMarket(market);
         (this.authenticate(url, messageType)).join();
-        Object rawOrders = (this.requestPrivate(url, this.extend(newRequest, requestParams), channel, null)).join();
+        List<Object> rawOrders = (this.<List<Object>>requestPrivateTyped(url, this.extend(newRequest, requestParams), channel, null)).join();
         List<Object> orders = this.parseOrders(rawOrders, market, null, null, new HashMap<String, Object>() {{}});
         return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limit, false);
 
@@ -1183,7 +1183,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         String callerMethodNameOption = (String) ((List<Object>) callerMethodNameOptionparamsCallerMethodNameVariable).get(0);
         Map<String, Object> paramsCallerMethodName = (Map<String, Object>) ((List<Object>) callerMethodNameOptionparamsCallerMethodNameVariable).get(1);
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
-        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String messageType = this.getTypeByMarket(market);
         List<String> marketIds = this.marketIds(symbolsNormalized);
         Pair<String, Map<String, Object>> channelNameparamsMethodVariable = this.handleOptionStringAndParams((Map<String, Object>) (paramsCallerMethodName), callerMethodNameOption, "method", "");
@@ -1207,7 +1207,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
             String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
             messageHashes.add(((prefix + ":") + symbol));
         }
-        Object tickerOrBidAsk = (this.subscribePublicMultiple(url, messageHashes, marketIds, channel, paramsMethod)).join();
+        Map<String, Object> tickerOrBidAsk = (this.<Map<String, Object>>subscribePublicMultipleTyped(url, messageHashes, marketIds, channel, paramsMethod)).join();
         if (this.newUpdates)
         {
             Map<String, Object> items = new HashMap<String, Object>() {{}};
@@ -1252,7 +1252,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
-        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String messageType = this.getTypeByMarket(market);
         List<String> marketIds = this.marketIds(symbolsNormalized);
         Pair<String, Map<String, Object>> channelNameparamsMethodVariable = this.handleOptionStringAndParams(parameters, callerMethodName, "method", "");
@@ -1371,7 +1371,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         List<String> marketIds = this.marketIds(symbolsNormalized);
-        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String messageType = this.getTypeByMarket(market);
         String channel = (messageType + ".trades");
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -1415,7 +1415,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         List<String> marketIds = this.marketIds(symbolsNormalized);
-        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String messageType = this.getTypeByMarket(market);
         String channel = (messageType + ".trades");
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
@@ -2134,7 +2134,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         //    }
         //
         String type = this.getMarketTypeByUrl((String) (client.url));
-        List<Object> data = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
@@ -2181,7 +2181,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", symbols, false);
@@ -2475,7 +2475,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
             {
                 throw new BadRequest((this.id + " watchMyLiquidationsForSymbols() only allows one symbol at a time. To listen to several symbols call watchMyLiquidationsForSymbols() several times.")) ;
             }
-            messageHash = ("myLiquidations::" + (symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+            messageHash = ("myLiquidations::" + (symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             payload.add(market.get("id"));
         }
         String channel = (typeId + ".liquidates");
@@ -2533,7 +2533,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         //        ]
         //    }
         //
-        List<Object> rawLiquidations = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawLiquidations = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
         List<Object> newLiquidations = new ArrayList<Object>(Arrays.asList());
         if (java.util.Objects.equals(this.liquidations, null))
         {
@@ -2807,13 +2807,13 @@ public class Gate extends io.github.ccxt.exchanges.Gate
                     continue;
                 }
                 List<Object> messageHashes = this.safeStringList(subscription, new ArrayList<Object>(Arrays.asList("messageHashes")));
-                List<Object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
+                List<String> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
                 if (!java.util.Objects.equals(messageHashes, null))
                 {
                     for (var j = 0; j < messageHashes.size(); j++)
                     {
                         String unsubHash = (String) (messageHashes == null || j < 0 || j >= messageHashes.size() ? null : messageHashes.get(j));
-                        String subHash = (String) (subMessageHashes == null || j < 0 || j >= subMessageHashes.size() ? null : subMessageHashes.get(j));
+                        String subHash = (subMessageHashes == null || j < 0 || j >= subMessageHashes.size() ? null : subMessageHashes.get(j));
                         this.cleanUnsubscription(client, subHash, unsubHash, false);
                     }
                 }
@@ -3132,6 +3132,12 @@ public class Gate extends io.github.ccxt.exchanges.Gate
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribePublicMultipleTyped(String url, List<?> messageHashes, Object payload, String channel, Map<String, Object> parameters)
+    {
+        return this.subscribePublicMultiple(url, messageHashes, payload, channel, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     public CompletableFuture<Object> unSubscribePublicMultiple(String url, String topic, Object symbols, List<?> messageHashes, List<?> subMessageHashes, Object payload, String channel, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.unSubscribePublicMultipleCore(url, topic, symbols, messageHashes, subMessageHashes, payload, channel, parameters));
@@ -3230,6 +3236,12 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         request.put("payload", payload);
         return (this.watch(url, messageHash, request, messageHash, requestIdResolved)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> requestPrivateTyped(String url, Map<String, Object> reqParams, String channel, String requestId)
+    {
+        return this.requestPrivate(url, reqParams, channel, requestId).thenApply(typedRes -> (T) typedRes);
     }
 
     public CompletableFuture<Object> subscribePrivate(String url, String messageHash, Object payload, String channel, Map<String, Object> parameters, Boolean requiresUid)

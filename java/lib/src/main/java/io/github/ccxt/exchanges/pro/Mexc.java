@@ -476,7 +476,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
         Map<String, Object> firstMarket = null;
         if ((symbolsLength != null && symbolsLength > 0))
         {
-            firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+            firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         }
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters, null);
         String marketType = marketTypeparamsMarketTypeVariable.first();
@@ -2128,7 +2128,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
         Map<String, Object> firstMarket = null;
         if ((symbolsLength != null && symbolsLength > 0))
         {
-            firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+            firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         }
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters, null);
         String marketType = marketTypeparamsMarketTypeVariable.first();

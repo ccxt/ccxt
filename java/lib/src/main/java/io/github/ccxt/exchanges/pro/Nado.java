@@ -604,13 +604,13 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 market = symbolMarket;
                 messageHash = ("ticker:" + this.safeString(symbolMarket, "symbol", ""));
                 streamType = "best_bid_offer";
             }
         }
-        Object ticker = (this.watchPublic(streamType, market, messageHash, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchPublicTyped(streamType, market, messageHash, parameters)).join();
         if (this.newUpdates)
         {
             if (java.util.Objects.equals(messageHash, "ticker"))
@@ -656,7 +656,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 market = symbolMarket;
                 messageHash = ("ticker:" + this.safeString(symbolMarket, "symbol", ""));
                 streamType = "best_bid_offer";
@@ -693,13 +693,13 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 market = symbolMarket;
                 messageHash = ("bidask:" + this.safeString(symbolMarket, "symbol", ""));
                 streamType = "best_bid_offer";
             }
         }
-        Object ticker = (this.watchPublic(streamType, market, messageHash, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchPublicTyped(streamType, market, messageHash, parameters)).join();
         if (this.newUpdates)
         {
             if (java.util.Objects.equals(messageHash, "bidask"))
@@ -745,7 +745,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 market = symbolMarket;
                 messageHash = ("bidask:" + this.safeString(symbolMarket, "symbol", ""));
                 streamType = "best_bid_offer";
@@ -993,7 +993,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 String marketSymbol = this.safeString(market, "symbol");
                 if (!java.util.Objects.equals(marketSymbol, null))
                 {
@@ -1010,7 +1010,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         stream.put("type", "position_change");
         stream.put("subaccount", sender);
         stream.put("product_id", productId);
-        Object positions = (this.watchPrivate("position_change", stream, messageHash, paramsSubaccount)).join();
+        List<Object> positions = (this.<List<Object>>watchPrivateTyped("position_change", stream, messageHash, paramsSubaccount)).join();
         if (this.newUpdates)
         {
             return positions;
@@ -1048,7 +1048,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 String marketSymbol = this.safeString(market, "symbol");
                 if (!java.util.Objects.equals(marketSymbol, null))
                 {
@@ -1406,6 +1406,12 @@ public class Nado extends io.github.ccxt.exchanges.Nado
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPublicTyped(String streamType, Map<String, Object> market, String messageHash, Map<String, Object> parameters)
+    {
+        return this.watchPublic(streamType, market, messageHash, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     public CompletableFuture<Object> watchPrivate(String streamType, Map<String, Object> stream, String messageHash, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.watchPrivateCore(streamType, stream, messageHash, parameters));
@@ -1437,6 +1443,12 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         this.watchMultiple(url, new ArrayList<Object>(Arrays.asList(subscribeHash)), request, new ArrayList<Object>(Arrays.asList(messageHash)), subscription);
         return (this.watch(url, messageHash, null, null, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPrivateTyped(String streamType, Map<String, Object> stream, String messageHash, Map<String, Object> parameters)
+    {
+        return this.watchPrivate(streamType, stream, messageHash, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     public CompletableFuture<Object> unWatchPrivate(Map<String, Object> stream, String messageHash, Map<String, Object> parameters)

@@ -1176,7 +1176,7 @@ public class Paradex extends ParadexApi
         //     id      NEAR-USD-30OCT26-5_6-C
         //     symbol  NEAR/USD:USDC-261030-5.6-C
         //
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)symbol).split(java.util.regex.Pattern.quote("-"))));
+        List<String> parts = new ArrayList<String>(Arrays.asList(((String)symbol).split(java.util.regex.Pattern.quote("-"))));
         Integer partsLength = parts.size();
         String base = "";
         String quote = "";
@@ -1210,7 +1210,7 @@ public class Paradex extends ParadexApi
             quote = this.safeString(parts, 1, "");
             settle = "USDC"; // every option on the venue settles in USDC
             expiryDate = this.convertMarketIdExpireDate(this.safeString(parts, 2));
-            Object strikeId = (parts == null || 3 >= parts.size() ? null : parts.get(3));
+            String strikeId = (parts == null || 3 >= parts.size() ? null : parts.get(3));
             strike = (strikeId == null ? null : ((String)strikeId).replaceFirst("_", "."));
             optionType = this.safeString(parts, 4, "");
         }
@@ -1626,7 +1626,7 @@ public class Paradex extends ParadexApi
             Integer symbolsLength = symbols.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                return this.safeString(this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0))), "id", "");
+                return this.safeString(this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0))), "id", "");
             }
         }
         return "ALL";
@@ -2216,7 +2216,9 @@ public class Paradex extends ParadexApi
         String r = this.safeString(signature, "r", "");
         String s = this.safeString(signature, "s", "");
         String v = this.intToBase16(this.sum(27, signature.get("v")));
-        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s", "").replace(' ', '0') + ((String)s))) + v);
+        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s",
+            "").replace(' ', '0') + ((String)s)))
+            + v);
     }
 
     public String signMessage(Object message, String privateKey)
@@ -3119,11 +3121,11 @@ public class Paradex extends ParadexApi
         //     ]
         // }
         //
-        List<Object> results = this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> results = this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
         List<Object> orders = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < results.size(); i++)
         {
-            Object result = (results == null || i < 0 || i >= results.size() ? null : results.get(i));
+            Map<String, Object> result = (results == null || i < 0 || i >= results.size() ? null : results.get(i));
             String marketId = this.safeString(result, "market");
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             String status = this.safeString(result, "status");
@@ -3665,12 +3667,12 @@ public class Paradex extends ParadexApi
         //         ]
         //     }
         //
-        List<Object> data = this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
         // the endpoint keeps returning a market's position after it is closed, with a size of 0
         List<Object> openPositions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object position = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> position = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String status = this.safeString(position, "status");
             String size = this.safeString(position, "size");
             if ((!java.util.Objects.equals(status, "CLOSED")) && !Precise.stringEq(size, "0"))
@@ -5057,7 +5059,7 @@ public class Paradex extends ParadexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String version = this.version;
         String pathValue = path;
         if ((path.indexOf("v2/") == 0))

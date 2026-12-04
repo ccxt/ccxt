@@ -1954,7 +1954,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         Map<String, Object> subscriptionParams = new HashMap<String, Object>();
         subscriptionParams.put("isV5", isV5Linear);
         subscriptionParams.put("margin", marginMode);
-        List<Object> newPositions = (List<Object>) (this.subscribePrivate(channel, messageHash, (String) (type), (String) (subType), paramsRequest, subscriptionParams)).join();
+        List<Object> newPositions = (List<Object>) (this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams)).join();
         if (this.newUpdates)
         {
             return newPositions;
@@ -2110,7 +2110,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         for (var j = 0; j < messageHashes.size(); j++)
         {
             String messageHash = (String) (messageHashes == null || j < 0 || j >= messageHashes.size() ? null : messageHashes.get(j));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(marginModePositions, "symbol", symbols, false);
@@ -2600,13 +2600,13 @@ public class Htx extends io.github.ccxt.exchanges.Htx
     public void handleUnSubscription(Client client, Object subscription)
     {
         List<Object> messageHashes = this.safeStringList(subscription, new ArrayList<Object>(Arrays.asList("messageHashes")));
-        List<Object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
+        List<String> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
         if (!java.util.Objects.equals(messageHashes, null))
         {
             for (var i = 0; i < messageHashes.size(); i++)
             {
                 String unsubHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-                String subHash = (String) (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
+                String subHash = (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
                 this.cleanUnsubscription(client, subHash, unsubHash, false);
             }
         }

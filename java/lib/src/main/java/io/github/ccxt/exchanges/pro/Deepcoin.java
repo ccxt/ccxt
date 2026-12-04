@@ -425,11 +425,11 @@ public class Deepcoin extends io.github.ccxt.exchanges.Deepcoin
         Double last = this.safeNumber(ticker, "N", null);
         Double bid = this.safeNumber(ticker, "BP1", null);
         Double ask = this.safeNumber(ticker, "AP1", null);
-        Object baseVolume = this.safeNumber(ticker, "V", null);
-        Object quoteVolume = this.safeNumber(ticker, "T", null);
+        Double baseVolume = this.safeNumber(ticker, "V", null);
+        Double quoteVolume = this.safeNumber(ticker, "T", null);
         if (Boolean.TRUE.equals(this.safeBool(market, "inverse", false)))
         {
-            Object temp = baseVolume;
+            Double temp = baseVolume;
             baseVolume = quoteVolume;
             quoteVolume = temp;
         }

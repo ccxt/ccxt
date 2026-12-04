@@ -228,6 +228,12 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeTyped(String name, String messageHash, Object isPrivate, List<String> symbols, Map<String, Object> parameters)
+    {
+        return this.subscribe(name, messageHash, isPrivate, symbols, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @ignore
      * @method
@@ -281,6 +287,12 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
         }};
         return (this.watch(url, messageHash, subscribe, messageHash, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> tradeRequestTyped(String name, Map<String, Object> parameters)
+    {
+        return this.tradeRequest(name, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     /**
@@ -373,7 +385,7 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
                 request.put("price", this.priceToPrecision(symbol, price));
             }
         }
-        Object orders = (this.tradeRequest("createOrder", this.extend(request, paramsOmitted))).join();
+        List<Object> orders = (this.<List<Object>>tradeRequestTyped("createOrder", this.extend(request, paramsOmitted))).join();
         Map<String, Object> order = this.safeDict(orders, 0, null);
         return order;
 
@@ -481,7 +493,7 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
         //    }
         //
         String messageHash = this.safeString(message, "id");
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> orders = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
@@ -616,7 +628,7 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
         }
         String name = "ticker";
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Object newTickers = (this.subscribe(name, name, false, symbolsNormalized, parameters)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>subscribeTyped(name, name, false, symbolsNormalized, parameters)).join();
         if (this.newUpdates)
         {
             return newTickers;
@@ -1488,7 +1500,7 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             Map<String, Object> tickers = (Map<String, Object>) this.filterByArray(newTickers, "symbol", symbols, true);

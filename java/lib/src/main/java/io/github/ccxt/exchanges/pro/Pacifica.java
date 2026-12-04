@@ -1048,7 +1048,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
         }
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) this.myTrades;
         Map<String, Object> symbols = new HashMap<String, Object>() {{}};
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         Integer dataLength = data.size();
         if (java.util.Objects.equals(dataLength, 0))
         {
@@ -1622,7 +1622,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
         //     }
         //   ]
         // }
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         if (java.util.Objects.equals(this.orders, null))
         {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000);

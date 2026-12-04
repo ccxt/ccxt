@@ -1806,7 +1806,7 @@ public class Kalshi extends KalshiApi
         Map<String, Object> response = (this.kalshiPrivateGetPortfolioFills(this.extend(request, parameters))).join();
         List<Object> fills = this.safeList(response, "fills", new ArrayList<Object>(Arrays.asList()));
         Integer fillsLength = fills.size();
-        List<Object> trades = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> trades = new ArrayList<Map<String, Object>>(Arrays.asList());
         for (var i = 0; (fillsLength != null && i < fillsLength); i++)
         {
             trades.add(this.parseMyTrade((Map<String, Object>) ((fills == null || i < 0 || i >= fills.size() ? null : fills.get(i))), outcomeObj));
@@ -1816,7 +1816,7 @@ public class Kalshi extends KalshiApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < trades.size(); i++)
         {
-            Object trade = (trades == null || i < 0 || i >= trades.size() ? null : trades.get(i));
+            Map<String, Object> trade = (trades == null || i < 0 || i >= trades.size() ? null : trades.get(i));
             if ((java.util.Objects.equals(wantedOutcome, null)) || (java.util.Objects.equals(this.safeString(trade, "outcome"), wantedOutcome)))
             {
                 result.add(trade);
@@ -3324,8 +3324,8 @@ public class Kalshi extends KalshiApi
      */
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String access = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
+        String access = (api == null || 1 >= api.size() ? null : api.get(1));
         Object baseUrls = this.urls.get("api");
         String baseUrlDefault = this.safeString(baseUrls, "kalshi", "");
         String baseUrl = this.safeString(baseUrls, apiGroup, baseUrlDefault);

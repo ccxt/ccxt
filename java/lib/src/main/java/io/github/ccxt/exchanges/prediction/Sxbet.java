@@ -882,7 +882,7 @@ public class Sxbet extends SxbetApi
     {
 
         String nameCallData = "0x06fdde03"; // name()
-        Object result = (this.ethRpc(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        String result = (this.<String>ethRpcTyped(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "to", tokenAddress );
     put( "data", nameCallData );
 }}, "latest")))).join();
@@ -1016,7 +1016,7 @@ public class Sxbet extends SxbetApi
         HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
         mapLiteral6.put("to", tokenAddress);
         mapLiteral6.put("data", nonceCallData);
-        Object nonceResult = (this.ethRpc(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(mapLiteral6, "latest")))).join();
+        String nonceResult = (this.<String>ethRpcTyped(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(mapLiteral6, "latest")))).join();
         String nonceResultHex = this.safeString(new ArrayList<Object>(Arrays.asList(nonceResult)), 0);
         String nonceHex = this.hexToRlpBytes(nonceResultHex);
         String nonce = (((java.util.Objects.equals(nonceHex, "")))) ? "0" : this.numberToString(this.hexToInt(nonceHex));
@@ -2772,7 +2772,7 @@ public class Sxbet extends SxbetApi
 
     public void handleTextMessage(Client client, String message)
     {
-        List<Object> lines = new ArrayList<Object>(Arrays.asList(message.split(java.util.regex.Pattern.quote("\n"))));
+        List<String> lines = new ArrayList<String>(Arrays.asList(message.split(java.util.regex.Pattern.quote("\n"))));
         Integer linesLength = lines.size();
         for (var i = 0; (linesLength != null && i < linesLength); i++)
         {
@@ -3427,8 +3427,8 @@ public class Sxbet extends SxbetApi
      */
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String accessLevel = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
+        String accessLevel = (api == null || 1 >= api.size() ? null : api.get(1));
         if ((java.util.Objects.equals(accessLevel, "private")) && (java.util.Objects.equals(this.apiKey, null)))
         {
             throw new AuthenticationError((((this.id + " ") + path) + " is a private endpoint and requires the apiKey credential (the x-sx-api-key header)")) ;

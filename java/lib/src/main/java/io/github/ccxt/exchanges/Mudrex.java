@@ -258,7 +258,7 @@ public class Mudrex extends MudrexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> apiUrls = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
         String base = this.safeString(apiUrls, apiName);
         if (java.util.Objects.equals(base, null))
@@ -674,7 +674,7 @@ public class Mudrex extends MudrexApi
     public MarketInterface parseMarket(Object asset)
     {
         String ms = this.safeString(asset, "symbol");
-        Object base = ms;
+        String base = ms;
         if (!java.util.Objects.equals(ms, null) && ms.endsWith("USDT"))
         {
             base = (ms == null ? null : ((String)ms).substring(0, Math.max(((String)ms).length() - 4, 0)));
@@ -1593,11 +1593,11 @@ public class Mudrex extends MudrexApi
         if (java.util.Objects.equals(positionId, null))
         {
             List<Position> positions = (this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
-            List<Object> matches = this.filterBy(positions, "symbol", symbol);
+            List<Map<String, Object>> matches = this.filterBy(positions, "symbol", symbol);
             Integer numMatches = matches.size();
             if ((numMatches != null && numMatches > 0))
             {
-                Object found = (matches == null || 0 >= ((List<?>)matches).size() ? null : ((List<?>)matches).get(0));
+                Map<String, Object> found = (matches == null || 0 >= matches.size() ? null : matches.get(0));
                 positionId = this.safeString(found, "id");
             }
         }
@@ -1671,7 +1671,7 @@ public class Mudrex extends MudrexApi
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) ((List<Object>) maxCallsparamsPaginationCallsVariable).get(1);
         // every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
         Long pageSize = (((java.util.Objects.equals(limit, null)))) ? 0 : (limit * 2L);
-        List<Object> allRows = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> allRows = new ArrayList<Map<String, Object>>(Arrays.asList());
         long transactionsCount = 0;
         long calls = 0;
         Number offset = 0;
@@ -1720,7 +1720,7 @@ public class Mudrex extends MudrexApi
         List<String> transactionKeys = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < allRows.size(); i++)
         {
-            Object entry = (allRows == null || i < 0 || i >= allRows.size() ? null : allRows.get(i));
+            Map<String, Object> entry = (allRows == null || i < 0 || i >= allRows.size() ? null : allRows.get(i));
             String feeType = this.safeString(entry, "fee_type");
             String pairKey = ((((this.safeString(entry, "symbol", "") + ":") + this.safeString(entry, "created_at", "")) + ":") + this.safeString(entry, "transaction_amount", ""));
             if (java.util.Objects.equals(feeType, "TRANSACTION"))

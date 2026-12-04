@@ -284,7 +284,9 @@ public class Opinion extends OpinionApi
             }
             Integer collectedLength = flatMarkets.size();
             Integer fetchedRawCount = fetchedRawRows.size();
-            if (((pageLimit != null && (rawMarketsLength == null || rawMarketsLength < pageLimit))) || ((maxPages == null || page >= maxPages)) || ((!java.util.Objects.equals(total, null)) && ((total == null || (fetchedRawCount != null && fetchedRawCount >= total)))) || ((!java.util.Objects.equals(userLimit, null)) && ((userLimit == null || (collectedLength != null && collectedLength >= userLimit)))))
+            if (((pageLimit != null && (rawMarketsLength == null || rawMarketsLength < pageLimit))) || ((maxPages == null || page >= maxPages))
+                || ((!java.util.Objects.equals(total, null)) && ((total == null || (fetchedRawCount != null && fetchedRawCount >= total))))
+                || ((!java.util.Objects.equals(userLimit, null)) && ((userLimit == null || (collectedLength != null && collectedLength >= userLimit)))))
             {
                 break;
             }
@@ -1644,7 +1646,7 @@ public class Opinion extends OpinionApi
             Long marketId = this.safeInteger((trades == null || i < 0 || i >= trades.size() ? null : trades.get(i)), "marketId");
             if ((java.util.Objects.equals(tokenId, null)) && (!java.util.Objects.equals(marketId, null)))
             {
-                Object tradeMarket = (this.loadTradeMarket(marketId)).join();
+                Map<String, Object> tradeMarket = (this.loadTradeMarket(marketId)).join();
                 Map<String, Object> info = this.safeDict(tradeMarket, "info", new HashMap<String, Object>() {{}});
                 Boolean isYes = (java.util.Objects.equals(this.safeStringLower((trades == null || i < 0 || i >= trades.size() ? null : trades.get(i)), "outcomeSideEnum"), "yes"));
                 Map<String, Object> extra = new HashMap<String, Object>() {{}};
@@ -1673,12 +1675,12 @@ public class Opinion extends OpinionApi
      * @param {int} marketId the numeric market id
      * @returns {object} the parsed market
      */
-    public CompletableFuture<Object> loadTradeMarket(Long marketId)
+    public CompletableFuture<Map<String, Object>> loadTradeMarket(Long marketId)
     {
         return BaseExchange.supplyAsync(() -> this.loadTradeMarketCore(marketId));
     }
 
-    private Object loadTradeMarketCore(Long marketId)
+    private Map<String, Object> loadTradeMarketCore(Long marketId)
     {
 
         String cacheKey = "tradeMarketsById";
@@ -2723,8 +2725,8 @@ public class Opinion extends OpinionApi
      */
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String access = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
+        String access = (api == null || 1 >= api.size() ? null : api.get(1));
         Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
         String baseUrl = this.safeString(baseUrls, apiGroup, ((String)baseUrls.get("opinion")));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));

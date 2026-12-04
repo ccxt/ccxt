@@ -2404,7 +2404,7 @@ public class Foxbit extends FoxbitApi
         String currencySymbol = this.safeCurrencyCode(exchangeSymbol, null);
         String direction = "in";
         Double amount = this.safeNumber(item, "amount", null);
-        Object realAmount = amount;
+        Double realAmount = amount;
         Double balance = this.safeNumber(item, "balance", null);
         Map<String, Object> fee = new HashMap<String, Object>() {{
             put( "cost", Foxbit.this.safeNumber(item, "fee", null) );
@@ -2451,8 +2451,8 @@ public class Foxbit extends FoxbitApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String version = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String urlPath = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String version = (api == null || 0 >= api.size() ? null : api.get(0));
+        String urlPath = (api == null || 1 >= api.size() ? null : api.get(1));
         String fullPath = ((("/rest/" + version) + "/") + this.implodeParams(path, parameters));
         if (java.util.Objects.equals(version, "status"))
         {

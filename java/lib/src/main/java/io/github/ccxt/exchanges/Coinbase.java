@@ -512,8 +512,14 @@ public class Coinbase extends CoinbaseApi
                     put( "tierBased", true );
                     put( "percentage", true );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.004)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0025)), new ArrayList<Object>(Arrays.asList(100000.0, 0.002)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(75000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.0005)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0025)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.001)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(75000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.004)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.0025)), new ArrayList<Object>(Arrays.asList(100000.0, 0.002)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(15000000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(75000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(400000000.0, 0.0005)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0025)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.001)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(15000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(75000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(400000000.0, 0.0)))) );
                     }} );
                 }} );
             }} );
@@ -1160,12 +1166,12 @@ public class Coinbase extends CoinbaseApi
 
     }
 
-    public CompletableFuture<Object> fetchTransactionsWithMethod(String method, String code, Long since, Long limit, Map<String, Object> parameters)
+    public CompletableFuture<List<Object>> fetchTransactionsWithMethod(String method, String code, Long since, Long limit, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.fetchTransactionsWithMethodCore(method, code, since, limit, parameters));
     }
 
-    private Object fetchTransactionsWithMethodCore(String method, String code, Long since, Long limit, Map<String, Object> parameters)
+    private List<Object> fetchTransactionsWithMethodCore(String method, String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
         Pair<Map<String, Object>, Map<String, Object>> requestparamsValueVariable = (this.prepareAccountRequestWithCurrencyCode(code, limit, parameters)).join();
@@ -1216,7 +1222,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsCurrencyType = currencyTypeparamsCurrencyTypeVariable.second();
         if (java.util.Objects.equals(currencyType, "crypto"))
         {
-            Object results = (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, paramsCurrencyType)).join();
+            List<Object> results = (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, paramsCurrencyType)).join();
             return this.toArray(this.filterByArray(results, "type", "withdrawal", false));
         }
         return (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdWithdrawals", code, since, limit, paramsCurrencyType)).join();
@@ -1249,7 +1255,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsCurrencyType = currencyTypeparamsCurrencyTypeVariable.second();
         if (java.util.Objects.equals(currencyType, "crypto"))
         {
-            Object results = (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, paramsCurrencyType)).join();
+            List<Object> results = (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, paramsCurrencyType)).join();
             return this.toArray(this.filterByArray(results, "type", "deposit", false));
         }
         return (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdDeposits", code, since, limit, paramsCurrencyType)).join();
@@ -1279,7 +1285,7 @@ public class Coinbase extends CoinbaseApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        Object results = (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, parameters)).join();
+        List<Object> results = (this.fetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, parameters)).join();
         return this.toArray(this.filterByArray(results, "type", new ArrayList<Object>(Arrays.asList("deposit", "withdrawal")), false));
 
     }
@@ -1731,7 +1737,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> response = (this.fetchCurrenciesFromCache(parameters)).join();
         Map<String, Object> currencies = this.safeDict(response, "currencies", new HashMap<String, Object>() {{}});
         Map<String, Object> exchangeRates = this.safeDict(response, "exchangeRates", new HashMap<String, Object>() {{}});
-        List<Object> data = this.safeList(currencies, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(currencies, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> dataById = this.indexBy(data, "id");
         Map<String, Object> rates = this.safeDict(this.safeDict(exchangeRates, "data", new HashMap<String, Object>() {{}}), "rates", new HashMap<String, Object>() {{}});
         List<String> baseIds = new ArrayList<String>(rates.keySet());
@@ -1754,7 +1760,7 @@ public class Coinbase extends CoinbaseApi
             {
                 for (var j = 0; j < data.size(); j++)
                 {
-                    Object quoteCurrency = (data == null || j < 0 || j >= data.size() ? null : data.get(j));
+                    Map<String, Object> quoteCurrency = (data == null || j < 0 || j >= data.size() ? null : data.get(j));
                     String quoteId = this.safeString(quoteCurrency, "id");
                     String quote = this.safeCurrencyCode(quoteId, null);
                     if ((java.util.Objects.equals(quote, null)) || (java.util.Objects.equals(quoteId, null)))
@@ -1921,7 +1927,9 @@ public class Coinbase extends CoinbaseApi
         List<Object> contractPromises = null;
         try
         {
-            contractPromises = (((List<?>)(unresolvedContractPromises)).stream().filter(CompletableFuture.class::isInstance).map((promiseAllItem) -> (CompletableFuture<?>) promiseAllItem).collect(Collectors.collectingAndThen(Collectors.toList(), (promiseAllFutures) -> CompletableFuture.allOf(promiseAllFutures.toArray(new CompletableFuture<?>[0])).<List<Object>>thenApply((promiseAllDone) -> promiseAllFutures.stream().<Object>map(CompletableFuture::join).collect(Collectors.toCollection(ArrayList<Object>::new)))))).join(); // some users don't have access to contracts
+            contractPromises = (((List<?>)(unresolvedContractPromises)).stream().filter(CompletableFuture.class::isInstance).map((promiseAllItem) -> (CompletableFuture<?>) promiseAllItem)
+                .collect(Collectors.collectingAndThen(Collectors.toList(), (promiseAllFutures) -> CompletableFuture.allOf(promiseAllFutures.toArray(new CompletableFuture<?>[0]))
+                .<List<Object>>thenApply((promiseAllDone) -> promiseAllFutures.stream().<Object>map(CompletableFuture::join).collect(Collectors.toCollection(ArrayList<Object>::new)))))).join(); // some users don't have access to contracts
         } catch(Exception e)
         {
             contractPromises = new ArrayList<Object>(Arrays.asList());
@@ -2574,7 +2582,7 @@ public class Coinbase extends CoinbaseApi
         String delimiter = "-";
         for (var i = 0; i < baseIds.size(); i++)
         {
-            Object baseId = (baseIds == null || i < 0 || i >= baseIds.size() ? null : baseIds.get(i));
+            String baseId = (baseIds == null || i < 0 || i >= baseIds.size() ? null : baseIds.get(i));
             String marketId = ((baseId + delimiter) + quoteId);
             Map<String, Object> market = this.safeMarket(marketId, null, delimiter, null);
             String symbol = this.safeString(market, "symbol", "");
@@ -6258,7 +6266,7 @@ public class Coinbase extends CoinbaseApi
     {
         // v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
         // v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
-        Object uri = null;
+        String uri = null;
         if ((!java.util.Objects.equals(url, "")) && (!java.util.Objects.equals(method, null)))
         {
             String fullUri = ((method + " ") + (url == null ? null : ((String)url).replaceFirst("https://", "")));
@@ -6336,8 +6344,8 @@ public class Coinbase extends CoinbaseApi
     {
         String requestBody = null;
         Map<String, Object> requestHeaders = null;
-        String version = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        Boolean signed = java.util.Objects.equals((api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1)), "private");
+        String version = (api == null || 0 >= api.size() ? null : api.get(0));
+        Boolean signed = java.util.Objects.equals((api == null || 1 >= api.size() ? null : api.get(1)), "private");
         Boolean isV3 = java.util.Objects.equals(version, "v3");
         String pathPart = "v2";
         if (Boolean.TRUE.equals(isV3))

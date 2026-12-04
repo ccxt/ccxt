@@ -2080,7 +2080,7 @@ public class Tokocrypto extends TokocryptoApi
         }
         String initialUppercaseType = typeResolved.toUpperCase();
         String uppercaseType = initialUppercaseType;
-        Object triggerPrice = this.safeValue2(parameters, "triggerPrice", "stopPrice");
+        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
         Map<String, Object> paramsRequest = this.omit(paramsPostOnly, new ArrayList<Object>(Arrays.asList("clientId", "clientOrderId", "timeInForce")));
         if (!java.util.Objects.equals(triggerPrice, null))
         {
@@ -2097,7 +2097,7 @@ public class Tokocrypto extends TokocryptoApi
                 uppercaseType = "STOP_LOSS_LIMIT";
             }
         }
-        Object validOrderTypes = this.safeValue(market.get("info"), "orderTypes");
+        List<Object> validOrderTypes = this.safeList(market.get("info"), "orderTypes", null);
         if (!this.inArray(uppercaseType, validOrderTypes))
         {
             if (!java.util.Objects.equals(initialUppercaseType, uppercaseType))
@@ -3061,7 +3061,7 @@ public class Tokocrypto extends TokocryptoApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> restUrls = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(this.urls.get("api"), "rest", new HashMap<String, Object>() {{}}));
         if (!(restUrls.containsKey(apiName)))
         {
@@ -3100,7 +3100,9 @@ public class Tokocrypto extends TokocryptoApi
             {
                 throw new AuthenticationError((this.id + " userDataStream endpoint requires `apiKey` credential")) ;
             }
-        } else if ((java.util.Objects.equals(apiName, "private")) || (java.util.Objects.equals(apiName, "sapi") && !java.util.Objects.equals(path, "system/status")) || (java.util.Objects.equals(apiName, "sapiV3")) || (java.util.Objects.equals(apiName, "wapi") && !java.util.Objects.equals(path, "systemStatus")) || (java.util.Objects.equals(apiName, "dapiPrivate")) || (java.util.Objects.equals(apiName, "dapiPrivateV2")) || (java.util.Objects.equals(apiName, "fapiPrivate")) || (java.util.Objects.equals(apiName, "fapiPrivateV2")))
+        } else if ((java.util.Objects.equals(apiName, "private")) || (java.util.Objects.equals(apiName, "sapi") && !java.util.Objects.equals(path, "system/status")) || (java.util.Objects.equals(apiName, "sapiV3"))
+            || (java.util.Objects.equals(apiName, "wapi") && !java.util.Objects.equals(path, "systemStatus")) || (java.util.Objects.equals(apiName, "dapiPrivate")) || (java.util.Objects.equals(apiName, "dapiPrivateV2"))
+            || (java.util.Objects.equals(apiName, "fapiPrivate")) || (java.util.Objects.equals(apiName, "fapiPrivateV2")))
         {
             this.checkRequiredCredentials(true);
             String query = "";

@@ -248,7 +248,7 @@ public Map<String, Object> describe()
             // via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
             Integer resultLength = ((List<?>)result).size();
             Long limitValue = this.safeInteger(parameters, "limit", 0);
-            Object sliceEnd = resultLength;
+            Number sliceEnd = resultLength;
             if ((resultLength != null && (limitValue == null || limitValue < resultLength)))
             {
                 sliceEnd = limitValue;
@@ -683,7 +683,7 @@ public Map<String, Object> describe()
                 s = (s == null ? null : (java.util.Objects.toString(replacementKey, "").isEmpty() ? s : s.replace(java.util.Objects.toString(replacementKey, ""), java.util.Objects.toString(replacementValue, ""))));
             }
         }
-        List<Object> rawParts = new ArrayList<Object>(Arrays.asList(s.split(java.util.regex.Pattern.quote("-"))));
+        List<String> rawParts = new ArrayList<String>(Arrays.asList(s.split(java.util.regex.Pattern.quote("-"))));
         List<String> parts = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < rawParts.size(); i++)
         {
@@ -1052,7 +1052,7 @@ public Map<String, Object> describe()
         }
         // handles join words with '_' (slug-derived) or legacy '-' separated inputs (normalized below)
         String normalized = ((String)marketPart).toLowerCase().replace("-", "_");
-        List<Object> rawWords = new ArrayList<Object>(Arrays.asList(((String)normalized).split(java.util.regex.Pattern.quote("_"))));
+        List<String> rawWords = new ArrayList<String>(Arrays.asList(((String)normalized).split(java.util.regex.Pattern.quote("_"))));
         List<String> words = new ArrayList<String>(Arrays.asList());
         Boolean hasLetters = false;
         String letters = "abcdefghijklmnopqrstuvwxyz";
@@ -2231,8 +2231,8 @@ public Map<String, Object> describe()
     private Object sendEvmTransactionCore(String rpcUrl, Object chainId, String fromAddress, String to, String value, String data, String gasLimit)
     {
 
-        Object nonce = (this.ethRpc(rpcUrl, "eth_getTransactionCount", new ArrayList<Object>(Arrays.asList(fromAddress, "pending")))).join();
-        Object gasPrice = (this.ethRpc(rpcUrl, "eth_gasPrice", new ArrayList<Object>(Arrays.asList()))).join();
+        String nonce = (this.<String>ethRpcTyped(rpcUrl, "eth_getTransactionCount", new ArrayList<Object>(Arrays.asList(fromAddress, "pending")))).join();
+        String gasPrice = (this.<String>ethRpcTyped(rpcUrl, "eth_gasPrice", new ArrayList<Object>(Arrays.asList()))).join();
         Map<String, Object> tx = new HashMap<String, Object>() {{
             put( "chainId", chainId );
             put( "nonce", nonce );
@@ -2248,12 +2248,12 @@ public Map<String, Object> describe()
 
     }
 
-    public CompletableFuture<Object> waitForTransactionReceipt(String rpcUrl, String txHash, Long timeout)
+    public CompletableFuture<Map<String, Object>> waitForTransactionReceipt(String rpcUrl, String txHash, Long timeout)
     {
         return BaseExchange.supplyAsync(() -> this.waitForTransactionReceiptCore(rpcUrl, txHash, timeout));
     }
 
-    private Object waitForTransactionReceiptCore(String rpcUrl, String txHash, Long timeout)
+    private Map<String, Object> waitForTransactionReceiptCore(String rpcUrl, String txHash, Long timeout)
     {
 
         if (java.util.Objects.equals(txHash, null))
@@ -2263,7 +2263,7 @@ public Map<String, Object> describe()
         Long start = this.milliseconds();
         while ((((this.milliseconds() - start)) < java.util.Objects.requireNonNullElse(timeout, 60000L)))
         {
-            Object receipt = (this.ethRpc(rpcUrl, "eth_getTransactionReceipt", new ArrayList<Object>(Arrays.asList(txHash)))).join();
+            Map<String, Object> receipt = (this.<Map<String, Object>>ethRpcTyped(rpcUrl, "eth_getTransactionReceipt", new ArrayList<Object>(Arrays.asList(txHash)))).join();
             if ((!java.util.Objects.equals(receipt, null)) && (!java.util.Objects.equals(receipt, null)))
             {
                 return receipt;
@@ -2348,7 +2348,8 @@ public CompletableFuture<PredictionOrder> editOrder(String id, String symbol, St
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
-        if ((!java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), false)) || ((!java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), false)) && (!java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), false))))
+        if ((!java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), false))
+            || ((!java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), false)) && (!java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), false))))
         {
             return (this.createOrder(symbol, "market", side, cost, 1.0, parameters)).join();
         }

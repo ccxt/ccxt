@@ -4435,7 +4435,7 @@ public class Btse extends BtseApi
             if (!java.util.Objects.equals(status, null))
             {
                 String rowMessage = this.safeString(row, "message");
-                Object embedded = this.parseJson(rowMessage);
+                Map<String, Object> embedded = this.parseJsonDict(rowMessage);
                 if (!java.util.Objects.equals(embedded, null))
                 {
                     rowMessage = this.safeString(embedded, "default_msg", rowMessage);
@@ -4450,7 +4450,7 @@ public class Btse extends BtseApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String requestBody = null;
         Map<String, Object> requestHeaders = null;
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
@@ -4490,7 +4490,7 @@ public class Btse extends BtseApi
             // spot and futures apis of every generation mount under /spot and /futures and
             // sign the /api/v... remainder, while the public-api wallet, otc and markets
             // endpoints mount on the bare host and sign the full path with the leading slash
-            Object signPath = null;
+            String signPath = null;
             if (path.startsWith("public-api/"))
             {
                 signPath = ("/" + path);

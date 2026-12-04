@@ -132,6 +132,12 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPublicTyped(String messageHash, Map<String, Object> message)
+    {
+        return this.watchPublic(messageHash, message).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @method
      * @name modetrade#watchOrderBook
@@ -341,7 +347,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
             put( "topic", topic );
         }};
         Map<String, Object> message = this.extend(request, parameters);
-        Object tickers = (this.watchPublic(topic, message)).join();
+        List<Object> tickers = (this.<List<Object>>watchPublicTyped(topic, message)).join();
         return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
 
     }
@@ -413,7 +419,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
             put( "topic", topic );
         }};
         Map<String, Object> message = this.extend(request, parameters);
-        Object tickers = (this.watchPublic(topic, message)).join();
+        List<Object> tickers = (this.<List<Object>>watchPublicTyped(topic, message)).join();
         return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
 
     }
@@ -496,7 +502,10 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        if ((!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "5m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "15m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "30m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1h")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1w")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1M")))
+        if ((!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "5m"))
+            && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "15m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "30m"))
+            && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1h")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d"))
+            && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1w")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1M")))
         {
             throw new NotSupported((this.id + " watchOHLCV timeframe argument must be 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M")) ;
         }
@@ -1115,7 +1124,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
         if (!java.util.Objects.equals(dataRows, null))
         {
             // algoexecutionreport
-            List<Object> dataList = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> dataList = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
             Integer dataListLength = dataList.size();
             for (var i = 0; (dataListLength != null && i < dataListLength); i++)
             {
@@ -1159,7 +1168,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
             Map<String, Object> order = (Map<String, Object>) ((((java.util.Objects.equals(orderId, null)))) ? null : this.safeDict(orders, orderId, null));
             if (!java.util.Objects.equals(order, null))
             {
-                Object fee = this.safeValue(order, "fee");
+                Map<String, Object> fee = this.safeDict(order, "fee", null);
                 if (!java.util.Objects.equals(fee, null))
                 {
                     parsed.put("fee", fee);

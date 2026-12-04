@@ -1717,7 +1717,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         {
             return;
         }
-        List<Object> rawPositions = this.safeList(data, "P", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawPositions = this.safeList(data, "P", new ArrayList<Object>(Arrays.asList()));
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rawPositions.size(); i++)
         {
@@ -1738,7 +1738,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = this.safeString(messageHashes, i, "");
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)messageHash).split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(((String)messageHash).split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> filteredSymbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", filteredSymbols, false);

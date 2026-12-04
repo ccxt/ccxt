@@ -246,7 +246,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         List<String> symbolsList = symbolsNormalized;
-        Map<String, Object> market = this.market((symbolsList == null || 0 >= ((List<?>)symbolsList).size() ? null : ((List<?>)symbolsList).get(0)));
+        Map<String, Object> market = this.market((symbolsList == null || 0 >= symbolsList.size() ? null : symbolsList.get(0)));
         Pair<Boolean, Map<String, Object>> utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTickers", "uta", false);
         var uta = ((List<Object>) utaparamsUtaVariable).get(0);
         Map<String, Object> paramsUta = utaparamsUtaVariable.second();
@@ -277,7 +277,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
             topics.add(args);
             messageHashes.add(("ticker:" + symbol));
         }
-        Object tickers = (this.watchPublicMultiple(uta, messageHashes, topics, paramsValue)).join();
+        Map<String, Object> tickers = (this.<Map<String, Object>>watchPublicMultipleTyped(uta, messageHashes, topics, paramsValue)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -522,7 +522,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         List<String> symbolsList = symbolsNormalized;
-        Map<String, Object> market = this.market((symbolsList == null || 0 >= ((List<?>)symbolsList).size() ? null : ((List<?>)symbolsList).get(0)));
+        Map<String, Object> market = this.market((symbolsList == null || 0 >= symbolsList.size() ? null : symbolsList.get(0)));
         Pair<Boolean, Map<String, Object>> utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchBidsAsks", "uta", false);
         var uta = ((List<Object>) utaparamsUtaVariable).get(0);
         Map<String, Object> paramsUta = utaparamsUtaVariable.second();
@@ -553,7 +553,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
             topics.add(args);
             messageHashes.add(("bidask:" + symbol));
         }
-        Object tickers = (this.watchPublicMultiple(uta, messageHashes, topics, paramsValue)).join();
+        Map<String, Object> tickers = (this.<Map<String, Object>>watchPublicMultipleTyped(uta, messageHashes, topics, paramsValue)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1070,7 +1070,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         Boolean isStockSpot = false;
         if ((symbolsLength != null && symbolsLength > 0))
         {
-            Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+            Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             Boolean isStock = (Boolean) market.get("stock");
             isStockSpot = Boolean.TRUE.equals(isStock) && (java.util.Objects.equals(market.get("spot"), true));
         }
@@ -1535,7 +1535,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
             stored = new ArrayCache(((Number)limit).intValue());
             this.trades.put(symbol, stored);
         }
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         Integer length = data.size();
         // fix chronological order by reversing
         for (var i = 0; (length != null && i < length); i++)
@@ -1878,7 +1878,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", symbols, false);
@@ -3240,6 +3240,12 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         Map<String, Object> message = this.extend(request, parameters);
         return (this.watchMultiple((String) (url), messageHashes, message, messageHashes, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPublicMultipleTyped(Object uta, List<?> messageHashes, List<Object> argsArray, Map<String, Object> parameters)
+    {
+        return this.watchPublicMultiple(uta, messageHashes, argsArray, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     public CompletableFuture<Object> authenticate(Map<String, Object> parameters)

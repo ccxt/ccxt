@@ -968,7 +968,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me
         String code = this.safeString(error, "code");
         String errorMessage = this.safeString(error, "message");
         String feedback = ((this.id + " ") + this.json(message));
-        Object exception = null;
+        Exception exception = null;
         try
         {
             this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), code, feedback);

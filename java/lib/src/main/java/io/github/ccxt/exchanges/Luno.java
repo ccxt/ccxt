@@ -320,8 +320,16 @@ public class Luno extends LunoApi
                     put( "taker", Luno.this.parseNumber("0.006") );
                     put( "maker", Luno.this.parseNumber("0.004") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.006)), new ArrayList<Object>(Arrays.asList(20000.0, 0.005)), new ArrayList<Object>(Arrays.asList(200000.0, 0.004)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.003)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.002)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(40000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(80000000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(120000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(160000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.0005)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(20000.0, 0.003)), new ArrayList<Object>(Arrays.asList(200000.0, 0.002)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(40000000.0, -0.0001)), new ArrayList<Object>(Arrays.asList(80000000.0, -0.0001)), new ArrayList<Object>(Arrays.asList(120000000.0, -0.0002)), new ArrayList<Object>(Arrays.asList(160000000.0, -0.0002)), new ArrayList<Object>(Arrays.asList(300000000.0, -0.0002)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.006)), new ArrayList<Object>(Arrays.asList(20000.0, 0.005)),
+                            new ArrayList<Object>(Arrays.asList(200000.0, 0.004)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.003)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.002)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.0009)),
+                            new ArrayList<Object>(Arrays.asList(40000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(80000000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(120000000.0, 0.0006)),
+                            new ArrayList<Object>(Arrays.asList(160000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.0005)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(20000.0, 0.003)),
+                            new ArrayList<Object>(Arrays.asList(200000.0, 0.002)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(40000000.0, -0.0001)), new ArrayList<Object>(Arrays.asList(80000000.0, -0.0001)), new ArrayList<Object>(Arrays.asList(120000000.0, -0.0002)),
+                            new ArrayList<Object>(Arrays.asList(160000000.0, -0.0002)), new ArrayList<Object>(Arrays.asList(300000000.0, -0.0002)))) );
                     }} );
                 }} );
             }} );
@@ -2036,7 +2044,7 @@ public class Luno extends LunoApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

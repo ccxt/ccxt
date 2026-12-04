@@ -186,6 +186,12 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeMultipleTyped(List<?> messageHashes, Map<String, Object> request, List<?> rawHashes, Boolean publicOrPrivate)
+    {
+        return this.subscribeMultiple(messageHashes, request, rawHashes, publicOrPrivate).thenApply(typedRes -> (T) typedRes);
+    }
+
     public Long requestId()
     {
         Long newValue = this.nextCounter("requestId", 1L);
@@ -266,7 +272,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt
             put( "stream", channel );
             put( "selectors", rawHashes );
         }};
-        Object ticker = (this.subscribeMultiple(messageHashes, this.extend(paramsInterval, request), rawHashes, true)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>subscribeMultipleTyped(messageHashes, this.extend(paramsInterval, request), rawHashes, true)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -621,7 +627,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt
         this.ohlcvs.put(symbol, this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>() {{}}));
         if (!(((Map<?, ?>)((Map<?, ?>)this.ohlcvs).get(symbol)).containsKey(timeframe)))
         {
-            Object limit = this.handleOption("watchOHLCV", "limit", 1000);
+            Long limit = this.handleOptionInteger("watchOHLCV", "limit", 1000);
             this.ohlcvs.get(symbol).put(timeframe, new ArrayCache.ArrayCacheByTimestamp(((Number)limit).intValue()));
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) ((Map<?, ?>)this.ohlcvs.get(symbol)).get(timeframe);

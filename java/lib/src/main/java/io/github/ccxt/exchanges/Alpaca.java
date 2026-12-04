@@ -527,8 +527,12 @@ public class Alpaca extends AlpacaApi
                     put( "maker", Alpaca.this.parseNumber("0.0015") );
                     put( "taker", Alpaca.this.parseNumber("0.0025") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0022)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0020)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0013)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.001)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(500000.0, 0.001)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.00)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0022)),
+                            new ArrayList<Object>(Arrays.asList(500000.0, 0.0020)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0015)),
+                            new ArrayList<Object>(Arrays.asList(25000000.0, 0.0013)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.001)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0012)),
+                            new ArrayList<Object>(Arrays.asList(500000.0, 0.001)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0005)),
+                            new ArrayList<Object>(Arrays.asList(25000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.00)))) );
                     }} );
                 }} );
             }} );
@@ -2254,12 +2258,12 @@ public class Alpaca extends AlpacaApi
         this.options.put("sandboxMode", enable);
     }
 
-    public CompletableFuture<List<Object>> fetchTransactionsHelper(String type, String code, Long since, Long limit, Object parameters)
+    public CompletableFuture<List<Object>> fetchTransactionsHelper(String type, String code, Long since, Long limit, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(type, code, since, limit, parameters));
     }
 
-    private List<Object> fetchTransactionsHelperCore(String type, String code, Long since, Long limit, Object parameters)
+    private List<Object> fetchTransactionsHelperCore(String type, String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
         if (java.util.Objects.equals(this.markets, null))
@@ -2314,7 +2318,7 @@ public class Alpaca extends AlpacaApi
                     filtered.add(entry);
                 }
             }
-            return this.parseTransactions(filtered, currency, since, limit, ((Map<String, Object>) (switch ((Object) (parameters)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v1 -> (Map<String, Object>) hx4J40v1; case Object hx4J40v1 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v1.getClass().getName()); })));
+            return this.parseTransactions(filtered, currency, since, limit, parameters);
         }
         List<Object> response = (this.traderPrivateGetV2WalletsTransfers(parameters)).join();
         //
@@ -2352,7 +2356,7 @@ public class Alpaca extends AlpacaApi
                 results.add(entry);
             }
         }
-        return this.parseTransactions(results, currency, since, limit, ((Map<String, Object>) (switch ((Object) (parameters)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+        return this.parseTransactions(results, currency, since, limit, parameters);
 
     }
 
@@ -2736,13 +2740,13 @@ public class Alpaca extends AlpacaApi
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
         String endpoint = ("/" + this.implodeParams(path, parameters));
-        String baseApiUrl = this.safeString(this.urls.get("api"), (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)));
+        String baseApiUrl = this.safeString(this.urls.get("api"), (api == null || 0 >= api.size() ? null : api.get(0)));
         if (java.util.Objects.equals(baseApiUrl, null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         Map<String, Object> headersValue = new HashMap<String, Object>() {{}};
-        if (java.util.Objects.equals((api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1)), "private"))
+        if (java.util.Objects.equals((api == null || 1 >= api.size() ? null : api.get(1)), "private"))
         {
             this.checkRequiredCredentials(true);
             headersValue.put("APCA-API-KEY-ID", this.apiKey);

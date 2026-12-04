@@ -714,7 +714,7 @@ public class Binance extends BinanceApi
         Long endDate = this.safeInteger(rawTopic, "endDate");
         Long created = (Long) this.safeInteger2(rawTopic, "publishedAt", "startDate");
         String status = this.safeString(rawTopic, "status");
-        Object active = anyActive;
+        Boolean active = anyActive;
         if (java.util.Objects.equals(rawMarketsLength, 0))
         {
             active = (java.util.Objects.equals(status, "REGISTERED")) || (java.util.Objects.equals(status, "OPEN"));
@@ -2296,7 +2296,7 @@ public class Binance extends BinanceApi
      */
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> baseUrls = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
         String baseUrl = this.safeString(baseUrls, apiGroup, "");
         if (java.util.Objects.equals(baseUrl, ""))

@@ -884,10 +884,10 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
             io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
             if (Boolean.TRUE.equals(isRaw))
             {
-                List<Object> deltas = this.safeList(message, 1, new ArrayList<Object>(Arrays.asList()));
+                List<List<Object>> deltas = this.safeList(message, 1, new ArrayList<Object>(Arrays.asList()));
                 for (var i = 0; i < deltas.size(); i++)
                 {
-                    Object rawDelta = (deltas == null || i < 0 || i >= deltas.size() ? null : deltas.get(i));
+                    List<Object> rawDelta = (deltas == null || i < 0 || i >= deltas.size() ? null : deltas.get(i));
                     Double delta2 = this.safeNumber(rawDelta, 2, null);
                     Double size = (((!java.util.Objects.equals(delta2, null) && (delta2 == null || !(delta2 >= 0))))) ? Double.valueOf(-delta2) : delta2;
                     String side = (((!java.util.Objects.equals(delta2, null) && (delta2 == null || !(delta2 >= 0))))) ? "asks" : "bids";
@@ -1197,13 +1197,13 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
         Map<String, Object> subscription = this.safeDict(client.subscriptions, ("unsubscribe:" + subMessageHash), null);
         client.subscriptions.remove(unSubChannel);
         List<Object> messageHashes = this.safeStringList(subscription, new ArrayList<Object>(Arrays.asList("messageHashes")));
-        List<Object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
+        List<String> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
         if (!java.util.Objects.equals(messageHashes, null))
         {
             for (var i = 0; i < messageHashes.size(); i++)
             {
                 String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-                String subHash = (String) (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
+                String subHash = (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
                 this.cleanUnsubscription(client, subHash, messageHash, false);
             }
         }

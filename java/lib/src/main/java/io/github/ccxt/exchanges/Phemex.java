@@ -2311,7 +2311,7 @@ public class Phemex extends PhemexApi
         String costString = null;
         String type = null;
         Map<String, Object> fee = null;
-        Object feeCostString = null;
+        String feeCostString = null;
         String feeRateString = null;
         String feeCurrencyCode = null;
         String marketId = this.safeString(trade, "symbol");
@@ -2502,7 +2502,7 @@ public class Phemex extends PhemexApi
                 timestamp = lastUpdateTimeNs;
             } else
             {
-                timestamp = (timestamp == null || lastUpdateTimeNs == null ? null : Math.max(timestamp, lastUpdateTimeNs));
+                timestamp = Math.max(timestamp, lastUpdateTimeNs);
             }
             account.put("total", total);
             account.put("used", used);
@@ -4725,7 +4725,7 @@ public class Phemex extends PhemexApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> positions = this.safeList(data, "positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> positions = this.safeList(data, "positions", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < positions.size(); i++)
         {
@@ -5571,7 +5571,7 @@ public class Phemex extends PhemexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String requestPath = ("/" + this.implodeParams(path, parameters));
         String url = requestPath;

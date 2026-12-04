@@ -6078,7 +6078,7 @@ public Map<String, Object> describe()
                 {
                     if (Boolean.TRUE.equals(ascending))
                     {
-                        Object limitResolved = (((((arrayLength == null || limit > arrayLength))))) ? arrayLength : limit;
+                        Number limitResolved = (((((arrayLength == null || limit > arrayLength))))) ? arrayLength : limit;
                         return (List<Object>) this.arraySlice(array, 0, limitResolved);
                     }
                 } else if (!Boolean.TRUE.equals(ascending))
@@ -7085,8 +7085,8 @@ public Map<String, Object> describe()
         {
             return defaultValue;
         }
-        List<Object> splited = new ArrayList<Object>(Arrays.asList(paramName.split(java.util.regex.Pattern.quote(".")))); // can be only parent key (`stopLoss`) or with child (`stopLoss.triggerPrice`)
-        Object parentKey = (splited == null || 0 >= splited.size() ? null : splited.get(0));
+        List<String> splited = new ArrayList<String>(Arrays.asList(paramName.split(java.util.regex.Pattern.quote(".")))); // can be only parent key (`stopLoss`) or with child (`stopLoss.triggerPrice`)
+        String parentKey = (splited == null || 0 >= splited.size() ? null : splited.get(0));
         String subKey = this.safeString(splited, 1);
         if (!(methodDict.containsKey(parentKey)))
         {
@@ -7158,7 +7158,7 @@ public Map<String, Object> describe()
                 }
             }
         }
-        Object fee = this.safeValue(entry, "fee");
+        Map<String, Object> fee = this.safeDict(entry, "fee", null);
         if (!java.util.Objects.equals(fee, null))
         {
             fee = this.parseFeeNumeric(fee);
@@ -7495,7 +7495,7 @@ public Map<String, Object> describe()
             {
                 String code = (codes == null || i < 0 || i >= codes.size() ? null : codes.get(i));
                 List<Map<String, Object>> groupedCurrenciesCode = this.safeList(groupedCurrencies, code, new ArrayList<Object>(Arrays.asList()));
-                Object highestPrecisionCurrency = this.safeValue(groupedCurrenciesCode, 0);
+                Map<String, Object> highestPrecisionCurrency = this.safeDict(groupedCurrenciesCode, 0, null);
                 for (var j = 1; j < (groupedCurrenciesCode == null ? 0 : ((List<?>)groupedCurrenciesCode).size()); j++)
                 {
                     Map<String, Object> currentCurrency = (groupedCurrenciesCode == null || j < 0 || j >= groupedCurrenciesCode.size() ? null : groupedCurrenciesCode.get(j));
@@ -7635,9 +7635,9 @@ public Map<String, Object> describe()
         {
             orderDict = new HashMap<String, Object>() {{}};
         }
-        Object amount = this.omitZero(this.safeString(orderDict, "amount"));
+        String amount = this.omitZero(this.safeString(orderDict, "amount"));
         String remaining = this.safeString(orderDict, "remaining");
-        Object filled = this.safeString(orderDict, "filled");
+        String filled = this.safeString(orderDict, "filled");
         String cost = this.safeString(orderDict, "cost");
         String average = this.omitZero(this.safeString(orderDict, "average"));
         String price = this.omitZero(this.safeString(orderDict, "price"));
@@ -7648,7 +7648,7 @@ public Map<String, Object> describe()
         Boolean parseFilled = (java.util.Objects.equals(filled, null));
         Boolean parseCost = (java.util.Objects.equals(cost, null));
         Boolean parseLastTradeTimeTimestamp = (java.util.Objects.equals(lastTradeTimeTimestamp, null));
-        Object fee = this.safeValue(orderDict, "fee");
+        Map<String, Object> fee = this.safeDict(orderDict, "fee", null);
         Boolean parseFee = (java.util.Objects.equals(fee, null));
         Boolean parseFees = java.util.Objects.equals(this.safeValue(orderDict, "fees"), null);
         Boolean parseSymbol = java.util.Objects.equals(symbol, null);
@@ -7746,7 +7746,7 @@ public Map<String, Object> describe()
                             }
                         } else
                         {
-                            Object tradeFee = this.safeValue(trade, "fee");
+                            Map<String, Object> tradeFee = this.safeDict(trade, "fee", null);
                             if (!java.util.Objects.equals(tradeFee, null))
                             {
                                 tradeFeeCopies.add(this.extend(new HashMap<String, Object>() {{}}, tradeFee));
@@ -7901,7 +7901,7 @@ public Map<String, Object> describe()
         }
         trades = numericTrades;
         String timeInForce = this.safeString(orderDict, "timeInForce");
-        Object postOnly = this.safeValue(orderDict, "postOnly");
+        Boolean postOnly = this.safeBool(orderDict, "postOnly", null);
         // timeInForceHandling
         if (java.util.Objects.equals(timeInForce, null))
         {
@@ -8638,7 +8638,7 @@ public Map<String, Object> describe()
     private Object fetchWebEndpointCore(Object method, ApiEndpoint endpointMethod, Object returnAsJson, String startRegex, String endRegex)
     {
 
-        Object options = this.safeValue(this.options, method, new HashMap<String, Object>() {{}});
+        Map<String, Object> options = this.safeDict(this.options, method, new HashMap<String, Object>() {{}});
         Boolean muteOnFailure = this.safeBool(options, "webApiMuteFailure", true);
         try
         {
@@ -8809,7 +8809,7 @@ public Map<String, Object> describe()
         }
         List<String> result = new ArrayList<String>(Arrays.asList());
         String marketType = null;
-        Object isLinearSubType = null;
+        Boolean isLinearSubType = null;
         for (var i = 0; i < ((List<?>)symbols).size(); i++)
         {
             Map<String, Object> market = this.market((symbols == null || i < 0 || i >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(i)));
@@ -10593,7 +10593,7 @@ public Map<String, Object> describe()
             String callerMethodName = (String) ((List<Object>) callerMethodNameparamsCallerMethodNameVariable).get(0);
             var paramsCallerMethodName = ((List<Object>) callerMethodNameparamsCallerMethodNameVariable).get(1);
             // check if exchange has properties for this method
-            Object exchangeWideMethodOptions = this.safeValue(this.options, callerMethodName);
+            Map<String, Object> exchangeWideMethodOptions = this.safeDict(this.options, callerMethodName, null);
             if (!java.util.Objects.equals(exchangeWideMethodOptions, null))
             {
                 // check if the option is defined inside this method's props
@@ -11067,7 +11067,7 @@ public Map<String, Object> describe()
             } else
             {
                 List<String> keys = new ArrayList<String>(addressStructures.keySet());
-                Object key = (keys == null || 0 >= ((List<?>)keys).size() ? null : ((List<?>)keys).get(0));
+                String key = (keys == null || 0 >= keys.size() ? null : keys.get(0));
                 return this.safeDict(addressStructures, key, null);
             }
         } else
@@ -11300,12 +11300,12 @@ public Map<String, Object> describe()
             throw new ArgumentsRequired((this.id + " currencyToPrecision() requires a code argument")) ;
         }
         Object currency = (this.currencies == null || code == null ? null : this.currencies.get(code));
-        Object precision = this.safeValue(currency, "precision");
+        Double precision = this.safeNumber(currency, "precision", null);
         if (!java.util.Objects.equals(networkCode, null))
         {
             Map<String, Object> networks = this.safeDict(currency, "networks", new HashMap<String, Object>() {{}});
             Map<String, Object> networkItem = this.safeDict(networks, networkCode, new HashMap<String, Object>() {{}});
-            precision = this.safeValue(networkItem, "precision", precision);
+            precision = this.safeNumber(networkItem, "precision", precision);
         }
         if (java.util.Objects.equals(precision, null))
         {
@@ -12462,7 +12462,7 @@ public Map<String, Object> describe()
                         shouldBreak = true;
                         break;
                     }
-                    if ((!java.util.Objects.equals(since, null)) && ((paginationTimestamp == null || (since != null && paginationTimestamp <= since))))
+                    if ((!java.util.Objects.equals(since, null)) && ((paginationTimestamp == null || paginationTimestamp <= since)))
                     {
                         shouldBreak = true;
                         break;
@@ -12653,7 +12653,8 @@ public Map<String, Object> describe()
 
     // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
     // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
-    public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest)
+    public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint,
+        S symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest)
     {
         return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallCursorCore(method, methodEndpoint, methodTimeframeEndpoint, methodSymbolEndpoint, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest));
     }

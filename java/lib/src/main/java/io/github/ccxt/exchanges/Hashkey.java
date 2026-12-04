@@ -460,8 +460,12 @@ public class Hashkey extends HashkeyApi
                         put( "maker", Hashkey.this.parseNumber("0.0012") );
                         put( "taker", Hashkey.this.parseNumber("0.0012") );
                         put( "tiers", new HashMap<String, Object>() {{
-                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0012)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00080)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00070)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00060)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00040)), new ArrayList<Object>(Arrays.asList(200000000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.00010)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00)))) );
-                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0012)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00090)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00085)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(200000000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.00040)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00035)))) );
+                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0012)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00080)),
+                                new ArrayList<Object>(Arrays.asList(5000000.0, 0.00070)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00060)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00040)),
+                                new ArrayList<Object>(Arrays.asList(200000000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.00010)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00)))) );
+                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0012)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00090)),
+                                new ArrayList<Object>(Arrays.asList(5000000.0, 0.00085)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00065)),
+                                new ArrayList<Object>(Arrays.asList(200000000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.00040)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00035)))) );
                         }} );
                     }} );
                     put( "swap", new HashMap<String, Object>() {{
@@ -471,8 +475,12 @@ public class Hashkey extends HashkeyApi
                         put( "maker", Hashkey.this.parseNumber("0.00025") );
                         put( "taker", Hashkey.this.parseNumber("0.00060") );
                         put( "tiers", new HashMap<String, Object>() {{
-                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.00025)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00016)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00014)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00012)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.000080)), new ArrayList<Object>(Arrays.asList(200000000.0, 0.000060)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.000020)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00)))) );
-                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.00060)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00050)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00040)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00035)), new ArrayList<Object>(Arrays.asList(200000000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.00025)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00020)))) );
+                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.00025)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00016)),
+                                new ArrayList<Object>(Arrays.asList(5000000.0, 0.00014)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00012)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.000080)),
+                                new ArrayList<Object>(Arrays.asList(200000000.0, 0.000060)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.000020)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00)))) );
+                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.00060)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00050)),
+                                new ArrayList<Object>(Arrays.asList(5000000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00040)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00035)),
+                                new ArrayList<Object>(Arrays.asList(200000000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(400000000.0, 0.00025)), new ArrayList<Object>(Arrays.asList(800000000.0, 0.00020)))) );
                         }} );
                     }} );
                 }} );
@@ -1252,11 +1260,11 @@ public class Hashkey extends HashkeyApi
                 Map<String, Object> first = this.safeDict(riskLimits, 0, null);
                 Integer arrayLength = riskLimits.size();
                 Map<String, Object> last = this.safeDict(riskLimits, (((long) arrayLength) - 1L), null);
-                Object minInitialMargin = this.safeString(first, "initialMargin");
-                Object maxInitialMargin = this.safeString(last, "initialMargin");
+                String minInitialMargin = this.safeString(first, "initialMargin");
+                String maxInitialMargin = this.safeString(last, "initialMargin");
                 if (Precise.stringGt(minInitialMargin, maxInitialMargin))
                 {
-                    Object initialMarginsSwapped = minInitialMargin;
+                    String initialMarginsSwapped = minInitialMargin;
                     minInitialMargin = maxInitialMargin;
                     maxInitialMargin = initialMarginsSwapped;
                 }
@@ -1381,11 +1389,11 @@ public class Hashkey extends HashkeyApi
     {
         String currencyId = this.safeString(rawCurrency, "coinId");
         String code = this.safeCurrencyCode(currencyId, null);
-        List<Object> networks = this.safeList(rawCurrency, "chainTypes", null);
+        List<Map<String, Object>> networks = this.safeList(rawCurrency, "chainTypes", null);
         Map<String, Object> parsedNetworks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < networks.size(); j++)
         {
-            Object network = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
+            Map<String, Object> network = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
             String networkId = this.safeString(network, "chainType");
             String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))
@@ -4823,13 +4831,13 @@ public class Hashkey extends HashkeyApi
         //         ]
         //     }
         //
-        List<Object> riskLimits = this.safeList(info, "riskLimits", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> riskLimits = this.safeList(info, "riskLimits", new ArrayList<Object>(Arrays.asList()));
         String marketId = this.safeString(info, "symbol");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         List<Object> tiers = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < riskLimits.size(); i++)
         {
-            Object tier = (riskLimits == null || i < 0 || i >= riskLimits.size() ? null : riskLimits.get(i));
+            Map<String, Object> tier = (riskLimits == null || i < 0 || i >= riskLimits.size() ? null : riskLimits.get(i));
             String initialMarginRate = this.safeString(tier, "initialMargin");
             HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
             mapLiteral13.put("tier", this.sum(i, 1));
@@ -4981,7 +4989,7 @@ public class Hashkey extends HashkeyApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

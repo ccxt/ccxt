@@ -935,7 +935,10 @@ public class Myriad extends MyriadApi
         // tx fields (nonce/gas/fees/value) are hex strings; chainId is an int. Verified
         // byte-identical to ethers' serialization
         String accessList = this.rlpEncodeList(new ArrayList<Object>(Arrays.asList()));
-        List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex((Long) (this.safeInteger(tx, "chainId")))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
+        List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex((Long) (this.safeInteger(tx, "chainId")))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
         String payload = ("02" + this.rlpEncodeList(fields));
         String hashHex = this.hash(this.base16ToBinary(payload), keccak());
         Map<String,Object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1(), null);
@@ -1002,7 +1005,7 @@ public class Myriad extends MyriadApi
 
         // allowance(owner, spender)
         String allowanceData = (("0xdd62ed3e" + this.padHexAddress(owner)) + this.padHexAddress(spender));
-        Object current = (this.ethRpc(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        String current = (this.<String>ethRpcTyped(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "to", token );
     put( "data", allowanceData );
 }}, "latest")))).join();
@@ -1073,12 +1076,12 @@ public class Myriad extends MyriadApi
      * @description signs an EIP-712 order and posts it to the gasless order book; the operator settles the match on-chain
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<Object> createOrderbookOrder(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters)
+    public CompletableFuture<Map<String, Object>> createOrderbookOrder(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.createOrderbookOrderCore(outcome, type, side, amount, price, parameters));
     }
 
-    private Object createOrderbookOrderCore(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters)
+    private Map<String, Object> createOrderbookOrderCore(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters)
     {
 
         Map<String, Object> built = this.buildOrderbookOrder(outcome, type, side, amount, price, parameters);
@@ -1261,7 +1264,7 @@ public class Myriad extends MyriadApi
             Double amount = this.safeNumber(o, "amount", null);
             Double price = this.safeNumber(o, "price", null);
             Map<String, Object> orderParams = this.safeDict(o, "params", new HashMap<String, Object>() {{}});
-            Object placed = (this.createOrderbookOrder(outcome, type, side, amount, price, this.extend(orderParams, parameters))).join();
+            Map<String, Object> placed = (this.createOrderbookOrder(outcome, type, side, amount, price, this.extend(orderParams, parameters))).join();
             result.add(placed);
         }
         return result;
@@ -2464,8 +2467,8 @@ public class Myriad extends MyriadApi
         mapLiteral10.put("to", token);
         mapLiteral10.put("data", callData);
         List<Object> callParams = new ArrayList<Object>(Arrays.asList(mapLiteral10, "latest"));
-        Object raw = (this.ethRpc(rpcUrl, "eth_call", callParams)).join();
-        String balanceString = this.fromWeiWithDecimals((String) (raw), decimals);
+        String raw = (this.<String>ethRpcTyped(rpcUrl, "eth_call", callParams)).join();
+        String balanceString = this.fromWeiWithDecimals(raw, decimals);
         Map<String, Object> result = new HashMap<String, Object>();
         HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
         mapLiteral11.put("balanceHex", raw);
@@ -3346,13 +3349,13 @@ public class Myriad extends MyriadApi
             }
         }
         // price_charts is a list of { timeframe, prices } buckets, with a dict variant on some deployments
-        Object chart = null;
-        List<Object> chartsList = this.safeList(selectedOutcome, "price_charts", null);
+        Map<String, Object> chart = null;
+        List<Map<String, Object>> chartsList = this.safeList(selectedOutcome, "price_charts", null);
         if (!java.util.Objects.equals(chartsList, null))
         {
             for (var i = 0; i < chartsList.size(); i++)
             {
-                Object chartObj = (chartsList == null || i < 0 || i >= chartsList.size() ? null : chartsList.get(i));
+                Map<String, Object> chartObj = (chartsList == null || i < 0 || i >= chartsList.size() ? null : chartsList.get(i));
                 if (java.util.Objects.equals(this.safeString(chartObj, "timeframe"), bucketKey))
                 {
                     chart = chartObj;
@@ -3443,7 +3446,7 @@ public class Myriad extends MyriadApi
         // resolve the uncached outcomes first, then group by parent market to fetch each market only once
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
         Map<String, List<Map<String, Object>>> outcomesByMarket = new HashMap<String, List<Map<String, Object>>>();
-        List<Object> marketKeys = new ArrayList<Object>(Arrays.asList());
+        List<String> marketKeys = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < outcomes.size(); i++)
         {
             Map<String, Object> outcomeObj = this.outcome((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))));
@@ -3464,7 +3467,7 @@ public class Myriad extends MyriadApi
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (var i = 0; i < marketKeys.size(); i++)
         {
-            Object key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
+            String key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
             List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
             Map<String, Object> firstOutcome = this.safeDict(grouped, 0, null);
             Map<String, Object> info = this.safeDict(firstOutcome, "info", new HashMap<String, Object>() {{}});
@@ -3476,7 +3479,7 @@ public class Myriad extends MyriadApi
         List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
         for (var i = 0; i < marketKeys.size(); i++)
         {
-            Object key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
+            String key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
             Map<String, Object> response = this.safeDict(responses, i, new HashMap<String, Object>() {{}});
             List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
             for (var j = 0; j < grouped.size(); j++)
@@ -3772,7 +3775,7 @@ public class Myriad extends MyriadApi
     public Map<String, Object> parseEvent(Map<String, Object> rawEvent)
     {
         String questionSlug = this.safeString(rawEvent, "slug", this.safeString(rawEvent, "id"));
-        List<Object> rawMarkets = this.safeList(rawEvent, "markets", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawMarkets = this.safeList(rawEvent, "markets", new ArrayList<Object>(Arrays.asList()));
         List<Object> marketsList = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rawMarkets.size(); i++)
         {
@@ -3918,7 +3921,7 @@ public class Myriad extends MyriadApi
 
     public void handleTextMessage(Client client, String message)
     {
-        List<Object> lines = new ArrayList<Object>(Arrays.asList(message.split(java.util.regex.Pattern.quote("\n"))));
+        List<String> lines = new ArrayList<String>(Arrays.asList(message.split(java.util.regex.Pattern.quote("\n"))));
         Integer linesLength = lines.size();
         for (var i = 0; (linesLength != null && i < linesLength); i++)
         {
@@ -4400,7 +4403,7 @@ public class Myriad extends MyriadApi
         Integer ohlcvcLength = ohlcvc.size();
         for (var i = 0; (ohlcvcLength != null && i < ohlcvcLength); i++)
         {
-            Object candle = (ohlcvc == null || i < 0 || i >= ohlcvc.size() ? null : ohlcvc.get(i));
+            List<Object> candle = (ohlcvc == null || i < 0 || i >= ohlcvc.size() ? null : ohlcvc.get(i));
             result.add(new ArrayList<Object>(Arrays.asList(((List<Object>)candle).get(0), ((List<Object>)candle).get(1), ((List<Object>)candle).get(2), ((List<Object>)candle).get(3), ((List<Object>)candle).get(4), ((List<Object>)candle).get(5))));
         }
         return this.filterBySinceLimit(result, since, limit, 0, true);
@@ -4731,7 +4734,7 @@ public class Myriad extends MyriadApi
      */
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
         String baseUrl = this.safeString(baseUrls, apiGroup, baseUrls.get("myriad"));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));

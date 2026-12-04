@@ -241,6 +241,12 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeTyped(Object channels, Object messageHashes, Object isPrivate, Map<String, Object> parameters)
+    {
+        return this.subscribe(channels, messageHashes, isPrivate, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @ignore
      * @method
@@ -636,7 +642,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         {
             channels.add(("user.changes.any.any." + interval));
         }
-        Object positions = (this.subscribe(channels, channels, true, paramsInterval)).join();
+        List<Object> positions = (this.<List<Object>>subscribeTyped(channels, channels, true, paramsInterval)).join();
         if (this.newUpdates)
         {
             return positions;
@@ -937,7 +943,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             Map<String, Object> market = this.market(this.safeString(symbolsResolved, i, ""));
             channels.add(((("ticker." + this.safeString(market, "id", "")) + ".") + interval));
         }
-        Object ticker = (this.subscribe(channels, channels, isPrivate, paramsInterval)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>subscribeTyped(channels, channels, isPrivate, paramsInterval)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1120,7 +1126,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             Map<String, Object> market = this.market(this.safeString(symbolsResolved, i, ""));
             channels.add(("quote." + this.safeString(market, "id", "")));
         }
-        Object ticker = (this.subscribe(channels, channels, false, paramsResolved)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>subscribeTyped(channels, channels, false, paramsResolved)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1283,7 +1289,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             Map<String, Object> market = this.market(this.safeString(current, 0));
             channels.add(((("chart.trades." + this.safeString(market, "id", "")) + ".") + resolution));
         }
-        Object resolved = (this.subscribe(channels, channels, false, paramsResolved)).join();
+        List<Object> resolved = (this.<List<Object>>subscribeTyped(channels, channels, false, paramsResolved)).join();
         String symbol = this.safeString(resolved, 0);
         String timeframe = this.safeString(resolved, 1);
         Object ohlcv = this.safeValue(resolved, 2);
@@ -2016,7 +2022,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         String url = this.getWsUrl(true);
         Client client = this.client(url);
         String messageHash = "authenticated";
-        Object future = this.safeValue(client.subscriptions, messageHash);
+        io.github.ccxt.ws.Future future = this.safeValue(client.subscriptions, messageHash, io.github.ccxt.ws.Future.class);
         Boolean subscribed = (!java.util.Objects.equals(future, null));
         if (Boolean.TRUE.equals(subscribed))
         {
@@ -2053,7 +2059,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             this.watch(url, messageHash, this.extend(request, paramsResolved), messageHash, null);
             client.subscriptions.put(messageHash, future);
         }
-        return ((io.github.ccxt.ws.Future)future).getFuture().join();
+        return future.getFuture().join();
 
     }
 
@@ -2092,6 +2098,12 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         }};
         return (this.watch(url, messageHash, request, messageHash, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> requestWsTyped(String method, Map<String, Object> parameters, Object isPrivate)
+    {
+        return this.requestWs(method, parameters, isPrivate).thenApply(typedRes -> (T) typedRes);
     }
 
     /**
@@ -2179,7 +2191,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             }
         }
         Map<String, Object> paramsRequest = this.omit(paramsResolved, new ArrayList<Object>(Arrays.asList("clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only")));
-        Object result = (this.requestWs(("private/" + side), this.extend(request, paramsRequest), true)).join();
+        Map<String, Object> result = (this.<Map<String, Object>>requestWsTyped(("private/" + side), this.extend(request, paramsRequest), true)).join();
         Map<String, Object> order = this.safeDict(result, "order", new HashMap<String, Object>() {{}});
         order.put("trades", this.safeList(result, "trades", new ArrayList<Object>(Arrays.asList())));
         return this.parseOrder(order, market);
@@ -2233,7 +2245,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             request.put("trigger_price", triggerPrice);
         }
         Map<String, Object> paramsRequest = this.omit(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")));
-        Object result = (this.requestWs("private/edit", this.extend(request, paramsRequest), true)).join();
+        Map<String, Object> result = (this.<Map<String, Object>>requestWsTyped("private/edit", this.extend(request, paramsRequest), true)).join();
         Map<String, Object> order = this.safeDict(result, "order", new HashMap<String, Object>() {{}});
         order.put("trades", this.safeList(result, "trades", new ArrayList<Object>(Arrays.asList())));
         return this.parseOrder(order, market);
@@ -2270,7 +2282,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         {
             market = this.market(symbol);
         }
-        Object result = (this.requestWs("private/cancel", this.extend(new HashMap<String, Object>() {{
+        Map<String, Object> result = (this.<Map<String, Object>>requestWsTyped("private/cancel", this.extend(new HashMap<String, Object>() {{
             put( "order_id", id );
         }}, paramsResolved), true)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, result), market);
@@ -2350,7 +2362,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             }
             market = this.market(symbol);
         }
-        Object result = (this.requestWs("private/get_order_state", this.extend(new HashMap<String, Object>() {{
+        Map<String, Object> result = (this.<Map<String, Object>>requestWsTyped("private/get_order_state", this.extend(new HashMap<String, Object>() {{
             put( "order_id", id );
         }}, paramsResolved), true)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, result), market);
@@ -2395,7 +2407,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         {
             request.put("count", limit);
         }
-        Object result = (this.requestWs("private/get_open_orders_by_instrument", this.extend(request, paramsResolved), true)).join();
+        List<Object> result = (this.<List<Object>>requestWsTyped("private/get_open_orders_by_instrument", this.extend(request, paramsResolved), true)).join();
         return this.parseOrders(result, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
@@ -2464,7 +2476,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
     {
 
         Map<String, Object> paramsResolved = this.handleRouteAndParams("fetchBalanceWs", parameters);
-        Object result = (this.requestWs("private/get_account_summaries", paramsResolved, true)).join();
+        Map<String, Object> result = (this.<Map<String, Object>>requestWsTyped("private/get_account_summaries", paramsResolved, true)).join();
         List<Object> summaries = this.safeList(result, "summaries", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> balance = new HashMap<String, Object>() {{
             put( "info", result );
@@ -2519,7 +2531,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         {
             request.put("count", limit);
         }
-        Object result = (this.requestWs("private/get_user_trades_by_instrument", this.extend(request, paramsResolved), true)).join();
+        Map<String, Object> result = (this.<Map<String, Object>>requestWsTyped("private/get_user_trades_by_instrument", this.extend(request, paramsResolved), true)).join();
         List<Object> trades = this.safeList(result, "trades", new ArrayList<Object>(Arrays.asList()));
         return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>() {{}});
 

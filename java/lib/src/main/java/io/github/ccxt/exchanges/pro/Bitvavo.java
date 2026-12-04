@@ -156,6 +156,12 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPublicMultipleTyped(String methodName, String channelName, Object symbols, Map<String, Object> parameters)
+    {
+        return this.watchPublicMultiple(methodName, channelName, symbols, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @method
      * @name bitvavo#watchTicker
@@ -200,7 +206,7 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         String channel = "ticker24h";
-        Object tickers = (this.watchPublicMultiple(channel, channel, symbolsNormalized, parameters)).join();
+        List<Object> tickers = (this.<List<Object>>watchPublicMultipleTyped(channel, channel, symbolsNormalized, parameters)).join();
         return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
 
     }
@@ -272,7 +278,7 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         String channel = "ticker24h";
-        Object tickers = (this.watchPublicMultiple("bidask", channel, symbolsNormalized, parameters)).join();
+        List<Object> tickers = (this.<List<Object>>watchPublicMultipleTyped("bidask", channel, symbolsNormalized, parameters)).join();
         return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
 
     }
@@ -1200,7 +1206,7 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
             {
                 continue;
             }
-            Object subscription = this.safeValue(client.subscriptions, key);
+            Map<String, Object> subscription = this.safeDict(client.subscriptions, key, null);
             String subHash = (key == null ? null : ((String)key).replaceFirst("unsubscribe:", ""));
             this.cleanCache(subscription);
             this.cleanUnsubscription(client, subHash, key, false);
@@ -2220,7 +2226,7 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
             String method = methods.get(name);
             if (!java.util.Objects.equals(method, null))
             {
-                Object subscription = this.safeValue(subscriptions, name);
+                List<Object> subscription = this.safeList(subscriptions, name, null);
                 switch (method)
                 {
                     case "handleOrderBookSubscriptions" -> this.handleOrderBookSubscriptions(client, message, subscription);

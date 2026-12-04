@@ -481,8 +481,14 @@ public class Coinsph extends CoinsphApi
                     put( "maker", Coinsph.this.parseNumber("0.0025") );
                     put( "taker", Coinsph.this.parseNumber("0.003") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.003)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0027)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0024)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.002)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(2500000000.0, 0.0005)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0022)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000000.0, 0.0005)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.003)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0027)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0024)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.002)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0009)),
+                            new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(2500000000.0, 0.0005)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0022)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0012)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0007)),
+                            new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000000.0, 0.0005)))) );
                     }} );
                 }} );
             }} );
@@ -2762,7 +2768,7 @@ public class Coinsph extends CoinsphApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

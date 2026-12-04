@@ -1464,7 +1464,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         }
         List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
-        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
+        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= marketSymbols.size() ? null : marketSymbols.get(0)));
         String type = this.safeString(firstMarket, "type", "swap");
         String url = this.safeString(((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("public"), type);
         if (java.util.Objects.equals(url, null))
@@ -1538,7 +1538,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         }
         List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
-        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
+        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= marketSymbols.size() ? null : marketSymbols.get(0)));
         String type = this.safeString(firstMarket, "type", "swap");
         String url = this.safeString(((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("public"), type);
         if (java.util.Objects.equals(url, null))
@@ -2095,8 +2095,8 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         }
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) this.positions;
         Map<String, Object> data = this.safeDict(message, "a", new HashMap<String, Object>() {{}});
-        List<Object> rawPositions = this.safeList(data, "P", new ArrayList<Object>(Arrays.asList()));
-        List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> rawPositions = this.safeList(data, "P", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> newPositions = new ArrayList<Map<String, Object>>(Arrays.asList());
         for (var i = 0; i < rawPositions.size(); i++)
         {
             Map<String, Object> rawPosition = (Map<String, Object>) (rawPositions == null || i < 0 || i >= rawPositions.size() ? null : rawPositions.get(i));
@@ -2112,7 +2112,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         {
             for (var i = 0; i < newPositions.size(); i++)
             {
-                Object position = (newPositions == null || i < 0 || i >= newPositions.size() ? null : newPositions.get(i));
+                Map<String, Object> position = (newPositions == null || i < 0 || i >= newPositions.size() ? null : newPositions.get(i));
                 String symbolMessageHash = ((messageHash + "::") + this.safeString(position, "symbol", ""));
                 client.resolve(position, symbolMessageHash);
             }

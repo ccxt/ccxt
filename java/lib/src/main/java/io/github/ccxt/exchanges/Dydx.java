@@ -1722,7 +1722,7 @@ public class Dydx extends DydxApi
         }
         Long latestBlockHeight = this.safeInteger(paramsSubAccountId, "latestBlockHeight");
         Long goodTillBlock = this.safeInteger(paramsSubAccountId, "goodTillBlock");
-        Object goodTillBlockTime = null;
+        Long goodTillBlockTime = null;
         Long goodTillBlockTimeInSeconds = 2592000L;
         // default is 30 days
         List<Object> goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable = (List<Object>) this.handleOptionIntegerAndParams(paramsSubAccountId, "createOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds);
@@ -1780,7 +1780,7 @@ public class Dydx extends DydxApi
         Map<String, Object> paramsOmitted = this.omit(paramsGoodTillBlockTimeInSeconds, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only", "clientOrderId", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit", "latestBlockHeight", "goodTillBlock", "goodTillBlockTimeInSeconds", "subaccountId")));
         String walletAddress = this.getWalletAddress();
         Long clobPairId = this.safeInteger(marketInfo, "clobPairId", 0);
-        Object subaccountIdValue = 0;
+        Number subaccountIdValue = 0;
         if (!java.util.Objects.equals(subaccountIdOption, null))
         {
             subaccountIdValue = subaccountIdOption;
@@ -1969,7 +1969,7 @@ public class Dydx extends DydxApi
         List<Object> goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable = (List<Object>) this.handleOptionIntegerAndParams(paramsOmitted, "cancelOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds);
         Long goodTillBlockTimeInSecondsOption = (Long) ((List<Object>) goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable).get(0);
         Map<String, Object> paramsGoodTillBlockTimeInSeconds = (Map<String, Object>) ((List<Object>) goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable).get(1);
-        Object goodTillBlockTime = null;
+        Long goodTillBlockTime = null;
         Integer defaultOrderFlags = ((Boolean.TRUE.equals(isTrigger))) ? 32 : 64;
         Long orderFlags = this.safeInteger(paramsGoodTillBlockTimeInSeconds, "orderFlags", defaultOrderFlags);
         List<Object> subAccountIdOptionVariable = (List<Object>) this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, "cancelOrder", "subAccountId", 0L);
@@ -3074,7 +3074,7 @@ public class Dydx extends DydxApi
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String pathWithParams = (String) this.implodeParams(path, parameters);
-        String apiUrl = this.safeString(this.urls.get("api"), (section == null || 0 >= ((List<?>)section).size() ? null : ((List<?>)section).get(0)));
+        String apiUrl = this.safeString(this.urls.get("api"), (section == null || 0 >= section.size() ? null : section.get(0)));
         if (java.util.Objects.equals(apiUrl, null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;

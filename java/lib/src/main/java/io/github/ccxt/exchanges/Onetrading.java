@@ -289,8 +289,12 @@ public class Onetrading extends OnetradingApi
                     put( "taker", Onetrading.this.parseNumber("0.0015") );
                     put( "maker", Onetrading.this.parseNumber("0.001") );
                     put( "tiers", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-    put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100.0, 0.0013)), new ArrayList<Object>(Arrays.asList(250.0, 0.0013)), new ArrayList<Object>(Arrays.asList(1000.0, 0.001)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(10000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(20000.0, 0.00065)))) );
-    put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(100.0, 0.001)), new ArrayList<Object>(Arrays.asList(250.0, 0.0009)), new ArrayList<Object>(Arrays.asList(1000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0005)))) );
+    put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100.0, 0.0013)), new ArrayList<Object>(Arrays.asList(250.0, 0.0013)),
+        new ArrayList<Object>(Arrays.asList(1000.0, 0.001)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(10000.0, 0.00075)),
+        new ArrayList<Object>(Arrays.asList(20000.0, 0.00065)))) );
+    put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(100.0, 0.001)), new ArrayList<Object>(Arrays.asList(250.0, 0.0009)),
+        new ArrayList<Object>(Arrays.asList(1000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0005)),
+        new ArrayList<Object>(Arrays.asList(20000.0, 0.0005)))) );
 }})) );
                 }} );
             }} );
@@ -1287,7 +1291,7 @@ public class Onetrading extends OnetradingApi
         {
             throw new ExchangeError((this.id + " fetchOHLCV() missing periodUnit")) ;
         }
-        List<Object> periodUnitParts = new ArrayList<Object>(Arrays.asList(((String)periodUnit).split(java.util.regex.Pattern.quote("/"))));
+        List<String> periodUnitParts = new ArrayList<String>(Arrays.asList(((String)periodUnit).split(java.util.regex.Pattern.quote("/"))));
         String period = (String) (periodUnitParts == null || 0 >= periodUnitParts.size() ? null : periodUnitParts.get(0));
         String unit = (String) (periodUnitParts == null || 1 >= periodUnitParts.size() ? null : periodUnitParts.get(1));
         int durationInSeconds = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
@@ -2204,7 +2208,7 @@ public class Onetrading extends OnetradingApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

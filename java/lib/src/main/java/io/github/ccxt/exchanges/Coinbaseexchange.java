@@ -872,7 +872,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
         {
             Map<String, Object> market = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
             String id = this.safeString(market, "id");
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("-"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("-"))));
             String baseId = (String) (parts == null || 0 >= parts.size() ? null : parts.get(0));
             String quoteId = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             // BTCAUCTION-USD vs BTC-USD conflict workaround, see the output sample above
@@ -2638,7 +2638,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
         String currencyId = this.safeString(transaction, "currency");
         String code = this.safeCurrencyCode(currencyId, currency);
         Double amountRaw = this.safeNumber(transaction, "amount", null);
-        Object amount = amountRaw;
+        Double amount = amountRaw;
         String type = this.safeString(transaction, "type");
         String address = this.safeString(details, "crypto_address");
         address = this.safeString(transaction, "crypto_address", address);
@@ -2742,7 +2742,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String request = ("/" + this.implodeParams(path, parameters));

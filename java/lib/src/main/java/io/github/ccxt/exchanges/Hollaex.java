@@ -2530,7 +2530,7 @@ public class Hollaex extends HollaexApi
         String url = (apiUrl + requestPath);
         String requestBody = null;
         Map<String, Object> requestHeaders = null;
-        if (java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "private"))
+        if (java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "private"))
         {
             this.checkRequiredCredentials(true);
             Long timeoutMs = this.parseToInt(this.timeout);

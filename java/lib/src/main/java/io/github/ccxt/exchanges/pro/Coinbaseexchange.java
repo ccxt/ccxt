@@ -175,6 +175,12 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeMultipleTyped(String name, List<String> symbols, String messageHashStart, Map<String, Object> parameters)
+    {
+        return this.subscribeMultiple(name, symbols, messageHashStart, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @method
      * @name coinbaseexchange#watchTicker
@@ -228,7 +234,7 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
         }
         String channel = "ticker";
         String messageHash = "ticker";
-        Object ticker = (this.subscribeMultiple(channel, symbols, messageHash, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>subscribeMultipleTyped(channel, symbols, messageHash, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1147,8 +1153,8 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
                 String side = this.safeString(sides, key);
                 Double price = this.safeNumber(change, 1, null);
                 Double amount = this.safeNumber(change, 2, null);
-                Object bookside = this.safeValue(orderbook, side);
-                ((io.github.ccxt.ws.OrderBookSide) bookside).store(price, amount);
+                io.github.ccxt.ws.OrderBookSide bookside = this.safeValue(orderbook, side, io.github.ccxt.ws.OrderBookSide.class);
+                bookside.store(price, amount);
             }
             orderbook.put("timestamp", timestamp);
             orderbook.put("datetime", this.iso8601(timestamp));

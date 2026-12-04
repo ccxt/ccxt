@@ -143,6 +143,12 @@ public class Weex extends io.github.ccxt.exchanges.Weex
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribePublicTyped(List<?> messageHashes, Object channels, Boolean isContract, Map<String, Object> parameters, Map<String, Object> subscription)
+    {
+        return this.subscribePublic(messageHashes, channels, isContract, parameters, subscription).thenApply(typedRes -> (T) typedRes);
+    }
+
     public CompletableFuture<Object> subscribePrivate(String messageHash, String subscribeHash, String channel, Boolean isContract, Map<String, Object> parameters, Map<String, Object> subscription)
     {
         return BaseExchange.supplyAsync(() -> this.subscribePrivateCore(messageHash, subscribeHash, channel, isContract, parameters, subscription));
@@ -285,7 +291,7 @@ public class Weex extends io.github.ccxt.exchanges.Weex
             messageHashes.add(messageHash);
             channels.add(channelName);
         }
-        Object newTicker = (this.subscribePublic(messageHashes, channels, isContract, parameters, new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> newTicker = (this.<Map<String, Object>>subscribePublicTyped(messageHashes, channels, isContract, parameters, new HashMap<String, Object>() {{}})).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1251,7 +1257,7 @@ public class Weex extends io.github.ccxt.exchanges.Weex
             messageHashes.add(messageHash);
             channels.add(channelName);
         }
-        Object newTicker = (this.subscribePublic(messageHashes, channels, false, parameters, new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> newTicker = (this.<Map<String, Object>>subscribePublicTyped(messageHashes, channels, false, parameters, new HashMap<String, Object>() {{}})).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -2336,7 +2342,7 @@ public class Weex extends io.github.ccxt.exchanges.Weex
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", symbols, false);

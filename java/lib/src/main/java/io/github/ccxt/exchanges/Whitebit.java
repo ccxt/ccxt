@@ -1286,7 +1286,7 @@ public class Whitebit extends WhitebitApi
         for (var i = 0; i < currencyIds.size(); i++)
         {
             String entry = (currencyIds == null || i < 0 || i >= currencyIds.size() ? null : currencyIds.get(i));
-            List<Object> splitEntry = new ArrayList<Object>(Arrays.asList(entry.split(java.util.regex.Pattern.quote(" "))));
+            List<String> splitEntry = new ArrayList<String>(Arrays.asList(entry.split(java.util.regex.Pattern.quote(" "))));
             String currencyId = (String) (splitEntry == null || 0 >= splitEntry.size() ? null : splitEntry.get(0));
             Map<String, Object> feeInfo = this.safeDict(feesById, entry, null);
             String code = this.safeCurrencyCode(currencyId, null);
@@ -2002,7 +2002,7 @@ public class Whitebit extends WhitebitApi
         {
             for (var i = 0; i < symbolsNormalized.size(); i++)
             {
-                Object symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
+                String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
                 Map<String, Object> market = this.market(symbol);
                 if (!Boolean.TRUE.equals(this.safeBool(market, "contract", false)))
                 {
@@ -5302,8 +5302,8 @@ public class Whitebit extends WhitebitApi
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));
-        String version = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String accessibility = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String version = (api == null || 0 >= api.size() ? null : api.get(0));
+        String accessibility = (api == null || 1 >= api.size() ? null : api.get(1));
         Map<String, Object> publicHeaders = new HashMap<String, Object>() {{}};
         publicHeaders.put("User-Agent", ((("ccxt/" + this.id) + "-") + this.version));
         String pathWithParams = ("/" + this.implodeParams(path, parameters));

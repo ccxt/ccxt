@@ -414,7 +414,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
     private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        Object ticker = (this.ibkrWatchMarketData("ticker", symbols, parameters)).join();
+        Map<String, Object> ticker = (this.ibkrWatchMarketData("ticker", symbols, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -443,7 +443,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
     private Object watchBidsAsksCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        Object ticker = (this.ibkrWatchMarketData("bidask", symbols, parameters)).join();
+        Map<String, Object> ticker = (this.ibkrWatchMarketData("bidask", symbols, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -465,12 +465,12 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the updated ticker
      */
-    public CompletableFuture<Object> ibkrWatchMarketData(String topic, List<String> symbols, Map<String, Object> parameters)
+    public CompletableFuture<Map<String, Object>> ibkrWatchMarketData(String topic, List<String> symbols, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.ibkrWatchMarketDataCore(topic, symbols, parameters));
     }
 
-    private Object ibkrWatchMarketDataCore(String topic, List<String> symbols, Map<String, Object> parameters)
+    private Map<String, Object> ibkrWatchMarketDataCore(String topic, List<String> symbols, Map<String, Object> parameters)
     {
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
@@ -1165,7 +1165,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             if (((String)rawPrice).indexOf("@") >= 0)
             {
                 // "size @ price" marks the last trade
-                List<Object> priceParts = new ArrayList<Object>(Arrays.asList(((String)rawPrice).split(java.util.regex.Pattern.quote("@"))));
+                List<String> priceParts = new ArrayList<String>(Arrays.asList(((String)rawPrice).split(java.util.regex.Pattern.quote("@"))));
                 String pricePart = (String) (priceParts == null || 1 >= priceParts.size() ? null : priceParts.get(1));
                 List<String> priceWords = new ArrayList<String>(Arrays.asList(pricePart.split(java.util.regex.Pattern.quote(" "))));
                 rawPrice = String.join("", priceWords);
@@ -1267,7 +1267,12 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             Boolean warnIfWithoutSymbol = this.safeBool(watchOrdersOptions, "warnIfWithoutSymbol", true);
             if (Boolean.TRUE.equals(warnIfWithoutSymbol))
             {
-                throw new ExchangeError((this.id + " watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options[\"watchOrders\"][\"warnIfWithoutSymbol\"] = false")) ;
+                throw new ExchangeError((this.id
+                   
+                    + " watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created "
+                    + "on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the "
+                    + "symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set "
+                    + "exchange.options[\"watchOrders\"][\"warnIfWithoutSymbol\"] = false")) ;
             }
             unifiedSymbol = this.symbol(symbol);
             messageHash = ((messageHash + "::") + unifiedSymbol);

@@ -1439,7 +1439,7 @@ public class Independentreserve extends IndependentreserveApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {
@@ -1463,7 +1463,7 @@ public class Independentreserve extends IndependentreserveApi
             List<String> keys = new ArrayList<String>(paramsDict.keySet());
             for (var i = 0; i < keys.size(); i++)
             {
-                Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+                String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
                 String value = this.safeString(paramsDict, key, "");
                 auth.add(((key + "=") + value));
             }
@@ -1475,8 +1475,8 @@ public class Independentreserve extends IndependentreserveApi
             query.put("signature", signature.toUpperCase());
             for (var i = 0; i < keys.size(); i++)
             {
-                Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-                query.put((String)key, (paramsDict == null || key == null ? null : paramsDict.get(key)));
+                String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+                query.put(key, (paramsDict == null || key == null ? null : paramsDict.get(key)));
             }
             String signedBody = this.json(query);
             Map<String, Object> signedHeaders = new HashMap<String, Object>() {{

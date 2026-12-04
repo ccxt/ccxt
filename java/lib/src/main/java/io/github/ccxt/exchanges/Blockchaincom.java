@@ -208,8 +208,16 @@ public class Blockchaincom extends BlockchaincomApi
                     put( "tierBased", true );
                     put( "percentage", true );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0045)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0035)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0011)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0006)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0017)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0045)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0035)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0016)),
+                            new ArrayList<Object>(Arrays.asList(25000000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0011)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0006)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0017)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0007)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0004)),
+                            new ArrayList<Object>(Arrays.asList(25000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0001)),
+                            new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0)))) );
                     }} );
                 }} );
             }} );
@@ -1555,7 +1563,7 @@ public class Blockchaincom extends BlockchaincomApi
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String requestPath = ("/" + this.implodeParams(path, parameters));
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

@@ -1455,7 +1455,7 @@ public class Nado extends NadoApi
         //     }
         //
         List<Object> closedOrders = new ArrayList<Object>(Arrays.asList());
-        List<Object> orders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> orders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < orders.size(); i++)
         {
             Map<String, Object> order = (Map<String, Object>) ((orders == null || i < 0 || i >= orders.size() ? null : orders.get(i)));
@@ -2191,7 +2191,7 @@ public class Nado extends NadoApi
         List<Object> assets = this.toArray(response);
         for (var i = 0; i < assets.size(); i++)
         {
-            Object currency = this.safeValue(assets, i);
+            Map<String, Object> currency = this.safeDict(assets, i, null);
             io.github.ccxt.types.CurrencyInterface parsed = this.parseCurrency(currency);
             String code = this.safeString(parsed, "code");
             if (java.util.Objects.equals(code, null))
@@ -3832,7 +3832,7 @@ public class Nado extends NadoApi
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String requestBody = null;
-        String endpoint = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String endpoint = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseApiUrl = this.safeString(this.urls.get("api"), endpoint);
         if (java.util.Objects.equals(baseApiUrl, null))
         {

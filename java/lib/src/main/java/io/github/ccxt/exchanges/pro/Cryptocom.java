@@ -1305,7 +1305,7 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom
         // and has exactly one subscriptionhash which is the account type
         List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> firstData = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
-        List<Object> rawPositions = this.safeList(firstData, "positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawPositions = this.safeList(firstData, "positions", new ArrayList<Object>(Arrays.asList()));
         if (java.util.Objects.equals(this.positions, null))
         {
             this.positions = new ArrayCache.ArrayCacheBySymbolBySide();
@@ -1323,7 +1323,7 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", symbols, false);
@@ -1945,7 +1945,7 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom
             }
             if (messageHash.startsWith("unsubscribe"))
             {
-                Object subscription = this.safeValue(client.subscriptions, messageHash);
+                Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
                 String subId = this.safeString(subscription, "id");
                 if (!java.util.Objects.equals(id, subId))
                 {

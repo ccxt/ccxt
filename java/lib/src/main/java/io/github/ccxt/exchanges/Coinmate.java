@@ -362,8 +362,12 @@ public class Coinmate extends CoinmateApi
                     put( "taker", Coinmate.this.parseNumber("0.006") );
                     put( "maker", Coinmate.this.parseNumber("0.004") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.003)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0023)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0021)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.001)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.002)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(15000000.0, -0.0004)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.003)),
+                            new ArrayList<Object>(Arrays.asList(100000.0, 0.0023)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0021)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.001)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.002)),
+                            new ArrayList<Object>(Arrays.asList(100000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0005)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(15000000.0, -0.0004)))) );
                     }} );
                 }} );
             }} );
@@ -1610,7 +1614,7 @@ public class Coinmate extends CoinmateApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String bodySigned = null;
         Map<String, Object> headersSigned = null;
         String apiUrl = this.safeString(this.urls.get("api"), "rest");

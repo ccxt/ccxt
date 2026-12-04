@@ -1057,11 +1057,11 @@ public class Deepcoin extends DeepcoinApi
         String symbol = this.safeString(marketResolved, "symbol");
         String last = this.safeString(ticker, "last");
         String open = this.safeString(ticker, "open24h");
-        Object quoteVolume = this.safeString(ticker, "volCcy24h");
-        Object baseVolume = this.safeString(ticker, "vol24h");
+        String quoteVolume = this.safeString(ticker, "volCcy24h");
+        String baseVolume = this.safeString(ticker, "vol24h");
         if (Boolean.TRUE.equals((this.safeBool(marketResolved, "swap", false))) && Boolean.TRUE.equals((this.safeBool(marketResolved, "inverse", false))))
         {
-            Object temp = baseVolume;
+            String temp = baseVolume;
             baseVolume = quoteVolume;
             quoteVolume = temp;
         }
@@ -1507,7 +1507,7 @@ public class Deepcoin extends DeepcoinApi
         {
             throw new NotSupported((this.id + " fetchDepositAddresses requires a list with one currency code")) ;
         }
-        String code = (String) (codes == null || 0 >= ((List<?>)codes).size() ? null : ((List<?>)codes).get(0));
+        String code = (String) (codes == null || 0 >= codes.size() ? null : codes.get(0));
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "currency_id", currency.get("id") );
@@ -3823,7 +3823,7 @@ public class Deepcoin extends DeepcoinApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String requestPath = path;
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {

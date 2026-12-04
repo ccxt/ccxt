@@ -1531,7 +1531,7 @@ public class Bitfinex extends BitfinexApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        Object precision = this.handleOption("fetchOrderBook", "precision", "R0");
+        String precision = this.handleOptionString("fetchOrderBook", "precision", "R0");
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
@@ -3765,7 +3765,7 @@ public class Bitfinex extends BitfinexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String request = ("/" + this.implodeParams(path, parameters));
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(apiName, "v1"))
@@ -4744,12 +4744,12 @@ public class Bitfinex extends BitfinexApi
         //         ]
         //     ]
         //
-        Object data = this.safeValue(response, 0);
+        List<Object> data = this.safeList(response, 0, null);
         return this.parseMarginModificationRow(data, market);
 
     }
 
-    public Map<String, Object> parseMarginModificationRow(Object data, Map<String, Object> market)
+    public Map<String, Object> parseMarginModificationRow(List<Object> data, Map<String, Object> market)
     {
         //
         // setMargin

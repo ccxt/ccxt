@@ -196,6 +196,12 @@ public class Okx extends io.github.ccxt.exchanges.Okx
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeMultipleTyped(String access, String channel, List<String> symbols, Map<String, Object> parameters)
+    {
+        return this.subscribeMultiple(access, channel, symbols, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     public CompletableFuture<Object> subscribe(String access, String messageHash, String channel, String symbol, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.subscribeCore(access, messageHash, channel, symbol, parameters));
@@ -653,7 +659,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         Pair<String, Map<String, Object>> channelparamsChannelVariable = this.handleOptionStringAndParams(parameters, "watchTickers", "channel", "tickers");
         var channel = ((List<Object>) channelparamsChannelVariable).get(0);
         Map<String, Object> paramsChannel = channelparamsChannelVariable.second();
-        Object newTickers = (this.subscribeMultiple("public", (String) (channel), symbolsNormalized, paramsChannel)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>subscribeMultipleTyped("public", (String) (channel), symbolsNormalized, paramsChannel)).join();
         if (this.newUpdates)
         {
             return newTickers;
@@ -722,7 +728,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         Pair<String, Map<String, Object>> channelparamsChannelVariable = this.handleOptionStringAndParams(parameters, "watchMarkPrices", "channel", "mark-price");
         var channel = ((List<Object>) channelparamsChannelVariable).get(0);
         Map<String, Object> paramsChannel = channelparamsChannelVariable.second();
-        Object newTickers = (this.subscribeMultiple("public", (String) (channel), symbolsNormalized, paramsChannel)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>subscribeMultipleTyped("public", (String) (channel), symbolsNormalized, paramsChannel)).join();
         if (this.newUpdates)
         {
             return newTickers;
@@ -3256,7 +3262,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
                 if (!java.util.Objects.equals(msg, null) && msg.startsWith("Illegal request: {"))
                 {
                     String stringifiedJson = msg.replaceFirst("Illegal request: ", "");
-                    Object parsedJson = this.parseJson(stringifiedJson);
+                    Map<String, Object> parsedJson = this.parseJsonDict(stringifiedJson);
                     id = this.safeString(parsedJson, "id");
                 }
             }

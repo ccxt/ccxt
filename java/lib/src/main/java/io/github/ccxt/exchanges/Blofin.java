@@ -3568,7 +3568,7 @@ public class Blofin extends BlofinApi
         }
         Map<String, Object> market = this.market(symbol);
         List<Object> request = new ArrayList<Object>(Arrays.asList());
-        Object method = this.handleOption("cancelOrders", "method", "privatePostTradeCancelBatchOrders");
+        String method = this.handleOptionString("cancelOrders", "method", "privatePostTradeCancelBatchOrders");
         List<Object> clientOrderIds = this.parseIds(this.safeValue(parameters, "clientOrderId"));
         List<Object> tpslIds = this.parseIds(this.safeValue(parameters, "tpslId"));
         Boolean trigger = this.safeBoolN(parameters, new ArrayList<Object>(Arrays.asList("stop", "trigger", "tpsl")), null);
@@ -3783,7 +3783,7 @@ public class Blofin extends BlofinApi
             Integer symbolsLength = symbols.size();
             if ((symbolsLength != null && symbolsLength > 0))
             {
-                market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
                 request.put("instId", market.get("id"));
             }
         }
@@ -3955,7 +3955,9 @@ public class Blofin extends BlofinApi
         String rounder = "0.00005"; // round to closest 0.01%
         Double maintenanceMarginPercentage = (((!java.util.Objects.equals(maintenanceMarginPercentageString, null)))) ? this.parseNumber(Precise.stringDiv(Precise.stringAdd(maintenanceMarginPercentageString, rounder), "1", 4)) : null;
         String liquidationPriceString = this.omitZero(this.safeString(position, "liquidationPrice"));
-        if ((java.util.Objects.equals(liquidationPriceString, null)) && (java.util.Objects.equals(marginMode, "isolated")) && (!java.util.Objects.equals(initialMarginString, null)) && (!java.util.Objects.equals(entryPriceString, null)) && (!java.util.Objects.equals(contractsAbs, null)) && Precise.stringGt(contractsAbs, "0") && (!java.util.Objects.equals(contractSizeString, null)) && (!java.util.Objects.equals(maintenanceMarginPercentage, null)))
+        if ((java.util.Objects.equals(liquidationPriceString, null)) && (java.util.Objects.equals(marginMode, "isolated")) && (!java.util.Objects.equals(initialMarginString, null))
+            && (!java.util.Objects.equals(entryPriceString, null)) && (!java.util.Objects.equals(contractsAbs, null)) && Precise.stringGt(contractsAbs, "0") && (!java.util.Objects.equals(contractSizeString, null))
+            && (!java.util.Objects.equals(maintenanceMarginPercentage, null)))
         {
             String takerFeeRate = this.safeString(marketResolved, "taker", "0.0006");
             String mmpWithFee = Precise.stringAdd(this.numberToString(maintenanceMarginPercentage), takerFeeRate);
@@ -4680,7 +4682,7 @@ public class Blofin extends BlofinApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String request = ((("/api/" + this.version) + "/") + this.implodeParams(path, parameters));
         Object query = this.omit(parameters, this.extractParams(path));
         String apiUrl = this.safeString(this.urls.get("api"), "rest");

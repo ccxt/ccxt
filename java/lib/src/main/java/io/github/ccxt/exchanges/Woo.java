@@ -2926,7 +2926,7 @@ public class Woo extends WooApi
                 // BadRequest, so callers (and the live test harness) can tell "wrong market
                 // type" apart from a malformed request, marketSymbols still enforces that the
                 // rest of the list matches
-                Map<String, Object> firstMarket = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                Map<String, Object> firstMarket = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
                 if (!Boolean.TRUE.equals(this.safeBool(firstMarket, "swap", false)))
                 {
                     throw new NotSupported((this.id + " fetchTickers() supports swap markets only")) ;
@@ -4155,8 +4155,8 @@ public class Woo extends WooApi
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        String version = (String) (section == null || 0 >= ((List<?>)section).size() ? null : ((List<?>)section).get(0));
-        String access = (String) (section == null || 1 >= ((List<?>)section).size() ? null : ((List<?>)section).get(1));
+        String version = (section == null || 0 >= section.size() ? null : section.get(0));
+        String access = (section == null || 1 >= section.size() ? null : section.get(1));
         String pathWithParams = (String) this.implodeParams(path, parameters);
         String baseApiUrl = this.safeString(this.urls.get("api"), access);
         if (java.util.Objects.equals(baseApiUrl, null))
@@ -5017,7 +5017,7 @@ public class Woo extends WooApi
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -5556,7 +5556,7 @@ public class Woo extends WooApi
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }

@@ -635,8 +635,14 @@ public class Cryptocom extends CryptocomApi
                     put( "maker", Cryptocom.this.parseNumber("0.0025") );
                     put( "taker", Cryptocom.this.parseNumber("0.005") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(10000.0, 0.002)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(250000.0, 0.001)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0)))) );
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.005)), new ArrayList<Object>(Arrays.asList(10000.0, 0.004)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0025)), new ArrayList<Object>(Arrays.asList(250000.0, 0.002)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.00035)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.00031)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.00025)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(10000.0, 0.002)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(250000.0, 0.001)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(2500000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.005)), new ArrayList<Object>(Arrays.asList(10000.0, 0.004)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.0025)), new ArrayList<Object>(Arrays.asList(250000.0, 0.002)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(2500000.0, 0.001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0004)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.00035)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.00031)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.00025)))) );
                     }} );
                 }} );
             }} );
@@ -2600,7 +2606,7 @@ public class Cryptocom extends CryptocomApi
     {
         if (!java.util.Objects.equals(addressString, null) && addressString.indexOf("?") > 0)
         {
-            List<Object> addressParts = new ArrayList<Object>(Arrays.asList(addressString.split(java.util.regex.Pattern.quote("?"))));
+            List<String> addressParts = new ArrayList<String>(Arrays.asList(addressString.split(java.util.regex.Pattern.quote("?"))));
             String address = (String) (addressParts == null || 0 >= addressParts.size() ? null : addressParts.get(0));
             String rawTag = (String) (addressParts == null || 1 >= addressParts.size() ? null : addressParts.get(1));
             List<Object> splitted = new ArrayList<Object>(Arrays.asList(rawTag.split(java.util.regex.Pattern.quote("="))));
@@ -4474,8 +4480,8 @@ public class Cryptocom extends CryptocomApi
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        String type = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String access = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String type = (api == null || 0 >= api.size() ? null : api.get(0));
+        String access = (api == null || 1 >= api.size() ? null : api.get(1));
         String apiUrl = this.safeString(this.urls.get("api"), type);
         if (java.util.Objects.equals(apiUrl, null))
         {

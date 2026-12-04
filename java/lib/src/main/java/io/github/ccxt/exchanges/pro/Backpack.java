@@ -383,6 +383,12 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPrivateTyped(Object topics, List<?> messageHashes, Map<String, Object> parameters, Boolean unwatch)
+    {
+        return this.watchPrivate(topics, messageHashes, parameters, unwatch).thenApply(typedRes -> (T) typedRes);
+    }
+
     public void handleUnsubscriptions(String url, Object messageHashes, Map<String, Object> message)
     {
         Client client = this.client(url);
@@ -1791,7 +1797,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
         {
             (this.fetchSecurities(new HashMap<String, Object>() {{}})).join();
         }
-        Object response = (this.watchPrivate(new ArrayList<Object>(Arrays.asList("account.balanceUpdate")), new ArrayList<Object>(Arrays.asList("balance")), this.omit(query, "stock"), false)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watchPrivateTyped(new ArrayList<Object>(Arrays.asList("account.balanceUpdate")), new ArrayList<Object>(Arrays.asList("balance")), this.omit(query, "stock"), false)).join();
         Map<String, Object> balances = this.safeDict(new HashMap<String, Object>() {{
             put( "balances", response );
         }}, "balances", new HashMap<String, Object>() {{}});
@@ -2026,7 +2032,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
             messageHashes.add("positions");
             topics.add("account.positionUpdate");
         }
-        Object positions = (this.watchPrivate(topics, messageHashes, parameters, false)).join();
+        List<Object> positions = (this.<List<Object>>watchPrivateTyped(topics, messageHashes, parameters, false)).join();
         if (this.newUpdates)
         {
             return positions;
@@ -2213,7 +2219,9 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
         } else if (java.util.Objects.equals(eventVar, "balanceUpdate"))
         {
             this.handleBalance(client, message);
-        } else if ((java.util.Objects.equals(eventVar, "rfqAccepted")) || (java.util.Objects.equals(eventVar, "rfqCandidate")) || (java.util.Objects.equals(eventVar, "rfqAcceptedBinding")) || (java.util.Objects.equals(eventVar, "rfqFilled")) || (java.util.Objects.equals(eventVar, "rfqCancelled")) || (java.util.Objects.equals(eventVar, "quoteAccepted")) || (java.util.Objects.equals(eventVar, "quoteCancelled")))
+        } else if ((java.util.Objects.equals(eventVar, "rfqAccepted")) || (java.util.Objects.equals(eventVar, "rfqCandidate")) || (java.util.Objects.equals(eventVar, "rfqAcceptedBinding"))
+            || (java.util.Objects.equals(eventVar, "rfqFilled")) || (java.util.Objects.equals(eventVar, "rfqCancelled")) || (java.util.Objects.equals(eventVar, "quoteAccepted"))
+            || (java.util.Objects.equals(eventVar, "quoteCancelled")))
         {
             this.handleOrder(client, message);
         } else if ((java.util.Objects.equals(eventVar, "ticker")) || (java.util.Objects.equals(eventVar, "externalTicker")))
@@ -2231,7 +2239,9 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
         } else if (java.util.Objects.equals(eventVar, "depth"))
         {
             this.handleOrderBook(client, message);
-        } else if (java.util.Objects.equals(eventVar, "orderAccepted") || java.util.Objects.equals(eventVar, "orderUpdate") || java.util.Objects.equals(eventVar, "orderFill") || java.util.Objects.equals(eventVar, "orderCancelled") || java.util.Objects.equals(eventVar, "orderExpired") || java.util.Objects.equals(eventVar, "orderModified") || java.util.Objects.equals(eventVar, "triggerPlaced") || java.util.Objects.equals(eventVar, "triggerFailed"))
+        } else if (java.util.Objects.equals(eventVar, "orderAccepted") || java.util.Objects.equals(eventVar, "orderUpdate") || java.util.Objects.equals(eventVar, "orderFill")
+            || java.util.Objects.equals(eventVar, "orderCancelled") || java.util.Objects.equals(eventVar, "orderExpired") || java.util.Objects.equals(eventVar, "orderModified")
+            || java.util.Objects.equals(eventVar, "triggerPlaced") || java.util.Objects.equals(eventVar, "triggerFailed"))
         {
             this.handleOrder(client, message);
         } else if (java.util.Objects.equals(eventVar, "positionAdjusted") || java.util.Objects.equals(eventVar, "positionOpened") || java.util.Objects.equals(eventVar, "positionClosed") || java.util.Objects.equals(eventVar, "positionUpdated"))

@@ -3725,7 +3725,9 @@ public class Woofipro extends WoofiproApi
         String r = this.safeString(signature, "r", "");
         String s = this.safeString(signature, "s", "");
         String v = this.intToBase16(this.sum(27, signature.get("v")));
-        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s", "").replace(' ', '0') + ((String)s))) + v);
+        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s",
+            "").replace(' ', '0') + ((String)s)))
+            + v);
     }
 
     public String signMessage(Object message, String privateKey)
@@ -4386,8 +4388,8 @@ public class Woofipro extends WoofiproApi
 
     public Map<String, Object> sign(String path, List<String> section, String method, Object parameters)
     {
-        String version = (String) (section == null || 0 >= ((List<?>)section).size() ? null : ((List<?>)section).get(0));
-        String access = (String) (section == null || 1 >= ((List<?>)section).size() ? null : ((List<?>)section).get(1));
+        String version = (section == null || 0 >= section.size() ? null : section.get(0));
+        String access = (section == null || 1 >= section.size() ? null : section.get(1));
         String pathWithParams = (String) this.implodeParams(path, parameters);
         String apiUrl = this.safeString(this.urls.get("api"), access);
         if (java.util.Objects.equals(apiUrl, null))

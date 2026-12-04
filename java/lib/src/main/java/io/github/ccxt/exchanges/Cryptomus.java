@@ -1384,7 +1384,7 @@ public class Cryptomus extends CryptomusApi
     {
         String endpoint = (String) this.implodeParams(path, parameters);
         Map<String, Object> paramsOmitted = this.omit(parameters, this.extractParams(path));
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

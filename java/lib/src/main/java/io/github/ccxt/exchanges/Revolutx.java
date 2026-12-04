@@ -261,7 +261,7 @@ public class Revolutx extends RevolutxApi
         Map<String, Object> requestHeaders = null;
         String implodedPath = (String) this.implodeParams(path, parameters);
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseApiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(baseApiUrl, null))
         {
@@ -1369,7 +1369,8 @@ public class Revolutx extends RevolutxApi
             put( "side", side );
             put( "order_configuration", orderConfiguration );
         }};
-        Map<String, Object> response = (this.privatePost10Orders(this.extend(request, this.omit(parameters, new ArrayList<Object>(Arrays.asList("cost", "quote_size", "clientOrderId", "client_order_id", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit")))))).join();
+        Map<String, Object> response = (this.privatePost10Orders(this.extend(request, this.omit(parameters, new ArrayList<Object>(Arrays.asList("cost", "quote_size", "clientOrderId", "client_order_id", "timeInForce",
+            "time_in_force", "executionInstructions", "execution_instructions", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit")))))).join();
         //
         //     {
         //         "data": [

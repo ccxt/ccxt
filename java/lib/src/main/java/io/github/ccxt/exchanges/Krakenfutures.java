@@ -332,8 +332,12 @@ public class Krakenfutures extends KrakenfuturesApi
                     put( "taker", Krakenfutures.this.parseNumber("0.0005") );
                     put( "maker", Krakenfutures.this.parseNumber("0.0002") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0005)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00025)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.00015)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.000125)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0001)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0002)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0015)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.000125)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.000075)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.00005)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.000025)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0005)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0004)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00025)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0002)),
+                            new ArrayList<Object>(Arrays.asList(20000000.0, 0.00015)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.000125)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0001)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0002)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0015)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.000125)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.000075)),
+                            new ArrayList<Object>(Arrays.asList(20000000.0, 0.00005)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.000025)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
                     }} );
                 }} );
             }} );
@@ -3853,7 +3857,7 @@ public class Krakenfutures extends KrakenfuturesApi
             Integer symbolsLength = symbols.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
             }
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4161,7 +4165,7 @@ public class Krakenfutures extends KrakenfuturesApi
         //        "tags": [],
         //    }
         //
-        List<Object> marginLevels = this.safeList(info, "marginLevels", null);
+        List<Map<String, Object>> marginLevels = this.safeList(info, "marginLevels", null);
         String marketId = this.safeString(info, "symbol");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         List<Object> tiers = new ArrayList<Object>(Arrays.asList());
@@ -4171,7 +4175,7 @@ public class Krakenfutures extends KrakenfuturesApi
         }
         for (var i = 0; i < marginLevels.size(); i++)
         {
-            Object tier = (marginLevels == null || i < 0 || i >= marginLevels.size() ? null : marginLevels.get(i));
+            Map<String, Object> tier = (marginLevels == null || i < 0 || i >= marginLevels.size() ? null : marginLevels.get(i));
             String initialMargin = this.safeString(tier, "initialMargin");
             Double minNotional = this.safeNumber2(tier, "numNonContractUnits", "contracts", null);
             HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
@@ -4502,7 +4506,7 @@ public class Krakenfutures extends KrakenfuturesApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> apiVersions = this.safeDict(this.options.get("versions"), apiName, new HashMap<String, Object>() {{}});
         Map<String, Object> methodVersions = this.safeDict(apiVersions, java.util.Objects.requireNonNullElse(method, "GET"), new HashMap<String, Object>() {{}});
         String defaultVersion = this.safeString(methodVersions, path, this.version);

@@ -205,6 +205,12 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribePublicTyped(String name, String messageHashPrefix, List<String> symbols, Map<String, Object> parameters)
+    {
+        return this.subscribePublic(name, messageHashPrefix, symbols, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @ignore
      * @method
@@ -556,7 +562,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
                 put( "symbols", marketIds );
             }} );
         }};
-        Object newTickers = (this.subscribePublic(name, "tickers", symbolsNormalized, this.deepExtend(request, paramsOmitted))).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>subscribePublicTyped(name, "tickers", symbolsNormalized, this.deepExtend(request, paramsOmitted))).join();
         // a per-symbol hash resolves one ticker, the batch hash resolves the list
         Boolean isBatch = ((String)name).indexOf("batch") >= 0;
         Boolean resolvedPerSymbol = !Boolean.TRUE.equals(isBatch) && (!java.util.Objects.equals(symbolsNormalized, null));
@@ -730,7 +736,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
                 put( "symbols", marketIds );
             }} );
         }};
-        Object newTickers = (this.subscribePublic(name, "bidask", symbolsNormalized, this.deepExtend(request, paramsOmitted))).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>subscribePublicTyped(name, "bidask", symbolsNormalized, this.deepExtend(request, paramsOmitted))).join();
         // a per-symbol hash resolves one ticker, the batch hash resolves the list
         Boolean isBatch = ((String)name).indexOf("batch") >= 0;
         if (this.newUpdates)
@@ -1267,7 +1273,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
             this.handleOrderHelper(client, message, dataDict);
         } else
         {
-            List<Object> data = this.safeList(message, "params", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> data = this.safeList(message, "params", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < data.size(); i++)
             {
                 Map<String, Object> order = (Map<String, Object>) ((data == null || i < 0 || i >= data.size() ? null : data.get(i)));

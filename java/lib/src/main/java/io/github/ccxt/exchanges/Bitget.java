@@ -4088,11 +4088,11 @@ public class Bitget extends BitgetApi
                 expiry = this.safeInteger(market, "deliveryTime");
                 String expiryIso = this.iso8601(expiry);
                 expiryDatetime = expiryIso;
-                List<Object> expiryParts = new ArrayList<Object>(Arrays.asList(((String)expiryIso).split(java.util.regex.Pattern.quote("-"))));
+                List<String> expiryParts = new ArrayList<String>(Arrays.asList(((String)expiryIso).split(java.util.regex.Pattern.quote("-"))));
                 String yearPart = this.safeString(expiryParts, 0, "");
                 String dayPart = this.safeString(expiryParts, 2, "");
                 String year = (yearPart == null ? null : ((String)yearPart).substring(Math.min(2, ((String)yearPart).length()), Math.min(4, ((String)yearPart).length())));
-                Object month = (expiryParts == null || 1 >= expiryParts.size() ? null : expiryParts.get(1));
+                String month = (expiryParts == null || 1 >= expiryParts.size() ? null : expiryParts.get(1));
                 String day = (dayPart == null ? null : ((String)dayPart).substring(0, Math.min(2, ((String)dayPart).length())));
                 String monthDay = (month + day);
                 String expiryString = (year + monthDay);
@@ -4406,11 +4406,11 @@ public class Bitget extends BitgetApi
                 expiry = this.safeInteger(market, "deliveryTime");
                 String expiryIso = this.iso8601(expiry);
                 expiryDatetime = expiryIso;
-                List<Object> expiryParts = new ArrayList<Object>(Arrays.asList(((String)expiryIso).split(java.util.regex.Pattern.quote("-"))));
+                List<String> expiryParts = new ArrayList<String>(Arrays.asList(((String)expiryIso).split(java.util.regex.Pattern.quote("-"))));
                 String yearPart = this.safeString(expiryParts, 0, "");
                 String dayPart = this.safeString(expiryParts, 2, "");
                 String year = (yearPart == null ? null : ((String)yearPart).substring(Math.min(2, ((String)yearPart).length()), Math.min(4, ((String)yearPart).length())));
-                Object month = (expiryParts == null || 1 >= expiryParts.size() ? null : expiryParts.get(1));
+                String month = (expiryParts == null || 1 >= expiryParts.size() ? null : expiryParts.get(1));
                 String day = (dayPart == null ? null : ((String)dayPart).substring(0, Math.min(2, ((String)dayPart).length())));
                 String monthDay = (month + day);
                 String expiryString = (year + monthDay);
@@ -4553,7 +4553,7 @@ public class Bitget extends BitgetApi
 
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
     {
-        Object fiatCurrencies = this.handleOption("fetchCurrencies", "fiatCurrencies", new ArrayList<Object>(Arrays.asList()));
+        List<Object> fiatCurrencies = this.handleOptionList("fetchCurrencies", "fiatCurrencies", new ArrayList<Object>(Arrays.asList()));
         Object entry = rawCurrency;
         String id = this.safeString(entry, "coin"); // we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
         String code = this.safeCurrencyCode(id, null);
@@ -4841,7 +4841,7 @@ public class Bitget extends BitgetApi
         //     }
         //
         List<Object> tiers = new ArrayList<Object>(Arrays.asList());
-        Object minNotional = 0;
+        Number minNotional = 0;
         for (var i = 0; i < (switch ((Object)(info)) { case null -> 0; case List<?> j39v3 -> j39v3.size(); case String j39v4 -> j39v4.length(); case Object j39v5 -> j39v5.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v5) : 0; }); i++)
         {
             Map<String, Object> item = this.safeDict(info, i, new HashMap<String, Object>() {{}});
@@ -6967,7 +6967,7 @@ public class Bitget extends BitgetApi
         Map<String, Object> paramsStock = this.omit(paramsUTA, "stock");
         String marketType = null;
         Map<String, Object> timeframes = null;
-        Object timeframesOption = this.handleOption("fetchOHLCV", "timeframes", null);
+        Map<String, Object> timeframesOption = this.handleOptionDict("fetchOHLCV", "timeframes", null);
         Boolean isStockOrUta = (Boolean.TRUE.equals(isStockSpot) || (java.util.Objects.equals(uta, true)));
         if (Boolean.TRUE.equals(isStockOrUta))
         {
@@ -7766,7 +7766,7 @@ public class Bitget extends BitgetApi
         Boolean uta = (!java.util.Objects.equals(category, null));
         if (Boolean.TRUE.equals(uta))
         {
-            Object feeDetail = this.safeValue(order, "feeDetail");
+            List<Object> feeDetail = this.safeList(order, "feeDetail", null);
             Map<String, Object> feeResult = this.safeDict(feeDetail, 0, new HashMap<String, Object>() {{}});
             String utaFee = this.safeString(feeResult, "fee");
             fee = new HashMap<String, Object>() {{
@@ -8301,7 +8301,9 @@ public class Bitget extends BitgetApi
         //     throw new ExchangeError (this.id + ' createOrder() params can only contain one of triggerPrice, stopLossPrice, takeProfitPrice, trailingPercent');
         // }
         //
-        if ((Boolean.TRUE.equals(isTriggerOrder) && (Boolean.TRUE.equals(isStopLossTriggerOrder) || Boolean.TRUE.equals(isTakeProfitTriggerOrder) || Boolean.TRUE.equals(isTrailingPercentOrder))) || (Boolean.TRUE.equals(isStopLossTriggerOrder) && (Boolean.TRUE.equals(isTakeProfitTriggerOrder) || Boolean.TRUE.equals(isTrailingPercentOrder))) || (Boolean.TRUE.equals(isTakeProfitTriggerOrder) && Boolean.TRUE.equals(isTrailingPercentOrder)))
+        if ((Boolean.TRUE.equals(isTriggerOrder) && (Boolean.TRUE.equals(isStopLossTriggerOrder) || Boolean.TRUE.equals(isTakeProfitTriggerOrder) || Boolean.TRUE.equals(isTrailingPercentOrder)))
+            || (Boolean.TRUE.equals(isStopLossTriggerOrder) && (Boolean.TRUE.equals(isTakeProfitTriggerOrder) || Boolean.TRUE.equals(isTrailingPercentOrder)))
+            || (Boolean.TRUE.equals(isTakeProfitTriggerOrder) && Boolean.TRUE.equals(isTrailingPercentOrder)))
         {
             throw new ExchangeError((this.id + " createOrder() params can only contain one of triggerPrice, stopLossPrice, takeProfitPrice, trailingPercent")) ;
         }
@@ -8849,7 +8851,9 @@ public class Bitget extends BitgetApi
         // if (multipleTriggers) {
         //     throw new ExchangeError (this.id + ' editOrder() params can only contain one of triggerPrice, stopLossPrice, takeProfitPrice, trailingPercent');
         // }
-        if ((Boolean.TRUE.equals(isTriggerOrder) && (Boolean.TRUE.equals(isStopLossOrder) || Boolean.TRUE.equals(isTakeProfitOrder) || Boolean.TRUE.equals(isTrailingPercentOrder))) || (Boolean.TRUE.equals(isStopLossOrder) && (Boolean.TRUE.equals(isTakeProfitOrder) || Boolean.TRUE.equals(isTrailingPercentOrder))) || (Boolean.TRUE.equals(isTakeProfitOrder) && Boolean.TRUE.equals(isTrailingPercentOrder)))
+        if ((Boolean.TRUE.equals(isTriggerOrder) && (Boolean.TRUE.equals(isStopLossOrder) || Boolean.TRUE.equals(isTakeProfitOrder) || Boolean.TRUE.equals(isTrailingPercentOrder)))
+            || (Boolean.TRUE.equals(isStopLossOrder) && (Boolean.TRUE.equals(isTakeProfitOrder) || Boolean.TRUE.equals(isTrailingPercentOrder)))
+            || (Boolean.TRUE.equals(isTakeProfitOrder) && Boolean.TRUE.equals(isTrailingPercentOrder)))
         {
             throw new ExchangeError((this.id + " editOrder() params can only contain one of triggerPrice, stopLossPrice, takeProfitPrice, trailingPercent")) ;
         }
@@ -14747,7 +14751,7 @@ public class Bitget extends BitgetApi
             Integer symbolsLength = symbols.size();
             if ((symbolsLength != null && symbolsLength > 0))
             {
-                market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -15285,8 +15289,8 @@ public class Bitget extends BitgetApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        Boolean signed = java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "private");
-        String endpoint = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        Boolean signed = java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "private");
+        String endpoint = (api == null || 1 >= api.size() ? null : api.get(1));
         String pathPart = "/api";
         String request = ("/" + this.implodeParams(path, parameters));
         String payload = (pathPart + request);

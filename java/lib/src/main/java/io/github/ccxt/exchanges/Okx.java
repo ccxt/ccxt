@@ -2704,11 +2704,11 @@ public class Okx extends OkxApi
         //         "msg": ""
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object account = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> account = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String accountId = this.safeString(account, "uid");
             String type = this.safeString(account, "acctLv");
             result.add(new HashMap<String, Object>() {{
@@ -3036,11 +3036,11 @@ public class Okx extends OkxApi
         //         "msg": ""
         //     }
         //
-        List<Object> dataResponse = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> dataResponse = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> marketsWithoutTest = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < dataResponse.size(); i++)
         {
-            Object data = (dataResponse == null || i < 0 || i >= dataResponse.size() ? null : dataResponse.get(i));
+            Map<String, Object> data = (dataResponse == null || i < 0 || i >= dataResponse.size() ? null : dataResponse.get(i));
             String instId = this.safeString(data, "instId", "");
             if (java.util.Objects.equals(instId, ""))
             {
@@ -4039,10 +4039,10 @@ public class Okx extends OkxApi
         //     }
         //
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object rate = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> rate = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             Long timestamp = this.safeInteger(rate, "fundingTime");
             rates.add(new HashMap<String, Object>() {{
                 put( "info", rate );
@@ -4586,7 +4586,12 @@ public class Okx extends OkxApi
                             }
                         } else if (java.util.Objects.equals(notionalParam, null))
                         {
-                            throw new InvalidOrder((this.id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra parameter (the exchange-specific behaviour)")) ;
+                            throw new InvalidOrder((this.id
+                               
+                                + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price "
+                                + "argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add "
+                                + ".options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in "
+                                + "exchange-specific 'sz' extra parameter (the exchange-specific behaviour)")) ;
                         }
                     } else
                     {
@@ -4877,7 +4882,9 @@ public class Okx extends OkxApi
         Object request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
         String method = this.safeString(this.options, "createOrder", "privatePostTradeBatchOrders");
         String requestOrdType = this.safeString(request, "ordType");
-        if ((java.util.Objects.equals(requestOrdType, "trigger")) || (java.util.Objects.equals(requestOrdType, "conditional")) || (java.util.Objects.equals(requestOrdType, "move_order_stop")) || (java.util.Objects.equals(requestOrdType, "oco")) || (java.util.Objects.equals(type, "move_order_stop")) || (java.util.Objects.equals(type, "oco")) || (java.util.Objects.equals(type, "iceberg")) || (java.util.Objects.equals(type, "twap")))
+        if ((java.util.Objects.equals(requestOrdType, "trigger")) || (java.util.Objects.equals(requestOrdType, "conditional")) || (java.util.Objects.equals(requestOrdType, "move_order_stop"))
+            || (java.util.Objects.equals(requestOrdType, "oco")) || (java.util.Objects.equals(type, "move_order_stop")) || (java.util.Objects.equals(type, "oco")) || (java.util.Objects.equals(type, "iceberg"))
+            || (java.util.Objects.equals(type, "twap")))
         {
             method = "privatePostTradeOrderAlgo";
         }
@@ -8613,7 +8620,7 @@ public class Okx extends OkxApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Boolean isArray = (parameters instanceof List);
         String request = ((("/api/" + this.version) + "/") + this.implodeParams(path, parameters));
         Object query = this.omit(parameters, this.extractParams(path));
@@ -10165,7 +10172,7 @@ public class Okx extends OkxApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         String marketType = null;
@@ -11066,7 +11073,7 @@ public class Okx extends OkxApi
         {
             if ((symbolsLength != null && symbolsLength == 1))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 String marketId = this.safeString(market, "id", "");
                 List<Object> optionParts = new ArrayList<Object>(Arrays.asList(((String)marketId).split(java.util.regex.Pattern.quote("-"))));
                 Map<String, Object> marketInfo = this.safeDict(market, "info", new HashMap<String, Object>() {{}});
@@ -12025,7 +12032,7 @@ public class Okx extends OkxApi
             Integer symbolsLength = symbols.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
                 request.put("instId", market.get("id"));
             }
         }

@@ -832,7 +832,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         //
         Map<String, Object> parameters = this.safeDict(message, "params", null);
         String topic = this.safeString(parameters, "channel");
-        List<Object> rawOrders = this.safeList(parameters, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawOrders = this.safeList(parameters, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < rawOrders.size(); i++)
         {
             Map<String, Object> data = (Map<String, Object>) (rawOrders == null || i < 0 || i >= rawOrders.size() ? null : rawOrders.get(i));

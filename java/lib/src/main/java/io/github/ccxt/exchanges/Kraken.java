@@ -148,8 +148,14 @@ public class Kraken extends KrakenApi
                     put( "taker", Kraken.this.parseNumber("0.0026") );
                     put( "maker", Kraken.this.parseNumber("0.0016") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0026)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0024)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0022)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0020)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0001)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0016)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0026)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0024)),
+                            new ArrayList<Object>(Arrays.asList(100000.0, 0.0022)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0020)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0012)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.0001)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0016)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0014)),
+                            new ArrayList<Object>(Arrays.asList(100000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0002)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)))) );
                     }} );
                 }} );
             }} );
@@ -1619,12 +1625,12 @@ public class Kraken extends KrakenApi
 
     }
 
-    public CompletableFuture<Object> fetchLedgerEntriesByIds(List<?> ids, String code, Map<String, Object> parameters)
+    public CompletableFuture<List<Object>> fetchLedgerEntriesByIds(List<?> ids, String code, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.fetchLedgerEntriesByIdsCore(ids, code, parameters));
     }
 
-    private Object fetchLedgerEntriesByIdsCore(List<?> ids, String code, Map<String, Object> parameters)
+    private List<Object> fetchLedgerEntriesByIdsCore(List<?> ids, String code, Map<String, Object> parameters)
     {
 
         // https://www.kraken.com/features/api#query-ledgers
@@ -1668,7 +1674,7 @@ public class Kraken extends KrakenApi
     private Object fetchLedgerEntryCore(String id, String code, Map<String, Object> parameters)
     {
 
-        Object items = (this.fetchLedgerEntriesByIds(new ArrayList<Object>(Arrays.asList(id)), code, parameters)).join();
+        List<Object> items = (this.fetchLedgerEntriesByIds(new ArrayList<Object>(Arrays.asList(id)), code, parameters)).join();
         Map<String, Object> entry = this.safeDict(items, 0, null);
         return entry;
 
@@ -3652,7 +3658,7 @@ public class Kraken extends KrakenApi
             status = "pending";
         }
         String type = this.safeString(transaction, "type"); // injected from the outside
-        Object feeCost = this.safeNumber(transaction, "fee", null);
+        Number feeCost = this.safeNumber(transaction, "fee", null);
         if (java.util.Objects.equals(feeCost, null))
         {
             if (java.util.Objects.equals(type, "deposit"))
@@ -4030,7 +4036,7 @@ public class Kraken extends KrakenApi
         // we pass it as is, otherwise we take the 'network' unified param
         if (java.util.Objects.equals(depositMethod, null))
         {
-            List<Object> depositMethods = (this.fetchDepositMethods((String) (codeResolved), new HashMap<String, Object>() {{}})).join();
+            List<Object> depositMethods = (this.fetchDepositMethods(codeResolved, new HashMap<String, Object>() {{}})).join();
             if (!java.util.Objects.equals(network, null))
             {
                 // find best matching deposit method, or fallback to the first one
@@ -4400,7 +4406,7 @@ public class Kraken extends KrakenApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String url = ((((("/" + this.version) + "/") + apiName) + "/") + path);
         if (java.util.Objects.equals(apiName, "public"))
         {

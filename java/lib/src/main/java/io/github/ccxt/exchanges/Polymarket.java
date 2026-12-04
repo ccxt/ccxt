@@ -1687,7 +1687,7 @@ public class Polymarket extends PolymarketApi
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         List<Object> rows = new ArrayList<Object>(Arrays.asList());
         List<Object> entries = new ArrayList<Object>(Arrays.asList());
-        List<Object> ordersMarkets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> ordersMarkets = new ArrayList<Map<String, Object>>(Arrays.asList());
         List<Object> ordersEntries = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < orders.size(); i++)
         {
@@ -3172,7 +3172,9 @@ public class Polymarket extends PolymarketApi
         String r = this.safeString(signature, "r", "");
         String sVal = this.safeString(signature, "s", "");
         String v = this.intToBase16(this.sum(27, signature.get("v")));
-        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)sVal).length() >= 64 ? ((String)sVal).substring(((String)sVal).length() - 64) : String.format("%" + (64 - ((String)sVal).length()) + "s", "").replace(' ', '0') + ((String)sVal))) + v);
+        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)sVal).length() >= 64 ? ((String)sVal).substring(((String)sVal).length() - 64) : String.format("%" + (64 - ((String)sVal).length()) + "s",
+            "").replace(' ', '0') + ((String)sVal)))
+            + v);
     }
 
     public String signMessage(Object message, String privateKey)
@@ -3452,7 +3454,7 @@ public class Polymarket extends PolymarketApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiType = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiType = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseUrl = this.safeString(this.urls.get("api"), apiType, "");
         String implodedPath = (String) this.implodeParams(path, parameters);
         String url = ((baseUrl + "/") + implodedPath);

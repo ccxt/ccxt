@@ -835,7 +835,7 @@ public class Bittrade extends BittradeApi
         //         ]
         //    }
         //
-        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Integer numMarkets = markets.size();
         if (((numMarkets == null || numMarkets < 1)))
         {
@@ -844,7 +844,7 @@ public class Bittrade extends BittradeApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String baseId = this.safeString(market, "base-currency");
             String quoteId = this.safeString(market, "quote-currency");
             String base = this.safeCurrencyCode(baseId, null);
@@ -2313,7 +2313,7 @@ public class Bittrade extends BittradeApi
                 success = successList;
             }
         }
-        List<Object> failed = (List<Object>) this.safeList2(orders, "errors", "failed", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> failed = this.safeList2(orders, "errors", "failed", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < success.size(); i++)
         {
@@ -2326,7 +2326,7 @@ public class Bittrade extends BittradeApi
         }
         for (var i = 0; i < failed.size(); i++)
         {
-            Object order = (failed == null || i < 0 || i >= failed.size() ? null : failed.get(i));
+            Map<String, Object> order = (failed == null || i < 0 || i >= failed.size() ? null : failed.get(i));
             result.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", order );
                 put( "id", Bittrade.this.safeString2(order, "order-id", "order_id") );
@@ -2677,7 +2677,7 @@ public class Bittrade extends BittradeApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String url = "/";

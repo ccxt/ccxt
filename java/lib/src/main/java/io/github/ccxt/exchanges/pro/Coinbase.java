@@ -187,7 +187,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
             message = this.extend(message, this.createWSAuth(name, (String) (String.join(",", (List<String>)authIds))));
         }
         this.options.put("unSubscription", subscription);
-        Object res = (this.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription)).join();
+        Boolean res = (this.<Boolean>watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription)).join();
         this.options.put("unSubscriptionPending", false);
         this.options.remove("unSubscription");
         return res;
@@ -241,6 +241,12 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         }
         return (this.watchMultiple(url, messageHashes, subscribe, messageHashes, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeMultipleTyped(String name, Object isPrivate, List<String> symbols, Map<String, Object> parameters)
+    {
+        return this.subscribeMultiple(name, isPrivate, symbols, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     /**
@@ -304,7 +310,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
             put( "symbols", symbolsNormalized );
         }};
         this.options.put("unSubscription", subscription);
-        Object res = (this.watchMultiple(url, unWatchMessageHashes, message, unWatchMessageHashes, subscription)).join();
+        Boolean res = (this.<Boolean>watchMultiple(url, unWatchMessageHashes, message, unWatchMessageHashes, subscription)).join();
         this.options.put("unSubscriptionPending", false);
         this.options.remove("unSubscription");
         return res;
@@ -425,7 +431,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
             symbolsResolved = this.marketSymbols(this.symbols, null, true, false, false);
         }
         String name = "ticker_batch";
-        Object ticker = (this.subscribeMultiple(name, false, symbolsResolved, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>subscribeMultipleTyped(name, false, symbolsResolved, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -1109,7 +1115,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         for (var i = 0; i < events.size(); i++)
         {
             Map<String, Object> eventVar = this.safeDict(events, i, null);
-            List<Object> responseOrders = this.safeList(eventVar, "orders", null);
+            List<Map<String, Object>> responseOrders = this.safeList(eventVar, "orders", null);
             if (java.util.Objects.equals(responseOrders, null))
             {
                 continue;
@@ -1203,8 +1209,8 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
             String side = this.safeString(this.options.get("sides"), sideId);
             Double price = this.safeNumber(trade, "price_level", null);
             Double amount = this.safeNumber(trade, "new_quantity", null);
-            Object orderbookSide = this.safeValue(orderbook, side);
-            ((io.github.ccxt.ws.OrderBookSide) orderbookSide).store(price, amount);
+            io.github.ccxt.ws.OrderBookSide orderbookSide = this.safeValue(orderbook, side, io.github.ccxt.ws.OrderBookSide.class);
+            orderbookSide.store(price, amount);
         }
     }
 
@@ -1320,13 +1326,13 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         {
             Map<String, Object> unSubObject = this.safeDict(this.options, "unSubscription", new HashMap<String, Object>() {{}});
             List<Object> messageHashes = this.safeStringList(unSubObject, new ArrayList<Object>(Arrays.asList("messageHashes")));
-            List<Object> subMessageHashes = this.safeList(unSubObject, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
+            List<String> subMessageHashes = this.safeList(unSubObject, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
             if (!java.util.Objects.equals(messageHashes, null))
             {
                 for (var i = 0; i < messageHashes.size(); i++)
                 {
                     String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-                    String subHash = (String) (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
+                    String subHash = (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
                     this.cleanUnsubscription(client, subHash, messageHash, false);
                 }
             }

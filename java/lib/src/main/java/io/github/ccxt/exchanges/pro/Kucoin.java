@@ -194,8 +194,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         } catch(Exception e)
         {
             Map<String, Object> urls = this.safeDict(this.options, "urls", new HashMap<String, Object>() {{}});
-            Object future = this.safeValue(urls, connectId);
-            ((io.github.ccxt.ws.Future)future).reject(e);
+            io.github.ccxt.ws.Future future = this.safeValue(urls, connectId, io.github.ccxt.ws.Future.class);
+            future.reject(e);
             this.options.put("urls", this.omit(urls, connectId));
         }
         return null;
@@ -703,6 +703,12 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribePublicMultipleUtaTyped(List<Object> messageHashes, String channel, Object symbols, Map<String, Object> parameters, Object subscription)
+    {
+        return this.subscribePublicMultipleUta(messageHashes, channel, symbols, parameters, subscription).thenApply(typedRes -> (T) typedRes);
+    }
+
     public CompletableFuture<Object> watchUtaTickers(List<String> symbols, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.watchUtaTickersCore(symbols, parameters));
@@ -725,7 +731,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
             String subMessageHash = ((messageHash + ":") + this.safeString(market, "symbol", ""));
             messageHashes.add(subMessageHash);
         }
-        Object tickers = (this.subscribePublicMultipleUta(messageHashes, "ticker", symbolsNormalized, parameters, null)).join();
+        Map<String, Object> tickers = (this.<Map<String, Object>>subscribePublicMultipleUtaTyped(messageHashes, "ticker", symbolsNormalized, parameters, null)).join();
         if (this.newUpdates)
         {
             return tickers;
@@ -981,7 +987,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         {
             channelName = "/contractMarket/tickerV2:";
         }
-        Object ticker = (this.watchMultiHelper("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiHelperTyped("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -1017,7 +1023,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < ((List<?>)symbolsNormalized).size(); i++)
         {
-            Object symbol = (((List<String>)(symbolsNormalized)) == null || i < 0 || i >= ((List<String>)(symbolsNormalized)).size() ? null : ((List<String>)(symbolsNormalized)).get(i));
+            String symbol = (((List<String>)(symbolsNormalized)) == null || i < 0 || i >= ((List<String>)(symbolsNormalized)).size() ? null : ((List<String>)(symbolsNormalized)).get(i));
             Map<String, Object> market = this.market(symbol);
             messageHashes.add(("bidask@" + market.get("symbol")));
         }
@@ -1033,6 +1039,12 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         Map<String, Object> message = this.extend(request, parameters);
         return (this.watchMultiple(url, messageHashes, message, messageHashes, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchMultiHelperTyped(String methodName, String channelName, Object isFuturesChannel, List<String> symbols, Map<String, Object> parameters)
+    {
+        return this.watchMultiHelper(methodName, channelName, isFuturesChannel, symbols, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     public void handleBidAsk(Client client, Map<String, Object> message)

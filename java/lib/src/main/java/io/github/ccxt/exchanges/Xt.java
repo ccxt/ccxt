@@ -831,8 +831,16 @@ public class Xt extends XtApi
                     put( "maker", Xt.this.parseNumber("0.002") );
                     put( "taker", Xt.this.parseNumber("0.002") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(150000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(300000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(600000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(1200000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(6000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0002)))) );
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(150000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(300000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(600000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(1200000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(6000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0002)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(10000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0012)),
+                            new ArrayList<Object>(Arrays.asList(150000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(300000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(600000.0, 0.0007)),
+                            new ArrayList<Object>(Arrays.asList(1200000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(6000000.0, 0.0004)),
+                            new ArrayList<Object>(Arrays.asList(15000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0002)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(10000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0012)),
+                            new ArrayList<Object>(Arrays.asList(150000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(300000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(600000.0, 0.0007)),
+                            new ArrayList<Object>(Arrays.asList(1200000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(6000000.0, 0.0004)),
+                            new ArrayList<Object>(Arrays.asList(15000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.0002)))) );
                     }} );
                 }} );
                 put( "contract", new HashMap<String, Object>() {{
@@ -841,8 +849,14 @@ public class Xt extends XtApi
                     put( "maker", Xt.this.parseNumber("0.0004") );
                     put( "taker", Xt.this.parseNumber("0.0006") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0004)), new ArrayList<Object>(Arrays.asList(200000.0, 0.00038)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00036)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00034)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00032)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.00028)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.00024)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.00016)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.00012)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.00008)))) );
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0006)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000588)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.00057)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00054)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00051)), new ArrayList<Object>(Arrays.asList(15000000.0, 0.00048)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.00036)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.00033)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0003)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0004)), new ArrayList<Object>(Arrays.asList(200000.0, 0.00038)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.00036)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00034)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00032)),
+                            new ArrayList<Object>(Arrays.asList(15000000.0, 0.00028)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.00024)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0002)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.00016)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.00012)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.00008)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0006)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000588)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.00057)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.00054)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.00051)),
+                            new ArrayList<Object>(Arrays.asList(15000000.0, 0.00048)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.00045)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.00036)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.00033)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.0003)))) );
                     }} );
                 }} );
             }} );
@@ -2303,7 +2317,7 @@ public class Xt extends XtApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
@@ -2417,7 +2431,7 @@ public class Xt extends XtApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         Pair<String, Map<String, Object>> typeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters, null);
@@ -6680,7 +6694,7 @@ public class Xt extends XtApi
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -7157,8 +7171,8 @@ public class Xt extends XtApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        Boolean signed = java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "private");
-        String endpoint = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        Boolean signed = java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "private");
+        String endpoint = (api == null || 1 >= api.size() ? null : api.get(1));
         String request = ("/" + this.implodeParams(path, parameters));
         String payload = null;
         if ((java.util.Objects.equals(endpoint, "spot")) || (java.util.Objects.equals(endpoint, "user")))
@@ -7191,7 +7205,8 @@ public class Xt extends XtApi
             this.checkRequiredCredentials(true);
             String recvWindow = this.safeString(query, "recvWindow", this.safeString(this.options, "recvWindow", "5000"));
             String timestamp = this.numberToString(this.nonce());
-            if ((java.util.Objects.equals(payload, "/v4/order")) || (java.util.Objects.equals(payload, "/future/trade/v1/order/create")) || (java.util.Objects.equals(payload, "/future/trade/v1/entrust/create-plan")) || (java.util.Objects.equals(payload, "/future/trade/v1/entrust/create-profit")) || (java.util.Objects.equals(payload, "/future/trade/v1/order/create-batch")))
+            if ((java.util.Objects.equals(payload, "/v4/order")) || (java.util.Objects.equals(payload, "/future/trade/v1/order/create")) || (java.util.Objects.equals(payload, "/future/trade/v1/entrust/create-plan"))
+                || (java.util.Objects.equals(payload, "/future/trade/v1/entrust/create-profit")) || (java.util.Objects.equals(payload, "/future/trade/v1/order/create-batch")))
             {
                 String id = "CCXT";
                 if (((String)payload).indexOf("future") > -1)

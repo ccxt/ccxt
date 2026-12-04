@@ -344,6 +344,12 @@ public class Apex extends io.github.ccxt.exchanges.Apex
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchTopicsTyped(String url, List<?> messageHashes, Object topics, Map<String, Object> parameters)
+    {
+        return this.watchTopics(url, messageHashes, topics, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     public String getWsPublicUrl()
     {
         // apex appends a millisecond timestamp to the WS URL for connection-time
@@ -518,7 +524,7 @@ public class Apex extends io.github.ccxt.exchanges.Apex
             String messageHash = ("ticker:" + symbol);
             messageHashes.add(messageHash);
         }
-        Object ticker = (this.watchTopics(url, messageHashes, topics, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchTopicsTyped(url, messageHashes, topics, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};

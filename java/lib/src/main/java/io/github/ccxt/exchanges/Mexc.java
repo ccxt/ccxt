@@ -2108,7 +2108,7 @@ public class Mexc extends MexcApi
 
     public Trade parseTrade(Object trade, Map<String, Object> market)
     {
-        Object id = null;
+        String id = null;
         Long timestamp = null;
         String orderId = null;
         String symbol = null;
@@ -2463,7 +2463,7 @@ public class Mexc extends MexcApi
         {
             Integer length = symbols.size();
             isSingularMarket = java.util.Objects.equals(length, 1);
-            market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+            market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         }
         Pair<String, Map<String, Object>> marketTypequeryVariable = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
         String marketType = marketTypequeryVariable.first();
@@ -2754,7 +2754,7 @@ public class Mexc extends MexcApi
         {
             Integer length = symbols.size();
             isSingularMarket = java.util.Objects.equals(length, 1);
-            market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+            market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         }
         Pair<String, Map<String, Object>> marketTypequeryVariable = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters, null);
         String marketType = marketTypequeryVariable.first();
@@ -3581,8 +3581,8 @@ public class Mexc extends MexcApi
             }
             String method = this.safeString(this.options, "fetchOrders", "contractPrivateGetOrderListHistoryOrders");
             method = this.safeString(query, "method", method);
-            Object ordersOfRegular = new ArrayList<Object>(Arrays.asList());
-            Object ordersOfTrigger = new ArrayList<Object>(Arrays.asList());
+            List<Object> ordersOfRegular = new ArrayList<Object>(Arrays.asList());
+            List<Object> ordersOfTrigger = new ArrayList<Object>(Arrays.asList());
             if (java.util.Objects.equals(method, "contractPrivateGetOrderListHistoryOrders"))
             {
                 Map<String, Object> response = (this.contractPrivateGetOrderListHistoryOrders(this.extend(request, query))).join();
@@ -3620,7 +3620,7 @@ public class Mexc extends MexcApi
                 //          ]
                 //     }
                 //
-                ordersOfRegular = this.safeValue(response, "data");
+                ordersOfRegular = this.safeList(response, "data", null);
             } else
             {
                 // the Planorder endpoints work not only for stop-market orders, but also for stop-limit orders that were supposed to have a separate endpoint
@@ -3651,7 +3651,7 @@ public class Mexc extends MexcApi
                 //         ]
                 //     }
                 //
-                ordersOfTrigger = this.safeValue(response, "data");
+                ordersOfTrigger = this.safeList(response, "data", null);
             }
             List<Object> merged = this.arrayConcat(ordersOfTrigger, ordersOfRegular);
             return this.parseOrders(merged, market, since, limit, paramsOmitted);
@@ -7360,7 +7360,7 @@ public class Mexc extends MexcApi
             Integer symbolsLength = symbols.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -7484,8 +7484,8 @@ public class Mexc extends MexcApi
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        String section = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String access = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String section = (api == null || 0 >= api.size() ? null : api.get(0));
+        String access = (api == null || 1 >= api.size() ? null : api.get(1));
         String pathValue = (String) this.implodeParams(path, parameters);
         Object paramsValue = this.omit(parameters, this.extractParams(path));
         String url = "";

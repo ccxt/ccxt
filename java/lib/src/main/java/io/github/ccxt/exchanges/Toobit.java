@@ -969,11 +969,11 @@ public class Toobit extends ToobitApi
         //            },
         //          ...
         //
-        List<Object> coins = this.safeList(response, "coins", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> coins = this.safeList(response, "coins", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < coins.size(); i++)
         {
-            Object coin = (coins == null || i < 0 || i >= coins.size() ? null : coins.get(i));
+            Map<String, Object> coin = (coins == null || i < 0 || i >= coins.size() ? null : coins.get(i));
             Map<String, Object> parsed = (Map<String, Object>) this.parseCurrency(coin);
             if (!java.util.Objects.equals(parsed, null))
             {
@@ -1611,7 +1611,9 @@ public class Toobit extends ToobitApi
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market)
     {
-        return new ArrayList<Object>(Arrays.asList(this.safeIntegerN(ohlcv, new ArrayList<Object>(Arrays.asList(0, "time", "t"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(1, "open", "o")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(2, "high", "h")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(3, "low", "l")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(4, "close", "c")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(5, "volume", "v")), null)));
+        return new ArrayList<Object>(Arrays.asList(this.safeIntegerN(ohlcv, new ArrayList<Object>(Arrays.asList(0, "time", "t"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(1, "open", "o")), null),
+            this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(2, "high", "h")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(3, "low", "l")), null),
+            this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(4, "close", "c")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(5, "volume", "v")), null)));
     }
 
     /**
@@ -1759,7 +1761,7 @@ public class Toobit extends ToobitApi
             Integer length = symbolsNormalized.size();
             if (java.util.Objects.equals(length, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -1819,7 +1821,7 @@ public class Toobit extends ToobitApi
             Integer length = symbolsNormalized.size();
             if (java.util.Objects.equals(length, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -1899,7 +1901,7 @@ public class Toobit extends ToobitApi
             Integer length = symbolsNormalized.size();
             if (java.util.Objects.equals(length, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -3734,7 +3736,7 @@ public class Toobit extends ToobitApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseApiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(baseApiUrl, null))
         {

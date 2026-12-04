@@ -499,7 +499,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         }
         List<String> symbolsValue = this.marketSymbols(symbols, null, false, false, false);
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= ((List<?>)symbolsValue).size() ? null : ((List<?>)symbolsValue).get(0)), null), false, "watchTickers", parameters)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= symbolsValue.size() ? null : symbolsValue.get(0)), null), false, "watchTickers", parameters)).join();
         Map<String, Object> paramsValue = this.cleanParams(parameters);
         Map<String, Object> options = this.safeDict(this.options, "watchTickers", new HashMap<String, Object>() {{}});
         String topic = this.safeString(options, "name", "tickers");
@@ -511,7 +511,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             topics.add(((topic + ".") + marketId));
             messageHashes.add(("ticker:" + this.safeString(symbolsValue, i, "")));
         }
-        Object ticker = (this.watchTopics(url, messageHashes, topics, paramsValue)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchTopicsTyped(url, messageHashes, topics, paramsValue)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -563,7 +563,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             subMessageHashes.add(("ticker:" + symbol));
             messageHashes.add(("unsubscribe:ticker:" + symbol));
         }
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= ((List<?>)symbolsValue).size() ? null : ((List<?>)symbolsValue).get(0)), null), false, "watchTickers", parameters)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= symbolsValue.size() ? null : symbolsValue.get(0)), null), false, "watchTickers", parameters)).join();
         return (this.unWatchTopics(url, "ticker", symbolsValue, messageHashes, subMessageHashes, topics, parameters, new HashMap<String, Object>() {{}})).join();
 
     }
@@ -773,7 +773,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         }
         List<String> symbolsValue = this.marketSymbols(symbols, null, false, false, false);
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= ((List<?>)symbolsValue).size() ? null : ((List<?>)symbolsValue).get(0)), null), false, "watchBidsAsks", parameters)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= symbolsValue.size() ? null : symbolsValue.get(0)), null), false, "watchBidsAsks", parameters)).join();
         Map<String, Object> paramsValue = this.cleanParams(parameters);
         List<String> marketIds = this.marketIds(symbolsValue);
         List<String> topics = new ArrayList<String>(Arrays.asList());
@@ -784,7 +784,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             topics.add(topic);
             messageHashes.add(("bidask:" + this.safeString(symbolsValue, i, "")));
         }
-        Object ticker = (this.watchTopics(url, messageHashes, topics, paramsValue)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchTopicsTyped(url, messageHashes, topics, paramsValue)).join();
         if (this.newUpdates)
         {
             return ticker;
@@ -827,7 +827,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             subMessageHashes.add(("bidask:" + symbol));
             messageHashes.add(("unsubscribe:bidask:" + symbol));
         }
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= ((List<?>)symbolsValue).size() ? null : ((List<?>)symbolsValue).get(0)), null), false, "watchBidsAsks", parameters)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsValue == null || 0 >= symbolsValue.size() ? null : symbolsValue.get(0)), null), false, "watchBidsAsks", parameters)).join();
         return (this.unWatchTopics(url, "bidsasks", symbolsValue, messageHashes, subMessageHashes, topics, parameters, new HashMap<String, Object>() {{}})).join();
 
     }
@@ -905,7 +905,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         }
         List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
-        Object firstSymbol = (marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0));
+        Object firstSymbol = (marketSymbols == null || 0 >= marketSymbols.size() ? null : marketSymbols.get(0));
         String url = (this.getUrlByMarketType(java.util.Objects.toString(firstSymbol, null), false, "watchOHLCVForSymbols", parameters)).join();
         List<String> rawHashes = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -958,7 +958,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         }
         List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
-        Object firstSymbol = (marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0));
+        Object firstSymbol = (marketSymbols == null || 0 >= marketSymbols.size() ? null : marketSymbols.get(0));
         String url = (this.getUrlByMarketType(java.util.Objects.toString(firstSymbol, null), false, "watchOHLCVForSymbols", parameters)).join();
         List<String> rawHashes = new ArrayList<String>(Arrays.asList());
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
@@ -1145,9 +1145,9 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols")) ;
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)), null), false, "watchOrderBook", parameters)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)), null), false, "watchOrderBook", parameters)).join();
         Map<String, Object> paramsValue = this.cleanParams(parameters);
-        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         if (!java.util.Objects.equals(limit, null))
         {
             Map<String, Object> limits = new HashMap<String, Object>() {{
@@ -1212,7 +1212,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         Integer defaultLimit = 500;
         if (java.util.Objects.equals(limitParam, null))
         {
-            Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+            Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             defaultLimit = ((Boolean.TRUE.equals((this.safeBool(firstMarket, "spot", false))))) ? 50 : 500;
         }
         Number limit = (((java.util.Objects.equals(limitParam, null)))) ? defaultLimit : limitParam;
@@ -1230,7 +1230,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             subMessageHashes.add(("orderbook:" + symbol));
             topics.add(topic);
         }
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)), null), false, "watchOrderBook", paramsOmitted)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)), null), false, "watchOrderBook", paramsOmitted)).join();
         return (this.unWatchTopics(url, "orderbook", symbolsNormalized, messageHashes, subMessageHashes, topics, paramsOmitted, new HashMap<String, Object>() {{}})).join();
 
     }
@@ -1406,7 +1406,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols")) ;
         }
         Map<String, Object> paramsValue = this.cleanParams(parameters);
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)), null), false, "watchTrades", paramsValue)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)), null), false, "watchTrades", paramsValue)).join();
         List<String> topics = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < symbolsNormalized.size(); i++)
@@ -1453,7 +1453,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, false);
-        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)), null), false, "unWatchTradesForSymbols", parameters)).join();
+        String url = (this.getUrlByMarketType(java.util.Objects.toString((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)), null), false, "unWatchTradesForSymbols", parameters)).join();
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         List<String> topics = new ArrayList<String>(Arrays.asList());
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
@@ -2071,7 +2071,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         }
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) this.positions;
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
-        List<Object> rawPositions = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawPositions = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < rawPositions.size(); i++)
         {
             Map<String, Object> rawPosition = (Map<String, Object>) (rawPositions == null || i < 0 || i >= rawPositions.size() ? null : rawPositions.get(i));
@@ -2099,7 +2099,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", symbols, false);
@@ -2976,6 +2976,12 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         }
         return (this.watchMultiple(url, messageHashes, message, messageHashes, subscription)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchTopicsTyped(String url, List<?> messageHashes, Object topics, Map<String, Object> parameters)
+    {
+        return this.watchTopics(url, messageHashes, topics, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     public CompletableFuture<Object> unWatchTopics(String url, String topic, Object symbols, List<?> messageHashes, List<?> subMessageHashes, List<?> topics, Map<String, Object> parameters, Map<String, Object> subExtension)

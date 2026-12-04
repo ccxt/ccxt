@@ -250,7 +250,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             return new HashMap<String, Object>() {{}};
         }
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(description.split(java.util.regex.Pattern.quote("|"))));
+        List<String> parts = new ArrayList<String>(Arrays.asList(description.split(java.util.regex.Pattern.quote("|"))));
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < parts.size(); i++)
         {
@@ -285,7 +285,7 @@ public class Hyperliquid extends HyperliquidApi
         Object expiryDate = "";
         if (!java.util.Objects.equals(expiry, ""))
         {
-            List<Object> expiryParts = new ArrayList<Object>(Arrays.asList(((String)expiry).split(java.util.regex.Pattern.quote("-"))));
+            List<String> expiryParts = new ArrayList<String>(Arrays.asList(((String)expiry).split(java.util.regex.Pattern.quote("-"))));
             expiryDate = (expiryParts == null || 0 >= expiryParts.size() ? null : expiryParts.get(0));
         }
         String label = "NO";
@@ -326,7 +326,7 @@ public class Hyperliquid extends HyperliquidApi
             Object expiryDate = "";
             if (!java.util.Objects.equals(expiry, ""))
             {
-                List<Object> expiryParts = new ArrayList<Object>(Arrays.asList(((String)expiry).split(java.util.regex.Pattern.quote("-"))));
+                List<String> expiryParts = new ArrayList<String>(Arrays.asList(((String)expiry).split(java.util.regex.Pattern.quote("-"))));
                 expiryDate = (expiryParts == null || 0 >= expiryParts.size() ? null : expiryParts.get(0));
             }
             String targetPart = "";
@@ -353,7 +353,7 @@ public class Hyperliquid extends HyperliquidApi
                 Object questionExpiryDate = "";
                 if (!java.util.Objects.equals(questionExpiry, ""))
                 {
-                    List<Object> questionExpiryParts = new ArrayList<Object>(Arrays.asList(((String)questionExpiry).split(java.util.regex.Pattern.quote("-"))));
+                    List<String> questionExpiryParts = new ArrayList<String>(Arrays.asList(((String)questionExpiry).split(java.util.regex.Pattern.quote("-"))));
                     questionExpiryDate = (questionExpiryParts == null || 0 >= questionExpiryParts.size() ? null : questionExpiryParts.get(0));
                 }
                 String questionExpiryPart = "";
@@ -487,7 +487,7 @@ public class Hyperliquid extends HyperliquidApi
         //   ]
         // }
         //
-        Object response = (this.publicPostInfo(this.extend(new HashMap<String, Object>() {{
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(new HashMap<String, Object>() {{
             put( "type", "outcomeMeta" );
         }}, parameters))).join();
         List<Object> outcomesList = this.safeList(response, "outcomes", new ArrayList<Object>(Arrays.asList()));
@@ -579,7 +579,7 @@ public class Hyperliquid extends HyperliquidApi
         if ((!java.util.Objects.equals(expiry, null)) && (!java.util.Objects.equals(expiry, "")))
         {
             // e.g. "20260503-0600" → "2026-05-03T06:00:00Z"
-            List<Object> expParts = new ArrayList<Object>(Arrays.asList(((String)expiry).split(java.util.regex.Pattern.quote("-"))));
+            List<String> expParts = new ArrayList<String>(Arrays.asList(((String)expiry).split(java.util.regex.Pattern.quote("-"))));
             Integer expPartsLength = expParts.size();
             String ymd = (String) (expParts == null || 0 >= expParts.size() ? null : expParts.get(0));
             if (((expPartsLength != null && expPartsLength >= 1)) && (ymd.length() == 8))
@@ -589,7 +589,10 @@ public class Hyperliquid extends HyperliquidApi
                 {
                     hm = (expParts == null || 1 >= expParts.size() ? null : expParts.get(1));
                 }
-                String isoStr = ((((((((((ymd == null ? null : ((String)ymd).substring(0, Math.min(4, ((String)ymd).length()))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(4, ((String)ymd).length()), Math.min(6, ((String)ymd).length())))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(6, ((String)ymd).length()), Math.min(8, ((String)ymd).length())))) + "T") + (hm == null ? null : ((String)hm).substring(0, Math.min(2, ((String)hm).length())))) + ":") + (hm == null ? null : ((String)hm).substring(Math.min(2, ((String)hm).length()), Math.min(4, ((String)hm).length())))) + ":00Z");
+                String isoStr = ((((((((((ymd == null ? null : ((String)ymd).substring(0, Math.min(4, ((String)ymd).length()))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(4, ((String)ymd).length()), Math.min(6, ((String)ymd).length())))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(6,
+                    ((String)ymd).length()), Math.min(8,
+                    ((String)ymd).length())))) + "T") + (hm == null ? null : ((String)hm).substring(0, Math.min(2, ((String)hm).length())))) + ":") + (hm == null ? null : ((String)hm).substring(Math.min(2, ((String)hm).length()), Math.min(4, ((String)hm).length()))))
+                    + ":00Z");
                 expiryMs = this.parse8601(isoStr);
                 expiryDatetime = isoStr;
             }
@@ -725,7 +728,7 @@ public class Hyperliquid extends HyperliquidApi
             return 0.0001;
         }
         String midStr = this.numberToString(midPx);
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)midStr).split(java.util.regex.Pattern.quote("."))));
+        List<String> parts = new ArrayList<String>(Arrays.asList(((String)midStr).split(java.util.regex.Pattern.quote("."))));
         String intPart = (String) (parts == null || 0 >= parts.size() ? null : parts.get(0));
         Integer intPartLength = intPart.length();
         Long szDecimalsInt = this.parseToInt(szDecimals);
@@ -771,7 +774,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "l2Book" );
             put( "coin", coin );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     {
         //         "coin": "#10",
@@ -825,7 +828,7 @@ public class Hyperliquid extends HyperliquidApi
             // no filter — warm the whole outcome set so identities resolve from the cache
             (this.loadOutcomes(null, false, new HashMap<String, Object>() {{}})).join();
         }
-        Object allMidsResponse = (this.publicPostInfo(this.extend(new HashMap<String, Object>() {{
+        Map<String, Object> allMidsResponse = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(new HashMap<String, Object>() {{
             put( "type", "allMids" );
         }}, parameters))).join();
         Map<String, Object> allMids = this.infoDict(allMidsResponse);
@@ -897,7 +900,7 @@ public class Hyperliquid extends HyperliquidApi
         Double bidVolume = (((!java.util.Objects.equals(topBid, null)))) ? this.safeNumber(topBid, "sz", null) : null;
         Double askVolume = (((!java.util.Objects.equals(topAsk, null)))) ? this.safeNumber(topAsk, "sz", null) : null;
         // Use synthetic mid if no l2Book
-        Object mid = this.safeNumber(raw, "mid", null);
+        Double mid = this.safeNumber(raw, "mid", null);
         if (java.util.Objects.equals(mid, null) && !java.util.Objects.equals(bid, null) && !java.util.Objects.equals(ask, null))
         {
             mid = (((Number) this.sum(bid, ask)).doubleValue() / ((double) 2));
@@ -963,7 +966,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "l2Book" );
             put( "coin", Hyperliquid.this.safeString(info, "coinName") );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     {
         //         "coin": "#10",
@@ -1025,7 +1028,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> market = this.market(this.safeString(outcomeObj, "market"));
         Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
         Long until = this.safeInteger(parameters, "until", this.milliseconds());
-        Object startTime = since;
+        Number startTime = since;
         if (java.util.Objects.equals(since, null))
         {
             int tf = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
@@ -1051,7 +1054,7 @@ public class Hyperliquid extends HyperliquidApi
         mapLiteral6.put("endTime", until);
         request.put("req", mapLiteral6);
         Map<String, Object> paramsOmitted = this.omit(parameters, "until");
-        Object candlesResponse = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> candlesResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> candles = this.infoList(candlesResponse);
         //
         //     [
@@ -1125,7 +1128,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "spotClearinghouseState" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     {
         //         "balances": [
@@ -1380,7 +1383,7 @@ public class Hyperliquid extends HyperliquidApi
             throw new ExchangeError((this.id + " outcomes not loaded")) ;
         }
         String sideHint = this.parseOutcomeInputSideHint(outcomeInput);
-        List<Object> candidates = new ArrayList<Object>(Arrays.asList(outcomeInput));
+        List<String> candidates = new ArrayList<String>(Arrays.asList(outcomeInput));
         if (outcomeInput.startsWith("+"))
         {
             candidates.add(("#" + (outcomeInput == null ? null : ((String)outcomeInput).substring(Math.min(1, ((String)outcomeInput).length())))));
@@ -1406,7 +1409,7 @@ public class Hyperliquid extends HyperliquidApi
         }
         for (var i = 0; i < candidates.size(); i++)
         {
-            Object key = (candidates == null || i < 0 || i >= candidates.size() ? null : candidates.get(i));
+            String key = (candidates == null || i < 0 || i >= candidates.size() ? null : candidates.get(i));
             if (((Map<?, ?>)this.outcomes).containsKey(key))
             {
                 return this.safeDict(this.outcomes, key, new HashMap<String, Object>() {{}});
@@ -1706,7 +1709,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> data = this.safeDict(innerResponse, "data", null);
         List<Map<String, Object>> statuses = this.safeList(data, "statuses", new ArrayList<Object>(Arrays.asList()));
         String outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
-        Object requestIds = ids;
+        List<?> requestIds = ids;
         if (!java.util.Objects.equals(clientOrderIds, null))
         {
             requestIds = clientOrderIds;
@@ -1774,7 +1777,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", method );
             put( "user", userAddress );
         }};
-        Object rawOrdersResponse = (this.publicPostInfo(this.extend(request, paramsMethod))).join();
+        List<Object> rawOrdersResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsMethod))).join();
         List<Object> rawOrders = this.infoList(rawOrdersResponse);
         List<Object> ordersWithStatus = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rawOrders.size(); i++)
@@ -1823,7 +1826,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "historicalOrders" );
             put( "user", userAddress );
         }};
-        Object historicalOrdersResponse = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        List<Object> historicalOrdersResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         List<Object> historicalOrders = this.infoList(historicalOrdersResponse);
         // Deduplicate by oid keeping most recent statusTimestamp
         Map<String, Object> deduped = new HashMap<String, Object>() {{}};
@@ -1903,7 +1906,7 @@ public class Hyperliquid extends HyperliquidApi
             Boolean isCloid = id.length() >= 34;
             request.put("oid", ((Boolean.TRUE.equals(isCloid))) ? id : this.parseToNumeric(id));
         }
-        Object orderStatusResponse = (this.publicPostInfo(this.extend(request, paramsValue))).join();
+        Map<String, Object> orderStatusResponse = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsValue))).join();
         Map<String, Object> orderStatus = this.infoDict(orderStatusResponse);
         Map<String, Object> orderWrapper = (Map<String, Object>) this.safeDict(orderStatus, "order", orderStatus);
         Map<String, Object> parsed = this.parsePredictionOrder(this.extend(new HashMap<String, Object>() {{}}, orderWrapper), null);
@@ -2083,7 +2086,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "coin", Hyperliquid.this.safeString(info, "coinName") );
         }};
         // recentTrades returns the coin's most recent public trades (newest first)
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         List<Object> trades = this.infoList(response);
         return this.parsePredictionTrades(trades, outcomeObj, since, limit, new HashMap<String, Object>() {{}});
 
@@ -2141,7 +2144,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("endTime", until);
         }
-        Object response = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> fills = this.infoList(response);
         // parse without an outcome fallback — fills span every market the wallet traded, so a
         // requested-outcome fallback would mislabel fills whose market is no longer listed
@@ -2300,7 +2303,7 @@ public class Hyperliquid extends HyperliquidApi
                 Boolean matches = false;
                 for (var qi = 0; qi < lowerQueries.size(); qi++)
                 {
-                    List<Object> words = new ArrayList<Object>(Arrays.asList(((String)(lowerQueries == null || qi < 0 || qi >= lowerQueries.size() ? null : lowerQueries.get(qi))).split(java.util.regex.Pattern.quote(" "))));
+                    List<String> words = new ArrayList<String>(Arrays.asList(((String)(lowerQueries == null || qi < 0 || qi >= lowerQueries.size() ? null : lowerQueries.get(qi))).split(java.util.regex.Pattern.quote(" "))));
                     Integer wordsLength = words.size();
                     Boolean allWords = true;
                     for (var wi = 0; (wordsLength != null && wi < wordsLength); wi++)
@@ -2387,7 +2390,7 @@ public class Hyperliquid extends HyperliquidApi
         String expiryDatetime = null;
         if ((!java.util.Objects.equals(expiryRaw, null)) && (!java.util.Objects.equals(expiryRaw, "")))
         {
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)expiryRaw).split(java.util.regex.Pattern.quote("-"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(((String)expiryRaw).split(java.util.regex.Pattern.quote("-"))));
             Integer partsLength = parts.size();
             String ymd = (String) (parts == null || 0 >= parts.size() ? null : parts.get(0));
             if (((partsLength != null && partsLength >= 1)) && (ymd.length() == 8))
@@ -2397,7 +2400,10 @@ public class Hyperliquid extends HyperliquidApi
                 {
                     hm = (parts == null || 1 >= parts.size() ? null : parts.get(1));
                 }
-                String isoStr = ((((((((((ymd == null ? null : ((String)ymd).substring(0, Math.min(4, ((String)ymd).length()))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(4, ((String)ymd).length()), Math.min(6, ((String)ymd).length())))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(6, ((String)ymd).length()), Math.min(8, ((String)ymd).length())))) + "T") + (hm == null ? null : ((String)hm).substring(0, Math.min(2, ((String)hm).length())))) + ":") + (hm == null ? null : ((String)hm).substring(Math.min(2, ((String)hm).length()), Math.min(4, ((String)hm).length())))) + ":00Z");
+                String isoStr = ((((((((((ymd == null ? null : ((String)ymd).substring(0, Math.min(4, ((String)ymd).length()))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(4, ((String)ymd).length()), Math.min(6, ((String)ymd).length())))) + "-") + (ymd == null ? null : ((String)ymd).substring(Math.min(6,
+                    ((String)ymd).length()), Math.min(8,
+                    ((String)ymd).length())))) + "T") + (hm == null ? null : ((String)hm).substring(0, Math.min(2, ((String)hm).length())))) + ":") + (hm == null ? null : ((String)hm).substring(Math.min(2, ((String)hm).length()), Math.min(4, ((String)hm).length()))))
+                    + ":00Z");
                 expiryMs = this.parse8601(isoStr);
                 expiryDatetime = isoStr;
             }
@@ -2516,7 +2522,7 @@ public class Hyperliquid extends HyperliquidApi
     {
         Object dataBinary = this.packb(action);
         String dataHex = this.binaryToBase16(dataBinary);
-        Object data = dataHex;
+        String data = dataHex;
         data = (data + ("00000" + this.intToBase16(nonce)));
         if (java.util.Objects.equals(vaultAddress, null))
         {
@@ -2706,7 +2712,7 @@ public class Hyperliquid extends HyperliquidApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         String baseUrl = null;
         if (Boolean.TRUE.equals(sandboxMode))

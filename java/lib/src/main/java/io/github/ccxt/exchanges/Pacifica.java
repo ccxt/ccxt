@@ -1269,7 +1269,7 @@ public class Pacifica extends PacificaApi
     private Void loadAccountSettingsCore(Boolean refresh, Map<String, Object> parameters)
     {
 
-        Object settings = this.handleOption("loadAccountSettings", "settings", null);
+        Map<String, Object> settings = this.handleOptionDict("loadAccountSettings", "settings", null);
         if ((java.util.Objects.equals(settings, null)) || java.util.Objects.requireNonNullElse(refresh, false))
         {
             this.options.put("settings", this.createSafeDictionary());
@@ -1926,7 +1926,8 @@ public class Pacifica extends PacificaApi
         var requestoperationTypeVariable = this.createOrderRequest(symbol, type, side, amount, price, parameters);
         var request = ((List<Object>) requestoperationTypeVariable).get(0);
         var operationType = ((List<Object>) requestoperationTypeVariable).get(1);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only", "clientOrderId", "stopLimitPrice", "timeInForce", "triggerPrice", "stopLossCloid", "stopLossPrice", "stopLossLimitPrice", "takeProfitCloid", "takeProfitPrice", "takeProfitLimitPrice", "expiryWindow", "slippage", "slippage_percent")));
+        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only", "clientOrderId", "stopLimitPrice", "timeInForce", "triggerPrice", "stopLossCloid",
+            "stopLossPrice", "stopLossLimitPrice", "takeProfitCloid", "takeProfitPrice", "takeProfitLimitPrice", "expiryWindow", "slippage", "slippage_percent")));
         Map<String, Object> response = null;
         if (java.util.Objects.equals(operationType, "create_market_order"))
         {
@@ -2024,7 +2025,7 @@ public class Pacifica extends PacificaApi
         {
             operationType = "create_market_order";
             sigPayload.put("reduce_only", reduceOnly);
-            Object defaultSlippage = this.handleOption("createOrder", "defaultSlippage", "0.5");
+            String defaultSlippage = this.handleOptionString("createOrder", "defaultSlippage", "0.5");
             String slippage = this.safeString2(parameters, "slippage", "slippage_percent", defaultSlippage);
             sigPayload.put("slippage_percent", slippage);
         } else if ((Boolean.TRUE.equals(isTakeProfitOrder) || Boolean.TRUE.equals(isStopLossOrder)) && (java.util.Objects.equals(price, null)))
@@ -2128,7 +2129,7 @@ public class Pacifica extends PacificaApi
         //  Cancel (Only common (limit) orders)
         //
         Integer lenActions = ((List<?>)actions).size();
-        Object maxLenOption = this.handleOption("batchOrdersRequest", "batchOrdersMax", null);
+        Long maxLenOption = this.handleOptionInteger("batchOrdersRequest", "batchOrdersMax", null);
         if (!java.util.Objects.equals(maxLenOption, null))
         {
             Long maxLen = this.parseToInt(maxLenOption);
@@ -2715,7 +2716,7 @@ public class Pacifica extends PacificaApi
         //   "code": null
         // }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < data.size(); i++)
         {
@@ -4573,7 +4574,7 @@ public class Pacifica extends PacificaApi
         {
             urlKey = "test";
         }
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseApiUrl = this.safeString((urlKey == null || this.urls == null ? null : this.urls.get(urlKey)), apiName);
         if (java.util.Objects.equals(baseApiUrl, null))
         {
@@ -4617,7 +4618,7 @@ public class Pacifica extends PacificaApi
         {
             if (!java.util.Objects.equals(this.handleOption(method, "apiKey", null), null))
             {
-                Object costWithKey = this.handleOption(method, "maxCostHugeWithApiKey", 3);
+                Long costWithKey = this.handleOptionInteger(method, "maxCostHugeWithApiKey", 3);
                 return costWithKey;
             }
         }

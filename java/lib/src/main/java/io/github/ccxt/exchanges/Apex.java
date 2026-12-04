@@ -498,12 +498,12 @@ public class Apex extends ApexApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Object> fetchAccount(Map<String, Object> parameters)
+    public CompletableFuture<Map<String, Object>> fetchAccount(Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.fetchAccountCore(parameters));
     }
 
-    private Object fetchAccountCore(Map<String, Object> parameters)
+    private Map<String, Object> fetchAccountCore(Map<String, Object> parameters)
     {
 
         if (java.util.Objects.equals(this.markets, null))
@@ -805,7 +805,7 @@ public class Apex extends ApexApi
             return null;
         }
         String symbol = ((((baseId + "/") + quote) + ":") + settle);
-        Object expiry = 0;
+        Integer expiry = 0;
         Double takerFee = this.parseNumber("0.0002");
         Double makerFee = this.parseNumber("0.0005");
         HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
@@ -1717,7 +1717,7 @@ public class Apex extends ApexApi
         String accountId = this.safeString(this.options, "accountId", "0");
         if (java.util.Objects.equals(accountId, "0"))
         {
-            Object accountData = (this.fetchAccount(new HashMap<String, Object>() {{}})).join();
+            Map<String, Object> accountData = (this.fetchAccount(new HashMap<String, Object>() {{}})).join();
             this.options.put("accountId", this.safeString(accountData, "id", "0"));
         }
         return this.safeString(this.options, "accountId");
@@ -2540,7 +2540,7 @@ public class Apex extends ApexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseApiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(baseApiUrl, null))
         {

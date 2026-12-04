@@ -648,8 +648,14 @@ public class Weex extends WeexApi
                     put( "taker", Weex.this.parseNumber("0.1") );
                     put( "maker", Weex.this.parseNumber("0.1") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.09)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.08)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.06)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.05)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.04)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.02)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.08)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.07)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.05)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.04)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.02)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.01)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.09)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.08)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.06)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.05)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.04)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.02)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.08)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.07)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.05)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.04)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.02)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.01)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
                     }} );
                 }} );
                 put( "spot", new HashMap<String, Object>() {{
@@ -659,8 +665,14 @@ public class Weex extends WeexApi
                     put( "taker", Weex.this.parseNumber("0.1") );
                     put( "maker", Weex.this.parseNumber("0.1") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.09)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.08)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.06)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.05)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.04)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.02)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.08)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.07)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.05)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.04)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.02)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.01)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.09)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.08)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.06)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.05)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.04)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.02)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.1)), new ArrayList<Object>(Arrays.asList(500000.0, 0.08)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.07)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.05)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.04)),
+                            new ArrayList<Object>(Arrays.asList(10000000.0, 0.03)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.02)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.01)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
                     }} );
                 }} );
                 put( "contract", new HashMap<String, Object>() {{
@@ -670,8 +682,14 @@ public class Weex extends WeexApi
                     put( "taker", Weex.this.parseNumber("0.08") );
                     put( "maker", Weex.this.parseNumber("0.02") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.08)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.075)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.06)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.055)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.05)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.048)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.045)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.042)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.04)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.02)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.02)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.018)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.018)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.016)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.016)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.014)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.012)), new ArrayList<Object>(Arrays.asList(500000000.0, 0.01)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.08)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.075)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.06)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.055)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.05)),
+                            new ArrayList<Object>(Arrays.asList(50000000.0, 0.048)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.045)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.042)),
+                            new ArrayList<Object>(Arrays.asList(500000000.0, 0.04)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.02)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.02)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.018)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.018)), new ArrayList<Object>(Arrays.asList(30000000.0, 0.016)),
+                            new ArrayList<Object>(Arrays.asList(50000000.0, 0.016)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.014)), new ArrayList<Object>(Arrays.asList(300000000.0, 0.012)),
+                            new ArrayList<Object>(Arrays.asList(500000000.0, 0.01)))) );
                     }} );
                 }} );
             }} );
@@ -5405,7 +5423,7 @@ public class Weex extends WeexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String endpoint = (String) this.implodeParams(path, parameters);
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Boolean isBatch = (path.indexOf("batch") >= 0);

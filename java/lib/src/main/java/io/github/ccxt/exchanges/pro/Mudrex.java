@@ -264,7 +264,7 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex
         {
             return;
         }
-        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)stream).split(java.util.regex.Pattern.quote("@"))));
+        List<String> parts = new ArrayList<String>(Arrays.asList(((String)stream).split(java.util.regex.Pattern.quote("@"))));
         String interval = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
         String tf = this.findTimeframe(interval, null);
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});

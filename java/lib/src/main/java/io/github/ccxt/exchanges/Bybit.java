@@ -2978,10 +2978,10 @@ public class Bybit extends BybitApi
                 }}));
             } else if (java.util.Objects.equals(marketType, "option"))
             {
-                List<Object> optionsCurrencies = this.safeList(fetchMarketsOptions, "options", new ArrayList<Object>(Arrays.asList("BTC", "ETH", "SOL")));
+                List<String> optionsCurrencies = this.safeList(fetchMarketsOptions, "options", new ArrayList<Object>(Arrays.asList("BTC", "ETH", "SOL")));
                 for (var j = 0; j < optionsCurrencies.size(); j++)
                 {
-                    Object currency = (optionsCurrencies == null || j < 0 || j >= optionsCurrencies.size() ? null : optionsCurrencies.get(j));
+                    String currency = (optionsCurrencies == null || j < 0 || j >= optionsCurrencies.size() ? null : optionsCurrencies.get(j));
                     promisesUnresolved.add(this.fetchOptionMarkets(new HashMap<String, Object>() {{
                         put( "baseCoin", currency );
                     }}));
@@ -4186,7 +4186,7 @@ public class Bybit extends BybitApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 market = symbolMarket;
                 Integer symbolsLength = symbolsNormalized.size();
                 if (java.util.Objects.equals(symbolsLength, 1))
@@ -6045,7 +6045,7 @@ public class Bybit extends BybitApi
             ordersRequests.add(orderRequest);
         }
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
-        Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         Long unifiedMarginStatus = this.safeInteger(this.options, "unifiedMarginStatus", 6);
         Pair<String, Map<String, Object>> categoryparamsValueVariable = this.getBybitType("createOrders", market, parameters);
         String category = categoryparamsValueVariable.first();
@@ -6301,7 +6301,7 @@ public class Bybit extends BybitApi
             ordersRequests.add(orderRequest);
         }
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
-        Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         Long unifiedMarginStatus = this.safeInteger(this.options, "unifiedMarginStatus", 6);
         Pair<String, Map<String, Object>> categoryparamsValueVariable = this.getBybitType("editOrders", market, parameters);
         String category = categoryparamsValueVariable.first();
@@ -10865,7 +10865,7 @@ public class Bybit extends BybitApi
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> symbolMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", symbolMarket.get("id"));
             }
         }
@@ -11207,7 +11207,7 @@ public class Bybit extends BybitApi
         String symbol = null;
         if (!java.util.Objects.equals(symbols, null))
         {
-            Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+            Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
             if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
             {
                 throw new NotSupported((this.id + " fetchLeverageTiers() is not supported for spot market")) ;
@@ -11660,7 +11660,7 @@ public class Bybit extends BybitApi
             symbolsLength = symbols.size();
             if ((symbolsLength != null && symbolsLength > 0))
             {
-                market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
             }
         }
         Long until = this.safeInteger(parameters, "until");
@@ -12481,9 +12481,9 @@ public class Bybit extends BybitApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String requestBody = null;
-        Object requestHeaders = null;
+        Map<String, Object> requestHeaders = null;
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {
@@ -12538,7 +12538,7 @@ public class Bybit extends BybitApi
                 }
                 if (Boolean.TRUE.equals(isV3UnifiedMargin) || Boolean.TRUE.equals(isV3Contract))
                 {
-                    ((Map<String, Object>)requestHeaders).put("X-BAPI-SIGN-TYPE", "2");
+                    requestHeaders.put("X-BAPI-SIGN-TYPE", "2");
                 }
                 Map<String, Object> query = this.extend(new HashMap<String, Object>() {{}}, parameters);
                 String queryEncoded = this.rawencode(query);
@@ -12606,12 +12606,12 @@ public class Bybit extends BybitApi
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST"))
         {
             String brokerId = this.safeString(this.options, "brokerId", "CCXT");
-            Object headersBase = requestHeaders;
+            Map<String, Object> headersBase = requestHeaders;
             requestHeaders = (((java.util.Objects.equals(headersBase, null)))) ? new HashMap<String, Object>() {{}} : headersBase;
-            ((Map<String, Object>)requestHeaders).put("Referer", brokerId);
+            requestHeaders.put("Referer", brokerId);
         }
         String bodyResolved = requestBody;
-        Object headersResolved = requestHeaders;
+        Map<String, Object> headersResolved = requestHeaders;
         {
             HashMap<String, Object> h2kMap5 = new HashMap<String, Object>();
             h2kMap5.put("url", url);

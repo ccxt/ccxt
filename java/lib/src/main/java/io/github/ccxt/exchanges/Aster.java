@@ -2395,7 +2395,7 @@ public class Aster extends AsterApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
         }};
-        Object response = (this.fapiPublicGetV3PremiumIndex(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("fapiPublicGetV3PremiumIndex", this.extend(request, parameters))).join();
         //
         //     {
         //         "symbol": "BTCUSDT",
@@ -2434,7 +2434,7 @@ public class Aster extends AsterApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Object response = (this.fapiPublicGetV3PremiumIndex(this.extend(parameters))).join();
+        List<Object> response = (this.<List<Object>>callAsync("fapiPublicGetV3PremiumIndex", this.extend(parameters))).join();
         //
         //     [
         //         {
@@ -3359,7 +3359,7 @@ public class Aster extends AsterApi
             ordersRequests.add(orderRequest);
         }
         List<String> orderSymbolsResolved = this.marketSymbols(orderSymbols, null, false, true, true);
-        Map<String, Object> market = this.market((orderSymbolsResolved == null || 0 >= ((List<?>)orderSymbolsResolved).size() ? null : ((List<?>)orderSymbolsResolved).get(0)));
+        Map<String, Object> market = this.market((orderSymbolsResolved == null || 0 >= orderSymbolsResolved.size() ? null : orderSymbolsResolved.get(0)));
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
         {
             throw new NotSupported((((this.id + " createOrders() does not support ") + this.safeString(market, "type", "")) + " orders")) ;
@@ -5263,12 +5263,14 @@ public class Aster extends AsterApi
         String r = this.safeString(signature, "r", "");
         String s = this.safeString(signature, "s", "");
         String v = this.intToBase16(this.sum(27, signature.get("v")));
-        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s", "").replace(' ', '0') + ((String)s))) + v);
+        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s",
+            "").replace(' ', '0') + ((String)s)))
+            + v);
     }
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseApiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(baseApiUrl, null))
         {

@@ -1023,8 +1023,14 @@ public class Bitstamp extends BitstampApi
                     put( "taker", Bitstamp.this.parseNumber("0.004") );
                     put( "maker", Bitstamp.this.parseNumber("0.004") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.003)), new ArrayList<Object>(Arrays.asList(100000.0, 0.002)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(1500000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0003)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.003)), new ArrayList<Object>(Arrays.asList(10000.0, 0.002)), new ArrayList<Object>(Arrays.asList(100000.0, 0.001)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1500000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.002)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.004)), new ArrayList<Object>(Arrays.asList(10000.0, 0.003)),
+                            new ArrayList<Object>(Arrays.asList(100000.0, 0.002)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(1500000.0, 0.0016)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.001)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0003)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.003)), new ArrayList<Object>(Arrays.asList(10000.0, 0.002)),
+                            new ArrayList<Object>(Arrays.asList(100000.0, 0.001)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1500000.0, 0.0006)),
+                            new ArrayList<Object>(Arrays.asList(5000000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(20000000.0, 0.002)), new ArrayList<Object>(Arrays.asList(50000000.0, 0.0001)),
+                            new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(250000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(1000000000.0, 0.0)))) );
                     }} );
                 }} );
                 put( "funding", new HashMap<String, Object>() {{
@@ -3751,7 +3757,7 @@ public class Bitstamp extends BitstampApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

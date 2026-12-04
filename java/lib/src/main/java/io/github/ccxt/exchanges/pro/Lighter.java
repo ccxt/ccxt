@@ -141,6 +141,12 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribePublicMultipleTyped(List<?> messageHashes, Map<String, Object> parameters)
+    {
+        return this.subscribePublicMultiple(messageHashes, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     public CompletableFuture<Object> unsubscribe(String messageHash, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.unsubscribeCore(messageHash, parameters));
@@ -519,7 +525,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
                 messageHashes.add(this.getMessageHash("ticker", symbol, null));
             }
         }
-        Object newTicker = (this.subscribePublicMultiple(messageHashes, this.extend(request, parameters))).join();
+        Map<String, Object> newTicker = (this.<Map<String, Object>>subscribePublicMultipleTyped(messageHashes, this.extend(request, parameters))).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1540,7 +1546,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
         var txInfo = ((List<Object>) txTypetxInfoorderVariable).get(1);
         var order = ((List<Object>) txTypetxInfoorderVariable).get(2);
         Map<String, Object> market = this.market(symbol);
-        Object parsedTx = this.parseJson(txInfo);
+        Map<String, Object> parsedTx = this.parseJsonDict(txInfo);
         Map<String, Object> message = new HashMap<String, Object>() {{
             put( "type", "jsonapi/sendtx" );
             put( "data", new HashMap<String, Object>() {{
@@ -1586,7 +1592,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
         var txType = ((List<Object>) txTypetxInfoVariable).get(0);
         var txInfo = ((List<Object>) txTypetxInfoVariable).get(1);
         Map<String, Object> market = this.market(symbol);
-        Object parsedTx = this.parseJson(txInfo);
+        Map<String, Object> parsedTx = this.parseJsonDict(txInfo);
         Map<String, Object> message = new HashMap<String, Object>() {{
             put( "type", "jsonapi/sendtx" );
             put( "data", new HashMap<String, Object>() {{
@@ -1630,7 +1636,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
         var txTypetxInfoVariable = (this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters)).join();
         var txType = ((List<Object>) txTypetxInfoVariable).get(0);
         var txInfo = ((List<Object>) txTypetxInfoVariable).get(1);
-        Object parsedTx = this.parseJson(txInfo);
+        Map<String, Object> parsedTx = this.parseJsonDict(txInfo);
         Map<String, Object> message = new HashMap<String, Object>() {{
             put( "type", "jsonapi/sendtx" );
             put( "data", new HashMap<String, Object>() {{

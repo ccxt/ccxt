@@ -818,7 +818,7 @@ public class Paymium extends PaymiumApi
         String url = ((((baseUrl + "/") + this.version) + "/") + this.implodeParams(path, parameters));
         Map<String, Object> query = (Map<String, Object>) this.omit(parameters, this.extractParams(path));
         Boolean hasQuery = query.size() > 0;
-        if (java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "public"))
+        if (java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "public"))
         {
             if (Boolean.TRUE.equals(hasQuery))
             {

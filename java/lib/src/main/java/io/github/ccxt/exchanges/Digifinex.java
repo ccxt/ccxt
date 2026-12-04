@@ -924,7 +924,7 @@ public class Digifinex extends DigifinexApi
             Boolean swap = !Boolean.TRUE.equals(spot);
             Boolean margin = (((!java.util.Objects.equals(marginMode, null)))) ? true : null;
             String symbol = ((base + "/") + quote);
-            Object isInverse = null;
+            Boolean isInverse = null;
             Boolean isLinear = null;
             if (Boolean.TRUE.equals(swap))
             {
@@ -2173,7 +2173,7 @@ public class Digifinex extends DigifinexApi
         }
         List<Object> ordersRequests = new ArrayList<Object>(Arrays.asList());
         String symbol = null;
-        Object marginMode = null;
+        String marginMode = null;
         for (var i = 0; i < orders.size(); i++)
         {
             Map<String, Object> rawOrder = this.safeDict(orders, i, null);
@@ -5694,8 +5694,8 @@ public class Digifinex extends DigifinexApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        Boolean signed = java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "private");
-        String endpoint = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        Boolean signed = java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "private");
+        String endpoint = (api == null || 1 >= api.size() ? null : api.get(1));
         String pathPart = "/swap/v2";
         if (java.util.Objects.equals(endpoint, "spot"))
         {
@@ -5720,7 +5720,7 @@ public class Digifinex extends DigifinexApi
         }
         if (Boolean.TRUE.equals(signed))
         {
-            Object auth = "";
+            String auth = "";
             String nonce = "";
             if (java.util.Objects.equals(pathPart, "/swap/v2"))
             {

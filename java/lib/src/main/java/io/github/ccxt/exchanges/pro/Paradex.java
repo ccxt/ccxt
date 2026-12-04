@@ -251,6 +251,12 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeChannelsTyped(String url, List<?> messageHashes, List<?> channels, Map<String, Object> parameters)
+    {
+        return this.subscribeChannels(url, messageHashes, channels, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @ignore
      * @method
@@ -942,14 +948,14 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
             // is typed as a single cache in some languages and initialized as a map in others
             Map<String, Object> liquidation = this.parseWsLiquidation(data, null);
             Map<String, Object> caches = this.safeDict(this.options, "liquidationsBySymbol", new HashMap<String, Object>() {{}});
-            Object liquidations = this.safeValue(caches, symbol);
+            io.github.ccxt.ws.ArrayCache liquidations = this.safeValue(caches, symbol, io.github.ccxt.ws.ArrayCache.class);
             if (java.util.Objects.equals(liquidations, null))
             {
                 liquidations = new ArrayCache(((Number)this.safeInteger(this.options, "liquidationsLimit", 1000)).intValue());
                 caches.put(symbol, liquidations);
                 this.options.put("liquidationsBySymbol", caches);
             }
-            ((io.github.ccxt.ws.ArrayCache) liquidations).append(liquidation);
+            liquidations.append(liquidation);
             if (!java.util.Objects.equals(symbol, null))
             {
                 client.resolve(liquidations, ("liquidations:" + symbol));
@@ -1485,7 +1491,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; (symbolsLength != null && i < symbolsLength); i++)
         {
-            Object symbol = (((List<String>)(symbolsNormalized)) == null || i < 0 || i >= ((List<String>)(symbolsNormalized)).size() ? null : ((List<String>)(symbolsNormalized)).get(i));
+            String symbol = (((List<String>)(symbolsNormalized)) == null || i < 0 || i >= ((List<String>)(symbolsNormalized)).size() ? null : ((List<String>)(symbolsNormalized)).get(i));
             Map<String, Object> market = this.market(symbol);
             String marketId = this.safeString(market, "id", "");
             marketIds.add(marketId);
@@ -1729,7 +1735,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
             channels.add("bbo.ALL");
             messageHashes.add("bidask");
         }
-        Object newBidAsk = (this.subscribeChannels(url, messageHashes, channels, parameters)).join();
+        Map<String, Object> newBidAsk = (this.<Map<String, Object>>subscribeChannelsTyped(url, messageHashes, channels, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -2618,7 +2624,8 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
             // plain variables as slice bounds, php gets end - start unparenthesized
             Long middle = (Long) (position + 1L);
             Long next = (Long) (position + 2L);
-            Integer high = digits.indexOf((frameHex == null ? null : frameHex.substring((int) Math.min(Math.min(Math.max(position < 0 ? frameHex.length() + position : position, 0), frameHex.length()), Math.min(middle < 0 ? frameHex.length() + middle : middle, frameHex.length())), (int) Math.min(middle < 0 ? frameHex.length() + middle : middle, frameHex.length()))));
+            Integer high = digits.indexOf((frameHex == null ? null : frameHex.substring((int) Math.min(Math.min(Math.max(position < 0 ? frameHex.length() + position : position, 0), frameHex.length()), Math.min(middle < 0 ? frameHex.length() + middle : middle, frameHex.length())), (int) Math.min(middle < 0 ? frameHex.length()
+                + middle : middle, frameHex.length()))));
             Integer low = digits.indexOf((frameHex == null ? null : frameHex.substring((int) Math.min(Math.min(Math.max(middle < 0 ? frameHex.length() + middle : middle, 0), frameHex.length()), Math.min(next < 0 ? frameHex.length() + next : next, frameHex.length())), (int) Math.min(next < 0 ? frameHex.length() + next : next, frameHex.length()))));
             result = this.parseToInt(this.sum(result, ((((long) high) * factor) * 16L), (((long) low) * factor)));
             factor = this.parseToInt((factor * 256L));

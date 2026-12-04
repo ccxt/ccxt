@@ -168,7 +168,8 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         Map<String, Object> market = this.market(symbol);
         String symbolResolved = this.safeString(market, "symbol", "");
         String messageHash = ("orderbook:" + symbolResolved);
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("book::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("book::"
+            + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, messageHash, null)).join();
         return orderbook.limit();
@@ -265,7 +266,8 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         Map<String, Object> market = this.market(symbol);
         String symbolResolved = this.safeString(market, "symbol", "");
         String messageHash = ("ticker:" + symbolResolved);
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("tickers::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("tickers::"
+            + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         return (this.watch(url, messageHash, request, messageHash, null)).join();
 
@@ -498,7 +500,8 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         Map<String, Object> market = this.market(symbol);
         String symbolResolved = this.safeString(market, "symbol", "");
         String messageHash = ("trade:" + symbolResolved);
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("trades::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("trades::"
+            + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         List<Object> trades = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
@@ -1345,8 +1348,8 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             return;
         }
         client.subscriptions.remove(key);
-        List<Object> messageHashes = this.safeList(pending, "messageHashes", new ArrayList<Object>(Arrays.asList()));
-        List<Object> subMessageHashes = this.safeList(pending, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
+        List<String> messageHashes = this.safeList(pending, "messageHashes", new ArrayList<Object>(Arrays.asList()));
+        List<String> subMessageHashes = this.safeList(pending, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
         String action = this.safeString(pending, "method");
         String errorMessage = null;
         List<Object> rows = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
@@ -1365,22 +1368,22 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             var error = new ExchangeError(((this.id + " ") + errorMessage));
             for (var i = 0; i < messageHashes.size(); i++)
             {
-                Object messageHash = (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
+                String messageHash = (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
                 client.reject(error, messageHash);
                 // clearing the awaited hash lets a later call resend, and a
                 // failed subscribe must also clear the shared hash the base
                 // watch registered - a failed unsubscribe keeps the live
                 // subscription untouched instead
-                if ((messageHash != null && client.subscriptions.containsKey(messageHash)))
+                if (client.subscriptions.containsKey(messageHash))
                 {
-                    client.subscriptions.remove((String)messageHash);
+                    client.subscriptions.remove(messageHash);
                 }
                 if (java.util.Objects.equals(action, "sub"))
                 {
-                    Object subMessageHash = (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
-                    if ((subMessageHash != null && client.subscriptions.containsKey(subMessageHash)))
+                    String subMessageHash = (subMessageHashes == null || i < 0 || i >= subMessageHashes.size() ? null : subMessageHashes.get(i));
+                    if (client.subscriptions.containsKey(subMessageHash))
                     {
-                        client.subscriptions.remove((String)subMessageHash);
+                        client.subscriptions.remove(subMessageHash);
                     }
                 }
             }

@@ -456,8 +456,14 @@ public class Bitrue extends BitrueApi
                         put( "taker", Bitrue.this.parseNumber("0.000400") );
                         put( "maker", Bitrue.this.parseNumber("0.000200") );
                         put( "tiers", new HashMap<String, Object>() {{
-                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000400)), new ArrayList<Object>(Arrays.asList(250.0, 0.000400)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000350)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000320)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000300)), new ArrayList<Object>(Arrays.asList(50000.0, 0.000270)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000250)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000220)), new ArrayList<Object>(Arrays.asList(400000.0, 0.000200)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000170)))) );
-                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000200)), new ArrayList<Object>(Arrays.asList(250.0, 0.000160)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000140)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000120)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000100)), new ArrayList<Object>(Arrays.asList(50000.0, 0.000080)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000040)), new ArrayList<Object>(Arrays.asList(400000.0, 0.000020)), new ArrayList<Object>(Arrays.asList(750000.0, 0.0)))) );
+                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000400)), new ArrayList<Object>(Arrays.asList(250.0, 0.000400)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000350)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000320)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000300)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, 0.000270)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000250)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000220)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, 0.000200)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000170)))) );
+                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000200)), new ArrayList<Object>(Arrays.asList(250.0, 0.000160)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000140)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000120)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000100)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, 0.000080)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000040)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, 0.000020)), new ArrayList<Object>(Arrays.asList(750000.0, 0.0)))) );
                         }} );
                     }} );
                 }} );
@@ -469,8 +475,14 @@ public class Bitrue extends BitrueApi
                         put( "taker", Bitrue.this.parseNumber("0.000500") );
                         put( "maker", Bitrue.this.parseNumber("0.000100") );
                         put( "tiers", new HashMap<String, Object>() {{
-                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000500)), new ArrayList<Object>(Arrays.asList(250.0, 0.000450)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000400)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000300)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000250)), new ArrayList<Object>(Arrays.asList(50000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(400000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000240)))) );
-                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000100)), new ArrayList<Object>(Arrays.asList(250.0, 0.000080)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000050)), new ArrayList<Object>(Arrays.asList(7500.0, 0.0000030)), new ArrayList<Object>(Arrays.asList(22500.0, 0.0)), new ArrayList<Object>(Arrays.asList(50000.0, -0.000050)), new ArrayList<Object>(Arrays.asList(100000.0, -0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, -0.000070)), new ArrayList<Object>(Arrays.asList(400000.0, -0.000080)), new ArrayList<Object>(Arrays.asList(750000.0, -0.000090)))) );
+                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000500)), new ArrayList<Object>(Arrays.asList(250.0, 0.000450)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000400)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000300)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000250)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000240)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000240)))) );
+                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000100)), new ArrayList<Object>(Arrays.asList(250.0, 0.000080)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000050)), new ArrayList<Object>(Arrays.asList(7500.0, 0.0000030)), new ArrayList<Object>(Arrays.asList(22500.0, 0.0)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, -0.000050)), new ArrayList<Object>(Arrays.asList(100000.0, -0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, -0.000070)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, -0.000080)), new ArrayList<Object>(Arrays.asList(750000.0, -0.000090)))) );
                         }} );
                     }} );
                 }} );
@@ -2330,7 +2342,11 @@ public class Bitrue extends BitrueApi
                 String cost = this.safeString(paramsRequiresPrice, "cost");
                 if (java.util.Objects.equals(price, null) && java.util.Objects.equals(cost, null))
                 {
-                    throw new InvalidOrder((this.id + " createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options[\"createMarketBuyOrderRequiresPrice\"] = false to supply the cost in the amount argument (the exchange-specific behaviour)")) ;
+                    throw new InvalidOrder((this.id
+                       
+                        + " createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a "
+                        + "price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add "
+                        + ".options[\"createMarketBuyOrderRequiresPrice\"] = false to supply the cost in the amount argument (the exchange-specific behaviour)")) ;
                 } else
                 {
                     String amountString = this.numberToString(amount);
@@ -3714,9 +3730,9 @@ public class Bitrue extends BitrueApi
     {
         String requestBody = null;
         Map<String, Object> requestHeaders = null;
-        String type = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String version = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
-        String access = (String) (api == null || 2 >= ((List<?>)api).size() ? null : ((List<?>)api).get(2));
+        String type = (api == null || 0 >= api.size() ? null : api.get(0));
+        String version = (api == null || 1 >= api.size() ? null : api.get(1));
+        String access = (api == null || 2 >= api.size() ? null : api.get(2));
         String apiUrl = this.safeString(this.urls.get("api"), type);
         if (java.util.Objects.equals(apiUrl, null))
         {

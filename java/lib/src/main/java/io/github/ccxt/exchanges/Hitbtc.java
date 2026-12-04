@@ -547,8 +547,14 @@ public class Hitbtc extends HitbtcApi
                     put( "taker", Hitbtc.this.parseNumber("0.0009") );
                     put( "maker", Hitbtc.this.parseNumber("0.0009") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0009)), new ArrayList<Object>(Arrays.asList(10.0, 0.0007)), new ArrayList<Object>(Arrays.asList(100.0, 0.0006)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0)), new ArrayList<Object>(Arrays.asList(50000.0, -0.0001)), new ArrayList<Object>(Arrays.asList(100000.0, -0.0001)))) );
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0009)), new ArrayList<Object>(Arrays.asList(10.0, 0.0008)), new ArrayList<Object>(Arrays.asList(100.0, 0.0007)), new ArrayList<Object>(Arrays.asList(500.0, 0.0007)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(50000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0002)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0009)), new ArrayList<Object>(Arrays.asList(10.0, 0.0007)),
+                            new ArrayList<Object>(Arrays.asList(100.0, 0.0006)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0003)),
+                            new ArrayList<Object>(Arrays.asList(5000.0, 0.0002)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, -0.0001)), new ArrayList<Object>(Arrays.asList(100000.0, -0.0001)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0009)), new ArrayList<Object>(Arrays.asList(10.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(100.0, 0.0007)), new ArrayList<Object>(Arrays.asList(500.0, 0.0007)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0006)),
+                            new ArrayList<Object>(Arrays.asList(5000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0004)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0002)))) );
                     }} );
                 }} );
             }} );
@@ -3209,7 +3215,7 @@ public class Hitbtc extends HitbtcApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchMarginMode", market, parameters, null);
@@ -3460,7 +3466,7 @@ public class Hitbtc extends HitbtcApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 List<String> queryMarketIds = this.marketIds(symbolsNormalized);
                 request.put("symbols", String.join(",", (List<String>)queryMarketIds));
             }
@@ -4642,7 +4648,7 @@ public class Hitbtc extends HitbtcApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String implodedPath = (String) this.implodeParams(path, parameters);
         String apiUrl = this.safeString(this.urls.get("api"), apiName);

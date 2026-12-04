@@ -202,7 +202,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             List<String> subscriptionKeys = new ArrayList<String>(client.subscriptions.keySet());
             for (var i = 0; i < subscriptionKeys.size(); i++)
             {
-                Object subscriptionKey = (subscriptionKeys == null || i < 0 || i >= subscriptionKeys.size() ? null : subscriptionKeys.get(i));
+                String subscriptionKey = (subscriptionKeys == null || i < 0 || i >= subscriptionKeys.size() ? null : subscriptionKeys.get(i));
                 if (java.util.Objects.equals(subscriptionKey, subscriptionHash))
                 {
                     continue;
@@ -1473,7 +1473,10 @@ public class Cex extends io.github.ccxt.exchanges.Cex
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) ((Map<String, Object>)((Map<?, ?>)this.ohlcvs).get(symbol)).get("unknown");
         for (var i = 0; i < data.size(); i++)
         {
-            List<Object> ohlcv = new ArrayList<Object>(Arrays.asList(this.safeTimestamp((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 0), this.safeNumber((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 1, null), this.safeNumber((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 2, null), this.safeNumber((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 3, null), this.safeNumber((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 4, null), this.safeNumber((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 5, null)));
+            List<Object> ohlcv = new ArrayList<Object>(Arrays.asList(this.safeTimestamp((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 0), this.safeNumber((data == null || i < 0
+                || i >= data.size() ? null : data.get(i)), 1, null), this.safeNumber((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 2, null), this.safeNumber((data == null || i < 0
+                || i >= data.size() ? null : data.get(i)), 3, null), this.safeNumber((data == null || i < 0 || i >= data.size() ? null : data.get(i)), 4, null), this.safeNumber((data == null || i < 0
+                || i >= data.size() ? null : data.get(i)), 5, null)));
             stored.append(ohlcv);
         }
         Integer dataLength = data.size();
@@ -1521,7 +1524,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             put( "oid", messageHash );
             put( "data", data );
         }};
-        Object response = (this.watch(url, messageHash, request, messageHash, null)).join();
+        List<Object> response = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, response), market);
 
     }
@@ -1565,7 +1568,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             put( "oid", messageHash );
             put( "data", data );
         }};
-        Object response = (this.watch(url, messageHash, request, messageHash, null)).join();
+        List<Object> response = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
         return this.parseOrders(response, market, since, limit, parameters);
 
     }
@@ -1615,7 +1618,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             put( "oid", messageHash );
             put( "data", data );
         }};
-        Object rawOrder = (this.watch(url, messageHash, request, messageHash, null)).join();
+        List<Object> rawOrder = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, rawOrder), market);
 
     }
@@ -1670,7 +1673,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             put( "oid", messageHash );
             put( "data", data );
         }};
-        Object response = (this.watch(url, messageHash, request, messageHash, messageHash)).join();
+        List<Object> response = (this.<List<Object>>watch(url, messageHash, request, messageHash, messageHash)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, response), market);
 
     }
@@ -1713,7 +1716,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             put( "oid", messageHash );
             put( "data", data );
         }};
-        Object response = (this.watch(url, messageHash, request, messageHash, messageHash)).join();
+        List<Object> response = (this.<List<Object>>watch(url, messageHash, request, messageHash, messageHash)).join();
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, response), market);
 
     }
@@ -1755,7 +1758,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             put( "oid", messageHash );
             put( "data", data );
         }};
-        Object response = (this.watch(url, messageHash, request, messageHash, messageHash)).join();
+        List<Object> response = (this.<List<Object>>watch(url, messageHash, request, messageHash, messageHash)).join();
         //
         //    {
         //        "cancel-orders": [{

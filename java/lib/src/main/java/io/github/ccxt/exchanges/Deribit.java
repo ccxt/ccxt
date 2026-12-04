@@ -838,7 +838,7 @@ public class Deribit extends DeribitApi
         List<Object> symbolBase = new ArrayList<Object>(Arrays.asList(((String)symbol).split(java.util.regex.Pattern.quote("/"))));
         Boolean hasSlash = ((String)symbol).indexOf("/") > -1;
         Boolean hasUsdc = ((String)symbol).indexOf("USDC") > -1;
-        Object base = null;
+        String base = null;
         String expiry = null;
         if (Boolean.TRUE.equals(hasSlash))
         {
@@ -4856,7 +4856,7 @@ public class Deribit extends DeribitApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String request = (((((("/" + "api/") + this.version) + "/") + apiName) + "/") + path);
         if (java.util.Objects.equals(apiName, "public"))
         {

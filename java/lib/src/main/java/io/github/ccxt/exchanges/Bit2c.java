@@ -280,8 +280,16 @@ public class Bit2c extends Bit2cApi
                     put( "maker", Bit2c.this.parseNumber("0.025") );
                     put( "taker", Bit2c.this.parseNumber("0.03") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.03)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0275)), new ArrayList<Object>(Arrays.asList(50000.0, 0.025)), new ArrayList<Object>(Arrays.asList(75000.0, 0.0225)), new ArrayList<Object>(Arrays.asList(100000.0, 0.02)), new ArrayList<Object>(Arrays.asList(250000.0, 0.015)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0125)), new ArrayList<Object>(Arrays.asList(750000.0, 0.01)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.008)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.006)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.004)), new ArrayList<Object>(Arrays.asList(4000000.0, 0.002)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.025)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0225)), new ArrayList<Object>(Arrays.asList(50000.0, 0.02)), new ArrayList<Object>(Arrays.asList(75000.0, 0.0175)), new ArrayList<Object>(Arrays.asList(100000.0, 0.015)), new ArrayList<Object>(Arrays.asList(250000.0, 0.01)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0075)), new ArrayList<Object>(Arrays.asList(750000.0, 0.005)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.004)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.003)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.002)), new ArrayList<Object>(Arrays.asList(4000000.0, 0.001)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.03)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0275)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.025)), new ArrayList<Object>(Arrays.asList(75000.0, 0.0225)), new ArrayList<Object>(Arrays.asList(100000.0, 0.02)),
+                            new ArrayList<Object>(Arrays.asList(250000.0, 0.015)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0125)), new ArrayList<Object>(Arrays.asList(750000.0, 0.01)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.008)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.006)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.004)),
+                            new ArrayList<Object>(Arrays.asList(4000000.0, 0.002)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.025)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0225)),
+                            new ArrayList<Object>(Arrays.asList(50000.0, 0.02)), new ArrayList<Object>(Arrays.asList(75000.0, 0.0175)), new ArrayList<Object>(Arrays.asList(100000.0, 0.015)),
+                            new ArrayList<Object>(Arrays.asList(250000.0, 0.01)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0075)), new ArrayList<Object>(Arrays.asList(750000.0, 0.005)),
+                            new ArrayList<Object>(Arrays.asList(1000000.0, 0.004)), new ArrayList<Object>(Arrays.asList(2000000.0, 0.003)), new ArrayList<Object>(Arrays.asList(3000000.0, 0.002)),
+                            new ArrayList<Object>(Arrays.asList(4000000.0, 0.001)))) );
                     }} );
                 }} );
             }} );
@@ -903,9 +911,9 @@ public class Bit2c extends Bit2cApi
         //          "initialAmount": 2.00000000
         //      }
         //
-        Object orderUnified = null;
+        Map<String, Object> orderUnified = null;
         Boolean isNewOrder = false;
-        Object newOrder = this.safeValue(order, "NewOrder");
+        Map<String, Object> newOrder = this.safeDict(order, "NewOrder", null);
         if (!java.util.Objects.equals(newOrder, null))
         {
             orderUnified = newOrder;
@@ -1292,7 +1300,7 @@ public class Bit2c extends Bit2cApi
         String url = ((apiUrl + "/") + this.implodeParams(path, parameters));
         String requestBody = null;
         Map<String, Object> requestHeaders = null;
-        if (java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "public"))
+        if (java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "public"))
         {
             url = (url + ".json");
         } else

@@ -639,7 +639,7 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom
             throw new ExchangeError(((this.id + " ") + this.json(message))) ;
         } else if (java.util.Objects.equals(eventVar, "snapshot"))
         {
-            List<Object> orders = this.safeList(message, "orders", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> orders = this.safeList(message, "orders", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < orders.size(); i++)
             {
                 Map<String, Object> order = (Map<String, Object>) (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));

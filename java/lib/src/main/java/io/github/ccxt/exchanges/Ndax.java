@@ -3045,7 +3045,7 @@ public class Ndax extends NdaxApi
                 type = "withdrawal";
             }
         }
-        Object templateForm = this.parseJson(this.safeString2(transaction, "TemplateForm", "DepositInfo"));
+        Map<String, Object> templateForm = this.parseJsonDict(this.safeString2(transaction, "TemplateForm", "DepositInfo"));
         Long updated = this.safeInteger(transaction, "LastUpdateTimeStamp");
         if (!java.util.Objects.equals(templateForm, null))
         {
@@ -3211,7 +3211,7 @@ public class Ndax extends NdaxApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String bodySigned = null;
         Map<String, Object> headersSigned = null;
         String apiUrl = this.safeString(this.urls.get("api"), apiName);

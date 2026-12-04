@@ -629,7 +629,7 @@ public class Bithumb extends BithumbApi
                 String marketId = this.safeString(entry, "market");
                 String baseId = null;
                 String quoteId = null;
-                Object base = null;
+                String base = null;
                 String quote = null;
                 if (!java.util.Objects.equals(marketId, null))
                 {
@@ -1724,11 +1724,11 @@ public class Bithumb extends BithumbApi
         String transactionDatetime = this.safeString(trade, "transaction_date");
         if (!java.util.Objects.equals(transactionDatetime, null))
         {
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)transactionDatetime).split(java.util.regex.Pattern.quote(" "))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(((String)transactionDatetime).split(java.util.regex.Pattern.quote(" "))));
             Integer numParts = parts.size();
             if ((numParts != null && numParts > 1))
             {
-                Object transactionDate = (parts == null || 0 >= parts.size() ? null : parts.get(0));
+                String transactionDate = (parts == null || 0 >= parts.size() ? null : parts.get(0));
                 String rawTransactionTime = this.safeString(parts, 1, "");
                 String transactionTime = rawTransactionTime;
                 if (rawTransactionTime.length() < 8)
@@ -1945,7 +1945,7 @@ public class Bithumb extends BithumbApi
             ordersRequests.add(orderRequest);
         }
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
-        Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "batch_orders", ordersRequests );
         }};
@@ -3910,7 +3910,7 @@ public class Bithumb extends BithumbApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> requestHeaders = new HashMap<String, Object>() {{}};
         String requestBody = null;
         String endpoint = ("/" + this.implodeParams(path, parameters));

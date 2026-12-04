@@ -1065,8 +1065,8 @@ public class Derive extends DeriveApi
             put( "expired", false );
             put( "instrument_type", "erc20" );
         }};
-        Object instruments = (this.getMarketsPaginated(request, parameters)).join();
-        return this.parseMarkets((List<Object>) (instruments));
+        List<Object> instruments = (this.getMarketsPaginated(request, parameters)).join();
+        return this.parseMarkets(instruments);
 
     }
 
@@ -1082,8 +1082,8 @@ public class Derive extends DeriveApi
             put( "expired", false );
             put( "instrument_type", "perp" );
         }};
-        Object instruments = (this.getMarketsPaginated(request, parameters)).join();
-        return this.parseMarkets((List<Object>) (instruments));
+        List<Object> instruments = (this.getMarketsPaginated(request, parameters)).join();
+        return this.parseMarkets(instruments);
 
     }
 
@@ -1099,8 +1099,8 @@ public class Derive extends DeriveApi
             put( "expired", false );
             put( "instrument_type", "option" );
         }};
-        Object instruments = (this.getMarketsPaginated(request, parameters)).join();
-        return this.parseMarkets((List<Object>) (instruments));
+        List<Object> instruments = (this.getMarketsPaginated(request, parameters)).join();
+        return this.parseMarkets(instruments);
 
     }
 
@@ -1113,12 +1113,12 @@ public class Derive extends DeriveApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of raw instrument entries
      */
-    public CompletableFuture<Object> getMarketsPaginated(Map<String, Object> request, Map<String, Object> parameters)
+    public CompletableFuture<List<Object>> getMarketsPaginated(Map<String, Object> request, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.getMarketsPaginatedCore(request, parameters));
     }
 
-    private Object getMarketsPaginatedCore(Map<String, Object> request, Map<String, Object> parameters)
+    private List<Object> getMarketsPaginatedCore(Map<String, Object> request, Map<String, Object> parameters)
     {
 
         List<Object> allInstruments = new ArrayList<Object>(Arrays.asList());
@@ -2076,7 +2076,7 @@ public class Derive extends DeriveApi
         Long span = this.parseToInt((limitResolved * ((long) duration)));
         Long windowStart = (untilSeconds - span);
         Long start = windowStart;
-        Object end = untilSeconds;
+        Long end = untilSeconds;
         if (!java.util.Objects.equals(since, null))
         {
             Long sinceSeconds = this.parseToInt((((double) since) / ((double) 1000)));
@@ -2418,7 +2418,9 @@ public class Derive extends DeriveApi
         String r = this.safeString(signature, "r", "");
         String s = this.safeString(signature, "s", "");
         String v = this.intToBase16(this.sum(27, signature.get("v")));
-        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s", "").replace(' ', '0') + ((String)s))) + v);
+        return ((("0x" + (((String)r).length() >= 64 ? ((String)r).substring(((String)r).length() - 64) : String.format("%" + (64 - ((String)r).length()) + "s", "").replace(' ', '0') + ((String)r))) + (((String)s).length() >= 64 ? ((String)s).substring(((String)s).length() - 64) : String.format("%" + (64 - ((String)s).length()) + "s",
+            "").replace(' ', '0') + ((String)s)))
+            + v);
     }
 
     public String signMessage(String message, String privateKey)
@@ -2494,7 +2496,10 @@ public class Derive extends DeriveApi
         Map<String, Object> paramsMaxFee = this.safeDict(maxFeeOptionAndParams, 1, new HashMap<String, Object>() {{}});
         String amountString = this.numberToString(amount);
         Map<String, Object> marketInfo = this.safeDict(market, "info", new HashMap<String, Object>() {{}});
-        byte[] tradeModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint", "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")), this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak());
+        byte[] tradeModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint",
+            "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")),
+            this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")),
+            this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak());
         Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("createOrder", paramsMaxFee);
         String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
         Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
@@ -2664,7 +2669,10 @@ public class Derive extends DeriveApi
         String maxFeeString = this.safeString(paramsDeriveSubaccountId, "max_fee", "0");
         String amountString = this.numberToString(amount);
         Map<String, Object> marketInfo = this.safeDict(market, "info", new HashMap<String, Object>() {{}});
-        byte[] tradeModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint", "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")), this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak());
+        byte[] tradeModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint",
+            "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")),
+            this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")),
+            this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak());
         Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("editOrder", paramsDeriveSubaccountId);
         String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
         Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
@@ -4348,7 +4356,8 @@ public class Derive extends DeriveApi
         Long signatureExpiry = this.safeInteger(paramsOmitted, "signature_expiry_sec", (this.seconds() + 7776000L));
         byte[] ACTION_TYPEHASH = this.base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17");
         String TRANSFER_MODULE_ADDRESS = "0x01259207A40925b794C8ac320456F7F6c8FE2636"; // shared across mainnet and testnet in v3
-        byte[] transferModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("uint", "uint", "address", "uint", "uint", "uint")), new ArrayList<Object>(Arrays.asList(toId, newSubaccountManager, assetAddress, 0, this.convertToBigInt(this.parseUnits(amountString, "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeUsd, "1000000000000000000"))))), keccak());
+        byte[] transferModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("uint", "uint", "address", "uint", "uint", "uint")), new ArrayList<Object>(Arrays.asList(toId,
+            newSubaccountManager, assetAddress, 0, this.convertToBigInt(this.parseUnits(amountString, "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeUsd, "1000000000000000000"))))), keccak());
         Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("transfer", paramsOmitted);
         String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
         Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
@@ -5062,7 +5071,7 @@ public class Derive extends DeriveApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

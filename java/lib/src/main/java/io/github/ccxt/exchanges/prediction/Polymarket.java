@@ -1069,10 +1069,10 @@ public class Polymarket extends PolymarketApi
             // Gamma API returns these arrays as JSON-encoded strings
             List<Object> outcomeLabels = new ArrayList<Object>(Arrays.asList());
             List<Object> clobTokenIds = new ArrayList<Object>(Arrays.asList());
-            Object outcomePrices = new ArrayList<Object>(Arrays.asList());
-            Object parsedOutcomes = this.parseJson(this.safeString(market, "outcomes", "[]"));
-            Object parsedTokenIds = this.parseJson(this.safeString(market, "clobTokenIds", "[]"));
-            Object parsedPrices = this.parseJson(this.safeString(market, "outcomePrices", "[]"));
+            List<Object> outcomePrices = new ArrayList<Object>(Arrays.asList());
+            List<Object> parsedOutcomes = this.parseJsonList(this.safeString(market, "outcomes", "[]"));
+            List<Object> parsedTokenIds = this.parseJsonList(this.safeString(market, "clobTokenIds", "[]"));
+            List<Object> parsedPrices = this.parseJsonList(this.safeString(market, "outcomePrices", "[]"));
             if (!java.util.Objects.equals(parsedOutcomes, null))
             {
                 outcomeLabels = (List<Object>)(parsedOutcomes);
@@ -1576,13 +1576,13 @@ public class Polymarket extends PolymarketApi
         Map<String, Object> midpointData = this.safeDict(ticker, "midpoint", new HashMap<String, Object>() {{}});
         Map<String, Object> bookData = this.safeDict(ticker, "book", new HashMap<String, Object>() {{}});
         Double mid = this.safeNumber(midpointData, "mid", null);
-        List<Object> bids = (List<Object>)(this.safeList(bookData, "bids", new ArrayList<Object>(Arrays.asList())));
-        List<Object> asks = (List<Object>)(this.safeList(bookData, "asks", new ArrayList<Object>(Arrays.asList())));
+        List<Map<String, Object>> bids = (this.safeList(bookData, "bids", new ArrayList<Object>(Arrays.asList())));
+        List<Map<String, Object>> asks = (this.safeList(bookData, "asks", new ArrayList<Object>(Arrays.asList())));
         Integer bidsLength = bids.size();
         Integer asksLength = asks.size();
         // the CLOB book endpoint returns levels sorted away from the touch (bids ascending, asks descending), so the best level is the last entry
-        Object bestBid = ((((bidsLength != null && bidsLength > 0)))) ? (bids == null || ((int) (((long) bidsLength) - 1L)) < 0 || ((int) (((long) bidsLength) - 1L)) >= bids.size() ? null : bids.get(((int) (((long) bidsLength) - 1L)))) : null;
-        Object bestAsk = ((((asksLength != null && asksLength > 0)))) ? (asks == null || ((int) (((long) asksLength) - 1L)) < 0 || ((int) (((long) asksLength) - 1L)) >= asks.size() ? null : asks.get(((int) (((long) asksLength) - 1L)))) : null;
+        Map<String, Object> bestBid = ((((bidsLength != null && bidsLength > 0)))) ? (bids == null || ((int) (((long) bidsLength) - 1L)) < 0 || ((int) (((long) bidsLength) - 1L)) >= bids.size() ? null : bids.get(((int) (((long) bidsLength) - 1L)))) : null;
+        Map<String, Object> bestAsk = ((((asksLength != null && asksLength > 0)))) ? (asks == null || ((int) (((long) asksLength) - 1L)) < 0 || ((int) (((long) asksLength) - 1L)) >= asks.size() ? null : asks.get(((int) (((long) asksLength) - 1L)))) : null;
         // book.last_trade_price is market-level and denominated in whichever token traded last —
         // on the complementary token it is the OTHER side's price, so only the per-token
         // last-trade-price endpoint value is usable here; that endpoint reports "0" for a
@@ -1789,7 +1789,7 @@ public class Polymarket extends PolymarketApi
             } else
             {
                 Double prevVol = this.safeNumber((buckets == null || bucketKey == null ? null : buckets.get(bucketKey)), 5, null);
-                Object candleVol = prevVol;
+                Number candleVol = prevVol;
                 if (!java.util.Objects.equals(vol, null))
                 {
                     if (java.util.Objects.equals(prevVol, null))
@@ -3013,7 +3013,10 @@ public class Polymarket extends PolymarketApi
         // ethAbiEncode needs portable value types: bytes32 as binary, uint256 as bigint
         // raw hex/decimal strings encode in ethers/JS but throw in the python/php codecs
         byte[] orderTypeHash = this.hashBinary(this.encode(orderTypeString), keccak());
-        byte[] contentsData = this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32", "bytes32")), new ArrayList<Object>(Arrays.asList(orderTypeHash, this.convertToBigInt(message.get("salt")), message.get("maker"), message.get("signer"), this.convertToBigInt(message.get("tokenId")), this.convertToBigInt(message.get("makerAmount")), this.convertToBigInt(message.get("takerAmount")), message.get("side"), message.get("signatureType"), this.convertToBigInt(message.get("timestamp")), this.base16ToBinary(this.remove0xPrefix(message.get("metadata"))), this.base16ToBinary(this.remove0xPrefix(message.get("builder"))))));
+        byte[] contentsData = this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32",
+            "bytes32")), new ArrayList<Object>(Arrays.asList(orderTypeHash, this.convertToBigInt(message.get("salt")), message.get("maker"), message.get("signer"), this.convertToBigInt(message.get("tokenId")),
+            this.convertToBigInt(message.get("makerAmount")), this.convertToBigInt(message.get("takerAmount")), message.get("side"), message.get("signatureType"), this.convertToBigInt(message.get("timestamp")),
+            this.base16ToBinary(this.remove0xPrefix(message.get("metadata"))), this.base16ToBinary(this.remove0xPrefix(message.get("builder"))))));
         String contentsHash = ("0x" + this.hash(contentsData, keccak(), "hex"));
         byte[] domainTypeHash = this.hashBinary(this.encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"), keccak());
         byte[] nameHash = this.hashBinary(this.encode(domainName), keccak());
@@ -3538,8 +3541,8 @@ public class Polymarket extends PolymarketApi
      */
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        String access = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
+        String access = (api == null || 1 >= api.size() ? null : api.get(1));
         Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
         String baseUrl = this.safeString(baseUrls, apiGroup, baseUrls.get("gamma"));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));

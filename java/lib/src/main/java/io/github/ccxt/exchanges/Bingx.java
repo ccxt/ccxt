@@ -1384,11 +1384,11 @@ public class Bingx extends BingxApi
         String currencyId = this.safeString(rawCurrency, "coin");
         String code = this.safeCurrencyCode(currencyId, null);
         String name = this.safeString(rawCurrency, "name");
-        List<Object> networkList = this.safeList(rawCurrency, "networkList", null);
+        List<Map<String, Object>> networkList = this.safeList(rawCurrency, "networkList", null);
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < networkList.size(); j++)
         {
-            Object rawNetwork = (networkList == null || j < 0 || j >= networkList.size() ? null : networkList.get(j));
+            Map<String, Object> rawNetwork = (networkList == null || j < 0 || j >= networkList.size() ? null : networkList.get(j));
             String network = this.safeString(rawNetwork, "network");
             String networkCode = this.networkIdToCode(network, code);
             Map<String, Object> limits = new HashMap<String, Object>() {{
@@ -4179,7 +4179,7 @@ public class Bingx extends BingxApi
                 request.put("quoteOrderQty", this.parseToNumeric(this.costToPrecision(symbol, cost)));
             } else if (!Boolean.TRUE.equals(closePosition))
             {
-                Object amountReq = amount;
+                Number amountReq = amount;
                 if (!Boolean.TRUE.equals(this.safeBool(market, "inverse", false)))
                 {
                     amountReq = this.parseToNumeric(this.amountToPrecision(symbol, amount));
@@ -4351,7 +4351,7 @@ public class Bingx extends BingxApi
             // and JSON.parse can not handle them in JS, so we have to use .parseJson
             // however, when order has an attached SL/TP, their value types need extra parsing
             response = this.fixStringifiedJsonMembers(response);
-            Object parsedResponse = this.parseJson(response);
+            Map<String, Object> parsedResponse = this.parseJsonDict(response);
             response = parsedResponse;
         }
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
@@ -4428,7 +4428,7 @@ public class Bingx extends BingxApi
         }
         List<String> symbols = this.marketSymbols(marketIds, null, false, true, true);
         Integer symbolsLength = symbols.size();
-        Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         if (Boolean.TRUE.equals(this.safeBool(market, "inverse", false)))
         {
             throw new NotSupported((this.id + " createOrders() is not supported for inverse swap markets")) ;
@@ -4504,7 +4504,7 @@ public class Bingx extends BingxApi
             // and JSON.parse can not handle them in JS, so we have to use .parseJson
             // however, when order has an attached SL/TP, their value types need extra parsing
             response = this.fixStringifiedJsonMembers(response);
-            Object parsedResponse = this.parseJson(response);
+            Map<String, Object> parsedResponse = this.parseJsonDict(response);
             response = parsedResponse;
         }
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
@@ -5236,7 +5236,7 @@ public class Bingx extends BingxApi
         List<Object> clientOrderIds = this.safeList(parameters, "clientOrderIds", null);
         Map<String, Object> paramsOmitted = this.omit(parameters, "clientOrderIds");
         Integer idsCount = ids.size();
-        Object idsToParse = ids;
+        List<?> idsToParse = ids;
         Boolean areClientOrderIds = (!java.util.Objects.equals(clientOrderIds, null));
         if (Boolean.TRUE.equals(areClientOrderIds))
         {
@@ -6916,7 +6916,7 @@ public class Bingx extends BingxApi
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{}};
-        Object fills = null;
+        List<Object> fills = null;
         Map<String, Object> response = null;
         Map<String, Object> paramsTrades = null;
         Pair<Object, Map<String, Object>> subTypeparamsSubTypeVariable = this.handleSubTypeAndParams("fetchMyTrades", market, parameters, null);
@@ -7912,9 +7912,9 @@ public class Bingx extends BingxApi
 
     public Map<String, Object> sign(String path, List<String> section, String method, Object parameters)
     {
-        String type = (String) (section == null || 0 >= ((List<?>)section).size() ? null : ((List<?>)section).get(0));
-        Object version = (section == null || 1 >= ((List<?>)section).size() ? null : ((List<?>)section).get(1));
-        Object access = (section == null || 2 >= ((List<?>)section).size() ? null : ((List<?>)section).get(2));
+        String type = (section == null || 0 >= section.size() ? null : section.get(0));
+        String version = (section == null || 1 >= section.size() ? null : section.get(1));
+        String access = (section == null || 2 >= section.size() ? null : section.get(2));
         Boolean isSandbox = this.safeBool(this.options, "sandboxMode", false);
         String url = (String) this.implodeHostname((type == null ? null : ((Map<String, Object>)this.urls.get("api")).get(type)));
         if (Boolean.TRUE.equals(isSandbox) && java.util.Objects.equals(url, null))
@@ -7933,8 +7933,8 @@ public class Bingx extends BingxApi
             {
                 type = "api/asset";
             }
-            version = (section == null || 2 >= ((List<?>)section).size() ? null : ((List<?>)section).get(2));
-            access = (section == null || 3 >= ((List<?>)section).size() ? null : ((List<?>)section).get(3));
+            version = (section == null || 2 >= section.size() ? null : section.get(2));
+            access = (section == null || 3 >= section.size() ? null : section.get(3));
         }
         List<String> flatAccountPaths = new ArrayList<String>(Arrays.asList("account/apiPermissions", "account/apiRestrictions"));
         if (!this.inArray(pathValue, flatAccountPaths))

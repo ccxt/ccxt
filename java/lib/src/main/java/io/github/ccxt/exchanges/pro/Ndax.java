@@ -360,7 +360,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax
                     this.ohlcvs.get(symbol).put(timeframe, stored);
                 }
                 Integer length = (stored == null ? 0 : stored.size());
-                Object previous = this.safeValue(stored, (((long) length) - 1L));
+                List<Object> previous = this.safeList(stored, (((long) length) - 1L), null);
                 Long previousTimestamp = this.safeInteger(previous, 0);
                 if (((length != null && length > 0)) && (!java.util.Objects.equals(previousTimestamp, null)) && (java.util.Objects.equals(previousTimestamp, candleTimestamp)))
                 {
@@ -420,7 +420,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax
             List<String> timeframes = new ArrayList<String>(((Map<String, Object>)this.safeDict(updates, marketId, new HashMap<String, Object>() {{}})).keySet());
             for (var j = 0; j < timeframes.size(); j++)
             {
-                Object timeframe = (timeframes == null || j < 0 || j >= timeframes.size() ? null : timeframes.get(j));
+                String timeframe = (timeframes == null || j < 0 || j >= timeframes.size() ? null : timeframes.get(j));
                 String messageHash = ((((name + ":") + timeframe) + ":") + marketId);
                 Map<String, Object> market = this.safeMarket(marketId, null, null, null);
                 String symbol = this.safeString(market, "symbol", "");

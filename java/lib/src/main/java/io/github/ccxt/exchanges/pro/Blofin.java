@@ -410,7 +410,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         {
             throw new ArgumentsRequired((this.id + " watchTickers() requires a list of symbols")) ;
         }
-        Object ticker = (this.watchMultipleWrapper(true, "tickers", "watchTickers", symbols, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultipleWrapperTyped(true, "tickers", "watchTickers", symbols, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -480,7 +480,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsList = this.marketSymbols(symbols, null, false, false, false);
-        Map<String, Object> firstMarket = this.market((symbolsList == null || 0 >= ((List<?>)symbolsList).size() ? null : ((List<?>)symbolsList).get(0)));
+        Map<String, Object> firstMarket = this.market((symbolsList == null || 0 >= symbolsList.size() ? null : symbolsList.get(0)));
         String channel = "tickers";
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters, null);
         String marketType = marketTypeparamsMarketTypeVariable.first();
@@ -599,7 +599,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        Object result = (this.watchMultipleWrapper(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters)).join();
+        List<Object> result = (this.<List<Object>>watchMultipleWrapperTyped(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters)).join();
         String symbol = this.safeString(result, 0, "");
         String timeframe = this.safeString(result, 1, "");
         Object candles = this.safeValue(result, 2);
@@ -850,7 +850,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         {
             channel = "orders-algo";
         }
-        Object orders = (this.watchMultipleWrapper(false, channel, "watchOrdersForSymbols", symbols, paramsOmitted)).join();
+        List<Object> orders = (this.<List<Object>>watchMultipleWrapperTyped(false, channel, "watchOrdersForSymbols", symbols, paramsOmitted)).join();
         // every symbol shares one orders cache, so filter by the requested symbols and count
         // per symbol only when exactly one is requested
         List<String> requestedSymbols = null;
@@ -865,10 +865,10 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
             }
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                countSymbol = (unifiedSymbols == null || 0 >= ((List<?>)unifiedSymbols).size() ? null : ((List<?>)unifiedSymbols).get(0));
+                countSymbol = (unifiedSymbols == null || 0 >= unifiedSymbols.size() ? null : unifiedSymbols.get(0));
             }
         }
-        Object newest = orders;
+        List<Object> newest = orders;
         Long limitResolved = limit;
         if (this.newUpdates)
         {
@@ -1152,6 +1152,12 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         String url = this.safeString(typeUrls, privateOrPublic);
         return (this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchMultipleWrapperTyped(Object isPublic, String channelName, String callerMethodName, Object symbolsArray, Map<String, Object> parameters)
+    {
+        return this.watchMultipleWrapper(isPublic, channelName, callerMethodName, symbolsArray, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     public CompletableFuture<Object> unsubscribeMultipleWrapper(String channelName, String callerMethodName, Object symbolsArray, Map<String, Object> parameters)

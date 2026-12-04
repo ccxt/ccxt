@@ -310,6 +310,12 @@ public class Xt extends io.github.ccxt.exchanges.Xt
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> subscribeTyped(String name, String access, String methodName, Map<String, Object> market, List<String> symbols, Map<String, Object> parameters)
+    {
+        return this.subscribe(name, access, methodName, market, symbols, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @ignore
      * @method
@@ -499,7 +505,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
         }
         if (!java.util.Objects.equals(name, null))
         {
-            Object tickers = (this.subscribe(name, "public", "watchTickers", market, symbols, parameters)).join();
+            Map<String, Object> tickers = (this.<Map<String, Object>>subscribeTyped(name, "public", "watchTickers", market, symbols, parameters)).join();
             if (this.newUpdates)
             {
                 return tickers;
@@ -1107,7 +1113,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(new ArrayList<Object>(Arrays.asList(position)), "symbol", symbols, false);
@@ -1277,7 +1283,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
         //        ]
         //    }
         //
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> firstTicker = this.safeDict(data, 0, null);
         String spotTest = this.safeString2(firstTicker, "cv", "aq");
         String tradeType = "contract";
@@ -1302,7 +1308,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 2 >= parts.size() ? null : parts.get(2));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             Map<String,Object> tickers = this.indexBy(this.filterByArray(newTickers, "symbol", symbols, false), "symbol");
@@ -2009,13 +2015,13 @@ public class Xt extends io.github.ccxt.exchanges.Xt
     public void handleUnSubscription(Client client, Map<String, Object> subscription)
     {
         List<Object> messageHashes = this.safeStringList(subscription, new ArrayList<Object>(Arrays.asList("messageHashes")));
-        List<Object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
+        List<String> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>(Arrays.asList()));
         if (!java.util.Objects.equals(messageHashes, null))
         {
             for (var j = 0; j < messageHashes.size(); j++)
             {
                 String unsubHash = (String) (messageHashes == null || j < 0 || j >= messageHashes.size() ? null : messageHashes.get(j));
-                String subHash = (String) (subMessageHashes == null || j < 0 || j >= subMessageHashes.size() ? null : subMessageHashes.get(j));
+                String subHash = (subMessageHashes == null || j < 0 || j >= subMessageHashes.size() ? null : subMessageHashes.get(j));
                 this.cleanUnsubscription(client, subHash, unsubHash, false);
             }
         }

@@ -1186,16 +1186,16 @@ public class Coinspot extends CoinspotApi
         String requestBody = null;
         Integer apiLength = api.size();
         Boolean isVersionedApi = (apiLength != null && apiLength > 1);
-        Object accessType = (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String accessType = (api == null || 0 >= api.size() ? null : api.get(0));
         if (Boolean.TRUE.equals(isVersionedApi))
         {
-            accessType = (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
+            accessType = (api == null || 1 >= api.size() ? null : api.get(1));
         }
         String endpoint = ("/" + this.implodeParams(path, parameters));
         String fullPath = endpoint;
         if (Boolean.TRUE.equals(isVersionedApi))
         {
-            fullPath = (("/" + (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0))) + endpoint);
+            fullPath = (("/" + (api == null || 0 >= api.size() ? null : api.get(0))) + endpoint);
         }
         String apiUrl = this.safeString(this.urls.get("api"), accessType);
         if (java.util.Objects.equals(apiUrl, null))

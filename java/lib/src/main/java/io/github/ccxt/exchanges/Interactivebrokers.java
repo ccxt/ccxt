@@ -2098,12 +2098,12 @@ public class Interactivebrokers extends InteractivebrokersApi
      * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
      * @returns {string[]} the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
      */
-    public CompletableFuture<Object> fetchCoinbaseDerivativesSymbols()
+    public CompletableFuture<List<Object>> fetchCoinbaseDerivativesSymbols()
     {
         return BaseExchange.supplyAsync(() -> this.fetchCoinbaseDerivativesSymbolsCore());
     }
 
-    private Object fetchCoinbaseDerivativesSymbolsCore()
+    private List<Object> fetchCoinbaseDerivativesSymbolsCore()
     {
 
         List<String> scanTypes = new ArrayList<String>(Arrays.asList("MOST_ACTIVE", "NOT_YET_TRADED_TODAY")); // these two ones cover all coinbase symbols
@@ -2177,7 +2177,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<Object> types = this.safeList(options, "types", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> cryptoCmeFutureSymbols = this.safeDict(options, "cryptoCmeFutureSymbols", new HashMap<String, Object>() {{}});
         Map<String, Object> cryptoCboeFutureSymbols = this.safeDict(options, "cryptoCboeFutureSymbols", new HashMap<String, Object>() {{}});
-        Object coinbaseDerivSymbols = (this.fetchCoinbaseDerivativesSymbols()).join();
+        List<Object> coinbaseDerivSymbols = (this.fetchCoinbaseDerivativesSymbols()).join();
         List<Object> cmeSymbols = new ArrayList<Object>(cryptoCmeFutureSymbols.keySet());
         List<Object> cfeSymbols = new ArrayList<Object>(cryptoCboeFutureSymbols.keySet());
         List<Object> targetSymbols = this.arraysConcat(new ArrayList<Object>(Arrays.asList(coinbaseDerivSymbols, cmeSymbols, cfeSymbols)));
@@ -3191,7 +3191,10 @@ public class Interactivebrokers extends InteractivebrokersApi
             contractSize = this.safeString(market, "multiplier"); // 0.1 BTC for MBT, 5 BTC for BRR
             if (!java.util.Objects.equals(expirationDate, null))
             {
-                String expiryDatetime = ((((((expirationDate == null ? null : ((String)expirationDate).substring(0, Math.min(4, ((String)expirationDate).length()))) + "-") + (expirationDate == null ? null : ((String)expirationDate).substring(Math.min(4, ((String)expirationDate).length()), Math.min(6, ((String)expirationDate).length())))) + "-") + (expirationDate == null ? null : ((String)expirationDate).substring(Math.min(6, ((String)expirationDate).length()), Math.min(8, ((String)expirationDate).length())))) + "T00:00:00Z");
+                String expiryDatetime = ((((((expirationDate == null ? null : ((String)expirationDate).substring(0,
+                    Math.min(4, ((String)expirationDate).length()))) + "-") + (expirationDate == null ? null : ((String)expirationDate).substring(Math.min(4, ((String)expirationDate).length()), Math.min(6,
+                    ((String)expirationDate).length())))) + "-") + (expirationDate == null ? null : ((String)expirationDate).substring(Math.min(6, ((String)expirationDate).length()), Math.min(8, ((String)expirationDate).length()))))
+                    + "T00:00:00Z");
                 expiry = this.parse8601(expiryDatetime);
             }
         } else if (Boolean.TRUE.equals(isBond))
@@ -3334,7 +3337,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             fieldsString = String.join(",", fieldsList);
         }
         List<String> readyFields = new ArrayList<String>(Arrays.asList("31", "84", "86"));
-        Object response = (this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, readyFields, query)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, readyFields, query)).join();
         //
         //     [
         //         {
@@ -3369,12 +3372,12 @@ public class Interactivebrokers extends InteractivebrokersApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} the raw snapshot items
      */
-    public CompletableFuture<Object> ibkrFetchSnapshot(Object symbols, String fields, List<?> readyFields, Map<String, Object> parameters)
+    public CompletableFuture<List<Object>> ibkrFetchSnapshot(Object symbols, String fields, List<?> readyFields, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.ibkrFetchSnapshotCore(symbols, fields, readyFields, parameters));
     }
 
-    private Object ibkrFetchSnapshotCore(Object symbols, String fields, List<?> readyFields, Map<String, Object> parameters)
+    private List<Object> ibkrFetchSnapshotCore(Object symbols, String fields, List<?> readyFields, Map<String, Object> parameters)
     {
 
         List<String> conids = new ArrayList<String>(Arrays.asList());
@@ -3468,7 +3471,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         String fields = this.safeString(parameters, "fields", "84,85,86,88");
         Map<String, Object> query = this.omit(parameters, "fields");
-        Object response = (this.ibkrFetchSnapshot(symbolsNormalized, fields, new ArrayList<Object>(Arrays.asList("84", "86")), query)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, fields, new ArrayList<Object>(Arrays.asList("84", "86")), query)).join();
         //
         //     [ { "84": "82836.00", "85": "0.00018171", "86": "82843.75", "88": "0.27167244", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -3503,7 +3506,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Object response = (this.ibkrFetchSnapshot(symbolsNormalized, "31", new ArrayList<Object>(Arrays.asList("31")), parameters)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "31", new ArrayList<Object>(Arrays.asList("31")), parameters)).join();
         //
         //     [ { "31": "82838.50", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -3553,7 +3556,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Object response = (this.ibkrFetchSnapshot(symbolsNormalized, "7635", new ArrayList<Object>(Arrays.asList("7635")), parameters)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "7635", new ArrayList<Object>(Arrays.asList("7635")), parameters)).join();
         //
         //     [ { "7635": "82840.25", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -3597,7 +3600,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             }
         }
         // 7697 futures open interest, 7638 option open interest, 31 last price for the open interest value
-        Object response = (this.ibkrFetchSnapshot(symbolsNormalized, "31,7697,7638", new ArrayList<Object>(Arrays.asList("7697", "7638")), parameters)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "31,7697,7638", new ArrayList<Object>(Arrays.asList("7697", "7638")), parameters)).join();
         //
         //     [ { "31": "82838.50", "7697": "12345", "conidEx": "770561201", "_updated": 1791449398940, "conid": 770561201 } ]
         //
@@ -3780,7 +3783,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         {
             maxLimit = configuredLimit;
         }
-        Object requestLimit = maxLimit;
+        Long requestLimit = maxLimit;
         if (!java.util.Objects.equals(limit, null))
         {
             requestLimit = Math.min(limit, maxLimit);
@@ -3804,7 +3807,7 @@ public class Interactivebrokers extends InteractivebrokersApi
                 }
             }
         }
-        request.put("period", this.ibkrPeriod(((long) duration), (Long) (requestLimit)));
+        request.put("period", this.ibkrPeriod(((long) duration), requestLimit));
         Map<String, Object> response = (this.webapiGetV1ApiIserverMarketdataHistory(this.extend(request, parameters))).join();
         //
         //     {
@@ -3890,7 +3893,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         {
             if (java.util.Objects.equals(length, 1))
             {
-                this.options.put("accountId", (accountIds == null || 0 >= ((List<?>)accountIds).size() ? null : ((List<?>)accountIds).get(0)));
+                this.options.put("accountId", (accountIds == null || 0 >= accountIds.size() ? null : accountIds.get(0)));
             } else
             {
                 throw new ExchangeError(("Multiple account IDs found, please set .options[\"accountId\"] to desired one from: " + String.join(", ", (List<String>)accountIds))) ;
@@ -4926,7 +4929,13 @@ public class Interactivebrokers extends InteractivebrokersApi
         if ((java.util.Objects.equals(timestamp, null)) && (!java.util.Objects.equals(orderTime, null)))
         {
             // YYMMDDhhmmss in UTC
-            String datetime = (((((((((((("20" + (orderTime == null ? null : ((String)orderTime).substring(0, Math.min(2, ((String)orderTime).length())))) + "-") + (orderTime == null ? null : ((String)orderTime).substring(Math.min(2, ((String)orderTime).length()), Math.min(4, ((String)orderTime).length())))) + "-") + (orderTime == null ? null : ((String)orderTime).substring(Math.min(4, ((String)orderTime).length()), Math.min(6, ((String)orderTime).length())))) + "T") + (orderTime == null ? null : ((String)orderTime).substring(Math.min(6, ((String)orderTime).length()), Math.min(8, ((String)orderTime).length())))) + ":") + (orderTime == null ? null : ((String)orderTime).substring(Math.min(8, ((String)orderTime).length()), Math.min(10, ((String)orderTime).length())))) + ":") + (orderTime == null ? null : ((String)orderTime).substring(Math.min(10, ((String)orderTime).length()), Math.min(12, ((String)orderTime).length())))) + "Z");
+            String datetime = (((((((((((("20" + (orderTime == null ? null : ((String)orderTime).substring(0, Math.min(2, ((String)orderTime).length())))) + "-")
+                + (orderTime == null ? null : ((String)orderTime).substring(Math.min(2, ((String)orderTime).length()), Math.min(4, ((String)orderTime).length())))) + "-")
+                + (orderTime == null ? null : ((String)orderTime).substring(Math.min(4, ((String)orderTime).length()), Math.min(6, ((String)orderTime).length())))) + "T")
+                + (orderTime == null ? null : ((String)orderTime).substring(Math.min(6, ((String)orderTime).length()), Math.min(8, ((String)orderTime).length())))) + ":")
+                + (orderTime == null ? null : ((String)orderTime).substring(Math.min(8, ((String)orderTime).length()), Math.min(10, ((String)orderTime).length())))) + ":")
+                + (orderTime == null ? null : ((String)orderTime).substring(Math.min(10, ((String)orderTime).length()), Math.min(12, ((String)orderTime).length()))))
+                + "Z");
             timestamp = this.parse8601(datetime);
         }
         String rawType = this.safeString2(order, "origOrderType", "order_type");
@@ -5491,7 +5500,7 @@ public class Interactivebrokers extends InteractivebrokersApi
      */
     public String ibkrImplodePath(String path, Map<String, Object> parameters)
     {
-        List<Object> segments = new ArrayList<Object>(Arrays.asList(path.split(java.util.regex.Pattern.quote("/"))));
+        List<String> segments = new ArrayList<String>(Arrays.asList(path.split(java.util.regex.Pattern.quote("/"))));
         List<String> imploded = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < segments.size(); i++)
         {
@@ -5519,7 +5528,7 @@ public class Interactivebrokers extends InteractivebrokersApi
      */
     public Object ibkrPathParams(String path)
     {
-        List<Object> segments = new ArrayList<Object>(Arrays.asList(path.split(java.util.regex.Pattern.quote("/"))));
+        List<String> segments = new ArrayList<String>(Arrays.asList(path.split(java.util.regex.Pattern.quote("/"))));
         List<Object> pathParams = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < segments.size(); i++)
         {
@@ -5543,7 +5552,7 @@ public class Interactivebrokers extends InteractivebrokersApi
      */
     public String ibkrGatewayBaseUrl(String baseUrl, String gatewayUrl)
     {
-        Object gateway = gatewayUrl;
+        String gateway = gatewayUrl;
         if (!((String)gateway).endsWith("/"))
         {
             gateway = (gateway + "/");
@@ -5605,7 +5614,7 @@ public class Interactivebrokers extends InteractivebrokersApi
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
         String implodedPath = this.ibkrImplodePath(path, (Map<String, Object>) (parameters));
-        String apiBase = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiBase = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiBase, "");
         String baseUrl = (apiUrl + implodedPath);
         String url = baseUrl;

@@ -116,6 +116,12 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPublicMultipleTyped(Object symbols, String channel, Map<String, Object> parameters)
+    {
+        return this.watchPublicMultiple(symbols, channel, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @method
      * @name upbit#watchTicker
@@ -154,7 +160,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
     private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        Object newTickers = (this.watchPublicMultiple(symbols, "ticker", new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchPublicMultipleTyped(symbols, "ticker", new HashMap<String, Object>() {{}})).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -802,7 +808,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
             Map<String, Object> parsedFee = this.safeDict(parsed, "fee", null);
             if (java.util.Objects.equals(parsedFee, null))
             {
-                Object fee = this.safeValue(order, "fee");
+                Map<String, Object> fee = this.safeDict(order, "fee", null);
                 if (!java.util.Objects.equals(fee, null))
                 {
                     parsed.put("fee", fee);

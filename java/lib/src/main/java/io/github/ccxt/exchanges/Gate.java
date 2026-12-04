@@ -1853,8 +1853,18 @@ public class Gate extends GateApi
                     put( "maker", Gate.this.parseNumber("0.002") );
                     put( "taker", Gate.this.parseNumber("0.002") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.5, 0.00185)), new ArrayList<Object>(Arrays.asList(3.0, 0.00175)), new ArrayList<Object>(Arrays.asList(6.0, 0.00165)), new ArrayList<Object>(Arrays.asList(12.5, 0.00155)), new ArrayList<Object>(Arrays.asList(25.0, 0.00145)), new ArrayList<Object>(Arrays.asList(75.0, 0.00135)), new ArrayList<Object>(Arrays.asList(200.0, 0.00125)), new ArrayList<Object>(Arrays.asList(500.0, 0.00115)), new ArrayList<Object>(Arrays.asList(1250.0, 0.00105)), new ArrayList<Object>(Arrays.asList(2500.0, 0.00095)), new ArrayList<Object>(Arrays.asList(3000.0, 0.00085)), new ArrayList<Object>(Arrays.asList(6000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(11000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(20000.0, 0.00055)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00055)), new ArrayList<Object>(Arrays.asList(75000.0, 0.00055)))) );
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.5, 0.00195)), new ArrayList<Object>(Arrays.asList(3.0, 0.00185)), new ArrayList<Object>(Arrays.asList(6.0, 0.00175)), new ArrayList<Object>(Arrays.asList(12.5, 0.00165)), new ArrayList<Object>(Arrays.asList(25.0, 0.00155)), new ArrayList<Object>(Arrays.asList(75.0, 0.00145)), new ArrayList<Object>(Arrays.asList(200.0, 0.00135)), new ArrayList<Object>(Arrays.asList(500.0, 0.00125)), new ArrayList<Object>(Arrays.asList(1250.0, 0.00115)), new ArrayList<Object>(Arrays.asList(2500.0, 0.00105)), new ArrayList<Object>(Arrays.asList(3000.0, 0.00095)), new ArrayList<Object>(Arrays.asList(6000.0, 0.00085)), new ArrayList<Object>(Arrays.asList(11000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(20000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(75000.0, 0.00065)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.5, 0.00185)),
+                            new ArrayList<Object>(Arrays.asList(3.0, 0.00175)), new ArrayList<Object>(Arrays.asList(6.0, 0.00165)), new ArrayList<Object>(Arrays.asList(12.5, 0.00155)),
+                            new ArrayList<Object>(Arrays.asList(25.0, 0.00145)), new ArrayList<Object>(Arrays.asList(75.0, 0.00135)), new ArrayList<Object>(Arrays.asList(200.0, 0.00125)),
+                            new ArrayList<Object>(Arrays.asList(500.0, 0.00115)), new ArrayList<Object>(Arrays.asList(1250.0, 0.00105)), new ArrayList<Object>(Arrays.asList(2500.0, 0.00095)),
+                            new ArrayList<Object>(Arrays.asList(3000.0, 0.00085)), new ArrayList<Object>(Arrays.asList(6000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(11000.0, 0.00065)),
+                            new ArrayList<Object>(Arrays.asList(20000.0, 0.00055)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00055)), new ArrayList<Object>(Arrays.asList(75000.0, 0.00055)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.5, 0.00195)),
+                            new ArrayList<Object>(Arrays.asList(3.0, 0.00185)), new ArrayList<Object>(Arrays.asList(6.0, 0.00175)), new ArrayList<Object>(Arrays.asList(12.5, 0.00165)),
+                            new ArrayList<Object>(Arrays.asList(25.0, 0.00155)), new ArrayList<Object>(Arrays.asList(75.0, 0.00145)), new ArrayList<Object>(Arrays.asList(200.0, 0.00135)),
+                            new ArrayList<Object>(Arrays.asList(500.0, 0.00125)), new ArrayList<Object>(Arrays.asList(1250.0, 0.00115)), new ArrayList<Object>(Arrays.asList(2500.0, 0.00105)),
+                            new ArrayList<Object>(Arrays.asList(3000.0, 0.00095)), new ArrayList<Object>(Arrays.asList(6000.0, 0.00085)), new ArrayList<Object>(Arrays.asList(11000.0, 0.00075)),
+                            new ArrayList<Object>(Arrays.asList(20000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00065)), new ArrayList<Object>(Arrays.asList(75000.0, 0.00065)))) );
                     }} );
                 }} );
                 put( "swap", new HashMap<String, Object>() {{
@@ -1864,8 +1874,18 @@ public class Gate extends GateApi
                     put( "maker", Gate.this.parseNumber("0.0") );
                     put( "taker", Gate.this.parseNumber("0.0005") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0000)), new ArrayList<Object>(Arrays.asList(1.5, -0.00005)), new ArrayList<Object>(Arrays.asList(3.0, -0.00005)), new ArrayList<Object>(Arrays.asList(6.0, -0.00005)), new ArrayList<Object>(Arrays.asList(12.5, -0.00005)), new ArrayList<Object>(Arrays.asList(25.0, -0.00005)), new ArrayList<Object>(Arrays.asList(75.0, -0.00005)), new ArrayList<Object>(Arrays.asList(200.0, -0.00005)), new ArrayList<Object>(Arrays.asList(500.0, -0.00005)), new ArrayList<Object>(Arrays.asList(1250.0, -0.00005)), new ArrayList<Object>(Arrays.asList(2500.0, -0.00005)), new ArrayList<Object>(Arrays.asList(3000.0, -0.00008)), new ArrayList<Object>(Arrays.asList(6000.0, -0.01000)), new ArrayList<Object>(Arrays.asList(11000.0, -0.01002)), new ArrayList<Object>(Arrays.asList(20000.0, -0.01005)), new ArrayList<Object>(Arrays.asList(40000.0, -0.02000)), new ArrayList<Object>(Arrays.asList(75000.0, -0.02005)))) );
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.00050)), new ArrayList<Object>(Arrays.asList(1.5, 0.00048)), new ArrayList<Object>(Arrays.asList(3.0, 0.00046)), new ArrayList<Object>(Arrays.asList(6.0, 0.00044)), new ArrayList<Object>(Arrays.asList(12.5, 0.00042)), new ArrayList<Object>(Arrays.asList(25.0, 0.00040)), new ArrayList<Object>(Arrays.asList(75.0, 0.00038)), new ArrayList<Object>(Arrays.asList(200.0, 0.00036)), new ArrayList<Object>(Arrays.asList(500.0, 0.00034)), new ArrayList<Object>(Arrays.asList(1250.0, 0.00032)), new ArrayList<Object>(Arrays.asList(2500.0, 0.00030)), new ArrayList<Object>(Arrays.asList(3000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(6000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(11000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(20000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(75000.0, 0.00030)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0000)), new ArrayList<Object>(Arrays.asList(1.5, -0.00005)),
+                            new ArrayList<Object>(Arrays.asList(3.0, -0.00005)), new ArrayList<Object>(Arrays.asList(6.0, -0.00005)), new ArrayList<Object>(Arrays.asList(12.5, -0.00005)),
+                            new ArrayList<Object>(Arrays.asList(25.0, -0.00005)), new ArrayList<Object>(Arrays.asList(75.0, -0.00005)), new ArrayList<Object>(Arrays.asList(200.0, -0.00005)),
+                            new ArrayList<Object>(Arrays.asList(500.0, -0.00005)), new ArrayList<Object>(Arrays.asList(1250.0, -0.00005)), new ArrayList<Object>(Arrays.asList(2500.0, -0.00005)),
+                            new ArrayList<Object>(Arrays.asList(3000.0, -0.00008)), new ArrayList<Object>(Arrays.asList(6000.0, -0.01000)), new ArrayList<Object>(Arrays.asList(11000.0, -0.01002)),
+                            new ArrayList<Object>(Arrays.asList(20000.0, -0.01005)), new ArrayList<Object>(Arrays.asList(40000.0, -0.02000)), new ArrayList<Object>(Arrays.asList(75000.0, -0.02005)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.00050)), new ArrayList<Object>(Arrays.asList(1.5, 0.00048)),
+                            new ArrayList<Object>(Arrays.asList(3.0, 0.00046)), new ArrayList<Object>(Arrays.asList(6.0, 0.00044)), new ArrayList<Object>(Arrays.asList(12.5, 0.00042)),
+                            new ArrayList<Object>(Arrays.asList(25.0, 0.00040)), new ArrayList<Object>(Arrays.asList(75.0, 0.00038)), new ArrayList<Object>(Arrays.asList(200.0, 0.00036)),
+                            new ArrayList<Object>(Arrays.asList(500.0, 0.00034)), new ArrayList<Object>(Arrays.asList(1250.0, 0.00032)), new ArrayList<Object>(Arrays.asList(2500.0, 0.00030)),
+                            new ArrayList<Object>(Arrays.asList(3000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(6000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(11000.0, 0.00030)),
+                            new ArrayList<Object>(Arrays.asList(20000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00030)), new ArrayList<Object>(Arrays.asList(75000.0, 0.00030)))) );
                     }} );
                 }} );
             }} );
@@ -5971,7 +5991,7 @@ public class Gate extends GateApi
             ordersRequests.add(orderRequest);
         }
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
-        Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         if (Boolean.TRUE.equals((this.safeBool(market, "future", false))) || Boolean.TRUE.equals((this.safeBool(market, "option", false))))
         {
             throw new NotSupported((this.id + " createOrders() does not support futures or options markets")) ;
@@ -6102,7 +6122,7 @@ public class Gate extends GateApi
             }
         }
         Boolean priceIsUndefined = (java.util.Objects.equals(price, null));
-        Object priceResolved = price;
+        Number priceResolved = price;
         Boolean zeroPrice = Boolean.TRUE.equals(isMarketOrder) && (java.util.Objects.equals(contract, true));
         if (Boolean.TRUE.equals(zeroPrice))
         {
@@ -7447,7 +7467,7 @@ public class Gate extends GateApi
             for (var i = 0; i < response.size(); i++)
             {
                 Map<String, Object> responseEntry = this.safeDict(response, i, new HashMap<String, Object>() {{}});
-                Object ordersInner = this.safeValue(responseEntry, "orders");
+                List<Object> ordersInner = this.safeList(responseEntry, "orders", null);
                 spotResult = this.arrayConcat(spotResult, ordersInner);
             }
             result = spotResult;
@@ -8374,7 +8394,7 @@ public class Gate extends GateApi
             Integer symbolsLength = symbolsNormalized.size();
             if ((symbolsLength != null && symbolsLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchPositions", market, parameters, null);
@@ -8664,7 +8684,7 @@ public class Gate extends GateApi
         {
             return this.parseEmulatedLeverageTiers((Map<String, Object>) (info), market);
         }
-        Object minNotional = 0;
+        Number minNotional = 0;
         List<Object> tiers = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < ((List<?>)info).size(); i++)
         {
@@ -9056,8 +9076,8 @@ public class Gate extends GateApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String authentication = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)); // public, private
-        String type = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1)); // spot, margin, future, delivery
+        String authentication = (api == null || 0 >= api.size() ? null : api.get(0)); // public, private
+        String type = (api == null || 1 >= api.size() ? null : api.get(1)); // spot, margin, future, delivery
         Object query = this.omit(parameters, this.extractParams(path));
         String pathImploded = "";
         String bodyJson = null;
@@ -10807,7 +10827,7 @@ public class Gate extends GateApi
             Integer symbolsLength = symbols.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+                market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
             }
         }
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchPositionsHistory", market, parameters, "swap");

@@ -853,7 +853,7 @@ public class Gemini extends GeminiApi
             throw new NotSupported(error) ;
         }
         String table = this.safeString(tables, 1, "");
-        List<Object> rows = new ArrayList<Object>(Arrays.asList(((String)table).split(java.util.regex.Pattern.quote("\n<tr>\n")))); // eslint-disable-line quotes
+        List<String> rows = new ArrayList<String>(Arrays.asList(((String)table).split(java.util.regex.Pattern.quote("\n<tr>\n")))); // eslint-disable-line quotes
         Integer numRows = rows.size();
         if (((numRows == null || numRows < 2)))
         {
@@ -1187,7 +1187,7 @@ public class Gemini extends GeminiApi
                 }
             } else
             {
-                Object quoteCurrenciesOption = this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new ArrayList<Object>(Arrays.asList()));
+                List<Object> quoteCurrenciesOption = this.handleOptionList("fetchMarketsFromAPI", "quoteCurrencies", new ArrayList<Object>(Arrays.asList()));
                 List<Object> quoteCurrencies = new ArrayList<Object>(Arrays.asList());
                 List<Object> quoteCurrenciesList = this.safeStringList(new ArrayList<Object>(Arrays.asList(quoteCurrenciesOption)), new ArrayList<Object>(Arrays.asList(0)));
                 if (!java.util.Objects.equals(quoteCurrenciesList, null))
@@ -2611,7 +2611,7 @@ public class Gemini extends GeminiApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String url = ("/" + this.implodeParams(path, parameters));
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Map<String, Object> headersSigned = null;

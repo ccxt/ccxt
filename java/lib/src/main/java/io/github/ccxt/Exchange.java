@@ -405,7 +405,8 @@ public CompletableFuture<Order> closePosition(String symbol, String side, Map<St
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
-        if ((!java.util.Objects.equals(this.has.get("createMarketOrderWithCostWs"), null) && !java.util.Objects.equals(this.has.get("createMarketOrderWithCostWs"), false)) || ((!java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCostWs"), null) && !java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCostWs"), false)) && (!java.util.Objects.equals(this.has.get("createMarketSellOrderWithCostWs"), null) && !java.util.Objects.equals(this.has.get("createMarketSellOrderWithCostWs"), false))))
+        if ((!java.util.Objects.equals(this.has.get("createMarketOrderWithCostWs"), null) && !java.util.Objects.equals(this.has.get("createMarketOrderWithCostWs"), false))
+            || ((!java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCostWs"), null) && !java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCostWs"), false)) && (!java.util.Objects.equals(this.has.get("createMarketSellOrderWithCostWs"), null) && !java.util.Objects.equals(this.has.get("createMarketSellOrderWithCostWs"), false))))
         {
             return (this.createOrderWs(symbol, "market", side, (Double) (cost), 1.0, parameters)).join();
         }
@@ -1318,7 +1319,8 @@ public CompletableFuture<Order> closePosition(String symbol, String side, Map<St
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
-        if ((!java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), false)) || ((!java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), false)) && (!java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), false))))
+        if ((!java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketOrderWithCost"), false))
+            || ((!java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketBuyOrderWithCost"), false)) && (!java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), null) && !java.util.Objects.equals(this.has.get("createMarketSellOrderWithCost"), false))))
         {
             return (this.createOrder(symbol, "market", side, cost, 1.0, parameters)).join();
         }

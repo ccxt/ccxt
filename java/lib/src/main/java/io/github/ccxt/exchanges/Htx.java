@@ -4876,7 +4876,7 @@ public class Htx extends HtxApi
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         List<Object> dataRows = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        Object data = this.safeValue(response, "data");
+        Map<String, Object> data = this.safeDict(response, "data", null);
         if (Boolean.TRUE.equals(isMultiAssetMode) || (Boolean.TRUE.equals(linear) && (Boolean.TRUE.equals(swap) || Boolean.TRUE.equals(future))))
         {
             List<Object> details = this.safeList(data, "details", new ArrayList<Object>(Arrays.asList()));
@@ -4901,7 +4901,7 @@ public class Htx extends HtxApi
                 for (var i = 0; i < dataRows.size(); i++)
                 {
                     Map<String, Object> entry = this.safeDict(dataRows, i, null);
-                    List<Object> balances = this.safeList(entry, "list", new ArrayList<Object>(Arrays.asList()));
+                    List<Map<String, Object>> balances = this.safeList(entry, "list", new ArrayList<Object>(Arrays.asList()));
                     Map<String, Object> subResult = new HashMap<String, Object>() {{}};
                     for (var j = 0; j < balances.size(); j++)
                     {
@@ -4923,7 +4923,7 @@ public class Htx extends HtxApi
                 result = this.safeBalance(result);
             } else
             {
-                List<Object> balances = this.safeList(data, "list", new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> balances = this.safeList(data, "list", new ArrayList<Object>(Arrays.asList()));
                 for (var i = 0; i < balances.size(); i++)
                 {
                     Map<String, Object> balance = (Map<String, Object>) (balances == null || i < 0 || i >= balances.size() ? null : balances.get(i));
@@ -7856,7 +7856,7 @@ public class Htx extends HtxApi
                 success = successList;
             }
         }
-        List<Object> failed = (List<Object>) this.safeList2(orders, "errors", "failed", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> failed = this.safeList2(orders, "errors", "failed", new ArrayList<Object>(Arrays.asList()));
         List<Map<String, Object>> data = this.safeList(orders, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
@@ -7880,7 +7880,7 @@ public class Htx extends HtxApi
         }
         for (var i = 0; i < failed.size(); i++)
         {
-            Object order = (failed == null || i < 0 || i >= failed.size() ? null : failed.get(i));
+            Map<String, Object> order = (failed == null || i < 0 || i >= failed.size() ? null : failed.get(i));
             result.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", order );
                 put( "id", Htx.this.safeString2(order, "order-id", "order_id") );
@@ -9028,7 +9028,7 @@ public class Htx extends HtxApi
         {
             throw new NotSupported((this.id + " fetchFundingRateHistory() supports inverse and linear swaps only")) ;
         }
-        Object data = this.safeValue(response, "data");
+        Map<String, Object> data = this.safeDict(response, "data", null);
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         if (Boolean.TRUE.equals(this.safeBool(market, "linear", false)))
         {
@@ -9432,7 +9432,7 @@ public class Htx extends HtxApi
         if (java.util.Objects.equals(apiLength, 1))
         {
             // signing implementation for the old endpoints
-            String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+            String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
             if ((java.util.Objects.equals(apiName, "public")) || (java.util.Objects.equals(apiName, "private")))
             {
                 url = (url + this.version);
@@ -9505,7 +9505,7 @@ public class Htx extends HtxApi
         {
             // signing implementation for the new endpoints
             // const [ type, access ] = api;
-            String type = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+            String type = (api == null || 0 >= api.size() ? null : api.get(0));
             String access = this.safeString(api, 1);
             String levelOneNestedPath = this.safeString(api, 2);
             String levelTwoNestedPath = this.safeString(api, 3);
@@ -10107,7 +10107,7 @@ public class Htx extends HtxApi
                 throw new NotSupported((this.id + " fetchPositions() not support this market type")) ;
             }
         }
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(response, "ts");
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
@@ -10486,7 +10486,8 @@ public class Htx extends HtxApi
     private Object fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "1h") && !java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "4h") && !java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "12h") && !java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "1d"))
+        if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "1h") && !java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "4h")
+            && !java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "12h") && !java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1h"), "1d"))
         {
             throw new BadRequest((this.id + " fetchOpenInterestHistory cannot only use the 1h, 4h, 12h and 1d timeframe")) ;
         }

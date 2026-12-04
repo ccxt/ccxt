@@ -1517,8 +1517,16 @@ public class Kucoin extends KucoinApi
                     put( "taker", Kucoin.this.parseNumber("0.001") );
                     put( "maker", Kucoin.this.parseNumber("0.001") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.001)), new ArrayList<Object>(Arrays.asList(200.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(2000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(15000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(25000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00035)), new ArrayList<Object>(Arrays.asList(60000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(80000.0, 0.00025)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.0009)), new ArrayList<Object>(Arrays.asList(200.0, 0.0007)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(2000.0, 0.0)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0)), new ArrayList<Object>(Arrays.asList(15000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(25000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(40000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(60000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(80000.0, -0.00005)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.001)),
+                            new ArrayList<Object>(Arrays.asList(200.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0007)),
+                            new ArrayList<Object>(Arrays.asList(2000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0005)),
+                            new ArrayList<Object>(Arrays.asList(15000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(25000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00035)),
+                            new ArrayList<Object>(Arrays.asList(60000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(80000.0, 0.00025)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.0009)),
+                            new ArrayList<Object>(Arrays.asList(200.0, 0.0007)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0003)),
+                            new ArrayList<Object>(Arrays.asList(2000.0, 0.0)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(15000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(25000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(40000.0, -0.00005)),
+                            new ArrayList<Object>(Arrays.asList(60000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(80000.0, -0.00005)))) );
                     }} );
                 }} );
                 put( "spot", new HashMap<String, Object>() {{
@@ -1527,8 +1535,16 @@ public class Kucoin extends KucoinApi
                     put( "taker", Kucoin.this.parseNumber("0.001") );
                     put( "maker", Kucoin.this.parseNumber("0.001") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.001)), new ArrayList<Object>(Arrays.asList(200.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(2000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(15000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(25000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00035)), new ArrayList<Object>(Arrays.asList(60000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(80000.0, 0.00025)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.0009)), new ArrayList<Object>(Arrays.asList(200.0, 0.0007)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(2000.0, 0.0)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0)), new ArrayList<Object>(Arrays.asList(15000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(25000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(40000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(60000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(80000.0, -0.00005)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.001)),
+                            new ArrayList<Object>(Arrays.asList(200.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0007)),
+                            new ArrayList<Object>(Arrays.asList(2000.0, 0.0007)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0005)),
+                            new ArrayList<Object>(Arrays.asList(15000.0, 0.00045)), new ArrayList<Object>(Arrays.asList(25000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(40000.0, 0.00035)),
+                            new ArrayList<Object>(Arrays.asList(60000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(80000.0, 0.00025)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(50.0, 0.0009)),
+                            new ArrayList<Object>(Arrays.asList(200.0, 0.0007)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0003)),
+                            new ArrayList<Object>(Arrays.asList(2000.0, 0.0)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(15000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(25000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(40000.0, -0.00005)),
+                            new ArrayList<Object>(Arrays.asList(60000.0, -0.00005)), new ArrayList<Object>(Arrays.asList(80000.0, -0.00005)))) );
                     }} );
                 }} );
                 put( "contract", new HashMap<String, Object>() {{
@@ -1537,8 +1553,16 @@ public class Kucoin extends KucoinApi
                     put( "taker", Kucoin.this.parseNumber("0.0006") );
                     put( "maker", Kucoin.this.parseNumber("0.0002") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0006)), new ArrayList<Object>(Arrays.asList(50.0, 0.0006)), new ArrayList<Object>(Arrays.asList(200.0, 0.0006)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(2000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(4000.0, 0.00038)), new ArrayList<Object>(Arrays.asList(8000.0, 0.00035)), new ArrayList<Object>(Arrays.asList(15000.0, 0.00032)), new ArrayList<Object>(Arrays.asList(25000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(40000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(60000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(80000.0, 0.0003)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.02)), new ArrayList<Object>(Arrays.asList(50.0, 0.015)), new ArrayList<Object>(Arrays.asList(200.0, 0.01)), new ArrayList<Object>(Arrays.asList(500.0, 0.01)), new ArrayList<Object>(Arrays.asList(1000.0, 0.01)), new ArrayList<Object>(Arrays.asList(2000.0, 0.0)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0)), new ArrayList<Object>(Arrays.asList(15000.0, -0.003)), new ArrayList<Object>(Arrays.asList(25000.0, -0.006)), new ArrayList<Object>(Arrays.asList(40000.0, -0.009)), new ArrayList<Object>(Arrays.asList(60000.0, -0.012)), new ArrayList<Object>(Arrays.asList(80000.0, -0.015)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0006)), new ArrayList<Object>(Arrays.asList(50.0, 0.0006)),
+                            new ArrayList<Object>(Arrays.asList(200.0, 0.0006)), new ArrayList<Object>(Arrays.asList(500.0, 0.0005)), new ArrayList<Object>(Arrays.asList(1000.0, 0.0004)),
+                            new ArrayList<Object>(Arrays.asList(2000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(4000.0, 0.00038)), new ArrayList<Object>(Arrays.asList(8000.0, 0.00035)),
+                            new ArrayList<Object>(Arrays.asList(15000.0, 0.00032)), new ArrayList<Object>(Arrays.asList(25000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(40000.0, 0.0003)),
+                            new ArrayList<Object>(Arrays.asList(60000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(80000.0, 0.0003)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.02)), new ArrayList<Object>(Arrays.asList(50.0, 0.015)),
+                            new ArrayList<Object>(Arrays.asList(200.0, 0.01)), new ArrayList<Object>(Arrays.asList(500.0, 0.01)), new ArrayList<Object>(Arrays.asList(1000.0, 0.01)),
+                            new ArrayList<Object>(Arrays.asList(2000.0, 0.0)), new ArrayList<Object>(Arrays.asList(4000.0, 0.0)), new ArrayList<Object>(Arrays.asList(8000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(15000.0, -0.003)), new ArrayList<Object>(Arrays.asList(25000.0, -0.006)), new ArrayList<Object>(Arrays.asList(40000.0, -0.009)),
+                            new ArrayList<Object>(Arrays.asList(60000.0, -0.012)), new ArrayList<Object>(Arrays.asList(80000.0, -0.015)))) );
                     }} );
                 }} );
                 put( "funding", new HashMap<String, Object>() {{
@@ -2340,7 +2364,7 @@ public class Kucoin extends KucoinApi
             {
                 continue;
             }
-            List<Object> idParts = new ArrayList<Object>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("-"))));
+            List<String> idParts = new ArrayList<String>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("-"))));
             String baseId = (String) (idParts == null || 0 >= idParts.size() ? null : idParts.get(0));
             String quoteId = (String) (idParts == null || 1 >= idParts.size() ? null : idParts.get(1));
             String base = this.safeCurrencyCode(baseId, null);
@@ -2925,7 +2949,7 @@ public class Kucoin extends KucoinApi
             //
             response = (this.publicGetCurrencies(paramsUta)).join();
         }
-        Object brokenCurrencies = this.handleOption("fetchCurrencies", "brokenCurrencies", new ArrayList<Object>(Arrays.asList()));
+        List<Object> brokenCurrencies = this.handleOptionList("fetchCurrencies", "brokenCurrencies", new ArrayList<Object>(Arrays.asList()));
         Object filteredCurrencies = this.filterOutByArray(this.safeList(response, "data", new ArrayList<Object>(Arrays.asList())), "currency", brokenCurrencies, true); // remove broken entries
         return this.parseCurrencies(filteredCurrencies);
 
@@ -9354,7 +9378,7 @@ public class Kucoin extends KucoinApi
         String txid = null;
         if (!java.util.Objects.equals(walletTxId, null))
         {
-            List<Object> txidParts = new ArrayList<Object>(Arrays.asList(((String)walletTxId).split(java.util.regex.Pattern.quote("@"))));
+            List<String> txidParts = new ArrayList<String>(Arrays.asList(((String)walletTxId).split(java.util.regex.Pattern.quote("@"))));
             Integer numTxidParts = txidParts.size();
             if ((numTxidParts != null && numTxidParts > 1))
             {
@@ -12836,7 +12860,7 @@ public class Kucoin extends KucoinApi
             Integer length = symbolsNormalized.size();
             if (java.util.Objects.equals(length, 1))
             {
-                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -14135,7 +14159,7 @@ public class Kucoin extends KucoinApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         //
         // the v2 URL is https://openapi-v2.kucoin.com/api/v1/endpoint
         //                                ↑                 ↑

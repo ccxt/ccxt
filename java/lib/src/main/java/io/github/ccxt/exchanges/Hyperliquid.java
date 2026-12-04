@@ -466,7 +466,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "type", "exchangeStatus" );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     {
         //         "status": "ok"
@@ -503,7 +503,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "type", "exchangeStatus" );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         // { specialStatuses: null, time: '1764617438643' }
         //
@@ -534,7 +534,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "type", "spotMeta" );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     [
         //         {
@@ -675,7 +675,7 @@ public class Hyperliquid extends HyperliquidApi
     private List<Object> fetchHip3MarketsCore(Map<String, Object> parameters)
     {
 
-        Object fetchDexesResponse = (this.publicPostInfo(new HashMap<String, Object>() {{
+        List<Object> fetchDexesResponse = (this.<List<Object>>callAsync("publicPostInfo", new HashMap<String, Object>() {{
             put( "type", "perpDexs" );
         }})).join();
         List<Object> fetchDexes = this.infoList(fetchDexesResponse);
@@ -845,7 +845,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "type", "metaAndAssetCtxs" );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     [
         //         {
@@ -967,7 +967,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "type", "spotMetaAndAssetCtxs" );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         // [
         //     {
@@ -1309,16 +1309,16 @@ public class Hyperliquid extends HyperliquidApi
         Pair<String, Map<String, Object>> marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("fetchBalance", paramsMarketType, null);
         String marginMode = marginModeparamsMarginModeVariable.first();
         Map<String, Object> paramsMarginMode = marginModeparamsMarginModeVariable.second();
-        var isUnifiedEnabledparamsValueVariable = (this.isUnifiedEnabled("fetchBalance", userAddress, shouldRefresh, paramsMarginMode)).join();
-        var isUnifiedEnabled = ((List<Object>) isUnifiedEnabledparamsValueVariable).get(0);
-        var paramsValue = ((List<Object>) isUnifiedEnabledparamsValueVariable).get(1);
+        Pair<Boolean, Map<String, Object>> isUnifiedEnabledparamsValueVariable = (this.isUnifiedEnabled("fetchBalance", userAddress, shouldRefresh, paramsMarginMode)).join();
+        Boolean isUnifiedEnabled = isUnifiedEnabledparamsValueVariable.first();
+        Map<String, Object> paramsValue = isUnifiedEnabledparamsValueVariable.second();
         String dex = this.safeString(paramsValue, "dex");
         Boolean isSpot = ((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(isUnifiedEnabled, true))) && (java.util.Objects.equals(dex, null));
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "type", ((Boolean.TRUE.equals(isSpot))) ? "spotClearinghouseState" : "clearinghouseState" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsValue))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsValue))).join();
         //
         //     {
         //         "assetPositions": [],
@@ -1426,7 +1426,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "l2Book" );
             put( "coin", ((Boolean.TRUE.equals((Hyperliquid.this.safeBool(market, "swap", false))))) ? Hyperliquid.this.safeString(market, "baseName") : market.get("id") );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     {
         //         "coin": "ETH",
@@ -1590,7 +1590,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> paramsMethod = this.safeDict(this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs"), 1, new HashMap<String, Object>() {{}});
         if (java.util.Objects.equals(method, "predictedFundings"))
         {
-            Object predictedResponse = (this.publicPostInfo(this.extend(new HashMap<String, Object>() {{
+            List<Object> predictedResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(new HashMap<String, Object>() {{
                 put( "type", "predictedFundings" );
             }}, paramsMethod))).join();
             //
@@ -1633,7 +1633,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("dex", dexName);
         }
-        Object response = (this.publicPostInfo(this.extend(request, paramsMethod))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsMethod))).join();
         //
         //     [
         //         {
@@ -1833,7 +1833,7 @@ public class Hyperliquid extends HyperliquidApi
         Long until = this.safeInteger(parameters, "until", this.milliseconds());
         Boolean useTail = java.util.Objects.equals(since, null);
         Long originalSince = since;
-        Object startTime = since;
+        Number startTime = since;
         if (java.util.Objects.equals(since, null))
         {
             if (!java.util.Objects.equals(limit, null))
@@ -1862,7 +1862,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "candleSnapshot" );
             put( "req", req );
         }};
-        Object candlesResponse = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> candlesResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> candles = this.infoList(candlesResponse);
         //
         //     [
@@ -1956,7 +1956,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("endTime", until);
         }
-        Object fillsResponse = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> fillsResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> fills = this.infoList(fillsResponse);
         //
         //     [
@@ -2001,7 +2001,7 @@ public class Hyperliquid extends HyperliquidApi
     {
         Map<String, Object> market = this.market(symbol);
         String priceStr = this.numberToString(price);
-        List<Object> priceStrParts = new ArrayList<Object>(Arrays.asList(((String)priceStr).split(java.util.regex.Pattern.quote("."))));
+        List<String> priceStrParts = new ArrayList<String>(Arrays.asList(((String)priceStr).split(java.util.regex.Pattern.quote("."))));
         String integerPart = (String) (priceStrParts == null || 0 >= priceStrParts.size() ? null : priceStrParts.get(0));
         Object significantDigits = Math.max(5, integerPart.length());
         String result = this.decimalToPrecision(price, ROUND, significantDigits, SIGNIFICANT_DIGITS, this.paddingMode);
@@ -2433,12 +2433,12 @@ public class Hyperliquid extends HyperliquidApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {bool} enableUnifiedMargin
      */
-    public CompletableFuture<List<Object>> isUnifiedEnabled(String method, String address, Boolean shouldRefresh, Map<String, Object> parameters)
+    public CompletableFuture<Pair<Boolean, Map<String, Object>>> isUnifiedEnabled(String method, String address, Boolean shouldRefresh, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.isUnifiedEnabledCore(method, address, shouldRefresh, parameters));
     }
 
-    private List<Object> isUnifiedEnabledCore(String method, String address, Boolean shouldRefresh, Map<String, Object> parameters)
+    private Pair<Boolean, Map<String, Object>> isUnifiedEnabledCore(String method, String address, Boolean shouldRefresh, Map<String, Object> parameters)
     {
 
         String publicAddress = null;
@@ -2454,7 +2454,7 @@ public class Hyperliquid extends HyperliquidApi
         Pair<Boolean, Map<String, Object>> enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable = this.handleOptionBoolAndParams(paramsAddress, method, "enableUnifiedMargin", null);
         Boolean enableUnifiedMarginOption = enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable.first();
         Map<String, Object> paramsEnableUnifiedMargin = enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable.second();
-        Object enableUnifiedMargin = enableUnifiedMarginOption;
+        Boolean enableUnifiedMargin = enableUnifiedMarginOption;
         if (java.util.Objects.equals(enableUnifiedMargin, null) || java.util.Objects.requireNonNullElse(shouldRefresh, false))
         {
             Map<String, Object> request = new HashMap<String, Object>() {{
@@ -2490,7 +2490,7 @@ public class Hyperliquid extends HyperliquidApi
             // don't cache this result if this is a different addresss
             this.options.put("enableUnifiedMargin", enableUnifiedMargin); // cache this for future calls
         }
-        return new ArrayList<Object>(Arrays.asList(enableUnifiedMargin, paramsEnableUnifiedMargin));
+        return new Pair<>(enableUnifiedMargin, paramsEnableUnifiedMargin);
 
     }
 
@@ -4019,7 +4019,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("endTime", until);
         }
-        Object fundingsResponse = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> fundingsResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> fundings = this.infoList(fundingsResponse);
         //
         //     [
@@ -4109,7 +4109,7 @@ public class Hyperliquid extends HyperliquidApi
                 request.put("dex", dexName);
             }
         }
-        Object rawOrdersResponse = (this.publicPostInfo(this.extend(request, paramsMethod))).join();
+        List<Object> rawOrdersResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsMethod))).join();
         List<Object> rawOrders = this.infoList(rawOrdersResponse);
         //
         //     [
@@ -4269,7 +4269,7 @@ public class Hyperliquid extends HyperliquidApi
                 request.put("dex", dexName);
             }
         }
-        Object historicalOrdersResponse = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        List<Object> historicalOrdersResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         List<Object> historicalOrders = this.infoList(historicalOrdersResponse);
         //
         //     [
@@ -4366,7 +4366,7 @@ public class Hyperliquid extends HyperliquidApi
             Boolean isClientOrderId = id.length() >= 34;
             request.put("oid", ((Boolean.TRUE.equals(isClientOrderId))) ? id : this.parseToNumeric(id));
         }
-        Object response = (this.publicPostInfo(this.extend(request, params2))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, params2))).join();
         //
         //     {
         //         "order": {
@@ -4686,7 +4686,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("endTime", until);
         }
-        Object myFillsResponse = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> myFillsResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> myFills = this.infoList(myFillsResponse);
         //
         //     [
@@ -4866,7 +4866,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("endTime", until);
         }
-        Object infoResponse = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> infoResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> response = this.infoList(infoResponse);
         //
         //     [
@@ -4980,7 +4980,7 @@ public class Hyperliquid extends HyperliquidApi
         }
         // the first symbol sets the dex (undefined for the main dex); every other symbol must match it,
         // so a mix of main-dex and HIP-3 symbols throws instead of silently dropping one side
-        Map<String, Object> firstMarket = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> firstMarket = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         String dexName = this.getDexFromHip3Symbol(firstMarket);
         for (var i = 1; (symbolsLength != null && i < symbolsLength); i++)
         {
@@ -5031,7 +5031,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("dex", dexName);
         }
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     {
         //         "assetPositions": [
@@ -5287,7 +5287,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("dex", dexName);
         }
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     {
         //         "universe": [
@@ -5429,7 +5429,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "user", userAddress );
             put( "coin", Hyperliquid.this.safeString(market, "baseName") );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     {
         //         "user": "0xa15099a30bbf2e68942d6f4c43d70d04faeab0a0",
@@ -5769,19 +5769,19 @@ public class Hyperliquid extends HyperliquidApi
         Pair<String, Map<String, Object>> masterAddressparamsAddressVariable = this.handlePublicAddress("transfer", paramsMethod);
         String masterAddress = masterAddressparamsAddressVariable.first();
         Map<String, Object> paramsAddress = masterAddressparamsAddressVariable.second();
-        Object query = paramsAddress;
+        Map<String, Object> query = paramsAddress;
         Boolean useSendAsset = (java.util.Objects.equals(transferMethod, "sendAsset"));
         if (java.util.Objects.equals(transferMethod, null))
         {
-            Object isUnified = null;
-            var isUnifiedqueryVariable = (this.isUnifiedEnabled("transfer", masterAddress, false, ((Map<String, Object>) (switch ((Object) (query)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })))).join();
-            isUnified = ((List<Object>) isUnifiedqueryVariable).get(0);
-            query = ((List<Object>) isUnifiedqueryVariable).get(1);
+            Boolean isUnified = null;
+            Pair<Boolean, Map<String, Object>> isUnifiedqueryVariable = (this.isUnifiedEnabled("transfer", masterAddress, false, query)).join();
+            isUnified = isUnifiedqueryVariable.first();
+            query = isUnifiedqueryVariable.second();
             useSendAsset = (java.util.Objects.equals(isUnified, true));
         }
         if (Boolean.TRUE.equals(useSendAsset))
         {
-            Object paramsSendAsset = query;
+            Map<String, Object> paramsSendAsset = query;
             Map<String, Object> sendAssetCurrency = this.currency(code);
             Map<String, Object> sendAssetCurrencyInfo = this.safeDict(sendAssetCurrency, "info", new HashMap<String, Object>() {{}});
             String sendAssetToken = ((this.safeString(sendAssetCurrencyInfo, "name", "") + ":") + this.safeString(sendAssetCurrencyInfo, "tokenId", ""));
@@ -6064,7 +6064,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "userFees" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     {
         //         "dailyUserVlm": [
@@ -6198,7 +6198,7 @@ public class Hyperliquid extends HyperliquidApi
             request.put("endTime", until);
             params2 = this.omit(params2, new ArrayList<Object>(Arrays.asList("until")));
         }
-        Object response = (this.publicPostInfo(this.extend(request, params2))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, params2))).join();
         //
         // [
         //     {
@@ -6320,7 +6320,7 @@ public class Hyperliquid extends HyperliquidApi
             request.put("endTime", until);
             params2 = this.omit(params2, new ArrayList<Object>(Arrays.asList("until")));
         }
-        Object depositLedgerResponse = (this.publicPostInfo(this.extend(request, params2))).join();
+        List<Object> depositLedgerResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, params2))).join();
         List<Object> depositLedger = this.infoList(depositLedgerResponse);
         //
         // [
@@ -6405,7 +6405,7 @@ public class Hyperliquid extends HyperliquidApi
             request.put("endTime", until);
             params2 = this.omit(params2, new ArrayList<Object>(Arrays.asList("until")));
         }
-        Object withdrawalLedgerResponse = (this.publicPostInfo(this.extend(request, params2))).join();
+        List<Object> withdrawalLedgerResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, params2))).join();
         List<Object> withdrawalLedger = this.infoList(withdrawalLedgerResponse);
         //
         // [
@@ -6589,7 +6589,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             request.put("endTime", until);
         }
-        Object fundingResponse = (this.publicPostInfo(this.extend(request, paramsOmitted))).join();
+        List<Object> fundingResponse = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsOmitted))).join();
         List<Object> response = this.infoList(fundingResponse);
         //
         // [
@@ -7171,7 +7171,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "approvedBuilders" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
         //
@@ -7211,7 +7211,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "vaultDetails" );
             put( "vaultAddress", vaultAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     {
         //         "name": "Test",
@@ -7234,7 +7234,7 @@ public class Hyperliquid extends HyperliquidApi
         //         "alwaysCloseOnWithdraw": false
         //     }
         //
-        return (Map<String, Object>) response;
+        return response;
 
     }
 
@@ -7261,7 +7261,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "delegations" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     [
         //         {
@@ -7298,7 +7298,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "delegatorSummary" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     {
         //         "delegated": "12060.16529862",
@@ -7307,7 +7307,7 @@ public class Hyperliquid extends HyperliquidApi
         //         "nPendingWithdrawals": 0
         //     }
         //
-        return (Map<String, Object>) response;
+        return response;
 
     }
 
@@ -7334,7 +7334,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "delegatorHistory" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     [
         //         {
@@ -7377,7 +7377,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "delegatorRewards" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     [
         //         {
@@ -7415,7 +7415,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "subAccounts" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     [
         //         {
@@ -7481,7 +7481,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "type", "allBorrowLendReserveStates" );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     [
         //         [
@@ -7541,7 +7541,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "borrowLendReserveState" );
             put( "token", Hyperliquid.this.parseToInt(currency.get("id")) );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, parameters))).join();
         //
         //     {
         //         "borrowYearlyRate": "0.05",
@@ -7649,7 +7649,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "borrowLendUserState" );
             put( "user", userAddress );
         }};
-        Object response = (this.publicPostInfo(this.extend(request, paramsPublicAddress))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicPostInfo", this.extend(request, paramsPublicAddress))).join();
         //
         //     {
         //         "tokenToState": [
@@ -7899,7 +7899,7 @@ public class Hyperliquid extends HyperliquidApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

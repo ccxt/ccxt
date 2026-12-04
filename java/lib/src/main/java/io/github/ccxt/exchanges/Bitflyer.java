@@ -465,8 +465,8 @@ public class Bitflyer extends BitflyerApi
                 continue;
             }
             String symbol = ((base + "/") + quote);
-            Object taker = this.safeNumber((this.fees == null ? null : ((Map<?, ?>)this.fees).get("trading")), "taker", null);
-            Object maker = this.safeNumber((this.fees == null ? null : ((Map<?, ?>)this.fees).get("trading")), "maker", null);
+            Number taker = this.safeNumber((this.fees == null ? null : ((Map<?, ?>)this.fees).get("trading")), "taker", null);
+            Number maker = this.safeNumber((this.fees == null ? null : ((Map<?, ?>)this.fees).get("trading")), "maker", null);
             Boolean contract = Boolean.TRUE.equals(swap) || Boolean.TRUE.equals(future);
             if (Boolean.TRUE.equals(contract))
             {
@@ -1548,7 +1548,7 @@ public class Bitflyer extends BitflyerApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String bodySigned = null;
         Map<String, Object> headersSigned = null;
         String request = (("/" + this.version) + "/");

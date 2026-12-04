@@ -623,7 +623,7 @@ public class Phemex extends io.github.ccxt.exchanges.Phemex
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
-        Object first = (symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0));
+        String first = (symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0));
         Map<String, Object> market = this.market(first);
         Boolean isSwap = (Boolean) market.get("swap");
         Boolean settleIsUSDT = java.util.Objects.equals(market.get("settle"), "USDT");

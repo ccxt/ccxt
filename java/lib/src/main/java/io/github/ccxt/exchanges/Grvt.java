@@ -1874,7 +1874,7 @@ public class Grvt extends GrvtApi
         Boolean useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if (Boolean.TRUE.equals(useTransfersEndpoint))
         {
-            Object transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
+            List<Object> transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
             List<Object> transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "deposit", true), 0, new ArrayList<Object>(Arrays.asList())), "info");
             return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>() {{}});
         } else
@@ -1946,7 +1946,7 @@ public class Grvt extends GrvtApi
         Boolean useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if (Boolean.TRUE.equals(useTransfersEndpoint))
         {
-            Object transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
+            List<Object> transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
             List<Object> transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "withdrawal", true), 0, new ArrayList<Object>(Arrays.asList())), "info");
             return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>() {{}});
         } else
@@ -1982,12 +1982,12 @@ public class Grvt extends GrvtApi
 
     }
 
-    public CompletableFuture<Object> internalFetchTransfers(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit)
+    public CompletableFuture<List<Object>> internalFetchTransfers(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit)
     {
         return BaseExchange.supplyAsync(() -> this.internalFetchTransfersCore(req, currency, since, limit));
     }
 
-    private Object internalFetchTransfersCore(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit)
+    private List<Object> internalFetchTransfersCore(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit)
     {
 
         Map<String, Object> response = (this.privateTradingPostFullV1TransferHistory(req)).join();
@@ -2106,7 +2106,7 @@ public class Grvt extends GrvtApi
         String metaData = this.omitZero(this.safeString(transaction, "transfer_metadata"));
         if (!java.util.Objects.equals(metaData, null))
         {
-            Object parsedMeta = this.parseJson(metaData);
+            Map<String, Object> parsedMeta = this.parseJsonDict(metaData);
             direction = this.safeStringLower(parsedMeta, "direction");
             txId = this.safeString(parsedMeta, "provider_tx_id");
             networkCode = this.networkIdToCode(this.safeString(parsedMeta, "chainid"), code);
@@ -2226,19 +2226,19 @@ public class Grvt extends GrvtApi
 
     }
 
-    public List<Object> filterTransfersByType(Object transfers, String transferType, Boolean onlyMainAccount)
+    public List<Object> filterTransfersByType(List<Object> transfers, String transferType, Boolean onlyMainAccount)
     {
         List<Object> matchedResults = new ArrayList<Object>(Arrays.asList());
         List<Object> nonMatchedResults = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)transfers).size(); i++)
+        for (var i = 0; i < transfers.size(); i++)
         {
-            Object transfer = (transfers == null || i < 0 || i >= ((List<?>)transfers).size() ? null : ((List<?>)transfers).get(i));
+            Object transfer = (transfers == null || i < 0 || i >= transfers.size() ? null : transfers.get(i));
             String fromAccount = this.safeString(transfer, "fromAccount", "");
             String toAccount = this.safeString(transfer, "toAccount", "");
             if ((java.util.Objects.requireNonNullElse(onlyMainAccount, true) && java.util.Objects.equals(fromAccount, "0") && java.util.Objects.equals(toAccount, "0")) || (!java.util.Objects.requireNonNullElse(onlyMainAccount, true) && (!java.util.Objects.equals(fromAccount, "0") || !java.util.Objects.equals(toAccount, "0"))))
             {
                 String metadata = this.safeString(this.safeDict(transfer, "info", new HashMap<String, Object>() {{}}), "transfer_metadata");
-                Object parsedMetadata = this.parseJson(metadata);
+                Map<String, Object> parsedMetadata = this.parseJsonDict(metadata);
                 String direction = this.safeString(parsedMetadata, "direction");
                 if (java.util.Objects.equals(direction, transferType))
                 {
@@ -4054,9 +4054,9 @@ public class Grvt extends GrvtApi
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        Object requestPath = path;
+        String requestPath = path;
         Map<String, Object> query = this.omit(parameters, this.extractParams(requestPath));
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (String) (api == null || 0 >= api.size() ? null : api.get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {

@@ -417,6 +417,12 @@ public class Binance extends io.github.ccxt.exchanges.Binance
 
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchStockMarketStreamTyped(List<?> streams, List<?> messageHashes, Map<String, Object> parameters)
+    {
+        return this.watchStockMarketStream(streams, messageHashes, parameters).thenApply(typedRes -> (T) typedRes);
+    }
+
     /**
      * @method
      * @name binance#watchLiquidations
@@ -901,7 +907,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String type = this.safeString(firstMarket, "type", "");
         if (Boolean.TRUE.equals(this.safeBool(firstMarket, "option", false)))
         {
@@ -1002,7 +1008,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String type = this.safeString(firstMarket, "type", "");
         if (Boolean.TRUE.equals(this.safeBool(firstMarket, "option", false)))
         {
@@ -1446,17 +1452,17 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Long defaultLimit = this.safeInteger(this.options, "watchOrderBookLimit", 1000);
         // const messageHash = this.safeString (subscription, 'messageHash');
         String symbolOfSubscription = this.safeString(subscription, "symbol"); // watchOrderBook
-        List<Object> symbols = this.safeList(subscription, "symbols", new ArrayList<Object>(Arrays.asList(symbolOfSubscription))); // watchOrderBookForSymbols
+        List<String> symbols = this.safeList(subscription, "symbols", new ArrayList<Object>(Arrays.asList(symbolOfSubscription))); // watchOrderBookForSymbols
         Long limit = this.safeInteger(subscription, "limit", defaultLimit);
         // handle list of symbols
         for (var i = 0; i < symbols.size(); i++)
         {
-            Object symbol = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
-            if (!((symbol != null && this.orderbooks.containsKey(symbol))))
+            String symbol = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
+            if (!(this.orderbooks.containsKey(symbol)))
             {
-                ((Map<Object, Object>) (Map<?, ?>) this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>() {{}}, limit));
+                this.orderbooks.put(symbol, this.orderBook(new HashMap<String, Object>() {{}}, limit));
             }
-            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (symbol == null ? null : ((Map<?, ?>)this.orderbooks).get(symbol));
+            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
             orderbook.put("nonce", null);
             orderbook.put("cache", new ArrayList<Object>(Arrays.asList()));
             HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
@@ -1555,7 +1561,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         String name = nameparamsNameVariable.first();
         Map<String, Object> paramsName = nameparamsNameVariable.second();
         Map<String, Object> paramsOmitted = this.omit(paramsName, "callerMethodName");
-        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String type = this.safeString(firstMarket, "type", "");
         Boolean isOption = (Boolean) firstMarket.get("option");
         if (java.util.Objects.equals(isOption, true))
@@ -1666,7 +1672,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         String name = nameparamsNameVariable.first();
         Map<String, Object> paramsName = nameparamsNameVariable.second();
         Map<String, Object> paramsOmitted = this.omit(paramsName, "callerMethodName");
-        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+        Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
         String type = this.safeString(firstMarket, "type", "");
         Boolean isOption = (Boolean) firstMarket.get("option");
         if (java.util.Objects.equals(isOption, true))
@@ -2037,7 +2043,9 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Map<String, Object> paramsStock = stockparamsStockVariable.second();
         if (java.util.Objects.equals(stock, true))
         {
-            if ((!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "5m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1h")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1w")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1M")))
+            if ((!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "5m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1h"))
+                && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1w"))
+                && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1M")))
             {
                 throw new BadRequest((this.id + " watchOHLCV only supports 5m, 1h, 1d, 1w, and 1M timeframes")) ;
             }
@@ -2121,7 +2129,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Map<String, Object> paramsChannel = (Map<String, Object>) ((List<Object>) klineTypeparamsChannelVariable).get(1);
         List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, false, true);
-        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
+        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= marketSymbols.size() ? null : marketSymbols.get(0)));
         String type = this.safeString(firstMarket, "type", "");
         String wsUrlType = type;
         if (Boolean.TRUE.equals(this.safeBool(firstMarket, "option", false)))
@@ -2226,7 +2234,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Map<String, Object> paramsChannel = (Map<String, Object>) ((List<Object>) klineTypeparamsChannelVariable).get(1);
         List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, false, true);
-        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
+        Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= marketSymbols.size() ? null : marketSymbols.get(0)));
         String type = this.safeString(firstMarket, "type", "");
         String wsUrlType = type;
         if (Boolean.TRUE.equals(this.safeBool(firstMarket, "option", false)))
@@ -2679,7 +2687,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Pair<String, Map<String, Object>> channelNameparamsNameVariable = this.handleOptionStringAndParams(parameters, "watchMarkPrices", "name", "markPrice");
         var channelName = ((List<Object>) channelNameparamsNameVariable).get(0);
         Map<String, Object> paramsName = channelNameparamsNameVariable.second();
-        Object newTickers = (this.watchMultiTickerHelper("watchMarkPrices", (String) (channelName), symbols, paramsName, false)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchMultiTickerHelperTyped("watchMarkPrices", (String) (channelName), symbols, paramsName, false)).join();
         if (this.newUpdates)
         {
             return newTickers;
@@ -2729,7 +2737,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                 throw new ArgumentsRequired((this.id + " watchTickers() with stock stream requires symbols")) ;
             }
             List<String> stockSymbols = this.marketSymbols(symbols, null, false, false, true);
-            Object stockResult = (this.watchStockMarketStream(new ArrayList<Object>(Arrays.asList("price")), new ArrayList<Object>(Arrays.asList("stock:price")), paramsStock)).join();
+            Map<String, Object> stockResult = (this.<Map<String, Object>>watchStockMarketStreamTyped(new ArrayList<Object>(Arrays.asList("price")), new ArrayList<Object>(Arrays.asList("stock:price")), paramsStock)).join();
             if (this.newUpdates)
             {
                 return stockResult;
@@ -2743,7 +2751,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         {
             throw new BadRequest((this.id + " deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead")) ;
         }
-        Object newTickers = (this.watchMultiTickerHelper("watchTickers", (String) (channelName), symbols, paramsName, false)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchMultiTickerHelperTyped("watchTickers", (String) (channelName), symbols, paramsName, false)).join();
         if (this.newUpdates)
         {
             return newTickers;
@@ -2936,7 +2944,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                 stockStreams.add((stockTicker + "@quote"));
                 stockMessageHashes.add(("stock:quote:" + (stockSymbols == null || i < 0 || i >= stockSymbols.size() ? null : stockSymbols.get(i))));
             }
-            Object stockResult = (this.watchStockMarketStream(stockStreams, stockMessageHashes, paramsStock)).join();
+            Map<String, Object> stockResult = (this.<Map<String, Object>>watchStockMarketStreamTyped(stockStreams, stockMessageHashes, paramsStock)).join();
             if (this.newUpdates)
             {
                 return stockResult;
@@ -2944,7 +2952,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             return this.filterByArray(this.bidsasks, "symbol", stockSymbols, true);
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, true);
-        Object result = (this.watchMultiTickerHelper("watchBidsAsks", "bookTicker", symbolsNormalized, paramsStock, false)).join();
+        Map<String, Object> result = (this.<Map<String, Object>>watchMultiTickerHelperTyped("watchBidsAsks", "bookTicker", symbolsNormalized, paramsStock, false)).join();
         if (this.newUpdates)
         {
             return result;
@@ -2978,7 +2986,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                firstMarket = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         String userDefaultType = this.safeString(this.options, "defaultType");
@@ -3186,6 +3194,12 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             return newDict;
         }
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchMultiTickerHelperTyped(String methodName, String channelName, List<String> symbols, Map<String, Object> parameters, Boolean isUnsubscribe)
+    {
+        return this.watchMultiTickerHelper(methodName, channelName, symbols, parameters, isUnsubscribe).thenApply(typedRes -> (T) typedRes);
     }
 
     public Ticker parseWsTicker(Map<String, Object> message, String marketType)
@@ -4339,7 +4353,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 payload.put("symbol", this.safeString(market, "id"));
             }
         }
@@ -4607,14 +4621,14 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             }
         } else
         {
-            List<Object> B = this.safeList(balanceMessage, "B", null);
+            List<Map<String, Object>> B = this.safeList(balanceMessage, "B", null);
             if (java.util.Objects.equals(B, null))
             {
                 return;
             }
             for (var i = 0; i < B.size(); i++)
             {
-                Object entry = (B == null || i < 0 || i >= B.size() ? null : B.get(i));
+                Map<String, Object> entry = (B == null || i < 0 || i >= B.size() ? null : B.get(i));
                 String currencyId = this.safeString(entry, "a");
                 String code = this.safeCurrencyCode(currencyId, null);
                 Map<String, Object> account = this.account();
@@ -6436,7 +6450,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", symbols, false);
@@ -6967,7 +6981,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             Map<String, Object> order = this.safeDict(orders, orderId, null);
             if (!java.util.Objects.equals(order, null))
             {
-                Object fee = this.safeValue(order, "fee");
+                Map<String, Object> fee = this.safeDict(order, "fee", null);
                 if (!java.util.Objects.equals(fee, null))
                 {
                     parsed.put("fee", fee);
@@ -7069,7 +7083,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         for (var i = 0; i < messageHashes.size(); i++)
         {
             String messageHash = (String) (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
             List<Object> positions = (List<Object>) this.filterByArray(newPositions, "symbol", symbols, false);

@@ -514,7 +514,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         for (var i = 0; i < symbols.size(); i++)
         {
             String symbolId = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
-            Object candidate = this.safeValue(markets, symbolId);
+            Map<String, Object> candidate = this.safeDict(markets, symbolId, null);
             if (!Boolean.TRUE.equals(this.safeBool(candidate, "swap", false)))
             {
                 continue;
@@ -1056,7 +1056,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
         client.resolve(parsed, messageHash);
     }
 
-    public Ticker parseWsTicker(Map<String, Object> tick, Object market, Long timestamp)
+    public Ticker parseWsTicker(Map<String, Object> tick, Map<String, Object> market, Long timestamp)
     {
         String symbol = this.safeString(market, "symbol", "");
         Double rawVol = this.safeNumber(tick, "vol", null);
@@ -1087,7 +1087,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
             put( "average", null );
             put( "baseVolume", baseVolume );
             put( "quoteVolume", quoteVolume );
-        }}, ((Map<String, Object>) (switch ((Object) (market)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+        }}, market);
     }
 
     public String parseWsOrderType(String typeId)

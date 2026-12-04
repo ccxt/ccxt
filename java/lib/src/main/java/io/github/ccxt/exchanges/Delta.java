@@ -338,8 +338,12 @@ public class Delta extends DeltaApi
                     put( "taker", Delta.this.parseNumber("0.0015") );
                     put( "maker", Delta.this.parseNumber("0.0010") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100.0, 0.0013)), new ArrayList<Object>(Arrays.asList(250.0, 0.0013)), new ArrayList<Object>(Arrays.asList(1000.0, 0.001)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(10000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(20000.0, 0.00065)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(100.0, 0.001)), new ArrayList<Object>(Arrays.asList(250.0, 0.0009)), new ArrayList<Object>(Arrays.asList(1000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0006)), new ArrayList<Object>(Arrays.asList(10000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0005)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100.0, 0.0013)),
+                            new ArrayList<Object>(Arrays.asList(250.0, 0.0013)), new ArrayList<Object>(Arrays.asList(1000.0, 0.001)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0009)),
+                            new ArrayList<Object>(Arrays.asList(10000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(20000.0, 0.00065)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.001)), new ArrayList<Object>(Arrays.asList(100.0, 0.001)),
+                            new ArrayList<Object>(Arrays.asList(250.0, 0.0009)), new ArrayList<Object>(Arrays.asList(1000.0, 0.00075)), new ArrayList<Object>(Arrays.asList(5000.0, 0.0006)),
+                            new ArrayList<Object>(Arrays.asList(10000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(20000.0, 0.0005)))) );
                     }} );
                 }} );
             }} );
@@ -2953,7 +2957,7 @@ public class Delta extends DeltaApi
         type = this.parseLedgerEntryType(type);
         String currencyId = this.safeString(item, "asset_id");
         Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", null);
-        Object currencyValue = this.safeValue(currenciesByNumericId, currencyId, currency);
+        Map<String, Object> currencyValue = this.safeDict(currenciesByNumericId, currencyId, currency);
         String code = this.safeString(currencyValue, "code");
         String amount = this.safeString(item, "amount");
         Long timestamp = this.parse8601(this.safeString(item, "created_at"));
@@ -2976,7 +2980,7 @@ public class Delta extends DeltaApi
         mapLiteral7.put("timestamp", timestamp);
         mapLiteral7.put("datetime", this.iso8601(timestamp));
         mapLiteral7.put("fee", null);
-        return this.safeLedgerEntry(mapLiteral7, ((Map<String, Object>) (switch ((Object) (currencyValue)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+        return this.safeLedgerEntry(mapLiteral7, currencyValue);
     }
 
     /**
@@ -4692,7 +4696,7 @@ public class Delta extends DeltaApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))

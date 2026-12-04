@@ -340,8 +340,14 @@ public class Bitvavo extends BitvavoApi
                     put( "taker", Bitvavo.this.parseNumber("0.0025") );
                     put( "maker", Bitvavo.this.parseNumber("0.0015") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0020)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0014)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0002)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(250000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0005)), new ArrayList<Object>(Arrays.asList(2500000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(25000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0025)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0020)),
+                            new ArrayList<Object>(Arrays.asList(250000.0, 0.0018)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0016)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0014)),
+                            new ArrayList<Object>(Arrays.asList(2500000.0, 0.0012)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0010)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0008)),
+                            new ArrayList<Object>(Arrays.asList(25000000.0, 0.0004)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0002)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100000.0, 0.0010)),
+                            new ArrayList<Object>(Arrays.asList(250000.0, 0.0009)), new ArrayList<Object>(Arrays.asList(500000.0, 0.0008)), new ArrayList<Object>(Arrays.asList(1000000.0, 0.0005)),
+                            new ArrayList<Object>(Arrays.asList(2500000.0, 0.0003)), new ArrayList<Object>(Arrays.asList(5000000.0, 0.0001)), new ArrayList<Object>(Arrays.asList(10000000.0, 0.0)),
+                            new ArrayList<Object>(Arrays.asList(25000000.0, 0.0)), new ArrayList<Object>(Arrays.asList(100000000.0, 0.0)))) );
                     }} );
                 }} );
                 put( "byCategory", new HashMap<String, Object>() {{
@@ -760,12 +766,12 @@ public class Bitvavo extends BitvavoApi
         //         },
         //     ]
         //
-        Object fiatCurrencies = this.handleOption("fetchCurrencies", "fiatCurrencies", new ArrayList<Object>(Arrays.asList()));
+        List<Object> fiatCurrencies = this.handleOptionList("fetchCurrencies", "fiatCurrencies", new ArrayList<Object>(Arrays.asList()));
         String id = this.safeString(rawCurrency, "symbol");
         String code = this.safeCurrencyCode(id, null);
         boolean isFiat = this.inArray(code, fiatCurrencies);
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        List<Object> networksArray = this.safeList(rawCurrency, "networks", new ArrayList<Object>(Arrays.asList()));
+        List<String> networksArray = this.safeList(rawCurrency, "networks", new ArrayList<Object>(Arrays.asList()));
         Boolean deposit = java.util.Objects.equals(this.safeString(rawCurrency, "depositStatus"), "OK");
         Boolean withdrawal = java.util.Objects.equals(this.safeString(rawCurrency, "withdrawalStatus"), "OK");
         Boolean active = Boolean.TRUE.equals(deposit) && Boolean.TRUE.equals(withdrawal);
@@ -775,8 +781,8 @@ public class Bitvavo extends BitvavoApi
         // btw, absolutely all of them have 1 network atm
         for (var j = 0; j < networksArray.size(); j++)
         {
-            Object networkId = (networksArray == null || j < 0 || j >= networksArray.size() ? null : networksArray.get(j));
-            String networkCode = this.networkIdToCode(java.util.Objects.toString(networkId, null), code);
+            String networkId = (networksArray == null || j < 0 || j >= networksArray.size() ? null : networksArray.get(j));
+            String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))
             {
                 HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
@@ -851,7 +857,7 @@ public class Bitvavo extends BitvavoApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "market", market.get("id") );
         }};
-        Object response = (this.publicGetTicker24h(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.<Map<String, Object>>callAsync("publicGetTicker24h", this.extend(request, parameters))).join();
         //
         //     {
         //         "market":"ETH-BTC",
@@ -944,7 +950,7 @@ public class Bitvavo extends BitvavoApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        Object response = (this.publicGetTicker24h(parameters)).join();
+        List<Object> response = (this.<List<Object>>callAsync("publicGetTicker24h", parameters)).join();
         //
         //     [
         //         {
@@ -3194,7 +3200,7 @@ public class Bitvavo extends BitvavoApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));

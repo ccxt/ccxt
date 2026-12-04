@@ -2987,8 +2987,14 @@ public class Binance extends BinanceApi
                         put( "taker", Binance.this.parseNumber("0.000500") );
                         put( "maker", Binance.this.parseNumber("0.000200") );
                         put( "tiers", new HashMap<String, Object>() {{
-                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000400)), new ArrayList<Object>(Arrays.asList(250.0, 0.000400)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000350)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000320)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000300)), new ArrayList<Object>(Arrays.asList(50000.0, 0.000270)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000250)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000220)), new ArrayList<Object>(Arrays.asList(400000.0, 0.000200)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000170)))) );
-                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000200)), new ArrayList<Object>(Arrays.asList(250.0, 0.000160)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000140)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000120)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000100)), new ArrayList<Object>(Arrays.asList(50000.0, 0.000080)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000040)), new ArrayList<Object>(Arrays.asList(400000.0, 0.000020)), new ArrayList<Object>(Arrays.asList(750000.0, 0.0)))) );
+                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000400)), new ArrayList<Object>(Arrays.asList(250.0, 0.000400)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000350)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000320)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000300)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, 0.000270)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000250)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000220)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, 0.000200)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000170)))) );
+                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000200)), new ArrayList<Object>(Arrays.asList(250.0, 0.000160)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000140)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000120)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000100)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, 0.000080)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000040)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, 0.000020)), new ArrayList<Object>(Arrays.asList(750000.0, 0.0)))) );
                         }} );
                     }} );
                 }} );
@@ -3000,8 +3006,14 @@ public class Binance extends BinanceApi
                         put( "taker", Binance.this.parseNumber("0.000500") );
                         put( "maker", Binance.this.parseNumber("0.000100") );
                         put( "tiers", new HashMap<String, Object>() {{
-                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000500)), new ArrayList<Object>(Arrays.asList(250.0, 0.000450)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000400)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000300)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000250)), new ArrayList<Object>(Arrays.asList(50000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(400000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000240)))) );
-                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000100)), new ArrayList<Object>(Arrays.asList(250.0, 0.000080)), new ArrayList<Object>(Arrays.asList(2500.0, 0.000050)), new ArrayList<Object>(Arrays.asList(7500.0, 0.0000030)), new ArrayList<Object>(Arrays.asList(22500.0, 0.0)), new ArrayList<Object>(Arrays.asList(50000.0, -0.000050)), new ArrayList<Object>(Arrays.asList(100000.0, -0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, -0.000070)), new ArrayList<Object>(Arrays.asList(400000.0, -0.000080)), new ArrayList<Object>(Arrays.asList(750000.0, -0.000090)))) );
+                            put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000500)), new ArrayList<Object>(Arrays.asList(250.0, 0.000450)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000400)), new ArrayList<Object>(Arrays.asList(7500.0, 0.000300)), new ArrayList<Object>(Arrays.asList(22500.0, 0.000250)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(100000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(200000.0, 0.000240)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, 0.000240)), new ArrayList<Object>(Arrays.asList(750000.0, 0.000240)))) );
+                            put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.000100)), new ArrayList<Object>(Arrays.asList(250.0, 0.000080)),
+                                new ArrayList<Object>(Arrays.asList(2500.0, 0.000050)), new ArrayList<Object>(Arrays.asList(7500.0, 0.0000030)), new ArrayList<Object>(Arrays.asList(22500.0, 0.0)),
+                                new ArrayList<Object>(Arrays.asList(50000.0, -0.000050)), new ArrayList<Object>(Arrays.asList(100000.0, -0.000060)), new ArrayList<Object>(Arrays.asList(200000.0, -0.000070)),
+                                new ArrayList<Object>(Arrays.asList(400000.0, -0.000080)), new ArrayList<Object>(Arrays.asList(750000.0, -0.000090)))) );
                         }} );
                     }} );
                 }} );
@@ -4481,7 +4493,7 @@ public class Binance extends BinanceApi
                 if (Boolean.TRUE.equals(isLegacy))
                 {
                     // support legacy symbols
-                    List<Object> basequote = new ArrayList<Object>(Arrays.asList(((String)symbol).split(java.util.regex.Pattern.quote("/"))));
+                    List<String> basequote = new ArrayList<String>(Arrays.asList(((String)symbol).split(java.util.regex.Pattern.quote("/"))));
                     String base = (String) (basequote == null || 0 >= basequote.size() ? null : basequote.get(0));
                     String quote = (String) (basequote == null || 1 >= basequote.size() ? null : basequote.get(1));
                     String settle = quote;
@@ -7844,7 +7856,7 @@ public class Binance extends BinanceApi
             if (quoteOrderQty)
             {
                 String quoteOrderQtyNew = this.safeString2(parameters, "quoteOrderQty", "cost");
-                Object precision = this.safeValue(market.get("precision"), "price");
+                Double precision = this.safeNumber(market.get("precision"), "price", null);
                 if (!java.util.Objects.equals(quoteOrderQtyNew, null))
                 {
                     request.put("quoteOrderQty", this.decimalToPrecision(quoteOrderQtyNew, TRUNCATE, precision, this.precisionMode));
@@ -8144,7 +8156,7 @@ public class Binance extends BinanceApi
             ordersRequests.add(orderRequest);
         }
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
-        Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         if (Boolean.TRUE.equals((this.safeBool(market, "spot", false))) || Boolean.TRUE.equals((this.safeBool(market, "option", false))))
         {
             throw new NotSupported((((this.id + " editOrders() does not support ") + this.safeString(market, "type", "")) + " orders")) ;
@@ -9012,7 +9024,7 @@ public class Binance extends BinanceApi
             ordersRequests.add(orderRequest);
         }
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
-        Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
+        Map<String, Object> market = this.market((symbols == null || 0 >= symbols.size() ? null : symbols.get(0)));
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
         {
             throw new NotSupported((((this.id + " createOrders() does not support ") + this.safeString(market, "type", "")) + " orders")) ;
@@ -9373,7 +9385,9 @@ public class Binance extends BinanceApi
             {
                 generated.put("clientOrderId", this.generateClientOrderId(null, api, path));
             }
-        } else if ((java.util.Objects.equals(path, "order/oco")) || (java.util.Objects.equals(path, "margin/order/oco")) || (java.util.Objects.equals(path, "orderList/oco")) || (java.util.Objects.equals(path, "orderList/oto")) || (java.util.Objects.equals(path, "orderList/otoco")) || (java.util.Objects.equals(path, "orderList/opo")) || (java.util.Objects.equals(path, "orderList/opoco")))
+        } else if ((java.util.Objects.equals(path, "order/oco")) || (java.util.Objects.equals(path, "margin/order/oco")) || (java.util.Objects.equals(path, "orderList/oco"))
+            || (java.util.Objects.equals(path, "orderList/oto")) || (java.util.Objects.equals(path, "orderList/otoco")) || (java.util.Objects.equals(path, "orderList/opo"))
+            || (java.util.Objects.equals(path, "orderList/opoco")))
         {
             // the order list endpoints take a listClientOrderId and one client order id per leg
             List<String> clientOrderIdKeys = new ArrayList<String>(Arrays.asList("listClientOrderId", "limitClientOrderId", "stopClientOrderId"));
@@ -10674,7 +10688,8 @@ public class Binance extends BinanceApi
             Boolean optValue = this.safeBool(this.options, "warnOnFetchOpenOrdersWithoutSymbol", null); // for backward compatibility
             if ((java.util.Objects.equals(optValue, true)) || (java.util.Objects.equals(optValue, null) && (java.util.Objects.equals(warnWithoutSymbol, true))))
             {
-                throw new ExchangeError((((this.id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ") + this.id) + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message.")) ;
+                throw new ExchangeError((((this.id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ") + this.id)
+                    + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message.")) ;
             }
         }
         Pair<String, Map<String, Object>> typeparamsMarginModeVariable = this.handleMarketTypeAndParams("fetchOpenOrders", market, paramsMarginMode, "spot");
@@ -13675,7 +13690,7 @@ public class Binance extends BinanceApi
             List<String> symbols = new ArrayList<String>(markets.keySet());
             Map<String, Object> linearFees = new HashMap<String, Object>() {{}};
             Long feeTier = this.safeInteger(response, "feeTier");
-            Object feeTiers = this.safeValue(this.safeValue(this.safeValue(this.fees, "linear"), "trading"), "tiers");
+            Map<String, Object> feeTiers = this.safeDict(this.safeValue(this.safeValue(this.fees, "linear"), "trading"), "tiers", null);
             Double maker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "maker"), feeTier), 1, null);
             Double taker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "taker"), feeTier), 1, null);
             for (var i = 0; i < symbols.size(); i++)
@@ -13714,7 +13729,7 @@ public class Binance extends BinanceApi
             List<String> symbols = new ArrayList<String>(markets.keySet());
             Map<String, Object> inverseFees = new HashMap<String, Object>() {{}};
             Long feeTier = this.safeInteger(response, "feeTier");
-            Object feeTiers = this.safeValue(this.safeValue(this.safeValue(this.fees, "inverse"), "trading"), "tiers");
+            Map<String, Object> feeTiers = this.safeDict(this.safeValue(this.safeValue(this.fees, "inverse"), "trading"), "tiers", null);
             Double maker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "maker"), feeTier), 1, null);
             Double taker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "taker"), feeTier), 1, null);
             for (var i = 0; i < symbols.size(); i++)
@@ -16399,7 +16414,7 @@ public class Binance extends BinanceApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (String) (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> apiUrls = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
         if (!(apiUrls.containsKey(apiName)))
         {
@@ -16443,7 +16458,10 @@ public class Binance extends BinanceApi
             {
                 throw new AuthenticationError((this.id + " userDataStream endpoint requires `apiKey` credential")) ;
             }
-        } else if ((java.util.Objects.equals(apiName, "private")) || (java.util.Objects.equals(apiName, "eapiPrivate")) || (java.util.Objects.equals(apiName, "sapi") && !java.util.Objects.equals(path, "system/status")) || (java.util.Objects.equals(apiName, "sapiV2")) || (java.util.Objects.equals(apiName, "sapiV3")) || (java.util.Objects.equals(apiName, "sapiV4")) || (java.util.Objects.equals(apiName, "dapiPrivate")) || (java.util.Objects.equals(apiName, "dapiPrivateV2")) || (java.util.Objects.equals(apiName, "fapiPrivate")) || (java.util.Objects.equals(apiName, "fapiPrivateV2")) || (java.util.Objects.equals(apiName, "fapiPrivateV3")) || (java.util.Objects.equals(apiName, "papiV2") || java.util.Objects.equals(apiName, "papi") && !java.util.Objects.equals(path, "ping")))
+        } else if ((java.util.Objects.equals(apiName, "private")) || (java.util.Objects.equals(apiName, "eapiPrivate")) || (java.util.Objects.equals(apiName, "sapi") && !java.util.Objects.equals(path, "system/status"))
+            || (java.util.Objects.equals(apiName, "sapiV2")) || (java.util.Objects.equals(apiName, "sapiV3")) || (java.util.Objects.equals(apiName, "sapiV4")) || (java.util.Objects.equals(apiName, "dapiPrivate"))
+            || (java.util.Objects.equals(apiName, "dapiPrivateV2")) || (java.util.Objects.equals(apiName, "fapiPrivate")) || (java.util.Objects.equals(apiName, "fapiPrivateV2"))
+            || (java.util.Objects.equals(apiName, "fapiPrivateV3")) || (java.util.Objects.equals(apiName, "papiV2") || java.util.Objects.equals(apiName, "papi") && !java.util.Objects.equals(path, "ping")))
         {
             this.checkRequiredCredentials(true);
             if ((((String)url).indexOf("testnet.binancefuture.com") > -1) && this.isSandboxModeEnabled && (!Boolean.TRUE.equals(this.safeBool(this.options, "disableFuturesSandboxWarning", false))))
@@ -16769,9 +16787,9 @@ public class Binance extends BinanceApi
         }};
         String requestPath = this.safeString(route, "path", "");
         String requestMethod = this.safeString(route, "method", "");
-        Object response = (this.fetch2(requestPath, api, requestMethod, this.handleClientOrderId((Map<String, Object>) (parameters), (String) ((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0))), requestPath, requestMethod), config)).join();
+        Object response = (this.fetch2(requestPath, api, requestMethod, this.handleClientOrderId((Map<String, Object>) (parameters), (String) ((api == null || 0 >= api.size() ? null : api.get(0))), requestPath, requestMethod), config)).join();
         // a workaround for {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
-        if (java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "private"))
+        if (java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "private"))
         {
             this.options.put("hasAlreadyAuthenticatedSuccessfully", true);
         }
@@ -18250,7 +18268,7 @@ public class Binance extends BinanceApi
             Integer symbolsLength = symbolsNormalized.size();
             if (java.util.Objects.equals(symbolsLength, 1))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
                 request.put("symbol", market.get("id"));
             }
         }
@@ -18331,7 +18349,7 @@ public class Binance extends BinanceApi
         Map<String, Object> tradingLimits = new HashMap<String, Object>() {{}};
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = this.safeValue(markets, i);
+            Map<String, Object> market = this.safeDict(markets, i, null);
             String symbol = this.safeString(market, "symbol");
             if (java.util.Objects.equals(market, null))
             {
@@ -18431,7 +18449,7 @@ public class Binance extends BinanceApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         Pair<Object, Map<String, Object>> subTypeparamsSubTypeVariable = this.handleSubTypeAndParams("fetchMarginMode", market, parameters, null);
@@ -19162,7 +19180,7 @@ public class Binance extends BinanceApi
             Integer normalizedLength = symbolsNormalized.size();
             if ((normalizedLength != null && normalizedLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         String type = "swap";

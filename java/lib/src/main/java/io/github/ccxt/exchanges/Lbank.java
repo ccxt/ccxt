@@ -730,7 +730,7 @@ public class Lbank extends LbankApi
         {
             Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String marketId = this.safeString(market, "symbol");
-            List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)marketId).split(java.util.regex.Pattern.quote("_"))));
+            List<String> parts = new ArrayList<String>(Arrays.asList(((String)marketId).split(java.util.regex.Pattern.quote("_"))));
             String baseId = (String) (parts == null || 0 >= parts.size() ? null : parts.get(0));
             String quoteId = (String) (parts == null || 1 >= parts.size() ? null : parts.get(1));
             String base = this.safeCurrencyCode(baseId, null);
@@ -1060,7 +1060,7 @@ public class Lbank extends LbankApi
             Integer symbolsLength = symbolsNormalized.size();
             if ((symbolsLength != null && symbolsLength > 0))
             {
-                market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+                market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
             }
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
@@ -3659,7 +3659,7 @@ public class Lbank extends LbankApi
         }
         String url = ((((apiUrl + "/") + this.version) + "/") + this.implodeParams(path, parameters));
         // Every spot endpoint ends with ".do"
-        if (java.util.Objects.equals((api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0)), "spot"))
+        if (java.util.Objects.equals((api == null || 0 >= api.size() ? null : api.get(0)), "spot"))
         {
             url = (url + ".do");
         } else
@@ -3671,7 +3671,7 @@ public class Lbank extends LbankApi
             }
             url = ((contractUrl + "/") + this.implodeParams(path, parameters));
         }
-        if (java.util.Objects.equals((api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1)), "public"))
+        if (java.util.Objects.equals((api == null || 1 >= api.size() ? null : api.get(1)), "public"))
         {
             if (paramsOmitted.size() > 0)
             {
@@ -3701,7 +3701,7 @@ public class Lbank extends LbankApi
             }}, signedQuery)));
             byte[] encoded = this.encode(auth);
             String uppercaseHash = ((String)this.hash(encoded, md5())).toUpperCase();
-            Object sign = "";
+            String sign = "";
             if (java.util.Objects.equals(signatureMethod, "RSA"))
             {
                 Boolean cacheSecretAsPem = this.safeBool(this.options, "cacheSecretAsPem", true);

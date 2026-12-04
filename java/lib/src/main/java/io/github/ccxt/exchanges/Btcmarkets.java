@@ -1390,7 +1390,7 @@ public class Btcmarkets extends BtcmarketsApi
             currency = this.safeString(market, "base");
             cost = this.amountToPrecision(symbol, amount);
         }
-        Object rate = this.safeValue(market, java.util.Objects.requireNonNullElse(takerOrMaker, "taker"));
+        Double rate = this.safeNumber(market, java.util.Objects.requireNonNullElse(takerOrMaker, "taker"), null);
         String rateCost = Precise.stringMul(this.numberToString(rate), cost);
         String feeCost = this.feeToPrecision(symbol, rateCost);
         if (java.util.Objects.equals(feeCost, null))
@@ -1751,7 +1751,7 @@ public class Btcmarkets extends BtcmarketsApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String request = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));

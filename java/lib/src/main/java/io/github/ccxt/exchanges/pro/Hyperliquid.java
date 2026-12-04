@@ -1103,7 +1103,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) this.myTrades;
         Map<String, Object> symbols = new HashMap<String, Object>() {{}};
-        List<Object> data = this.safeList(entry, "fills", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(entry, "fills", new ArrayList<Object>(Arrays.asList()));
         Integer dataLength = data.size();
         if (java.util.Objects.equals(dataLength, 0))
         {
@@ -1922,7 +1922,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         Map<String, Object> clearinghouseState = this.safeDict(data, "clearinghouseState", new HashMap<String, Object>() {{}});
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
-        List<Object> rawPositions = this.safeList(clearinghouseState, "assetPositions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawPositions = this.safeList(clearinghouseState, "assetPositions", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < rawPositions.size(); i++)
         {
             Map<String, Object> rawPosition = (Map<String, Object>) (rawPositions == null || i < 0 || i >= rawPositions.size() ? null : rawPositions.get(i));
@@ -2124,7 +2124,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         //         ]
         //     }
         //
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         if (java.util.Objects.equals(this.orders, null))
         {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000);
@@ -2149,7 +2149,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         List<String> keys = new ArrayList<String>(marketSymbols.keySet());
         for (var i = 0; i < keys.size(); i++)
         {
-            Object symbol = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            String symbol = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
             String innerMessageHash = ((messageHash + ":") + symbol);
             client.resolve(stored, innerMessageHash);
         }
@@ -2203,10 +2203,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
                 // the requested state is already reached, so the unWatch call resolves through the
                 // regular unsubscription handler, the subscription is echoed only inside the text
                 Integer subscriptionStart = ((String)ret_msg).indexOf("{");
-                Object subscription = this.parseJson((ret_msg == null ? null : ret_msg.substring((int) Math.min(Math.max(subscriptionStart < 0 ? ret_msg.length() + subscriptionStart : subscriptionStart, 0), ret_msg.length()))));
+                Map<String, Object> subscription = this.parseJsonDict((ret_msg == null ? null : ret_msg.substring((int) Math.min(Math.max(subscriptionStart < 0 ? ret_msg.length() + subscriptionStart : subscriptionStart, 0), ret_msg.length()))));
                 if (!java.util.Objects.equals(subscription, null))
                 {
-                    this.handleUnsubscription(client, (Map<String, Object>) (subscription));
+                    this.handleUnsubscription(client, subscription);
                     return true;
                 }
             }

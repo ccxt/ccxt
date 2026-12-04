@@ -245,8 +245,14 @@ public class P2b extends P2bApi
                     put( "taker", P2b.this.parseNumber("0.002") );
                     put( "maker", P2b.this.parseNumber("0.002") );
                     put( "tiers", new HashMap<String, Object>() {{
-                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.0, 0.0019)), new ArrayList<Object>(Arrays.asList(5.0, 0.0018)), new ArrayList<Object>(Arrays.asList(10.0, 0.0017)), new ArrayList<Object>(Arrays.asList(25.0, 0.0016)), new ArrayList<Object>(Arrays.asList(75.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100.0, 0.0014)), new ArrayList<Object>(Arrays.asList(150.0, 0.0013)), new ArrayList<Object>(Arrays.asList(300.0, 0.0012)), new ArrayList<Object>(Arrays.asList(450.0, 0.0011)), new ArrayList<Object>(Arrays.asList(500.0, 0.001)))) );
-                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.0, 0.0018)), new ArrayList<Object>(Arrays.asList(5.0, 0.0016)), new ArrayList<Object>(Arrays.asList(10.0, 0.0014)), new ArrayList<Object>(Arrays.asList(25.0, 0.0012)), new ArrayList<Object>(Arrays.asList(75.0, 0.001)), new ArrayList<Object>(Arrays.asList(100.0, 0.0008)), new ArrayList<Object>(Arrays.asList(150.0, 0.0006)), new ArrayList<Object>(Arrays.asList(300.0, 0.0004)), new ArrayList<Object>(Arrays.asList(450.0, 0.0002)), new ArrayList<Object>(Arrays.asList(500.0, 0.0001)))) );
+                        put( "taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.0, 0.0019)),
+                            new ArrayList<Object>(Arrays.asList(5.0, 0.0018)), new ArrayList<Object>(Arrays.asList(10.0, 0.0017)), new ArrayList<Object>(Arrays.asList(25.0, 0.0016)),
+                            new ArrayList<Object>(Arrays.asList(75.0, 0.0015)), new ArrayList<Object>(Arrays.asList(100.0, 0.0014)), new ArrayList<Object>(Arrays.asList(150.0, 0.0013)),
+                            new ArrayList<Object>(Arrays.asList(300.0, 0.0012)), new ArrayList<Object>(Arrays.asList(450.0, 0.0011)), new ArrayList<Object>(Arrays.asList(500.0, 0.001)))) );
+                        put( "maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(0.0, 0.002)), new ArrayList<Object>(Arrays.asList(1.0, 0.0018)),
+                            new ArrayList<Object>(Arrays.asList(5.0, 0.0016)), new ArrayList<Object>(Arrays.asList(10.0, 0.0014)), new ArrayList<Object>(Arrays.asList(25.0, 0.0012)),
+                            new ArrayList<Object>(Arrays.asList(75.0, 0.001)), new ArrayList<Object>(Arrays.asList(100.0, 0.0008)), new ArrayList<Object>(Arrays.asList(150.0, 0.0006)),
+                            new ArrayList<Object>(Arrays.asList(300.0, 0.0004)), new ArrayList<Object>(Arrays.asList(450.0, 0.0002)), new ArrayList<Object>(Arrays.asList(500.0, 0.0001)))) );
                     }} );
                 }} );
             }} );
@@ -1547,7 +1553,7 @@ public class P2b extends P2bApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         String baseApiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(baseApiUrl, null))
         {

@@ -494,7 +494,7 @@ public class Bit2me extends Bit2meApi
         String base = this.safeCurrencyCode(baseId, null);
         String quote = this.safeCurrencyCode(quoteId, null);
         String status = this.safeString(market, "marketEnabled");
-        Object tradingFees = this.safeValue(this.fees, "trading");
+        Map<String, Object> tradingFees = this.safeDict(this.fees, "trading", null);
         HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
         mapLiteral1.put("id", id);
         mapLiteral1.put("symbol", ((base + "/") + quote));
@@ -2161,7 +2161,7 @@ public class Bit2me extends Bit2meApi
 
     public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         Map<String, Object> query = this.omit(parameters, this.extractParams(path));

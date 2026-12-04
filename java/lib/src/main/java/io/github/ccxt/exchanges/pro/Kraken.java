@@ -846,7 +846,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
-        Object ticker = (this.watchMultiHelper("ticker", "ticker", symbolsNormalized, (Object) null, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiHelperTyped("ticker", "ticker", symbolsNormalized, (Object) null, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -881,7 +881,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         parameters.put("event_trigger", "bbo");
-        Object ticker = (this.watchMultiHelper("bidask", "ticker", symbolsNormalized, (Object) null, parameters)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiHelperTyped("bidask", "ticker", symbolsNormalized, (Object) null, parameters)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1469,7 +1469,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
         String url = (String)((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("private");
         Client client = this.client(url);
         String authenticated = "authenticated";
-        Object subscription = this.safeValue(client.subscriptions, authenticated);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, authenticated, null);
         Long now = this.seconds();
         Long start = this.safeInteger(subscription, "start");
         Long expires = this.safeInteger(subscription, "expires", -1);
@@ -1951,6 +1951,12 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
         String url = (String)((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("publicV2");
         return (this.watchMultiple(url, messageHashes, request, messageHashes, subscriptionArgs)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchMultiHelperTyped(String unifiedName, String channelName, List<String> symbols, Object subscriptionArgs, Map<String, Object> parameters)
+    {
+        return this.watchMultiHelper(unifiedName, channelName, symbols, subscriptionArgs, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     /**
