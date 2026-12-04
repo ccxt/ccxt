@@ -1869,14 +1869,6 @@ public class BaseExchange implements SharedExchangeSurface {
         return value != null;
     }
 
-    public Number handleOption(Object methodName, Object optionName, int defaultValue) {
-        Object value = this.handleOption(methodName, optionName, (Object) defaultValue);
-        if (value instanceof Number) {
-            return (Number) value;
-        }
-        return parseNumber(value, (double) defaultValue);
-    }
-
     public String convertToBigInt(String value) {
         return value;
     }

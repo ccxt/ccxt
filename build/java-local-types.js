@@ -20579,28 +20579,7 @@ function h143j05BytesUseSafe (n) {
     if (ts.isPropertyAssignment (p) && p.initializer === cur) { return true; }
     return false;
 }
-function h143j05NumberUseSafe (n) {
-    let cur = n;
-    while (cur.parent !== undefined && ts.isParenthesizedExpression (cur.parent)) { cur = cur.parent; }
-    const p = cur.parent;
-    if (p === undefined) { return false; }
-    if (ts.isCallExpression (p) && (p.arguments ?? []).includes (cur)) { return true; }
-    if (ts.isNewExpression (p) && (p.arguments ?? []).includes (cur)) { return true; }
-    if (ts.isArrayLiteralExpression (p) && (p.elements ?? []).includes (cur)) { return true; }
-    if (ts.isPropertyAssignment (p) && p.initializer === cur) { return true; }
-    if (ts.isReturnStatement (p) && p.expression === cur) { return true; }
-    if (ts.isBinaryExpression (p)) {
-        const op = p.operatorToken.kind;
-        if (op === ts.SyntaxKind.EqualsToken && p.right === cur && ts.isElementAccessExpression (p.left)) { return true; }
-        if (op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken
-            || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
-            || op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken
-            || op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
-            return true;
-        }
-    }
-    return false;
-}
+
 function h143j05IsJavaStringArg (printer, arg) {
     const a = unwrapParens (arg);
     if (a === undefined) { return false; }
@@ -20639,7 +20618,7 @@ function h143j05TreeSome (node, pred) {
 }
 function h143j05FutureUseSafe (n) {
     let cur = n;
-    while (cur.parent !== undefined && ts.isParenthesizedExpression (cur.parent)) { cur = cur.parent; }
+    while (cur.parent !== undefined && (ts.isParenthesizedExpression (cur.parent) || ts.isAsExpression (cur.parent) || ts.isTypeAssertionExpression?.(cur.parent))) { cur = cur.parent; }
     const p = cur.parent;
     if (p === undefined) { return false; }
     if (ts.isReturnStatement (p) && p.expression === cur) { return true; }
@@ -20781,34 +20760,17 @@ export function installJavaH143J05Locals (transpiler) {
                     return printed.slice (0, at) + `${iden}String ${printedName} = ${rhs}`;
                 }
             }
-            // 3. this.sum(...)
-            if (ts.isCallExpression (init) && h143j05IsBaseCall (printer, init, 'sum') && rhs.startsWith ('this.sum(')) {
-                const uses = h143j05OwnConstUses (printer, declaration, scope);
-                if (uses !== undefined && !literalTypeTokenShadowed (scope, 'Number') && uses.every (h143j05NumberUseSafe)) {
-                    h143j05Typed.set (declaration, 'Number');
-                    return printed.slice (0, at) + `${iden}Number ${printedName} = ${rhs}`;
-                }
-            }
-            // 4. this.handleOption(...): sibling-block true-only boolean OR int-literal 3rd arg
+            // 3. this.handleOption(...): sibling-block true-only boolean
             if (ts.isCallExpression (init) && h143j05IsBaseCall (printer, init, 'handleOption') && rhs.startsWith ('this.handleOption(')) {
                 const uses = h143j05OwnConstUses (printer, declaration, scope);
-                if (uses !== undefined) {
-                    if (uses.length > 0 && uses.every ((u) => j84j6TrueCompare (u)?.mode === 'true') && !literalTypeTokenShadowed (scope, 'boolean')) {
-                        const close = h143j05FindCallClose (rhs, 'this.handleOption'.length);
-                        if (close !== -1) {
-                            const callText = rhs.slice (0, close + 1);
-                            const tail = rhs.slice (close + 1);
-                            h143j05BoolLocals.add (declaration);
-                            h143j05Typed.set (declaration, 'boolean');
-                            return printed.slice (0, at) + `${iden}boolean ${printedName} = Boolean.TRUE.equals(${callText})${tail}`;
-                        }
-                    }
-                    const args = init.arguments ?? [];
-                    const third = args.length === 3 ? unwrapParens (args[2]) : undefined;
-                    if (third !== undefined && ts.isNumericLiteral (third) && /^\d+$/.test (third.text) && Number (third.text) <= 2147483647
-                        && !literalTypeTokenShadowed (scope, 'Number') && uses.every (h143j05NumberUseSafe)) {
-                        h143j05Typed.set (declaration, 'Number');
-                        return printed.slice (0, at) + `${iden}Number ${printedName} = ${rhs}`;
+                if (uses !== undefined && uses.length > 0 && uses.every ((u) => j84j6TrueCompare (u)?.mode === 'true') && !literalTypeTokenShadowed (scope, 'boolean')) {
+                    const close = h143j05FindCallClose (rhs, 'this.handleOption'.length);
+                    if (close !== -1) {
+                        const callText = rhs.slice (0, close + 1);
+                        const tail = rhs.slice (close + 1);
+                        h143j05BoolLocals.add (declaration);
+                        h143j05Typed.set (declaration, 'boolean');
+                        return printed.slice (0, at) + `${iden}boolean ${printedName} = Boolean.TRUE.equals(${callText})${tail}`;
                     }
                 }
             }
@@ -20858,4 +20820,56 @@ export function installJavaH143J05Locals (transpiler) {
     printer.javaDeclaredLocalTypeResolver = function (declaration) {
         return h143j05Typed.get (declaration) ?? (typeof upResolver2 === 'function' ? upResolver2 (declaration) : undefined);
     };
+}
+// Residual `Object x = this.sum(...)` locals after Long-sum/compare passes: BaseExchange.sum always returns Number
+function h143j05SumNumberMember (lines) {
+    const decl = /^(\s*)Object ([A-Za-z_]\w*) = (this\.sum\(.*\));(\s*\/\/.*)?$/;
+    const cands = [];
+    for (let i = 1; i < lines.length; i++) {
+        const m = decl.exec (lines[i]);
+        if (m !== null) { cands.push ([ i, m[1], m[2], m[3], m[4] ?? '' ]); }
+    }
+    if (cands.length === 0) { return; }
+    if (lines.some ((l) => /\b(?:Object|String|Long|Double|Integer|Boolean|var)\s+Number\b/.test (longLimitCodeOnly (l)))) { return; }
+    for (const [ idx, iden, name, callExpr, comment ] of cands) {
+        let end = lines.length;
+        let depth = 0;
+        for (let j = idx + 1; j < lines.length; j++) {
+            const c = longLimitCodeOnly (lines[j]);
+            for (let k = 0; k < c.length; k++) {
+                if (c[k] === '{') { depth++; }
+                else if (c[k] === '}') { depth--; if (depth < 0) { end = j; break; } }
+            }
+            if (depth < 0) { break; }
+        }
+        const blockDecls = longLimitDeclarations (lines, idx, end, name);
+        if (blockDecls.length !== 1 || blockDecls[0].index !== idx) { continue; }
+        const mention = new RegExp (`(?<![\\w$.])${name}\\b(?!\\s*\\()`);
+        const badWrite = new RegExp (`(?<![\\w$.=!<>])${name}\\s*(?:=(?!=)|\\+\\+|--|[-+*/%]=)|(?:\\+\\+|--)${name}\\b`);
+        const badCast = new RegExp (`\\(\\s*(?:String|Map|List|Boolean|byte\\[\\]|java\\.util\\.)[^)]*\\)\\s*${name}\\b|\\b${name}\\s+instanceof\\s+(?:String|Map|List|Boolean)\\b`);
+        const ternaryArm = new RegExp (`[?:]\\s*${name}\\b|\\b${name}\\s*[?:]`);
+        let ok = true;
+        for (let j = idx + 1; j < end && ok; j++) {
+            const code = longLimitCodeOnly (lines[j]);
+            if (!mention.test (code)) { continue; }
+            if (badWrite.test (code) || badCast.test (code) || ternaryArm.test (code) || /\bcatch\b/.test (code)) { ok = false; }
+        }
+        if (!ok) { continue; }
+        lines[idx] = `${iden}Number ${name} = ${callExpr};${comment}`;
+    }
+}
+export function nativeJavaH143J05SumNumberLocals (content) {
+    if (!/^\s*Object [A-Za-z_]\w* = this\.sum\(/m.test (content)) { return content; }
+    if (/^    (?:public|private|protected)[^\n(]* sum\(/m.test (content)) { return content; }
+    const lines = content.split ('\n');
+    const starts = [];
+    for (let i = 0; i < lines.length; i++) { if (LONG_LIMIT_MEMBER_START.test (lines[i])) { starts.push (i); } }
+    if (starts.length === 0) { return content; }
+    const out = lines.slice (0, starts[0]);
+    for (let s = 0; s < starts.length; s++) {
+        const member = lines.slice (starts[s], s + 1 < starts.length ? starts[s + 1] : lines.length);
+        h143j05SumNumberMember (member);
+        out.push (...member);
+    }
+    return out.join ('\n');
 }

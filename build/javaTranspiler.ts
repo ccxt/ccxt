@@ -75,7 +75,7 @@ import { installJavaStringReturns, installJavaH131J03TestTypes } from './java-lo
 import { installJavaPredictionMapLocals } from './java-local-types.js';
 import { installJavaListParamSlots } from './java-local-types.js';
 import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J04TestTyping, installJavaH140J01TestTypes, installJavaH140J02TestDispatch } from './java-local-types.js';
-import { installJavaH143J05Locals } from './java-local-types.js';
+import { installJavaH143J05Locals, nativeJavaH143J05SumNumberLocals } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1588,6 +1588,7 @@ class NewTranspiler {
         content = nativeJavaNumberDivModNeg(content);
         // Object locals holding only Long boxes retype to Long, then the typed arithmetic/compare passes re-run
         content = nativeJavaLongBoxLocals(content, (c: string) => nativeJavaNumberDivModNeg(nativeJavaIntegralMultiplySubtract(nativeJavaSumLongLocals(nativeJavaNumericLocalsRetype(nativeJavaPrimitiveArithmetic(nativeJavaParamCompare(nativeJavaNonNullCompare(nativeJavaOrderedComparisons(nativeJavaTypedArithmetic(c))))))))));
+        content = nativeJavaH143J05SumNumberLocals(content);
         content = nativeJavaStringReplaceAll(content);
         return this.createGeneratedHeader().join('\n') + '\n' + javaImports + content;
     }
