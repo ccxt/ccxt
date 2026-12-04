@@ -24032,14 +24032,14 @@ function h145j05ClassifySafeValue (printer, scope, decl, init, uses, isProFile) 
             || (file === 'ts/src/pro/kucoin.ts' && name === 'future' && methodName === 'negotiateHelper')) {
             return { type: 'io.github.ccxt.ws.Future', call: 'this.safeValue', appendArg: 'io.github.ccxt.ws.Future.class' };
         }
-        if (file === 'ts/src/pro/paradex.ts' && name === 'liquidations' && methodName === 'handleLiquidation') {
+        if (file === 'ts/src/pro/paradex.ts' && name === 'liquidations' && methodName === 'handleTrade') {
             return { type: ARRAYCACHE_TYPE, call: 'this.safeValue', appendArg: `${ARRAYCACHE_TYPE}.class` };
         }
     }
     // Base Exchange.ts typed safe* upgrades
     if (file === 'ts/src/base/Exchange.ts') {
         if (name === 'fee' && methodName === 'safeLedgerEntry' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
-        if (name === 'highestPrecisionCurrency' && methodName === 'setCurrencies' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
+        if (name === 'highestPrecisionCurrency' && methodName === 'setMarkets' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
         if (name === 'fee' && methodName === 'safeOrder' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
         if (name === 'tradeFee' && methodName === 'safeOrder' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
         if (name === 'postOnly' && methodName === 'safeOrder' && is2Arg) { return { type: 'Boolean', call: 'this.safeBool', appendArg: 'null' }; }
@@ -24116,12 +24116,12 @@ function h145j05CollectScopeDecls (scope) {
     const decls = [];
     const visit = (n) => {
         if (n === undefined) { return; }
-        if (n !== scope && (ts.isFunctionLike (n) || ts.isClassLike (n))) { return; }
+        if (n !== scope && (ts.isFunctionLike (n) || ts.isClassDeclaration (n))) { return; }
         if (ts.isVariableDeclaration (n) && ts.isIdentifier (n.name) && n.initializer !== undefined
             && n.parent?.declarations?.length === 1 && n.parent?.parent?.kind !== ts.SyntaxKind.ForStatement) {
             decls.push (n);
         }
-        ts.forEachChild (n, visit);
+        n.forEachChild?.(visit);
     };
     visit (scope.body);
     return decls;
@@ -24370,8 +24370,11 @@ export function installJavaH145J05SafeOptionJsonLocals (transpiler) {
                     targetType = 'boolean';
                     newExpr = `(${expr} != null)`;
                     isPresence = true;
+                } else if (h143j04RelPath (decl) === 'ts/src/tokocrypto.ts' && String (decl.name.text) === 'triggerPrice') {
+                    const rw = h145j05RewriteCall (expr, 'this.safeValue2(', 'this.safeString2');
+                    if (rw !== undefined) { targetType = 'String'; newExpr = rw; }
                 }
-            } else if (expr.startsWith ('new ArrayList<Object>(Arrays.asList())') && ts.isArrayLiteralExpression (init) && init.elements.length === 0 && uses !== null) {
+            } else if (/^new (?:java\.util\.)?ArrayList<Object>\((?:java\.util\.)?Arrays\.asList\(\)\)$/.test (expr) && ts.isArrayLiteralExpression (init) && init.elements.length === 0 && uses !== null) {
                 const file = h143j04RelPath (decl);
                 const name = String (decl.name.text);
                 const writes = h145j05CollectWrites (uses);
