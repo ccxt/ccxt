@@ -307,14 +307,27 @@ impl BookSlot for Option<Book> {
 /// `Book`, so every element read is a `Book` or absent.
 pub type BookMap = IndexMap<String, Book>;
 
+impl crate::pro::cache::IntoCacheEntry<Book> for Book {
+    fn into_cache_entry(self) -> Option<Book> { Some(self) }
+}
+impl crate::pro::cache::IntoCacheEntry<Book> for Option<Book> {
+    fn into_cache_entry(self) -> Option<Book> { self }
+}
+impl crate::pro::cache::IntoCacheEntry<Book> for &Option<Book> {
+    fn into_cache_entry(self) -> Option<Book> { self.as_ref().cloned() }
+}
+impl crate::pro::cache::IntoCacheEntry<Book> for &Book {
+    fn into_cache_entry(self) -> Option<Book> { Some(Clone::clone(self)) }
+}
+
 impl CacheStore for BookMap {
     type Entry = Book;
     fn has<K: CacheKey + ?Sized>(&self, key: &K) -> bool { key.strict().is_some_and(|k| self.contains_key(k)) }
     fn at<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Book> { key.strict().and_then(|k| self.get(k)).cloned() }
     fn lookup<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Book> { self.get(key.text().as_ref()).cloned() }
     /// Writing an absent book leaves the map as it is (the untyped dict stored a `Null` entry there).
-    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, book: impl Into<Option<Book>>) {
-        if let Some(b) = book.into() { self.insert(key.text().into_owned(), b); }
+    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, book: impl crate::pro::cache::IntoCacheEntry<Book>) {
+        if let Some(b) = book.into_cache_entry() { self.insert(key.text().into_owned(), b); }
     }
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K) { if let Some(k) = key.strict() { self.shift_remove(k); } }
 }
