@@ -5346,5 +5346,154 @@
     "percentage": true,
     "feeSide": "get",
     "stock": false
+  },
+  "BTC/USDT:USDT-Q270326": {
+    "id": "BTCUSDT_270326",
+    "lowercaseId": "btcusdt_270326",
+    "symbol": "BTC/USDT:USDT-Q270326",
+    "base": "BTC",
+    "quote": "USDT",
+    "settle": "USDT",
+    "baseId": "BTC",
+    "quoteId": "USDT",
+    "settleId": "USDT",
+    "type": "future",
+    "spot": false,
+    "margin": false,
+    "swap": false,
+    "future": true,
+    "option": false,
+    "index": null,
+    "active": true,
+    "contract": true,
+    "linear": true,
+    "inverse": false,
+    "subType": "linear",
+    "taker": 0.0005,
+    "maker": 0.0002,
+    "contractSize": 1,
+    "expiry": 1806048000000,
+    "expiryDatetime": "2027-03-26T08:00:00.000Z",
+    "strike": null,
+    "optionType": null,
+    "precision": {
+      "amount": 0.001,
+      "price": 0.1,
+      "base": 1e-8,
+      "quote": 1e-8
+    },
+    "limits": {
+      "leverage": {
+        "min": null,
+        "max": null
+      },
+      "amount": {
+        "min": 0.001,
+        "max": 500
+      },
+      "price": {
+        "min": 576.3,
+        "max": 1000000
+      },
+      "cost": {
+        "min": 5,
+        "max": null
+      },
+      "market": {
+        "min": 0.001,
+        "max": 1
+      }
+    },
+    "marginModes": {
+      "cross": true,
+      "isolated": true
+    },
+    "created": 1790323200000,
+    "info": {
+      "symbol": "BTCUSDT_270326",
+      "pair": "BTCUSDT",
+      "contractType": "NEXT_QUARTER",
+      "deliveryDate": 1806048000000,
+      "onboardDate": 1790323200000,
+      "status": "TRADING",
+      "maintMarginPercent": "2.5000",
+      "requiredMarginPercent": "5.0000",
+      "baseAsset": "BTC",
+      "quoteAsset": "USDT",
+      "marginAsset": "USDT",
+      "pricePrecision": 1,
+      "quantityPrecision": 3,
+      "baseAssetPrecision": 8,
+      "quotePrecision": 8,
+      "underlyingType": "COIN",
+      "underlyingSubType": [],
+      "triggerProtect": "0.0500",
+      "liquidationFee": "0.012500",
+      "marketTakeBound": "0.05",
+      "maxMoveOrderLimit": 10000,
+      "filters": [
+        {
+          "maxPrice": "1000000",
+          "tickSize": "0.1",
+          "filterType": "PRICE_FILTER",
+          "minPrice": "576.3"
+        },
+        {
+          "filterType": "LOT_SIZE",
+          "stepSize": "0.001",
+          "maxQty": "500",
+          "minQty": "0.001"
+        },
+        {
+          "maxQty": "1",
+          "minQty": "0.001",
+          "filterType": "MARKET_LOT_SIZE",
+          "stepSize": "0.001"
+        },
+        {
+          "limit": 200,
+          "filterType": "MAX_NUM_ORDERS"
+        },
+        {
+          "filterType": "MIN_NOTIONAL",
+          "notional": "5"
+        },
+        {
+          "multiplierUp": "1.0500",
+          "multiplierDecimal": "4",
+          "filterType": "PERCENT_PRICE",
+          "multiplierDown": "0.9500"
+        },
+        {
+          "positionControlSide": "NONE",
+          "filterType": "POSITION_RISK_CONTROL"
+        }
+      ],
+      "orderTypes": [
+        "LIMIT",
+        "MARKET",
+        "STOP",
+        "STOP_MARKET",
+        "TAKE_PROFIT",
+        "TAKE_PROFIT_MARKET",
+        "TRAILING_STOP_MARKET"
+      ],
+      "timeInForce": [
+        "GTC",
+        "IOC",
+        "FOK",
+        "GTX",
+        "GTD"
+      ],
+      "permissionSets": [
+        "GRID",
+        "COPY",
+        "DCA"
+      ]
+    },
+    "tierBased": false,
+    "percentage": true,
+    "feeSide": "get",
+    "stock": false
   }
 }
