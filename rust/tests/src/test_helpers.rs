@@ -64,8 +64,6 @@ pub fn getEnvVars() -> Value {
     Value::Map(m)
 }
 
-pub fn convertAscii(input: Value) -> Value { input }
-
 // ── logging ─────────────────────────────────────────────────────────────────
 
 /// `dump(...)` — space-joined print, like `console.log`.
@@ -76,16 +74,6 @@ pub fn dump(args: &[Value]) {
     }).collect();
     println!("{}", parts.join(" "));
 }
-
-// ── JSON ────────────────────────────────────────────────────────────────────
-
-pub fn jsonParse(s: Value) -> Value {
-    match &s {
-        Value::Str(raw) => serde_json::from_str::<serde_json::Value>(raw).map(Value::from).unwrap_or(Value::Null),
-        _ => Value::Null,
-    }
-}
-pub fn jsonStringify(v: Value) -> Value { ccxt::runtime::json_stringify(&v) }
 
 // ── file IO ─────────────────────────────────────────────────────────────────
 
@@ -143,22 +131,10 @@ pub fn exitScript(code: Value) {
     std::process::exit(c);
 }
 
-pub fn exceptionMessage(exc: impl Into<Value>) -> Value {
-    let exc: Value = exc.into();
-    Value::Str(match &exc {
-        Value::Str(s) => s.clone(),
-        other => ccxt::runtime::stringify_param(other).into(),
-    })
-}
-
 /// Converts a `catch_unwind` panic payload into a `Value::Str` for the test crate.
 pub fn panic_to_value(payload: Box<dyn std::any::Any + Send>) -> Value {
     Value::from(ccxt::error::CaughtError::from_panic(payload))
 }
-
-/// `getRootException(e)` — TS unwraps nested `.cause` chains; the Rust
-/// catch binding is already the rendered error, so return it as-is.
-pub fn getRootException<T>(e: T) -> T { e }
 
 // ── assertions ──────────────────────────────────────────────────────────────
 
@@ -733,7 +709,7 @@ impl ExchangeOps for Value {
     fn safeString(&self, d: Value, key: Value, o: &[Value]) -> Value {
         with_base(|e| e.safe_string(d, key, o))
     }
-    fn exception_message(&self, e: Value) -> Value { exceptionMessage(e) }
+    fn exception_message(&self, e: Value) -> Value { with_base(|ex| ex.exception_message(e, &[])) }
     fn decimal_to_precision(&self, n: impl ccxt::value::ScalarArg, rounding: Value, precision: Value, o: &[Value]) -> Value {
         with_base(|e| e.decimal_to_precision(n, rounding, precision, o))
     }
