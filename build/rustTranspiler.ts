@@ -15010,7 +15010,7 @@ function h144r03CrossFileFns(): Set<string> {
         'parse_balance_custom', 'parse_markets', 'handle_derive_subaccount_id',
         'get_sub_account_id', 'create_order_request', 'parse_spot_or_uta_ticker',
         'handle_account_index', 'cancel_order_request', 'handle_origin_and_single_address',
-        'to_array',
+        'parse_leverage_tiers', 'to_array',
     ]);
 }
 function h144r03ProBalanceListStructs(): Set<string> {
@@ -15058,13 +15058,35 @@ function h144r03NoNewLong400(content: string, edits: H143R05Edit[]): boolean {
     }
     return true;
 }
-function h144r03SplitTopLevel(s: string): Array<{ text: string, start: number, end: number }> {
+function h144r03SplitParams(s: string): Array<{ text: string, start: number, end: number }> {
     const out: Array<{ text: string, start: number, end: number }> = [];
     let depth = 0, start = 0;
     for (let i = 0; i < s.length; i++) {
         const c = s[i];
         if (c === '(' || c === '[' || c === '{' || c === '<') depth++;
-        else if (c === ')' || c === ']' || c === '}' || c === '>') depth = Math.max(0, depth - 1);
+        else if (c === ')' || c === ']' || c === '}' || (c === '>' && s[i - 1] !== '-' && s[i - 1] !== '=')) depth = Math.max(0, depth - 1);
+        else if (c === ',' && depth === 0) {
+            out.push({ text: s.slice(start, i), start, end: i });
+            start = i + 1;
+        }
+    }
+    if (start < s.length || out.length > 0) out.push({ text: s.slice(start), start, end: s.length });
+    return out;
+}
+function h144r03SplitArgs(s: string): Array<{ text: string, start: number, end: number }> {
+    const out: Array<{ text: string, start: number, end: number }> = [];
+    let depth = 0, start = 0;
+    let inStr = false;
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (inStr) {
+            if (c === '\\') { i++; continue; }
+            if (c === '"') inStr = false;
+            continue;
+        }
+        if (c === '"') { inStr = true; continue; }
+        if (c === '(' || c === '[' || c === '{') depth++;
+        else if (c === ')' || c === ']' || c === '}') depth = Math.max(0, depth - 1);
         else if (c === ',' && depth === 0) {
             out.push({ text: s.slice(start, i), start, end: i });
             start = i + 1;
@@ -15205,6 +15227,11 @@ function h144r03DropBodyPlan(content: string, masked: string, bindStart: number,
             if (afterM.startsWith('.as_array()')) {
                 local.push({ start: abs, end: abs + name.length + 11, text: opt ? `${name}.map(|__a| __a.as_ref())` : `Some(${name}.as_ref())` });
                 useRe.lastIndex = e + 11;
+                continue;
+            }
+            if (preM.endsWith('get_array_length(&') && afterM.startsWith(')')) {
+                local.push({ start: abs - 'get_array_length(&'.length, end: abs + name.length + 1, text: opt ? `Value::Int(${name}.map_or(0, |__a| __a.len()) as i64)` : `Value::Int(${name}.len() as i64)` });
+                useRe.lastIndex = e + 1;
                 continue;
             }
             if (afterM.startsWith('.len()')) {
@@ -15438,7 +15465,7 @@ function h144r03BorrowedVenueParams(content: string): string {
             const brace = dm.index + dm[0].length - 2;
             const bodyEnd = h143r05ScopeEnd(masked, brace + 1);
             const paramsOffset = dm.index + dm[0].indexOf('(') + 1;
-            const params = h144r03SplitTopLevel(paramsStr);
+            const params = h144r03SplitParams(paramsStr);
             // Collect all calls `self.<fname>(` in the file (and bail if called via `Self::` or `parent.`).
             if (new RegExp(`(?:Self::|parent\\.)${fname}\\(`).test(masked)) continue;
             const calls: Array<{ pos: number, open: number, close: number, isDispatch: boolean, args: Array<{ text: string, start: number, end: number }> }> = [];
@@ -15453,7 +15480,7 @@ function h144r03BorrowedVenueParams(content: string): string {
                 const le = content.indexOf('\n', cm.index);
                 const line = content.slice(ls, le < 0 ? content.length : le);
                 const isDispatch = line.includes(`"${fname}" =>`);
-                const rawArgs = h144r03SplitTopLevel(content.slice(open + 1, close));
+                const rawArgs = h144r03SplitArgs(content.slice(open + 1, close));
                 calls.push({ pos: cm.index, open, close, isDispatch, args: rawArgs.map(a => ({ text: a.text, start: open + 1 + a.start, end: open + 1 + a.end })) });
             }
             if (badCall) continue;
@@ -15605,5 +15632,18 @@ function h144r03SelfTest(): string[] {
     const strSample = 'use crate::Value;\n    pub fn f(&self, key: &str) -> String {\n        let key: Value = key.into();\n        let _n = key.len();\n        key.to_string()\n    }\n';
     const strOut = h144r03DropConcreteParamCopies(strSample);
     ok(!strOut.includes(': Value = key.into()') && strOut.includes('key.chars().count()') && strOut.includes('key.to_string()'), 'dropConcreteParamCopies: &str len/to_string');
+    const matchArgSample = hdr +
+        '    pub fn parse_pair(&self, a: &crate::value::Dict, b: impl Into<crate::Value>) -> Value {\n' +
+        '        let b: Value = b.into();\n' +
+        '        self.safe_string_k(&b, "id", &[])\n' +
+        '    }\n' +
+        '    pub fn dispatch(&self, args: &[Value]) -> Value {\n' +
+        '        "parse_pair" => self.parse_pair(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, args.get(1).cloned().unwrap_or(crate::Value::Null))\n' +
+        '    }\n' +
+        '    pub fn caller(&self, d1: crate::value::Dict, d2: crate::value::Dict) -> Value {\n' +
+        '        self.parse_pair(&d1, &d2)\n' +
+        '    }\n}\n';
+    const matchArgOut = h144r03BorrowedVenueParams(matchArgSample);
+    ok(matchArgOut.includes('_ => Default::default() }, <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()'), 'borrowedVenueParams: match arm => in preceding dispatch arg');
     return problems;
 }
