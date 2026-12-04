@@ -219,6 +219,18 @@ public partial class testMainClass : BaseTest
         return await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
     }
 
+    public static async Task<List<object>> invokeExchangeDynamicallyList(object exchange, string methodName, params object[] args)
+    {
+        var res = await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
+        return res as List<object> ?? (res is IList<object> list ? new List<object>(list) : null);
+    }
+
+    public static async Task<Dictionary<string, object>> invokeExchangeDynamicallyDict(object exchange, string methodName, params object[] args)
+    {
+        var res = await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
+        return res as Dictionary<string, object> ?? (res is IDictionary<string, object> dict ? new Dictionary<string, object>(dict) : null);
+    }
+
     public async Task<object> callExchangeMethodDynamically(object exchange, object methodName, params object[] args)
     {
         var realArgs = (args.Length == 0) ? new List<object> { } : args[0] as List<object>;
@@ -352,6 +364,11 @@ public partial class testMainClass : BaseTest
             outDict[kv.Key] = detypeForComparison(kv.Value);
         }
         return outDict;
+    }
+
+    public static Dictionary<string, object> detypeForComparison(Balances value)
+    {
+        return detypeStruct(value, typeof(Balances)) as Dictionary<string, object>;
     }
 
     public static object detypeForComparison(object value)
