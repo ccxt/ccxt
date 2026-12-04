@@ -892,26 +892,23 @@ public partial class BaseExchange
         return (defaultValue == null) ? null : Convert.ToDouble(defaultValue, CultureInfo.InvariantCulture);
     }
 
-    public object convertToBigInt(object value)
+    public BigInteger convertToBigInt(object value)
     {
-        // mirrors TS BigInt(value): produce a real big integer so ABI/eth encoders receive a
-        // numeric value (a decimal string would otherwise be misparsed as hex and overflow)
-        if (value is BigInteger)
+        // mirrors TS BigInt(value): always return a concrete BigInteger so all ABI/eth/starknet/modPow
+        // consumers receive a uniform numeric value without boxing or hex-string branching
+        if (value is BigInteger bi)
         {
-            return value;
+            return bi;
         }
-        if (value is string)
+        if (value is string str)
         {
-            var str = (string)value;
             if (str.StartsWith("0x") || str.StartsWith("0X"))
             {
-                // hex strings pass through unchanged — the stark/eth helpers parse hex
-                // themselves (extended's pedersen chain expects the string form)
-                return value;
+                return BigInteger.Parse("0" + str.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             }
-            return BigInteger.Parse(str);
+            return BigInteger.Parse(str, CultureInfo.InvariantCulture);
         }
-        return new BigInteger(Convert.ToInt64(value));
+        return new BigInteger(Convert.ToInt64(value, CultureInfo.InvariantCulture));
     }
 
     public bool valueIsDefined(object value)
