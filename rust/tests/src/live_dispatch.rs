@@ -83,7 +83,7 @@ thread_local! {
 pub fn ws_test_options_accumulate(new_options: Value) {
     WS_TEST_OPTIONS.with(|c| {
         let cur = c.borrow().clone();
-        *c.borrow_mut() = ccxt::value::deep_extend(cur, new_options);
+        *c.borrow_mut() = crate::test_helpers::ExchangeOps::deep_extend(&Value::Null, cur, &[new_options]);
     });
 }
 
@@ -297,7 +297,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
             let delta = ws_test_options_take();
             if matches!(delta, Value::Dict(_)) {
                 let core_opts = (entry.read_field)(entry.ptr.0, "options").unwrap_or(Value::Null);
-                (entry.write_options)(entry.ptr.0, ccxt::value::deep_extend(core_opts, delta));
+                (entry.write_options)(entry.ptr.0, crate::test_helpers::ExchangeOps::deep_extend(&Value::Null, core_opts, &[delta]));
             }
         } else {
             // REST replaces outright (the snapshot mirrors describe().options and

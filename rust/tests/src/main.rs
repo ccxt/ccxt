@@ -240,4 +240,32 @@ mod cargo_test_gate {
         let from_null = ex.extend(Value::Null, &[Value::Map(indexmap::IndexMap::new())]);
         assert!(from_null.as_map().is_some_and(|m| m.is_empty()));
     }
+
+    #[test]
+    fn exchange_ops_deep_extend_merges_nested_maps_via_base_exchange() {
+        use crate::test_helpers::ExchangeOps;
+        use ccxt::Value;
+        let ex = Value::Null;
+        let mut a = indexmap::IndexMap::new();
+        a.insert("x".to_string(), Value::Int(1));
+        let mut a_sub = indexmap::IndexMap::new();
+        a_sub.insert("keep".to_string(), Value::Int(10));
+        a_sub.insert("over".to_string(), Value::Int(20));
+        a.insert("sub".to_string(), Value::Map(a_sub));
+        let mut b = indexmap::IndexMap::new();
+        b.insert("x".to_string(), Value::Int(2));
+        let mut b_sub = indexmap::IndexMap::new();
+        b_sub.insert("over".to_string(), Value::Int(200));
+        b_sub.insert("add".to_string(), Value::Int(30));
+        b.insert("sub".to_string(), Value::Map(b_sub));
+        let merged = ex.deep_extend(Value::Map(a), &[Value::Map(b)]);
+        let map = merged.as_map().expect("deep_extend returns map");
+        assert_eq!(map.get("x"), Some(&Value::Int(2)));
+        let sub = map.get("sub").and_then(Value::as_map).expect("nested map");
+        assert_eq!(sub.get("keep"), Some(&Value::Int(10)));
+        assert_eq!(sub.get("over"), Some(&Value::Int(200)));
+        assert_eq!(sub.get("add"), Some(&Value::Int(30)));
+        let from_null = ex.deep_extend(Value::Null, &[Value::Int(7)]);
+        assert_eq!(from_null, Value::Int(7));
+    }
 }
