@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Tests;
 
 using ccxt;
@@ -61,134 +59,11 @@ public partial class BaseTest
 
 public partial class BaseTest
 {
-
-    // bridges to make auxiliary methods available in tests
-    //
-
-
-    private static object normalizeIntIfNeeded(object a)
-    {
-        if (a == null) return null;
-        if (a is int || a is uint) return System.Convert.ToInt64(a);
-        return a;
-    }
-    private static bool IsInteger(object value)
-    {
-        if (value == null)
-        {
-            return false;
-        }
-        Type type = value.GetType();
-        if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte) || type == typeof(sbyte) || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort))
-        {
-            return true;
-        }
-        if (type == typeof(float) || type == typeof(double) || type == typeof(decimal))
-        {
-            decimal decimalValue = Convert.ToDecimal(value);
-            return decimalValue == Math.Floor(decimalValue);
-        }
-        return false;
-    }
-
-    private static bool isNumber(object number)
-    {
-        return Double.TryParse(number.ToString(), out _);
-    }
-
-    public static bool isEqual(object a, object b)
-    {
-
-        try
-        {
-
-            if (a == null && b == null)
-            {
-                return true;
-            }
-            else if (a == null || b == null)
-            {
-                return false;
-            }
-
-            if (a.GetType() != b.GetType() && (!isNumber(a) || !isNumber(b)))
-            {
-                return false;
-            }
-
-            // if (a.GetType() != b.GetType())
-            // {
-            //     return false;
-            // }
-            if (IsInteger(a) && IsInteger(b))
-            {
-                return Convert.ToInt64(a) == Convert.ToInt64(b);
-            }
-            if (a.GetType() == typeof(Int64) && b.GetType() == typeof(Int64))
-            {
-                return Convert.ToInt64(a) == Convert.ToInt64(b);
-            }
-            if (a.GetType() == typeof(decimal) || b.GetType() == typeof(decimal))
-            {
-                return Convert.ToDecimal(a) == Convert.ToDecimal(b);
-            }
-            else if (a.GetType() == typeof(int))
-            {
-                return (int)a == (int)b;
-            }
-            else if (a.GetType() == typeof(double) || b.GetType() == typeof(double))
-            {
-                return Convert.ToDouble(a) == Convert.ToDouble(b);
-            }
-            else if (a.GetType() == typeof(decimal) || b.GetType() == typeof(decimal))
-            {
-                return Convert.ToDecimal(a) == Convert.ToDecimal(b);
-            }
-            else if (a.GetType() == typeof(Single) || b.GetType() == typeof(Single))
-            {
-                return Convert.ToSingle(a) == Convert.ToSingle(b);
-            }
-            // else if (a.GetType() == typeof(double))
-            // {
-            //     return (double)a == (double)b;
-            // }
-            else if (a.GetType() == typeof(string))
-            {
-                return ((string)a) == ((string)b);
-            }
-            else if (a.GetType() == typeof(bool))
-            {
-                return ((bool)a) == ((bool)b);
-            }
-            else
-            {
-                return false;
-            }
-        }
-        catch (Exception e)
-        {
-            return false;
-        }
-
-
-    }
     public void AssertDeepEqual(Exchange exchange, object skippedProperties, object method, object a, object b)
     {
         a = testMainClass.detypeForComparison(a);
         b = testMainClass.detypeForComparison(b);
         assert(Exchange.Json(a) == Exchange.Json(b), "two dicts do not match: " + Exchange.Json(a) + " != " + Exchange.Json(b) + method);
-    }
-
-    public object exchangeProp(Exchange exchange, object key, object defaultValue = null)
-    {
-        object value = exchange.getProperty(exchange, ((object)key).ToString());
-        if (!isEqual(value, null))
-        {
-            return value;
-        }
-        // try UpperCase key also, for other langs
-        object keyUpper = exchange.capitalize(((object)key).ToString());
-        return exchange.getProperty(exchange, keyUpper, defaultValue);
     }
 }
 
