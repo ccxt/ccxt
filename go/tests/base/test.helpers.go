@@ -1,18 +1,32 @@
 package base
 
 import (
-	"fmt"
-	"math"
 	"reflect"
-	"strconv"
 
 	ccxt "github.com/ccxt/ccxt/go/v4"
 )
 
-
 func IsEqual(a, b interface{}) bool {
-	a = derefScalar(a)
-	b = derefScalar(b)
+	for _, dst := range []*interface{}{&a, &b} {
+		for *dst != nil {
+			rv := reflect.ValueOf(*dst)
+			if rv.Kind() == reflect.Ptr {
+				if rv.IsNil() {
+					*dst = nil
+					break
+				}
+				if rv.Elem().Kind() == reflect.Struct {
+					break
+				}
+				*dst = rv.Elem().Interface()
+				continue
+			}
+			if (rv.Kind() == reflect.Map || rv.Kind() == reflect.Slice) && rv.IsNil() {
+				*dst = nil
+			}
+			break
+		}
+	}
 	if a == nil && b == nil {
 		return true
 	}
@@ -65,179 +79,6 @@ func IsEqual(a, b interface{}) bool {
 		}
 	}
 	return false
-}
-
-// derefScalar gives the test code the plain value behind a maybe-undefined scalar pointer:
-// a nil pointer (or a typed-nil container) reads as untyped nil, a non-nil pointer as its value
-func derefScalar(v any) any {
-	switch p := v.(type) {
-	case *string:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *int64:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *float64:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *bool:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *int:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *[]string:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *[]any:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *map[string]any:
-		if p == nil {
-			return nil
-		}
-		return *p
-	case *any:
-		if p == nil {
-			return nil
-		}
-		return derefScalar(*p)
-	case map[string]any:
-		if p == nil {
-			return nil
-		}
-	case []any:
-		if p == nil {
-			return nil
-		}
-	case []string:
-		if p == nil {
-			return nil
-		}
-	}
-	return v
-}
-
-func IsNumber(v interface{}) bool {
-	val := reflect.ValueOf(v)
-	for val.Kind() == reflect.Ptr || val.Kind() == reflect.Interface {
-		if val.IsNil() {
-			return false
-		}
-		val = val.Elem()
-	}
-	switch val.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return true
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return true
-	case reflect.Float32, reflect.Float64:
-		return true
-	}
-	return false
-}
-
-func IsInt(v interface{}) bool {
-	v = derefScalar(v)
-	if v == nil {
-		return false
-	}
-	switch v.(type) {
-	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		return true
-	default:
-		return false
-	}
-}
-
-func ToString(v interface{}) string {
-	v = derefScalar(v)
-	switch v := v.(type) {
-	case string:
-		return v
-	case int, int8, int16, int32, int64:
-		return fmt.Sprintf("%d", v)
-	case uint, uint8, uint16, uint32, uint64:
-		return fmt.Sprintf("%d", v)
-	case float32:
-		convertedValue := float64(v)
-		if convertedValue == math.Trunc(convertedValue) {
-			return fmt.Sprintf("%d", int(convertedValue))
-		}
-		return fmt.Sprintf("%f", v)
-	case float64:
-		if v == math.Trunc(v) {
-			return fmt.Sprintf("%d", int(v))
-		}
-		return fmt.Sprintf("%f", v)
-	case bool:
-		return fmt.Sprintf("%t", v)
-	default:
-		val := reflect.ValueOf(v)
-		switch val.Kind() {
-		case reflect.Map:
-			result := "{"
-			for _, key := range val.MapKeys() {
-				result += fmt.Sprintf("%v: %v, ", ToString(key.Interface()), ToString(val.MapIndex(key).Interface()))
-			}
-			if len(result) > 1 {
-				result = result[:len(result)-2]
-			}
-			result += "}"
-			return result
-		case reflect.Slice, reflect.Array:
-			result := "["
-			for i := 0; i < val.Len(); i++ {
-				result += fmt.Sprintf("%v, ", ToString(val.Index(i).Interface()))
-			}
-			if len(result) > 1 {
-				result = result[:len(result)-2]
-			}
-			result += "]"
-			return result
-		case reflect.Func:
-			return fmt.Sprintf("Function: %v", val.Type().String())
-		default:
-			return fmt.Sprintf("%v", v)
-		}
-	}
-}
-
-func setDefaults(p interface{}) {
-	val := reflect.ValueOf(p).Elem()
-	typ := val.Type()
-	for i := 0; i < val.NumField(); i++ {
-		field := val.Field(i)
-		fieldType := typ.Field(i)
-		if value, ok := fieldType.Tag.Lookup("default"); ok {
-			switch field.Kind() {
-			case reflect.String:
-				if field.String() == "" {
-					field.SetString(value)
-				}
-			case reflect.Int:
-				if field.Int() == 0 {
-					if intValue, err := strconv.Atoi(value); err == nil {
-						field.SetInt(int64(intValue))
-					}
-				}
-			}
-		}
-	}
 }
 
 func ReturnPanicError[T any](ch chan ccxt.AsyncResult[T]) {
