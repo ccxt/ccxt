@@ -741,7 +741,7 @@ export const CSHARP_COLLECTION_RETURN_METHODS = {
     'orderRequestWs': 'List<object>', 'ordersToTrades': 'List<object>', 'parseAccountPositions': 'List<object>', 'parseAccounts': 'List<object>',
     'parseAddress': 'List<object>', 'parseBinaryMarketToOutcomes': 'List<object>', 'parseCancelOrders': 'List<object>', 'parseContractBidsAsks': 'List<object>',
     'parseCreateEditOrderArgs': 'List<object>', 'parseDepositMethodIds': 'List<Dictionary<string, object>>', 'parseEventToMarkets': 'List<object>', 'parseEvents': 'List<object>',
-    'parseMarginModifications': 'List<object>', 'parseOrderBookBidAsk': 'List<object>', 'parseOrderBookBidsAsks': 'List<object>', 'parseOrderSideAndReduceOnly': 'List<object>',
+    'parseMarginModifications': 'List<object>', 'parseOrderBookBidAsk': 'List<object>', 'parseOrderBookBidsAsks': 'List<object>', 'parseOrderBookBidsAsksL3': 'List<object>', 'parseOrderSideAndReduceOnly': 'List<object>',
     'parsePortfolioDetails': 'List<Dictionary<string, object>>', 'parseSearchQueries': 'List<object>', 'parseVolatilityHistory': 'List<Dictionary<string, object>>',
     // parsePositions: the BaseExchange declaration (single return `filterByArrayPositions (result, 'symbol', symbols, false)` — the `false` literal proves IList<object>) and krakenfut...
     'parsePositions': 'IList<object>',
@@ -11406,6 +11406,11 @@ CORE_LIST_ARGS['parseCurrencies'] = Object.assign ({}, CORE_LIST_ARGS['parseCurr
 CORE_LIST_ARGS['setMarkets'] = Object.assign ({}, CORE_LIST_ARGS['setMarkets'] ?? {}, { 0: 'IList<object>' });
 // covariant IReadOnlyList<object> parameter for prediction binance completeRawTopics
 CORE_LIST_ARGS['completeRawTopics'] = Object.assign ({}, CORE_LIST_ARGS['completeRawTopics'] ?? {}, { 0: 'IReadOnlyList<object>' });
+// ---- H142-C06: typed list parameters for base orderbook/trade list parsers ----
+CORE_LIST_ARGS['parseOrderBookBidsAsks'] = Object.assign ({}, CORE_LIST_ARGS['parseOrderBookBidsAsks'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['parseOrderBookBidsAsksL3'] = Object.assign ({}, CORE_LIST_ARGS['parseOrderBookBidsAsksL3'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['parseTrades'] = Object.assign ({}, CORE_LIST_ARGS['parseTrades'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['parseTradesHelper'] = Object.assign ({}, CORE_LIST_ARGS['parseTradesHelper'] ?? {}, { 1: 'IList<object>' });
 // `Math.min (limit, 1000)` with a null-guarded `Int64?` limit prints `Math.Min(limit.Value, 1000)`; it differs from mathMin only in the literal's Int32 box, which request writes p...
 function minMaxGuardedNullableOperand (csharp, call, node) {
     if ((node?.kind !== ts.SyntaxKind.Identifier) || (parameterArithmeticType (csharp, node) !== 'Int64?')) { return false; }
@@ -13208,7 +13213,6 @@ export const VENUE_LIST_ARGS = {
     'xt': { 'parseLeverageTiers': [ 0 ] },
     'ndax': { 'parseOrderBook': [ 0 ] },
     'digifinex': { 'parseDepositWithdrawFees': [ 0 ] },
-    'derive': { 'parseTrades': [ 0 ] },
 };
 // a venue parameter that typeVenueListArgs prints `IList<object>` after printing, read unwritten
 function venueListParameterArmType (csharp, arm) {

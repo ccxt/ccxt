@@ -8928,7 +8928,7 @@ export default class bitget extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeValue (response, 'data');
+        const data = this.safeDict (response, 'data', {});
         if (uta === true) {
             const fills = this.safeList (data, 'list', []);
             return this.parseTrades (fills, market, since, limit);
@@ -8939,7 +8939,7 @@ export default class bitget extends Exchange {
             const fills: Dict[] = this.safeList (data, 'fills', []);
             return this.parseTrades (fills, market, since, limit);
         }
-        return this.parseTrades (data, market, since, limit);
+        return this.parseTrades (this.safeList (response, 'data', []), market, since, limit);
     }
 
     /**

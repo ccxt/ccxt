@@ -216,7 +216,7 @@ export default class bitrue extends Exchange {
                     'v2': {
                         'private': {
                             'get': {
-                                'myTrades': { 'cost': 1.2 } as Endpoint<Dict>,
+                                'myTrades': { 'cost': 1.2 } as Endpoint<List>,
                             },
                         },
                     },
@@ -2579,8 +2579,8 @@ export default class bitrue extends Exchange {
             data = this.safeList (response, 'data', []);
         } else if (this.safeBool (market, 'spot', false)) {
             request['symbol'] = market['id'];
-            response = await this.spotV2PrivateGetMyTrades (this.extend (request, params));
-            data = response as Dict[];
+            const spotResponse = await this.spotV2PrivateGetMyTrades (this.extend (request, params));
+            data = spotResponse;
         } else {
             throw new NotSupported (this.id + ' fetchMyTrades only support spot & swap markets');
         }
