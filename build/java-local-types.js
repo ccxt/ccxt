@@ -22047,14 +22047,18 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         if (r77 !== undefined) { return h143j06NormalizeType (r77); }
         try {
             const printed = printer.printNode (node, 0);
-            if (printed === node.text || (node.text === 'params' && printed === 'parameters')) {
+            const isPlainPrinted = printed === node.text || (node.text === 'params' && printed === 'parameters');
+            const isDefaultedParam = !isPlainPrinted && (printed.startsWith (`java.util.Objects.requireNonNullElse(${node.text},`) || printed.startsWith (`Objects.requireNonNullElse(${node.text},`));
+            if (isPlainPrinted || isDefaultedParam) {
                 if (decl !== undefined) {
                     const pt = h144j06ParamType (printer, decl, scope);
                     if (pt !== undefined) { return pt; }
                 }
-                const declared = h143j06NormalizeType (printer.javaDeclaredTypeOf (node));
-                if (declared !== undefined) { return declared; }
-                if (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (node)) { return 'int'; }
+                if (isPlainPrinted) {
+                    const declared = h143j06NormalizeType (printer.javaDeclaredTypeOf (node));
+                    if (declared !== undefined) { return declared; }
+                    if (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (node)) { return 'int'; }
+                }
             }
         } catch (e) { /* fall through */ }
         return undefined;
@@ -22075,7 +22079,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         if (isThisCall (node)) {
             const name = String (node.expression.name.text);
             if (h144j06IsBaseThisCall (printer, node)) {
-                if (H143J06_BASE_STRING_CALLS.has (name)) { return 'String'; }
+                if (H143J06_BASE_STRING_CALLS.has (name) || name === 'currencyToPrecision') { return 'String'; }
                 if (H143J06_BASE_LONG_CALLS.has (name)) { return 'Long'; }
                 if (H143J06_BASE_INT_CALLS.has (name)) { return 'int'; }
                 if (H143J06_BASE_DOUBLE_CALLS.has (name)) { return 'Double'; }
@@ -22129,7 +22133,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
             if (meth === 'slice' || meth === 'substring' || meth === 'replace' || meth === 'toLowerCase' || meth === 'toUpperCase' || meth === 'trim') {
                 try {
                     const p = String (printer.printNode (node, 0));
-                    if (/^\([\w$]+ == null \? null : \(\(String\)[\w$]+\)\.(?:substring|replaceFirst|replace)\(/.test (p)) { return 'String'; }
+                    if (/^\([\w$]+ == null \? null : (?:\(\(String\))?[\w$]+\)?\.(?:substring|replaceFirst|replace)\(/.test (p)) { return 'String'; }
                 } catch (e) { /* fall through */ }
                 if (h144j06ExprJavaType (printer, recv, scope, typed, depth + 1) === 'String') { return 'String'; }
             }
@@ -22172,7 +22176,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         const t2 = h144j06ExprJavaType (printer, node.whenFalse, scope, typed, depth + 1);
         return h143j06UnifyTernary (t1, t2);
     }
-    if (ts.isAsExpression (node) || ts.isTypeAssertionExpression (node)) {
+    if (ts.isAsExpression (node) || ts.isTypeAssertion (node)) {
         try {
             const p = String (printer.printNode (node, 0)).trim ();
             if (/^\(\(?(?:java\.util\.)?List<String>\)/.test (p)) { return 'java.util.List<String>'; }
@@ -22192,7 +22196,8 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
     const printedName = printer.printNode (declaration.name, 0);
-    const badCastRe = new RegExp (`\\((?:String|Boolean|(?:java\\.util\\.)?(?:List|Map)[^)]*)\\)\\s*\\(?${printedName}\\b`);
+    const badBoxPrefix = javaType === 'Integer' ? 'Long|Double|' : (javaType === 'Long' ? 'Integer|Double|' : (javaType === 'Double' ? 'Integer|Long|' : ''));
+    const badCastRe = new RegExp (`\\((?:${badBoxPrefix}String|Boolean|(?:java\\.util\\.)?(?:List|Map)[^)]*)\\)\\s*\\(?${printedName}\\b`);
     for (const n of identifierIndex (scope).get (sourceName) ?? []) {
         if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
         if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return false; }
@@ -22214,7 +22219,7 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
             return false;
         }
         if (ts.isPostfixUnaryExpression (parent) || ts.isPrefixUnaryExpression (parent) || ts.isSpreadElement (parent) || ts.isTypeOfExpression (parent)) { return false; }
-        if (ts.isAsExpression (parent) || ts.isTypeAssertionExpression (parent)) { return false; }
+        if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) { return false; }
         if (ts.isConditionalExpression (parent) && parent.condition !== host) {
             const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
             const ot = h144j06ExprJavaType (printer, other, scope, typed);
@@ -22239,10 +22244,11 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
                 if (!isNullishInitializer (other)) {
                     let cmp = '';
                     try { cmp = String (printer.printNode (parent, 0)); } catch (e) { return false; }
+                    const ot = h144j06ExprJavaType (printer, other, scope, typed);
                     if (javaType === 'Number') {
                         if (!cmp.includes ('Objects.equals(') && !cmp.includes ('Helpers.isEqual(')) { return false; }
-                    } else if (other?.kind === ts.SyntaxKind.NumericLiteral) {
-                        const ot = h144j06ExprJavaType (printer, other, scope, typed);
+                        if (other?.kind === ts.SyntaxKind.NumericLiteral || (ot !== undefined && H143J06_ALL_NUMERIC.has (ot))) { return false; }
+                    } else if (ot !== undefined && H143J06_ALL_NUMERIC.has (ot)) {
                         if (h143j06BoxType (ot) !== javaType) { return false; }
                     } else if (!cmp.includes ('Helpers.isEqual(') && !cmp.includes ('Objects.equals(')) {
                         return false;
@@ -22264,10 +22270,22 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
             }
         }
         if (ts.isCallExpression (parent) && parent.arguments.indexOf (host) !== -1) {
+            const argIdx = parent.arguments.indexOf (host);
             const callee = parent.expression;
             if (ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Number') { return false; }
+            if (javaType === 'Number' && ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Math') { return false; }
             if (ts.isIdentifier (callee) && [ 'Number', 'Boolean' ].includes (String (callee.text))) { return false; }
-            if (ts.isPropertyAccessExpression (callee) && !argumentCastIsSafe (String (callee.name.text), parent.arguments.indexOf (host), javaType)) { return false; }
+            if (ts.isPropertyAccessExpression (callee) && !argumentCastIsSafe (String (callee.name.text), argIdx, javaType)) { return false; }
+            if (isThisOrSuperCall (parent)) {
+                try {
+                    const calleeDecl = printer.javaCalleeDeclaration?. (parent);
+                    const param = calleeDecl?.parameters?.[argIdx];
+                    if (param !== undefined && param.dotDotDotToken === undefined) {
+                        const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
+                        if (pt !== undefined && !h143j06AssignCompatible (h143j06BoxType (pt), javaType)) { return false; }
+                    }
+                } catch (e) { /* fall through */ }
+            }
             try {
                 const cp = String (printer.printNode (parent, 0));
                 if (badCastRe.test (cp)) { return false; }
@@ -22288,7 +22306,14 @@ function h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
         while (cur !== undefined && ts.isBinaryExpression (cur) && cur.operatorToken.kind === ts.SyntaxKind.PlusToken) {
             const other = cur.left === child ? cur.right : cur.left;
             const ot = h144j06ExprJavaType (printer, other, scope, typed);
-            if (ot !== 'String') { return false; }
+            if (ot !== 'String') {
+                let ok = false;
+                try {
+                    const p = String (printer.printNode (cur, 0));
+                    ok = !p.includes ('Helpers.') && !p.includes ('switch (') && !p.includes ('((Object)') && p.includes (' + ');
+                } catch (e) { ok = false; }
+                if (!ok) { return false; }
+            }
             child = unwrapParensUp (cur);
             cur = child.parent;
         }
