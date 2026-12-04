@@ -158,6 +158,38 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
+    private static boolean isBridgeCause(Throwable cause) {
+        for (int i = 0; cause != null && i < 8; i++) {
+            if (cause instanceof io.github.ccxt.errors.BaseError
+                    || cause instanceof java.util.concurrent.CompletionException
+                    || cause instanceof java.util.concurrent.ExecutionException
+                    || cause instanceof java.lang.reflect.InvocationTargetException) {
+                return true;
+            }
+            if (cause.getClass() != RuntimeException.class) return false;
+            cause = cause.getCause();
+        }
+        return false;
+    }
+
+    // Unwrap nested async/reflection/bridge wrappers to expose the root ccxt error.
+    public static Throwable unwrap(Throwable t) {
+        int depth = 0;
+        while (t != null && t.getCause() != null && depth < 16) {
+            Throwable cause = t.getCause();
+            if (t instanceof java.util.concurrent.CompletionException
+                    || t instanceof java.util.concurrent.ExecutionException
+                    || t instanceof java.lang.reflect.InvocationTargetException
+                    || (t.getClass() == RuntimeException.class && isBridgeCause(cause))) {
+                t = cause;
+                depth++;
+                continue;
+            }
+            break;
+        }
+        return t;
+    }
+
     // ------------------------------------------------------------------------------------------
     // One unit of work run under STATE_LOCK.
     private abstract static class OwnedTask<T> {

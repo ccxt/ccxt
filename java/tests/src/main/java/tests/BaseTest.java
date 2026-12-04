@@ -30,22 +30,6 @@ public class BaseTest {
     public int NO_PADDING = Exchange.NO_PADDING;
     public int PAD_WITH_ZERO = Exchange.PAD_WITH_ZERO;
 
-    public static String sha1() {
-        return "sha1";
-    }
-
-    public static String sha256() {
-        return "sha256";
-    }
-
-    public static String md5() {
-        return "md5";
-    }
-
-    public static String secp256k1() {
-        return "secp256k1";
-    }
-
     public static void Assert(Object condition2, Object message2) {
         boolean condition = true;
 
@@ -72,65 +56,7 @@ public class BaseTest {
         Assert(condition2, null);
     }
 
-    public static Object encode(Object a) {
-        return a;
-    }
-
-    // hash/hmac/rsa/ecdsa/jwt/crc32
-    public static Object hash(Object request, Object algorithm, Object digest) {
-        return Crypto.hash(request, algorithm, digest);
-    }
-
-    public static Object hash(Object request) {
-        return Crypto.hash(request, null, null);
-    }
-
-    public static Object hash(Object request, Object algorithm) {
-        return Crypto.hash(request, algorithm, null);
-    }
-
-    public static String hmac(
-        Object request,
-        Object secret,
-        Object algorithm,
-        String digest
-    ) {
-        return Crypto.hmac(request, secret, algorithm, digest);
-    }
-
-    public static String hmac(Object request, Object secret) {
-        return Crypto.hmac(request, secret, null, "hex");
-    }
-
-    public static String hmac(Object request, Object secret, Object algorithm) {
-        return Crypto.hmac(request, secret, algorithm, "hex");
-    }
-
-    public static String rsa(Object request, Object secret, Object alg) {
-        return Crypto.rsa(request, secret, alg);
-    }
-
-    public static String rsa(Object request, Object secret) {
-        return Crypto.rsa(request, secret, null);
-    }
-
-    public static Map<String, Object> ecdsa(
-        Object request,
-        Object secret,
-        Object alg,
-        Object stub
-    ) {
-        return Crypto.Ecdsa(request, secret, alg, stub);
-    }
-
-    public static Map<String, Object> ecdsa(Object request, Object secret) {
-        return Crypto.Ecdsa(request, secret, null, null);
-    }
-
-    public static Map<String, Object> ecdsa(Object request, Object secret, Object alg) {
-        return Crypto.Ecdsa(request, secret, alg, null);
-    }
-
+    // jwt
     public String jwt(Object data, Object secret, Object alg, boolean isRsa) {
         return Crypto.Jwt(data, secret, alg, isRsa, null);
     }
@@ -143,19 +69,7 @@ public class BaseTest {
         return Crypto.Jwt(data, secret, alg, false, null);
     }
 
-    public static Long crc32(Object str, Object signed) {
-        return Crypto.Crc32(str, signed);
-    }
-
-    public static Long crc32(Object str) {
-        return Crypto.Crc32(str, null);
-    }
-
     // Equal methods
-
-    public static Object deepEqual(Object a, Object b) {
-        return Objects.equals(Functions.json(a), Functions.json(b));
-    }
 
     public static void AssertDeepEqual(
         Exchange exchange,
@@ -165,7 +79,7 @@ public class BaseTest {
         Object b
     ) {
         Assert(
-            deepEqual(a, b),
+            Objects.equals(Functions.json(a), Functions.json(b)),
             "two dicts do not match: " + Functions.json(a) + " != " + Functions.json(b) + method
         );
     }
@@ -215,10 +129,6 @@ public class BaseTest {
         return arch.contains("amd64") || arch.contains("x86_64");
     }
 
-    public static boolean isLinux() {
-        return System.getProperty("os.name").toLowerCase().contains("linux");
-    }
-
     public String exceptionMessage(Object e) {
         // Walk the cause chain — reflection wraps the real exception in
         // InvocationTargetException → CompletionException → ..., so the
@@ -254,10 +164,6 @@ public class BaseTest {
     public static CompletableFuture<Void> close(Object exchange) {
         // do nothing
         return CompletableFuture.completedFuture(null);
-    }
-
-    public static String convertAscii(Object data) {
-        return data == null ? null : String.valueOf(data); // stub for now todo check
     }
 
     public static BaseExchange setFetchResponse(Object exchange2, Object response) {
@@ -484,28 +390,6 @@ public class BaseTest {
             return thread;
         });
 
-    public static Exception getRootException(Exception exc) {
-        if (exc == null) {
-            return null;
-        }
-        // Walk the entire cause chain rather than peeking one level. The
-        // virtual-thread + CompletableFuture pipeline wraps the original
-        // ccxt exception (AuthenticationError, NotSupported, etc.) under
-        // CompletionException → RuntimeException, which made the
-        // `isAuthError`/`isNotSupported` instanceof checks at the call site
-        // miss every typed ccxt error and report it as TEST_FAILURE instead
-        // of being skipped per the public-test policy.
-        Throwable cur = exc;
-        Throwable last = exc;
-        int depth = 0;
-        while (cur != null && depth < 10) {
-            last = cur;
-            cur = cur.getCause();
-            depth++;
-        }
-        return (last instanceof Exception) ? (Exception) last : exc;
-    }
-
     public static Object jsonParse(Object jsonString) {
         return JsonHelper.deserialize((String) jsonString);
     }
@@ -648,10 +532,6 @@ public class BaseTest {
 
     public static BaseExchange initExchange(Object exchangeId, Object exchangeArgs) {
         return initExchange(exchangeId, exchangeArgs, false);
-    }
-
-    public static Map<String, String> getEnvVars() {
-        return System.getenv();
     }
 
     public String getLang() {
