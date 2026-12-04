@@ -140,10 +140,15 @@ function processMethod (s, mask, method, edits) {
         const after = s.slice (call.b, call.b + 3);
         // already rewritten (a second pass over the same text): leave it
         if (before.endsWith (boxFunction (call.struct) + '(') || new RegExp ('(^|\\n)[ \\t]*' + structTypeName (call.struct).replace (/[.<>]/g, '\\$&') + ' \\w+ = $').test (before)) { continue; }
-        // funnel `ccxt.BaseExchange.ToT(call)` -> call
+        // funnel `ccxt.BaseExchange.ToT(call)` or `new ccxt.T(call)` -> call
         const funnel = funnelFunction (call.struct);
         if (before.endsWith (funnel) && after.startsWith (')')) {
             if (spec.kind !== 'map') { edits.push ([ call.a - funnel.length, call.a, '' ], [ call.b, call.b + 1, '' ]); } // map: the typed ToTickers(Dictionary<string, Ticker>) overload binds
+            continue;
+        }
+        const ctorFunnel = 'new ccxt.' + call.struct + '(';
+        if (spec.kind === 'one' && before.endsWith (ctorFunnel) && after.startsWith (')')) {
+            edits.push ([ call.a - ctorFunnel.length, call.a, '' ], [ call.b, call.b + 1, '' ]);
             continue;
         }
         // `return call;` in a same-struct method: identity
@@ -301,9 +306,11 @@ function planLocal (s, mask, name, local, ownStruct) {
             lastWrite = p;
             continue;
         }
-        // funnel identity `ccxt.BaseExchange.ToT(X)`
+        // funnel identity `ccxt.BaseExchange.ToT(X)` or `new ccxt.T(X)`
         const funnel = 'ccxt.BaseExchange.To' + struct + '(';
         if (head.endsWith (funnel) && s[p + name.length] === ')') { edits.push ([ p - funnel.length, p, '' ], [ p + name.length, p + name.length + 1, '' ]); continue; }
+        const ctorFunnel = 'new ccxt.' + struct + '(';
+        if (head.endsWith (ctorFunnel) && s[p + name.length] === ')') { edits.push ([ p - ctorFunnel.length, p, '' ], [ p + name.length, p + name.length + 1, '' ]); continue; }
         // `return X;` in a same-struct method: identity
         if (/\breturn\s+$/.test (head) && s[p + name.length] === ';' && ownStruct === struct) { continue; }
         // any other write / by-ref use: fail closed

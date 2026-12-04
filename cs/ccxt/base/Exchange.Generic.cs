@@ -659,4 +659,18 @@ public partial class BaseExchange
         return result;
     }
 
+    public List<object> getListFromObjectValues(IList<TransferEntry> objects, string key)
+    {
+        var results = new List<object>();
+        if (objects == null)
+        {
+            return results;
+        }
+        for (int i = 0; i < objects.Count; i++)
+        {
+            results.Add(key == "info" ? (object)objects[i].info : SafeValue(objects[i], key));
+        }
+        return results;
+    }
+
 }
