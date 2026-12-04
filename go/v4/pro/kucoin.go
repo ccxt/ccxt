@@ -11,6 +11,9 @@ import "strings"
 type Kucoin struct {
 	*ccxt.Kucoin
 	base *ccxt.Kucoin
+	// optionsState owns the public-path runtime state that must not be written
+	// through the exchange-wide Options map while the REST pipeline reads it.
+	optionsState kucoinOptionsState
 }
 
 func newKucoin() *Kucoin {
@@ -119,32 +122,13 @@ func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChan
 	if isFuturesMethod == true {
 		connectId += "Futures"
 	}
-	var urls map[string]any = this.SafeDictMap(this.Options, "urls", map[string]any{})
-	var future any = this.SafeValue(urls, connectId)
-	if !ccxt.IsEqual(future, nil) {
-
-		r := <-future.(*ccxt.Future).Await()
-		if r.Err != nil {
-			panic(r.Err)
-		}
-		var resolved *string
-		switch resolvedBox := r.Value.(type) {
-		case *string:
-			resolved = resolvedBox
-		case string:
-			resolved = &resolvedBox
-		default:
-			_ = resolvedBox
-		}
-		ch <- ccxt.AsyncResult[*string]{Value: resolved}
-		return nil
-	}
-	// we store an awaitable to the url
-	// so that multiple calls don't asynchronously
-	// fetch different urls and overwrite each other
-	ccxt.AddElementToObject(urls, connectId, this.Spawn(this.NegotiateHelperAsync, privateChannel, connectId, params))
-	this.Options["urls"] = urls
-	future = ccxt.GetValue(urls, connectId)
+	// The negotiation cache is client-owned: multiple calls must share one
+	// awaitable so they do not asynchronously fetch different urls and
+	// overwrite each other, but the cache must not be the shared Options map
+	// that the helper's own REST pipeline reads.
+	var future any = this.kucoinNegotiationFuture(connectId, func() any {
+		return this.Spawn(this.NegotiateHelperAsync, privateChannel, connectId, params)
+	})
 
 	r1 := <-future.(*ccxt.Future).Await()
 	if r1.Err != nil {
@@ -185,9 +169,7 @@ func (this *Kucoin) negotiateHelperBody(ch chan ccxt.AsyncResult[string], privat
 					}
 					ret_ = func(this *Kucoin) any {
 						// catch block:
-						var future any = this.SafeValue(this.Options["urls"], connectId)
-						future.(*ccxt.Future).Reject(e)
-						ccxt.Remove(this.Options["urls"], connectId)
+						this.kucoinRejectNegotiationFuture(connectId, e)
 						return nil
 					}(this)
 				}
@@ -432,8 +414,9 @@ func (this *Kucoin) authenticateUtaBody(ch chan ccxt.AsyncResult[*string]) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	this.CheckRequiredCredentials()
-	var utaToken *string = this.SafeString(this.Options, "utaToken")
-	var lastUpdate int64 = *this.SafeInteger(this.Options, "utaTokenLastUpdate", 0)
+	var utaToken *string
+	var lastUpdate int64
+	utaToken, lastUpdate = this.kucoinUTAToken()
 	var refreshInterval *int64 = this.SafeInteger(this.Options, "utaTokenRefreshInterval", 86400000) // 24 hours
 	var now int64 = this.Milliseconds()
 	var expired bool = ((now - lastUpdate) >= *refreshInterval)
@@ -461,7 +444,7 @@ func (this *Kucoin) authenticateUtaBody(ch chan ccxt.AsyncResult[*string]) any {
 							}
 							ret_ = func(this *Kucoin) any {
 								// catch block:
-								this.Options["utaToken"] = nil
+								this.kucoinClearUTAToken()
 								client.(ccxt.ClientInterface).Reject(e, messageHash)
 								return nil
 							}(this)
@@ -478,8 +461,7 @@ func (this *Kucoin) authenticateUtaBody(ch chan ccxt.AsyncResult[*string]) any {
 					var response map[string]any = r1.Value
 					var data map[string]any = ccxt.SafeMapTyped(response, "data")
 					var utaTokenString *string = this.SafeString(data, "token")
-					this.Options["utaTokenLastUpdate"] = now
-					this.Options["utaToken"] = ccxt.DerefScalar(utaTokenString)
+					this.kucoinStoreUTAToken(utaTokenString, now)
 					client.(ccxt.ClientInterface).Resolve(utaTokenString, messageHash)
 					return nil
 				}(this)
@@ -488,7 +470,8 @@ func (this *Kucoin) authenticateUtaBody(ch chan ccxt.AsyncResult[*string]) any {
 		}
 	}
 
-	ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(this.Options, "utaToken")}
+	utaToken, _ = this.kucoinUTAToken()
+	ch <- ccxt.AsyncResult[*string]{Value: utaToken}
 	return nil
 }
 func (this *Kucoin) UnSubscribeAsync(url any, messageHash string, topic any, subscriptionHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -2668,10 +2651,9 @@ func (this *Kucoin) HandleOrderBookSubscription(client any, message map[string]a
 	if symbols == nil {
 		symbols = []any{this.SafeString(subscription, "symbol")}
 	}
-	var limits map[string]any = this.SafeDictMap(this.Options, "orderBookLimits", map[string]any{})
 	for i := 0; i < ccxt.GetArrayLength(symbols); i++ {
 		var symbol any = ccxt.GetValue(symbols, i)
-		var storedLimit *int64 = this.SafeInteger(limits, symbol)
+		var storedLimit *int64 = this.kucoinOrderBookLimit(symbol)
 		// reuse the existing book so user-held references keep updating; rebuild only if depth changed
 		if !(this.Orderbooks[symbol.(string)] != nil) || (storedLimit != limit && (storedLimit == nil || limit == nil || *storedLimit != *limit)) {
 			if wsKey, ok := symbol.(string); ok {
@@ -2682,9 +2664,8 @@ func (this *Kucoin) HandleOrderBookSubscription(client any, message map[string]a
 			ccxt.AddElementToObject(orderbook, "nonce", nil)
 			orderbook.SetCache([]any{})
 		}
-		ccxt.AddElementToObject(limits, symbol, limit)
+		this.kucoinStoreOrderBookLimit(symbol, limit)
 	}
-	this.Options["orderBookLimits"] = limits
 }
 func (this *Kucoin) HandleSubscriptionStatus(client any, message map[string]any) {
 	//
@@ -4756,7 +4737,7 @@ func (this *Kucoin) HandleErrorMessage(client any, message map[string]any) bool 
 		if strings.Index(client.(ccxt.ClientInterface).GetUrl(), "connectId="+typeVar+"Futures") >= 0 {
 			typeVar += "Futures"
 		}
-		ccxt.AddElementToObject(this.Options["urls"], typeVar, nil)
+		this.kucoinClearNegotiationURL(typeVar)
 	}
 	this.HandleErrors(1, "", client.(ccxt.ClientInterface).GetUrl(), "", map[string]any{}, *data, message, map[string]any{}, "")
 	return false
@@ -4803,6 +4784,7 @@ func NewKucoin(userConfig map[string]any) *Kucoin {
 
 func (this *Kucoin) Init(userConfig map[string]any) {
 	this.base.Init(this.DeepExtend(this.Describe(), userConfig))
+	this.kucoinSeedOptionsState()
 	this.Itf = this
 	this.Exchange.DerivedExchange = this
 }
