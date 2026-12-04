@@ -17,12 +17,11 @@ public final class LastPrice extends TypedMap {
     @SuppressWarnings("unchecked")
     public LastPrice(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.side = TypeHelper.safeString(data, "side");
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {

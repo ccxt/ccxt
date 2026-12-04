@@ -12,7 +12,6 @@ public final class DepositWithdrawFeeNetworkEntry extends TypedMap {
     @SuppressWarnings("unchecked")
     public DepositWithdrawFeeNetworkEntry(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         if (this.raw.get("deposit") instanceof Map<?, ?> depositMap) {
             this.deposit = new DepositWithdrawFeeNetwork(depositMap);
         }

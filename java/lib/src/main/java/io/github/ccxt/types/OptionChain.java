@@ -13,9 +13,8 @@ public final class OptionChain extends TypedMap {
     @SuppressWarnings("unchecked")
     public OptionChain(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         this.options = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             this.options.put(entry.getKey(), new Option(entry.getValue()));
         }
     }

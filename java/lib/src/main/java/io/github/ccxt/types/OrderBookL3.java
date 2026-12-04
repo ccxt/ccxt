@@ -2,7 +2,6 @@ package io.github.ccxt.types;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Level 3 order book: every row is [ price (Double), amount (Double), orderId (String) ].
@@ -17,18 +16,12 @@ public final class OrderBookL3 extends TypedMap {
 
     public OrderBookL3(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        if (data == null) {
-            this.bids = new ArrayList<>();
-            this.asks = new ArrayList<>();
-            return;
-        }
-        this.bids = parseEntries(data.get("bids"));
-        this.asks = parseEntries(data.get("asks"));
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.nonce = TypeHelper.safeInteger(data, "nonce");
+        this.bids = parseEntries(this.raw.get("bids"));
+        this.asks = parseEntries(this.raw.get("asks"));
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.nonce = TypeHelper.safeInteger(this.raw, "nonce");
     }
 
     @SuppressWarnings("unchecked")

@@ -13,9 +13,8 @@ public final class LastPrices extends TypedMap {
     @SuppressWarnings("unchecked")
     public LastPrices(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         this.prices = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             this.prices.put(entry.getKey(), new LastPrice(entry.getValue()));
         }
     }

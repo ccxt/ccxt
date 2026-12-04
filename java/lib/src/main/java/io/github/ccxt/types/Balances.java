@@ -16,15 +16,14 @@ public final class Balances extends TypedMap {
     @SuppressWarnings("unchecked")
     public Balances(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
                 this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
             }
         }
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
         this.balances = new LinkedHashMap<>();
         this.free = new LinkedHashMap<>();
         this.used = new LinkedHashMap<>();
@@ -54,7 +53,7 @@ public final class Balances extends TypedMap {
                 this.debt.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), val);
             }
         }
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             String key = entry.getKey();
             if (!"info".equals(key) && !"free".equals(key) && !"used".equals(key) && !"total".equals(key) && !"debt".equals(key)
                     && !"timestamp".equals(key) && !"datetime".equals(key) && entry.getValue() instanceof Map) {

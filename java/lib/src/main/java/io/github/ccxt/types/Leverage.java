@@ -16,11 +16,10 @@ public final class Leverage extends TypedMap {
     @SuppressWarnings("unchecked")
     public Leverage(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.marginMode = TypeHelper.safeString(data, "marginMode");
-        this.longLeverage = TypeHelper.safeFloat(data, "longLeverage");
-        this.shortLeverage = TypeHelper.safeFloat(data, "shortLeverage");
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.marginMode = this.raw.get("marginMode") instanceof String s && !s.isEmpty() ? s : null;
+        this.longLeverage = TypeHelper.safeFloat(this.raw, "longLeverage");
+        this.shortLeverage = TypeHelper.safeFloat(this.raw, "shortLeverage");
         if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
             this.info = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : infoMap.entrySet()) {

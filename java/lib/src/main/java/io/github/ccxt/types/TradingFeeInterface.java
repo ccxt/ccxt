@@ -18,12 +18,11 @@ public final class TradingFeeInterface extends TypedMap {
     @SuppressWarnings("unchecked")
     public TradingFeeInterface(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.maker = TypeHelper.safeFloat(data, "maker");
-        this.taker = TypeHelper.safeFloat(data, "taker");
-        this.percentage = TypeHelper.safeBool(data, "percentage");
-        this.tierBased = TypeHelper.safeBool(data, "tierBased");
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.maker = TypeHelper.safeFloat(this.raw, "maker");
+        this.taker = TypeHelper.safeFloat(this.raw, "taker");
+        this.percentage = this.raw.get("percentage") instanceof Boolean b ? b : null;
+        this.tierBased = this.raw.get("tierBased") instanceof Boolean b ? b : null;
         if (this.raw.get("tiers") instanceof Map<?, ?> tiersMap) {
             this.tiers = (Map<String, Object>) tiersMap;
         }
