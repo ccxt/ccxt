@@ -109,14 +109,14 @@ impl Params {
     }
 
     /// The entries, for callers that need to embed this object somewhere.
-    pub(crate) fn into_entries(self) -> IndexMap<String, Value> {
+    fn into_entries(self) -> IndexMap<String, Value> {
         self.entries
     }
 
     /// Like [`Params::into_value`] but an empty set stays an empty object
     /// rather than collapsing to `Value::Null` — used when nesting, where the
     /// key should still exist.
-    pub fn into_value_object(self) -> Value {
+    pub(crate) fn into_value_object(self) -> Value {
         Value::Dict(std::sync::Arc::new(self.entries))
     }
 

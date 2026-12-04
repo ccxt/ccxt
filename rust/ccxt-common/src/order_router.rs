@@ -450,7 +450,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     /// Reads a boolean field, with a default for missing and null values.
     /// Whether the key holds the boolean `true` and nothing else. A config that
     /// stringifies its booleans must not silently stop trading, so `"true"` is NOT true here.
-    pub fn is_exactly_true(&self, container: &Value, key: &str) -> bool {
+    fn is_exactly_true(&self, container: &Value, key: &str) -> bool {
         matches!(field(container, key), Some(Value::Bool(true)))
     }
 
@@ -762,7 +762,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     /// internal consistency against whatever market that named — so a
     /// compromised, or simply buggy, router response could steer real orders
     /// into any real market and every check would pass it, under the 25 USD cap.
-    pub fn assert_route_chain_is_coherent(&self, route: &Value, hops: &[Value]) -> RouterResult<()> {
+    fn assert_route_chain_is_coherent(&self, route: &Value, hops: &[Value]) -> RouterResult<()> {
         if hops.is_empty() {
             return Ok(());
         }
@@ -2424,7 +2424,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     /// generated identity would be either random, which defeats the guard that
     /// depends on it, or a fingerprint of the plan's contents, which makes two
     /// plans that happen to agree indistinguishable.
-    pub fn plan_identity(&self, plan: &Value, options: &Value) -> String {
+    fn plan_identity(&self, plan: &Value, options: &Value) -> String {
         let idempotency_key = self.string_at(options, "idempotencyKey", "");
         if !idempotency_key.is_empty() {
             return idempotency_key;
@@ -3804,7 +3804,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     //  nothing to read.
 
     /// Refuses plan-shaping options alongside an already-built plan, where they cannot apply.
-    pub fn assert_no_plan_shaping_options(&self, options: &Value) -> RouterResult<()> {
+    fn assert_no_plan_shaping_options(&self, options: &Value) -> RouterResult<()> {
         for key in ["slippageBps", "reconcileToleranceRatio"] {
             if field(options, key).is_some() {
                 return Err(bad_request(&format!(
@@ -3935,7 +3935,7 @@ impl<V: RouterVenue> OrderRouter<V> {
 
     /// Reads every supplied venue's wallet and renders it as the router's balances string,
     /// trimmed to the router's caps. Returns the string and the entries that did not fit.
-    pub async fn collect_balances(
+    async fn collect_balances(
         &self,
         venues: &std::collections::BTreeMap<String, V>,
     ) -> RouterResult<(String, Vec<Value>)> {
