@@ -15265,10 +15265,11 @@ function h144r06DeferInfoAndMoves(content: string): string {
     for (const m of content.matchAll(/^([ \t]*return [^\n;]*?)(?<![\w.)\]])(response|params|message|trade)\.clone\(\)([^\n;]*;)$/gm)) {
         const pos = m.index as number, name = m[2];
         const line = m2.slice(pos, pos + m[0].length);
-        if (line.includes('|')) continue;
+        if (line.includes('|') || line.includes('__pro_message')) continue;
         if (line.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
         const f = fn2At(pos);
         if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        if (name === 'message' && m2.slice(f[0], f[1]).includes('fn handle_subject(')) continue;
         const at = pos + m[1].length;
         e2.push([at, at + name.length + 8, name]);
     }
@@ -15277,10 +15278,11 @@ function h144r06DeferInfoAndMoves(content: string): string {
         const pos = m.index as number, name = m[2];
         const stmtLen = m[0].indexOf('\n');
         const stmtM = m2.slice(pos, pos + stmtLen);
-        if (stmtM.includes('|')) continue;
+        if (stmtM.includes('|') || stmtM.includes('__pro_message')) continue;
         if (stmtM.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
         const f = fn2At(pos);
         if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        if (name === 'message' && m2.slice(f[0], f[1]).includes('fn handle_subject(')) continue;
         const at = pos + m[1].length;
         e2.push([at, at + name.length + 8, name]);
     }
@@ -15321,7 +15323,21 @@ function h144r06PromoteParamsDict(content: string): string {
     const declRe = /^([ \t]*)let (mut )?params = get_arg\(optional_args, (\d+), Value::Map\(\{\n[ \t]*let m = indexmap::IndexMap::new\(\);\n[ \t]*m\n[ \t]*\}\)\);$/gm;
     const allEdits: H143R05Edit[] = [];
     const grown = new Map<number, number>();
-    const intoValCallRe = /\bself\.(?:parent\.)?(?:get_sub_account_id|post_action_request|check_type_param|check_intx_portfolio_param|handle_param_string2?|handle_option_(?:string|bool|integer)?_and_params2?|handle_trigger_option_and_params|handle_account_index|handle_api_key_index|handle_stock_params|handle_trigger_prices_and_params|get_network_code_for_currency|ibkr_implode_path|omit(?:_t|_o)?|extend(?:_t)?|safe_[a-z0-9_]+)\([^\n;]*$/;
+    const intoValCalleeRe = /^self\.(?:parent\.)?(?:get_sub_account_id|post_action_request|check_type_param|check_intx_portfolio_param|handle_param_string2?|handle_option_(?:string|bool|integer)?_and_params2?|handle_trigger_option_and_params|handle_account_index|handle_api_key_index|handle_stock_params|handle_trigger_prices_and_params|get_network_code_for_currency|ibkr_implode_path|omit(?:_t|_o)?|extend(?:_t)?|safe_[a-z0-9_]+)$/;
+    const immediateCallee = (str: string, at: number): string => {
+        let depth = 0;
+        for (let j = at - 1; j >= 0; j--) {
+            const c = str[j];
+            if (c === ')' || c === ']' || c === '}') depth++;
+            else if (c === '(' || c === '[' || c === '{') {
+                if (depth > 0) { depth--; continue; }
+                if (c !== '(') return '';
+                const cm = /([A-Za-z0-9_.:]+)$/.exec(str.slice(Math.max(0, j - 64), j));
+                return cm === null ? '' : cm[1];
+            }
+        }
+        return '';
+    };
     const keyReadPreRe = /\bself\.safe_[a-z0-9_]+\($/;
     const directDictArgRe = /\b(?:self\.(?:parent\.)?(?:extend(?:_t)?|omit(?:_t|_o)?|get_sub_account_id|post_action_request|check_type_param|check_intx_portfolio_param|handle_param_string2?|handle_option_(?:string|bool|integer)?_and_params2?|handle_trigger_option_and_params|handle_account_index|handle_api_key_index|handle_stock_params|handle_trigger_prices_and_params|get_network_code_for_currency|ibkr_implode_path)|Value::from)\($/;
     const borrowDictCallRe = /\b(?:self\.(?:safe_[a-z0-9_]+|omit(?:_t|_o)?|extend(?:_t)?)|json_stringify)\(&$/;
@@ -15360,7 +15376,7 @@ function h144r06PromoteParamsDict(content: string): string {
                 const lineEnd = bodyM.indexOf('\n', e);
                 const lineM = bodyM.slice(lineStart, lineEnd < 0 ? bodyM.length : lineEnd);
                 const singleUseOnLine = lineM.match(/(?<![\w.:$])params(?![\w$])/g)?.length === 1;
-                if (singleUseOnLine && intoValCallRe.test(preM) && /^[,)]/.test(afterM.slice(8))) {
+                if (singleUseOnLine && intoValCalleeRe.test(immediateCallee(bodyM, s)) && /^[,)]/.test(afterM.slice(8))) {
                     edits.push({ start: abs, end: abs + 14, text: '&params' });
                 } else {
                     edits.push({ start: abs, end: abs + 14, text: 'Value::from(&params)' });
