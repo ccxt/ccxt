@@ -4899,10 +4899,10 @@
     },
     "stock": false
   },
-  "ETH/USDT:USDT-261225": {
+  "ETH/USDT:USDT-Q261225": {
     "id": "ETHUSDT_261225",
     "lowercaseId": "ethusdt_261225",
-    "symbol": "ETH/USDT:USDT-261225",
+    "symbol": "ETH/USDT:USDT-Q261225",
     "base": "ETH",
     "quote": "USDT",
     "settle": "USDT",

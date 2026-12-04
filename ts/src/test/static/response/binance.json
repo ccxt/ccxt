@@ -4492,7 +4492,7 @@
                 "description": "createOrder conditional linear future",
                 "method": "createOrder",
                 "input": [
-                    "ETH/USDT:USDT-261225",
+                    "ETH/USDT:USDT-Q261225",
                     "limit",
                     "sell",
                     0.008,
@@ -4559,7 +4559,7 @@
                     "datetime": "2026-09-26T14:18:58.422Z",
                     "lastTradeTimestamp": null,
                     "lastUpdateTimestamp": 1790432338422,
-                    "symbol": "ETH/USDT:USDT-261225",
+                    "symbol": "ETH/USDT:USDT-Q261225",
                     "type": "limit",
                     "timeInForce": "GTC",
                     "postOnly": false,

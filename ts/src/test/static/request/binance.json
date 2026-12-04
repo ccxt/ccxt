@@ -548,7 +548,7 @@
                 "method": "createOrder",
                 "url": "https://demo-fapi.binance.com/fapi/v1/algoOrder",
                 "input": [
-                    "ETH/USDT:USDT-261225",
+                    "ETH/USDT:USDT-Q261225",
                     "market",
                     "sell",
                     0.008,
@@ -587,7 +587,7 @@
                 ],
                 "url": "https://demo-fapi.binance.com/fapi/v1/algoOrder",
                 "input": [
-                    "ETH/USDT:USDT-261225",
+                    "ETH/USDT:USDT-Q261225",
                     "limit",
                     "sell",
                     0.008,
@@ -2003,7 +2003,7 @@
                 "url": "https://demo-fapi.binance.com/fapi/v1/algoOrder?timestamp=1790658982436&symbol=ETHUSDT_261225&algoId=1000000222434593&recvWindow=10000&signature=767f47d0d3663cbdcfa3830809e264abc0c2ef086dc7cade1b37b47a41b0646f",
                 "input": [
                     "1000000222434593",
-                    "ETH/USDT:USDT-261225",
+                    "ETH/USDT:USDT-Q261225",
                     {
                         "trigger": true
                     }
