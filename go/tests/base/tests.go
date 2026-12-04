@@ -273,13 +273,8 @@ func (this *testMainClass) LoadCredentialsFromEnv(exchange ccxt.ICoreExchange) {
 			var fullKey string = exchangeId + "_" + credential
 			var credentialEnvName string = strings.ToUpper(fullKey) // example: KRAKEN_APIKEY
 			var envVars map[string]any = GetEnvVars()
-			var credentialValue any
-			if _, envVarsHas := envVars[credentialEnvName]; envVarsHas {
-				credentialValue = envVars[credentialEnvName]
-			} else {
-				credentialValue = nil
-			}
-			if !IsEqual(credentialValue, nil) && (credentialValue != "") {
+			var credentialValue *string = exchange.SafeString2(envVars, "CCXT_"+credentialEnvName, credentialEnvName)
+			if (credentialValue != nil) && (credentialValue == nil || *credentialValue != "") {
 				SetExchangeProp(exchange, credential, credentialValue)
 			}
 		}

@@ -1357,6 +1357,8 @@ func (this *Grvt) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker
 	_ = market
 	var marketId *string = this.SafeString(ticker, "instrument")
 	var timestamp *int64 = this.SafeIntegerProduct(ticker, "event_time", 0.000001)
+	var baseVolume *string = Precise.StringAdd(this.SafeString(ticker, "buy_volume_24h_b"), this.SafeString(ticker, "sell_volume_24h_b"))
+	var quoteVolume *string = Precise.StringAdd(this.SafeString(ticker, "buy_volume_24h_q"), this.SafeString(ticker, "sell_volume_24h_q"))
 	return this.SafeTicker(map[string]any{
 		"info":          ticker,
 		"symbol":        this.SafeSymbol(marketId, market),
@@ -1372,8 +1374,8 @@ func (this *Grvt) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker
 		"askVolume":     this.SafeString(ticker, "best_ask_size"),
 		"change":        nil,
 		"percentage":    nil,
-		"baseVolume":    this.SafeString(ticker, "buy_volume_24h_b"),
-		"quoteVolume":   this.SafeString(ticker, "buy_volume_24h_q"),
+		"baseVolume":    baseVolume,
+		"quoteVolume":   quoteVolume,
 		"markPrice":     this.SafeString(ticker, "mark_price"),
 		"indexPrice":    this.SafeString(ticker, "index_price"),
 		"vwap":          nil,
@@ -1676,11 +1678,11 @@ func (this *Grvt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes117419 []any = r1.Value
-		if retRes117419 == nil {
+		var retRes117619 []any = r1.Value
+		if retRes117619 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes117419)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes117619)}
 		}
 		return nil
 	}
@@ -1803,11 +1805,11 @@ func (this *Grvt) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes126719 []any = r1.Value
-		if retRes126719 == nil {
+		var retRes126919 []any = r1.Value
+		if retRes126919 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes126719)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes126919)}
 		}
 		return nil
 	}
@@ -2418,11 +2420,11 @@ func (this *Grvt) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optio
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes171819 []any = r2.Value
-		if retRes171819 == nil {
+		var retRes172019 []any = r2.Value
+		if retRes172019 == nil {
 			ch <- AsyncResult[[]TransferEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes171819)}
+			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes172019)}
 		}
 		return nil
 	}
@@ -3190,11 +3192,11 @@ func (this *Grvt) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes230319 []any = r1.Value
-		if retRes230319 == nil {
+		var retRes230519 []any = r1.Value
+		if retRes230519 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes230319)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes230519)}
 		}
 		return nil
 	}
@@ -3673,11 +3675,11 @@ func (this *Grvt) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes264219 []any = r1.Value
-		if retRes264219 == nil {
+		var retRes264419 []any = r1.Value
+		if retRes264419 == nil {
 			ch <- AsyncResult[[]FundingHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes264219)}
+			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes264419)}
 		}
 		return nil
 	}
@@ -4231,7 +4233,7 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}
 	var timestamp *int64 = this.SafeIntegerProduct(metadata, "create_time", 0.000001)
 	// const triggerDetails = this.safeDict (metadata, 'trigger', {});
-	var literal308031 map[string]any = map[string]any{
+	var literal308231 map[string]any = map[string]any{
 		"id":                  this.SafeString(order, "order_id"),
 		"clientOrderId":       this.SafeString(metadata, "client_order_id"),
 		"timestamp":           timestamp,
@@ -4257,18 +4259,18 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		"info":                order,
 	}
 	if price != nil {
-		literal308031["price"] = *price
+		literal308231["price"] = *price
 	}
 	if avgPrice != nil {
-		literal308031["average"] = *avgPrice
+		literal308231["average"] = *avgPrice
 	}
 	if size != nil {
-		literal308031["amount"] = *size
+		literal308231["amount"] = *size
 	}
 	if filled != nil {
-		literal308031["filled"] = *filled
+		literal308231["filled"] = *filled
 	}
-	return this.SafeOrder(literal308031, marketResolved)
+	return this.SafeOrder(literal308231, marketResolved)
 }
 func (this *Grvt) ParseTimeInForce(typeVar *string) *string {
 	var types map[string]any = map[string]any{
@@ -4540,9 +4542,9 @@ func (this *Grvt) FormatSignatureRS(value string) string {
 func (this *Grvt) DefaultSignature() map[string]any {
 	var expirationSeconds int64 = *this.SafeInteger(this.Options, "expirationSeconds", 30)
 	var expiration int64 = (this.Milliseconds() * 1000000) + (1000000*expirationSeconds)*1000
-	var ternaryStr332124 string = "325"
+	var ternaryStr332324 string = "325"
 	if this.IsSandboxModeEnabled {
-		ternaryStr332124 = "326"
+		ternaryStr332324 = "326"
 	}
 	return map[string]any{
 		"signer":     "",
@@ -4551,7 +4553,7 @@ func (this *Grvt) DefaultSignature() map[string]any {
 		"v":          0,
 		"expiration": strconv.FormatInt(expiration, 10),
 		"nonce":      this.Nonce(),
-		"chain_id":   ternaryStr332124,
+		"chain_id":   ternaryStr332324,
 	}
 }
 func (this *Grvt) HandleUntilOptionString(key string, request map[string]any, params map[string]any, multiplier int64) (map[string]any, map[string]any) {

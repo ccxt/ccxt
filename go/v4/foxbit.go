@@ -1207,6 +1207,20 @@ func (this *Foxbit) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *
 	}
 	return nil
 }
+
+/**
+ * @method
+ * @name foxbit#fetchCanceledOrders
+ * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+ * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+ * @param {string} [symbol] unified market symbol of the market orders were made in
+ * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+ * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+ * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+ * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+ */
 func (this *Foxbit) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
@@ -1223,25 +1237,61 @@ func (this *Foxbit) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], option
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
+	var state *string = this.SafeString(params, "state")
+	if state != nil {
+		if (state == nil || *state != "CANCELED") && (state == nil || *state != "PARTIALLY_CANCELED") {
+			panic(BadRequest(this.Id + " fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED"))
+		}
 
-	r := <-this.FetchOrdersByStatusAsync("CANCELED", symbol, since, limit, params)
-	if r.Err != nil {
-		panic(r.Err)
+		r := <-this.FetchOrdersByStatusAsync(state, symbol, since, limit, this.Omit(params, "state"))
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var retRes91919 []any = OrdersToList(r.Value)
+		if retRes91919 == nil {
+			ch <- AsyncResult[[]Order]{Value: nil}
+		} else {
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes91919)}
+		}
+		return nil
 	}
-	var retRes90115 []any = OrdersToList(r.Value)
-	if retRes90115 == nil {
-		ch <- AsyncResult[[]Order]{Value: nil}
-	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes90115)}
+	if this.SafeString(params, "page") != nil {
+		panic(BadRequest(this.Id + " fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both"))
 	}
+
+	r1 := <-this.FetchOrdersByStatusAsync("CANCELED", symbol, since, limit, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var canceled []any = OrdersToList(r1.Value)
+
+	r2 := <-this.FetchOrdersByStatusAsync("PARTIALLY_CANCELED", symbol, since, limit, params)
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	var partiallyCanceled []any = nil
+	if r2.Value != nil {
+		partiallyCanceled = OrdersToList(r2.Value)
+	}
+	var orders []any = this.SortBy(this.ArrayConcat(canceled, partiallyCanceled), "timestamp")
+	var pageLimit *int64 = limit
+	if pageLimit == nil {
+		pageLimitValue := int64(10)
+		pageLimit = &pageLimitValue
+	} else if pageLimit != nil && *pageLimit > 100 {
+		pageLimitValue2 := int64(100)
+		pageLimit = &pageLimitValue2
+	}
+
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(orders, since, pageLimit, "timestamp", true))}
 	return nil
 }
-func (this *Foxbit) FetchOrdersByStatusAsync(status string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Foxbit) FetchOrdersByStatusAsync(status any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchOrdersByStatusBody(ch, status, optionalArgs...)
 	return ch
 }
-func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) any {
+func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1681,8 +1731,7 @@ func (this *Foxbit) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	//     "instant_amount_executed": "290.0",
 	//     "created_at": "2021-02-15T22:06:32.999Z",
 	//     "trades_count": "2",
-	//     "remark": "A remarkable note for the order.",
-	//     "funds_received": "290.0"
+	//     "remark": "A remarkable note for the order."
 	// }
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
 	return nil
@@ -1758,8 +1807,7 @@ func (this *Foxbit) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string
 	//         "instant_amount_executed": "290.0",
 	//         "created_at": "2021-02-15T22:06:32.999Z",
 	//         "trades_count": "2",
-	//         "remark": "A remarkable note for the order.",
-	//         "funds_received": "290.0"
+	//         "remark": "A remarkable note for the order."
 	//         }
 	//     ]
 	// }
@@ -1980,7 +2028,9 @@ func (this *Foxbit) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 		data = []any{}
 	}
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit, map[string]any{
+		"type": "deposit",
+	}))}
 	return nil
 }
 
@@ -2075,7 +2125,9 @@ func (this *Foxbit) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		data = []any{}
 	}
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit, map[string]any{
+		"type": "withdrawal",
+	}))}
 	return nil
 }
 
@@ -2086,9 +2138,9 @@ func (this *Foxbit) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
  * @param {string} [code] unified currency code
- * @param {int} [since] the earliest time in ms to fetch withdrawals for
- * @param {int} [limit] the maximum number of withdrawal structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+ * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+ * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
 func (this *Foxbit) FetchTransactionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
@@ -2107,6 +2159,9 @@ func (this *Foxbit) fetchTransactionsBody(ch chan AsyncResult[[]Transaction], op
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
+	if this.SafeString(params, "page") != nil {
+		panic(BadRequest(this.Id + " fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals"))
+	}
 
 	r := <-this.FetchWithdrawalsAsync(code, since, limit, params)
 	if r.Err != nil {
@@ -2124,8 +2179,16 @@ func (this *Foxbit) fetchTransactionsBody(ch chan AsyncResult[[]Transaction], op
 	}
 	var allTransactions []any = this.ArrayConcat(withdrawals, deposits)
 	var result []any = this.SortBy(allTransactions, "timestamp")
+	var pageLimit *int64 = limit
+	if pageLimit == nil {
+		pageLimitValue := int64(10)
+		pageLimit = &pageLimitValue
+	} else if pageLimit != nil && *pageLimit > 100 {
+		pageLimitValue2 := int64(100)
+		pageLimit = &pageLimitValue2
+	}
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(result)}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(result, since, pageLimit, "timestamp", true))}
 	return nil
 }
 
@@ -2153,22 +2216,29 @@ func (this *Foxbit) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 		panic(responseReply.Err)
 	}
 	var response map[string]any = responseReply.Value
-	// {
-	//     "data": {
-	//       "id": 1,
-	//       "attributes": {
-	//         "status": "NORMAL",
-	//         "createdAt": "2023-05-17T18:37:05.934Z",
-	//         "updatedAt": "2024-04-17T02:33:50.945Z",
-	//         "publishedAt": "2023-05-17T18:37:07.653Z",
-	//         "locale": "pt-BR"
-	//       }
-	//     },
-	//     "meta": {
+	//
+	//     {
+	//         "data": {
+	//             "id": 14,
+	//             "documentId": "cmzs3dj03nnturhys0xfch9w",
+	//             "alert": null,
+	//             "status": "NORMAL",
+	//             "updatedAt": "2026-10-31T18:46:16.100Z",
+	//             "locale": "pt-BR"
+	//         },
+	//         "meta": {}
 	//     }
-	// }
-	var data, _ = response["data"].(map[string]any)
-	var attributes, _ = data["attributes"].(map[string]any)
+	//
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
+	var attributes map[string]any
+	attributes, _ = data["attributes"].(map[string]any)
+	if attributes == nil {
+		attributes = data
+	}
 	var statusRaw *string = this.SafeString(attributes, "status")
 	var statusMap map[string]any = map[string]any{
 		"NORMAL":            "ok",
@@ -2309,14 +2379,11 @@ func (this *Foxbit) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(&code))
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
-		"currency_symbol":     nil,
+		"currency_symbol":     currency["id"],
 		"amount":              this.NumberToString(amount),
 		"destination_address": address,
-	}
-	if currency.Id != nil {
-		request["currency_symbol"] = *currency.Id
 	}
 	if tagWithdrawTag != nil {
 		request["destination_tag"] = *tagWithdrawTag
@@ -2333,13 +2400,22 @@ func (this *Foxbit) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	var response map[string]any = r1.Value
 
 	// {
-	//     "amount": "2",
+	//     "sn": "WBZYUBF73C4GUU",
+	//     "state": "SUBMITTED",
 	//     "currency_symbol": "xrp",
-	//     "network_code": "ripple",
-	//     "destination_address": "0x1234567890123456789012345678",
-	//     "destination_tag": "123456"
+	//     "amount": "2",
+	//     "fee": "0.25",
+	//     "created_at": "2026-10-07T16:45:00.000Z",
+	//     "details_crypto": {
+	//         "transaction_id": null,
+	//         "destination_address": "r00000000000000000000000000000000",
+	//         "destination_tag": "123456",
+	//         "network_code": "ripple"
+	//     }
 	// }
-	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response)}
+	ch <- AsyncResult[Transaction]{Value: TransactionFromMap(this.Extend(TransactionToMap(this.ParseTransaction(response, currency)), map[string]any{
+		"type": "withdrawal",
+	}))}
 	return nil
 }
 
@@ -2545,6 +2621,7 @@ func (this *Foxbit) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 func (this *Foxbit) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
+	var tradeMarket map[string]any = this.SafeMarket(this.SafeString(trade, "market_symbol"), market)
 	var timestamp any = this.ParseDate(this.SafeString(trade, "created_at"))
 	var price *string = this.SafeString(trade, "price")
 	var amount *string = this.SafeString(trade, "volume", this.SafeString(trade, "quantity"))
@@ -2552,7 +2629,7 @@ func (this *Foxbit) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var side *string = this.SafeStringLower(trade, "taker_side", privateSideField)
 	var cost *string = Precise.StringMul(price, amount)
 	var fee map[string]any = map[string]any{
-		"currency": this.SafeSymbol(this.SafeString(trade, "fee_currency_symbol")),
+		"currency": this.SafeCurrencyCode(this.SafeString(trade, "fee_currency_symbol")),
 		"cost":     this.SafeNumber(trade, "fee"),
 		"rate":     nil,
 	}
@@ -2561,20 +2638,20 @@ func (this *Foxbit) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
-		"symbol":       this.SafeString(market, "symbol"),
-		"order":        nil,
+		"symbol":       tradeMarket["symbol"],
+		"order":        this.SafeString(trade, "order_id"),
 		"type":         nil,
 		"side":         side,
-		"takerOrMaker": nil,
+		"takerOrMaker": this.SafeStringLower(trade, "role"),
 		"price":        price,
 		"amount":       amount,
 		"cost":         cost,
 		"fee":          fee,
-	}, market)
+	}, tradeMarket)
 }
 func (this *Foxbit) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
-		"PARTIALLY_CANCELED": "open",
+		"PARTIALLY_CANCELED": "canceled",
 		"ACTIVE":             "open",
 		"PARTIALLY_FILLED":   "open",
 		"FILLED":             "closed",
@@ -2603,12 +2680,7 @@ func (this *Foxbit) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	if (remaining != nil) && (filled != nil) {
 		amount = Precise.StringAdd(remaining, filled)
 	}
-	var cost *string = this.SafeString(order, "funds_received")
-	if (cost == nil) || (cost != nil && *cost == "") {
-		var priceAverage *string = this.SafeString(order, "price_avg")
-		var priceToCalculate *string = this.SafeString(order, "price", priceAverage)
-		cost = Precise.StringMul(priceToCalculate, amount)
-	}
+	var cost *string = Precise.StringMul(this.SafeString(order, "price_avg"), filled)
 	var side *string = this.SafeStringLower(order, "side")
 	var feeCurrency *string = this.SafeStringUpper(marketResolved, "quoteId")
 	if side != nil && *side == "buy" {
@@ -2623,7 +2695,7 @@ func (this *Foxbit) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		"lastTradeTimestamp": nil,
 		"status":             this.ParseOrderStatus(this.SafeString(order, "state")),
 		"symbol":             this.SafeString(marketResolved, "symbol"),
-		"type":               this.SafeString(order, "type"),
+		"type":               this.SafeStringLower(order, "type"),
 		"timeInForce":        this.SafeString(order, "time_in_force"),
 		"postOnly":           this.SafeBool(order, "post_only"),
 		"reduceOnly":         nil,
@@ -2661,31 +2733,36 @@ func (this *Foxbit) ParseDepositAddress(depositAddress map[string]any, optionalA
 }
 func (this *Foxbit) ParseTransactionStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
-		"SUBMITTING": "pending",
-		"SUBMITTED":  "pending",
-		"REJECTED":   "failed",
-		"CANCELLED":  "canceled",
-		"ACCEPTED":   "ok",
-		"WARNING":    "pending",
-		"UNBLOCKED":  "pending",
-		"BLOCKED":    "pending",
-		"PROCESSING": "pending",
-		"CANCELED":   "canceled",
-		"FAILED":     "failed",
-		"DONE":       "ok",
+		"SUBMITTING":                  "pending",
+		"SUBMITTED":                   "pending",
+		"REJECTED":                    "failed",
+		"AWAITING_TRAVEL_RULE":        "pending",
+		"AWAITING_TRAVEL_RULE_REVIEW": "pending",
+		"CANCELLED":                   "canceled",
+		"ACCEPTED":                    "ok",
+		"WARNING":                     "pending",
+		"UNBLOCKED":                   "pending",
+		"BLOCKED":                     "pending",
+		"MANUAL_CHARGEBACK_INITIATED": "pending",
+		"CHARGEDBACK":                 "failed",
+		"AWAITING_CONFIRMATION":       "pending",
+		"PROCESSING":                  "pending",
+		"CANCELED":                    "canceled",
+		"FAILED":                      "failed",
+		"DONE":                        "ok",
 	}
 	return this.SafeString(statuses, status, status)
 }
 func (this *Foxbit) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var cryptoDetails, _ = transaction["details_crypto"].(map[string]any)
-	var address *string = this.SafeString2(cryptoDetails, "receiving_address", "destination_address")
-	var sn *string = this.SafeString(transaction, "sn")
-	var typeVar string = "withdrawal"
-	if (sn != nil) && strings.HasPrefix(*sn, "D") {
-		typeVar = "deposit"
+	var cryptoDetails map[string]any
+	cryptoDetails, _ = transaction["details_crypto"].(map[string]any)
+	if cryptoDetails == nil {
+		cryptoDetails = transaction
 	}
+	var address *string = this.SafeString2(cryptoDetails, "receiving_address", "destination_address")
+	var tag *string = this.SafeString(cryptoDetails, "destination_tag")
 	var fee *string = this.SafeString(transaction, "fee", "0")
 	var amount *string = this.SafeString(transaction, "amount")
 	var currencySymbol *string = this.SafeString(transaction, "currency_symbol")
@@ -2711,14 +2788,14 @@ func (this *Foxbit) ParseTransaction(transaction map[string]any, optionalArgs ..
 		"txid":        this.SafeString(cryptoDetails, "transaction_id"),
 		"timestamp":   timestamp,
 		"datetime":    datetime,
-		"network":     this.NetworkIdToCode(this.SafeString(transaction, "network_code"), currencyCode),
+		"network":     this.NetworkIdToCode(this.SafeString(cryptoDetails, "network_code"), currencyCode),
 		"address":     address,
 		"addressTo":   address,
 		"addressFrom": nil,
-		"tag":         this.SafeString(transaction, "destination_tag"),
-		"tagTo":       this.SafeString(transaction, "destination_tag"),
+		"tag":         tag,
+		"tagTo":       tag,
 		"tagFrom":     nil,
-		"type":        typeVar,
+		"type":        nil,
 		"amount":      this.ParseNumber(amount),
 		"currency":    currencyCode,
 		"status":      status,
@@ -3172,6 +3249,20 @@ func (this *Foxbit) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Or
 	var res []Order = r.Value
 	return res, nil
 }
+
+/**
+ * @method
+ * @name foxbit#fetchCanceledOrders
+ * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+ * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+ * @param {string} [symbol] unified market symbol of the market orders were made in
+ * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+ * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+ * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+ * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+ */
 func (this *Foxbit) FetchCanceledOrders(options ...FetchCanceledOrdersOptions) ([]Order, error) {
 
 	opts := FetchCanceledOrdersOptionsStruct{}
@@ -3477,9 +3568,9 @@ func (this *Foxbit) FetchWithdrawals(options ...FetchWithdrawalsOptions) ([]Tran
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
  * @param {string} [code] unified currency code
- * @param {int} [since] the earliest time in ms to fetch withdrawals for
- * @param {int} [limit] the maximum number of withdrawal structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+ * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+ * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
 func (this *Foxbit) FetchTransactions(options ...FetchTransactionsOptions) ([]Transaction, error) {

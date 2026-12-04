@@ -2581,8 +2581,8 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 	var isSpot bool = (this.SafeString(order, "posMode") == nil)
 	var isMargin bool = (this.SafeString(order, "loanType") != nil)
 	var category *string = this.SafeStringLower(order, "category")
-	if category != nil && *category == "spot" {
-		isSpot = true
+	if category != nil {
+		isSpot = (category != nil && *category == "spot") || (category != nil && *category == "margin")
 	}
 	if category != nil && *category == "margin" {
 		isMargin = true
@@ -2671,7 +2671,15 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 		}
 	}
 	remaining = ccxt.Precise.StringSub(totalAmount, totalFilled)
-	var literal220431 map[string]any = map[string]any{
+	var timeInForce *string = this.SafeStringUpper2(order, "force", "timeInForce")
+	var postOnly *bool = nil
+	if timeInForce != nil && *timeInForce == "POST_ONLY" {
+		postOnlyBool := true
+		postOnly = &postOnlyBool
+		timeInForceStr := "PO"
+		timeInForce = &timeInForceStr
+	}
+	var literal221031 map[string]any = map[string]any{
 		"info":               order,
 		"symbol":             symbol,
 		"id":                 this.SafeString(order, "orderId"),
@@ -2680,8 +2688,8 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 		"datetime":           this.Iso8601(timestamp),
 		"lastTradeTimestamp": this.SafeInteger2(order, "uTime", "updatedTime"),
 		"type":               typeVar,
-		"timeInForce":        this.SafeStringUpper2(order, "force", "timeInForce"),
-		"postOnly":           nil,
+		"timeInForce":        timeInForce,
+		"postOnly":           postOnly,
 		"side":               side,
 		"price":              price,
 		"triggerPrice":       triggerPrice,
@@ -2695,18 +2703,18 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 		"trades":             nil,
 	}
 	if totalAmount != nil {
-		literal220431["amount"] = *totalAmount
+		literal221031["amount"] = *totalAmount
 	}
 	if cost != nil {
-		literal220431["cost"] = *cost
+		literal221031["cost"] = *cost
 	}
 	if filledAmount != nil {
-		literal220431["filled"] = *filledAmount
+		literal221031["filled"] = *filledAmount
 	}
 	if remaining != nil {
-		literal220431["remaining"] = *remaining
+		literal221031["remaining"] = *remaining
 	}
-	return ccxt.OrderToMap(this.SafeOrder(literal220431, marketResolved))
+	return ccxt.OrderToMap(this.SafeOrder(literal221031, marketResolved))
 }
 func (this *Bitget) ParseWsOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
