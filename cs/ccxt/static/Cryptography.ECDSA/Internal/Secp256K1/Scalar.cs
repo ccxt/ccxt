@@ -1176,14 +1176,46 @@ namespace Cryptography.ECDSA.Internal.Secp256K1
             { l[0] = c0; c0 = c1; c1 = 0; Debug.Assert(c2 == 0); }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[0]) * (a.D[1]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[0]) * (a.D[1]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
 
             { (l[1]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[0]) * (a.D[2]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[0]) * (a.D[2]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { UInt64 t = (UInt64)(a.D[1]) * (a.D[1]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)t; c0 += tl; th += (UInt32)((c0 < tl) ? 1 : 0); c1 += th; c2 += (UInt32)((c1 < th) ? 1 : 0); Debug.Assert((c1 >= th) || (c2 != 0)); }
@@ -1192,19 +1224,83 @@ namespace Cryptography.ECDSA.Internal.Secp256K1
             { (l[2]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[0]) * (a.D[3]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[0]) * (a.D[3]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[1]) * (a.D[2]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[1]) * (a.D[2]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { (l[3]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[0]) * (a.D[4]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[0]) * (a.D[4]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[1]) * (a.D[3]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[1]) * (a.D[3]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { UInt64 t = (UInt64)(a.D[2]) * (a.D[2]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)t; c0 += tl; th += (UInt32)((c0 < tl) ? 1 : 0); c1 += th; c2 += (UInt32)((c1 < th) ? 1 : 0); Debug.Assert((c1 >= th) || (c2 != 0)); }
@@ -1212,25 +1308,121 @@ namespace Cryptography.ECDSA.Internal.Secp256K1
 
             { (l[4]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
-            { UInt64 t = (UInt64)(a.D[0]) * (a.D[5]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[0]) * (a.D[5]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[1]) * (a.D[4]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[1]) * (a.D[4]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[2]) * (a.D[3]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[2]) * (a.D[3]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { (l[5]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[0]) * (a.D[6]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[0]) * (a.D[6]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[1]) * (a.D[5]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[1]) * (a.D[5]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[2]) * (a.D[4]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[2]) * (a.D[4]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { UInt64 t = (UInt64)(a.D[3]) * (a.D[3]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)t; c0 += tl; th += (UInt32)((c0 < tl) ? 1 : 0); c1 += th; c2 += (UInt32)((c1 < th) ? 1 : 0); Debug.Assert((c1 >= th) || (c2 != 0)); }
@@ -1239,28 +1431,140 @@ namespace Cryptography.ECDSA.Internal.Secp256K1
             { (l[6]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[0]) * (a.D[7]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[0]) * (a.D[7]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[1]) * (a.D[6]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[1]) * (a.D[6]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[2]) * (a.D[5]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[2]) * (a.D[5]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[3]) * (a.D[4]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[3]) * (a.D[4]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { (l[7]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[1]) * (a.D[7]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[1]) * (a.D[7]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[2]) * (a.D[6]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[2]) * (a.D[6]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[3]) * (a.D[5]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[3]) * (a.D[5]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { UInt64 t = (UInt64)(a.D[4]) * (a.D[4]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)t; c0 += tl; th += (UInt32)((c0 < tl) ? 1 : 0); c1 += th; c2 += (UInt32)((c1 < th) ? 1 : 0); Debug.Assert((c1 >= th) || (c2 != 0)); }
@@ -1269,22 +1573,102 @@ namespace Cryptography.ECDSA.Internal.Secp256K1
             { (l[8]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[2]) * (a.D[7]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[2]) * (a.D[7]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[3]) * (a.D[6]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[3]) * (a.D[6]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[4]) * (a.D[5]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[4]) * (a.D[5]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { (l[9]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[3]) * (a.D[7]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[3]) * (a.D[7]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[4]) * (a.D[6]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[4]) * (a.D[6]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { UInt64 t = (UInt64)(a.D[5]) * (a.D[5]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)t; c0 += tl; th += (UInt32)((c0 < tl) ? 1 : 0); c1 += th; c2 += (UInt32)((c1 < th) ? 1 : 0); Debug.Assert((c1 >= th) || (c2 != 0)); }
@@ -1293,16 +1677,64 @@ namespace Cryptography.ECDSA.Internal.Secp256K1
             { (l[10]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[4]) * (a.D[7]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[4]) * (a.D[7]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[5]) * (a.D[6]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[5]) * (a.D[6]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { (l[11]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[5]) * (a.D[7]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[5]) * (a.D[7]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { UInt64 t = (UInt64)(a.D[6]) * (a.D[6]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)t; c0 += tl; th += (UInt32)((c0 < tl) ? 1 : 0); c1 += th; c2 += (UInt32)((c1 < th) ? 1 : 0); Debug.Assert((c1 >= th) || (c2 != 0)); }
@@ -1311,7 +1743,23 @@ namespace Cryptography.ECDSA.Internal.Secp256K1
             { (l[12]) = c0; c0 = c1; c1 = c2; c2 = 0; }
             //___________________________________________________________________________________________________________________________________
 
-            { UInt64 t = (UInt64)(a.D[6]) * (a.D[7]); UInt32 th = (UInt32)(t >> 32); UInt32 tl = (UInt32)(t); UInt32 th2 = th + th; c2 += (UInt32)((th2 < th) ? 1 : 0); Debug.Assert((th2 >= th) || (c2 != 0)); UInt32 tl2 = tl + tl; th2 += (UInt32)((tl2 < tl) ? 1 : 0); c0 += tl2; th2 += (UInt32)((c0 < tl2) ? 1 : 0); c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0); Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0)); c1 += th2; c2 += (UInt32)((c1 < th2) ? 1 : 0); Debug.Assert((c1 >= th2) || (c2 != 0)); }
+            {
+                UInt64 t = (UInt64)(a.D[6]) * (a.D[7]);
+                UInt32 th = (UInt32)(t >> 32);
+                UInt32 tl = (UInt32)(t);
+                UInt32 th2 = th + th;
+                c2 += (UInt32)((th2 < th) ? 1 : 0);
+                Debug.Assert((th2 >= th) || (c2 != 0));
+                UInt32 tl2 = tl + tl;
+                th2 += (UInt32)((tl2 < tl) ? 1 : 0);
+                c0 += tl2;
+                th2 += (UInt32)((c0 < tl2) ? 1 : 0);
+                c2 += (UInt32)((c0 < tl2) & (th2 == 0) ? 1 : 0);
+                Debug.Assert((c0 >= tl2) || (th2 != 0) || (c2 != 0));
+                c1 += th2;
+                c2 += (UInt32)((c1 < th2) ? 1 : 0);
+                Debug.Assert((c1 >= th2) || (c2 != 0));
+            }
             //___________________________________________________________________________________________________________________________________
 
             { (l[13]) = c0; c0 = c1; c1 = c2; c2 = 0; }
