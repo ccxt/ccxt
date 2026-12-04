@@ -86,6 +86,8 @@ import { installJavaH144J04ParenAwaitAndIndexLocals } from './java-local-types.j
 import { installJavaH144J05SafeAndContainerLocals } from './java-local-types.js';
 // ---- H144-J06: null-init, 0-init, Objects.equals-ternary and promise concrete locals
 import { installJavaH144J06NullZeroAndTernaryLocals } from './java-local-types.js';
+// ---- H145-J02: Java remaining blob typing hooks
+import { installJavaH145J02BlobTyping } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -115,6 +117,7 @@ function overwriteFileAndFolder(path: string, content: string) {
         content = nativeJavaStringAdd(content);
         content = applyJavaImports(path.includes('/java/lib/') ? nativeJavaCoreArgHelpers(content) : content);
         if (path.includes('/java/lib/')) { content = nativeJavaPaginationCursorPuts(content); } // pagination cursor puts, after the final element-write passes
+        if (path.includes('/java/lib/')) { content = h145j02FormatLongLines(content); }
     }
     overwriteFile(path, content);
 }
@@ -1102,6 +1105,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH144J04ParenAwaitAndIndexLocals,
     installJavaH144J05SafeAndContainerLocals,
     installJavaH144J06NullZeroAndTernaryLocals,
+    installJavaH145J02BlobTyping,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
@@ -1393,7 +1397,7 @@ class NewTranspiler {
     spliceTranspiledJavaBody(filename: string, javaDelimiter: string, restOfFile: string, body: string, literal: boolean) {
         const pattern = new RegExp(javaDelimiter + restOfFile);
         const shortened = shortenJavaReferences(javaBaseNativePasses(this, body, filename));
-        const replacement = javaDelimiter + '\n' + shortened.source;
+        const replacement = javaDelimiter + '\n' + h145j02FormatLongLines(shortened.source);
         if (literal) {
             // the replacement is supplied via a callback so `$`-sequences in transpiled Java are treated literally
             fs.writeFileSync(filename, fs.readFileSync(filename, 'utf8').replace(pattern, () => replacement));
@@ -7761,4 +7765,285 @@ export function nativeJavaH144J03BlobElimination (content: string): string {
     if (!/Helpers\.(?:inOp|getArrayLength|objectKeys|toLongOrNull|toMapArg|add)\(/.test (out)) return out;
     const classHasSum = /^\s*(?:public|private|protected)\s+[^\n(]*\bsum\(/m.test (out);
     return mapJavaMembers (out, false, (member) => h144j03EliminateMemberBlobs (member, classHasSum)) ?? out;
+}
+// ---- H145-J02: syntax-aware multi-line formatter for generated Java lines > 360 chars
+function h145j02SplitTrailingComment (line: string): { code: string, comment: string } {
+    let inQuote: string | null = null;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuote !== null) {
+            if (ch === '\\') { i++; continue; }
+            if (ch === inQuote) { inQuote = null; }
+            continue;
+        }
+        if (ch === '"' || ch === "'") { inQuote = ch; continue; }
+        if (ch === '/' && line[i + 1] === '/') {
+            return { code: line.slice (0, i).trimEnd (), comment: line.slice (i) };
+        }
+    }
+    return { code: line, comment: '' };
+}
+function h145j02GenericEnd (s: string, openIdx: number): number {
+    let depth = 0;
+    for (let i = openIdx; i < s.length; i++) {
+        const ch = s[i];
+        if (ch === '<') { depth++; continue; }
+        if (ch === '>') { depth--; if (depth === 0) return i; continue; }
+        if (!/[A-Za-z0-9_$.?,\s\[\]]/.test (ch)) return -1;
+    }
+    return -1;
+}
+function h145j02PackChunks (chunks: string[], contIndent: string, target: number, sep: string, leadingSep: boolean): string[] {
+    const lines: string[] = [];
+    let cur = chunks[0];
+    for (let i = 1; i < chunks.length; i++) {
+        const piece = chunks[i];
+        const joined = cur + (leadingSep ? ' ' + piece : sep + piece);
+        if (joined.length <= target) {
+            cur = joined;
+        } else {
+            lines.push (leadingSep ? cur : cur + sep.trimEnd ());
+            cur = contIndent + (leadingSep ? piece : piece.trimStart ());
+        }
+    }
+    lines.push (cur);
+    return lines;
+}
+function h145j02BreakCommas (line: string, contIndent: string, target: number): string[] | null {
+    const commas: { pos: number, depth: number }[] = [];
+    let inQuote: string | null = null;
+    let depth = 0;
+    let genericUntil = -1;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuote !== null) {
+            if (ch === '\\') { i++; continue; }
+            if (ch === inQuote) { inQuote = null; }
+            continue;
+        }
+        if (ch === '"' || ch === "'") { inQuote = ch; continue; }
+        if (i <= genericUntil) continue;
+        if (ch === '<') {
+            const prev = i > 0 ? line[i - 1] : '';
+            if (/[A-Za-z0-9_$.]/.test (prev)) {
+                const end = h145j02GenericEnd (line, i);
+                if (end !== -1) { genericUntil = end; continue; }
+            }
+        }
+        if (ch === '(' || ch === '[' || ch === '{') { depth++; continue; }
+        if (ch === ')' || ch === ']' || ch === '}') { depth = Math.max (0, depth - 1); continue; }
+        if (ch === ',' && line[i + 1] === ' ' && depth > 0) {
+            commas.push ({ pos: i, depth });
+        }
+    }
+    if (commas.length < 2) return null;
+    const counts = new Map<number, number> ();
+    for (const c of commas) counts.set (c.depth, (counts.get (c.depth) ?? 0) + 1);
+    const depths = [ ...counts.entries () ].filter (([ , n ]) => n >= 2).map (([ d ]) => d).sort ((a, b) => a - b);
+    if (depths.length === 0) return null;
+    for (const d of depths) {
+        const cuts = commas.filter ((c) => c.depth === d).map ((c) => c.pos);
+        const chunks: string[] = [];
+        let start = 0;
+        for (const p of cuts) {
+            chunks.push (line.slice (start, p));
+            start = p + 2;
+        }
+        chunks.push (line.slice (start));
+        const packed = h145j02PackChunks (chunks, contIndent, target, ', ', false);
+        if (packed.length > 1 && packed.every ((l) => l.length <= 360)) return packed;
+    }
+    return null;
+}
+function h145j02BreakOperators (line: string, contIndent: string, target: number, ops: string[], shallowOnly: boolean): string[] | null {
+    const hits: { pos: number, depth: number }[] = [];
+    let inQuote: string | null = null;
+    let depth = 0;
+    let genericUntil = -1;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuote !== null) {
+            if (ch === '\\') { i++; continue; }
+            if (ch === inQuote) { inQuote = null; }
+            continue;
+        }
+        if (ch === '"' || ch === "'") { inQuote = ch; continue; }
+        if (i <= genericUntil) continue;
+        if (ch === '<') {
+            const prev = i > 0 ? line[i - 1] : '';
+            if (/[A-Za-z0-9_$.]/.test (prev)) {
+                const end = h145j02GenericEnd (line, i);
+                if (end !== -1) { genericUntil = end; continue; }
+            }
+        }
+        if (ch === '(' || ch === '[' || ch === '{') { depth++; continue; }
+        if (ch === ')' || ch === ']' || ch === '}') { depth = Math.max (0, depth - 1); continue; }
+        for (const op of ops) {
+            if (line.startsWith (op, i)) {
+                hits.push ({ pos: i + 1, depth });
+                i += op.length - 1;
+                break;
+            }
+        }
+    }
+    if (hits.length === 0) return null;
+    let chosen = hits;
+    if (shallowOnly) {
+        const minDepth = Math.min (...hits.map ((h) => h.depth));
+        chosen = hits.filter ((h) => h.depth === minDepth);
+    }
+    const chunks: string[] = [];
+    let start = 0;
+    for (const h of chosen) {
+        chunks.push (line.slice (start, h.pos - 1));
+        start = h.pos;
+    }
+    chunks.push (line.slice (start));
+    const packed = h145j02PackChunks (chunks, contIndent, target, ' ', true);
+    return packed.length > 1 ? packed : null;
+}
+function h145j02BreakDotChain (line: string, contIndent: string, target: number): string[] | null {
+    const cuts: number[] = [];
+    let inQuote: string | null = null;
+    for (let i = 1; i < line.length - 1; i++) {
+        const ch = line[i];
+        if (inQuote !== null) {
+            if (ch === '\\') { i++; continue; }
+            if (ch === inQuote) { inQuote = null; }
+            continue;
+        }
+        if (ch === '"' || ch === "'") { inQuote = ch; continue; }
+        if (ch === '.' && line[i - 1] === ')' && /[A-Za-z_<]/.test (line[i + 1])) {
+            cuts.push (i);
+        }
+    }
+    if (cuts.length === 0) return null;
+    const chunks: string[] = [];
+    let start = 0;
+    for (const p of cuts) {
+        chunks.push (line.slice (start, p));
+        start = p;
+    }
+    chunks.push (line.slice (start));
+    const lines: string[] = [];
+    let cur = chunks[0];
+    for (let i = 1; i < chunks.length; i++) {
+        if ((cur + chunks[i]).length <= target) {
+            cur += chunks[i];
+        } else {
+            lines.push (cur);
+            cur = contIndent + chunks[i];
+        }
+    }
+    lines.push (cur);
+    return lines.length > 1 ? lines : null;
+}
+function h145j02BreakLongStringLiterals (line: string, contIndent: string): string[] | null {
+    let inSingle = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inSingle) {
+            if (ch === '\\') { i++; continue; }
+            if (ch === "'") { inSingle = false; }
+            continue;
+        }
+        if (ch === "'") { inSingle = true; continue; }
+        if (ch !== '"') continue;
+        let end = i + 1;
+        while (end < line.length) {
+            if (line[end] === '\\') { end += 2; continue; }
+            if (line[end] === '"') break;
+            end++;
+        }
+        if (end >= line.length) break;
+        const inner = line.slice (i + 1, end);
+        const prefix = line.slice (0, i);
+        if (inner.length <= 200 || /\bcase\s+$/.test (prefix)) { i = end; continue; }
+        const parts: string[] = [];
+        let pos = 0;
+        while (pos < inner.length) {
+            if (inner.length - pos <= 180) { parts.push (inner.slice (pos)); break; }
+            let splitAt = -1;
+            let cur = pos;
+            while (cur < inner.length && cur - pos <= 160) {
+                if (inner[cur] === '\\') { cur += 2; continue; }
+                if (cur - pos >= 80 && (inner[cur] === ' ' || inner[cur] === ',' || inner[cur] === ')')) {
+                    splitAt = cur + 1;
+                }
+                cur++;
+            }
+            if (splitAt === -1) {
+                cur = pos;
+                while (cur < inner.length && cur - pos < 140) {
+                    cur += inner[cur] === '\\' ? 2 : 1;
+                }
+                splitAt = cur;
+            }
+            parts.push (inner.slice (pos, splitAt));
+            pos = splitAt;
+        }
+        if (parts.length <= 1) { i = end; continue; }
+        const suffix = line.slice (end + 1);
+        const leftTrim = prefix.trimEnd ();
+        const rightTrim = suffix.trimStart ();
+        const needsParens = !(/[+(,]$/.test (leftTrim) && /^[)+,;]/.test (rightTrim));
+        const out: string[] = [];
+        out.push (prefix + (needsParens ? '(' : '') + '"' + parts[0] + '"');
+        for (let k = 1; k < parts.length; k++) {
+            const tail = k === parts.length - 1 ? (needsParens ? ')' : '') + suffix : '';
+            out.push (contIndent + '+ "' + parts[k] + '"' + tail);
+        }
+        return out;
+    }
+    return null;
+}
+function h145j02WrapSingleLine (line: string): string[] {
+    if (line.length <= 360) return [ line ];
+    const trimmed = line.trimStart ();
+    if (trimmed.startsWith ('//') || trimmed.startsWith ('*') || trimmed.startsWith ('/*')) return [ line ];
+    const { code, comment } = h145j02SplitTrailingComment (line);
+    const indent = /^([ \t]*)/.exec (code)?.[1] ?? '';
+    const cont = indent + '    ';
+    let lines: string[] = [ code ];
+    const applyPass = (fn: (l: string) => string[] | null) => {
+        const next: string[] = [];
+        for (const l of lines) {
+            if (l.length <= 360) { next.push (l); continue; }
+            const broken = fn (l);
+            if (broken !== null) next.push (...broken);
+            else next.push (l);
+        }
+        lines = next;
+    };
+    applyPass ((l) => h145j02BreakOperators (l, cont, 220, [ ' || ', ' && ' ], true));
+    applyPass ((l) => h145j02BreakOperators (l, cont, 220, [ ' || ', ' && ' ], false));
+    if (!trimmed.startsWith ('put(')) {
+        applyPass ((l) => h145j02BreakOperators (l, cont, 220, [ ' + ' ], true));
+    }
+    applyPass ((l) => h145j02BreakCommas (l, cont, 220));
+    applyPass ((l) => h145j02BreakOperators (l, cont, 220, [ ' + ' ], false));
+    applyPass ((l) => h145j02BreakDotChain (l, cont, 220));
+    applyPass ((l) => h145j02BreakLongStringLiterals (l, cont));
+    if (comment.length > 0) {
+        const last = lines[lines.length - 1];
+        if (last.length + 1 + comment.length <= 360) lines[lines.length - 1] = last + ' ' + comment;
+        else lines.push (cont + comment);
+    }
+    if (lines.some ((l) => /^\s*(?:final )?Object \w+ ?(?:=|;)/.test (l))) return [ line ];
+    return lines;
+}
+export function h145j02FormatLongLines (content: string): string {
+    const lines = content.split ('\n');
+    let changed = false;
+    const out: string[] = [];
+    for (const line of lines) {
+        if (line.length > 360) {
+            const wrapped = h145j02WrapSingleLine (line);
+            if (wrapped.length > 1 || wrapped[0] !== line) changed = true;
+            out.push (...wrapped);
+        } else {
+            out.push (line);
+        }
+    }
+    return changed ? out.join ('\n') : content;
 }
