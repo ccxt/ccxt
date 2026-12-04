@@ -23105,41 +23105,39 @@ function h144g06TypedRValueNilLocals (content: string): string {
 }
 
 // ---- H145-G02: Go r*.Value local typing & long400 multi-line formatting ----
-const H145G02_CHAN3_ASYNC: Record<string, string> = {
-    'Paradex.UnsubscribeChannels': 'bool',
-    'Paradex.SendUnsubscribe': 'bool',
-    'Paradex.UnsubscribeChannelAt': 'bool',
-    'Interactivebrokers.IbkrUnsubscribe': 'bool',
-    'Interactivebrokers.IbkrUnWatchMarketData': 'bool',
-    'Interactivebrokers.IbkrConnect': 'string',
-    'Interactivebrokers.IbkrWatchMarketData': 'map[string]any',
-    'Interactivebrokers.FetchCoinbaseDerivativesSymbols': '[]any',
-    'Bullish.UnsubscribePrivate': 'bool',
-    'Blofin.UnsubscribeMultipleWrapper': 'bool',
-    'Hitbtc.UnSubscribePublic': 'bool',
-    'Phemex.UnSubscribePublic': 'bool',
-    'Gate.UnSubscribeTickersAndBidsAsks': 'bool',
-    'Backpack.PrepareWsStockParams': 'map[string]any',
-    'Backpack.FetchStockIndicativeQuote': 'map[string]any',
-    'Polymarket.LoadProxyCredentials': 'map[string]any',
-};
-
-const H145G02_CHAN3_RESOLVED: string[] = [
-    'Paradex.SendUnsubscribe',
-    'Bullish.UnsubscribePrivate',
-    'Blofin.UnsubscribeMultipleWrapper',
-    'Hitbtc.UnSubscribePublic',
-    'Phemex.UnSubscribePublic',
-];
-
 function h145g02AddChan3TableEntries (table: Map<string, string>, carriers: Map<string, string>): void {
-    for (const [ method, type ] of Object.entries (H145G02_CHAN3_ASYNC)) {
+    const entries: Record<string, string> = {
+        'Paradex.UnsubscribeChannels': 'bool',
+        'Paradex.SendUnsubscribe': 'bool',
+        'Paradex.UnsubscribeChannelAt': 'bool',
+        'Interactivebrokers.IbkrUnsubscribe': 'bool',
+        'Interactivebrokers.IbkrUnWatchMarketData': 'bool',
+        'Interactivebrokers.IbkrConnect': 'string',
+        'Interactivebrokers.IbkrWatchMarketData': 'map[string]any',
+        'Interactivebrokers.FetchCoinbaseDerivativesSymbols': '[]any',
+        'Bullish.UnsubscribePrivate': 'bool',
+        'Blofin.UnsubscribeMultipleWrapper': 'bool',
+        'Hitbtc.UnSubscribePublic': 'bool',
+        'Phemex.UnSubscribePublic': 'bool',
+        'Gate.UnSubscribeTickersAndBidsAsks': 'bool',
+        'Backpack.PrepareWsStockParams': 'map[string]any',
+        'Backpack.FetchStockIndicativeQuote': 'map[string]any',
+        'Polymarket.LoadProxyCredentials': 'map[string]any',
+    };
+    for (const [ method, type ] of Object.entries (entries)) {
         if (!table.has (method) && !carriers.has (method)) { table.set (method, type); }
     }
 }
 
 function h145g02AddChan3ResolvedEntries (resolved: Set<string>): void {
-    for (const method of H145G02_CHAN3_RESOLVED) { resolved.add (method); }
+    const methods: string[] = [
+        'Paradex.SendUnsubscribe',
+        'Bullish.UnsubscribePrivate',
+        'Blofin.UnsubscribeMultipleWrapper',
+        'Hitbtc.UnSubscribePublic',
+        'Phemex.UnSubscribePublic',
+    ];
+    for (const method of methods) { resolved.add (method); }
 }
 
 // Second slot of `v, params := this.Handle*AndParams*(...)` is always map[string]any.
