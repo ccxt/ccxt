@@ -6,5 +6,9 @@
         "options": {
             "defaultType": "spot"
         }
+    },
+    "binance": {
+        "apiKey": null,
+        "secret": null
     }
 }

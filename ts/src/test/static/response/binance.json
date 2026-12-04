@@ -10095,6 +10095,72 @@
                 "description": "old format",
                 "method": "fetchTicker",
                 "input": [
+                    "BTC/USDT:USDT-Q270326"
+                ],
+                "httpResponse": {
+                    "closeTime": 1796389047111,
+                    "count": 79079,
+                    "firstId": 513596,
+                    "highPrice": "55800.9",
+                    "lastId": 592675,
+                    "lastPrice": "52677.0",
+                    "lastQty": "0.042",
+                    "lowPrice": "50761.4",
+                    "openPrice": "51821.9",
+                    "openTime": 1796302620000,
+                    "priceChange": "855.1",
+                    "priceChangePercent": "1.650",
+                    "quoteVolume": "28493339.1",
+                    "symbol": "BTCUSDT_270326",
+                    "volume": "540.015",
+                    "weightedAvgPrice": "52764.0"
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDT:USDT-Q270326",
+                    "timestamp": 1796389047111,
+                    "datetime": "2026-12-04T12:57:27.111Z",
+                    "high": 55800.9,
+                    "low": 50761.4,
+                    "bid": null,
+                    "bidVolume": null,
+                    "ask": null,
+                    "askVolume": null,
+                    "vwap": 52764,
+                    "open": 51821.9,
+                    "close": 52677,
+                    "last": 52677,
+                    "previousClose": null,
+                    "change": 855.1,
+                    "percentage": 1.65,
+                    "average": 52249.4,
+                    "baseVolume": 540.015,
+                    "quoteVolume": 28493339.1,
+                    "markPrice": null,
+                    "indexPrice": null,
+                    "info": {
+                        "closeTime": 1796389047111,
+                        "count": 79079,
+                        "firstId": 513596,
+                        "highPrice": "55800.9",
+                        "lastId": 592675,
+                        "lastPrice": "52677.0",
+                        "lastQty": "0.042",
+                        "lowPrice": "50761.4",
+                        "openPrice": "51821.9",
+                        "openTime": 1796302620000,
+                        "priceChange": "855.1",
+                        "priceChangePercent": "1.650",
+                        "quoteVolume": "28493339.1",
+                        "symbol": "BTCUSDT_270326",
+                        "volume": "540.015",
+                        "weightedAvgPrice": "52764.0"
+                    }
+                }
+            },
+            {
+                "description": "old format",
+                "method": "fetchTicker",
+                "input": [
                     "BTC/USDT:USDT-270326"
                 ],
                 "httpResponse": {
