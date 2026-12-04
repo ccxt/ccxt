@@ -275,8 +275,8 @@ func (this *BaseExchange) CurrencyIds(optionalArgs ...any) []string {
 	}
 	result := make([]string, 0, len(codes))
 	for _, code := range codes {
-		if id := this.CurrencyId(&code); id != nil {
-			result = append(result, *id)
+		if id, isStr := derefScalar(this.CurrencyId(&code)).(string); isStr {
+			result = append(result, id)
 		}
 	}
 	return result

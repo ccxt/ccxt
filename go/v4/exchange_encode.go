@@ -67,16 +67,17 @@ func stringToBase64(pt any) string {
 	return base64.StdEncoding.EncodeToString([]byte(plainText))
 }
 
-func (e *BaseExchange) base64ToBinary(pt string) []byte {
+func (e *BaseExchange) base64ToBinary(pt any) []byte {
 	return base64ToBinary(pt)
 }
 
-func (e *BaseExchange) Base64ToBinary(pt string) []byte {
+func (e *BaseExchange) Base64ToBinary(pt any) []byte {
 	return base64ToBinary(pt)
 }
 
-func base64ToBinary(pt string) []byte {
-	bytes, err := base64.StdEncoding.DecodeString(pt)
+func base64ToBinary(pt any) []byte {
+	plainText := derefScalar(pt).(string)
+	bytes, err := base64.StdEncoding.DecodeString(plainText)
 	if err != nil {
 		return nil
 	}
