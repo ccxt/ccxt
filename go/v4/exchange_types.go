@@ -84,11 +84,6 @@ func listValueToTypedSlice(value any) []any {
 		return nil
 	case []any:
 		return s
-	case *[]any:
-		if s == nil {
-			return nil
-		}
-		return *s
 	case IOrderBookSide:
 		return boxTypedSlice(s.GetData())
 	case IArrayCache:
@@ -234,11 +229,11 @@ func NewMarketInterface(data map[string]any) MarketInterface {
 		QuoteId:         SafeStringTyped(m, "quoteId"),
 		Active:          SafeBoolTyped(m, "active"),
 		Type:            SafeStringTyped(m, "type"),
-		Spot:            derefScalar(m["spot"]) == true,
+		Spot:            m["spot"] == true,
 		Margin:          SafeBoolTyped(m, "margin"),
-		Swap:            derefScalar(m["swap"]) == true,
-		Future:          derefScalar(m["future"]) == true,
-		Option:          derefScalar(m["option"]) == true,
+		Swap:            m["swap"] == true,
+		Future:          m["future"] == true,
+		Option:          m["option"] == true,
 		Index:           SafeBoolTyped(m, "index"),
 		Stock:           SafeBoolTyped(m, "stock"),
 		Contract:        derefScalar(m["contract"]) == true,
@@ -455,10 +450,8 @@ func NewMarket(m map[string]any) Market {
 	}
 
 	created := time.Unix(0, 0)
-	if v, ok := m["created"]; ok {
-		if timestamp, ok := derefScalar(v).(int64); ok {
-			created = time.Unix(timestamp/1000, 0)
-		}
+	if ts := SafeInt64Typed(m, "created"); ts != nil {
+		created = time.Unix(*ts/1000, 0)
 	}
 
 	return Market{
@@ -765,6 +758,21 @@ func NewOrderBook(orderbook2 any) OrderBook {
 	}
 }
 
+func parseOrderBookEntryRow(pair []any) []float64 {
+	var floatPair []float64
+	for _, v := range pair {
+		switch num := derefScalar(v).(type) {
+		case float64:
+			floatPair = append(floatPair, num)
+		case int64:
+			floatPair = append(floatPair, float64(num))
+		case int:
+			floatPair = append(floatPair, float64(num))
+		}
+	}
+	return floatPair
+}
+
 // parseOrderBookEntries extracts and converts order book entries to [][]float64.
 func parseOrderBookEntries(orderbook map[string]any, key string) [][]float64 {
 	if value, ok := orderbook[key]; ok {
@@ -772,18 +780,7 @@ func parseOrderBookEntries(orderbook map[string]any, key string) [][]float64 {
 		if entries, ok := value.([]any); ok {
 			for _, entry := range entries {
 				if pair, ok := entry.([]any); ok {
-					var floatPair []float64
-					for _, v := range pair {
-						switch num := derefScalar(v).(type) {
-						case float64:
-							floatPair = append(floatPair, num)
-						case int64:
-							floatPair = append(floatPair, float64(num))
-						case int:
-							floatPair = append(floatPair, float64(num))
-						}
-					}
-					if len(floatPair) >= 2 { // Ensure bid/ask pairs have at least two values
+					if floatPair := parseOrderBookEntryRow(pair); len(floatPair) >= 2 {
 						result = append(result, floatPair)
 					}
 				}
@@ -791,18 +788,7 @@ func parseOrderBookEntries(orderbook map[string]any, key string) [][]float64 {
 			return result
 		} else if entries, ok := value.([][]any); ok {
 			for _, entry := range entries {
-				var floatPair []float64
-				for _, v := range entry {
-					switch num := derefScalar(v).(type) {
-					case float64:
-						floatPair = append(floatPair, num)
-					case int64:
-						floatPair = append(floatPair, float64(num))
-					case int:
-						floatPair = append(floatPair, float64(num))
-					}
-				}
-				if len(floatPair) >= 2 { // Ensure bid/ask pairs have at least two values
+				if floatPair := parseOrderBookEntryRow(entry); len(floatPair) >= 2 {
 					result = append(result, floatPair)
 				}
 			}
@@ -985,6 +971,28 @@ func NewBalance(balanceData2 any) Balance {
 	}
 }
 
+func parseBalanceFloatMap(raw any, initEmpty bool) map[string]*float64 {
+	var out map[string]*float64
+	if initEmpty {
+		out = make(map[string]*float64)
+	}
+	data, ok := raw.(map[string]any)
+	if !ok {
+		return out
+	}
+	if out == nil {
+		out = make(map[string]*float64, len(data))
+	}
+	for key, value := range data {
+		if value == nil {
+			out[key] = nil
+		} else if floatValue, ok := derefScalar(value).(float64); ok {
+			out[key] = &floatValue
+		}
+	}
+	return out
+}
+
 // NewBalances initializes a Balances struct from a map.
 func NewBalances(balancesData2 any) Balances {
 	if balancesData2 == nil {
@@ -992,10 +1000,6 @@ func NewBalances(balancesData2 any) Balances {
 	}
 	balancesData := balancesData2.(map[string]any)
 	balancesMap := make(map[string]Balance)
-	freeBalances := make(map[string]*float64)
-	usedBalances := make(map[string]*float64)
-	totalBalances := make(map[string]*float64)
-
 	for key, value := range balancesData {
 		// Skip non-balance fields
 		if key == "info" || key == "free" || key == "used" || key == "total" || key == "debt" || key == "timestamp" || key == "datetime" {
@@ -1007,51 +1011,10 @@ func NewBalances(balancesData2 any) Balances {
 		}
 	}
 
-	// Handle "free" balances
-	if freeData, ok := balancesData["free"].(map[string]any); ok {
-		for key, value := range freeData {
-			if value == nil {
-				freeBalances[key] = nil
-			} else if floatValue, ok := derefScalar(value).(float64); ok {
-				freeBalances[key] = &floatValue
-			}
-		}
-	}
-
-	// Handle "used" balances
-	if usedData, ok := balancesData["used"].(map[string]any); ok {
-		for key, value := range usedData {
-			if value == nil {
-				usedBalances[key] = nil
-			} else if floatValue, ok := derefScalar(value).(float64); ok {
-				usedBalances[key] = &floatValue
-			}
-		}
-	}
-
-	// Handle "total" balances
-	if totalData, ok := balancesData["total"].(map[string]any); ok {
-		for key, value := range totalData {
-			if value == nil {
-				totalBalances[key] = nil
-			} else if floatValue, ok := derefScalar(value).(float64); ok {
-				totalBalances[key] = &floatValue
-			}
-		}
-	}
-
-	// Handle "debt" balances
-	var debtBalances map[string]*float64
-	if debtData, ok := balancesData["debt"].(map[string]any); ok {
-		debtBalances = make(map[string]*float64, len(debtData))
-		for key, value := range debtData {
-			if value == nil {
-				debtBalances[key] = nil
-			} else if floatValue, ok := derefScalar(value).(float64); ok {
-				debtBalances[key] = &floatValue
-			}
-		}
-	}
+	freeBalances := parseBalanceFloatMap(balancesData["free"], true)
+	usedBalances := parseBalanceFloatMap(balancesData["used"], true)
+	totalBalances := parseBalanceFloatMap(balancesData["total"], true)
+	debtBalances := parseBalanceFloatMap(balancesData["debt"], false)
 
 	// Extract "info"
 	info := SafeValue(balancesData, "info", nil)

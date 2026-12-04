@@ -421,7 +421,7 @@ func (obs *CountedOrderBookSide) StoreArray(delta any) {
 
 	// TS `if (size && count)`: non-numeric metadata (bitget checksum pair) is kept; numeric 0 deletes the level
 	countVal := 1.0
-	rawCount := derefScalar(count)
+	rawCount := count
 	if rawCount == nil {
 		countVal = 0
 	} else if _, isSlice := rawCount.([]any); !isSlice {

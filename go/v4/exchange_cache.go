@@ -142,7 +142,7 @@ func cacheKeyOf(m map[string]any, field string) string {
 // The bool reports whether the row actually carries one, so a genuine timestamp
 // of 0 is not confused with "no timestamp".
 func cacheTimestampOf(item any) (int64, bool) {
-	arr, ok := derefScalar(item).([]any)
+	arr, ok := item.([]any)
 	if !ok || len(arr) == 0 {
 		return 0, false
 	}
@@ -193,18 +193,21 @@ type ArrayCache struct {
 	keyField                 string          `json:"-"`
 }
 
-func NewArrayCache(MaxSize any) *ArrayCache {
-	size := 0
-	switch v := derefScalar(MaxSize).(type) {
+func parseCacheMaxSize(maxSize any) int {
+	switch v := derefScalar(maxSize).(type) {
 	case int:
-		size = v
+		return v
 	case int64:
-		size = int(v)
+		return int(v)
 	case float64:
-		size = int(v)
+		return int(v)
 	}
+	return 0
+}
+
+func NewArrayCache(MaxSize any) *ArrayCache {
 	return &ArrayCache{
-		BaseCache:                NewBaseCache(size),
+		BaseCache:                NewBaseCache(parseCacheMaxSize(MaxSize)),
 		Hashmap:                  make(map[string]map[string]any),
 		newUpdatesBySymbol:       make(map[string]int),
 		seenUpdatesBySymbol:      make(map[string]*Set),
@@ -498,17 +501,8 @@ type ArrayCacheByTimestamp struct {
 }
 
 func NewArrayCacheByTimestamp(MaxSize any) *ArrayCacheByTimestamp {
-	size := 0
-	switch v := derefScalar(MaxSize).(type) {
-	case int:
-		size = v
-	case int64:
-		size = int(v)
-	case float64:
-		size = int(v)
-	}
 	return &ArrayCacheByTimestamp{
-		BaseCache:   NewBaseCache(size),
+		BaseCache:   NewBaseCache(parseCacheMaxSize(MaxSize)),
 		Hashmap:     make(map[int64]any),
 		sizeTracker: NewSet(),
 	}

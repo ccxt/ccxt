@@ -266,8 +266,8 @@ func (this *WsOrderBook) String() string {
 }
 
 func normalizeToFloat64SliceSlice(value any) [][]float64 {
-	// bid/ask levels may carry typed pointers from the Safe* accessors
-	raw, ok := derefScalar(value).([]any)
+	// callers read value via SafeValue (already dereferenced); elements inside rows may still hold pointers
+	raw, ok := value.([]any)
 	if !ok {
 		return [][]float64{}
 	}
@@ -352,7 +352,7 @@ func resetRows(side IOrderBookSide, snapshot any) ([]any, []any) {
 }
 
 func toAnyRows(rows any) [][]any {
-	value := reflect.ValueOf(derefScalar(rows))
+	value := reflect.ValueOf(rows)
 	if !value.IsValid() || ((value.Kind() != reflect.Slice) && (value.Kind() != reflect.Array)) {
 		return [][]any{}
 	}

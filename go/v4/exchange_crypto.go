@@ -243,7 +243,7 @@ func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[s
 	}
 	alg := algPrefix + strings.ToUpper(algorithm[3:])
 	if algOpt, ok := options["alg"]; ok {
-		alg = derefScalar(algOpt).(string)
+		alg = algOpt.(string)
 	}
 	header := map[string]any{
 		"alg": alg,
@@ -276,7 +276,7 @@ func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[s
 	} else if alg[:2] == "Ed" {
 		signature = Eddsa(token, secret, "ed25519")
 	} else {
-		signature = base64.RawURLEncoding.EncodeToString(signHMACSHA256([]byte(token), []byte(derefScalar(secret).(string))))
+		signature = base64.RawURLEncoding.EncodeToString(signHMACSHA256([]byte(token), []byte(secret.(string))))
 	}
 	// dirty quicky
 	signature = strings.Replace(signature, "+", "-", -1)

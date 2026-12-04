@@ -241,35 +241,45 @@ func (p *PreciseStruct) String() string {
 	return sign + strings.Join(integerArray, "")
 }
 
-func StringMul(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+func preciseSingle(a any) *PreciseStruct {
+	if a = derefScalar(a); a == nil {
 		return nil
 	}
-	res := NewPrecise(string1.(string)).Mul(NewPrecise(string2.(string))).String()
+	return NewPrecise(a.(string))
+}
+
+func precisePair(a, b any) (*PreciseStruct, *PreciseStruct) {
+	a, b = derefScalar(a), derefScalar(b)
+	if a == nil || b == nil {
+		return nil, nil
+	}
+	return NewPrecise(a.(string)), NewPrecise(b.(string))
+}
+
+func StringMul(string1, string2 any) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
+		return nil
+	}
+	res := pa.Mul(pb).String()
 	return &res
 }
 
 func StringDiv(string1, string2 any, precision ...int) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil || pb.integer.Cmp(big.NewInt(0)) == 0 {
 		return nil
 	}
-	string2Precise := NewPrecise(string2.(string))
-	if string2Precise.integer.Cmp(big.NewInt(0)) == 0 {
-		return nil
-	}
-	stringDiv := NewPrecise(string1.(string)).Div(string2Precise, precision...)
-	res := stringDiv.String()
+	res := pa.Div(pb, precision...).String()
 	return &res
 }
 
 func StringSub(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(string1.(string)).Sub(NewPrecise(string2.(string))).String()
+	res := pa.Sub(pb).String()
 	return &res
 }
 
@@ -278,113 +288,113 @@ func StringSub(string1, string2 any) *string {
 // }
 
 func StringAdd(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(string1.(string)).Add(NewPrecise(string2.(string))).String()
+	res := pa.Add(pb).String()
 	return &res
 }
 
 func StringOr(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(string1.(string)).Or(NewPrecise(string2.(string))).String()
+	res := pa.Or(pb).String()
 	return &res
 }
 
 func StringGt(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Gt(NewPrecise(b.(string)))
+	return pa.Gt(pb)
 }
 
 func StringEq(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Equals(NewPrecise(b.(string)))
+	return pa.Equals(pb)
 }
 
 func StringMax(a, b any) *string {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(a.(string)).Max(NewPrecise(b.(string))).String()
+	res := pa.Max(pb).String()
 	return &res
 }
 
 func StringEquals(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Equals(NewPrecise(b.(string)))
+	return pa.Equals(pb)
 }
 
 func StringMin(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(string1.(string)).Min(NewPrecise(string2.(string))).String()
+	res := pa.Min(pb).String()
 	return &res
 }
 
 func StringLt(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Lt(NewPrecise(b.(string)))
+	return pa.Lt(pb)
 }
 
 func StringAbs(a any) *string {
-	a = derefScalar(a)
-	if a == nil {
+	pa := preciseSingle(a)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(a.(string)).Abs().String()
+	res := pa.Abs().String()
 	return &res
 }
 
 func StringNeg(a any) *string {
-	a = derefScalar(a)
-	if a == nil {
+	pa := preciseSingle(a)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(a.(string)).Neg().String()
+	res := pa.Neg().String()
 	return &res
 }
 
 func StringLe(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Le(NewPrecise(b.(string)))
+	return pa.Le(pb)
 }
 
 func StringGe(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Ge(NewPrecise(b.(string)))
+	return pa.Ge(pb)
 }
 
 func StringMod(a, b any) *string {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(a.(string)).Mod(NewPrecise(b.(string))).String()
+	res := pa.Mod(pb).String()
 	return &res
 }
 

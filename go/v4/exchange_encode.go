@@ -264,12 +264,12 @@ func (e *BaseExchange) Encode(data any) string {
 	return derefScalar(data).(string) // stub
 }
 
-func Encode(data any) string {
-	return derefScalar(data).(string) // stub
+func Encode(data string) string {
+	return data // stub
 }
 
-func (e *BaseExchange) Decode(data any) string {
-	return derefScalar(data).(string) // stub
+func (e *BaseExchange) Decode(data string) string {
+	return data // stub
 }
 
 // func (e *BaseExchange) IntToBase16(number any) string {
@@ -504,7 +504,6 @@ func (e *BaseExchange) UrlencodeBase64(s any) string {
 }
 
 func Base64urlencode(s any) string {
-	s = derefScalar(s)
 	var str string
 	if stringVal, ok := s.(string); ok {
 		str = stringToBase64(stringVal)

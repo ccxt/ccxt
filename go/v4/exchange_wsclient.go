@@ -78,11 +78,11 @@ func (this *WSClient) validatesServerSsl() bool {
 	if this.Options == nil {
 		return true
 	}
-	if validate, ok := derefScalar(this.Options["ValidateServerSsl"]).(bool); ok {
+	if validate, ok := this.Options["ValidateServerSsl"].(bool); ok {
 		return validate
 	}
 	if nested, ok := this.Options["Options"].(map[string]any); ok {
-		if validate, ok := derefScalar(nested["ValidateServerSsl"]).(bool); ok {
+		if validate, ok := nested["ValidateServerSsl"].(bool); ok {
 			return validate
 		}
 	}
@@ -348,7 +348,7 @@ func (this *WSClient) Resolve(data any, subHash any) any {
 	return this.Client.Resolve(data, subHash)
 }
 
-func (this *WSClient) Future(messageHash any) <-chan AsyncResult[any] {
+func (this *WSClient) Future(messageHash string) <-chan AsyncResult[any] {
 	return this.Client.Future(messageHash)
 }
 

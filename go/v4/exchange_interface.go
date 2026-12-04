@@ -158,8 +158,8 @@ type IBaseExchange interface {
 	SetEnableRateLimit(rateLimit bool)
 	ExtendExchangeOptions(options any)
 	GetSymbols() []string
-	SetWssProxy(wssProxy any)
-	SetWsProxy(wsProxy any)
+	SetWssProxy(wssProxy *string)
+	SetWsProxy(wsProxy *string)
 	GetAlias() bool
 	GetTimeframes() map[string]any
 	GetFeatures() map[string]any
@@ -219,8 +219,8 @@ type ICoreExchange interface {
 	SetEnableRateLimit(rateLimit bool)
 	ExtendExchangeOptions(options any)
 	GetSymbols() []string
-	SetWssProxy(wssProxy any)
-	SetWsProxy(wsProxy any)
+	SetWssProxy(wssProxy *string)
+	SetWsProxy(wsProxy *string)
 	GetAlias() bool
 	GetTimeframes() map[string]any
 	GetFeatures() map[string]any
@@ -336,7 +336,7 @@ type ICoreExchange interface {
 	FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction]
 	Currency(code *string) map[string]any
 	ParseDate(datetime2 any) any
-	RoundTimeframe(timeframe string, timestamp any, direction ...int) any
+	RoundTimeframe(timeframe string, timestamp *int64, direction ...int) any
 	Extend(aa any, bb ...any) map[string]any
 	SafeValue2(obj any, key any, key2 any, defaultValue ...any) any
 	GroupBy(trades any, key string) map[string]any
@@ -350,8 +350,8 @@ type ICoreExchange interface {
 	SafeInteger2(obj any, key any, key2 any, defaultValue ...any) *int64
 	SafeIntegerN(obj any, keys []any, defaultValue ...any) *int64
 	SafeIntegerProductN(obj any, keys []any, multiplier any, defaultValue ...int64) *int64
-	SafeFloat2(obj any, key any, key2 any, defaultValue ...any) *float64
-	SafeFloat(obj any, key any, defaultValue ...any) *float64
+	SafeFloat2(obj any, key any, key2 any, defaultValue ...float64) *float64
+	SafeFloat(obj any, key any, defaultValue ...float64) *float64
 	SafeStringLowerN(obj any, keys []any, defaultValue ...string) *string
 	SafeStringUpperN(obj any, keys []any, defaultValue ...string) *string
 	SafeInteger(obj any, key any, defaultValue ...any) *int64
@@ -393,9 +393,9 @@ type ICoreExchange interface {
 	CallInternal(name2 string, args ...any) <-chan AsyncResult[any]
 	WarmUpCache()
 	GetItf() any
-	ConvertToSafeDictionary(data any) any
+	ConvertToSafeDictionary(data map[string]any) map[string]any
 	CreateSafeDictionary(isWs ...bool) map[string]any
-	SetOptions(options any)
+	SetOptions(options map[string]any)
 	WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction]
 	// WS methods
 	FetchBalanceWsAsync(optionalArgs ...any) <-chan AsyncResult[Balances]

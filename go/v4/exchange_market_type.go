@@ -32,7 +32,7 @@ func (this *BaseExchange) HandleMarketTypeAndParams(methodName any, optionalArgs
 
 // HandleSubTypeAndParams is ts/src/base/Exchange.ts handleSubTypeAndParams with its
 // [SubType, Dict] tuple spelled as two Go results (the transpiled copy is dropped).
-func (this *BaseExchange) HandleSubTypeAndParams(methodName any, optionalArgs ...any) (*string, map[string]any) {
+func (this *BaseExchange) HandleSubTypeAndParams(methodName string, optionalArgs ...any) (*string, map[string]any) {
 	market := GetArgMap(optionalArgs, 0, nil)
 	params := GetArgMap(optionalArgs, 1, map[string]any{})
 	defaultValue := GetArg(optionalArgs, 2, nil)
@@ -46,10 +46,10 @@ func (this *BaseExchange) HandleSubTypeAndParams(methodName any, optionalArgs ..
 	}
 	// at first, check from market object
 	if market != nil {
-		if derefScalar(market["linear"]) == true {
+		if linear := this.SafeBool(market, "linear"); linear != nil && *linear {
 			linearType := "linear"
 			subType = &linearType
-		} else if derefScalar(market["inverse"]) == true {
+		} else if inverse := this.SafeBool(market, "inverse"); inverse != nil && *inverse {
 			inverseType := "inverse"
 			subType = &inverseType
 		}
@@ -93,7 +93,7 @@ func (this *BaseExchange) HandleOptionAndParams(params any, methodName any, opti
 
 // optionAndParamsMap is optionAndParams when the caller returns a map[string]any params copy.
 func (this *BaseExchange) optionAndParamsMap(params any, methodName any, optionName any, defaultValue any) (any, map[string]any) {
-	paramsMap, _ := derefScalar(params).(map[string]any)
+	paramsMap, _ := params.(map[string]any)
 	defaultOptionName := "default" + this.Capitalize(optionName)
 	if value := this.SafeValue2(paramsMap, optionName, defaultOptionName); value != nil {
 		return value, this.OmitDict(paramsMap, []any{optionName, defaultOptionName})
@@ -173,7 +173,7 @@ func (this *BaseExchange) HandleMarginModeAndParams(methodName string, optionalA
 
 // HandleOptionBoolAndParams is the `defaultValue: boolean` overload: the option read as a bool
 // (another type panics in CheckOptionBool), so the result is never absent.
-func (this *BaseExchange) HandleOptionBoolAndParams(params any, methodName any, optionName string, defaultValue bool) (bool, map[string]any) {
+func (this *BaseExchange) HandleOptionBoolAndParams(params any, methodName string, optionName string, defaultValue bool) (bool, map[string]any) {
 	value, newParams := this.HandleOptionAndParams(params, methodName, optionName, defaultValue)
 	return *this.CheckOptionBool(methodName, optionName, value), newParams
 }
@@ -227,23 +227,28 @@ func (this *BaseExchange) MarketSymbols(symbolsArg any, typeVarArg any, allowEmp
 	for _, symbolIn := range symbols {
 		s := symbolIn
 		market := this.DerivedExchange.Market(&s)
+		curType := this.SafeString(market, "type")
+		curLinear := this.SafeBool(market, "linear")
 		if sameTypeOnly && (marketType != nil) {
-			if derefScalar(market["type"]) != any(*marketType) {
-				otherType := this.SafeString(market, "type", "undefined")
-				panic(BadRequest(this.Id + " symbols must be of the same type, either " + *marketType + " or " + *otherType + "."))
+			if curType == nil || *curType != *marketType {
+				otherType := "undefined"
+				if curType != nil {
+					otherType = *curType
+				}
+				panic(BadRequest(this.Id + " symbols must be of the same type, either " + *marketType + " or " + otherType + "."))
 			}
 		}
 		if sameSubTypeOnly && (isLinearSubType != nil) {
-			if derefScalar(market["linear"]) != any(*isLinearSubType) {
+			if curLinear == nil || *curLinear != *isLinearSubType {
 				panic(BadRequest(this.Id + " symbols must be of the same subType, either linear or inverse."))
 			}
 		}
-		if (typeVar != nil) && derefScalar(market["type"]) != any(*typeVar) {
+		if (typeVar != nil) && (curType == nil || *curType != *typeVar) {
 			panic(BadRequest(this.Id + " symbols must be of the same type " + *typeVar + ". If the type is incorrect you can change it in options or the params of the request"))
 		}
-		marketType = this.SafeString(market, "type")
-		if derefScalar(market["spot"]) != true {
-			isLinearSubType = this.SafeBool(market, "linear")
+		marketType = curType
+		if market["spot"] != true {
+			isLinearSubType = curLinear
 		}
 		result = append(result, *this.SafeString(market, "symbol", symbolIn))
 	}
@@ -284,7 +289,7 @@ func (this *BaseExchange) CurrencyIds(optionalArgs ...any) []string {
 
 // HandleMaxEntriesPerRequestAndParams: the option wins, then the argument, then 1000; slot 0 is
 // the integer (nil only when CheckOptionInteger answers nil), slot 1 the params left over.
-func (this *BaseExchange) HandleMaxEntriesPerRequestAndParams(method any, optionalArgs ...any) (any, map[string]any) {
+func (this *BaseExchange) HandleMaxEntriesPerRequestAndParams(method string, optionalArgs ...any) (any, map[string]any) {
 	maxEntriesPerRequest := GetArgInt64Ptr(optionalArgs, 0, nil)
 	params := GetArgMap(optionalArgs, 1, map[string]any{})
 	var defaultValue int64 = 1000
@@ -300,7 +305,7 @@ func (this *BaseExchange) HandleMaxEntriesPerRequestAndParams(method any, option
 
 // HandleOptionIntegerAndParams is the `defaultValue: number` overload: the option read as an integer
 // (another type panics in CheckOptionInteger), so the result is never absent.
-func (this *BaseExchange) HandleOptionIntegerAndParams(params any, methodName any, optionName string, defaultValue int64) (int64, map[string]any) {
+func (this *BaseExchange) HandleOptionIntegerAndParams(params any, methodName string, optionName string, defaultValue int64) (int64, map[string]any) {
 	value, newParams := this.HandleOptionAndParams(params, methodName, optionName, defaultValue)
 	return *this.CheckOptionInteger(methodName, optionName, value), newParams
 }
@@ -313,13 +318,13 @@ func (this *BaseExchange) HandleOptionIntegerAndParamsNullable(params any, metho
 }
 
 // HandleOptionIntegerAndParams2 is HandleOptionIntegerAndParams over two option names.
-func (this *BaseExchange) HandleOptionIntegerAndParams2(params any, methodName any, optionName1 string, optionName2 any, defaultValue int64) (int64, map[string]any) {
+func (this *BaseExchange) HandleOptionIntegerAndParams2(params any, methodName string, optionName1 string, optionName2 string, defaultValue int64) (int64, map[string]any) {
 	value, newParams := this.HandleOptionAndParams2(params, methodName, optionName1, optionName2, defaultValue)
 	return *this.CheckOptionInteger(methodName, optionName1, value), newParams
 }
 
 // HandleOptionIntegerAndParams2Nullable is HandleOptionIntegerAndParamsNullable over two option names.
-func (this *BaseExchange) HandleOptionIntegerAndParams2Nullable(params any, methodName any, optionName1 string, optionName2 any, optionalArgs ...any) []any {
+func (this *BaseExchange) HandleOptionIntegerAndParams2Nullable(params any, methodName string, optionName1 string, optionName2 string, optionalArgs ...any) []any {
 	defaultValue := GetArgInt64Ptr(optionalArgs, 0, nil)
 	value, newParams := this.optionAndParams2(params, methodName, optionName1, optionName2, defaultValue)
 	return []any{this.CheckOptionInteger(methodName, optionName1, value), newParams}
