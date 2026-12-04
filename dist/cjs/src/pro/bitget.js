@@ -2084,8 +2084,8 @@ class bitget extends bitget$1["default"] {
         let isSpot = !('posMode' in order);
         let isMargin = ('loanType' in order);
         const category = this.safeStringLower(order, 'category');
-        if (category === 'spot') {
-            isSpot = true;
+        if (category !== undefined) {
+            isSpot = (category === 'spot') || (category === 'margin');
         }
         if (category === 'margin') {
             isMargin = true;
@@ -2170,6 +2170,12 @@ class bitget extends bitget$1["default"] {
             }
         }
         remaining = Precise["default"].stringSub(totalAmount, totalFilled);
+        let timeInForce = this.safeStringUpper2(order, 'force', 'timeInForce');
+        let postOnly = undefined;
+        if (timeInForce === 'POST_ONLY') {
+            postOnly = true;
+            timeInForce = 'PO';
+        }
         return this.safeOrder({
             'info': order,
             'symbol': symbol,
@@ -2179,8 +2185,8 @@ class bitget extends bitget$1["default"] {
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': this.safeInteger2(order, 'uTime', 'updatedTime'),
             'type': type,
-            'timeInForce': this.safeStringUpper2(order, 'force', 'timeInForce'),
-            'postOnly': undefined,
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
             'side': side,
             'price': price,
             'triggerPrice': triggerPrice,

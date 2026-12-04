@@ -247274,7 +247274,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             const feeResult = this.safeDict(feeDetail, 0, {});
             const utaFee = this.safeString(feeResult, 'fee');
             fee = {
-                'cost': this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringNeg */.Y.stringNeg(utaFee)),
+                'cost': this.parseNumber(utaFee),
                 'currency': marketResolved['settle']
             };
         } else {
@@ -374588,6 +374588,8 @@ class grvt extends _abstract_grvt_js__rspack_import_0/* ["default"] */.A {
         //
         const marketId = this.safeString(ticker, 'instrument');
         const timestamp = this.safeIntegerProduct(ticker, 'event_time', 0.000001);
+        const baseVolume = _base_Precise_js__rspack_import_3/* .Precise.stringAdd */.Y.stringAdd(this.safeString(ticker, 'buy_volume_24h_b'), this.safeString(ticker, 'sell_volume_24h_b'));
+        const quoteVolume = _base_Precise_js__rspack_import_3/* .Precise.stringAdd */.Y.stringAdd(this.safeString(ticker, 'buy_volume_24h_q'), this.safeString(ticker, 'sell_volume_24h_q'));
         return this.safeTicker({
             'info': ticker,
             'symbol': this.safeSymbol(marketId, market),
@@ -374603,8 +374605,8 @@ class grvt extends _abstract_grvt_js__rspack_import_0/* ["default"] */.A {
             'askVolume': this.safeString(ticker, 'best_ask_size'),
             'change': undefined,
             'percentage': undefined,
-            'baseVolume': this.safeString(ticker, 'buy_volume_24h_b'),
-            'quoteVolume': this.safeString(ticker, 'buy_volume_24h_q'),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'markPrice': this.safeString(ticker, 'mark_price'),
             'indexPrice': this.safeString(ticker, 'index_price'),
             'vwap': undefined,
@@ -551700,8 +551702,8 @@ class bitget extends _bitget_js__rspack_import_0/* ["default"] */.A {
         let isSpot = !('posMode' in order);
         let isMargin = 'loanType' in order;
         const category = this.safeStringLower(order, 'category');
-        if (category === 'spot') {
-            isSpot = true;
+        if (category !== undefined) {
+            isSpot = category === 'spot' || category === 'margin';
         }
         if (category === 'margin') {
             isMargin = true;
@@ -551785,6 +551787,12 @@ class bitget extends _bitget_js__rspack_import_0/* ["default"] */.A {
             }
         }
         remaining = _base_Precise_js__rspack_import_2/* .Precise.stringSub */.Y.stringSub(totalAmount, totalFilled);
+        let timeInForce = this.safeStringUpper2(order, 'force', 'timeInForce');
+        let postOnly = undefined;
+        if (timeInForce === 'POST_ONLY') {
+            postOnly = true;
+            timeInForce = 'PO';
+        }
         return this.safeOrder({
             'info': order,
             'symbol': symbol,
@@ -551794,8 +551802,8 @@ class bitget extends _bitget_js__rspack_import_0/* ["default"] */.A {
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': this.safeInteger2(order, 'uTime', 'updatedTime'),
             'type': type,
-            'timeInForce': this.safeStringUpper2(order, 'force', 'timeInForce'),
-            'postOnly': undefined,
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
             'side': side,
             'price': price,
             'triggerPrice': triggerPrice,
