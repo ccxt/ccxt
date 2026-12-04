@@ -727,12 +727,9 @@ func (this *BaseExchange) SafeFloatN(obj any, keys []any, defaultValue ...float6
 	return nil
 }
 
-// toFloat64Ptr boxes the value a numeric helper handed back as `any` into the *float64
-// shape the Safe*Number accessors return: an absent value (untyped or typed nil) stays
-// nil, any Go numeric becomes a float64 pointer — the Go encoding of the TS `number`,
-// matching what the hand-written SafeFloat layer does with a default value.
+// toFloat64Ptr boxes an already-dereferenced value into *float64.
 func toFloat64Ptr(v any) *float64 {
-	switch n := derefScalar(v).(type) {
+	switch n := v.(type) {
 	case float64:
 		return &n
 	case int64:
@@ -771,7 +768,7 @@ func (this *BaseExchange) SafeNumberOmitZero(obj any, key any, defaultValue ...a
 	var value *string = this.SafeString(obj, key)
 	var final *float64 = this.ParseNumber(this.OmitZero(value))
 	if final == nil && len(defaultValue) > 0 {
-		return toFloat64Ptr(defaultValue[0])
+		return toFloat64Ptr(safeOptionalDefault(defaultValue))
 	}
 	return final
 }

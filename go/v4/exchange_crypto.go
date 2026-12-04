@@ -228,11 +228,7 @@ func signKeccak(data any) []byte {
 
 func Jwt(data any, secret any, hash func() string, optionalArgs ...any) string {
 	isRsa := GetArg(optionalArgs, 0, false).(bool)
-	params := GetArg(optionalArgs, 1, map[string]any{}).(map[string]any)
-	return JwtFull(data, secret, hash, isRsa, params)
-}
-
-func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[string]any) string {
+	options := GetArg(optionalArgs, 1, map[string]any{}).(map[string]any)
 	if options == nil {
 		options = make(map[string]any)
 	}
@@ -271,7 +267,7 @@ func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[s
 		ec := Ecdsa(token, secret, P256, hash)
 		r := ec["r"].(string)
 		s := ec["s"].(string)
-		converted, _ := convertHexStringToByteArray(r + s)
+		converted, _ := hex.DecodeString(r + s)
 		signature = Base64urlencode(converted)
 	} else if alg[:2] == "Ed" {
 		signature = Eddsa(token, secret, "ed25519")
@@ -537,7 +533,7 @@ func Ecdsa(request any, secret any, curveFunc func() string, hashFunc func() str
 // DecryptPrivateKey: RSA PKCS#1 v1.5 decryption of a base64-encoded ciphertext with a PEM RSA private key
 // (PKCS#1 or PKCS#8), same as node's crypto.privateDecrypt({ key, padding: RSA_PKCS1_PADDING }, base64.decode(secret))
 func (this *BaseExchange) DecryptPrivateKey(encryptionPrivKey any, encryptionSecret string) []byte {
-	key := parseRsaPrivateKeyPem(derefScalar(encryptionPrivKey).(string), "decryptPrivateKey()")
+	key := parseRsaPrivateKeyPem(encryptionPrivKey.(string), "decryptPrivateKey()")
 	cipherText, err := base64.StdEncoding.DecodeString(encryptionSecret)
 	if err != nil {
 		panic(err)

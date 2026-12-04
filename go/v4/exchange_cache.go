@@ -218,15 +218,6 @@ func NewArrayCache(MaxSize any) *ArrayCache {
 	}
 }
 
-// resetUpdateTrackersLocked clears the getLimit counters. Runs on the cache owner.
-func (c *ArrayCache) resetUpdateTrackersLocked() {
-	c.clearUpdatesBySymbol = make(map[string]bool)
-	c.allNewUpdates = 0
-	c.newUpdatesBySymbol = make(map[string]int)
-	c.seenUpdatesBySymbol = make(map[string]*Set)
-	c.seenUpdatesAll = make(map[string]*Set)
-}
-
 // trackAppendLocked records one append against the getLimit counters.
 // When nestedNewUpdatesBySymbol is set (ById / BySide), distinctId is stored in
 // seenUpdatesBySymbol and newUpdatesBySymbol gets the set size — same as Cache.ts.

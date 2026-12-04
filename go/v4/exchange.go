@@ -770,7 +770,7 @@ func (this *BaseExchange) ParseNumber(v any, a ...any) *float64 {
 	if (v == nil) || (v == "") {
 		// return default value if exists
 		if len(a) > 0 {
-			return toFloat64Ptr(a[0])
+			return toFloat64Ptr(safeOptionalDefault(a))
 		}
 		return nil
 	}

@@ -38,7 +38,7 @@ type ClientInterface interface {
 	SubscriptionHas(key any) bool
 	SubscriptionGet(key any) any
 	SubscriptionDict(key any) map[string]any
-	SubscriptionFuture(key any) *Future
+	SubscriptionFuture(key string) *Future
 	SubscriptionSet(key any, value any)
 	SubscriptionDel(key any)
 	SubscriptionLoadOrStore(key string, value any) (any, bool)
@@ -47,7 +47,7 @@ type ClientInterface interface {
 	SubscriptionsSnapshot() map[string]any
 	SubscriptionSafe(key any) any
 	GetRejections() map[string]any
-	GetLastPong() any
+	GetLastPong() *int64
 	SetLastPong(lastPong any)
 	GetKeepAlive() int64
 	SetKeepAlive(keepAlive *int64)
@@ -657,7 +657,7 @@ func (this *Client) SubscriptionDict(key any) map[string]any {
 }
 
 // SubscriptionFuture reads a subscription that holds a *Future, nil otherwise.
-func (this *Client) SubscriptionFuture(key any) *Future {
+func (this *Client) SubscriptionFuture(key string) *Future {
 	if fut, ok := this.SubscriptionGet(key).(*Future); ok {
 		return fut
 	}
@@ -675,7 +675,7 @@ func (this *Client) SubscriptionSet(key any, value any) {
 
 // SubscriptionDel removes a subscription, panicking on a non-string key like Remove.
 func (this *Client) SubscriptionDel(key any) {
-	keyStr, ok := derefScalar(key).(string)
+	keyStr, ok := subsKey(key)
 	if !ok {
 		panic("provided key is not a string")
 	}
@@ -725,8 +725,9 @@ func (this *Client) GetRejections() map[string]any {
 	return rejections
 }
 
-func (this *Client) GetLastPong() any {
-	return this.storeCall(storePongGet, "", nil).value
+func (this *Client) GetLastPong() *int64 {
+	lp, _ := this.storeCall(storePongGet, "", nil).value.(*int64)
+	return lp
 }
 func (this *Client) SetLastPong(lastPong any) {
 	this.storeCall(storePongSet, "", lastPong)
@@ -893,7 +894,7 @@ func (this *clientStore) own() {
 	futures := this.initial
 	this.initial = nil
 	rejections := map[string]any{}
-	var lastPong any
+	var lastPong *int64
 	// while a frame handler runs, settles are queued here and handed back when it ends
 	dispatching := false
 	var deferred []func()
@@ -931,7 +932,15 @@ func (this *clientStore) own() {
 		case storePongGet:
 			op.reply <- storeReply{value: lastPong}
 		case storePongSet:
-			lastPong = op.value
+			switch v := op.value.(type) {
+			case int64:
+				lp := v
+				lastPong = &lp
+			case *int64:
+				lastPong = v
+			case nil:
+				lastPong = nil
+			}
 			op.reply <- storeReply{}
 		case storeSettle:
 			// take the future; inside a handler queue its settle instead (count 1)

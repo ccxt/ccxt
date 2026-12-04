@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-func (e *BaseExchange) base16ToBinary(str any) []byte {
+func (e *BaseExchange) Base16ToBinary(str any) []byte {
 	hexStr := derefScalar(str).(string)
 	bytes, err := hex.DecodeString(hexStr)
 	if err != nil {
@@ -20,29 +20,7 @@ func (e *BaseExchange) base16ToBinary(str any) []byte {
 	return bytes
 }
 
-func (e *BaseExchange) Base16ToBinary(str any) []byte {
-	return e.base16ToBinary(str)
-}
-
-func convertHexStringToByteArray(hexString string) ([]byte, error) {
-	if len(hexString)%2 != 0 {
-		return nil, fmt.Errorf("the hex string must have an even number of characters")
-	}
-
-	bytes := make([]byte, len(hexString)/2)
-	for i := 0; i < len(hexString); i += 2 {
-		hexSubstring := hexString[i : i+2]
-		byteValue, err := hex.DecodeString(hexSubstring)
-		if err != nil {
-			return nil, err
-		}
-		bytes[i/2] = byteValue[0]
-	}
-
-	return bytes, nil
-}
-
-func (e *BaseExchange) remove0xPrefix(str any) string {
+func (e *BaseExchange) Remove0xPrefix(str any) string {
 	s := derefScalar(str).(string)
 	if strings.HasPrefix(s, "0x") {
 		return s[2:]
@@ -50,32 +28,12 @@ func (e *BaseExchange) remove0xPrefix(str any) string {
 	return s
 }
 
-func (e *BaseExchange) Remove0xPrefix(str any) string {
-	return e.remove0xPrefix(str)
-}
-
-func (e *BaseExchange) stringToBase64(pt any) string {
-	return stringToBase64(pt)
-}
-
 func (e *BaseExchange) StringToBase64(pt any) string {
-	return stringToBase64(pt)
-}
-
-func stringToBase64(pt any) string {
 	plainText := derefScalar(pt).(string)
 	return base64.StdEncoding.EncodeToString([]byte(plainText))
 }
 
-func (e *BaseExchange) base64ToBinary(pt any) []byte {
-	return base64ToBinary(pt)
-}
-
 func (e *BaseExchange) Base64ToBinary(pt any) []byte {
-	return base64ToBinary(pt)
-}
-
-func base64ToBinary(pt any) []byte {
 	plainText := derefScalar(pt).(string)
 	bytes, err := base64.StdEncoding.DecodeString(plainText)
 	if err != nil {
@@ -186,10 +144,6 @@ func (e *BaseExchange) BinaryConcat(parts ...any) []byte {
 	return result
 }
 
-func BinaryToHex(buff []byte) string {
-	return strings.ToLower(hex.EncodeToString(buff))
-}
-
 func (e *BaseExchange) BinaryToBase16(buff2 any) string {
 	var buff []byte
 	switch value := buff2.(type) {
@@ -200,7 +154,7 @@ func (e *BaseExchange) BinaryToBase16(buff2 any) string {
 	default:
 		panic(fmt.Sprintf("BinaryToBase16: unsupported type %T", buff2))
 	}
-	return BinaryToHex(buff)
+	return hex.EncodeToString(buff)
 }
 
 func binaryToBase58(input []byte) string {
@@ -245,11 +199,6 @@ func (e *BaseExchange) BinaryToBase58(buff2 any) string {
 	buff := buff2.([]byte)
 	// base58.Encode() only Bitcoin Aplhabet
 	return binaryToBase58(buff)
-}
-
-func (e *BaseExchange) BinaryToBase64(buff2 any) string {
-	buff := buff2.([]byte)
-	return base64.StdEncoding.EncodeToString(buff)
 }
 
 func (e *BaseExchange) StringToBinary(buff string) []byte {
@@ -509,7 +458,7 @@ func (e *BaseExchange) UrlencodeBase64(s any) string {
 func Base64urlencode(s any) string {
 	var str string
 	if stringVal, ok := s.(string); ok {
-		str = stringToBase64(stringVal)
+		str = base64.StdEncoding.EncodeToString([]byte(stringVal))
 	} else {
 		str = base64.StdEncoding.EncodeToString(s.([]byte))
 	}
