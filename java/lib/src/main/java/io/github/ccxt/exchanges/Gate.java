@@ -2209,23 +2209,32 @@ public class Gate extends GateApi
             //
             //     [
             //         {
-            //             "id": "QTUM_ETH",
-            //             "base": "QTUM",
-            //             "base_name": "Quantum",
-            //             "quote": "ETH",
-            //             "quote_name": "Ethereum",
+            //             "id": "ETH_USDT",
+            //             "base": "ETH",
+            //             "base_name": "Ethereum",
+            //             "quote": "USDT",
+            //             "quote_name": "Tether",
+            //             "trade_quotes": [],
             //             "fee": "0.2",
-            //             "min_base_amount": "0.01",
-            //             "min_quote_amount": "0.001",
-            //             "max_quote_amount": "50000",
-            //             "amount_precision": 3,
-            //             "precision": 6,
+            //             "min_base_amount": "0.001",
+            //             "min_quote_amount": "3",
+            //             "max_base_amount": "1000",
+            //             "max_quote_amount": "5000000",
+            //             "amount_precision": 4,
+            //             "precision": 2,
             //             "trade_status": "tradable",
-            //             "sell_start": 1607313600,
-            //             "buy_start": 1700492400,
+            //             "sell_start": 0,
+            //             "buy_start": 0,
             //             "type": "normal",
-            //             "trade_url": "https://www.gate.com/trade/QTUM_ETH",
-            //         }
+            //             "trade_url": "https://www.gate.com/trade/ETH_USDT",
+            //             "st_tag": false,
+            //             "up_rate": "0.08",
+            //             "down_rate": "0.08",
+            //             "slippage": "0.03",
+            //             "market_order_max_stock": "2059",
+            //             "market_order_max_money": "5000000"
+            //         },
+            //     ]
             //
             //  Margin
             //
@@ -2268,57 +2277,57 @@ public class Gate extends GateApi
                 Long buyStart = this.safeIntegerProduct(spotMarket, "buy_start", 1000); // buy_start is the trading start time, while sell_start is offline orders start time
                 Long createdTs = ((((buyStart == null || buyStart != 0)))) ? buyStart : null;
                 Boolean active = (java.util.Objects.equals(tradeStatus, "tradable")) || (Boolean.TRUE.equals(margin) && ((marginStatus != null && marginStatus == 1)));
-                HashMap<String, Object> j39v3 = new HashMap<String, Object>();
-                j39v3.put("id", id);
-                j39v3.put("symbol", ((base + "/") + quote));
-                j39v3.put("base", base);
-                j39v3.put("quote", quote);
-                j39v3.put("settle", null);
-                j39v3.put("baseId", baseId);
-                j39v3.put("quoteId", quoteId);
-                j39v3.put("settleId", null);
-                j39v3.put("type", "spot");
-                j39v3.put("spot", true);
-                j39v3.put("margin", margin);
-                j39v3.put("swap", false);
-                j39v3.put("future", false);
-                j39v3.put("option", false);
-                j39v3.put("active", active);
-                j39v3.put("contract", false);
-                j39v3.put("linear", null);
-                j39v3.put("inverse", null);
-                j39v3.put("taker", this.parseNumber(Precise.stringDiv(takerPercent, "100")));
-                j39v3.put("maker", this.parseNumber(Precise.stringDiv(makerPercent, "100")));
-                j39v3.put("contractSize", null);
-                j39v3.put("expiry", null);
-                j39v3.put("expiryDatetime", null);
-                j39v3.put("strike", null);
-                j39v3.put("optionType", null);
-                j39v3.put("precision", new HashMap<String, Object>() {{
+                HashMap<String, Object> j39v1 = new HashMap<String, Object>();
+                j39v1.put("id", id);
+                j39v1.put("symbol", ((base + "/") + quote));
+                j39v1.put("base", base);
+                j39v1.put("quote", quote);
+                j39v1.put("settle", null);
+                j39v1.put("baseId", baseId);
+                j39v1.put("quoteId", quoteId);
+                j39v1.put("settleId", null);
+                j39v1.put("type", "spot");
+                j39v1.put("spot", true);
+                j39v1.put("margin", margin);
+                j39v1.put("swap", false);
+                j39v1.put("future", false);
+                j39v1.put("option", false);
+                j39v1.put("active", active);
+                j39v1.put("contract", false);
+                j39v1.put("linear", null);
+                j39v1.put("inverse", null);
+                j39v1.put("taker", this.parseNumber(Precise.stringDiv(takerPercent, "100")));
+                j39v1.put("maker", this.parseNumber(Precise.stringDiv(makerPercent, "100")));
+                j39v1.put("contractSize", null);
+                j39v1.put("expiry", null);
+                j39v1.put("expiryDatetime", null);
+                j39v1.put("strike", null);
+                j39v1.put("optionType", null);
+                j39v1.put("precision", new HashMap<String, Object>() {{
                         put( "amount", amountPrecision );
                         put( "price", Gate.this.parseNumber(Gate.this.parsePrecision(Gate.this.safeString(market, "precision"))) );
                     }});
-                j39v3.put("limits", (switch (0) { default -> { HashMap<String, Object> j39v2 = new HashMap<String, Object>();
-                        j39v2.put("leverage", new HashMap<String, Object>() {{
+                j39v1.put("limits", new HashMap<String, Object>() {{
+                        put( "leverage", new HashMap<String, Object>() {{
                             put( "min", Gate.this.parseNumber("1") );
                             put( "max", Gate.this.safeNumber(market, "leverage", 1) );
-                        }});
-                        j39v2.put("amount", new HashMap<String, Object>() {{
+                        }} );
+                        put( "amount", new HashMap<String, Object>() {{
                             put( "min", Gate.this.safeNumber(spotMarket, "min_base_amount", amountPrecision) );
-                            put( "max", null );
-                        }});
-                        j39v2.put("price", new HashMap<String, Object>() {{
+                            put( "max", Gate.this.safeNumber(market, "max_base_amount", (Object) null) );
+                        }} );
+                        put( "price", new HashMap<String, Object>() {{
                             put( "min", null );
                             put( "max", null );
-                        }});
-                        j39v2.put("cost", (switch (0) { default -> { HashMap<String, Object> j39v1 = new HashMap<String, Object>();
-                            j39v1.put("min", this.safeNumber(market, "min_quote_amount", (Object) null));
-                            j39v1.put("max", ((Boolean.TRUE.equals(margin))) ? this.safeNumber(market, "max_quote_amount", (Object) null) : null);
-                            yield j39v1; } }));
-                        yield j39v2; } }));
-                j39v3.put("created", createdTs);
-                j39v3.put("info", market);
-                ((List<Object>)result).add(j39v3);
+                        }} );
+                        put( "cost", new HashMap<String, Object>() {{
+                            put( "min", Gate.this.safeNumber(market, "min_quote_amount", (Object) null) );
+                            put( "max", Gate.this.safeNumber(market, "max_quote_amount", (Object) null) );
+                        }} );
+                    }});
+                j39v1.put("created", createdTs);
+                j39v1.put("info", market);
+                ((List<Object>)result).add(j39v1);
             }
             return result;
         });
@@ -2687,37 +2696,37 @@ public class Gate extends GateApi
                     {
                         createdTs = null;
                     }
-                    HashMap<String, Object> j39v4 = new HashMap<String, Object>();
-                    j39v4.put("id", id);
-                    j39v4.put("symbol", symbol);
-                    j39v4.put("base", base);
-                    j39v4.put("quote", quote);
-                    j39v4.put("settle", quote);
-                    j39v4.put("baseId", baseId);
-                    j39v4.put("quoteId", quoteId);
-                    j39v4.put("settleId", quoteId);
-                    j39v4.put("type", "option");
-                    j39v4.put("spot", false);
-                    j39v4.put("margin", false);
-                    j39v4.put("swap", false);
-                    j39v4.put("future", false);
-                    j39v4.put("option", true);
-                    j39v4.put("active", true);
-                    j39v4.put("contract", true);
-                    j39v4.put("linear", true);
-                    j39v4.put("inverse", false);
-                    j39v4.put("taker", this.parseNumber("0.0003"));
-                    j39v4.put("maker", this.parseNumber("0.0003"));
-                    j39v4.put("contractSize", this.parseNumber("1"));
-                    j39v4.put("expiry", expiry);
-                    j39v4.put("expiryDatetime", this.iso8601(expiry));
-                    j39v4.put("strike", this.parseNumber(strike));
-                    j39v4.put("optionType", optionType);
-                    j39v4.put("precision", new HashMap<String, Object>() {{
+                    HashMap<String, Object> j39v2 = new HashMap<String, Object>();
+                    j39v2.put("id", id);
+                    j39v2.put("symbol", symbol);
+                    j39v2.put("base", base);
+                    j39v2.put("quote", quote);
+                    j39v2.put("settle", quote);
+                    j39v2.put("baseId", baseId);
+                    j39v2.put("quoteId", quoteId);
+                    j39v2.put("settleId", quoteId);
+                    j39v2.put("type", "option");
+                    j39v2.put("spot", false);
+                    j39v2.put("margin", false);
+                    j39v2.put("swap", false);
+                    j39v2.put("future", false);
+                    j39v2.put("option", true);
+                    j39v2.put("active", true);
+                    j39v2.put("contract", true);
+                    j39v2.put("linear", true);
+                    j39v2.put("inverse", false);
+                    j39v2.put("taker", this.parseNumber("0.0003"));
+                    j39v2.put("maker", this.parseNumber("0.0003"));
+                    j39v2.put("contractSize", this.parseNumber("1"));
+                    j39v2.put("expiry", expiry);
+                    j39v2.put("expiryDatetime", this.iso8601(expiry));
+                    j39v2.put("strike", this.parseNumber(strike));
+                    j39v2.put("optionType", optionType);
+                    j39v2.put("precision", new HashMap<String, Object>() {{
                             put( "amount", Gate.this.parseNumber("1") );
                             put( "price", Gate.this.safeNumber(market, "order_price_round", (Object) null) );
                         }});
-                    j39v4.put("limits", new HashMap<String, Object>() {{
+                    j39v2.put("limits", new HashMap<String, Object>() {{
                             put( "leverage", new HashMap<String, Object>() {{
                                 put( "min", null );
                                 put( "max", null );
@@ -2735,9 +2744,9 @@ public class Gate extends GateApi
                                 put( "max", null );
                             }} );
                         }});
-                    j39v4.put("created", createdTs);
-                    j39v4.put("info", market);
-                    ((List<Object>)result).add(j39v4);
+                    j39v2.put("created", createdTs);
+                    j39v2.put("info", market);
+                    ((List<Object>)result).add(j39v2);
                 }
             }
             return result;
@@ -3736,16 +3745,16 @@ public class Gate extends GateApi
                 String networkCode = this.networkIdToCode(chainKey, code);
                 if (!java.util.Objects.equals(networkCode, null))
                 {
-                    Helpers.addElementToObject(result.get("networks"), networkCode, (switch (0) { default -> { HashMap<String, Object> j39v6 = new HashMap<String, Object>();
-                        j39v6.put("withdraw", (switch (0) { default -> { HashMap<String, Object> j39v5 = new HashMap<String, Object>();
-        j39v5.put("fee", this.parseNumber((withdrawFixOnChains == null || chainKey == null ? null : withdrawFixOnChains.get(chainKey))));
-        j39v5.put("percentage", false);
-        yield j39v5; } }));
-                        j39v6.put("deposit", new HashMap<String, Object>() {{
+                    Helpers.addElementToObject(result.get("networks"), networkCode, (switch (0) { default -> { HashMap<String, Object> j39v4 = new HashMap<String, Object>();
+                        j39v4.put("withdraw", (switch (0) { default -> { HashMap<String, Object> j39v3 = new HashMap<String, Object>();
+        j39v3.put("fee", this.parseNumber((withdrawFixOnChains == null || chainKey == null ? null : withdrawFixOnChains.get(chainKey))));
+        j39v3.put("percentage", false);
+        yield j39v3; } }));
+                        j39v4.put("deposit", new HashMap<String, Object>() {{
         put( "fee", null );
         put( "percentage", null );
     }});
-                        yield j39v6; } }));
+                        yield j39v4; } }));
                 }
             }
         }
@@ -6746,18 +6755,18 @@ public class Gate extends GateApi
         String fee = this.safeString(order, "fee");
         if (!java.util.Objects.equals(fee, null))
         {
-            HashMap<String, Object> j39v8 = new HashMap<String, Object>();
-            j39v8.put("currency", this.safeCurrencyCode(this.safeString(order, "fee_currency"), (Map<String, Object>) null));
-            j39v8.put("cost", fee);
-            ((List<Object>)fees).add(j39v8);
+            HashMap<String, Object> j39v6 = new HashMap<String, Object>();
+            j39v6.put("currency", this.safeCurrencyCode(this.safeString(order, "fee_currency"), (Map<String, Object>) null));
+            j39v6.put("cost", fee);
+            ((List<Object>)fees).add(j39v6);
         }
         String rebate = this.safeString(order, "rebated_fee");
         if (!java.util.Objects.equals(rebate, null))
         {
-            HashMap<String, Object> j39v7 = new HashMap<String, Object>();
-            j39v7.put("currency", this.safeCurrencyCode(this.safeString(order, "rebated_fee_currency"), (Map<String, Object>) null));
-            j39v7.put("cost", Precise.stringNeg(rebate));
-            ((List<Object>)fees).add(j39v7);
+            HashMap<String, Object> j39v5 = new HashMap<String, Object>();
+            j39v5.put("currency", this.safeCurrencyCode(this.safeString(order, "rebated_fee_currency"), (Map<String, Object>) null));
+            j39v5.put("cost", Precise.stringNeg(rebate));
+            ((List<Object>)fees).add(j39v5);
         }
         Integer numFeeCurrencies = fees.size();
         Boolean multipleFeeCurrencies = (numFeeCurrencies != null && numFeeCurrencies > 1);
@@ -8474,16 +8483,16 @@ public class Gate extends GateApi
         while (Precise.stringLt(floor, riskLimitMax))
         {
             String cap = Precise.stringAdd(floor, riskLimitStep);
-            HashMap<String, Object> j39v9 = new HashMap<String, Object>();
-            j39v9.put("tier", this.parseNumber(Precise.stringDiv(cap, riskLimitStep)));
-            j39v9.put("symbol", this.safeSymbol(marketId, market, (String) null, "contract"));
-            j39v9.put("currency", this.safeString(market, "settle"));
-            j39v9.put("minNotional", this.parseNumber(floor));
-            j39v9.put("maxNotional", this.parseNumber(cap));
-            j39v9.put("maintenanceMarginRate", this.parseNumber(maintenanceMarginRate));
-            j39v9.put("maxLeverage", this.parseNumber(Precise.stringDiv("1", initialMarginRatio)));
-            j39v9.put("info", info);
-            ((List<Object>)tiers).add(j39v9);
+            HashMap<String, Object> j39v7 = new HashMap<String, Object>();
+            j39v7.put("tier", this.parseNumber(Precise.stringDiv(cap, riskLimitStep)));
+            j39v7.put("symbol", this.safeSymbol(marketId, market, (String) null, "contract"));
+            j39v7.put("currency", this.safeString(market, "settle"));
+            j39v7.put("minNotional", this.parseNumber(floor));
+            j39v7.put("maxNotional", this.parseNumber(cap));
+            j39v7.put("maintenanceMarginRate", this.parseNumber(maintenanceMarginRate));
+            j39v7.put("maxLeverage", this.parseNumber(Precise.stringDiv("1", initialMarginRatio)));
+            j39v7.put("info", info);
+            ((List<Object>)tiers).add(j39v7);
             maintenanceMarginRate = Precise.stringAdd(maintenanceMarginRate, maintenanceMarginUnit);
             initialMarginRatio = Precise.stringAdd(initialMarginRatio, initialMarginUnit);
             floor = cap;
@@ -8514,16 +8523,16 @@ public class Gate extends GateApi
         {
             Map<String, Object> item = this.safeDict(info, i, null);
             Double maxNotional = this.safeNumber(item, "risk_limit", (Object) null);
-            HashMap<String, Object> j39v10 = new HashMap<String, Object>();
-            j39v10.put("tier", this.sum(i, 1));
-            j39v10.put("symbol", this.safeString(market, "symbol"));
-            j39v10.put("currency", this.safeString(market, "settle"));
-            j39v10.put("minNotional", minNotional);
-            j39v10.put("maxNotional", maxNotional);
-            j39v10.put("maintenanceMarginRate", this.safeNumber(item, "maintenance_rate", (Object) null));
-            j39v10.put("maxLeverage", this.safeNumber(item, "leverage_max", (Object) null));
-            j39v10.put("info", item);
-            ((List<Object>)tiers).add(j39v10);
+            HashMap<String, Object> j39v8 = new HashMap<String, Object>();
+            j39v8.put("tier", this.sum(i, 1));
+            j39v8.put("symbol", this.safeString(market, "symbol"));
+            j39v8.put("currency", this.safeString(market, "settle"));
+            j39v8.put("minNotional", minNotional);
+            j39v8.put("maxNotional", maxNotional);
+            j39v8.put("maintenanceMarginRate", this.safeNumber(item, "maintenance_rate", (Object) null));
+            j39v8.put("maxLeverage", this.safeNumber(item, "leverage_max", (Object) null));
+            j39v8.put("info", item);
+            ((List<Object>)tiers).add(j39v8);
             minNotional = maxNotional;
         }
         return tiers;
