@@ -307,22 +307,10 @@ func derefDelta(delta []any) {
 }
 
 func normalizeNumber(value any) float64 {
-	switch v := derefScalar(value).(type) {
-	case float64:
-		return v
-	case int:
-		return float64(v)
-	case int64:
-		return float64(v)
-	case string:
-		f, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			panic(fmt.Sprintf("normalizeNumber: cannot convert string to float: %v", err))
-		}
+	if f, err := ToSafeFloat(value); err == nil {
 		return f
-	default:
-		panic(fmt.Sprintf("normalizeNumber: unsupported type %v", reflect.TypeOf(value)))
 	}
+	panic(fmt.Sprintf("normalizeNumber: unsupported type %v", reflect.TypeOf(value)))
 }
 
 // Store indexes an incoming delta in the string-price-keyed dictionary

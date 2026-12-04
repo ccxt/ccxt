@@ -631,34 +631,6 @@ func (this *BaseExchange) Log(args ...any) {
 	fmt.Println(args...)
 }
 
-func (this *BaseExchange) callEndpoint(endpoint2 any, parameters any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		endpoint := endpoint2.(string)
-		if val, ok := this.TransformedApi[endpoint]; ok {
-			endPointData := val.(map[string]any)
-			// endPointData := this.TransformedApi[endpoint].(map[string]any)
-			method := endPointData["method"].(string)
-			path := endPointData["path"].(string)
-			api := endPointData["api"]
-			var cost float64 = 1
-			if valCost, ok := endPointData["cost"]; ok {
-				if parsed, ok := toCost(valCost); ok {
-					cost = parsed
-				}
-			}
-			ch <- <-this.Fetch2Async(path, api, method, parameters, map[string]any{"cost": cost})
-		} else {
-			ch <- AsyncResult[any]{}
-		}
-	}()
-	return ch
-}
-
 func (this *BaseExchange) ConvertToBigInt(data any) *string {
 	bigValue := parseStarknetBigInt(data)
 	if bigValue == nil {
@@ -693,7 +665,7 @@ func (e *Error) Error() string {
 func NewError(errType string, message ...any) *Error {
 	msg := ""
 	if len(message) > 0 {
-		msg = fmt.Sprint(derefScalar(message[0]))
+		msg = fmt.Sprint(GetArg(message, 0, nil))
 		// ReturnPanicError appends "\nStack trace:\n<goroutine dump>" to the recovered
 		// message (and the old Error() format appended "]\nStack:") — strip any such tail
 		// out of Message; RecoveredError sets the Stack field itself
@@ -738,7 +710,7 @@ func CreateReturnError(res any) error {
 // emd of error related functions
 
 func ToSafeFloat(v any) (float64, error) {
-	switch v := v.(type) {
+	switch v := derefScalar(v).(type) {
 	case float64:
 		return v, nil
 	case float32:
@@ -770,7 +742,7 @@ func (this *BaseExchange) ParseNumber(v any, a ...any) *float64 {
 	if (v == nil) || (v == "") {
 		// return default value if exists
 		if len(a) > 0 {
-			return toFloat64Ptr(a[0])
+			return toFloat64Ptr(safeOptionalDefault(a))
 		}
 		return nil
 	}
@@ -934,7 +906,7 @@ func (this *BaseExchange) CheckOptionBool(methodName any, optionName string, val
 }
 
 // any JS number box (int, int64, float64) with an integral value reads as int64; fractions, strings and others panic
-func (this *BaseExchange) CheckOptionInteger(methodName any, optionName string, value any) *int64 {
+func (this *BaseExchange) CheckOptionInteger(methodName string, optionName string, value any) *int64 {
 	switch v := derefScalar(value).(type) {
 	case nil:
 		return nil
@@ -949,7 +921,7 @@ func (this *BaseExchange) CheckOptionInteger(methodName any, optionName string, 
 			return &n
 		}
 	}
-	panic(BadRequest(this.Id + " " + optionMethodLabel(methodName) + " option " + optionName + " must be an integer"))
+	panic(BadRequest(this.Id + " " + methodName + "() option " + optionName + " must be an integer"))
 }
 
 func optionMethodLabel(methodName any) string {
@@ -1139,9 +1111,6 @@ func (this *BaseExchange) ArraySlice(array any, first any, second ...any) []any 
 	// limits/indices arrive as typed pointers from the Safe* accessors
 	array = derefScalar(array)
 	first = derefScalar(first)
-	if len(second) > 0 {
-		second[0] = derefScalar(second[0])
-	}
 	// If the incoming object implements IArrayCache convert it first.
 	if cache, ok := array.(IArrayCache); ok {
 		return this.ArraySlice(cache.ToArray(), first, second...)
@@ -1155,29 +1124,18 @@ func (this *BaseExchange) ArraySlice(array any, first any, second ...any) []any 
 	}
 
 	length := parsedArray.Len()
-	isArrayCache := reflect.TypeOf(array).Implements(reflect.TypeOf((*IArrayCache)(nil)).Elem())
-
 	if len(second) == 0 {
 		if firstInt < 0 {
 			index := length + firstInt
 			if index < 0 {
 				index = 0
 			}
-			if isArrayCache {
-				return reflect.ValueOf(array).Interface().(IArrayCache).ToArray()[index:]
-			}
 			return this.sliceToInterface(parsedArray.Slice(index, length))
-		}
-		if isArrayCache {
-			return reflect.ValueOf(array).Interface().(IArrayCache).ToArray()[firstInt:]
 		}
 		return this.sliceToInterface(parsedArray.Slice(firstInt, length))
 	}
 
-	secondInt := reflect.ValueOf(second[0]).Convert(reflect.TypeOf(0)).Interface().(int)
-	if isArrayCache {
-		return reflect.ValueOf(array).Interface().(IArrayCache).ToArray()[firstInt:secondInt]
-	}
+	secondInt := reflect.ValueOf(GetArg(second, 0, nil)).Convert(reflect.TypeOf(0)).Interface().(int)
 	return this.sliceToInterface(parsedArray.Slice(firstInt, secondInt))
 }
 
@@ -1188,15 +1146,6 @@ func (this *BaseExchange) sliceToInterface(value reflect.Value) []any {
 		result[i] = value.Index(i).Interface()
 	}
 	return result
-}
-
-// Example ArrayCache implementation for testing
-type exampleArrayCache struct {
-	data []any
-}
-
-func (e *exampleArrayCache) ToArray() []any {
-	return e.data
 }
 
 // ParseTimeframe mirrors TS parseTimeframe: seconds as int64; a missing or malformed
@@ -1404,10 +1353,6 @@ func toCost(value any) (float64, bool) {
 		return parseCost(typed), true
 	}
 	return 0, false
-}
-
-func (this *BaseExchange) CheckRequiredDependencies() {
-	// to do
 }
 
 func (this *BaseExchange) FixStringifiedJsonMembers(a any) string {
@@ -1647,23 +1592,14 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 }
 
 func (this *BaseExchange) BinaryLength(binary any) int {
-	return this.binaryLength(binary)
-}
-
-func (this *BaseExchange) binaryLength(binary any) int {
-	var length int
-
-	// Handle different types for the length parameter
 	switch v := binary.(type) {
 	case []byte:
-		length = len(v)
+		return len(v)
 	case string:
-		length = len(v)
+		return len(v)
 	default:
 		panic(fmt.Sprintf("unsupported binary: %v", reflect.TypeOf(binary)))
 	}
-
-	return length
 }
 
 func (this *BaseExchange) RandomBytes(length any) string {
@@ -2113,7 +2049,21 @@ func (this *BaseExchange) callEndpointAsync(endpointName string, args ...any) <-
 	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
-		ch <- (<-this.callEndpoint(endpointName, parameters))
+		if val, ok := this.TransformedApi[endpointName]; ok {
+			endPointData := val.(map[string]any)
+			method := endPointData["method"].(string)
+			path := endPointData["path"].(string)
+			api := endPointData["api"]
+			var cost float64 = 1
+			if valCost, ok := endPointData["cost"]; ok {
+				if parsed, ok := toCost(valCost); ok {
+					cost = parsed
+				}
+			}
+			ch <- <-this.Fetch2Async(path, api, method, parameters, map[string]any{"cost": cost})
+		} else {
+			ch <- AsyncResult[any]{}
+		}
 	}()
 	return ch
 }
@@ -2134,11 +2084,8 @@ func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-
 //   - [subscribeHash] key for "subscriptions" map (optional)
 //   - [subscription]  arbitrary value stored in subscriptions (optional)
 func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
-
-	// generated WS code passes pointer-carried strings; a bare assertion would
-	// silently yield "" (an empty url is reported as a malformed ws/wss URL)
-	url, _ := derefScalar(args[0]).(string)
-	messageHash, _ := derefScalar(args[1]).(string)
+	url := GetArgString(args, 0, "")
+	messageHash := GetArgString(args, 1, "")
 	var message any
 	var subscribeHash any
 	var subscription any
@@ -2147,7 +2094,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 		message = args[2]
 	}
 	if len(args) >= 4 {
-		subscribeHash = derefScalar(args[3])
+		subscribeHash = GetArg(args, 3, nil)
 	} else {
 		subscribeHash = messageHash
 	}
@@ -2434,31 +2381,17 @@ func (this *BaseExchange) getWsProxy() string {
 }
 
 func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
-	url, _ := derefScalar(args[0]).(string)
-	var messageHashes []string
-
-	// Handle both []string and []any for messageHashes
-	hashesArg := derefScalar(args[1])
-	if hashes, ok := hashesArg.([]string); ok {
-		messageHashes = hashes
-	} else if hashesInterface, ok := hashesArg.([]any); ok {
-		// Convert []any to []string
-		messageHashes = make([]string, len(hashesInterface))
-		for i, hash := range hashesInterface {
-			if str, ok := derefScalar(hash).(string); ok {
-				messageHashes[i] = str
-			}
-		}
-	}
+	url := GetArgString(args, 0, "")
+	messageHashes := NewStringArray(GetArg(args, 1, nil))
 	var message any
-	var subscribeHashes any
+	var subscribeHashes []string
 	var subscription any
 
 	if len(args) >= 3 {
 		message = args[2]
 	}
 	if len(args) >= 4 {
-		subscribeHashes = derefScalar(args[3])
+		subscribeHashes = NewStringArray(GetArg(args, 3, nil))
 	} else {
 		subscribeHashes = messageHashes
 	}
@@ -2486,29 +2419,14 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 	// read and write subscription, this is done before connecting the client
 	// to avoid race conditions when other parts of the code read or write to the client.subscriptions
 	missingSubscriptions := []string{}
-	if subscribeHashes != nil {
-		// Handle both []string and []any for subscribeHashes
-		var subscribeHashesList []any
-		if hashes, ok := subscribeHashes.([]string); ok {
-			subscribeHashesList = make([]any, len(hashes))
-			for i, hash := range hashes {
-				subscribeHashesList[i] = hash
-			}
-		} else if hashes, ok := subscribeHashes.([]any); ok {
-			subscribeHashesList = hashes
+	for _, hashStr := range subscribeHashes {
+		var subValue any = subscription
+		if subscription == nil {
+			subValue = make(chan AsyncResult[any])
 		}
-
-		for _, subscribeHash := range subscribeHashesList {
-			if hashStr, ok := derefScalar(subscribeHash).(string); ok {
-				var subValue any = subscription
-				if subscription == nil {
-					subValue = make(chan AsyncResult[any])
-				}
-				// atomically register the subscription; only track it as missing if it was newly added
-				if _, loaded := client.SubscriptionLoadOrStore(hashStr, subValue); !loaded {
-					missingSubscriptions = append(missingSubscriptions, hashStr)
-				}
-			}
+		// atomically register the subscription; only track it as missing if it was newly added
+		if _, loaded := client.SubscriptionLoadOrStore(hashStr, subValue); !loaded {
+			missingSubscriptions = append(missingSubscriptions, hashStr)
 		}
 	}
 	// we intentionally do not use await here to avoid unhandled exceptions
@@ -3101,10 +3019,6 @@ func (this *BaseExchange) BaseCurrenciesTable() map[string]any {
 
 func (this *BaseExchange) QuoteCurrenciesTable() map[string]any {
 	return this.auxTablesMap(func(current *auxTables) map[string]any { return current.quoteCurrencies })
-}
-
-func (this *BaseExchange) TransactionsTable() map[string]any {
-	return this.auxTablesMap(func(current *auxTables) map[string]any { return current.transactions })
 }
 
 // auxSameItf compares exchange objects; an uncomparable value never matches, so the

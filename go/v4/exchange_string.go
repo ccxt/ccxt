@@ -36,7 +36,7 @@ func (this *BaseExchange) Uuid22() string {
 
 // strip trims whitespace from both ends of a string.
 func (this *BaseExchange) Strip(str any) string {
-	return strings.TrimSpace(derefScalar(str).(string))
+	return strings.TrimSpace(str.(string))
 }
 
 // capitalize capitalizes the first letter of a string.

@@ -229,17 +229,8 @@ func roundToDecimalPlaces(num float64, decimalPlaces int) float64 {
 }
 
 func parsePrecisionFloat(x any) float64 {
-	switch v := derefScalar(x).(type) {
-	case int:
-		return float64(v)
-	case int64:
-		return float64(v)
-	case float64:
-		return v
-	case string:
-		if parsed, err := strconv.ParseFloat(v, 64); err == nil {
-			return parsed
-		}
+	if f, err := ToSafeFloat(x); err == nil {
+		return f
 	}
 	return math.NaN()
 }

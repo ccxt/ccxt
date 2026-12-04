@@ -236,7 +236,7 @@ func NewMarketInterface(data map[string]any) MarketInterface {
 		Option:          m["option"] == true,
 		Index:           SafeBoolTyped(m, "index"),
 		Stock:           SafeBoolTyped(m, "stock"),
-		Contract:        derefScalar(m["contract"]) == true,
+		Contract:        m["contract"] == true,
 		Settle:          SafeStringTyped(m, "settle"),
 		SettleId:        SafeStringTyped(m, "settleId"),
 		ContractSize:    SafeFloatTyped(m, "contractSize"),
@@ -759,11 +759,13 @@ func NewOrderBook(orderbook2 any) OrderBook {
 }
 
 func parseOrderBookEntryRow(pair []any) []float64 {
-	var floatPair []float64
+	floatPair := make([]float64, 0, len(pair))
 	for _, v := range pair {
 		switch num := derefScalar(v).(type) {
 		case float64:
 			floatPair = append(floatPair, num)
+		case float32:
+			floatPair = append(floatPair, float64(num))
 		case int64:
 			floatPair = append(floatPair, float64(num))
 		case int:

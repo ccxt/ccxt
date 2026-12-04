@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-func (e *BaseExchange) base16ToBinary(str any) []byte {
+func (e *BaseExchange) Base16ToBinary(str any) []byte {
 	hexStr := derefScalar(str).(string)
 	bytes, err := hex.DecodeString(hexStr)
 	if err != nil {
@@ -20,29 +20,7 @@ func (e *BaseExchange) base16ToBinary(str any) []byte {
 	return bytes
 }
 
-func (e *BaseExchange) Base16ToBinary(str any) []byte {
-	return e.base16ToBinary(str)
-}
-
-func convertHexStringToByteArray(hexString string) ([]byte, error) {
-	if len(hexString)%2 != 0 {
-		return nil, fmt.Errorf("the hex string must have an even number of characters")
-	}
-
-	bytes := make([]byte, len(hexString)/2)
-	for i := 0; i < len(hexString); i += 2 {
-		hexSubstring := hexString[i : i+2]
-		byteValue, err := hex.DecodeString(hexSubstring)
-		if err != nil {
-			return nil, err
-		}
-		bytes[i/2] = byteValue[0]
-	}
-
-	return bytes, nil
-}
-
-func (e *BaseExchange) remove0xPrefix(str any) string {
+func (e *BaseExchange) Remove0xPrefix(str any) string {
 	s := derefScalar(str).(string)
 	if strings.HasPrefix(s, "0x") {
 		return s[2:]
@@ -50,32 +28,12 @@ func (e *BaseExchange) remove0xPrefix(str any) string {
 	return s
 }
 
-func (e *BaseExchange) Remove0xPrefix(str any) string {
-	return e.remove0xPrefix(str)
-}
-
-func (e *BaseExchange) stringToBase64(pt any) string {
-	return stringToBase64(pt)
-}
-
 func (e *BaseExchange) StringToBase64(pt any) string {
-	return stringToBase64(pt)
-}
-
-func stringToBase64(pt any) string {
 	plainText := derefScalar(pt).(string)
 	return base64.StdEncoding.EncodeToString([]byte(plainText))
 }
 
-func (e *BaseExchange) base64ToBinary(pt any) []byte {
-	return base64ToBinary(pt)
-}
-
 func (e *BaseExchange) Base64ToBinary(pt any) []byte {
-	return base64ToBinary(pt)
-}
-
-func base64ToBinary(pt any) []byte {
 	plainText := derefScalar(pt).(string)
 	bytes, err := base64.StdEncoding.DecodeString(plainText)
 	if err != nil {
@@ -186,10 +144,6 @@ func (e *BaseExchange) BinaryConcat(parts ...any) []byte {
 	return result
 }
 
-func BinaryToHex(buff []byte) string {
-	return strings.ToLower(hex.EncodeToString(buff))
-}
-
 func (e *BaseExchange) BinaryToBase16(buff2 any) string {
 	var buff []byte
 	switch value := buff2.(type) {
@@ -200,7 +154,7 @@ func (e *BaseExchange) BinaryToBase16(buff2 any) string {
 	default:
 		panic(fmt.Sprintf("BinaryToBase16: unsupported type %T", buff2))
 	}
-	return BinaryToHex(buff)
+	return hex.EncodeToString(buff)
 }
 
 func binaryToBase58(input []byte) string {
@@ -245,11 +199,6 @@ func (e *BaseExchange) BinaryToBase58(buff2 any) string {
 	buff := buff2.([]byte)
 	// base58.Encode() only Bitcoin Aplhabet
 	return binaryToBase58(buff)
-}
-
-func (e *BaseExchange) BinaryToBase64(buff2 any) string {
-	buff := buff2.([]byte)
-	return base64.StdEncoding.EncodeToString(buff)
 }
 
 func (e *BaseExchange) StringToBinary(buff string) []byte {
@@ -304,7 +253,22 @@ func (e *BaseExchange) IntToBase16(number any) string {
 	}
 }
 
-func (e *BaseExchange) Rawencode(params ...any) string {
+func formatQueryValue(value any) string {
+	value = derefScalar(value)
+	switch v := value.(type) {
+	case float32, float64:
+		return NumberToString(v)
+	case bool:
+		if v {
+			return "true"
+		}
+		return "false"
+	default:
+		return fmt.Sprint(value)
+	}
+}
+
+func encodeQueryParams(params []any, escape bool) string {
 	// a typed-nil container reads like untyped nil (same panic / nil path)
 	parameters := derefScalar(params[0]).(map[string]any)
 	shouldSort := GetArg(params, 1, false).(bool)
@@ -312,25 +276,29 @@ func (e *BaseExchange) Rawencode(params ...any) string {
 	for k := range parameters {
 		keys = append(keys, k)
 	}
-
 	if shouldSort {
 		sort.Strings(keys)
 	}
-
-	var outList []string
+	outList := make([]string, 0, len(keys))
 	for _, key := range keys {
-		// pointer-carried scalars must serialise as the value they point at
-		value := derefScalar(parameters[key])
-		if boolVal, ok := value.(bool); ok {
-			value = strings.ToLower(fmt.Sprintf("%v", boolVal))
+		valStr := formatQueryValue(parameters[key])
+		if !escape {
+			outList = append(outList, fmt.Sprintf("%s=%s", key, valStr))
+			continue
 		}
-		// identity on strings, %v on every non-number kind; nil keeps printing as <nil>
-		if value != nil {
-			value = NumberToString(value)
+		encodedKey := rfc3986Escape(key)
+		if strings.ToLower(key) == "timestamp" {
+			valStr = strings.ToUpper(rfc3986Escape(valStr))
+		} else {
+			valStr = rfc3986Escape(valStr)
 		}
-		outList = append(outList, fmt.Sprintf("%s=%v", key, value))
+		outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, valStr))
 	}
 	return strings.Join(outList, "&")
+}
+
+func (e *BaseExchange) Rawencode(params ...any) string {
+	return encodeQueryParams(params, false)
 }
 
 // rfc3986Escape matches the JS urlencode encoder: QueryEscape already escapes
@@ -341,30 +309,19 @@ func rfc3986Escape(s string) string {
 
 func (e *BaseExchange) UrlencodeWithArrayRepeat(parameters2 any) string {
 	parameters := parameters2.(map[string]any)
-	encodeValue := func(value any) string {
-		value = derefScalar(value)
-		// integers print the same through ToString, only floats need NumberToString
-		switch value.(type) {
-		case float32, float64:
-			return rfc3986Escape(NumberToString(value))
-		}
-		if boolVal, ok := value.(bool); ok {
-			return strings.ToLower(fmt.Sprintf("%v", boolVal))
-		}
-		return rfc3986Escape(fmt.Sprint(value))
-	}
 	var outList []string
 	for key, value := range parameters {
+		encodedKey := rfc3986Escape(key)
 		if values, ok := value.([]any); ok {
 			for _, item := range values {
-				outList = append(outList, fmt.Sprintf("%s=%s", rfc3986Escape(key), encodeValue(item)))
+				outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, rfc3986Escape(formatQueryValue(item))))
 			}
 		} else if values, ok := value.([]string); ok {
 			for _, item := range values {
-				outList = append(outList, fmt.Sprintf("%s=%s", rfc3986Escape(key), encodeValue(item)))
+				outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, rfc3986Escape(formatQueryValue(item))))
 			}
 		} else {
-			outList = append(outList, fmt.Sprintf("%s=%s", rfc3986Escape(key), encodeValue(value)))
+			outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, rfc3986Escape(formatQueryValue(value))))
 		}
 	}
 	return strings.Join(outList, "&")
@@ -448,44 +405,7 @@ func (e *BaseExchange) UrlencodeNested(parameters2 any) string {
 }
 
 func (e *BaseExchange) Urlencode(params ...any) string {
-	// a typed-nil container reads like untyped nil (same panic / nil path)
-	parameters := derefScalar(params[0]).(map[string]any)
-	shouldSort := GetArg(params, 1, false).(bool)
-
-	var keys []string
-	for key := range parameters {
-		keys = append(keys, key)
-	}
-
-	if shouldSort {
-		sort.Strings(keys)
-	}
-
-	var queryString []string
-	for _, key := range keys {
-		value := derefScalar(parameters[key])
-		encodedKey := rfc3986Escape(key)
-		finalValue := ""
-
-		// integers print the same through ToString, only floats need NumberToString
-		switch value.(type) {
-		case float32, float64:
-			finalValue = NumberToString(value)
-		default:
-			finalValue = fmt.Sprint(value)
-		}
-		if boolVal, ok := value.(bool); ok {
-			finalValue = strings.ToLower(fmt.Sprintf("%v", boolVal))
-		}
-		if strings.ToLower(key) == "timestamp" {
-			finalValue = strings.ToUpper(rfc3986Escape(finalValue))
-		} else {
-			finalValue = rfc3986Escape(finalValue)
-		}
-		queryString = append(queryString, fmt.Sprintf("%s=%s", encodedKey, finalValue))
-	}
-
-	return strings.Join(queryString, "&")
+	return encodeQueryParams(params, true)
 }
 
 func (e *BaseExchange) EncodeURIComponent(str any) string {
@@ -509,7 +429,7 @@ func (e *BaseExchange) UrlencodeBase64(s any) string {
 func Base64urlencode(s any) string {
 	var str string
 	if stringVal, ok := s.(string); ok {
-		str = stringToBase64(stringVal)
+		str = base64.StdEncoding.EncodeToString([]byte(stringVal))
 	} else {
 		str = base64.StdEncoding.EncodeToString(s.([]byte))
 	}

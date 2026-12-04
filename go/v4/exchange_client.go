@@ -38,7 +38,7 @@ type ClientInterface interface {
 	SubscriptionHas(key any) bool
 	SubscriptionGet(key any) any
 	SubscriptionDict(key any) map[string]any
-	SubscriptionFuture(key any) *Future
+	SubscriptionFuture(key string) *Future
 	SubscriptionSet(key any, value any)
 	SubscriptionDel(key any)
 	SubscriptionLoadOrStore(key string, value any) (any, bool)
@@ -47,7 +47,7 @@ type ClientInterface interface {
 	SubscriptionsSnapshot() map[string]any
 	SubscriptionSafe(key any) any
 	GetRejections() map[string]any
-	GetLastPong() any
+	GetLastPong() *int64
 	SetLastPong(lastPong any)
 	GetKeepAlive() int64
 	SetKeepAlive(keepAlive *int64)
@@ -111,9 +111,7 @@ type Client struct {
 }
 
 func (this *Client) Resolve(data any, subHash any) any {
-	// message hashes are built in generated WS code from Safe* values, so they
-	// arrive pointer-carried; normalize before asserting
-	hash, ok := derefScalar(subHash).(string)
+	hash, ok := subsKey(subHash)
 	if !ok {
 		panic(fmt.Sprintf("subHash must be a string, got %T: %v", subHash, subHash))
 	}
@@ -150,7 +148,10 @@ func (this *Client) Reject(err any, messageHash ...any) {
 		}
 		return
 	}
-	hash := derefScalar(messageHash[0]).(string)
+	hash, ok := subsKey(messageHash[0])
+	if !ok {
+		panic(fmt.Sprintf("messageHash must be a string, got %T: %v", messageHash[0], messageHash[0]))
+	}
 	if reply := this.storeCall(storeSettle, hash, func(f *Future) { rejectFuture(f, err) }); reply.ok || reply.count > 0 {
 		if reply.ok {
 			rejectFuture(reply.value, err)
@@ -657,7 +658,7 @@ func (this *Client) SubscriptionDict(key any) map[string]any {
 }
 
 // SubscriptionFuture reads a subscription that holds a *Future, nil otherwise.
-func (this *Client) SubscriptionFuture(key any) *Future {
+func (this *Client) SubscriptionFuture(key string) *Future {
 	if fut, ok := this.SubscriptionGet(key).(*Future); ok {
 		return fut
 	}
@@ -675,7 +676,7 @@ func (this *Client) SubscriptionSet(key any, value any) {
 
 // SubscriptionDel removes a subscription, panicking on a non-string key like Remove.
 func (this *Client) SubscriptionDel(key any) {
-	keyStr, ok := derefScalar(key).(string)
+	keyStr, ok := subsKey(key)
 	if !ok {
 		panic("provided key is not a string")
 	}
@@ -708,11 +709,11 @@ func (this *Client) SubscriptionsSnapshot() map[string]any {
 
 // SubscriptionSafe reads a subscription like SafeValue: nil and the empty string are absent.
 func (this *Client) SubscriptionSafe(key any) any {
-	key = derefScalar(key)
-	if key == nil {
+	keyStr, ok := subsKey(key)
+	if !ok {
 		return nil
 	}
-	value := this.subsTable().call(subsGet, fmt.Sprintf("%v", key), nil).value
+	value := this.subsTable().call(subsGet, keyStr, nil).value
 	if value == nil || value == "" {
 		return nil
 	}
@@ -725,8 +726,9 @@ func (this *Client) GetRejections() map[string]any {
 	return rejections
 }
 
-func (this *Client) GetLastPong() any {
-	return this.storeCall(storePongGet, "", nil).value
+func (this *Client) GetLastPong() *int64 {
+	lp, _ := this.storeCall(storePongGet, "", nil).value.(*int64)
+	return lp
 }
 func (this *Client) SetLastPong(lastPong any) {
 	this.storeCall(storePongSet, "", lastPong)
@@ -893,7 +895,7 @@ func (this *clientStore) own() {
 	futures := this.initial
 	this.initial = nil
 	rejections := map[string]any{}
-	var lastPong any
+	var lastPong *int64
 	// while a frame handler runs, settles are queued here and handed back when it ends
 	dispatching := false
 	var deferred []func()
@@ -931,7 +933,15 @@ func (this *clientStore) own() {
 		case storePongGet:
 			op.reply <- storeReply{value: lastPong}
 		case storePongSet:
-			lastPong = op.value
+			switch v := op.value.(type) {
+			case int64:
+				lp := v
+				lastPong = &lp
+			case *int64:
+				lastPong = v
+			case nil:
+				lastPong = nil
+			}
 			op.reply <- storeReply{}
 		case storeSettle:
 			// take the future; inside a handler queue its settle instead (count 1)

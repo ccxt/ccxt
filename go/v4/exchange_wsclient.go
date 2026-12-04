@@ -190,31 +190,9 @@ func (this *WSClient) handleMessages(conn *websocket.Conn) {
 	}
 }
 
-func (this *WSClient) Connect(backoffDelay ...int) (*Future, error) {
-	delay := 0
-	if len(backoffDelay) > 0 {
-		delay = backoffDelay[0]
-	}
-	if err := this.connectOnce(func() int { return delay }); err != nil {
-		return nil, err
-	}
-	return this.Connected.(*Future), nil
-}
-
-// ConnectWithBackoff is Connect for callers that must compute the first-dial
-// backoff themselves; estimate runs on the dial owner, only when this call is the
-// one that starts the socket, so counting real dials needs no lock.
+// ConnectWithBackoff performs the once-only dial decision on the client's dial owner;
+// estimate runs only when this call starts the socket, so counting real dials needs no lock.
 func (this *WSClient) ConnectWithBackoff(estimate func() int) (*Future, error) {
-	if err := this.connectOnce(estimate); err != nil {
-		return nil, err
-	}
-	return this.Connected.(*Future), nil
-}
-
-// connectOnce performs the once-only dial decision on the client's dial owner; a
-// backoff dial is started from its own goroutine afterwards so the caller is not
-// held, and the dial itself still runs on the owner.
-func (this *WSClient) connectOnce(estimate func() int) error {
 	var dialErr error
 	delay := 0
 	this.Client.dialTable().run(func() {
@@ -235,7 +213,10 @@ func (this *WSClient) connectOnce(estimate func() int) error {
 			this.Client.dialTable().run(func() { _ = this.CreateConnection() })
 		}()
 	}
-	return dialErr
+	if dialErr != nil {
+		return nil, dialErr
+	}
+	return this.Connected.(*Future), nil
 }
 
 func (this *WSClient) SetPingInterval() {
@@ -261,11 +242,13 @@ func (this *WSClient) OnPingInterval() {
 		if this.IsConnected {
 			now := time.Now().UnixNano() / int64(time.Millisecond)
 			lastPong := this.GetLastPong()
+			var lastPongVal int64
 			if lastPong == nil {
-				lastPong = now
-				this.SetLastPong(lastPong)
+				lastPongVal = now
+				this.SetLastPong(now)
+			} else {
+				lastPongVal = *lastPong
 			}
-			lastPongVal := derefScalar(lastPong).(int64)
 			maxPingPongMisses := float64(2.0)
 			if this.MaxPingPongMisses != nil {
 				if misses, ok := this.MaxPingPongMisses.(float64); ok {
@@ -380,7 +363,7 @@ func (this *WSClient) GetUrl() string {
 	return this.Client.GetUrl()
 }
 
-func (this *WSClient) GetLastPong() any {
+func (this *WSClient) GetLastPong() *int64 {
 	return this.Client.GetLastPong()
 }
 func (this *WSClient) SetLastPong(lastPong any) {

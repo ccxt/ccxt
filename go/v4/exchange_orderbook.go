@@ -16,7 +16,7 @@ type OrderBookInterface interface {
 	Update(snapshot any) any
 	Reset(optionalArgs ...any) any
 	GetCache() []any
-	AppendCache(message any)
+	AppendCache(message map[string]any)
 	SetCache(cache any)
 	GetNonce() any
 	GetAsks() IOrderBookSide
@@ -217,8 +217,8 @@ func (this *WsOrderBook) GetCache() []any {
 
 // AppendCache buffers a delta like AppendToArray did; a scalar pointer is stored as its value
 // (every reader derefs it), so the cached elements never hold a Go pointer.
-func (this *WsOrderBook) AppendCache(message any) {
-	this.Cache = append(this.GetCache(), derefScalar(message))
+func (this *WsOrderBook) AppendCache(message map[string]any) {
+	this.Cache = append(this.GetCache(), message)
 }
 
 func (this *WsOrderBook) SetCache(cache any) {
@@ -266,31 +266,17 @@ func (this *WsOrderBook) String() string {
 }
 
 func normalizeToFloat64SliceSlice(value any) [][]float64 {
-	// callers read value via SafeValue (already dereferenced); elements inside rows may still hold pointers
 	raw, ok := value.([]any)
 	if !ok {
 		return [][]float64{}
 	}
 	result := make([][]float64, 0, len(raw))
 	for _, row := range raw {
-		rowArr, ok := derefScalar(row).([]any)
-		if !ok {
+		rowArr := listValueToTypedSlice(row)
+		if rowArr == nil {
 			continue
 		}
-		floatRow := make([]float64, 0, len(rowArr))
-		for _, num := range rowArr {
-			num = derefScalar(num)
-			if f, ok := num.(float64); ok {
-				floatRow = append(floatRow, f)
-			} else if i, ok := num.(int); ok {
-				floatRow = append(floatRow, float64(i))
-			} else if i64, ok := num.(int64); ok {
-				floatRow = append(floatRow, float64(i64))
-			} else if f32, ok := num.(float32); ok {
-				floatRow = append(floatRow, float64(f32))
-			}
-		}
-		result = append(result, floatRow)
+		result = append(result, parseOrderBookEntryRow(rowArr))
 	}
 	return result
 }
@@ -352,21 +338,15 @@ func resetRows(side IOrderBookSide, snapshot any) ([]any, []any) {
 }
 
 func toAnyRows(rows any) [][]any {
-	value := reflect.ValueOf(rows)
-	if !value.IsValid() || ((value.Kind() != reflect.Slice) && (value.Kind() != reflect.Array)) {
+	items := listValueToTypedSlice(rows)
+	if items == nil {
 		return [][]any{}
 	}
-	out := make([][]any, value.Len())
-	for i := range out {
-		row := reflect.ValueOf(derefScalar(value.Index(i).Interface()))
-		if !row.IsValid() || ((row.Kind() != reflect.Slice) && (row.Kind() != reflect.Array)) {
-			continue
+	out := make([][]any, len(items))
+	for i, item := range items {
+		if cells := listValueToTypedSlice(item); cells != nil {
+			out[i] = cells
 		}
-		cells := make([]any, row.Len())
-		for j := range cells {
-			cells[j] = row.Index(j).Interface()
-		}
-		out[i] = cells
 	}
 	return out
 }
@@ -598,7 +578,7 @@ func (this *CountedOrderBook) Reset(optionalArgs ...any) any {
 func (this *CountedOrderBook) GetCache() []any {
 	return this.WsOrderBook.GetCache()
 }
-func (this *CountedOrderBook) AppendCache(message any) {
+func (this *CountedOrderBook) AppendCache(message map[string]any) {
 	this.WsOrderBook.AppendCache(message)
 }
 func (this *CountedOrderBook) SetCache(cache any) {
@@ -619,7 +599,7 @@ func (this *IndexedOrderBook) Reset(optionalArgs ...any) any {
 func (this *IndexedOrderBook) GetCache() []any {
 	return this.WsOrderBook.GetCache()
 }
-func (this *IndexedOrderBook) AppendCache(message any) {
+func (this *IndexedOrderBook) AppendCache(message map[string]any) {
 	this.WsOrderBook.AppendCache(message)
 }
 func (this *IndexedOrderBook) SetCache(cache any) {

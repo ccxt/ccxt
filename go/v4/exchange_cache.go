@@ -122,10 +122,8 @@ func (c *BaseCache) clearOwned() {
 // `m[field].(string)` assertion silently misses them and the update is appended
 // as a duplicate row instead of being merged in.
 func cacheKeyOf(m map[string]any, field string) string {
-	// a typed-nil *string id is absent, not the key "<nil>" shared by every id-less row
-	v, ok := m[field]
-	v = derefScalar(v)
-	if !ok || v == nil {
+	v := SafeValue(m, field, nil)
+	if v == nil {
 		return ""
 	}
 	switch s := v.(type) {
@@ -216,15 +214,6 @@ func NewArrayCache(MaxSize any) *ArrayCache {
 		nestedNewUpdatesBySymbol: false,
 		keyField:                 "symbol",
 	}
-}
-
-// resetUpdateTrackersLocked clears the getLimit counters. Runs on the cache owner.
-func (c *ArrayCache) resetUpdateTrackersLocked() {
-	c.clearUpdatesBySymbol = make(map[string]bool)
-	c.allNewUpdates = 0
-	c.newUpdatesBySymbol = make(map[string]int)
-	c.seenUpdatesBySymbol = make(map[string]*Set)
-	c.seenUpdatesAll = make(map[string]*Set)
 }
 
 // trackAppendLocked records one append against the getLimit counters.

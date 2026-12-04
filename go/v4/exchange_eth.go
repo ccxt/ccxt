@@ -1385,7 +1385,7 @@ func BuildTypedDataFromJS(primaryType string, domain map[string]any, rawTypes ma
 		return apitypes.TypedData{}, err
 	}
 
-	normalizedMsg, err := normalizeTypedMessage(typedTypes, primaryType, rawMessage)
+	normalizedMsg, err := normalizeStruct(typedTypes, primaryType, rawMessage)
 	if err != nil {
 		return apitypes.TypedData{}, err
 	}
@@ -1500,19 +1500,16 @@ func toTypedDataDomain(domain map[string]any) (apitypes.TypedDataDomain, error) 
 	if domain == nil {
 		return d, nil
 	}
-	// domain fields arrive from generated exchange code, where Safe* now yields
-	// pointer-carried scalars; a raw type assertion would silently drop them and
-	// geth would then report the field as '<nil>' during hashing
-	if v, ok := derefScalar(domain["name"]).(string); ok {
+	if v, ok := SafeValue(domain, "name", nil).(string); ok {
 		d.Name = v
 	}
-	if v, ok := derefScalar(domain["version"]).(string); ok {
+	if v, ok := SafeValue(domain, "version", nil).(string); ok {
 		d.Version = v
 	}
-	if v, ok := derefScalar(domain["verifyingContract"]).(string); ok {
+	if v, ok := SafeValue(domain, "verifyingContract", nil).(string); ok {
 		d.VerifyingContract = v
 	}
-	if v, ok := domain["chainId"]; ok && derefScalar(v) != nil {
+	if v := SafeValue(domain, "chainId", nil); v != nil {
 		bi, err := toBigInt(v)
 		if err != nil {
 			return d, fmt.Errorf("chainId: %w", err)
@@ -1520,14 +1517,6 @@ func toTypedDataDomain(domain map[string]any) (apitypes.TypedDataDomain, error) 
 		d.ChainId = (*math.HexOrDecimal256)(bi)
 	}
 	return d, nil
-}
-
-func normalizeTypedMessage(types map[string][]apitypes.Type, primaryType string, value any) (apitypes.TypedDataMessage, error) {
-	structVal, err := normalizeStruct(types, primaryType, value)
-	if err != nil {
-		return nil, err
-	}
-	return structVal, nil
 }
 
 func normalizeStruct(types map[string][]apitypes.Type, typeName string, value any) (apitypes.TypedDataMessage, error) {

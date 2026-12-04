@@ -82,20 +82,10 @@ func derefScalar(v any) any {
 }
 
 func GetArg(v []any, index int, def any) any {
-	if len(v) <= index {
-		return def
+	if val, ok := goArgValue(v, index); ok {
+		return val
 	}
-	val := v[index]
-
-	if val == nil {
-		return def
-	}
-
-	// Unwrap typed pointers and collapse typed-nil containers ([]any, []string, map[string]any) to nil.
-	if val = derefScalar(val); val == nil {
-		return def
-	}
-	return val
+	return def
 }
 
 // Typed twins of GetArg: omitted, nil or a nil *T box -> def; a T (or *T) box -> the value.

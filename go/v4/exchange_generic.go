@@ -106,7 +106,7 @@ func (this *BaseExchange) SortBy(array any, value1 any, desc2 ...any) []any {
 	}
 }
 
-func (this *BaseExchange) SortBy2(array any, key1 any, key2 any, desc2 ...any) []any {
+func (this *BaseExchange) SortBy2(array any, key1 string, key2 string, desc2 ...any) []any {
 	var desc bool
 	if len(desc2) > 0 {
 		desc = desc2[0].(bool)
@@ -117,27 +117,23 @@ func (this *BaseExchange) SortBy2(array any, key1 any, key2 any, desc2 ...any) [
 	list := make([]any, len(input))
 	copy(list, input)
 
-	if str, ok := key1.(string); ok {
-		key2Str, _ := key2.(string)
-		sort.Slice(list, func(i, j int) bool {
-			a1 := list[i].(map[string]any)[str]
-			a2 := list[i].(map[string]any)[key2Str]
-			b1 := list[j].(map[string]any)[str]
-			b2 := list[j].(map[string]any)[key2Str]
-			if !compareSortValues(a1, b1) && !compareSortValues(b1, a1) {
-				return compareSortValues(a2, b2)
-			}
-			return compareSortValues(a1, b1)
-		})
-		if desc {
-			for i := len(list)/2 - 1; i >= 0; i-- {
-				opp := len(list) - 1 - i
-				list[i], list[opp] = list[opp], list[i]
-			}
+	sort.Slice(list, func(i, j int) bool {
+		a1 := list[i].(map[string]any)[key1]
+		a2 := list[i].(map[string]any)[key2]
+		b1 := list[j].(map[string]any)[key1]
+		b2 := list[j].(map[string]any)[key2]
+		if !compareSortValues(a1, b1) && !compareSortValues(b1, a1) {
+			return compareSortValues(a2, b2)
 		}
-		return list
+		return compareSortValues(a1, b1)
+	})
+	if desc {
+		for i := len(list)/2 - 1; i >= 0; i-- {
+			opp := len(list) - 1 - i
+			list[i], list[opp] = list[opp], list[i]
+		}
 	}
-	return nil
+	return list
 }
 
 // func (this *BaseExchange) FilterBy(aa any, key any, value any) []any {
@@ -188,55 +184,23 @@ func (this *BaseExchange) FilterBy(aa any, key string, value any) []any {
 }
 
 func (this *BaseExchange) Extend(aa any, bb ...any) map[string]any {
-	return ExtendMap(aa, bb...)
-}
-
-// func ExtendMap(aa any, bb ...any) map[string]any {
-// 	a := aa.(map[string]any)
-// 	outDict := make(map[string]any)
-// 	for key, value := range a {
-// 		outDict[key] = value
-// 	}
-// 	if len(bb) > 0 {
-// 		b, ok := bb[0].(map[string]any)
-// 		if ok {
-// 			for key, value := range b {
-// 				outDict[key] = value
-// 			}
-// 		}
-// 	}
-// 	return outDict
-// }
-
-func ExtendMap(aa any, bb ...any) map[string]any {
 	outDict := make(map[string]any)
-
-	// Handle first map (aa)
-	switch a := derefScalar(aa).(type) {
-	case map[string]any:
-		for key, value := range a {
-			outDict[key] = derefScalar(value)
-		}
-	case map[string]func(...any) error:
-		for key, value := range a {
-			outDict[key] = value
-		}
-	}
-
-	// Handle optional second map (bb[0])
+	srcs := []any{aa}
 	if len(bb) > 0 {
-		switch b := derefScalar(bb[0]).(type) {
+		srcs = append(srcs, bb[0])
+	}
+	for _, src := range srcs {
+		switch m := derefScalar(src).(type) {
 		case map[string]any:
-			for key, value := range b {
+			for key, value := range m {
 				outDict[key] = derefScalar(value)
 			}
 		case map[string]func(...any) error:
-			for key, value := range b {
+			for key, value := range m {
 				outDict[key] = value
 			}
 		}
 	}
-
 	return outDict
 }
 
@@ -289,32 +253,23 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 }
 
 func (this *BaseExchange) InArray(elem any, list any) bool {
-	// Safe* accessors hand over typed pointers; DeepEqual(*string, string) is never true
 	elem = derefScalar(elem)
-	list = derefScalar(list)
-	// Ensure the list is not nil and is of a slice type
-	if list == nil || reflect.TypeOf(list).Kind() != reflect.Slice {
+	items := listValueToTypedSlice(list)
+	if items == nil {
 		return false
 	}
-
-	// Use reflection to iterate over the slice
-	listValue := reflect.ValueOf(list)
-	for i := 0; i < listValue.Len(); i++ {
-		listElem := derefScalar(listValue.Index(i).Interface())
-
-		// Handle number comparison
+	for _, raw := range items {
+		listElem := derefScalar(raw)
 		if eFloat, eOk := numericSortValue(elem); eOk {
 			if lFloat, lOk := numericSortValue(listElem); lOk && eFloat == lFloat {
 				return true
 			}
 			continue
 		}
-		// For non-numeric values, use DeepEqual
 		if reflect.DeepEqual(listElem, elem) {
 			return true
 		}
 	}
-
 	return false
 }
 
@@ -355,13 +310,8 @@ func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 		switch v := elem.(type) {
 		case map[string]any:
 			// Handle map entries
-			if val, ok := v[fmt.Sprint(derefScalar(key))]; ok {
-				val = derefScalar(val)
-				if f, ok := val.(float64); ok {
-					outDict[strconv.FormatFloat(f, 'f', -1, 64)] = v
-				} else {
-					outDict[fmt.Sprint(val)] = v
-				}
+			if val, ok := v[fmt.Sprint(key)]; ok {
+				outDict[normalizeId(val)] = v
 			}
 		case []any:
 			// Handle slices of []any
@@ -442,9 +392,9 @@ func (this *BaseExchange) OmitZero(value any) *string {
 func (this *BaseExchange) Sum(args ...any) any {
 	var res any = 0.0
 	for _, arg := range args {
-		a := derefScalar(res)
+		a := res
 		b := derefScalar(arg)
-		if a == nil || b == nil {
+		if b == nil {
 			return nil
 		}
 		if ai, ok := a.(int); ok {

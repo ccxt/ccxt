@@ -81,25 +81,19 @@ func (this *BaseExchange) Omit(a any, parameters ...any) any {
 		return a
 	}
 	var keys []string
+	src := parameters
 	if len(parameters) == 1 {
 		switch raw := parameters[0].(type) {
 		case []string:
 			keys = raw
+			src = nil
 		case []any:
-			keys = make([]string, 0, len(raw))
-			for _, v := range raw {
-				if s, ok := derefScalar(v).(string); ok {
-					keys = append(keys, s)
-				}
-			}
-		default:
-			if s, ok := derefScalar(raw).(string); ok {
-				keys = []string{s}
-			}
+			src = raw
 		}
-	} else {
-		keys = make([]string, 0, len(parameters))
-		for _, v := range parameters {
+	}
+	if len(src) > 0 {
+		keys = make([]string, 0, len(src))
+		for _, v := range src {
 			if s, ok := derefScalar(v).(string); ok {
 				keys = append(keys, s)
 			}
@@ -190,11 +184,11 @@ func (this *BaseExchange) Aggregate(bidasks any) []any {
 	for _, pair := range bidasks.([][]any) {
 		if len(pair) >= 2 {
 			price := math.NaN()
-			if f, err := ToSafeFloat(derefScalar(pair[0])); err == nil {
+			if f, err := ToSafeFloat(pair[0]); err == nil {
 				price = f
 			}
 			volume := math.NaN()
-			if f, err := ToSafeFloat(derefScalar(pair[1])); err == nil {
+			if f, err := ToSafeFloat(pair[1]); err == nil {
 				volume = f
 			}
 			result[price] += volume
