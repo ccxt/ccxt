@@ -1319,8 +1319,9 @@ export default class hyperliquid extends Exchange {
         if (symbolsNormalized !== undefined) {
             // the hip3 endpoint only returns hip3 markets, so use it only when every symbol is hip3
             // otherwise a mixed list would silently lose its non-hip3 symbols
-            let allHip3 = symbolsNormalized.length > 0;
-            for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbolsLength = symbolsNormalized.length;
+            let allHip3 = symbolsLength > 0;
+            for (let i = 0; i < symbolsLength; i++) {
                 const market = this.market (symbolsNormalized[i]);
                 if (!this.safeBool (this.safeDict (market, 'info'), 'hip3', false)) {
                     allHip3 = false;
