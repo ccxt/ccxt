@@ -4058,6 +4058,7 @@ const H145G05_MAP_TYPE = 'map[string]any';
 const H145G05_LIST_TYPE = '[]any';
 const H145G05_SAFE_OPTIONS_LIST_KEYS = new Set([
     'marginIds', 'withdrawTagRequiredCurrencies', 'fiatCurrencies', 'brokenCurrencies', 'quoteCurrencies', 'tradingPairs',
+    'crossMarginPairsData', 'isolatedMarginPairsData',
 ]);
 const H145G05_SAFE_OMIT_MAP_CALLEES = new Set([
     'urlencode', 'rawencode', 'keysort', 'extend', 'deepExtend', 'implodeParams', 'isEmpty',
@@ -4171,6 +4172,12 @@ function h145g05IdentType (go: any, node: any, planCache: WeakMap<any, any>): st
     }
     const direct = go.goDeclaredTypeOfIdentifier?.(u) ?? go.goResolvedLocalGoType?.(u) ?? go.goPrintedArgType?.(u);
     if ((typeof direct === 'string') && (direct !== '') && (direct !== 'any')) { return direct; }
+    if (symDecl !== undefined) {
+        const sd = go.goSafeDictMapLocal?.(symDecl);
+        if ((typeof sd === 'string') && (sd !== '') && (sd !== 'any')) { return sd; }
+    }
+    const idxT = go.goIndexableTypeOf?.(u, u.text);
+    if ((typeof idxT === 'string') && (idxT !== '') && (idxT !== 'any')) { return idxT; }
     const paramDecl = go.goGetArgCalleeDeclaration?.(u);
     if (paramDecl?.kind === SyntaxKind.Parameter) {
         const pt = go.goGetArgParameterType?.(paramDecl);
@@ -4704,8 +4711,12 @@ export function installH145G05 (goTranspiler: any): void {
 
         const name = declaration.name.text as string;
         const init = h145g05Unwrap(declaration.initializer);
-        if (!h145g05IsThisCall(init)) { return undefined; }
-        const callee = String(init.expression.name?.text ?? '');
+        const isJsonParse = (init?.kind === SyntaxKind.CallExpression)
+            && (init.expression?.kind === SyntaxKind.PropertyAccessExpression)
+            && (init.expression.expression?.kind === SyntaxKind.Identifier) && (init.expression.expression.text === 'JSON')
+            && (init.expression.name?.text === 'parse') && ((init.arguments?.length ?? 0) === 1);
+        if (!isJsonParse && !h145g05IsThisCall(init)) { return undefined; }
+        const callee = isJsonParse ? 'parseJson' : String(init.expression.name?.text ?? '');
         const argc = init.arguments?.length ?? 0;
         const uses = h145g05DeclUses(go, scope, declaration, name);
 
@@ -4859,23 +4870,20 @@ export function installH145G05 (goTranspiler: any): void {
             }
         }
 
-        // 4. this.omit(arg0, ...) -> this.OmitDict(...) map[string]any
+        // 4. this.omit(arg0, ...) -> this.OmitDict(...) map[string]any when arg0 is already a typed map
         if ((callee === 'omit') && (argc >= 2) && !init.arguments.some((a: any) => a.kind === SyntaxKind.SpreadElement)
             && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name) && (uses.length > 0)) {
             const arg0 = h145g05Unwrap(init.arguments[0]);
             const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
-            if (noRebind && h145g05IsIdent(arg0)) {
-                const arg0IsMap = h145g05ExprIsMap(go, arg0, planCache);
+            if (noRebind && h145g05IsIdent(arg0) && h145g05ExprIsMap(go, arg0, planCache)) {
                 const fnName = String(scope.name?.text ?? '');
-                const allowJson = (fnName === 'sign') && H145G05_SIGN_MAP_ONLY_EXCHANGES.has(h145g05ExchangeSlug(declaration));
                 const okOmit = uses.every((n: any) => {
                     const p = n.parent;
                     if (go.goIsNilComparisonOperand(n, p)) { return true; }
                     if ((p?.kind === SyntaxKind.CallExpression) && (p.arguments?.includes(n)) && (p.expression !== n)) {
                         if (h145g05IsThisCall(p)) {
                             const cm = String(p.expression.name?.text ?? '');
-                            if (H145G05_SAFE_OMIT_MAP_CALLEES.has(cm) || /^safe[A-Z]/.test(cm)) { return true; }
-                            if (((cm === 'json') || (cm === 'omit')) && (arg0IsMap || allowJson)) { return true; }
+                            if (H145G05_SAFE_OMIT_MAP_CALLEES.has(cm) || /^safe[A-Z]/.test(cm) || (cm === 'json') || (cm === 'omit')) { return true; }
                         }
                         if ((p.expression?.kind === SyntaxKind.PropertyAccessExpression)
                             && (p.expression.expression?.kind === SyntaxKind.Identifier) && (p.expression.expression.text === 'Object')
@@ -4888,7 +4896,7 @@ export function installH145G05 (goTranspiler: any): void {
                 if (okOmit) {
                     const arg0Text = go.printNode(arg0, 0).trim();
                     if (!arg0Text.includes('\n')) {
-                        return recordPlan(go, declaration, { 'kind': 'omitDict', 'goType': H145G05_MAP_TYPE, arg0IsMap, arg0Text, 'restArgs': init.arguments.slice(1) });
+                        return recordPlan(go, declaration, { 'kind': 'omitDict', 'goType': H145G05_MAP_TYPE, 'arg0IsMap': true, arg0Text, 'restArgs': init.arguments.slice(1) });
                     }
                 }
             }
@@ -4926,7 +4934,8 @@ export function installH145G05 (goTranspiler: any): void {
                         const cText = go.printNode(cNode, 0).trim();
                         if (!cText.includes('\n')) {
                             futureDecls.add(declaration);
-                            return recordPlan(go, declaration, { 'kind': 'mapFuture', 'goType': '*Future', 'containerText': cText, key, 'rebinds': futureRebinds });
+                            const futureType = h145g05IsWsOrPredSource(declaration) ? '*ccxt.Future' : '*Future';
+                            return recordPlan(go, declaration, { 'kind': 'mapFuture', 'goType': futureType, 'containerText': cText, key, 'rebinds': futureRebinds });
                         }
                     }
                 }
@@ -4952,7 +4961,8 @@ export function installH145G05 (goTranspiler: any): void {
                         const cText = go.printNode(cNode, 0).trim();
                         if (!cText.includes('\n')) {
                             arrayCacheDecls.add(declaration);
-                            return recordPlan(go, declaration, { 'kind': 'mapArrayCache', 'goType': '*ArrayCache', 'containerText': cText, key });
+                            const cacheType = h145g05IsWsOrPredSource(declaration) ? '*ccxt.ArrayCache' : '*ArrayCache';
+                            return recordPlan(go, declaration, { 'kind': 'mapArrayCache', 'goType': cacheType, 'containerText': cText, key });
                         }
                     }
                 }
@@ -5015,6 +5025,34 @@ export function installH145G05 (goTranspiler: any): void {
                 }
                 if (allNumSafe) {
                     return recordPlan(go, declaration, { 'kind': 'safeCallAssert', 'goType': H145G05_LIST_TYPE });
+                }
+            }
+        }
+        // 5b. SafeValue(map, key, mapDefault) -> map[string]any when all uses are map-safe reads
+        if ((callee === 'safeValue') && (argc === 3) && (uses.length > 0) && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name)) {
+            const cNode = h145g05Unwrap(init.arguments[0]);
+            const kNode = h145g05Unwrap(init.arguments[1]);
+            const dNode = h145g05Unwrap(init.arguments[2]);
+            const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
+            if (noRebind && h145g05IsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache) && h145g05IsIdent(dNode) && h145g05ExprIsMap(go, dNode, planCache)) {
+                const key = h145g05KeySpec(go, kNode, planCache);
+                const cText = go.printNode(cNode, 0).trim();
+                const dText = go.printNode(dNode, 0).trim();
+                let sawStrSafe = false;
+                const okMapDef = uses.every((n: any) => {
+                    const p = n.parent;
+                    if (go.goIsNilComparisonOperand(n, p)) { return true; }
+                    if ((p?.kind === SyntaxKind.CallExpression) && (p.arguments?.length >= 2) && (p.arguments[0] === n) && h145g05IsThisCall(p)) {
+                        const cm = String(p.expression.name?.text ?? '');
+                        if (/^safe[A-Z]/.test(cm) && (h145g05Unwrap(p.arguments[1])?.kind === SyntaxKind.StringLiteral)) {
+                            sawStrSafe = true;
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                if (okMapDef && sawStrSafe && (key !== undefined) && !cText.includes('\n') && !dText.includes('\n')) {
+                    return recordPlan(go, declaration, { 'kind': 'mapKeyAssert', 'goType': H145G05_MAP_TYPE, 'containerText': cText, key, 'defKind': 'mapIdent', 'defText': dText });
                 }
             }
         }
@@ -5154,17 +5192,46 @@ export function installH145G05 (goTranspiler: any): void {
         const printed = prev.call(this, node, identation);
         const callee = node?.expression;
         if ((typeof printed === 'string') && (callee?.kind === SyntaxKind.PropertyAccessExpression)
-            && (callee.expression?.kind === SyntaxKind.Identifier)
-            && ((callee.name?.text === 'resolve') || (callee.name?.text === 'reject'))) {
+            && (callee.expression?.kind === SyntaxKind.Identifier)) {
             const decl = this.goSymbolValueDecl(callee.expression);
-            if ((decl !== undefined) && futureDecls.has(decl)) {
+            if ((decl !== undefined) && ((callee.name?.text === 'resolve') || (callee.name?.text === 'reject')) && futureDecls.has(decl)) {
                 const recv = this.printNode(callee.expression, 0).trim();
                 for (const needle of [ `${recv}.(*Future).`, `${recv}.(*ccxt.Future).` ]) {
                     if (printed.includes(needle)) { return printed.replace(needle, `${recv}.`); }
                 }
             }
+            if ((decl !== undefined) && (callee.name?.text === 'append') && arrayCacheDecls.has(decl)) {
+                const recv = this.printNode(callee.expression, 0).trim();
+                for (const needle of [ `${recv}.(Appender).`, `${recv}.(ccxt.Appender).` ]) {
+                    if (printed.includes(needle)) { return printed.replace(needle, `${recv}.`); }
+                }
+            }
         }
         return printed;
+    });
+
+    h145g05InstAround(goTranspiler, 'printCondition', function (this: any, prev, node, identation) {
+        const inNode = (node?.kind === SyntaxKind.ParenthesizedExpression) ? node.expression : node;
+        if ((inNode?.kind === SyntaxKind.BinaryExpression) && (inNode.operatorToken?.kind === SyntaxKind.InKeyword)) {
+            const right = h145g05Unwrap(inNode.right);
+            if (h145g05IsIdent(right)) {
+                const rDecl = this.goSymbolValueDecl(right);
+                if ((rDecl !== undefined) && emittedDispatchTables.has(rDecl)) {
+                    const k = h145g05KeySpec(this, inNode.left, planCache);
+                    const tbl = this.printNode(right, 0).trim();
+                    if (k !== undefined) {
+                        let expr: string | undefined = undefined;
+                        if ((k.kind === 'lit') || (k.kind === 'str')) { expr = `${tbl}[${k.text}] != 0`; }
+                        else if (k.kind === 'ptr') { expr = `${k.text} != nil && ${tbl}[*${k.text}] != 0`; }
+                        if (expr !== undefined) {
+                            const wrapped = (inNode === node) ? expr : `(${expr})`;
+                            return `${this.getIden(identation)}${this.goControlClauseParens(node, wrapped)}`;
+                        }
+                    }
+                }
+            }
+        }
+        return prev.call(this, node, identation);
     });
 
     h145g05InstAround(goTranspiler, 'printBinaryExpression', function (this: any, prev, node, identation) {
@@ -5367,14 +5434,17 @@ export function installH145G05 (goTranspiler: any): void {
                 const v = this.printNode(expr.left, 0).trim();
                 if ((plan.kind === 'mapFuture') && plan.rebinds?.has(expr)) {
                     const r = plan.rebinds.get(expr);
-                    return this.printNodeCommentsIfAny(node, identation, h145g05EmitKeyedMapRead(ind, tab, v, false, '*Future', r.containerText, r.key, scopeText, false));
+                    return this.printNodeCommentsIfAny(node, identation, h145g05EmitKeyedMapRead(ind, tab, v, false, plan.goType, r.containerText, r.key, scopeText, false));
                 }
                 if (plan.rebindSpecs?.has(expr)) {
                     const wSpec = plan.rebindSpecs.get(expr);
                     if (wSpec.kind === 'assertRebind') {
                         const rhs = this.printNode(wSpec.rhsNode, identation).trimStart();
                         if (!rhs.includes('\n')) {
-                            return this.printNodeCommentsIfAny(node, identation, `${ind}${v}, _ = ${rhs}.(${plan.goType})`);
+                            const ru = h145g05Unwrap(wSpec.rhsNode);
+                            const alreadyTyped = ((plan.goType === H145G05_MAP_TYPE) && h145g05ExprIsMap(this, ru, planCache))
+                                || ((plan.goType === H145G05_LIST_TYPE) && h145g05ExprIsSlice(this, ru, planCache));
+                            return this.printNodeCommentsIfAny(node, identation, alreadyTyped ? `${ind}${v} = ${rhs}` : `${ind}${v}, _ = ${rhs}.(${plan.goType})`);
                         }
                     } else {
                         return this.printNodeCommentsIfAny(node, identation, h145g05FormatExtRead(this, wSpec, v, ind, false, scope));
@@ -5595,7 +5665,7 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
     if (plan.kind === 'mapKeyAssert') {
         emitKeyLookup(plan.containerText, plan.key, dstVar, goType, ind);
     } else if (plan.kind === 'anyMapKeyAssert') {
-        const mVar = h145g05FreshName(plan.containerText + 'Map', scopeText, v);
+        const mVar = h145g05FreshName(plan.containerText + 'Dict', scopeText, v);
         lines.push(`${ind}if ${mVar}, ok := ${plan.containerText}.(map[string]any); ok {`);
         emitKeyLookup(mVar, plan.key, dstVar, goType, ind + tab);
         lines.push(`${ind}}`);
@@ -5629,7 +5699,7 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
         lines.push(`${ind}${tab}${dstVar}, _ = ${lVar}[${plan.idx}].(${goType})`);
         lines.push(`${ind}}`);
     } else if (plan.kind === 'nestedList0Any') {
-        const mVar = h145g05FreshName(plan.containerText + 'Map', scopeText, v);
+        const mVar = h145g05FreshName(plan.containerText + 'Dict', scopeText, v);
         const lVar = h145g05FreshName('valList', scopeText, v);
         lines.push(`${ind}if ${mVar}, ok := ${plan.containerText}.(map[string]any); ok {`);
         lines.push(`${ind}${tab}var ${lVar} []any`);
@@ -5639,7 +5709,7 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
         lines.push(`${ind}${tab}}`);
         lines.push(`${ind}}`);
     } else if (plan.kind === 'nestedDictListAny') {
-        const mVar = h145g05FreshName(plan.containerText + 'Map', scopeText, v);
+        const mVar = h145g05FreshName(plan.containerText + 'Dict', scopeText, v);
         const dVar = h145g05FreshName('innerDict', scopeText, v);
         lines.push(`${ind}if ${mVar}, ok := ${plan.containerText}.(map[string]any); ok {`);
         lines.push(`${ind}${tab}var ${dVar} map[string]any`);
