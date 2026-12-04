@@ -17933,8 +17933,11 @@ function h145r04OptOf(k: H144R04Kind): H144R04Kind | undefined {
     return undefined;
 }
 function h145r04LookupRawType(fnSig: string, beforeBody: string, ident: string): string | undefined {
-    const decls = [...beforeBody.matchAll(new RegExp(`\\blet (?:mut )?${ident}\\s*:\\s*([^=;\n]+?)\\s*=`, 'g'))];
-    if (decls.length > 0) return decls[decls.length - 1][1].trim();
+    const decls = [...beforeBody.matchAll(new RegExp(`\\blet (?:mut )?${ident}(?:\\s*:\\s*([^=;\n]+?))?\\s*=`, 'g'))];
+    if (decls.length > 0) {
+        const lastTy = decls[decls.length - 1][1];
+        return lastTy !== undefined ? lastTy.trim() : undefined;
+    }
     const pm = new RegExp(`[(,]\\s*(?:mut )?${ident}\\s*:\\s*([^,)]+)`).exec(fnSig);
     return pm !== null ? pm[1].trim() : undefined;
 }
@@ -17943,6 +17946,11 @@ function h145r04LookupKind(
     selfVar?: { name: string, kind: H144R04Kind }
 ): H144R04Kind | undefined {
     if (selfVar !== undefined && ident === selfVar.name) return selfVar.kind;
+    const decls = [...beforeBody.matchAll(new RegExp(`\\blet (?:mut )?${ident}(?:\\s*:\\s*([^=;\n]+?))?\\s*=`, 'g'))];
+    if (decls.length > 0) {
+        const lastTy = decls[decls.length - 1][1];
+        return lastTy !== undefined ? h144r04ParseTypeStr(lastTy.trim()) : undefined;
+    }
     return h144r04LookupIdentKind(fnSig, beforeBody, ident);
 }
 function h145r04IsDictExpr(
@@ -19332,6 +19340,8 @@ function h145r04SelfTest(): string[] {
     const noDoubleFrom = hdr + '    fn f(&self, a: Option<i64>) -> Value {\n        let x: Value = Value::from(a);\n        return Value::from(x.clone());\n    }\n';
     const ndfOut = h145r04TypeValueAndSafeLocals(noDoubleFrom);
     ok(ndfOut.includes('let x: Option<i64> = a;') && ndfOut.includes('return Value::from(x);') && !ndfOut.includes('Value::from(Value::'), 'Value::from(x.clone()) avoids double Value::from');
+    const shadowedParam = hdr + '    pub async fn f(&mut self, timeout: Option<i64>) -> Value {\n        let timeout = Value::Null;\n        let mut x: Value = Value::Int(0);\n        x = timeout;\n        return x;\n    }\n';
+    ok(h145r04TypeValueAndSafeLocals(shadowedParam) === shadowedParam, 'untyped local shadowing typed param is not misread');
     const dynKept = hdr + '    fn f(&self, x: &crate::value::Dict) -> Value {\n        let v: Value = self.safe_value_k(x, "k", &[]);\n        return v;\n    }\n';
     ok(h145r04TypeValueAndSafeLocals(dynKept) === dynKept, 'dynamic safe_value_k kept untyped');
     return problems;
