@@ -21947,3 +21947,534 @@ export function installJavaH143J06ParenAndNullLocals (transpiler) {
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
+// ---- H144-J04: parenthesized await (watch/watchMultiple) and indexed-element container Java locals
+const H144J04_TEST_PATH = /[\\/]ts[\\/]src[\\/]test[\\/]/;
+const H144J04_MAP_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
+const H144J04_LIST_LIST_TYPE = 'java.util.List<java.util.List<Object>>';
+const H144J04_SAFE_KEY_CALLS = new Set ([
+    'safeString', 'safeString2', 'safeStringLower', 'safeStringLower2', 'safeStringUpper', 'safeStringUpper2',
+    'safeInteger', 'safeInteger2', 'safeIntegerProduct', 'safeIntegerProduct2',
+    'safeNumber', 'safeNumber2', 'safeNumberOmitZero', 'safeFloat', 'safeFloat2',
+    'safeBool', 'safeBool2', 'safeDict', 'safeDict2', 'safeList', 'safeList2',
+    'safeValue', 'safeValue2', 'safeTimestamp', 'safeTimestamp2',
+    'safeStringN', 'safeDictN', 'safeListN', 'safeIntegerN', 'safeNumberN', 'safeBoolN', 'safeValueN',
+]);
+const H144J04_WS_MAP_ANNOTATIONS = new Set ([
+    'FundingRate', 'Tickers', 'Balances', 'Order', 'Trade', 'MarginModification', 'Leverage', 'Position',
+]);
+const H144J04_WS_TICKER_METHODS = new Set ([
+    'watchTickers', 'watchMarkPrices', 'watchBidsAsks', 'watchFundingRates', 'watchFundingRate',
+]);
+const H144J04_WS_ORDER_METHODS = new Set ([
+    'createOrderWs', 'createOrdersWs', 'editOrderWs', 'cancelOrderWs', 'cancelOrdersWs', 'cancelAllOrdersWs',
+]);
+const H144J04_INCOMPAT_TS_TYPES = new Set ([ 'string', 'number', 'boolean', 'Str', 'Int', 'Num', 'Bool' ]);
+function h144j04FitsLineLimit (before, after, at) {
+    const start = before.lastIndexOf ('\n', at) + 1;
+    const oldEnd = before.indexOf ('\n', at);
+    const newEnd = after.indexOf ('\n', at);
+    const oldLine = before.slice (start, oldEnd === -1 ? before.length : oldEnd);
+    const newLine = after.slice (start, newEnd === -1 ? after.length : newEnd);
+    return !(shortenJavaReferences (oldLine).source.length <= 400 && shortenJavaReferences (newLine).source.length > 400);
+}
+function h144j04IsBaseCall (printer, call) {
+    if (!isThisCall (call)) { return false; }
+    const sigFile = resolvedSignatureFile (printer, call) ?? '';
+    if (BASE_SOURCE_FILE.test (sigFile)) { return true; }
+    try {
+        const symDecl = printer.getChecker ().getSymbolAtLocation (call.expression)?.valueDeclaration?.resolve ();
+        const propFile = String (symDecl?.getSourceFile?. ()?.fileName ?? '');
+        if (BASE_SOURCE_FILE.test (propFile)) { return true; }
+    } catch (e) { /* fall through */ }
+    return false;
+}
+function h144j04HasSafeListResolveData (sourceFile) {
+    let found = false;
+    const visit = (node) => {
+        if (found) { return; }
+        if (ts.isMethodDeclaration (node) && ts.isIdentifier (node.name) && node.name.text === 'resolveData' && node.body !== undefined) {
+            const scan = (inner) => {
+                if (found) { return; }
+                if (isThisCall (inner) && inner.expression.name.text === 'safeList') { found = true; return; }
+                ts.forEachChild (inner, scan);
+            };
+            scan (node.body);
+            return;
+        }
+        ts.forEachChild (node, visit);
+    };
+    visit (sourceFile);
+    return found;
+}
+function h144j04ParamAccepts (rawType, targetType) {
+    if (rawType === undefined || rawType === null) { return true; }
+    const t = String (rawType).replace (/^final\s+/, '').trim ();
+    if (t === '' || t === 'Object' || t === 'java.lang.Object') { return true; }
+    const compact = t.replace (/\s+/g, '');
+    if (targetType === JAVA_MAP_TYPE) {
+        return /^(?:java\.util\.)?Map<(?:String,Object|\?,\?)>$/.test (compact);
+    }
+    if (targetType === JAVA_LIST_LOCAL_TYPE) {
+        return /^(?:java\.util\.)?List<(?:Object|\?)>$/.test (compact);
+    }
+    return false;
+}
+function h144j04UsesCompatible (printer, declaration, scope, targetType) {
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return false; }
+    const sourceName = String (declaration.name.text);
+    const printedName = printer.printNode (declaration.name, 0);
+    const badCastRe = targetType === JAVA_MAP_TYPE
+        ? new RegExp (`\\((?:String|Boolean|Long|Double|Integer|Number|(?:java\\.util\\.)?(?:List|ArrayList)[^)]*)\\)\\s*\\(?${printedName}\\b`)
+        : new RegExp (`\\((?:String|Boolean|Long|Double|Integer|Number|(?:java\\.util\\.)?(?:Map|HashMap)[^)]*)\\)\\s*\\(?${printedName}\\b`);
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        if (enclosingFunction (n) !== scope) { return false; }
+        const host = unwrapParensUp (n);
+        const parent = host.parent;
+        if (parent === undefined) { continue; }
+        if (ts.isBinaryExpression (parent)) {
+            const op = parent.operatorToken.kind;
+            if (parent.left === host && (op === ts.SyntaxKind.EqualsToken || (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment))) {
+                return false;
+            }
+            if (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.InstanceOfKeyword) { return false; }
+        }
+        if (ts.isTypeOfExpression (parent)) { return false; }
+        if (ts.isConditionalExpression (parent) && parent.condition !== host) {
+            const other = unwrapParens (parent.whenTrue === host ? parent.whenFalse : parent.whenTrue);
+            if (!isNullishInitializer (other)) { return false; }
+        }
+        if (ts.isCallExpression (parent)) {
+            const at = parent.arguments.indexOf (host);
+            if (at !== -1) {
+                try {
+                    const sig = checker.getResolvedSignature (parent);
+                    const decl = sig?.declaration?.resolve ();
+                    const param = decl?.parameters?.[at];
+                    if (param !== undefined && param.dotDotDotToken === undefined) {
+                        const pt = param.initializer !== undefined
+                            ? printer.javaOptionalParameterType?. (param)
+                            : printer.javaNativeParameterType?. (param);
+                        if (!h144j04ParamAccepts (pt, targetType)) { return false; }
+                    }
+                } catch (e) { /* fall through */ }
+                try {
+                    const cp = String (printer.printNode (parent, 0));
+                    if (badCastRe.test (cp)) { return false; }
+                } catch (e) { /* fall through */ }
+            }
+        }
+    }
+    return true;
+}
+function h144j04MethodPromiseReturn (scope) {
+    if (!ts.isMethodDeclaration (scope) || scope.type === undefined || !ts.isTypeReferenceNode (scope.type)
+        || !ts.isIdentifier (scope.type.typeName) || scope.type.typeName.text !== 'Promise' || scope.type.typeArguments?.length !== 1) {
+        return undefined;
+    }
+    return scope.type.typeArguments[0];
+}
+function h144j04ChooseWsReceiveType (printer, declaration, scope, rhs) {
+    const method = wsReceiveCall (declaration);
+    if (method === undefined) { return undefined; }
+    const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
+    if (!/[\\/](pro|prediction)[\\/]/.test (fileName) || H144J04_TEST_PATH.test (fileName)) { return undefined; }
+    if (!rhs.trimEnd ().replace (/;$/, '').endsWith (').join()')) { return undefined; }
+    if (!ts.isMethodDeclaration (scope) || !ts.isIdentifier (scope.name)) { return undefined; }
+    // Methods carrying an isUnsubscribe flag can resolve boolean/control values on the unsubscribe branch
+    if ((scope.parameters ?? []).some ((p) => ts.isIdentifier (p.name) && p.name.text === 'isUnsubscribe')) { return undefined; }
+    const sourceName = String (declaration.name.text);
+    const index = dataflowIndex (printer, scope);
+    if (index === undefined || (index.bindingCounts.get (sourceName) ?? 0) !== 1 || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)) {
+        return undefined;
+    }
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return undefined; }
+    const uses = [];
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        uses.push (n);
+    }
+    let candidate;
+    if (declaration.type !== undefined) {
+        if (ts.isArrayTypeNode (declaration.type)) {
+            candidate = JAVA_LIST_LOCAL_TYPE;
+        } else if (ts.isTypeReferenceNode (declaration.type) && ts.isIdentifier (declaration.type.typeName)) {
+            const tn = declaration.type.typeName.text;
+            if (tn === 'List') { candidate = JAVA_LIST_LOCAL_TYPE; }
+            else if (H144J04_WS_MAP_ANNOTATIONS.has (tn)) { candidate = JAVA_MAP_TYPE; }
+        }
+    }
+    const methodName = scope.name.text;
+    if (candidate === undefined) {
+        const promArg = h144j04MethodPromiseReturn (scope);
+        const directlyReturned = uses.some ((n) => {
+            const h = unwrapParensUp (n);
+            const p = h.parent;
+            if (p !== undefined && ts.isReturnStatement (p) && p.expression === h) { return true; }
+            return p !== undefined && ts.isAsExpression (p) && p.parent !== undefined && ts.isReturnStatement (p.parent) && p.parent.expression === p;
+        });
+        if (directlyReturned && promArg !== undefined) {
+            if (ts.isTypeReferenceNode (promArg) && ts.isIdentifier (promArg.typeName)
+                && (promArg.typeName.text === 'Ticker' || promArg.typeName.text === 'Balances')) {
+                candidate = JAVA_MAP_TYPE;
+            } else if (methodName === 'watchPositions' && ts.isArrayTypeNode (promArg)) {
+                candidate = JAVA_LIST_LOCAL_TYPE;
+            }
+        }
+    }
+    if (candidate === undefined && H144J04_WS_TICKER_METHODS.has (methodName)) {
+        const tickerUse = uses.some ((n) => {
+            const h = unwrapParensUp (n);
+            const p = h.parent;
+            if (p === undefined) { return false; }
+            if (ts.isCallExpression (p) && isThisCall (p) && p.arguments[0] === h) {
+                const fn = p.expression.name.text;
+                if (fn === 'safeString' && p.arguments.length >= 2 && ts.isStringLiteral (unwrapParens (p.arguments[1])) && unwrapParens (p.arguments[1]).text === 'symbol') { return true; }
+                if (fn === 'filterByArrayTickers') { return true; }
+            }
+            if (ts.isBinaryExpression (p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken && p.right === h && ts.isElementAccessExpression (p.left)) {
+                return methodName === 'watchBidsAsks';
+            }
+            return false;
+        });
+        if (tickerUse) { candidate = JAVA_MAP_TYPE; }
+    }
+    if (candidate === undefined && methodName === 'fetchOrderBookWs') {
+        const obExtend = uses.some ((n) => {
+            const h = unwrapParensUp (n);
+            const p = h.parent;
+            return p !== undefined && ts.isCallExpression (p) && isThisCall (p) && p.expression.name.text === 'extend' && p.arguments[0] === h;
+        });
+        if (obExtend) { candidate = JAVA_MAP_TYPE; }
+    }
+    if (candidate === undefined && H144J04_WS_ORDER_METHODS.has (methodName) && !h144j04HasSafeListResolveData (declaration.getSourceFile ())) {
+        const dictOrderUse = uses.some ((n) => {
+            const h = unwrapParensUp (n);
+            const p = h.parent;
+            if (p === undefined) { return false; }
+            if (ts.isCallExpression (p) && isThisCall (p)) {
+                const fn = p.expression.name.text;
+                if ((fn === 'safeDict' || fn === 'safeInteger') && p.arguments[0] === h && p.arguments.length >= 2 && ts.isStringLiteral (unwrapParens (p.arguments[1]))) { return true; }
+                if (fn === 'deepExtend' && p.arguments[0] === h) { return true; }
+                if (fn === 'extend' && p.arguments.length === 2 && p.arguments[1] === h && ts.isObjectLiteralExpression (unwrapParens (p.arguments[0]))) { return true; }
+            }
+            if (ts.isArrayLiteralExpression (p) && p.elements.length === 1 && p.parent !== undefined && ts.isCallExpression (p.parent) && isThisCall (p.parent) && p.parent.expression.name.text === 'parseOrders') {
+                return true;
+            }
+            if (ts.isPropertyAssignment (p) && p.initializer === h && ts.isStringLiteral (p.name) && p.name.text === 'info') {
+                return true;
+            }
+            return false;
+        });
+        if (dictOrderUse) { candidate = JAVA_MAP_TYPE; }
+    }
+    if (candidate === undefined) { return undefined; }
+    if (dataflowTypeTokenCollides (index, candidate) || literalTypeTokenShadowed (scope, candidate)) { return undefined; }
+    const idMap = identifierIndex (scope);
+    if (idMap.has ('java') || idMap.has ('io')) { return undefined; }
+    const isProFile = /[\\/]pro[\\/]/.test (fileName);
+    if (!isSafeToNarrow (printer, declaration, sourceName, candidate, isProFile, { ownBinding: true, writeOnly: true, noCastAssertions: true })) {
+        return undefined;
+    }
+    if (!h144j04UsesCompatible (printer, declaration, scope, candidate)) { return undefined; }
+    return { method, type: candidate };
+}
+function h144j04ClassifyElemDecl (printer, elemDecl, scope) {
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (elemDecl.name);
+    if (own === undefined) { return { mapEv: 0, listEv: 0, mapContra: true, listContra: true }; }
+    if (elemDecl.type !== undefined) {
+        const raw = String (elemDecl.type.getText?. () ?? '').trim ();
+        if (H144J04_INCOMPAT_TS_TYPES.has (raw)) { return { mapEv: 0, listEv: 0, mapContra: true, listContra: true }; }
+    }
+    const sourceName = String (elemDecl.name.text);
+    let mapEv = 0;
+    let listEv = 0;
+    let mapContra = false;
+    let listContra = false;
+    let hasSafeBool = false;
+    let returnsMarket = false;
+    const promRet = ts.isMethodDeclaration (scope) && scope.type !== undefined ? String (scope.type.getText?. () ?? '').trim () : '';
+    const isMarketMethod = promRet === 'MarketInterface' || promRet === 'Market';
+    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
+        if (n === elemDecl.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        if (enclosingFunction (n) !== scope) { mapContra = true; listContra = true; break; }
+        const host = unwrapParensUp (n);
+        const parent = host.parent;
+        if (parent === undefined) { continue; }
+        if (ts.isBinaryExpression (parent) && parent.left === host
+            && (parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+                || (parent.operatorToken.kind >= ts.SyntaxKind.FirstCompoundAssignment && parent.operatorToken.kind <= ts.SyntaxKind.LastCompoundAssignment))) {
+            mapContra = true; listContra = true; break;
+        }
+        if (ts.isTypeOfExpression (parent)) { mapContra = true; listContra = true; break; }
+        if (ts.isAsExpression (parent) || ts.isTypeAssertionExpression (parent)) {
+            const atxt = String (parent.type?.getText?. () ?? '').trim ();
+            if (H144J04_INCOMPAT_TS_TYPES.has (atxt)) { mapContra = true; listContra = true; }
+            if (atxt === 'List' || atxt.endsWith ('[]')) { mapContra = true; }
+            if (atxt === 'Dict' || atxt === 'MarketInterface') { listContra = true; }
+        }
+        if (ts.isPropertyAccessExpression (parent) && parent.expression === host) {
+            const prop = String (parent.name.text);
+            if (prop === 'length' || prop === 'push' || prop === 'slice' || prop === 'join') { mapContra = true; }
+        }
+        if (ts.isElementAccessExpression (parent) && parent.expression === host) {
+            const key = unwrapParens (parent.argumentExpression);
+            if (key !== undefined && ts.isNumericLiteral (key)) { mapContra = true; }
+            if (key !== undefined && ts.isStringLiteral (key)) { listContra = true; }
+        }
+        if (ts.isCallExpression (parent)) {
+            const at = parent.arguments.indexOf (host);
+            if (at === 0 && isThisCall (parent)) {
+                const fn = String (parent.expression.name.text);
+                if (fn === 'isArray') { mapContra = true; }
+                if (fn === 'extend' || fn === 'deepExtend' || fn === 'omit') { listContra = true; }
+                if (H144J04_SAFE_KEY_CALLS.has (fn) && parent.arguments.length >= 2) {
+                    const k = unwrapParens (parent.arguments[1]);
+                    if (k !== undefined && ts.isStringLiteral (k)) { mapEv++; listContra = true; }
+                    else if (k !== undefined && ts.isNumericLiteral (k)) { listEv++; mapContra = true; }
+                    else if (fn === 'safeBool') { hasSafeBool = true; }
+                }
+            } else if (at === 0 && ts.isPropertyAccessExpression (parent.expression)
+                && ts.isIdentifier (parent.expression.expression) && parent.expression.expression.text === 'Array'
+                && parent.expression.name.text === 'isArray') {
+                mapContra = true;
+            } else if (at >= 1 && isThisCall (parent) && (parent.expression.name.text === 'extend' || parent.expression.name.text === 'deepExtend')) {
+                listContra = true;
+            }
+        }
+        if (ts.isReturnStatement (parent) && parent.expression === host && isMarketMethod) {
+            returnsMarket = true;
+        }
+    }
+    if (hasSafeBool && returnsMarket && !mapContra) { mapEv++; }
+    return { mapEv, listEv, mapContra, listContra };
+}
+function h144j04InlineReadCheck (printer, access, scope) {
+    const host = unwrapParensUp (access);
+    const parent = host.parent;
+    if (parent === undefined) { return { mapOk: false, listOk: false }; }
+    if (ts.isReturnStatement (parent) && parent.expression === host) {
+        const promRet = ts.isMethodDeclaration (scope) && scope.type !== undefined ? String (scope.type.getText?. () ?? '').trim () : '';
+        if (promRet === 'MarketInterface' || promRet === 'Market' || promRet === 'Dict') { return { mapOk: true, listOk: false }; }
+        return { mapOk: false, listOk: false };
+    }
+    if (ts.isCallExpression (parent) && isThisCall (parent) && parent.arguments[0] === host) {
+        const fn = String (parent.expression.name.text);
+        if (H144J04_SAFE_KEY_CALLS.has (fn) && parent.arguments.length >= 2) {
+            const k = unwrapParens (parent.arguments[1]);
+            if (k !== undefined && ts.isStringLiteral (k)) { return { mapOk: true, listOk: false }; }
+            if (k !== undefined && ts.isNumericLiteral (k)) { return { mapOk: false, listOk: true }; }
+        }
+        if (fn.startsWith ('parse')) { return { mapOk: true, listOk: true }; }
+    }
+    if (ts.isBinaryExpression (parent)) {
+        const op = parent.operatorToken.kind;
+        if ((op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken
+            || op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken)
+            && isNullishInitializer (parent.left === host ? parent.right : parent.left)) {
+            return { mapOk: true, listOk: true };
+        }
+    }
+    return { mapOk: false, listOk: false };
+}
+function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
+    const init = unwrapParens (declaration.initializer);
+    if (init === undefined || !isThisCall (init) || init.arguments.some ((a) => ts.isSpreadElement (a))) { return undefined; }
+    const callee = String (init.expression.name.text);
+    if (callee === 'safeList' || callee === 'safeList2') {
+        const defAt = callee === 'safeList' ? 2 : 3;
+        if (init.arguments.length !== defAt + 1) { return undefined; }
+        const def = unwrapParens (init.arguments[defAt]);
+        if (def === undefined || !ts.isArrayLiteralExpression (def) || def.elements.length !== 0) { return undefined; }
+        if (!rhs.startsWith (`this.${callee}(`) || !h144j04IsBaseCall (printer, init)) { return undefined; }
+    } else if (callee === 'toArray') {
+        if (init.arguments.length !== 1 || !rhs.startsWith ('this.toArray(') || !h144j04IsBaseCall (printer, init)) { return undefined; }
+    } else {
+        return undefined;
+    }
+    const sourceName = String (declaration.name.text);
+    const index = dataflowIndex (printer, scope);
+    if (index === undefined || (index.bindingCounts.get (sourceName) ?? 0) !== 1 || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)) {
+        return undefined;
+    }
+    const idMap = identifierIndex (scope);
+    if (idMap.has ('java')) { return undefined; }
+    const checker = printer.getChecker ();
+    const own = checker.getSymbolAtLocation (declaration.name);
+    if (own === undefined) { return undefined; }
+    const elemDecls = [];
+    const inlineReads = [];
+    for (const n of idMap.get (sourceName) ?? []) {
+        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
+        if (enclosingFunction (n) !== scope) { return undefined; }
+        const host = unwrapParensUp (n);
+        const parent = host.parent;
+        if (parent === undefined) { return undefined; }
+        if (ts.isPropertyAccessExpression (parent) && parent.expression === host && parent.name.text === 'length'
+            && !(parent.parent !== undefined && ts.isBinaryExpression (parent.parent) && parent.parent.left === parent && ASSIGNMENT_OPERATORS.includes (parent.parent.operatorToken.kind))) {
+            continue;
+        }
+        if (ts.isBinaryExpression (parent)
+            && (parent.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || parent.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+                || parent.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken || parent.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken)
+            && isNullishInitializer (parent.left === host ? parent.right : parent.left)) {
+            continue;
+        }
+        if (ts.isCallExpression (parent) && isThisCall (parent) && parent.arguments[0] === host
+            && (H144J04_SAFE_KEY_CALLS.has (parent.expression.name.text) || parent.expression.name.text === 'isArray')
+            && h144j04IsBaseCall (printer, parent)) {
+            continue;
+        }
+        if (ts.isElementAccessExpression (parent) && parent.expression === host) {
+            const outer = unwrapParensUp (parent).parent;
+            if (outer === undefined || outer.kind === ts.SyntaxKind.DeleteExpression
+                || (ts.isCallExpression (outer) && outer.expression === unwrapParensUp (parent))
+                || (ts.isBinaryExpression (outer) && outer.left === unwrapParensUp (parent) && ASSIGNMENT_OPERATORS.includes (outer.operatorToken.kind))) {
+                return undefined;
+            }
+            if (ts.isVariableDeclaration (outer) && outer.initializer === unwrapParensUp (parent)
+                && ts.isIdentifier (outer.name) && outer.parent?.declarations?.length === 1 && outer.parent?.parent?.kind !== ts.SyntaxKind.ForStatement) {
+                elemDecls.push (outer);
+            } else {
+                inlineReads.push (parent);
+            }
+            continue;
+        }
+        return undefined;
+    }
+    if (elemDecls.length === 0) { return undefined; }
+    let mapEv = 0;
+    let listEv = 0;
+    let mapContra = false;
+    let listContra = false;
+    for (const d of elemDecls) {
+        const c = h144j04ClassifyElemDecl (printer, d, scope);
+        mapEv += c.mapEv;
+        listEv += c.listEv;
+        if (c.mapContra) { mapContra = true; }
+        if (c.listContra) { listContra = true; }
+    }
+    for (const r of inlineReads) {
+        const c = h144j04InlineReadCheck (printer, r, scope);
+        if (!c.mapOk) { mapContra = true; }
+        if (!c.listOk) { listContra = true; }
+    }
+    let elemType;
+    let listType;
+    if (mapEv > 0 && !mapContra) {
+        elemType = JAVA_MAP_TYPE;
+        listType = H144J04_MAP_LIST_TYPE;
+    } else if (listEv > 0 && !listContra && mapEv === 0) {
+        elemType = JAVA_LIST_LOCAL_TYPE;
+        listType = H144J04_LIST_LIST_TYPE;
+    } else {
+        return undefined;
+    }
+    if (dataflowTypeTokenCollides (index, elemType) || literalTypeTokenShadowed (scope, elemType)
+        || dataflowTypeTokenCollides (index, JAVA_LIST_LOCAL_TYPE) || literalTypeTokenShadowed (scope, JAVA_LIST_LOCAL_TYPE)) {
+        return undefined;
+    }
+    const isProFile = /[\\/]pro[\\/]/.test (String (declaration.getSourceFile?. ()?.fileName ?? ''));
+    const safeElems = [];
+    for (const d of elemDecls) {
+        const en = String (d.name.text);
+        if (index.parameterNames.has (en) || index.blockedNames.has (en)) { continue; }
+        if (isSafeToNarrow (printer, d, en, elemType, isProFile, { ownBinding: true, writeOnly: true, noCastAssertions: true })
+            && h144j04UsesCompatible (printer, d, scope, elemType)) {
+            safeElems.push (d);
+        }
+    }
+    if (safeElems.length === 0) { return undefined; }
+    return { listType, elemType, safeElems };
+}
+export function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
+    const printer = transpiler?.javaTranspiler;
+    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH144J04Patched) { return; }
+    printer._javaH144J04Patched = true;
+    const typed = new WeakMap ();
+    const allowedElemDecls = new WeakMap ();
+    const upstream = printer.printVariableDeclarationList.bind (printer);
+    printer.printVariableDeclarationList = function (node, identation) {
+        const printed = upstream (node, identation);
+        const declaration = node?.declarations?.[0];
+        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
+            || declaration.initializer === undefined || node.parent?.kind === ts.SyntaxKind.ForStatement) {
+            return printed;
+        }
+        const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
+        if (H144J04_TEST_PATH.test (fileName)) { return printed; }
+        const iden = printer.getIden (identation);
+        const printedName = printer.printNode (declaration.name, 0);
+        const scope = enclosingFunction (declaration);
+        if (scope === undefined) { return printed; }
+        // 1. Narrow `List<Object>` safeList/toArray containers to `List<Map<String, Object>>` or `List<List<Object>>`
+        for (const listPrefix of [ JAVA_LIST_LOCAL_TYPE, 'List<Object>' ]) {
+            const listMarker = `${iden}${listPrefix} ${printedName} = `;
+            const lat = printed.lastIndexOf (listMarker);
+            if (lat !== -1 && (lat === 0 || printed[lat - 1] === '\n')) {
+                const rhs = printed.slice (lat + listMarker.length);
+                if (rhs.indexOf ('\n') === -1) {
+                    let info;
+                    try { info = h144j04ChooseIndexedContainer (printer, declaration, scope, rhs); } catch (e) { info = undefined; }
+                    if (info !== undefined) {
+                        const candidate = printed.slice (0, lat) + `${iden}${info.listType} ${printedName} = ${rhs}`;
+                        if (h144j04FitsLineLimit (printed, candidate, lat)) {
+                            for (const d of info.safeElems) { allowedElemDecls.set (d, info.elemType); }
+                            return candidate;
+                        }
+                    }
+                }
+                return printed;
+            }
+        }
+        const objMarker = `${iden}Object ${printedName} = `;
+        const at = printed.lastIndexOf (objMarker);
+        if (at === -1 || (at > 0 && printed[at - 1] !== '\n')) { return printed; }
+        const rhs = printed.slice (at + objMarker.length);
+        if (rhs.indexOf ('\n') !== -1) { return printed; }
+        // 2. Narrow `Object elem = (xs == null || ... ? null : xs.get(idx));` backed by a narrowed container
+        if (allowedElemDecls.has (declaration)) {
+            const elemType = allowedElemDecls.get (declaration);
+            const init = unwrapParens (declaration.initializer);
+            const trimmed = rhs.replace (/\/\/[^\n]*$/, '').trim ().replace (/;$/, '').trim ();
+            if (init !== undefined && ts.isElementAccessExpression (init) && !trimmed.includes ('((List<?>)')) {
+                try {
+                    const listExpr = printer.printNode (init.expression, 0);
+                    const idxExpr = printer.printNode (init.argumentExpression, 0);
+                    const expSigned = `(${listExpr} == null || ${idxExpr} < 0 || ${idxExpr} >= ${listExpr}.size() ? null : ${listExpr}.get(${idxExpr}))`;
+                    const expConst = `(${listExpr} == null || ${idxExpr} >= ${listExpr}.size() ? null : ${listExpr}.get(${idxExpr}))`;
+                    if (trimmed === expSigned || trimmed === expConst) {
+                        const candidate = printed.slice (0, at) + `${iden}${elemType} ${printedName} = ${rhs}`;
+                        if (h144j04FitsLineLimit (printed, candidate, at)) {
+                            typed.set (declaration, elemType);
+                            return candidate;
+                        }
+                    }
+                } catch (e) { /* fall through */ }
+            }
+            return printed;
+        }
+        // 3. Narrow `Object x = (this.watch*(...)).join();` via generic BaseExchange.<T>watch* witness
+        if (rhs.startsWith ('(this.watch(') || rhs.startsWith ('(this.watchMultiple(')) {
+            let wsInfo;
+            try { wsInfo = h144j04ChooseWsReceiveType (printer, declaration, scope, rhs); } catch (e) { wsInfo = undefined; }
+            if (wsInfo !== undefined) {
+                const prefix = `(this.${wsInfo.method}(`;
+                if (rhs.startsWith (prefix)) {
+                    const candidate = printed.slice (0, at) + `${iden}${wsInfo.type} ${printedName} = (this.<${wsInfo.type}>${wsInfo.method}(` + rhs.slice (prefix.length);
+                    if (h144j04FitsLineLimit (printed, candidate, at)) {
+                        typed.set (declaration, wsInfo.type);
+                        return candidate;
+                    }
+                }
+            }
+        }
+        return printed;
+    };
+    publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
+}
