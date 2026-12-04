@@ -4719,12 +4719,7 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.safeValueN(dictionaryOrList, keys, defaultValue) instanceof Boolean value ? value : (defaultValue instanceof Boolean fallback ? fallback : null);
     }
 
-    // Dict-only subclasses override the Map overload; list-capable subclasses override this Object front directly
-    @SuppressWarnings("unchecked")
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
-        if (parameters == null || parameters instanceof Map<?, ?>) {
-            return this.sign(path, api, method, (Map<String, Object>) parameters);
-        }
+    private Map<String, Object> signEmpty() {
         return new HashMap<String, Object>() {{
             put("url", null);
             put("method", null);
@@ -4733,13 +4728,29 @@ public class BaseExchange implements SharedExchangeSurface {
         }};
     }
 
-    protected Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters) {
-        return new HashMap<String, Object>() {{
-            put("url", null);
-            put("method", null);
-            put("headers", null);
-            put("body", null);
-        }};
+    private static final java.util.concurrent.ConcurrentHashMap<Class<?>, Boolean> SIGN_HAS_MAP_OVERRIDE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private boolean hasMapSignOverride() {
+        return SIGN_HAS_MAP_OVERRIDE.computeIfAbsent(this.getClass(), cls -> {
+            try {
+                return cls.getMethod("sign", String.class, List.class, String.class, Map.class).getDeclaringClass() != BaseExchange.class;
+            } catch (NoSuchMethodException e) {
+                return false;
+            }
+        });
+    }
+
+    // Dict-only subclasses override the Map overload; list-capable subclasses override this Object front directly
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+        if (this.hasMapSignOverride() && (parameters == null || parameters instanceof Map<?, ?>)) {
+            return this.sign(path, api, method, (Map<String, Object>) parameters);
+        }
+        return this.signEmpty();
+    }
+
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters) {
+        return this.sign(path, api, method, (Object) parameters);
     }
 
     // ------------------------------------------------------------------------

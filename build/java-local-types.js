@@ -890,6 +890,7 @@ const JAVA_CORE_DELIMITER = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCR
 export const JAVA_HAND_WRITTEN_PAIR_METHODS = [
     'handleOptionStringAndParams', 'handleOptionStringAndParams2', 'handleOptionBoolAndParams', 'handleOptionBoolAndParams2',
     'handleMarginModeAndParams', 'handleMarketTypeAndParams', 'handleSubTypeAndParams', 'handleUntilOption', 'handlePostOnly',
+    'sign',
 ];
 const javaCoreHandHeads = new Map ();
 const javaCoreProgramState = new WeakMap ();
@@ -22024,8 +22025,8 @@ function h144j05IdentDeclaredType (printer, id, typed) {
         if (own !== undefined) { return own; }
         if (ts.isParameterDeclaration (decl)) {
             return decl.initializer !== undefined
-                ? (printer.javaOptionalParameterType?.(decl) ?? printer.javaFixedParameterPrintedType?.(decl))
-                : (printer.javaFixedParameterPrintedType?.(decl) ?? printer.javaNativeParameterType?.(decl));
+                ? printer.javaOptionalParameterType?.(decl)
+                : printer.javaNativeParameterType?.(decl);
         }
     }
     try { return printer.javaDeclaredTypeOf?.(id); } catch (e) { return undefined; }
@@ -22126,7 +22127,7 @@ function h144j05ChooseLocalType (printer, declaration, typed) {
     if (ts.isCallExpression (init) && isThisCall (init) && init.expression.name.text === 'safeValue' && init.arguments.length === 2 && !init.arguments.some ((a) => ts.isSpreadElement (a))) {
         const recv = unwrapParens (init.arguments[0]);
         if (h144j05IsClientsField (printer, recv)) {
-            const target = 'io.github.ccxt.ws.Client';
+            const target = isProFile ? 'Client' : 'io.github.ccxt.Client';
             if (!dataflowTypeTokenCollides (index, target) && isSafeToNarrow (printer, declaration, name, target, isProFile, { ownBinding: siblings, noCastAssertions: true, writeOnly: true, skipInheritedAsyncGuard: true, writeOk: () => false })) {
                 return target;
             }
@@ -22195,6 +22196,16 @@ export function installJavaH144J05SafeAndContainerLocals (transpiler) {
         printer.javaOptionalParameterType = function (node) {
             if (h144j05IsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
             return upOptParam (node);
+        };
+    }
+    const upMapBinds = printer.javaBaseMapReturnBindsOverrides?.bind (printer);
+    if (upMapBinds !== undefined) {
+        printer.javaBaseMapReturnBindsOverrides = function (node, target) {
+            if (target === JAVA_STRUCTURE_TYPE && ts.isIdentifier (node?.name ?? {}) && node.name.text === 'sign'
+                && printer.javaTry (() => printer.getMethodOverride (node)) === undefined) {
+                return true;
+            }
+            return upMapBinds (node, target);
         };
     }
     const upBridges = printer.printOverrideBridges?.bind (printer);
