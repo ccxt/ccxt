@@ -928,7 +928,7 @@ public partial class bitvavo : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "market", (market.ContainsKey("id") ? market["id"] : null) },
@@ -1084,7 +1084,7 @@ public partial class bitvavo : Exchange
         //         }
         //     }
         //
-        return ccxt.BaseExchange.ToTradingFees(this.parseTradingFees(response));
+        return new ccxt.TradingFees(this.parseTradingFees(response));
     }
 
     public virtual Dictionary<string, object> parseTradingFees(object fees, IDictionary<string, object> market = null)
@@ -1146,7 +1146,7 @@ public partial class bitvavo : Exchange
         //         "maker": "0.0015"
         //     }
         //
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(response, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(response, market));
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null)
@@ -1380,7 +1380,7 @@ public partial class bitvavo : Exchange
         //     }
         //
         List<object> accounts = this.safeList(response, "items", new List<object>() {});
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(accounts));
+        return this.parseAccounts(accounts);
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
@@ -1455,7 +1455,7 @@ public partial class bitvavo : Exchange
         //         "createdAt": "1700000000000"
         //     }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(response, currency));
     }
 
     /**
@@ -1522,7 +1522,7 @@ public partial class bitvavo : Exchange
         //     }
         //
         List<object> items = this.safeList(response, "items", new List<object>() {});
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(items, currency, since, limit));
+        return this.parseTransfers(items, currency, since, limit);
     }
 
     /**
@@ -1563,7 +1563,7 @@ public partial class bitvavo : Exchange
         //         "createdAt": "1700000000000"
         //     }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(response, currency));
     }
 
     public virtual string? parseTransferStatus(string? status)
@@ -1641,7 +1641,7 @@ public partial class bitvavo : Exchange
         string? address = this.safeString(response, "address");
         string? tag = this.safeString(response, "paymentId");
         this.checkAddress(address);
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", null },             { "address", address },             { "tag", tag },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", null },             { "address", address },             { "tag", tag },         });
     }
 
     public virtual Dictionary<string, object> createOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object>? parameters = null)
@@ -2169,7 +2169,7 @@ public partial class bitvavo : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = this.fetchOrdersRequest(symbol, since, limit, paramsPaginate);
@@ -2454,7 +2454,7 @@ public partial class bitvavo : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = this.fetchMyTradesRequest(symbol, since, limit, paramsPaginate);
@@ -2541,7 +2541,7 @@ public partial class bitvavo : Exchange
         //     }
         //
         List<object> items = this.safeList(response, "items", new List<object>() {});
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(items, currency, since, limit));
+        return this.parseLedger(items, currency, since, limit);
     }
 
     public virtual string? parseLedgerEntryType(string? type)
@@ -2967,7 +2967,7 @@ public partial class bitvavo : Exchange
         //       },
         //   ]
         //
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(response, codes, "symbol"));
+        return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(response, codes, "symbol"));
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)

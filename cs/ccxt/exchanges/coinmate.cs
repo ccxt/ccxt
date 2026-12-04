@@ -1170,7 +1170,7 @@ public partial class coinmate : Exchange
         string? takerString = this.safeString(data, "taker");
         double? maker = this.parseNumber(Precise.stringDiv(makerString, "100"));
         double? taker = this.parseNumber(Precise.stringDiv(takerString, "100"));
-        return ccxt.BaseExchange.ToTradingFeeInterface(new Dictionary<string, object>() {             { "info", data },             { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },             { "maker", maker },             { "taker", taker },             { "percentage", true },             { "tierBased", true },         });
+        return new ccxt.TradingFeeInterface(new Dictionary<string, object>() {             { "info", data },             { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },             { "maker", maker },             { "taker", taker },             { "percentage", true },             { "tierBased", true },         });
     }
 
     /**

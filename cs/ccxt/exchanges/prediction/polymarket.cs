@@ -1808,7 +1808,7 @@ public partial class polymarket : PredictionExchange
         //     OK
         //
         bool ok = (response == "OK") || (response == "ok");
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", ok ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", ok ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1934,7 +1934,7 @@ public partial class polymarket : PredictionExchange
         }
         // the trades are already narrowed to this outcome by asset id above;
         // parsePredictionTrade resolves the outcome from each trade's asset id
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(filteredTrades, null, since, limit));
+        return this.parsePredictionTrades(filteredTrades, null, since, limit);
     }
 
     /**
@@ -1961,7 +1961,7 @@ public partial class polymarket : PredictionExchange
         }
         Dictionary<string, object> response = await this.clobPrivateGetDataTrades(this.extend(request, parameters));
         IList<object> rawTrades = (response is IList<object> hxList82678) ? hxList82678 : this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(rawTrades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(rawTrades, outcomeObj, since, limit);
     }
 
     /**
@@ -2284,7 +2284,7 @@ public partial class polymarket : PredictionExchange
         }
         Dictionary<string, object> response = await this.clobPrivateGetDataOrders(this.extend(request, parameters));
         IList<object> orders = (IList<object>)(this.safeList(response, "data", new List<object>() {}));
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(orders, outcomeObj, since, limit));
+        return this.parsePredictionOrders(orders, outcomeObj, since, limit);
     }
 
     /**
@@ -2307,7 +2307,7 @@ public partial class polymarket : PredictionExchange
             { "id", id },
         };
         Dictionary<string, object> response = await this.clobPrivateGetDataOrderId(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(response));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(response));
     }
 
     /**
@@ -2430,7 +2430,7 @@ public partial class polymarket : PredictionExchange
         Dictionary<string, object> enriched = this.extend(this.safeDict(built, "request"), response);
         Dictionary<string, object> order = this.parsePredictionOrder(enriched, this.safeDict(built, "outcome"));
         order["info"] = response; // keep info the raw exchange response, not the request echo
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return new ccxt.PredictionOrder(order);
     }
 
     /**
@@ -2480,7 +2480,7 @@ public partial class polymarket : PredictionExchange
             requests.Add(this.safeDict(built, "request", new Dictionary<string, object>() {}));
         }
         List<object> response = await this.clobPrivatePostOrders(bodies);
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>() {};
         if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
             for (int i = 0; i < (response?.Count ?? 0); i++)
@@ -2490,13 +2490,13 @@ public partial class polymarket : PredictionExchange
                 Dictionary<string, object> enriched = this.extend(this.safeDict(requests, i), rawItem);
                 Dictionary<string, object> parsedItem = this.parsePredictionOrder(enriched, this.safeDict(outcomes, i));
                 parsedItem["info"] = rawItem; // keep info the raw exchange response
-                result.Add(parsedItem);
+                result.Add(new ccxt.PredictionOrder(parsedItem));
             }
         } else
         {
-            result.Add(this.parsePredictionOrder(this.safeDict(response, 0, new Dictionary<string, object>() {})));
+            result.Add(new ccxt.PredictionOrder(this.parsePredictionOrder(this.safeDict(response, 0, new Dictionary<string, object>() {}))));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(result);
+        return result;
     }
 
     /**
@@ -2918,7 +2918,7 @@ public partial class polymarket : PredictionExchange
         {
             status = "canceled";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", id },             { "status", status },             { "info", response },         }));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", id },             { "status", status },             { "info", response },         }));
     }
 
     /**
@@ -2938,16 +2938,16 @@ public partial class polymarket : PredictionExchange
         // the request body is the bare array of order ids (DELETE /orders), so params are not merged
         Dictionary<string, object> response = await this.clobPrivateDeleteOrders(ids);
         List<object> canceled = this.safeList(response, "canceled", new List<object>() {});
-        List<object> orders = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < canceled.Count; i++)
         {
-            orders.Add(this.safePredictionOrder(new Dictionary<string, object>() {
+            orders.Add(new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
                 { "id", this.safeString(canceled, i) },
                 { "status", "canceled" },
                 { "info", response },
-            }));
+            })));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(orders);
+        return orders;
     }
 
     /**
@@ -2979,16 +2979,16 @@ public partial class polymarket : PredictionExchange
             response = await this.clobPrivateDeleteCancelAll(parameters);
         }
         List<object> canceled = this.safeList(response, "canceled", new List<object>() {});
-        List<object> orders = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < canceled.Count; i++)
         {
-            orders.Add(this.safePredictionOrder(new Dictionary<string, object>() {
+            orders.Add(new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
                 { "id", this.safeString(canceled, i) },
                 { "status", "canceled" },
                 { "info", response },
-            }));
+            })));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(orders);
+        return orders;
     }
 
     /**

@@ -809,8 +809,8 @@ public partial class upbit : Exchange
             Int64? timestamp = this.safeInteger(orderbook, "timestamp");
             result[(string)symbol] = new Dictionary<string, object>() {
                 { "symbol", symbol },
-                { "bids", this.sortBy(this.parseOrderBookBidsAsks((orderbook != null && orderbook.ContainsKey("orderbook_units") ? orderbook["orderbook_units"] : null), "bid_price", "bid_size"), 0, true) },
-                { "asks", this.sortBy(this.parseOrderBookBidsAsks((orderbook != null && orderbook.ContainsKey("orderbook_units") ? orderbook["orderbook_units"] : null), "ask_price", "ask_size"), 0) },
+                { "bids", this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, "orderbook_units", new List<object>() {}), "bid_price", "bid_size"), 0, true) },
+                { "asks", this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, "orderbook_units", new List<object>() {}), "ask_price", "ask_size"), 0) },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
                 { "nonce", null },
@@ -1222,7 +1222,7 @@ public partial class upbit : Exchange
         string? makerAskFee = this.safeString(response, "maker_ask_fee");
         string? makerBidFee = this.safeString(response, "maker_bid_fee");
         string? maker = Precise.stringMax(makerAskFee, makerBidFee);
-        return ccxt.BaseExchange.ToTradingFeeInterface(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "maker", this.parseNumber(maker) },             { "taker", this.parseNumber(taker) },             { "percentage", true },             { "tierBased", false },         });
+        return new ccxt.TradingFeeInterface(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "maker", this.parseNumber(maker) },             { "taker", this.parseNumber(taker) },             { "percentage", true },             { "tierBased", false },         });
     }
 
     /**
@@ -1257,7 +1257,7 @@ public partial class upbit : Exchange
                 response[(string)feeSymbol] = element;
             }
         }
-        return ccxt.BaseExchange.ToTradingFees(response);
+        return new ccxt.TradingFees(response);
     }
 
     public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
@@ -2504,7 +2504,7 @@ public partial class upbit : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(response, codes, false));
+        return this.parseDepositAddresses(response, codes, false);
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -2570,7 +2570,7 @@ public partial class upbit : Exchange
         //        secondary_address: '167029435'
         //    }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response));
     }
 
     /**
@@ -2616,7 +2616,7 @@ public partial class upbit : Exchange
         {
             throw new AddressPending ((((this.id + " is generating ") + code) + " deposit address, call fetchDepositAddress or createDepositAddress one more time later to retrieve the generated address")) ;
         }
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response));
     }
 
     /**

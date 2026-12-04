@@ -775,7 +775,7 @@ public partial class coinbase : Exchange
                 { "next_starting_after", cursor },
             });
         }
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(data, paramsPaginate));
+        return this.parseAccounts(data, paramsPaginate);
     }
 
     public async virtual Task<List<ccxt.Account>> FetchAccountsV3(IDictionary<string, object> parameters = null)
@@ -836,7 +836,7 @@ public partial class coinbase : Exchange
                 { "cursor", cursor },
             });
         }
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(accounts, paramsPaginate));
+        return this.parseAccounts(accounts, paramsPaginate);
     }
 
     /**
@@ -852,18 +852,18 @@ public partial class coinbase : Exchange
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.v3PrivateGetBrokeragePortfolios(parameters);
         List<object> portfolios = this.safeList(response, "portfolios", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.Account> result = new List<ccxt.Account>() {};
         for (int i = 0; i < portfolios.Count; i++)
         {
             IDictionary<string, object> portfolio = ((IDictionary<string, object>)portfolios[i]);
-            result.Add(new Dictionary<string, object>() {
+            result.Add(new ccxt.Account(new Dictionary<string, object>() {
                 { "id", this.safeString(portfolio, "uuid") },
                 { "type", this.safeString(portfolio, "type") },
                 { "code", null },
                 { "info", portfolio },
-            });
+            }));
         }
-        return ccxt.BaseExchange.ToAccountList(result);
+        return result;
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
@@ -1012,7 +1012,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         string? tag = this.safeString(data, "destination_tag");
         string? address = this.safeString(data, "address");
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "tag", tag },             { "address", address },             { "network", null },             { "info", response },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "tag", tag },             { "address", address },             { "network", null },             { "info", response },         });
     }
 
     /**
@@ -3021,23 +3021,23 @@ public partial class coinbase : Exchange
         // eg: instance.last_http_response -> pagination.next_starting_after
         Dictionary<string, object> response = await this.v2PrivateGetAccountsAccountIdTransactions(this.extend(request, paramsValue));
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        IList<object> ledger = this.parseLedger(data, currency, since, limit);
+        List<ccxt.LedgerEntry> ledger = this.parseLedger(data, currency, since, limit);
         int length = (ledger?.Count ?? 0);
         if (length > 0)
         {
             int lastIndex = (length - 1);
-            Dictionary<string, object> last = this.extend(new Dictionary<string, object>() {}, this.safeDict(ledger, lastIndex));
+            ccxt.LedgerEntry last = ledger[lastIndex];
             IDictionary<string, object> pagination = this.safeDict(response, "pagination", new Dictionary<string, object>() {});
             string? cursor = this.safeString(pagination, "next_starting_after");
             if (((cursor != null)) && (cursor != ""))
             {
-                IDictionary<string, object> lastInfo = this.safeDict(last, "info", new Dictionary<string, object>() {});
+                Dictionary<string, object> lastInfo = last.info ?? new Dictionary<string, object>() {};
                 lastInfo["next_starting_after"] = cursor;
-                last["info"] = lastInfo;
-                ((List<object>)ledger)[Convert.ToInt32(lastIndex)] = last;
+                last.info = lastInfo;
+                ledger[lastIndex] = last;
             }
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(ledger);
+        return ledger;
     }
 
     public virtual string? parseLedgerEntryStatus(string? status)
@@ -5002,8 +5002,8 @@ public partial class coinbase : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> addressStructures = ((List<object>)this.parseDepositAddresses(data, null, false));
-        return new ccxt.DepositAddresses(this.indexBy(addressStructures, "network"));
+        List<ccxt.DepositAddress> addressStructures = this.parseDepositAddresses(data, null, false);
+        return new ccxt.DepositAddresses { depositAddresses = this.indexBy(addressStructures, "network") };
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -5381,7 +5381,7 @@ public partial class coinbase : Exchange
         };
         Dictionary<string, object> response = await this.v3PrivatePostBrokerageConvertQuote(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "trade", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToConversion(this.parseConversion(data));
+        return new ccxt.Conversion(this.parseConversion(data));
     }
 
     /**
@@ -5410,7 +5410,7 @@ public partial class coinbase : Exchange
         };
         Dictionary<string, object> response = await this.v3PrivatePostBrokerageConvertTradeTradeId(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "trade", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToConversion(this.parseConversion(data));
+        return new ccxt.Conversion(this.parseConversion(data));
     }
 
     /**
@@ -5448,7 +5448,7 @@ public partial class coinbase : Exchange
         };
         Dictionary<string, object> response = await this.v3PrivateGetBrokerageConvertTradeTradeId(this.extend(request, paramsOmitted));
         IDictionary<string, object> data = this.safeDict(response, "trade", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToConversion(this.parseConversion(data));
+        return new ccxt.Conversion(this.parseConversion(data));
     }
 
     public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
@@ -5509,7 +5509,7 @@ public partial class coinbase : Exchange
         Dictionary<string, object> transfer = this.parseTransfer(response, currency);
         transfer["amount"] = amount;
         transfer["status"] = "ok";
-        return ccxt.BaseExchange.ToTransferEntry(transfer);
+        return new ccxt.TransferEntry(transfer);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -5631,7 +5631,7 @@ public partial class coinbase : Exchange
         };
         Dictionary<string, object> response = await this.v3PrivateGetBrokerageCfmPositionsProductId(this.extend(request, parameters));
         IDictionary<string, object> position = this.safeDict(response, "position", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPosition(this.parsePosition(position, market));
+        return new ccxt.Position(this.parsePosition(position, market));
     }
 
     /**
@@ -5778,7 +5778,7 @@ public partial class coinbase : Exchange
                 };
             }
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -6189,6 +6189,6 @@ public partial class coinbase : Exchange
         Dictionary<string, object> request = this.prepareAccountRequest(null, parameters);
         Dictionary<string, object> response = await this.v2PrivateGetAccountsAccountIdAddresses(this.extend(request, parameters));
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(data, codes, false, new Dictionary<string, object>() {}));
+        return this.parseDepositAddresses(data, codes, false, new Dictionary<string, object>() {});
     }
 }

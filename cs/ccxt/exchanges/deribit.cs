@@ -1027,7 +1027,7 @@ public partial class deribit : Exchange
         IDictionary<string, object> result = this.safeDict(response, "result");
         string? locked = this.safeString(result, "locked");
         Int64? updateTime = this.safeIntegerProduct(response, "usIn", 0.001, this.milliseconds());
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", (locked == "false") ? "ok" : "maintenance" },             { "updated", updateTime },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", (locked == "false") ? "ok" : "maintenance" },             { "updated", updateTime },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1081,7 +1081,7 @@ public partial class deribit : Exchange
         //     }
         //
         List<object> result = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(result));
+        return this.parseAccounts(result);
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
@@ -1530,7 +1530,7 @@ public partial class deribit : Exchange
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         string? address = this.safeString(result, "address");
         this.checkAddress(address);
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", address },             { "tag", null },             { "network", null },             { "info", response },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", address },             { "tag", null },             { "network", null },             { "info", response },         });
     }
 
     /**
@@ -1574,7 +1574,7 @@ public partial class deribit : Exchange
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         string? address = this.safeString(result, "address");
         this.checkAddress(address);
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", null },             { "address", address },             { "tag", null },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", null },             { "address", address },             { "tag", null },         });
     }
 
     public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
@@ -2209,7 +2209,7 @@ public partial class deribit : Exchange
             }
             parsedFees[(string)symbol] = fee;
         }
-        return ccxt.BaseExchange.ToTradingFees(parsedFees);
+        return new ccxt.TradingFees(parsedFees);
     }
 
     /**
@@ -3336,7 +3336,7 @@ public partial class deribit : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPosition(this.parsePosition(result));
+        return new ccxt.Position(this.parsePosition(result));
     }
 
     /**
@@ -3536,7 +3536,7 @@ public partial class deribit : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> transfers = this.safeList(result, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(transfers, currency, since, limit, parameters));
+        return this.parseTransfers(transfers, currency, since, limit, parameters);
     }
 
     /**
@@ -3598,7 +3598,7 @@ public partial class deribit : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(result, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(result, currency));
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -3750,7 +3750,7 @@ public partial class deribit : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(data, codes, "currency"));
+        return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(data, codes, "currency"));
     }
 
     /**
@@ -3789,7 +3789,7 @@ public partial class deribit : Exchange
         //       "testnet":false
         //   }
         //
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(response, market));
+        return new ccxt.FundingRate(this.parseFundingRate(response, market));
     }
 
     /**
@@ -3878,15 +3878,15 @@ public partial class deribit : Exchange
         //        ]
         //    }
         //
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         List<object> result = this.safeList(response, "result", new List<object>() {});
         for (int i = 0; i < result.Count; i++)
         {
             IDictionary<string, object> fr = this.safeDict(result, i, new Dictionary<string, object>() {});
             Dictionary<string, object> rate = this.parseFundingRate(fr, market);
-            rates.Add(rate);
+            rates.Add(new ccxt.FundingRateHistory(rate));
         }
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(rates, symbol, sinceResolved, limit));
+        return this.filterBySymbolSinceLimit(rates, symbol, sinceResolved, limit);
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -4006,7 +4006,7 @@ public partial class deribit : Exchange
         string? cursor = this.safeString(result, "continuation");
         List<object> settlements = this.safeList(result, "settlements", new List<object>() {});
         List<object> settlementsWithCursor = this.addPaginationCursorToResult(cursor, settlements);
-        return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(settlementsWithCursor, market, since, limit));
+        return this.parseLiquidations(settlementsWithCursor, market, since, limit);
     }
 
     public virtual List<object> addPaginationCursorToResult(string? cursor, IList<object> data)
@@ -4094,7 +4094,7 @@ public partial class deribit : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> settlements = this.safeList(result, "settlements", new List<object>() {});
-        return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(settlements, market, since, limit));
+        return this.parseLiquidations(settlements, market, since, limit);
     }
 
     public override Dictionary<string, object> parseLiquidation(object liquidation, IDictionary<string, object> market = null)
@@ -4490,7 +4490,7 @@ public partial class deribit : Exchange
         //
         List<object> result = this.safeList(response, "result", new List<object>() {});
         IDictionary<string, object> data = this.safeDict(result, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(data, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(data, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)

@@ -811,7 +811,7 @@ public partial class xt : ccxt.xt
         {
             throw new NotSupported ((this.id + " watchFundingRate() supports swap contracts only")) ;
         }
-        return ccxt.BaseExchange.ToFundingRate(await this.subscribe<object>(("fund_rate@" + this.safeString(market, "id", "")), "public", "watchFundingRate", market, null, parameters));
+        return await this.subscribe<ccxt.FundingRate>(("fund_rate@" + this.safeString(market, "id", "")), "public", "watchFundingRate", market, null, parameters);
     }
 
     /**
@@ -871,7 +871,7 @@ public partial class xt : ccxt.xt
             if ((eventVar != null))
             {
                 string messageHash = (eventVar + "::contract");
-                client.resolve(fundingRate, messageHash);
+                client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
             }
         }
         return message;

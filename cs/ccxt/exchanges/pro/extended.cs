@@ -615,7 +615,7 @@ public partial class extended : ccxt.extended
         {
             url = url + ("?" + query);
         }
-        return ccxt.BaseExchange.ToFundingRate(await this.watch(url, messageHash, null, messageHash, new Dictionary<string, object>() {             { "symbol", symbolValue },             { "messageHash", messageHash },         }));
+        return await this.watch<ccxt.FundingRate>(url, messageHash, null, messageHash, new Dictionary<string, object>() {             { "symbol", symbolValue },             { "messageHash", messageHash },         });
     }
 
     public virtual void handleFundingRate(WebSocketClient client, IDictionary<string, object> message)
@@ -636,7 +636,7 @@ public partial class extended : ccxt.extended
         string? symbol = this.safeString(fundingRate, "symbol", "");
         this.fundingRates[(string)symbol] = fundingRate;
         string messageHash = ("fundingRate:" + symbol);
-        client.resolve(fundingRate, messageHash);
+        client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
     }
 
     public virtual Dictionary<string, object> parseWsFundingRate(IDictionary<string, object> fundingRate, IDictionary<string, object>? market = null, object message = null)

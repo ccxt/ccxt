@@ -43,7 +43,7 @@ public partial class testMainClass : BaseTest
                     // return;
                     // return false;
                     shouldReturn = true;
-                } else if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                } else if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -74,7 +74,7 @@ public partial class testMainClass : BaseTest
                     {
                         object ohlcv = null;
                         object tickerSymbol = getValue(ticker, "symbol");
-                        if (((tickerSymbol != null)) && isTrue(testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)))
+                        if (((tickerSymbol != null)) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
                         {
                             ohlcv = detypeForComparison(await exchange.FetchOHLCV(((string)tickerSymbol), "1d", null, 5L));
                         }

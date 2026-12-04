@@ -1984,12 +1984,12 @@ public partial class bybit : ccxt.bybit
         string messageHash = ("liquidations::" + symbolValue);
         string? marketId = this.safeString(market, "id", "");
         string topic = ((method + ".") + marketId);
-        object newLiquidation = await this.watchTopics<object>(url, new List<object>() {messageHash}, new List<object>() {topic}, paramsMethod);
+        List<ccxt.Liquidation> newLiquidation = await this.watchTopics<List<ccxt.Liquidation>>(url, new List<object>() {messageHash}, new List<object>() {topic}, paramsMethod);
         if (this.newUpdates)
         {
-            return ccxt.BaseExchange.ToLiquidationList(newLiquidation);
+            return newLiquidation;
         }
-        return ccxt.BaseExchange.ToLiquidationList(this.filterBySymbolsSinceLimit(this.liquidations, new List<object>() {symbolValue}, since, limit, true));
+        return this.filterBySymbolsSinceLimit(this.liquidations, new List<object>() {symbolValue}, since, limit, true);
     }
 
     public virtual void handleLiquidation(WebSocketClient client, Dictionary<string, object> message)
@@ -2032,16 +2032,16 @@ public partial class bybit : ccxt.bybit
                 string? marketId = this.safeString(rawLiquidation, "s");
                 Dictionary<string, object> market = this.safeMarket(marketId, null, "", "contract");
                 string? symbol = this.safeString(market, "symbol", "");
-                Dictionary<string, object> liquidation = this.parseWsLiquidation(rawLiquidation, market);
+                ccxt.Liquidation liquidation = new ccxt.Liquidation(this.parseWsLiquidation(rawLiquidation, market));
                 if ((this.liquidations == null))
                 {
                     Int64? limit = this.safeInteger(this.options, "liquidationsLimit", 1000);
-                    this.liquidations = new ArrayCache(limit);
+                    this.liquidations = new ccxt.pro.ArrayCache<ccxt.Liquidation>(limit);
                 }
-                ccxt.pro.ArrayCache cache = this.liquidations;
+                ccxt.pro.ArrayCache<ccxt.Liquidation> cache = this.liquidations;
                 cache.append(liquidation);
-                client.resolve(new List<object>() {liquidation}, "liquidations");
-                client.resolve(new List<object>() {liquidation}, ("liquidations::" + symbol));
+                client.resolve(new List<ccxt.Liquidation>() {liquidation}, "liquidations");
+                client.resolve(new List<ccxt.Liquidation>() {liquidation}, ("liquidations::" + symbol));
             }
         } else
         {
@@ -2049,16 +2049,16 @@ public partial class bybit : ccxt.bybit
             string? marketId = this.safeString(rawLiquidation, "symbol");
             Dictionary<string, object> market = this.safeMarket(marketId, null, "", "contract");
             string? symbol = this.safeString(market, "symbol", "");
-            Dictionary<string, object> liquidation = this.parseWsLiquidation(rawLiquidation, market);
+            ccxt.Liquidation liquidation = new ccxt.Liquidation(this.parseWsLiquidation(rawLiquidation, market));
             if ((this.liquidations == null))
             {
                 Int64? limit = this.safeInteger(this.options, "liquidationsLimit", 1000);
-                this.liquidations = new ArrayCache(limit);
+                this.liquidations = new ccxt.pro.ArrayCache<ccxt.Liquidation>(limit);
             }
-            ccxt.pro.ArrayCache cache = this.liquidations;
+            ccxt.pro.ArrayCache<ccxt.Liquidation> cache = this.liquidations;
             cache.append(liquidation);
-            client.resolve(new List<object>() {liquidation}, "liquidations");
-            client.resolve(new List<object>() {liquidation}, ("liquidations::" + symbol));
+            client.resolve(new List<ccxt.Liquidation>() {liquidation}, "liquidations");
+            client.resolve(new List<ccxt.Liquidation>() {liquidation}, ("liquidations::" + symbol));
         }
     }
 

@@ -10,7 +10,7 @@ public partial class testMainClass : BaseTest
     public static void testOrderBook(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object orderbook, object symbol)
     {
         // prediction-market structures are keyed by an outcome handle, not a `symbol`
-        if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
         {
             skippedProperties = exchange.extend(new Dictionary<string, object>() {
                 { "symbol", true },
@@ -34,42 +34,42 @@ public partial class testMainClass : BaseTest
         int bidsLength = (bids?.Count ?? 0);
         for (int i = 0; i < bidsLength; i++)
         {
-            string? currentBidString = exchange.safeString((bids != null && i < bids.Count ? bids[i] : null), 0);
+            string? currentBidString = exchange.safeString((bids != null && i >= 0 && i < bids.Count ? bids[i] : null), 0);
             if (!((skippedProperties != null && skippedProperties.ContainsKey("compareToNextItem"))))
             {
                 Int64 nextI = (i + 1L);
                 if (bidsLength > nextI)
                 {
-                    string? nextBidString = exchange.safeString(getValue(bids, nextI), 0);
+                    string? nextBidString = exchange.safeString((bids != null && nextI >= 0 && nextI < bids.Count ? bids[Convert.ToInt32(nextI)] : null), 0);
                     assert(Precise.stringGt(currentBidString, nextBidString), (((("current bid should be > than the next one: " + currentBidString) + ">") + nextBidString) + (logText)));
                 }
             }
             if (!((skippedProperties != null && skippedProperties.ContainsKey("compareToZero"))))
             {
                 // compare price & volume to zero
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, (bids != null && i < bids.Count ? bids[i] : null), 0, "0");
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, (bids != null && i < bids.Count ? bids[i] : null), 1, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (bids != null && i >= 0 && i < bids.Count ? bids[i] : null), 0, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (bids != null && i >= 0 && i < bids.Count ? bids[i] : null), 1, "0");
             }
         }
         List<object> asks = exchange.safeList(orderbook, "asks", new List<object>() {});
         int asksLength = (asks?.Count ?? 0);
         for (int i = 0; i < asksLength; i++)
         {
-            string? currentAskString = exchange.safeString((asks != null && i < asks.Count ? asks[i] : null), 0);
+            string? currentAskString = exchange.safeString((asks != null && i >= 0 && i < asks.Count ? asks[i] : null), 0);
             if (!((skippedProperties != null && skippedProperties.ContainsKey("compareToNextItem"))))
             {
                 Int64 nextI = (i + 1L);
                 if (asksLength > nextI)
                 {
-                    string? nextAskString = exchange.safeString(getValue(asks, nextI), 0);
+                    string? nextAskString = exchange.safeString((asks != null && nextI >= 0 && nextI < asks.Count ? asks[Convert.ToInt32(nextI)] : null), 0);
                     assert(Precise.stringLt(currentAskString, nextAskString), (((("current ask should be < than the next one: " + currentAskString) + "<") + nextAskString) + (logText)));
                 }
             }
             if (!((skippedProperties != null && skippedProperties.ContainsKey("compareToZero"))))
             {
                 // compare price & volume to zero
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, (asks != null && i < asks.Count ? asks[i] : null), 0, "0");
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, (asks != null && i < asks.Count ? asks[i] : null), 1, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (asks != null && i >= 0 && i < asks.Count ? asks[i] : null), 0, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (asks != null && i >= 0 && i < asks.Count ? asks[i] : null), 1, "0");
             }
         }
         if (!((skippedProperties != null && skippedProperties.ContainsKey("spread"))))

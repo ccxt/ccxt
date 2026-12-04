@@ -91,8 +91,8 @@ public partial class BaseTest
             Assert(isEqual(getValue((extended2 != null && extended2.ContainsKey("b") ? extended2["b"] : null), 0), 5), "step2: b[0]");
             Assert(isEqual(getValue((extended2 != null && extended2.ContainsKey("b") ? extended2["b"] : null), 1), 6), "step2: b[1]");
             Assert(isEqual(getValue(getValue((extended2 != null && extended2.ContainsKey("c") ? extended2["c"] : null), 0), "test1"), 3), "step2: c[0].test1");
-            Assert(!(inOp(getValue((extended2 != null && extended2.ContainsKey("c") ? extended2["c"] : null), 0), "test2")), "step2: c[0] should not have test2");
-            Assert(!(inOp(getValue((extended2 != null && extended2.ContainsKey("c") ? extended2["c"] : null), 0), "test3")), "step2: c[0] should not have test3");
+            Assert(!((getValue((extended2 != null && extended2.ContainsKey("c") ? extended2["c"] : null), 0) is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("test2"))), "step2: c[0] should not have test2");
+            Assert(!((getValue((extended2 != null && extended2.ContainsKey("c") ? extended2["c"] : null), 0) is IDictionary<string, object> inOpDict1 && inOpDict1.ContainsKey("test3"))), "step2: c[0] should not have test3");
             Assert(isEqual(getValue(getValue((extended2 != null && extended2.ContainsKey("c") ? extended2["c"] : null), 0), "test4"), 4), "step2: c[0].test4");
             Assert(isEqual((extended2 != null && extended2.ContainsKey("d") ? extended2["d"] : null), "step3"), "step2: d");
             Assert(isEqual((extended2 != null && extended2.ContainsKey("e") ? extended2["e"] : null), "back_to_string"), "step2: e");
@@ -153,19 +153,19 @@ public partial class BaseTest
             Assert(((((IDictionary<string,object>)withValues)["keep1"] as string) == "A"), "withValues['keep1'] was mutated");
             Assert(((((IDictionary<string,object>)withValues)["keep2"] as string) == "B"), "withValues['keep2'] was mutated");
         }
-        public void tbfeCheckExtended(IDictionary<string, object> extended, object hasSub)
+        public void tbfeCheckExtended(IDictionary<string, object> extended, bool hasSub)
         {
-            Assert(isEqual(getValue(extended, "a"), 2));
-            Assert(isEqual(getValue(getValue(extended, "b"), 0), 3));
-            Assert(isEqual(getValue(getValue(extended, "b"), 1), 4));
-            Assert(isEqual(getValue(getValue(getValue(extended, "c"), 0), "test1"), 2));
-            Assert(!(inOp(getValue(getValue(extended, "c"), 0), "test2")));
-            Assert(isEqual(getValue(getValue(getValue(extended, "c"), 0), "test3"), 3));
-            Assert(isEqual(getValue(extended, "d"), "not_undefined"));
-            Assert(isEqual(getValue(extended, "e"), null));
-            Assert(isEqual(getValue(extended, "other1"), "x"));
-            Assert(isEqual(getValue(extended, "other2"), "y"));
-            if (isTrue(hasSub))
+            Assert(isEqual((extended != null && extended.ContainsKey("a") ? extended["a"] : null), 2));
+            Assert(isEqual(getValue((extended != null && extended.ContainsKey("b") ? extended["b"] : null), 0), 3));
+            Assert(isEqual(getValue((extended != null && extended.ContainsKey("b") ? extended["b"] : null), 1), 4));
+            Assert(isEqual(getValue(getValue((extended != null && extended.ContainsKey("c") ? extended["c"] : null), 0), "test1"), 2));
+            Assert(!((getValue((extended != null && extended.ContainsKey("c") ? extended["c"] : null), 0) is IDictionary<string, object> inOpDict2 && inOpDict2.ContainsKey("test2"))));
+            Assert(isEqual(getValue(getValue((extended != null && extended.ContainsKey("c") ? extended["c"] : null), 0), "test3"), 3));
+            Assert(isEqual((extended != null && extended.ContainsKey("d") ? extended["d"] : null), "not_undefined"));
+            Assert(isEqual((extended != null && extended.ContainsKey("e") ? extended["e"] : null), null));
+            Assert(isEqual((extended != null && extended.ContainsKey("other1") ? extended["other1"] : null), "x"));
+            Assert(isEqual((extended != null && extended.ContainsKey("other2") ? extended["other2"] : null), "y"));
+            if (hasSub)
             {
                 Assert((extended != null && extended.ContainsKey("sub")));
             }

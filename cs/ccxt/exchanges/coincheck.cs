@@ -412,7 +412,7 @@ public partial class coincheck : Exchange
                 status = "maintenance";
             }
         }
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status },             { "updated", updated },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", status },             { "updated", updated },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -843,7 +843,7 @@ public partial class coincheck : Exchange
         List<object> symbols = this.symbols;
         if ((symbols == null))
         {
-            return ccxt.BaseExchange.ToTradingFees(result);
+            return new ccxt.TradingFees(result);
         }
         for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
@@ -859,7 +859,7 @@ public partial class coincheck : Exchange
                 { "tierBased", false },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**

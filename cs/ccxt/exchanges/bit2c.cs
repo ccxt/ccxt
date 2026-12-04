@@ -643,7 +643,7 @@ public partial class bit2c : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -1154,7 +1154,7 @@ public partial class bit2c : Exchange
         //         "hasTx": False
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)

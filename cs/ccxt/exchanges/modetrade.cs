@@ -770,7 +770,7 @@ public partial class modetrade : Exchange
         {
             status = "maintenance";
         }
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1288,7 +1288,7 @@ public partial class modetrade : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(data, market));
+        return new ccxt.FundingRate(this.parseFundingRate(data, market));
     }
 
     /**
@@ -1328,7 +1328,7 @@ public partial class modetrade : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(rows, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(rows, symbolsNormalized));
     }
 
     /**
@@ -1356,7 +1356,7 @@ public partial class modetrade : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25));
+            return await this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         string? symbolResolved = null;
@@ -1395,21 +1395,21 @@ public partial class modetrade : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> result = this.safeList(data, "rows", new List<object>() {});
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < result.Count; i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)result[i]);
             string? marketId = this.safeString(entry, "symbol");
             Int64? timestamp = this.safeInteger(entry, "funding_rate_timestamp");
-            rates.Add(new Dictionary<string, object>() {
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", this.safeSymbol(marketId) },
                 { "fundingRate", this.safeNumber(entry, "funding_rate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(this.sortBy(rates, "timestamp"), symbolResolved, since, limit));
+        return this.filterBySymbolSinceLimit(this.sortBy(rates, "timestamp"), symbolResolved, since, limit);
     }
 
     public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
@@ -1611,7 +1611,7 @@ public partial class modetrade : Exchange
         Dictionary<string, object> interest = this.extend(new Dictionary<string, object>() {
             { "timestamp", timestamp },
         }, data);
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(interest, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(interest, market));
     }
 
     /**
@@ -1710,7 +1710,7 @@ public partial class modetrade : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500));
+            return await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
@@ -1759,7 +1759,7 @@ public partial class modetrade : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(rows, market, since, limit));
+        return this.parseIncomes(rows, market, since, limit);
     }
 
     /**
@@ -1825,7 +1825,7 @@ public partial class modetrade : Exchange
                 };
             }
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -2794,7 +2794,7 @@ public partial class modetrade : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit));
+            return await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
@@ -3008,7 +3008,7 @@ public partial class modetrade : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500));
+            return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
@@ -3264,7 +3264,7 @@ public partial class modetrade : Exchange
         {
             currency = this.currency(code);
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(rows, currency, since, limit, parameters));
+        return this.parseLedger(rows, currency, since, limit, parameters);
     }
 
     public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
@@ -3611,7 +3611,7 @@ public partial class modetrade : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(data, market));
+        return new ccxt.Leverage(this.parseLeverage(data, market));
     }
 
     /**
@@ -3768,7 +3768,7 @@ public partial class modetrade : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPosition(this.parsePosition(data, market));
+        return new ccxt.Position(this.parsePosition(data, market));
     }
 
     /**

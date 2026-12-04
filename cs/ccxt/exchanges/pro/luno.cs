@@ -283,12 +283,12 @@ public partial class luno : ccxt.luno
         };
     }
 
-    public override List<object> parseOrderBookBidsAsks(object bidasks, object priceKey = null, object amountKey = null, object thirdKey = null)
+    public override List<object> parseOrderBookBidsAsks(IList<object> bidasks, object priceKey = null, object amountKey = null, object thirdKey = null)
     {
         priceKey ??= "price";
         amountKey ??= "volume";
         thirdKey ??= 2;
-        IList<object> bidasksValue = this.toArray(bidasks);
+        IList<object> bidasksValue = bidasks;
         List<object> result = new List<object>() {};
         for (int i = 0; i < (bidasksValue?.Count ?? 0); i++)
         {

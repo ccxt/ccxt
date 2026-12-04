@@ -591,7 +591,7 @@ public partial class delta : Exchange
             status = "maintenance";
         }
         Int64? updated = this.safeIntegerProduct(result, "server_time", 0.001, this.milliseconds());
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status },             { "updated", updated },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", status },             { "updated", updated },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1938,7 +1938,7 @@ public partial class delta : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPosition(this.parsePosition(result, market));
+        return new ccxt.Position(this.parsePosition(result, market));
     }
 
     /**
@@ -2716,7 +2716,7 @@ public partial class delta : Exchange
         //     }
         //
         List<object> result = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(result, currency, since, limit));
+        return this.parseLedger(result, currency, since, limit);
     }
 
     public virtual string? parseLedgerEntryType(string? type)
@@ -2833,7 +2833,7 @@ public partial class delta : Exchange
         //    }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(result, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(result, currency));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -2934,7 +2934,7 @@ public partial class delta : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(result, market));
+        return new ccxt.FundingRate(this.parseFundingRate(result, market));
     }
 
     /**
@@ -3003,7 +3003,7 @@ public partial class delta : Exchange
         //     }
         //
         List<object> rates = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(rates, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(rates, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -3260,7 +3260,7 @@ public partial class delta : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(result, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(result, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -3360,7 +3360,7 @@ public partial class delta : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(result, market));
+        return new ccxt.Leverage(this.parseLeverage(result, market));
     }
 
     public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)

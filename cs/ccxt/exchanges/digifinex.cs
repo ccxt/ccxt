@@ -681,51 +681,57 @@ public partial class digifinex : Exchange
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
         Dictionary<string, object> groupedById = this.groupBy(data, "currency");
-        List<object> values = new List<object>(groupedById.Values);
-        return this.parseCurrencies(values);
-    }
-
-    public override Dictionary<string, object> parseCurrency(object rawCurrency)
-    {
-        IList<object> networkEntries = this.toArray(rawCurrency);
-        string? id = this.safeString(this.safeDict(networkEntries, 0, new Dictionary<string, object>() {}), "currency"); // it must have at least one entry
-        string? code = this.safeCurrencyCode(id);
-        Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        for (int j = 0; j < (networkEntries?.Count ?? 0); j++)
+        List<object> keys = new List<object>(groupedById.Keys);
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            IDictionary<string, object> networkEntry = this.safeDict(networkEntries, j);
-            string? networkId = this.safeString2(networkEntry, "chain", "currency");
-            string? networkCode = this.networkIdToCode(networkId, code);
-            if ((networkCode != null))
+            string? key = ((string)keys[i]);
+            List<object> networkEntries = this.safeList(groupedById, key, new List<object>() {});
+            string? id = this.safeString(this.safeDict(networkEntries, 0, new Dictionary<string, object>() {}), "currency"); // it must have at least one entry
+            string? code = this.safeCurrencyCode(id);
+            Dictionary<string, object> networks = new Dictionary<string, object>() {};
+            for (int j = 0; j < networkEntries.Count; j++)
             {
-                networks[(string)networkCode] = new Dictionary<string, object>() {
-                    { "id", networkId },
-                    { "network", networkCode },
-                    { "active", null },
-                    { "deposit", (this.safeInteger(networkEntry, "deposit_status") == 1) },
-                    { "withdraw", (this.safeInteger(networkEntry, "withdraw_status") == 1) },
-                    { "fee", this.safeNumber(networkEntry, "min_withdraw_fee") },
-                    { "precision", null },
-                    { "limits", new Dictionary<string, object>() {
-                        { "withdraw", new Dictionary<string, object>() {
-                            { "min", this.safeNumber(networkEntry, "min_withdraw_amount") },
-                            { "max", null },
+                IDictionary<string, object> networkEntry = this.safeDict(networkEntries, j);
+                string? networkId = this.safeString2(networkEntry, "chain", "currency");
+                string? networkCode = this.networkIdToCode(networkId, code);
+                if ((networkCode != null))
+                {
+                    networks[(string)networkCode] = new Dictionary<string, object>() {
+                        { "id", networkId },
+                        { "network", networkCode },
+                        { "active", null },
+                        { "deposit", (this.safeInteger(networkEntry, "deposit_status") == 1) },
+                        { "withdraw", (this.safeInteger(networkEntry, "withdraw_status") == 1) },
+                        { "fee", this.safeNumber(networkEntry, "min_withdraw_fee") },
+                        { "precision", null },
+                        { "limits", new Dictionary<string, object>() {
+                            { "withdraw", new Dictionary<string, object>() {
+                                { "min", this.safeNumber(networkEntry, "min_withdraw_amount") },
+                                { "max", null },
+                            } },
+                            { "deposit", new Dictionary<string, object>() {
+                                { "min", this.safeNumber(networkEntry, "min_deposit_amount") },
+                                { "max", null },
+                            } },
                         } },
-                        { "deposit", new Dictionary<string, object>() {
-                            { "min", this.safeNumber(networkEntry, "min_deposit_amount") },
-                            { "max", null },
-                        } },
-                    } },
-                    { "info", networkEntry },
-                };
+                        { "info", networkEntry },
+                    };
+                }
+            }
+            Dictionary<string, object> parsed = this.safeCurrencyStructure(new Dictionary<string, object>() {
+                { "id", id },
+                { "code", code },
+                { "info", networkEntries },
+                { "networks", networks },
+            });
+            string? parsedCode = this.safeString(parsed, "code");
+            if ((parsedCode != null))
+            {
+                result[(string)parsedCode] = parsed;
             }
         }
-        return this.safeCurrencyStructure(new Dictionary<string, object>() {
-            { "id", id },
-            { "code", code },
-            { "info", networkEntries },
-            { "networks", networks },
-        });
+        return ((IDictionary<string, object>)((object)(result)));
     }
 
     /**
@@ -1717,7 +1723,7 @@ public partial class digifinex : Exchange
         {
             status = "ok";
         }
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -3458,7 +3464,7 @@ public partial class digifinex : Exchange
             IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
             ledger = this.safeList(data, "finance", new List<object>() {});
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(ledger, currency, since, limit));
+        return this.parseLedger(ledger, currency, since, limit);
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -3519,13 +3525,12 @@ public partial class digifinex : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        Dictionary<string, object> addresses = this.indexBy(this.parseDepositAddresses(data, new List<object> {this.safeString(currency, "code", "")}, false), "currency");
-        IDictionary<string, object> address = this.safeDict(addresses, code);
-        if ((address == null))
+        Dictionary<string, ccxt.DepositAddress> addresses = this.indexBy(this.parseDepositAddresses(data, new List<object> {this.safeString(currency, "code", "")}, false), "currency");
+        if ((code == null) || !addresses.ContainsKey(code))
         {
             throw new InvalidAddress ((((this.id + " fetchDepositAddress() did not return an address for ") + code) + " - create the deposit address in the user settings on the exchange website first.")) ;
         }
-        return ccxt.BaseExchange.ToDepositAddress(address);
+        return addresses[code];
     }
 
     public async virtual Task<List<ccxt.Transaction>> FetchTransactionsByType(string type, string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -3827,7 +3832,7 @@ public partial class digifinex : Exchange
         {
             throw new NullResponse ((this.id + " transfer() returned empty response")) ;
         }
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(response, currency));
     }
 
     /**
@@ -4118,7 +4123,7 @@ public partial class digifinex : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(data, market));
+        return new ccxt.FundingRate(this.parseFundingRate(data, market));
     }
 
     /**
@@ -4243,23 +4248,23 @@ public partial class digifinex : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> result = this.safeList(data, "funding_rates", new List<object>() {});
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < result.Count; i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)result[i]);
             string? marketId = this.safeString(data, "instrument_id");
             string? symbolInner = this.safeSymbol(marketId);
             Int64? timestamp = this.safeInteger(entry, "time");
-            rates.Add(new Dictionary<string, object>() {
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", symbolInner },
                 { "fundingRate", this.safeNumber(entry, "rate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, symbol, since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     /**
@@ -4298,7 +4303,7 @@ public partial class digifinex : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(data, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(data, market));
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null)
@@ -4560,12 +4565,12 @@ public partial class digifinex : Exchange
         Dictionary<string, object> position = this.parsePosition(this.safeDict(data, 0, new Dictionary<string, object>() {}), market);
         if (marketType == "swap")
         {
-            return ccxt.BaseExchange.ToPosition(position);
+            return new ccxt.Position(position);
         } else
         {
             position["collateral"] = this.safeNumber(response, "margin");
             position["marginRatio"] = this.safeNumber(response, "margin_rate");
-            return ccxt.BaseExchange.ToPosition(position);
+            return new ccxt.Position(position);
         }
     }
 
@@ -4801,7 +4806,7 @@ public partial class digifinex : Exchange
         //     }
         //
         List<object> transfers = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(transfers, currency, since, limit));
+        return this.parseTransfers(transfers, currency, since, limit);
     }
 
     /**
@@ -5033,7 +5038,7 @@ public partial class digifinex : Exchange
         //   }
         //
         List<object> data = this.safeList(response, "data");
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(data, codes));
+        return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(data, codes));
     }
 
     public override Dictionary<string, object> parseDepositWithdrawFees(IList<object> response, IList<object> codes = null, string? currencyIdKey = null)
@@ -5280,7 +5285,7 @@ public partial class digifinex : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(data, market, since, limit));
+        return this.parseIncomes(data, market, since, limit);
     }
 
     public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)

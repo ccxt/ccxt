@@ -720,21 +720,21 @@ public partial class luno : Exchange
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.privateGetBalance(parameters);
         List<object> wallets = this.safeList(response, "balance", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.Account> result = new List<ccxt.Account>() {};
         for (int i = 0; i < wallets.Count; i++)
         {
             IDictionary<string, object> account = ((IDictionary<string, object>)wallets[i]);
             string? accountId = this.safeString(account, "account_id");
             string? currencyId = this.safeString(account, "asset");
             string? code = this.safeCurrencyCode(currencyId);
-            result.Add(new Dictionary<string, object>() {
+            result.Add(new ccxt.Account(new Dictionary<string, object>() {
                 { "id", accountId },
                 { "type", null },
                 { "code", code },
                 { "info", account },
-            });
+            }));
         }
-        return ccxt.BaseExchange.ToAccountList(result);
+        return result;
     }
 
     public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
@@ -1425,7 +1425,7 @@ public partial class luno : Exchange
         //          "thirty_day_volume": "0"
         //     }
         //
-        return ccxt.BaseExchange.ToTradingFeeInterface(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "maker", this.safeNumber(response, "maker_fee") },             { "taker", this.safeNumber(response, "taker_fee") },             { "percentage", null },             { "tierBased", null },         });
+        return new ccxt.TradingFeeInterface(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "maker", this.safeNumber(response, "maker_fee") },             { "taker", this.safeNumber(response, "taker_fee") },             { "percentage", null },             { "tierBased", null },         });
     }
 
     /**
@@ -1588,7 +1588,7 @@ public partial class luno : Exchange
         };
         Dictionary<string, object> response = await this.privateGetAccountsIdTransactions(this.extend(parameters, request));
         List<object> entries = this.safeList(response, "transactions", new List<object>() {});
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(entries, currency, since, limit));
+        return this.parseLedger(entries, currency, since, limit);
     }
 
     public virtual Dictionary<string, object> parseLedgerComment(string comment)
@@ -1730,7 +1730,7 @@ public partial class luno : Exchange
         //         "total_unconfirmed": "string"
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
@@ -1776,7 +1776,7 @@ public partial class luno : Exchange
         //         "total_unconfirmed": "string"
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)

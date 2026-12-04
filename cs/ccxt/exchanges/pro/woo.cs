@@ -1725,7 +1725,7 @@ public partial class woo : ccxt.woo
             { "topic", topic },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return ccxt.BaseExchange.ToFundingRate(await this.watchPublic<object>(topic, message));
+        return await this.watchPublic<ccxt.FundingRate>(topic, message);
     }
 
     public virtual void handleFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -1749,7 +1749,7 @@ public partial class woo : ccxt.woo
             this.fundingRates[(string)symbol] = fundingRate;
         }
         string? messageHash = this.safeString(message, "topic");
-        client.resolve(fundingRate, messageHash);
+        client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
     }
 
     public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)

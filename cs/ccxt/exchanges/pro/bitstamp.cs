@@ -423,7 +423,7 @@ public partial class bitstamp : ccxt.bitstamp
             } },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return ccxt.BaseExchange.ToFundingRate(await this.watch(url, messageHash, message, messageHash));
+        return await this.watch<ccxt.FundingRate>(url, messageHash, message, messageHash);
     }
 
     public virtual void handleFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -454,7 +454,7 @@ public partial class bitstamp : ccxt.bitstamp
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         Dictionary<string, object> fundingRate = this.parseFundingRate(data, market);
         this.fundingRates[(string)symbol] = fundingRate;
-        client.resolve(fundingRate, ("fundingRate:" + symbol));
+        client.resolve(new ccxt.FundingRate(fundingRate), ("fundingRate:" + symbol));
     }
 
     /**

@@ -1859,7 +1859,7 @@ public partial class bit2me : Exchange
         transfer["amount"] = amount;
         transfer["fromAccount"] = fromAccount;
         transfer["toAccount"] = toAccount;
-        return ccxt.BaseExchange.ToTransferEntry(transfer);
+        return new ccxt.TransferEntry(transfer);
     }
 
     /**
@@ -1916,7 +1916,7 @@ public partial class bit2me : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(response, currency, since, limit));
+        return this.parseTransfers(response, currency, since, limit);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)

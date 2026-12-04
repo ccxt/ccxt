@@ -12,7 +12,7 @@ public partial class testMainClass : BaseTest
         // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
         // is impractical and the "every active market has a ticker" check doesn't apply — test
         // fetchTickers by the outcome handle instead
-        if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
         {
             object predictionResult = await fetchTickersHelperTest(exchange, skippedProperties, new List<object>() {symbol});
             return new List<object>() {predictionResult};
@@ -47,11 +47,11 @@ public partial class testMainClass : BaseTest
                 testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
             } catch(Exception ex)
             {
-                object ohlcv = null;
+                List<object> ohlcv = null;
                 object tickerSymbol = getValue(ticker, "symbol");
-                if (((tickerSymbol != null)) && isTrue(testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)))
+                if (((tickerSymbol != null)) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
                 {
-                    ohlcv = await invokeExchangeDynamically(exchange, "fetchOHLCV", tickerSymbol, "1d", null, 5);
+                    ohlcv = await invokeExchangeDynamicallyList(exchange, "fetchOHLCV", tickerSymbol, "1d", null, 5);
                 }
                 testSharedMethods.validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv);
             }

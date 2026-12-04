@@ -1525,7 +1525,7 @@ public partial class PredictionExchange : BaseExchange
         Int64? lastTradeTimestamp = this.safeInteger(outcomeOrder, "lastTradeTimestamp");
         // parse embedded fills with the OUTCOME-aware parser (parseTrades would drop them on the symbol filter)
         List<object> rawTrades = this.safeList(outcomeOrder, "trades", new List<object>() {});
-        IList<object> trades = this.parsePredictionTrades(rawTrades, outcomeObj);
+        List<ccxt.PredictionTrade> trades = this.parsePredictionTrades(rawTrades, outcomeObj);
         int tradesLength = (trades?.Count ?? 0);
         List<object> feeList = new List<object>() {};
         if (tradesLength > 0)
@@ -1540,22 +1540,22 @@ public partial class PredictionExchange : BaseExchange
             }
             for (int i = 0; i < tradesLength; i++)
             {
-                IDictionary<string, object> trade = ((IDictionary<string, object>)(trades != null && i < trades.Count ? trades[i] : null));
-                string? tradeAmount = this.safeString(trade, "amount");
+                ccxt.PredictionTrade trade = trades[i];
+                string? tradeAmount = this.numberToString(trade.amount);
                 if ((tradeAmount != null))
                 {
                     filled = Precise.stringAdd(filled, tradeAmount);
                 }
-                string? tradeCost = this.safeString(trade, "cost");
+                string? tradeCost = this.numberToString(trade.cost);
                 if ((tradeCost != null))
                 {
                     cost = Precise.stringAdd(cost, tradeCost);
                 }
                 if ((side == null))
                 {
-                    side = this.safeString(trade, "side");
+                    side = trade.side;
                 }
-                Int64? tradeTimestamp = this.safeInteger(trade, "timestamp");
+                Int64? tradeTimestamp = trade.timestamp;
                 if ((tradeTimestamp != null))
                 {
                     if ((lastTradeTimestamp == null))
@@ -1566,10 +1566,10 @@ public partial class PredictionExchange : BaseExchange
                         lastTradeTimestamp = tradeTimestamp;
                     }
                 }
-                IDictionary<string, object> tradeFee = this.safeDict(trade, "fee");
+                ccxt.Fee? tradeFee = trade.fee;
                 if ((tradeFee != null))
                 {
-                    feeList.Add(tradeFee);
+                    feeList.Add(new Dictionary<string, object>() { { "cost", tradeFee.Value.cost }, { "currency", tradeFee.Value.currency }, { "rate", tradeFee.Value.rate } });
                 }
             }
         }
@@ -1849,7 +1849,7 @@ public partial class PredictionExchange : BaseExchange
      * @param {object} [params] extra fields to merge into every parsed trade
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    public virtual IList<object> parsePredictionTrades(IList<object> trades, IDictionary<string, object> outcomeObj = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public virtual List<ccxt.PredictionTrade> parsePredictionTrades(IList<object> trades, IDictionary<string, object> outcomeObj = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         // prediction-market analogue of the base parseTrades: the base aggregator post-filters
         // by the market's `symbol` key, but prediction structures carry an `outcome` handle
@@ -1857,16 +1857,16 @@ public partial class PredictionExchange : BaseExchange
         // `symbol` key, which would silently drop every parsed row
         parameters ??= new Dictionary<string, object>();
         IList<object> rows = trades;
-        List<object> results = new List<object>() {};
+        List<ccxt.PredictionTrade> results = new List<ccxt.PredictionTrade>() {};
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parsePredictionTrade(this.safeDict(rows, i, new Dictionary<string, object>() {}), outcomeObj);
             Dictionary<string, object> trade = this.extend(parsed, parameters);
-            results.Add(trade);
+            results.Add(new ccxt.PredictionTrade(trade));
         }
         results = this.sortBy2(results, "timestamp", "id");
         string? outcomeHandle = this.safeString(outcomeObj, "outcome");
-        return ((IList<object>)((object)(this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false))));
+        return this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false);
     }
 
     /**
@@ -1881,21 +1881,21 @@ public partial class PredictionExchange : BaseExchange
      * @param {object} [params] extra fields to merge into every parsed order
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public virtual IList<object> parsePredictionOrders(IList<object> orders, IDictionary<string, object> outcomeObj = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public virtual List<ccxt.PredictionOrder> parsePredictionOrders(IList<object> orders, IDictionary<string, object> outcomeObj = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         // prediction-market analogue of the base parseOrders — see parsePredictionTrades
         parameters ??= new Dictionary<string, object>();
         IList<object> rows = orders;
-        List<object> results = new List<object>() {};
+        List<ccxt.PredictionOrder> results = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parsePredictionOrder(this.safeDict(rows, i, new Dictionary<string, object>() {}), outcomeObj);
             Dictionary<string, object> order = this.extend(parsed, parameters);
-            results.Add(order);
+            results.Add(new ccxt.PredictionOrder(order));
         }
         results = this.sortBy(results, "timestamp");
         string? outcomeHandle = this.safeString(outcomeObj, "outcome");
-        return ((IList<object>)((object)(this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit))));
+        return this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit);
     }
 
     /**

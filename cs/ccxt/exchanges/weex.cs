@@ -856,7 +856,7 @@ public partial class weex : Exchange
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.publicGetApiV3Ping(parameters);
         // returns an empty response if the exchange is alive, otherwise will trigger an error
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -2115,7 +2115,7 @@ public partial class weex : Exchange
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
         Dictionary<string, object> response = await this.contractGetCapiV3MarketOpenInterest(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(response, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(response, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -2185,7 +2185,7 @@ public partial class weex : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(response, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -2261,7 +2261,7 @@ public partial class weex : Exchange
         Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
         IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
         List<object> response = await this.contractGetCapiV3MarketFundingRate(this.extend(requestUntil, paramsUntil));
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(response, market, since, limit));
+        return this.parseFundingRateHistories(response, market, since, limit);
     }
 
     public override Dictionary<string, object> parseFundingRateHistory(object contract, IDictionary<string, object> market = null)
@@ -2428,7 +2428,7 @@ public partial class weex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPaginate, maxLimit);
         }
         if ((since != null))
         {
@@ -2456,7 +2456,7 @@ public partial class weex : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(response, currency, since, limit));
+        return this.parseTransfers(response, currency, since, limit);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -3196,7 +3196,7 @@ public partial class weex : Exchange
             {
                 throw new NotSupported ((this.id + " fetchOpenOrders() pagination is not supported for spot markets")) ;
             }
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbol != null))
@@ -3436,7 +3436,7 @@ public partial class weex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
@@ -3516,7 +3516,7 @@ public partial class weex : Exchange
         int maxLimit = 1000;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbol != null))
@@ -3860,7 +3860,7 @@ public partial class weex : Exchange
         int maxLimit = 100;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbol != null))
@@ -3958,7 +3958,7 @@ public partial class weex : Exchange
         int maxLimit = 100;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToLedgerEntryList(await this.fetchPaginatedCallDynamic("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate, maxLimit);
         }
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("fetchLedger", null, paramsPaginate);
         string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
@@ -3990,7 +3990,7 @@ public partial class weex : Exchange
             IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
             Dictionary<string, object> contractResponse = await this.contractPrivatePostCapiV3AccountIncome(this.extend(requestUntil, paramsUntil));
             List<object> contractItems = this.safeList(contractResponse, "items", new List<object>() {});
-            return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(contractItems, currency, since, limit));
+            return this.parseLedger(contractItems, currency, since, limit);
         } else if (accountType == "funding")
         {
             if ((since != null))
@@ -4006,7 +4006,7 @@ public partial class weex : Exchange
             IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
             Dictionary<string, object> fundingResponse = await this.privatePostApiV3AccountFundingBills(this.extend(requestUntil, paramsUntil));
             List<object> fundingItems = this.safeList(fundingResponse, "items", new List<object>() {});
-            return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(fundingItems, currency, since, limit));
+            return this.parseLedger(fundingItems, currency, since, limit);
         } else
         {
             if ((since != null))
@@ -4022,7 +4022,7 @@ public partial class weex : Exchange
             IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
             List<object> billsResponse = await this.privatePostApiV3AccountBills(this.extend(requestUntil, paramsUntil));
             List<object> billsItems = billsResponse;
-            return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(billsItems, currency, since, limit));
+            return this.parseLedger(billsItems, currency, since, limit);
         }
     }
 
@@ -4161,7 +4161,7 @@ public partial class weex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallDynamic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, 100));
+            return await this.fetchPaginatedCallDynamic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, 100);
         }
         IDictionary<string, object> market = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -4219,7 +4219,7 @@ public partial class weex : Exchange
         //     }
         //
         List<object> items = this.safeList(response, "items", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(items, market, since, limit));
+        return this.parseIncomes(items, market, since, limit);
     }
 
     public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)
@@ -4294,7 +4294,7 @@ public partial class weex : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositionsForSymbol(symbol, parameters));
-        return ccxt.BaseExchange.ToPosition(this.safeDict(positions, 0));
+        return new ccxt.Position(this.safeDict(positions, 0));
     }
 
     /**
@@ -4554,7 +4554,7 @@ public partial class weex : Exchange
         //         "takerCommissionRate": "0.0008"
         //     }
         //
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(response, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(response, market));
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null)
@@ -4721,7 +4721,7 @@ public partial class weex : Exchange
         };
         List<object> response = await this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, parameters));
         IDictionary<string, object> marginMode = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(marginMode, market));
+        return new ccxt.Leverage(this.parseLeverage(marginMode, market));
     }
 
     /**

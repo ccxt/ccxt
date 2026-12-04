@@ -27,7 +27,7 @@ public partial class testMainClass : BaseTest
                 response = detypeForComparison(await exchange.WatchTradesForSymbols(symbols));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -39,12 +39,12 @@ public partial class testMainClass : BaseTest
                 assert(((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((logText + "must return an array. ") + exchange.json(response)));
                 for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    object trade = (response != null && i < response.Count ? response[i] : null);
+                    object trade = (response != null && i >= 0 && i < response.Count ? response[i] : null);
                     object symbol = getValue(trade, "symbol");
                     assert((symbol != null), ((logText + "returned a trade without a symbol ") + exchange.json(trade)));
                     testTrade(exchange, skippedProperties, method, trade, ((string)symbol), now, true);
                     testSharedMethods.assertInArray(exchange, skippedProperties, method, trade, "symbol", symbols);
-                    if (!isTrue(exchange.inArray(symbol, returnedSymbols)))
+                    if (!exchange.inArray(symbol, returnedSymbols))
                     {
                         returnedSymbols.Add(symbol);
                     }

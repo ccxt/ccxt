@@ -374,7 +374,7 @@ public partial class hollaex : Exchange
         //         "uptime": 245160
         //     }
         //
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1035,7 +1035,7 @@ public partial class hollaex : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -1187,7 +1187,7 @@ public partial class hollaex : Exchange
         //         "source": "chain"
         //     }
         //
-        return ccxt.BaseExchange.ToConversion(this.parseConversion(response, fromCurrency, toCurrency));
+        return new ccxt.Conversion(this.parseConversion(response, fromCurrency, toCurrency));
     }
 
     public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
@@ -1832,10 +1832,10 @@ public partial class hollaex : Exchange
         List<object> wallet = this.safeList(response, "wallet", new List<object>() {});
         if ((network == null))
         {
-            return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(wallet, codes, false));
+            return this.parseDepositAddresses(wallet, codes, false);
         }
         List<object> addresses = this.filterBy(wallet, "network", this.networkCodeToId(network));
-        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(addresses, codes, false));
+        return this.parseDepositAddresses(addresses, codes, false);
     }
 
     /**
@@ -2303,7 +2303,7 @@ public partial class hollaex : Exchange
         //     }
         //
         IDictionary<string, object> coins = this.safeDict(response, "coins", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(coins, codes, "symbol"));
+        return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(coins, codes, "symbol"));
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)

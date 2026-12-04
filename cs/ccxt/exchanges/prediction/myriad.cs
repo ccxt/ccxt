@@ -1031,7 +1031,7 @@ public partial class myriad : PredictionExchange
         {
             parsed["status"] = "open";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(parsed);
+        return new ccxt.PredictionOrder(parsed);
     }
 
     /**
@@ -1250,14 +1250,14 @@ public partial class myriad : PredictionExchange
             {
                 await this.waitForTransactionReceipt(rpcUrl, txHashParam);
             }
-            return ccxt.BaseExchange.ToPredictionOrder(this.parseTradeTx(txHashParam, quote, outcomeObj, sideStr));
+            return new ccxt.PredictionOrder(this.parseTradeTx(txHashParam, quote, outcomeObj, sideStr));
         }
         string? sentHash = await this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, "0x0", calldata, gasLimit);
         if (skipWaitForReceipt != true)
         {
             await this.waitForTransactionReceipt(rpcUrl, sentHash);
         }
-        return ccxt.BaseExchange.ToPredictionOrder(this.parseTradeTx(sentHash, quote, outcomeObj, sideStr));
+        return new ccxt.PredictionOrder(this.parseTradeTx(sentHash, quote, outcomeObj, sideStr));
     }
 
     /**
@@ -1589,7 +1589,7 @@ public partial class myriad : PredictionExchange
      * @param {object} [market] the outcome object the trade belongs to
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public virtual object parseAmmEventToOrder(object trade, IDictionary<string, object>? market = null)
+    public virtual Dictionary<string, object> parseAmmEventToOrder(object trade, IDictionary<string, object>? market = null)
     {
         string? networkId = this.safeString(trade, "networkId");
         string? marketId = this.safeString(trade, "marketId");
@@ -1667,7 +1667,7 @@ public partial class myriad : PredictionExchange
         string? requestedStatus = this.safeStringLower(parameters, "status");
         if ((requestedStatus == "open") || (requestedStatus == "cancelled") || (requestedStatus == "canceled") || (requestedStatus == "expired"))
         {
-            return ccxt.BaseExchange.ToPredictionOrderList(new List<object>() {});
+            return new List<ccxt.PredictionOrder>() {};
         }
         string? trader = this.safeString2(parameters, "trader", "address", this.walletAddressOrUndefined());
         if ((trader == null))
@@ -1731,7 +1731,7 @@ public partial class myriad : PredictionExchange
         //     }
         //
         List<object> rows = this.safeList(response, "data", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>() {};
         int rowsLength = rows.Count;
         for (int i = 0; i < rowsLength; i++)
         {
@@ -1746,10 +1746,10 @@ public partial class myriad : PredictionExchange
             {
                 continue;
             }
-            result.Add(this.parseAmmEventToOrder(row, outcomeObj));
+            result.Add(new ccxt.PredictionOrder(this.parseAmmEventToOrder(row, outcomeObj)));
         }
-        List<object> sorted = this.sortBy(result, "timestamp", true);
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(sorted, outcomeSymbol, since, limit));
+        List<ccxt.PredictionOrder> sorted = this.sortBy(result, "timestamp", true);
+        return this.filterByOutcomeSinceLimit(sorted, outcomeSymbol, since, limit);
     }
 
     /**
@@ -1827,7 +1827,7 @@ public partial class myriad : PredictionExchange
         {
             market = await this.loadOutcome(outcome);
         }
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(wrapper, market));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(wrapper, market));
     }
 
     /**
@@ -1880,7 +1880,7 @@ public partial class myriad : PredictionExchange
         //
         // the endpoint returns a count, not the orders: hand back one canceled order
         // structure carrying the raw response, like limitless does
-        return ccxt.BaseExchange.ToPredictionOrderList(new List<object> {this.safePredictionOrder(new Dictionary<string, object>() {     { "info", response },     { "status", "canceled" }, })});
+        return new List<ccxt.PredictionOrder> {new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {     { "info", response },     { "status", "canceled" }, }))};
     }
 
     /**
@@ -1965,7 +1965,7 @@ public partial class myriad : PredictionExchange
         //         "errors": []
         //     }
         //
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(wrappers));
+        return this.parsePredictionOrders(wrappers);
     }
 
     /**
@@ -2015,7 +2015,7 @@ public partial class myriad : PredictionExchange
         {
             market = await this.loadOutcome(outcome);
         }
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(response, market));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(response, market));
     }
 
     /**
@@ -2104,8 +2104,8 @@ public partial class myriad : PredictionExchange
         // the /orders endpoint ignores a market_id filter server-side (it returns nothing even for a
         // valid market), so parse every order — each self-resolves its outcome from the network/market/
         // outcome ids — and filter by the requested outcome client-side
-        IList<object> orders = this.parsePredictionOrders(data);
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(orders, outcomeSymbol, since, limit));
+        List<ccxt.PredictionOrder> orders = this.parsePredictionOrders(data);
+        return this.filterByOutcomeSinceLimit(orders, outcomeSymbol, since, limit);
     }
 
     /**
@@ -2188,14 +2188,14 @@ public partial class myriad : PredictionExchange
             { "status", "filled" },
         };
         List<ccxt.PredictionOrder> orders = await this.FetchOrders(outcome, since, limit, this.extend(request, parameters));
-        List<object> trades = new List<object>() {};
+        List<ccxt.PredictionTrade> trades = new List<ccxt.PredictionTrade>() {};
         int ordersLength = (orders?.Count ?? 0);
         for (int i = 0; i < ordersLength; i++)
         {
             ccxt.PredictionOrder order = (orders != null && i < orders.Count ? orders[i] : default(ccxt.PredictionOrder));
-            trades.Add(this.orderToTrade(order));
+            trades.Add(new ccxt.PredictionTrade(this.orderToTrade(order)));
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterByValueSinceLimit(trades, "outcome", outcome, since, limit, "timestamp", true));
+        return this.filterByValueSinceLimit(trades, "outcome", outcome, since, limit, "timestamp", true);
     }
 
     public virtual Dictionary<string, object> orderToTrade(ccxt.PredictionOrder order)
@@ -2323,7 +2323,7 @@ public partial class myriad : PredictionExchange
         return ((string?)((object)(Precise.stringDiv(decimalString, scale))));
     }
 
-    public virtual object parseTradeTx(string? txHash, object quote, IDictionary<string, object> market, string side)
+    public virtual Dictionary<string, object> parseTradeTx(string? txHash, object quote, IDictionary<string, object> market, string side)
     {
         return this.safePredictionOrder(new Dictionary<string, object>() {
             { "id", txHash },
@@ -3319,7 +3319,7 @@ public partial class myriad : PredictionExchange
             }
             trades.Add(row);
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(trades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(trades, outcomeObj, since, limit);
     }
 
     /**

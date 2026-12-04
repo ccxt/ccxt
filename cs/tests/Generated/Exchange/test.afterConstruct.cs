@@ -37,7 +37,7 @@ public partial class testMainClass : BaseTest
             }
             // 2) ensure 'networksById' dictionary exists in options
             assert((exchange.options != null && exchange.options.ContainsKey("networksById")), "exchange.options[\"networksById\"] is not set");
-            assert(exchange.isDictionary(getValue(exchange.options, "networksById")), "exchange.options[\"networksById\"] is not a dict");
+            assert(exchange.isDictionary((exchange.options != null && exchange.options.ContainsKey("networksById") ? exchange.options["networksById"] : null)), "exchange.options[\"networksById\"] is not a dict");
             //
             List<object> networkCodes = new List<object>(((IDictionary<string,object>)networks).Keys);
             // 3) ensure that the same network-id is not assigned to multiple networkCodes
@@ -46,9 +46,9 @@ public partial class testMainClass : BaseTest
             {
                 string? networkCode = ((string)networkCodes[i]);
                 object networkId = (networks != null && networkCode != null && networks.ContainsKey(networkCode) ? networks[networkCode] : null);
-                if (!isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
+                if (!exchange.inArray(networkCode, allowedUnifiedAliases))
                 {
-                    assert(!isTrue(exchange.inArray(networkId, collectedNetworkIds)), (("exchange.options[\"networks\"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: \"" + (networkId)) + "\""));
+                    assert(!exchange.inArray(networkId, collectedNetworkIds), (("exchange.options[\"networks\"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: \"" + (networkId)) + "\""));
                 }
                 collectedNetworkIds.Add(networkId);
             }
@@ -57,7 +57,7 @@ public partial class testMainClass : BaseTest
             for (int i = 0; i < networkCodes.Count; i++)
             {
                 string networkCodeLower = ((string)(networkCodes[i])).ToLower();
-                assert(!isTrue(exchange.inArray(networkCodeLower, collectedNetworkCodes)), (("exchange.options[\"networks\"] contains multiple networkCodes with the same networkCode \"" + (networkCodes[i])) + "\" in different uppercase/lowercase format"));
+                assert(!exchange.inArray(networkCodeLower, collectedNetworkCodes), (("exchange.options[\"networks\"] contains multiple networkCodes with the same networkCode \"" + (networkCodes[i])) + "\" in different uppercase/lowercase format"));
                 collectedNetworkCodes.Add(networkCodeLower);
             }
             // 5) test networkCodeToId & networkIdToCode
@@ -72,9 +72,9 @@ public partial class testMainClass : BaseTest
                 IDictionary<string, object> networksById = exchange.safeDict(exchange.options, "networksById", new Dictionary<string, object>() {});
                 assert((networksById != null && networkId is string inOpKey0 && networksById.ContainsKey(inOpKey0)), (("exchange.options[\"networksById\"] does not contain networkId \"" + (networkId)) + "\""));
                 // ensure networkCode matches for networksById (however, it only works if one mapping is set)
-                if (!isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
+                if (!exchange.inArray(networkCode, allowedUnifiedAliases))
                 {
-                    assert(isEqual((networksById != null && networkId != null && networksById.ContainsKey((string)networkId) ? networksById[(string)networkId] : null), networkCode), (((((("exchange.options[\"networksById\"][\"" + (networkId)) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + ((networksById != null && networkId != null && networksById.ContainsKey((string)networkId) ? networksById[(string)networkId] : null))) + "\""));
+                    assert(isEqual((networksById != null && networkId is string gvKey0 && networksById.ContainsKey(gvKey0) ? networksById[gvKey0] : null), networkCode), (((((("exchange.options[\"networksById\"][\"" + (networkId)) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + ((networksById != null && networkId is string gvKey1 && networksById.ContainsKey(gvKey1) ? networksById[gvKey1] : null))) + "\""));
                     // check networkIdToCode conversion back
                     string? networkCodeConverted = exchange.networkIdToCode(networkIdConverted);
                     assert((networkCode == networkCodeConverted), (((((("exchange.networkIdToCode (\"" + (networkId)) + "\")=\"") + networkCodeConverted) + "\" does not match key \"") + networkCode) + "\" of exchange.options[\"networks\"]"));

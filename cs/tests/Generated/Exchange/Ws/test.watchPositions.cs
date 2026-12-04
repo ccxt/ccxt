@@ -26,7 +26,7 @@ public partial class testMainClass : BaseTest
                 }
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -58,7 +58,7 @@ public partial class testMainClass : BaseTest
                 positionsForSymbols = detypeForComparison(await exchange.WatchPositions(new List<object>() {symbol}));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -74,7 +74,7 @@ public partial class testMainClass : BaseTest
                 now = exchange.milliseconds();
                 for (int i = 0; i < (positionsForSymbols?.Count ?? 0); i++)
                 {
-                    testPosition(exchange, skippedProperties, method, (positionsForSymbols != null && i < positionsForSymbols.Count ? positionsForSymbols[i] : null), symbol, now);
+                    testPosition(exchange, skippedProperties, method, (positionsForSymbols != null && i >= 0 && i < positionsForSymbols.Count ? positionsForSymbols[i] : null), symbol, now);
                 }
                 testSharedMethods.assertTimestampOrder(exchange, method, symbol, positionsForSymbols);
             }

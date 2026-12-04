@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testBalance(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry)
+    public static void testBalance(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "free", new Dictionary<string, object>() {} },
@@ -40,9 +40,9 @@ public partial class testMainClass : BaseTest
             assert((totalDict != null && code is string inOpKey0 && totalDict.ContainsKey(inOpKey0)), ((("code " + (code)) + " not in total") + (logText)));
             assert((freeDict != null && code is string inOpKey1 && freeDict.ContainsKey(inOpKey1)), ((("code " + (code)) + " not in free") + (logText)));
             assert((usedDict != null && code is string inOpKey2 && usedDict.ContainsKey(inOpKey2)), ((("code " + (code)) + " not in used") + (logText)));
-            string? total = exchange.safeString(getValue(entry, "total"), code);
-            string? free = exchange.safeString(getValue(entry, "free"), code);
-            string? used = exchange.safeString(getValue(entry, "used"), code);
+            string? total = exchange.safeString((entry != null && entry.ContainsKey("total") ? entry["total"] : null), code);
+            string? free = exchange.safeString((entry != null && entry.ContainsKey("free") ? entry["free"] : null), code);
+            string? used = exchange.safeString((entry != null && entry.ContainsKey("used") ? entry["used"] : null), code);
             assert((total != null), ("total is undefined" + (logText)));
             assert((free != null), ("free is undefined" + (logText)));
             assert((used != null), ("used is undefined" + (logText)));

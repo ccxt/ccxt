@@ -637,16 +637,16 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 3 },
             }); // create short position
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 0), "symbol"), symbol));
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 1), "symbol"), symbol2));
+            Assert(isEqual(getValue((cacheSymbolSide4 != null && 0 < cacheSymbolSide4.Count ? cacheSymbolSide4[0] : null), "symbol"), symbol));
+            Assert(isEqual(getValue((cacheSymbolSide4 != null && 1 < cacheSymbolSide4.Count ? cacheSymbolSide4[1] : null), "symbol"), symbol2));
             cacheSymbolSide4.append(new Dictionary<string, object>() {
                 { "symbol", symbol2 },
                 { "side", "long" },
                 { "contracts", 4 },
             }); // update first position
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 0), "contracts"), 1) && isEqual(getValue(getValue(cacheSymbolSide4, 0), "symbol"), symbol));
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 1), "contracts"), 3) && isEqual(getValue(getValue(cacheSymbolSide4, 1), "symbol"), symbol3));
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 2), "contracts"), 4) && isEqual(getValue(getValue(cacheSymbolSide4, 2), "symbol"), symbol2));
+            Assert(isEqual(getValue((cacheSymbolSide4 != null && 0 < cacheSymbolSide4.Count ? cacheSymbolSide4[0] : null), "contracts"), 1) && isEqual(getValue((cacheSymbolSide4 != null && 0 < cacheSymbolSide4.Count ? cacheSymbolSide4[0] : null), "symbol"), symbol));
+            Assert(isEqual(getValue((cacheSymbolSide4 != null && 1 < cacheSymbolSide4.Count ? cacheSymbolSide4[1] : null), "contracts"), 3) && isEqual(getValue((cacheSymbolSide4 != null && 1 < cacheSymbolSide4.Count ? cacheSymbolSide4[1] : null), "symbol"), symbol3));
+            Assert(isEqual(getValue((cacheSymbolSide4 != null && 2 < cacheSymbolSide4.Count ? cacheSymbolSide4[2] : null), "contracts"), 4) && isEqual(getValue((cacheSymbolSide4 != null && 2 < cacheSymbolSide4.Count ? cacheSymbolSide4[2] : null), "symbol"), symbol2));
             int arrayLength = cacheSymbolSide4.Count;
             Assert((arrayLength == 3));
             
@@ -732,8 +732,8 @@ public partial class BaseTest
             });
             int reappendedBySideLength = cacheClearBySide.Count;
             Assert((reappendedBySideLength == 2));
-            Assert(isEqual(getValue(getValue(cacheClearBySide, 0), "contracts"), 3));
-            Assert(isEqual(getValue(getValue(cacheClearBySide, 1), "contracts"), 4));
+            Assert(isEqual(getValue((cacheClearBySide != null && 0 < cacheClearBySide.Count ? cacheClearBySide[0] : null), "contracts"), 3));
+            Assert(isEqual(getValue((cacheClearBySide != null && 1 < cacheClearBySide.Count ? cacheClearBySide[1] : null), "contracts"), 4));
             
         // ----------------------------------------------------------------------------
         
@@ -771,9 +771,9 @@ public partial class BaseTest
                 { "status", "closed" },
             });
             Assert((cachePartial.Count == 1));
-            Assert(isEqual(getValue(getValue(cachePartial, 0), "status"), "closed"));
-            Assert(isEqual(getValue(getValue(cachePartial, 0), "amount"), 5));
-            Assert(isEqual(getValue(getValue(cachePartial, 0), "fee"), 7));
+            Assert(isEqual(getValue((cachePartial != null && 0 < cachePartial.Count ? cachePartial[0] : null), "status"), "closed"));
+            Assert(isEqual(getValue((cachePartial != null && 0 < cachePartial.Count ? cachePartial[0] : null), "amount"), 5));
+            Assert(isEqual(getValue((cachePartial != null && 0 < cachePartial.Count ? cachePartial[0] : null), "fee"), 7));
             
         // ----------------------------------------------------------------------------
         
@@ -791,8 +791,8 @@ public partial class BaseTest
                 { "i", 2 },
             });
             Assert((cacheColliding.Count == 2));
-            Assert(isEqual(getValue(getValue(cacheColliding, 0), "i"), 1));
-            Assert(isEqual(getValue(getValue(cacheColliding, 1), "i"), 2));
+            Assert(isEqual(getValue((cacheColliding != null && 0 < cacheColliding.Count ? cacheColliding[0] : null), "i"), 1));
+            Assert(isEqual(getValue((cacheColliding != null && 1 < cacheColliding.Count ? cacheColliding[1] : null), "i"), 2));
             
         // ----------------------------------------------------------------------------
         
@@ -903,8 +903,8 @@ public partial class BaseTest
                 { "status", "closed" },
             });
             Assert((cacheNumericId.Count == 1));
-            Assert(isEqual(getValue(getValue(cacheNumericId, 0), "status"), "closed"));
-            Assert(isEqual(getValue(getValue(cacheNumericId, 0), "amount"), 5));
+            Assert(isEqual(getValue((cacheNumericId != null && 0 < cacheNumericId.Count ? cacheNumericId[0] : null), "status"), "closed"));
+            Assert(isEqual(getValue((cacheNumericId != null && 0 < cacheNumericId.Count ? cacheNumericId[0] : null), "amount"), 5));
             
         // ----------------------------------------------------------------------------
         

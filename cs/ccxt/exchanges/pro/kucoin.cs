@@ -3252,9 +3252,9 @@ public partial class kucoin : ccxt.kucoin
         if (((fetchPositionSnapshot == true)) && ((awaitPositionSnapshot == true)) && ((currentPosition == null)))
         {
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future(("fetchPositionSnapshot:" + symbol)));
-            return ccxt.BaseExchange.ToPosition(snapshot);
+            return new ccxt.Position(snapshot);
         }
-        return ccxt.BaseExchange.ToPosition(await this.subscribe(url, messageHash, topic, this.extend(request, parameters)));
+        return new ccxt.Position(await this.subscribeTyped<Dictionary<string, object>>(url, messageHash, topic, this.extend(request, parameters)));
     }
 
     /**
@@ -3665,7 +3665,7 @@ public partial class kucoin : ccxt.kucoin
         string? symbolValue = this.safeSymbol(symbol);
         string channel = "funding-fee";
         string messageHash = ("fundingRate:" + symbolValue);
-        return ccxt.BaseExchange.ToFundingRate(await this.subscribePublicUta<object>(messageHash, channel, symbolValue, parameters));
+        return await this.subscribePublicUta<ccxt.FundingRate>(messageHash, channel, symbolValue, parameters);
     }
 
     /**
@@ -3723,7 +3723,7 @@ public partial class kucoin : ccxt.kucoin
             this.fundingRates[(string)symbol] = fundingRate;
         }
         string messageHash = ("fundingRate:" + this.safeString(fundingRate, "symbol", ""));
-        client.resolve(fundingRate, messageHash);
+        client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
     }
 
     public virtual Dictionary<string, object> parseWsFundingRate(IDictionary<string, object> data, IDictionary<string, object>? market = null)

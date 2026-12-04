@@ -1272,10 +1272,10 @@ public partial class latoken : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "method");
         if (method == "fetchPrivateTradingFee")
         {
-            return ccxt.BaseExchange.ToTradingFeeInterface(await this.FetchPrivateTradingFee(symbol, paramsOmitted));
+            return new ccxt.TradingFeeInterface(await this.FetchPrivateTradingFee(symbol, paramsOmitted));
         } else if (method == "fetchPublicTradingFee")
         {
-            return ccxt.BaseExchange.ToTradingFeeInterface(await this.FetchPublicTradingFee(symbol, paramsOmitted));
+            return new ccxt.TradingFeeInterface(await this.FetchPublicTradingFee(symbol, paramsOmitted));
         } else
         {
             throw new NotSupported ((this.id + " not support this method")) ;
@@ -2105,7 +2105,7 @@ public partial class latoken : Exchange
         //     }
         //
         List<object> transfers = this.safeList(response, "content", new List<object>() {});
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(transfers, currency, since, limit));
+        return this.parseTransfers(transfers, currency, since, limit);
     }
 
     /**
@@ -2168,7 +2168,7 @@ public partial class latoken : Exchange
         //         "fee": 0
         //     }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response));
+        return new ccxt.TransferEntry(this.parseTransfer(response));
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)

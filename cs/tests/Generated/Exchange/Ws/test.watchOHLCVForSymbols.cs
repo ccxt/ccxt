@@ -17,7 +17,7 @@ public partial class testMainClass : BaseTest
         assert(timeframeKeys.Count > 0, (((exchange.id + " ") + method) + " - no timeframes found"));
         // prefer 1m timeframe if available, otherwise return the first one
         object chosenTimeframeKey = "1m";
-        if (!isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
             chosenTimeframeKey = (timeframeKeys != null && 0 < timeframeKeys.Count ? timeframeKeys[0] : null);
         }
@@ -40,7 +40,7 @@ public partial class testMainClass : BaseTest
                 }
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -52,15 +52,19 @@ public partial class testMainClass : BaseTest
                 string assertionMessage = ((((((((exchange.id + " ") + method) + " ") + symbol) + " ") + chosenTimeframeKey) + " | ") + exchange.json(response));
                 assert(exchange.isDictionary(response), ("Response must be a dictionary. " + assertionMessage));
                 assert((response != null && symbol is string inOpKey0 && response.ContainsKey(inOpKey0)), ("Response should contain the symbol as key. " + assertionMessage));
-                object symbolObjRaw = getValue(response, symbol);
+                object symbolObjRaw = (response != null && symbol is string gvKey0 && response.ContainsKey(gvKey0) ? response[gvKey0] : null);
                 assert(exchange.isDictionary(symbolObjRaw), ("Response.Symbol should be a dictionary. " + assertionMessage));
                 Dictionary<string, object> symbolObj = exchange.extend(symbolObjRaw, new Dictionary<string, object>() {});
                 assert((symbolObj != null && chosenTimeframeKey is string inOpKey1 && symbolObj.ContainsKey(inOpKey1)), ("Response.symbol should contain the timeframe key. " + assertionMessage));
-                object ohlcvs = (symbolObj != null && chosenTimeframeKey != null && symbolObj.ContainsKey((string)chosenTimeframeKey) ? symbolObj[(string)chosenTimeframeKey] : null);
-                assert(((ohlcvs is IList<object>) || (ohlcvs is not null && ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ("Response.symbol.timeframe should be an array. " + assertionMessage));
-                for (int i = 0; i < getArrayLength(ohlcvs); i++)
+                object ohlcvs = (symbolObj != null && chosenTimeframeKey is string gvKey1 && symbolObj.ContainsKey(gvKey1) ? symbolObj[gvKey1] : null);
+                if (!(((ohlcvs is IList<object>) || (ohlcvs is not null && ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && ohlcvs is System.Collections.IList hxArr2571))
                 {
-                    testOHLCV(exchange, skippedProperties, method, getValue(ohlcvs, i), symbol, now);
+                    assert(false, ("Response.symbol.timeframe should be an array. " + assertionMessage));
+                    throw new Exception();
+                }
+                for (int i = 0; i < hxArr2571.Count; i++)
+                {
+                    testOHLCV(exchange, skippedProperties, method, (i >= 0 && i < hxArr2571.Count ? hxArr2571[i] : null), symbol, now);
                 }
                 if ((((now - startTime)) > maxIdleTime))
                 {

@@ -769,7 +769,7 @@ public partial class hashkey : Exchange
         //
         // {}
         //
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -2087,7 +2087,7 @@ public partial class hashkey : Exchange
         //
         Dictionary<string, object> depositAddress = this.parseDepositAddress(response, currency);
         depositAddress["network"] = networkCode;
-        return ccxt.BaseExchange.ToDepositAddress(depositAddress);
+        return new ccxt.DepositAddress(depositAddress);
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -2457,7 +2457,7 @@ public partial class hashkey : Exchange
         //         "orderId": "1740839420695806720"
         //     }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(response, currency));
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -2510,7 +2510,7 @@ public partial class hashkey : Exchange
         //         ...
         //     ]
         //
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(response, parameters));
+        return this.parseAccounts(response, parameters);
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
@@ -2641,7 +2641,7 @@ public partial class hashkey : Exchange
         //         ...
         //     ]
         //
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(response, currency, since, limit));
+        return this.parseLedger(response, currency, since, limit);
     }
 
     public virtual string? parseLedgerEntryType(string? type)
@@ -3918,7 +3918,7 @@ public partial class hashkey : Exchange
         //     ]
         //
         IDictionary<string, object> rate = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(rate, market));
+        return new ccxt.FundingRate(this.parseFundingRate(rate, market));
     }
 
     /**
@@ -3948,7 +3948,7 @@ public partial class hashkey : Exchange
         //         { "symbol": "ETHUSDT-PERPETUAL", "rate": "0.0001", "nextSettleTime": "1722297600000" }
         //     ]
         //
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(response, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -4030,22 +4030,22 @@ public partial class hashkey : Exchange
         //         ...
         //     ]
         //
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         List<object> rows = response;
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)rows[i]);
             Int64? timestamp = this.safeInteger(entry, "settleTime");
-            rates.Add(new Dictionary<string, object>() {
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", this.safeSymbol(this.safeString(entry, "symbol"), market, null, "swap") },
                 { "fundingRate", this.safeNumber(entry, "settleRate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySinceLimit(sorted, since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");
+        return this.filterBySinceLimit(sorted, since, limit);
     }
 
     /**
@@ -4206,7 +4206,7 @@ public partial class hashkey : Exchange
         //     ]
         //
         IDictionary<string, object> leverage = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(leverage, market));
+        return new ccxt.Leverage(this.parseLeverage(leverage, market));
     }
 
     public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
@@ -4554,7 +4554,7 @@ public partial class hashkey : Exchange
             Dictionary<string, object> swapResponse = await this.privateGetApiV1FuturesCommissionRate(this.extend(new Dictionary<string, object>() {
                 { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             }, parameters));
-            return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(swapResponse, market));
+            return new ccxt.TradingFeeInterface(this.parseTradingFee(swapResponse, market));
         } else
         {
             string? marketTypeValue = this.safeString(market, "type", "");
@@ -4609,7 +4609,7 @@ public partial class hashkey : Exchange
             string? feeSymbol = this.safeString(parsedFee, "symbol", "");
             result[(string)feeSymbol] = parsedFee;
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null)

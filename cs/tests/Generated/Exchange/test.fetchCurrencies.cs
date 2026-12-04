@@ -33,7 +33,7 @@ public partial class testMainClass : BaseTest
             // loop
             for (int i = 0; i < currenciesLength; i++)
             {
-                object currency = (values != null && i < values.Count ? values[i] : null);
+                object currency = (values != null && i >= 0 && i < values.Count ? values[i] : null);
                 testCurrency(exchange, skippedProperties, method, currency);
                 // detailed check for deposit/withdraw
                 bool? active = exchange.safeBool(currency, "active");
@@ -47,7 +47,7 @@ public partial class testMainClass : BaseTest
                 bool? deposit = exchange.safeBool(currency, "deposit");
                 bool? isMicaCompliant = exchange.safeBool(exchange.options, "mica", false);
                 bool skipUsdtForMica = (isMicaCompliant == true) && (code == "USDT");
-                if (isTrue(exchange.inArray(code, requiredActiveCurrencies)) && !skipMajorCurrencyCheck && (!skipUsdtForMica))
+                if (exchange.inArray(code, requiredActiveCurrencies) && !skipMajorCurrencyCheck && (!skipUsdtForMica))
                 {
                     assert(((withdraw == true)) && ((deposit == true)), ((("Major currency " + code) + " should have withdraw and deposit flags enabled ::: ") + exchange.json(currency)));
                 }
@@ -74,8 +74,8 @@ public partial class testMainClass : BaseTest
                 ids[(string)code] = (currency.ContainsKey("id") ? currency["id"] : null);
             } else
             {
-                bool isDifferent = !isEqual((ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null), (currency.ContainsKey("id") ? currency["id"] : null));
-                assert(!isDifferent, ((((((exchange.id + " fetchCurrencies() has different ids for the same code: ") + code) + " ") + (ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null)) + " ") + (currency.ContainsKey("id") ? currency["id"] : null)));
+                bool isDifferent = !isEqual((ids != null && code is string gvKey0 && ids.ContainsKey(gvKey0) ? ids[gvKey0] : null), (currency.ContainsKey("id") ? currency["id"] : null));
+                assert(!isDifferent, ((((((exchange.id + " fetchCurrencies() has different ids for the same code: ") + code) + " ") + (ids != null && code is string gvKey1 && ids.ContainsKey(gvKey1) ? ids[gvKey1] : null)) + " ") + (currency.ContainsKey("id") ? currency["id"] : null)));
             }
         }
         return true;

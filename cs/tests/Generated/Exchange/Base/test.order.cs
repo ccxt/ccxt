@@ -10,7 +10,7 @@ public partial class testMainClass : BaseTest
     public static void testOrder(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol, object now)
     {
         // prediction-market orders are keyed by an outcome handle, not a `symbol`
-        if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
         {
             skippedProperties = exchange.extend(new Dictionary<string, object>() {
                 { "symbol", true },

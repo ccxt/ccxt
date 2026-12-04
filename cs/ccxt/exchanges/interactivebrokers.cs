@@ -3498,7 +3498,7 @@ public partial class interactivebrokers : Exchange
         bool? authenticated = this.safeBool(response, "authenticated", false);
         bool? connected = this.safeBool(response, "connected", false);
         string status = ((authenticated == true) && (connected == true)) ? "ok" : "error";
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     public virtual string? ibkrParseValue(object value)
@@ -3718,12 +3718,12 @@ public partial class interactivebrokers : Exchange
                 throw new ExchangeError (("Multiple account IDs found, please set .options[\"accountId\"] to desired one from: " + String.Join(", ", accountIds.ToArray()))) ;
             }
         }
-        List<object> accounts = new List<object>() {};
+        List<ccxt.Account> accounts = new List<ccxt.Account>() {};
         for (int i = 0; i < (portfolioAccounts?.Count ?? 0); i++)
         {
-            accounts.Add(this.parseAccount(this.extend(new Dictionary<string, object>() {}, portfolioAccounts[i])));
+            accounts.Add(new ccxt.Account(this.parseAccount(this.extend(new Dictionary<string, object>() {}, portfolioAccounts[i]))));
         }
-        return ccxt.BaseExchange.ToAccountList(accounts);
+        return accounts;
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)

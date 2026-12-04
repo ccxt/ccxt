@@ -215,7 +215,7 @@ public partial class BaseTest
             Assert(equals(limited, limitedOrderBookTarget));
             orderBook.limit();
             Assert(equals(orderBook, orderBookTarget));
-            var bids = orderBook.bids;
+            IOrderBookSide bids = orderBook.bids;
             bids.store(1000, 0);
             orderBook.limit();
             Assert(equals(orderBook, orderBookTarget));
@@ -225,7 +225,7 @@ public partial class BaseTest
             bids.store(3, 0);
             orderBook.limit();
             Assert(equals(orderBook, orderBookTarget));
-            var asks = limited.asks;
+            IOrderBookSide asks = limited.asks;
             asks.store(15.5, 0);
             limited.limit();
             Assert(equals(limited, limitedDeletedOrderBookTarget));
@@ -240,7 +240,7 @@ public partial class BaseTest
             Assert(equals(limitedIndexedOrderBook, limitedIndexedOrderBookTarget));
             indexedOrderBook.limit();
             Assert(equals(indexedOrderBook, indexedOrderBookTarget));
-            var indexedBids = indexedOrderBook.bids;
+            IOrderBookSide indexedBids = indexedOrderBook.bids;
             indexedBids.storeArray(new List<object>() {1000, 0, "12345"});
             Assert(equals(indexedOrderBook, indexedOrderBookTarget));
             indexedBids.storeArray(new List<object>() {10, 0, "1234"});
@@ -253,7 +253,7 @@ public partial class BaseTest
             indexedOrderBook.limit();
             Assert(equals(indexedOrderBook, overwrite1234));
             indexedOrderBook = new IndexedOrderBook(indexedOrderBookInput);
-            var indexedAsks = indexedOrderBook.asks;
+            IOrderBookSide indexedAsks = indexedOrderBook.asks;
             indexedAsks.storeArray(new List<object>() {13.5, 13, "1244"});
             indexedOrderBook.limit();
             Assert(equals(indexedOrderBook, overwrite1244));
@@ -270,9 +270,9 @@ public partial class BaseTest
             }, 2);
             Assert((noopDeltas.bids.Count == 2));
             Assert((noopDeltas.asks.Count == 1));
-            Assert(!isEqual(getValue(getValue(noopDeltas, "bids"), 0), null));
-            Assert(!isEqual(getValue(getValue(noopDeltas, "bids"), 1), null));
-            Assert(!isEqual(getValue(getValue(noopDeltas, "asks"), 0), null));
+            Assert(!isEqual((noopDeltas.bids != null && 0 < noopDeltas.bids.Count ? noopDeltas.bids[0] : null), null));
+            Assert(!isEqual((noopDeltas.bids != null && 1 < noopDeltas.bids.Count ? noopDeltas.bids[1] : null), null));
+            Assert(!isEqual((noopDeltas.asks != null && 0 < noopDeltas.asks.Count ? noopDeltas.asks[0] : null), null));
             noopDeltas.limit();
             Assert((noopDeltas.bids.Count == 2));
             Assert((noopDeltas.asks.Count == 1));
@@ -287,7 +287,7 @@ public partial class BaseTest
             Assert(equals(limitedCountedOrderBook, limitedCountedOrderBookTarget));
             countedOrderBook.limit();
             Assert(equals(countedOrderBook, countedOrderBookTarget));
-            var countedBids = countedOrderBook.bids;
+            IOrderBookSide countedBids = countedOrderBook.bids;
             countedBids.storeArray(new List<object>() {5, 0, 6});
             countedOrderBook.limit();
             Assert(equals(countedOrderBook, countedOrderBookTarget));
@@ -369,8 +369,8 @@ public partial class BaseTest
             var desyncBook = new OrderBook(new Dictionary<string, object>() {}, 3);
             desyncBook.reset(orderBookInput);
             desyncBook.limit();
-            var desyncBids = desyncBook.bids;
-            var desyncAsks = desyncBook.asks;
+            IOrderBookSide desyncBids = desyncBook.bids;
+            IOrderBookSide desyncAsks = desyncBook.asks;
             // a delta beyond the trimmed tail must reinsert cleanly
             desyncBids.storeArray(new List<object>() {6.4, 14});
             // a delta on a surviving level must update that level in place
@@ -395,7 +395,7 @@ public partial class BaseTest
                 IOrderBookSide side = desyncSides[i];
                 for (int k = 0; k < (side?.Count ?? 0); k++)
                 {
-                    object row = getValue(side, k);
+                    object row = (side != null && k >= 0 && k < side.Count ? side[k] : null);
                     Assert(getArrayLength(row) >= 2);
                     Assert(!isEqual(getValue(row, 0), null));
                 }
@@ -424,8 +424,8 @@ public partial class BaseTest
             };
             var trimIndexedBook = new IndexedOrderBook(trimIndexedInput, 3);
             trimIndexedBook.limit();
-            var trimAsks = trimIndexedBook.asks;
-            var trimBids = trimIndexedBook.bids;
+            IOrderBookSide trimAsks = trimIndexedBook.asks;
+            IOrderBookSide trimBids = trimIndexedBook.bids;
             // update of a trimmed id reinserts cleanly
             trimAsks.storeArray(new List<object>() {15, 2, "e"});
             trimBids.storeArray(new List<object>() {7, 2, "w"});

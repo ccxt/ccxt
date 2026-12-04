@@ -86,9 +86,9 @@ public partial class BaseTest
             List<object> keys = new List<object>(((IDictionary<string,object>)aliases).Keys);
             for (int i = 0; i < keys.Count; i++)
             {
-                Assert(isEqual(exchange.safeString(exchange.networkAliases, keys[i]), getValue(aliases, keys[i])));
+                Assert(isEqual(exchange.safeString(exchange.networkAliases, keys[i]), (aliases != null && keys[i] is string gvKey0 && aliases.ContainsKey(gvKey0) ? aliases[gvKey0] : null)));
                 // unified codes are never aliases themselves
-                Assert(!((exchange.networkAliases != null && getValue(aliases, keys[i]) is string inOpKey0 && exchange.networkAliases.ContainsKey(inOpKey0))));
+                Assert(!((exchange.networkAliases != null && (aliases != null && keys[i] is string gvKey2 && aliases.ContainsKey(gvKey2) ? aliases[gvKey2] : null) is string inOpKey0 && exchange.networkAliases.ContainsKey(inOpKey0))));
             }
             Assert(!((exchange.networkAliases != null && exchange.networkAliases.ContainsKey("BTC"))));
             Assert(isEqual(exchange.networkIdToCode("ETH"), "ERC20"));

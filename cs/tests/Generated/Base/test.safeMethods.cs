@@ -220,7 +220,7 @@ public partial class BaseTest
             Assert(isEqual(exchange.safeList(inputDict, "dict"), null));
             Assert(isEqual(exchange.safeList(inputList, 1), null));
             List<object> arrayOfDicts = exchange.safeList(inputDict, "listOfDicts");
-            Assert(equals(getValue((IList<object>)(arrayOfDicts), 0), new Dictionary<string, object>() {
+            Assert(equals((arrayOfDicts != null && 0 < arrayOfDicts.Count ? arrayOfDicts[0] : null), new Dictionary<string, object>() {
                 { "a", 1 },
             }));
             // safeList2
@@ -445,9 +445,9 @@ public partial class BaseTest
                 { "price", 3000 },
             });
             // Use direct property access for object attributes
-            object arrayCacheBySymbolByIdHashmap = arrayCacheBySymbolById.hashmap;
-            Assert(!isEqual(getValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT"), null));
-            Assert(!isEqual(getValue(getValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT"), "order2"), null));
+            Dictionary<string, object> arrayCacheBySymbolByIdHashmap = arrayCacheBySymbolById.hashmap;
+            Assert(!isEqual((arrayCacheBySymbolByIdHashmap != null && arrayCacheBySymbolByIdHashmap.ContainsKey("ETH/USDT") ? arrayCacheBySymbolByIdHashmap["ETH/USDT"] : null), null));
+            Assert(!isEqual(getValue((arrayCacheBySymbolByIdHashmap != null && arrayCacheBySymbolByIdHashmap.ContainsKey("ETH/USDT") ? arrayCacheBySymbolByIdHashmap["ETH/USDT"] : null), "order2"), null));
             object arrayCacheBySymbolByIdData = exchange.safeValue(arrayCacheBySymbolById, "Data");
             object cacheBySymbolByIdData = (arrayCacheBySymbolByIdData != null) ? arrayCacheBySymbolByIdData : arrayCacheBySymbolById;
             Assert(getArrayLength(cacheBySymbolByIdData) > 0);
@@ -459,15 +459,15 @@ public partial class BaseTest
                 { "price", 400 },
             });
             // Use direct property access for object attributes
-            object arrayCacheBySymbolBySideHashmap = arrayCacheBySymbolBySide.hashmap;
-            Assert(!isEqual(getValue(arrayCacheBySymbolBySideHashmap, "BNB/USDT"), null));
+            Dictionary<string, object> arrayCacheBySymbolBySideHashmap = arrayCacheBySymbolBySide.hashmap;
+            Assert(!isEqual((arrayCacheBySymbolBySideHashmap != null && arrayCacheBySymbolBySideHashmap.ContainsKey("BNB/USDT") ? arrayCacheBySymbolBySideHashmap["BNB/USDT"] : null), null));
             object arrayCacheBySymbolBySideData = exchange.safeValue(arrayCacheBySymbolBySide, "Data");
             object cacheBySymbolBySideData = (arrayCacheBySymbolBySideData != null) ? arrayCacheBySymbolBySideData : arrayCacheBySymbolBySide;
             Assert(getArrayLength(cacheBySymbolBySideData) > 0);
             // Test map[string]map[string]interface{} (ArrayCache.hashmap)
             // Use direct property access for object attributes
-            object arrayCacheHashmapDirect = arrayCache.hashmap;
-            object nestedMap = arrayCacheHashmapDirect;
+            Dictionary<string, object> arrayCacheHashmapDirect = arrayCache.hashmap;
+            Dictionary<string, object> nestedMap = arrayCacheHashmapDirect;
             Assert(isEqual(exchange.safeValue(nestedMap, "NONEXISTENT"), null));
             // Test map[string]*ArrayCache (Trades structure)
             Dictionary<string, object> tradesMap = new Dictionary<string, object>() {

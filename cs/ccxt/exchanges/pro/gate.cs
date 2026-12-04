@@ -2258,12 +2258,12 @@ public partial class gate : ccxt.gate
             payload.Add((market.ContainsKey("id") ? market["id"] : null));
         }
         string channel = (typeId + ".liquidates");
-        object newLiquidations = await this.subscribePrivate<object>(url, messageHash, payload, channel, query, true);
+        List<ccxt.Liquidation> newLiquidations = await this.subscribePrivate<List<ccxt.Liquidation>>(url, messageHash, payload, channel, query, true);
         if (this.newUpdates)
         {
-            return ccxt.BaseExchange.ToLiquidationList(newLiquidations);
+            return newLiquidations;
         }
-        return ccxt.BaseExchange.ToLiquidationList(this.filterBySymbolsSinceLimit(this.liquidations, symbolsNormalized, since, limit, true));
+        return this.filterBySymbolsSinceLimit(this.liquidations, symbolsNormalized, since, limit, true);
     }
 
     public virtual void handleLiquidation(WebSocketClient client, Dictionary<string, object> message)
@@ -2312,32 +2312,32 @@ public partial class gate : ccxt.gate
         //    }
         //
         List<object> rawLiquidations = this.safeList(message, "result", new List<object>() {});
-        List<object> newLiquidations = new List<object>() {};
+        List<ccxt.Liquidation> newLiquidations = new List<ccxt.Liquidation>() {};
         if ((this.liquidations == null))
         {
             Int64? limit = this.safeInteger(this.options, "liquidationsLimit", 1000);
-            this.liquidations = new ArrayCache(limit);
+            this.liquidations = new ccxt.pro.ArrayCache<ccxt.Liquidation>(limit);
         }
-        ccxt.pro.ArrayCache cache = this.liquidations;
-        Dictionary<string, object> liquidationsBySymbol = new Dictionary<string, object>() {};
+        ccxt.pro.ArrayCache<ccxt.Liquidation> cache = this.liquidations;
+        Dictionary<string, List<ccxt.Liquidation>> liquidationsBySymbol = new Dictionary<string, List<ccxt.Liquidation>>() {};
         for (int i = 0; i < rawLiquidations.Count; i++)
         {
             IDictionary<string, object> rawLiquidation = ((IDictionary<string, object>)rawLiquidations[i]);
-            Dictionary<string, object> liquidation = this.parseWsLiquidation(rawLiquidation);
+            ccxt.Liquidation liquidation = new ccxt.Liquidation(this.parseWsLiquidation(rawLiquidation));
             cache.append(liquidation);
             newLiquidations.Add(liquidation);
-            string? symbol = this.safeString(liquidation, "symbol");
+            string? symbol = liquidation.symbol;
             if ((symbol != null))
             {
-                List<object> symbolLiquidations = this.safeList(liquidationsBySymbol, symbol, new List<object>() {});
+                List<ccxt.Liquidation> symbolLiquidations = liquidationsBySymbol.ContainsKey(symbol) ? liquidationsBySymbol[symbol] : new List<ccxt.Liquidation>() {};
                 symbolLiquidations.Add(liquidation);
                 liquidationsBySymbol[(string)symbol] = symbolLiquidations;
             }
         }
-        List<object> symbols = new List<object>(liquidationsBySymbol.Keys);
+        List<string> symbols = new List<string>(liquidationsBySymbol.Keys);
         for (int i = 0; i < symbols.Count; i++)
         {
-            string? symbol = ((string)symbols[i]);
+            string? symbol = symbols[i];
             client.resolve((symbol != null && liquidationsBySymbol.ContainsKey(symbol) ? liquidationsBySymbol[symbol] : null), ("myLiquidations::" + symbol));
         }
         int numNewLiquidations = (newLiquidations?.Count ?? 0);

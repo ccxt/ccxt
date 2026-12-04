@@ -761,7 +761,7 @@ public partial class bitrue : Exchange
         {
             formattedStatus = "maintenance";
         }
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", formattedStatus },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", formattedStatus },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -2727,7 +2727,7 @@ public partial class bitrue : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> response = null;
-        object data = new List<object>() {};
+        List<object> data = new List<object>() {};
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((since != null))
         {
@@ -2753,8 +2753,8 @@ public partial class bitrue : Exchange
         } else if ((this.safeBool(market, "spot", false) == true))
         {
             request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
-            response = await this.spotV2PrivateGetMyTrades(this.extend(request, parameters));
-            data = response;
+            List<object> spotResponse = await this.spotV2PrivateGetMyTrades(this.extend(request, parameters));
+            data = spotResponse;
         } else
         {
             throw new NotSupported ((this.id + " fetchMyTrades only support spot & swap markets")) ;
@@ -3240,7 +3240,7 @@ public partial class bitrue : Exchange
         }
         Dictionary<string, object> response = await this.spotV1PublicGetExchangeInfo(parameters);
         List<object> coins = this.safeList(response, "coins");
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(coins, codes, "coin"));
+        return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(coins, codes, "coin"));
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -3345,7 +3345,7 @@ public partial class bitrue : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(data, currency, since, limitResolved));
+        return this.parseTransfers(data, currency, since, limitResolved);
     }
 
     /**
@@ -3386,7 +3386,7 @@ public partial class bitrue : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(data, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(data, currency));
     }
 
     /**

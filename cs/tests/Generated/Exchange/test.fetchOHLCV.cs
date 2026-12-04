@@ -14,7 +14,7 @@ public partial class testMainClass : BaseTest
         string logText = testSharedMethods.logTemplate(exchange, method, new Dictionary<string, object>() {});
         assert(timeframeKeys.Count > 0, ((((exchange.id + " ") + method) + " - no timeframes found") + logText)); // prefer 1m timeframe if available, otherwise return the first one
         object chosenTimeframeKey = "1m";
-        if (!isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
             chosenTimeframeKey = (timeframeKeys != null && 0 < timeframeKeys.Count ? timeframeKeys[0] : null);
         }
@@ -30,7 +30,7 @@ public partial class testMainClass : BaseTest
             for (int j = 0; j < (limitsArray?.Count ?? 0); j++)
             {
                 Int64? limit = limitsArray[j];
-                object ohlcvs = await invokeExchangeDynamically(exchange, "fetchOHLCV", symbol, chosenTimeframeKey, sinceCurrent, limit);
+                List<object> ohlcvs = await invokeExchangeDynamicallyList(exchange, "fetchOHLCV", symbol, chosenTimeframeKey, sinceCurrent, limit);
                 // we can't expect array to have values, because requested period might have zero bars for valid reason
                 // testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
                 helperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, chosenTimeframeKey, sinceCurrent, limit);
@@ -38,18 +38,18 @@ public partial class testMainClass : BaseTest
         }
         return true;
     }
-    public static void helperFetchOHLCVChecker(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol, object ohlcvs, object timeframe, Int64? since, Int64? limit)
+    public static void helperFetchOHLCVChecker(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol, IList<object> ohlcvs, object timeframe, Int64? since, Int64? limit)
     {
         string method = "fetchOHLCV";
         string logText = testSharedMethods.logTemplate(exchange, method, new Dictionary<string, object>() {});
         assert(((ohlcvs is IList<object>) || (ohlcvs is not null && ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((((exchange.id + " ") + method) + " must return an array, returned ") + logText));
         Int64 now = exchange.milliseconds();
-        for (int i = 0; i < getArrayLength(ohlcvs); i++)
+        for (int i = 0; i < (ohlcvs?.Count ?? 0); i++)
         {
-            testOHLCV(exchange, skippedProperties, method, getValue(ohlcvs, i), symbol, now);
+            testOHLCV(exchange, skippedProperties, method, (ohlcvs != null && i >= 0 && i < ohlcvs.Count ? ohlcvs[i] : null), symbol, now);
         }
         Int64 durationMs = (exchange.parseTimeframe(timeframe) * 1000L);
-        int barsLength = getArrayLength(ohlcvs);
+        int barsLength = (ohlcvs?.Count ?? 0);
         // check bars amounts, to be between 0 and limit
         // less then limit
         if (!(limit == null))

@@ -1511,7 +1511,7 @@ public partial class hyperliquid : PredictionExchange
         {
             orderStatus = "open";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", oid },             { "clientOrderId", clientOrderId },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", orderStatus },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "id") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "side", side },             { "price", price },             { "amount", amount },             { "filled", this.safeNumber(filled, "totalSz") },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }, market));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", oid },             { "clientOrderId", clientOrderId },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", orderStatus },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "id") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "side", side },             { "price", price },             { "amount", amount },             { "filled", this.safeNumber(filled, "totalSz") },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }, market));
     }
 
     /**
@@ -1609,7 +1609,7 @@ public partial class hyperliquid : PredictionExchange
         {
             requestIds = clientOrderIds;
         }
-        List<object> orders = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < statuses.Count; i++)
         {
             object status = (statuses != null && i < statuses.Count ? statuses[i] : null);
@@ -1636,9 +1636,9 @@ public partial class hyperliquid : PredictionExchange
                 { "timestamp", null },
                 { "datetime", null },
             };
-            orders.Add(this.safePredictionOrder(order));
+            orders.Add(new ccxt.PredictionOrder(this.safePredictionOrder(order)));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(orders);
+        return orders;
     }
 
     /**
@@ -1677,7 +1677,7 @@ public partial class hyperliquid : PredictionExchange
                 { "ccxtStatus", "open" },
             }));
         }
-        IList<object> parsed = this.parsePredictionOrders(ordersWithStatus, null, since);
+        List<ccxt.PredictionOrder> parsed = this.parsePredictionOrders(ordersWithStatus, null, since);
         string? outcomeHandle = null;
         if ((outcome != null))
         {
@@ -1685,7 +1685,7 @@ public partial class hyperliquid : PredictionExchange
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
             outcomeHandle = this.safeString(outcomeObj, "outcome");
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit));
+        return this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit);
     }
 
     /**
@@ -1740,7 +1740,7 @@ public partial class hyperliquid : PredictionExchange
             }
         }
         List<object> dedupedValues = new List<object>(deduped.Values);
-        IList<object> parsed = this.parsePredictionOrders(dedupedValues, null, since);
+        List<ccxt.PredictionOrder> parsed = this.parsePredictionOrders(dedupedValues, null, since);
         string? outcomeHandle = null;
         if ((outcome != null))
         {
@@ -1748,7 +1748,7 @@ public partial class hyperliquid : PredictionExchange
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
             outcomeHandle = this.safeString(outcomeObj, "outcome");
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit));
+        return this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit);
     }
 
     /**
@@ -1798,7 +1798,7 @@ public partial class hyperliquid : PredictionExchange
                 throw new OrderNotFound (((((this.id + " fetchOrder() order ") + id) + " is not in outcome ") + expected)) ;
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrder(parsed);
+        return new ccxt.PredictionOrder(parsed);
     }
 
     /**
@@ -1960,7 +1960,7 @@ public partial class hyperliquid : PredictionExchange
         // recentTrades returns the coin's most recent public trades (newest first)
         object response = await this.publicPostInfo(this.extend(request, parameters));
         List<object> trades = this.infoList(response);
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(trades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(trades, outcomeObj, since, limit);
     }
 
     /**
@@ -2014,8 +2014,8 @@ public partial class hyperliquid : PredictionExchange
         List<object> fills = this.infoList(response);
         // parse without an outcome fallback — fills span every market the wallet traded, so a
         // requested-outcome fallback would mislabel fills whose market is no longer listed
-        IList<object> parsedTrades = this.parsePredictionTrades(fills, null);
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterByOutcomeSinceLimit(parsedTrades, outcomeHandle, since, limit));
+        List<ccxt.PredictionTrade> parsedTrades = this.parsePredictionTrades(fills, null);
+        return this.filterByOutcomeSinceLimit(parsedTrades, outcomeHandle, since, limit);
     }
 
     /**

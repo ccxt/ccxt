@@ -803,18 +803,18 @@ public partial class derive : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> subaccountIds = this.safeList(result, "subaccount_ids", new List<object>() {});
-        List<object> accounts = new List<object>() {};
+        List<ccxt.Account> accounts = new List<ccxt.Account>() {};
         for (int i = 0; i < subaccountIds.Count; i++)
         {
             string? subaccountId = this.safeString(subaccountIds, i);
-            accounts.Add(new Dictionary<string, object>() {
+            accounts.Add(new ccxt.Account(new Dictionary<string, object>() {
                 { "id", subaccountId },
                 { "type", null },
                 { "code", null },
                 { "info", result },
-            });
+            }));
         }
-        return ccxt.BaseExchange.ToAccountList(accounts);
+        return accounts;
     }
 
     /**
@@ -1295,7 +1295,7 @@ public partial class derive : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(result, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(result, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -1723,7 +1723,7 @@ public partial class derive : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallIncremental("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "page", 1000));
+            return await this.fetchPaginatedCallIncremental("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "page", 1000);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
@@ -2121,21 +2121,21 @@ public partial class derive : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> data = this.safeList(result, "funding_rate_history", new List<object>() {});
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < data.Count; i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
             Int64? timestamp = this.safeInteger(entry, "timestamp");
-            rates.Add(new Dictionary<string, object>() {
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
                 { "fundingRate", this.safeNumber(entry, "funding_rate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit);
     }
 
     /**
@@ -2188,7 +2188,7 @@ public partial class derive : Exchange
         //     ]
         //
         IDictionary<string, object> data = this.safeDict(response, 0);
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(data));
+        return new ccxt.FundingRate(this.parseFundingRate(data));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -2821,8 +2821,8 @@ public partial class derive : Exchange
         if ((paginate == true))
         {
             // paginate without a symbol: the venue cannot filter the order history by instrument, so an inner call filtering by symbol could return an empty page and stop the pagination loop prematurely
-            IList<object> allOrders = await this.fetchPaginatedCallIncremental("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, null, since, null, paramsPaginate, "page", 500);
-            return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(allOrders, symbol, since, limit));
+            List<ccxt.Order> allOrders = await this.fetchPaginatedCallIncremental("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, null, since, null, paramsPaginate, "page", 500);
+            return this.filterBySymbolSinceLimit(allOrders, symbol, since, limit);
         }
         Int64? until = this.safeInteger(paramsPaginate, "until");
         Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, new List<object>() {"until"});
@@ -3350,7 +3350,7 @@ public partial class derive : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500));
+            return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500);
         }
         IList<object> subaccountIdparamsDeriveSubaccountIdVariable = (IList<object>)this.handleDeriveSubaccountId("fetchMyTrades", paramsPaginate);
         var subaccountId = subaccountIdparamsDeriveSubaccountIdVariable[0];
@@ -3629,7 +3629,7 @@ public partial class derive : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500));
+            return await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500);
         }
         IList<object> subaccountIdparamsDeriveSubaccountIdVariable = (IList<object>)this.handleDeriveSubaccountId("fetchFundingHistory", paramsPaginate);
         var subaccountId = subaccountIdparamsDeriveSubaccountIdVariable[0];
@@ -3700,11 +3700,11 @@ public partial class derive : Exchange
             Int64? currentPage = this.safeInteger(pagination, "num_pages", 0);
             if (page > currentPage.GetValueOrDefault())
             {
-                return ccxt.BaseExchange.ToFundingHistoryList(new List<object>() {});
+                return new List<ccxt.FundingHistory>() {};
             }
         }
         List<object> events = this.safeList(result, "events", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(events, market, since, limit));
+        return this.parseIncomes(events, market, since, limit);
     }
 
     public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)
@@ -4157,7 +4157,7 @@ public partial class derive : Exchange
             transferEntry["toAccount"] = ((toId != 0)) ? this.numberToString(toId) : null;
             transferEntry["amount"] = this.parseNumber(amountString);
         }
-        return ccxt.BaseExchange.ToTransferEntry(transferEntry);
+        return new ccxt.TransferEntry(transferEntry);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -4240,14 +4240,14 @@ public partial class derive : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> transfers = this.safeList(result, "transfers", new List<object>() {});
-        List<object> parsed = new List<object>() {};
+        List<ccxt.TransferEntry> parsed = new List<ccxt.TransferEntry>() {};
         for (int i = 0; i < transfers.Count; i++)
         {
             Dictionary<string, object> transfer = this.extend(this.parseTransfer(this.safeDict(transfers, i, new Dictionary<string, object>() {})), new Dictionary<string, object>() {});
-            parsed.Add(transfer);
+            parsed.Add(new ccxt.TransferEntry(transfer));
         }
-        List<object> sorted = this.sortBy(parsed, "timestamp");
-        return ccxt.BaseExchange.ToTransferEntryList(this.filterByCurrencySinceLimit(sorted,code, since, limit));
+        List<ccxt.TransferEntry> sorted = this.sortBy(parsed, "timestamp");
+        return this.filterByCurrencySinceLimit(sorted,code, since, limit);
     }
 
     /**

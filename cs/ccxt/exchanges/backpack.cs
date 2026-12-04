@@ -1445,7 +1445,7 @@ public partial class backpack : Exchange
         double? baseAmount = this.parseNumber(amountString);
         string? fromCurrency = this.safeCurrencyCode(fromCode);
         string? toCurrency = this.safeCurrencyCode(toCode);
-        return ccxt.BaseExchange.ToConversion(new Dictionary<string, object>() {             { "info", quote },             { "timestamp", this.safeInteger(quote, "publishedAt") },             { "datetime", this.iso8601(this.safeInteger(quote, "publishedAt")) },             { "id", null },             { "fromCurrency", fromCurrency },             { "fromAmount", fromIsBase ? baseAmount : quoteAmount },             { "toCurrency", toCurrency },             { "toAmount", fromIsBase ? quoteAmount : baseAmount },             { "price", this.safeNumber(quote, "price") },             { "fee", null },         });
+        return new ccxt.Conversion(new Dictionary<string, object>() {             { "info", quote },             { "timestamp", this.safeInteger(quote, "publishedAt") },             { "datetime", this.iso8601(this.safeInteger(quote, "publishedAt")) },             { "id", null },             { "fromCurrency", fromCurrency },             { "fromAmount", fromIsBase ? baseAmount : quoteAmount },             { "toCurrency", toCurrency },             { "toAmount", fromIsBase ? quoteAmount : baseAmount },             { "price", this.safeNumber(quote, "price") },             { "fee", null },         });
     }
 
     /**
@@ -1477,7 +1477,7 @@ public partial class backpack : Exchange
         {
             Dictionary<string, object> acceptParams = this.omit(query, new List<object>() {"quoteId", "price", "baseAmount", "clientOrderId"});
             object accepted = await this.acceptRfqQuote(id, quoteId, this.safeSymbol(null, market), acceptParams);
-            return ccxt.BaseExchange.ToConversion(this.parseConversion(((IDictionary<string, object>)accepted), this.currency(fromCode), this.currency(toCode)));
+            return new ccxt.Conversion(this.parseConversion(((IDictionary<string, object>)accepted), this.currency(fromCode), this.currency(toCode)));
         }
         string? amountString = this.numberToString(amount);
         if (((amountString == null)) || !Precise.stringGt(amountString, "0"))
@@ -1571,7 +1571,7 @@ public partial class backpack : Exchange
         Dictionary<string, object> order = await this.createRfqOrder(this.safeSymbol(null, market), "market", side, this.parseNumber(quantity), price, this.extend(orderParams, new Dictionary<string, object>() {
             { "stock", true },
         }));
-        return ccxt.BaseExchange.ToConversion(this.parseConversion(order, this.currency(fromCode), this.currency(toCode)));
+        return new ccxt.Conversion(this.parseConversion(order, this.currency(fromCode), this.currency(toCode)));
     }
 
     /**
@@ -2052,7 +2052,7 @@ public partial class backpack : Exchange
         };
         List<object> response = await this.publicGetApiV1MarkPrices(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(data, market));
+        return new ccxt.FundingRate(this.parseFundingRate(data, market));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -2118,7 +2118,7 @@ public partial class backpack : Exchange
         };
         List<object> response = await this.publicGetApiV1OpenInterest(this.extend(request, parameters));
         IDictionary<string, object> interest = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(interest, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(interest, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -2184,23 +2184,23 @@ public partial class backpack : Exchange
         //         }
         //     ]
         //
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         List<object> rawRates = response;
         for (int i = 0; i < (rawRates?.Count ?? 0); i++)
         {
             IDictionary<string, object> rate = ((IDictionary<string, object>)rawRates[i]);
             string? datetime = this.safeString(rate, "intervalEndTimestamp");
             Int64? timestamp = this.parse8601(datetime);
-            rates.Add(new Dictionary<string, object>() {
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", rate },
                 { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
                 { "fundingRate", this.safeNumber(rate, "fundingRate") },
                 { "timestamp", timestamp },
                 { "datetime", datetime },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit);
     }
 
     /**
@@ -2472,7 +2472,7 @@ public partial class backpack : Exchange
         {
             throw new ExchangeError ((this.id + " fetchStatus() missing status")) ;
         }
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status.ToLower() },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", status.ToLower() },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -2866,7 +2866,7 @@ public partial class backpack : Exchange
             { "blockchain", this.networkCodeToId(networkCode, this.safeString(currency, "code")) },
         };
         Dictionary<string, object> response = await this.privateGetWapiV1CapitalDepositAddress(this.extend(request, paramsNetworkCode));
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -3930,7 +3930,7 @@ public partial class backpack : Exchange
             request["limit"] = limit;
         }
         List<object> response = await this.privateGetWapiV1HistoryFunding(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(response, market, since, limit));
+        return this.parseIncomes(response, market, since, limit);
     }
 
     public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)

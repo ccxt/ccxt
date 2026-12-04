@@ -15,7 +15,7 @@ public partial class testMainClass : BaseTest
         if (debugCreateOrder)
         {
             // for c# fix, extra step to convert them to string
-            string msg = (((((" >>>>> testCreateOrder [" + ((object)(getValue(exchange, "id"))).ToString()) + " : ") + (symbol)) + "] ") + (message));
+            string msg = (((((" >>>>> testCreateOrder [" + ((object)(exchange.id)).ToString()) + " : ") + (symbol)) + "] ") + (message));
             Console.WriteLine(msg);
         }
         return true;
@@ -24,23 +24,23 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testCreateOrder(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string logPrefix = testSharedMethods.logTemplate(exchange, "createOrder", new List<object>() {symbol});
-        bool hasCancelOrder = (!(getValue(exchange.has, "cancelOrder") == null)) && (!(getValue(exchange.has, "cancelOrder") is false));
-        bool hasCancelOrders = (!(getValue(exchange.has, "cancelOrders") == null)) && (!(getValue(exchange.has, "cancelOrders") is false));
-        bool hasCancelAllOrders = (!(getValue(exchange.has, "cancelAllOrders") == null)) && (!(getValue(exchange.has, "cancelAllOrders") is false));
+        bool hasCancelOrder = (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), false));
+        bool hasCancelOrders = (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), false));
+        bool hasCancelAllOrders = (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), false));
         assert(hasCancelOrder || hasCancelOrders || hasCancelAllOrders, (logPrefix + " does not have cancelOrder|cancelOrders|canelAllOrders method, which is needed to make tests for `createOrder` method. Skipping the test..."));
         // pre-define some coefficients, which will be used down below
         double limitPriceSafetyMultiplierFromMedian = 1.045; // todo: when this https://github.com/ccxt/ccxt/issues/22442 is implemented, we'll remove hardcoded value. atm 5% is enough
-        object market = exchange.market(symbol);
-        bool isSwapFuture = ((getValue(market, "swap") is true)) || ((getValue(market, "future") is true));
-        bool hasFetchBalance = (!(getValue(exchange.has, "fetchBalance") == null)) && (!(getValue(exchange.has, "fetchBalance") is false));
+        Dictionary<string, object> market = exchange.market(symbol);
+        bool isSwapFuture = (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true)) || (((market != null && market.ContainsKey("future") ? market["future"] : null) is true));
+        bool hasFetchBalance = (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchBalance") ? exchange.has["fetchBalance"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchBalance") ? exchange.has["fetchBalance"] : null), false));
         assert(hasFetchBalance, (logPrefix + " does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test..."));
-        object balance = await invokeExchangeDynamically(exchange, "fetchBalance");
-        IDictionary<string, object> baseBalance = exchange.safeDict(balance, getValue(market, "base"), new Dictionary<string, object>() {});
-        IDictionary<string, object> quoteBalance = exchange.safeDict(balance, getValue(market, "quote"), new Dictionary<string, object>() {});
+        Dictionary<string, object> balance = await invokeExchangeDynamicallyDict(exchange, "fetchBalance");
+        IDictionary<string, object> baseBalance = exchange.safeDict(balance, (market != null && market.ContainsKey("base") ? market["base"] : null), new Dictionary<string, object>() {});
+        IDictionary<string, object> quoteBalance = exchange.safeDict(balance, (market != null && market.ContainsKey("quote") ? market["quote"] : null), new Dictionary<string, object>() {});
         object initialBaseBalance = (baseBalance != null && baseBalance.ContainsKey("free") ? baseBalance["free"] : null);
         object initialQuoteBalance = (quoteBalance != null && quoteBalance.ContainsKey("free") ? quoteBalance["free"] : null);
-        assert((initialQuoteBalance != null), (((logPrefix + " - testing account not have balance of") + getValue(market, "quote")) + " in fetchBalance() which is required to test"));
-        tcoDebug(exchange, symbol, ((((((((("fetched balance for " + (symbol)) + " : ") + ((object)initialBaseBalance).ToString()) + " ") + (getValue(market, "base"))) + "/") + (initialQuoteBalance)) + " ") + (getValue(market, "quote"))));
+        assert((initialQuoteBalance != null), (((logPrefix + " - testing account not have balance of") + (market != null && market.ContainsKey("quote") ? market["quote"] : null)) + " in fetchBalance() which is required to test"));
+        tcoDebug(exchange, symbol, ((((((((("fetched balance for " + (symbol)) + " : ") + ((object)initialBaseBalance).ToString()) + " ") + ((market != null && market.ContainsKey("base") ? market["base"] : null))) + "/") + (initialQuoteBalance)) + " ") + ((market != null && market.ContainsKey("quote") ? market["quote"] : null))));
         object bestBidAsk = await testSharedMethods.fetchBestBidAsk(exchange, "createOrder", symbol);
         double? bestBid = exchange.safeNumber(bestBidAsk, 0, 0);
         double? bestAsk = exchange.safeNumber(bestBidAsk, 1, 0);
@@ -68,12 +68,12 @@ public partial class testMainClass : BaseTest
         return true;
     }
     // ----------------------------------------------------------------------------
-    async static public Task<object> tcoCreateUnfillableOrder(BaseExchange exchange, object market, string logPrefix, IDictionary<string, object> skippedProperties, double? bestBid, double? bestAsk, double limitPriceSafetyMultiplierFromMedian, object buyOrSell, double? predefinedAmount = null)
+    async static public Task<object> tcoCreateUnfillableOrder(BaseExchange exchange, IDictionary<string, object> market, string logPrefix, IDictionary<string, object> skippedProperties, double? bestBid, double? bestAsk, double limitPriceSafetyMultiplierFromMedian, object buyOrSell, double? predefinedAmount = null)
     {
         try
         {
-            object symbol = getValue(market, "symbol");
-            IDictionary<string, object> minimunPrices = exchange.safeDict(getValue(market, "limits"), "price", new Dictionary<string, object>() {});
+            object symbol = (market != null && market.ContainsKey("symbol") ? market["symbol"] : null);
+            IDictionary<string, object> minimunPrices = exchange.safeDict((market != null && market.ContainsKey("limits") ? market["limits"] : null), "price", new Dictionary<string, object>() {});
             double? minimumPrice = exchange.safeNumber(minimunPrices, "min");
             double? maximumPrice = exchange.safeNumber(minimunPrices, "max");
             // below we set limit price, where the order will not be completed.
@@ -117,11 +117,11 @@ public partial class testMainClass : BaseTest
         }
         return true;
     }
-    async static public Task<object> tcoCreateFillableOrder(BaseExchange exchange, object market, string logPrefix, IDictionary<string, object> skippedProperties, double? bestBid, double? bestAsk, double limitPriceSafetyMultiplierFromMedian, object buyOrSellString, double? predefinedAmount = null)
+    async static public Task<object> tcoCreateFillableOrder(BaseExchange exchange, IDictionary<string, object> market, string logPrefix, IDictionary<string, object> skippedProperties, double? bestBid, double? bestAsk, double limitPriceSafetyMultiplierFromMedian, object buyOrSellString, double? predefinedAmount = null)
     {
         try
         {
-            bool isSwapFuture = ((getValue(market, "swap") is true)) || ((getValue(market, "future") is true));
+            bool isSwapFuture = (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true)) || (((market != null && market.ContainsKey("future") ? market["future"] : null) is true));
             bool isBuy = ((buyOrSellString is "buy"));
             string entrySide = isBuy ? "buy" : "sell";
             string exitSide = isBuy ? "sell" : "buy";
@@ -129,9 +129,9 @@ public partial class testMainClass : BaseTest
             double? exitorderPrice = isBuy ? (bestBid / limitPriceSafetyMultiplierFromMedian) : (bestAsk * limitPriceSafetyMultiplierFromMedian); // todo revise: (tcoMininumCost (exchange, market) / amountToClose) / limitPriceSafetyMultiplierFromMedian;
             //
             //
-            object symbol = getValue(market, "symbol");
+            object symbol = (market != null && market.ContainsKey("symbol") ? market["symbol"] : null);
             double? entryAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, entryorderPrice);
-            object entryorderFilled = await tcoCreateOrderSafe(exchange, symbol, "limit", entrySide, entryAmount, entryorderPrice, new Dictionary<string, object>() {}, skippedProperties);
+            Dictionary<string, object> entryorderFilled = await tcoCreateOrderSafe(exchange, symbol, "limit", entrySide, entryAmount, entryorderPrice, new Dictionary<string, object>() {}, skippedProperties);
             // just for case, cancel any possible unfilled amount (though it is not be expected because the order was fillable)
             await tcoTryCancelOrder(exchange, symbol, entryorderFilled, skippedProperties);
             // now, as order is closed/canceled, we can reliably fetch the order information
@@ -148,8 +148,8 @@ public partial class testMainClass : BaseTest
             {
                 parameters["reduceOnly"] = true;
             }
-            object exitorderPriceArg = ((getValue(market, "spot") is true)) ? null : exitorderPrice;
-            object exitorderFilled = await tcoCreateOrderSafe(exchange, symbol, "market", exitSide, amountToClose, exitorderPriceArg, parameters, skippedProperties);
+            object exitorderPriceArg = (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)) ? null : exitorderPrice;
+            Dictionary<string, object> exitorderFilled = await tcoCreateOrderSafe(exchange, symbol, "market", exitSide, amountToClose, exitorderPriceArg, parameters, skippedProperties);
             string? exitorderId = exchange.safeString(exitorderFilled, "id");
             object exitorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, exitorderId, skippedProperties);
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, exitorderFilled, exitorderFetched, exitSide, amountToClose);
@@ -159,10 +159,10 @@ public partial class testMainClass : BaseTest
         }
         return true;
     }
-    public static object tcoAssertFilledOrder(BaseExchange exchange, object market, object logPrefix, IDictionary<string, object> skippedProperties, object createdOrder, object fetchedOrder, object requestedSide, object requestedAmount)
+    public static object tcoAssertFilledOrder(BaseExchange exchange, IDictionary<string, object> market, object logPrefix, IDictionary<string, object> skippedProperties, object createdOrder, object fetchedOrder, object requestedSide, object requestedAmount)
     {
         // test filled amount
-        string? precisionAmount = exchange.safeString(getValue(market, "precision"), "amount");
+        string? precisionAmount = exchange.safeString((market != null && market.ContainsKey("precision") ? market["precision"] : null), "amount");
         object entryorderAmountString = exchange.numberToString(requestedAmount);
         string? filledString = exchange.safeString(fetchedOrder, "filled");
         assert((filledString != null), ((logPrefix + " order should be filled, but it is not. ") + exchange.json(fetchedOrder)));
@@ -186,15 +186,15 @@ public partial class testMainClass : BaseTest
         string logPrefix = testSharedMethods.logTemplate(exchange, "createOrder", new List<object>() {symbol});
         string usedMethod = "";
         object cancelResult = null;
-        if ((!(getValue(exchange.has, "cancelOrder") == null)) && (!(getValue(exchange.has, "cancelOrder") is false)) && ((orderId != null)))
+        if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), false)) && ((orderId != null)))
         {
             usedMethod = "cancelOrder";
             cancelResult = await invokeExchangeDynamically(exchange, "cancelOrder", orderId, symbol);
-        } else if ((!(getValue(exchange.has, "cancelAllOrders") == null)) && (!(getValue(exchange.has, "cancelAllOrders") is false)))
+        } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), false)))
         {
             usedMethod = "cancelAllOrders";
             cancelResult = await invokeExchangeDynamically(exchange, "cancelAllOrders", symbol);
-        } else if ((!(getValue(exchange.has, "cancelOrders") == null)) && (!(getValue(exchange.has, "cancelOrders") is false)))
+        } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), false)))
         {
             throw new Exception ((logPrefix + " cancelOrders method is not unified yet, coming soon...")) ;
         }
@@ -206,10 +206,10 @@ public partial class testMainClass : BaseTest
     }
     // ----------------------------------------------------------------------------
     // ----------------------------------------------------------------------------
-    async static public Task<object> tcoCreateOrderSafe(BaseExchange exchange, object symbol, object orderType, object side, object amount, object price, object parameters, IDictionary<string, object> skippedProperties)
+    async static public Task<Dictionary<string, object>> tcoCreateOrderSafe(BaseExchange exchange, object symbol, object orderType, object side, object amount, object price, object parameters, IDictionary<string, object> skippedProperties)
     {
         tcoDebug(exchange, symbol, ((((((((("Executing createOrder " + (orderType)) + " ") + (side)) + " ") + (amount)) + " ") + (price)) + " ") + (exchange.json(parameters))));
-        object order = await invokeExchangeDynamically(exchange, "createOrder", symbol, orderType, side, amount, price, parameters);
+        Dictionary<string, object> order = await invokeExchangeDynamicallyDict(exchange, "createOrder", symbol, orderType, side, amount, price, parameters);
         try
         {
             testOrder(exchange, skippedProperties, "createOrder", order, symbol, (new DateTimeOffset(DateTime.UtcNow)).ToUnixTimeMilliseconds());
@@ -224,21 +224,21 @@ public partial class testMainClass : BaseTest
         }
         return order;
     }
-    public static double? tcoMininumAmount(BaseExchange exchange, object market)
+    public static double? tcoMininumAmount(BaseExchange exchange, IDictionary<string, object> market)
     {
-        IDictionary<string, object> amountValues = exchange.safeDict(getValue(market, "limits"), "amount", new Dictionary<string, object>() {});
+        IDictionary<string, object> amountValues = exchange.safeDict((market != null && market.ContainsKey("limits") ? market["limits"] : null), "amount", new Dictionary<string, object>() {});
         double? amountMin = exchange.safeNumber(amountValues, "min");
-        assert((amountMin != null), (((exchange.id + " ") + getValue(market, "symbol")) + " can not determine minimum amount for order"));
+        assert((amountMin != null), (((exchange.id + " ") + (market != null && market.ContainsKey("symbol") ? market["symbol"] : null)) + " can not determine minimum amount for order"));
         return amountMin;
     }
-    public static double? tcoMininumCost(BaseExchange exchange, object market)
+    public static double? tcoMininumCost(BaseExchange exchange, IDictionary<string, object> market)
     {
-        IDictionary<string, object> costValues = exchange.safeDict(getValue(market, "limits"), "cost", new Dictionary<string, object>() {});
+        IDictionary<string, object> costValues = exchange.safeDict((market != null && market.ContainsKey("limits") ? market["limits"] : null), "cost", new Dictionary<string, object>() {});
         double? costMin = exchange.safeNumber(costValues, "min");
-        assert((costMin != null), (((exchange.id + " ") + getValue(market, "symbol")) + " can not determine minimum cost for order"));
+        assert((costMin != null), (((exchange.id + " ") + (market != null && market.ContainsKey("symbol") ? market["symbol"] : null)) + " can not determine minimum cost for order"));
         return costMin;
     }
-    public static double? tcoGetMinimumAmountForLimitPrice(BaseExchange exchange, object market, double? price, double? predefinedAmount = null)
+    public static double? tcoGetMinimumAmountForLimitPrice(BaseExchange exchange, IDictionary<string, object> market, double? price, double? predefinedAmount = null)
     {
         // this method calculates the minimum realistic order amount:
         // at first it checks the "minimum hardcap limit" (i.e. 7 DOGE), however, if exchange also has "minimum cost" limits,
@@ -259,7 +259,7 @@ public partial class testMainClass : BaseTest
             finalAmount = Math.Max(finalAmount.GetValueOrDefault(), predefinedAmount.Value);
         }
         // because it's possible that calculated value might get truncated down in "createOrder" (i.e. 0.129 -> 0.12), we should ensure that final amount * price would bypass minimum cost requirements, by adding the "minimum precision"
-        double? amountPrecision = exchange.safeNumber(getValue(market, "precision"), "amount");
+        double? amountPrecision = exchange.safeNumber((market != null && market.ContainsKey("precision") ? market["precision"] : null), "amount");
         bool isTickSizePrecision = isEqual(exchange.precisionMode, 4);
         if ((amountPrecision == null))
         {
@@ -274,7 +274,7 @@ public partial class testMainClass : BaseTest
         }
         finalAmount = (finalAmount + amountPrecision);
         finalAmount = (finalAmount * 1.1); // add around 10% to ensure "cost" is enough
-        finalAmount = (double.TryParse(exchange.decimalToPrecision(finalAmount, 2, exchange.safeValue(getValue(market, "precision"), "amount"), exchange.precisionMode), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat0) ? (double?)__parsedFloat0 : null); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
+        finalAmount = (double.TryParse(exchange.decimalToPrecision(finalAmount, 2, exchange.safeValue((market != null && market.ContainsKey("precision") ? market["precision"] : null), "amount"), exchange.precisionMode), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat0) ? (double?)__parsedFloat0 : null); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
         return finalAmount;
     }
     async static public Task<object> tcoTryCancelOrder(BaseExchange exchange, object symbol, object order, IDictionary<string, object> skippedProperties)
@@ -285,9 +285,9 @@ public partial class testMainClass : BaseTest
         {
             return true;
         }
-        object needsCancel = exchange.inArray(getValue(orderFetched, "status"), new List<object>() {"open", "pending", null});
+        bool needsCancel = exchange.inArray(getValue(orderFetched, "status"), new List<object>() {"open", "pending", null});
         // if it was not reported as closed/filled, then try to cancel it
-        if ((needsCancel is true))
+        if ((needsCancel == true))
         {
             tcoDebug(exchange, symbol, "trying to cancel the remaining amount of partially filled order...");
             try

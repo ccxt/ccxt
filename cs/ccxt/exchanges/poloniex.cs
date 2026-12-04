@@ -1819,7 +1819,7 @@ public partial class poloniex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
         }
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -3207,7 +3207,7 @@ public partial class poloniex : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -3325,7 +3325,7 @@ public partial class poloniex : Exchange
         //    }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(data, market));
+        return new ccxt.FundingRate(this.parseFundingRate(data, market));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -3403,7 +3403,7 @@ public partial class poloniex : Exchange
         //         "address" : "0xfxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxf"
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddressSpecial(response, currency, networkEntry));
+        return new ccxt.DepositAddress(this.parseDepositAddressSpecial(response, currency, networkEntry));
     }
 
     /**
@@ -3436,7 +3436,7 @@ public partial class poloniex : Exchange
         {
             throw new ExchangeError ((this.id + " fetchDepositAddress() returned an empty response, you might need to try \"createDepositAddress\" at first and then use \"fetchDepositAddress\"")) ;
         }
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddressSpecial(response, currency, networkEntry));
+        return new ccxt.DepositAddress(this.parseDepositAddressSpecial(response, currency, networkEntry));
     }
 
     public virtual Dictionary<string, object> prepareRequestForDepositAddress(string code, IDictionary<string, object> parameters = null)
@@ -3535,7 +3535,7 @@ public partial class poloniex : Exchange
         //        "transferId" : "168041074"
         //    }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.extend(this.parseTransfer(response, currency), new Dictionary<string, object>() {             { "amount", this.parseNumber(amountToPrecision) },             { "fromAccount", fromAccount },             { "toAccount", toAccount },         }));
+        return new ccxt.TransferEntry(this.extend(this.parseTransfer(response, currency), new Dictionary<string, object>() {             { "amount", this.parseNumber(amountToPrecision) },             { "fromAccount", fromAccount },             { "toAccount", toAccount },         }));
     }
 
     /**
@@ -3567,7 +3567,7 @@ public partial class poloniex : Exchange
         //         "createTime": 1787154736417
         //     }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response));
+        return new ccxt.TransferEntry(this.parseTransfer(response));
     }
 
     /**
@@ -3618,7 +3618,7 @@ public partial class poloniex : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(response, currency, since, limit));
+        return this.parseTransfers(response, currency, since, limit);
     }
 
     public virtual string? parseTransferStatus(string? status)
@@ -3917,7 +3917,7 @@ public partial class poloniex : Exchange
             string? currencyId = this.safeString(currencies, 0);
             data[(string)currencyId] = this.safeValue(entry, currencyId);
         }
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(data, codes));
+        return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(data, codes));
     }
 
     public override Dictionary<string, object> parseDepositWithdrawFees(object response, IList<object> codes = null, string? currencyIdKey = null)
@@ -4267,7 +4267,7 @@ public partial class poloniex : Exchange
         //        ]
         //    }
         //
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(response, market));
+        return new ccxt.Leverage(this.parseLeverage(response, market));
     }
 
     public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)

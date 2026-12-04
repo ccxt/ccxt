@@ -420,7 +420,7 @@ public partial class hyperliquid : Exchange
         //     }
         //
         string? status = this.safeString(response, "specialStatuses");
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", ((status == null)) ? "ok" : "maintenance" },             { "updated", this.safeInteger(response, "time") },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", ((status == null)) ? "ok" : "maintenance" },             { "updated", this.safeInteger(response, "time") },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1498,7 +1498,7 @@ public partial class hyperliquid : Exchange
                     { "predictedFundings", venuesByName },
                 });
             }
-            return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(predicted, symbolsNormalized));
+            return new ccxt.FundingRates(this.parseFundingRates(predicted, symbolsNormalized));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "metaAndAssetCtxs" },
@@ -1549,7 +1549,7 @@ public partial class hyperliquid : Exchange
             Dictionary<string, object> data = this.extend(this.safeDict(universe, i, new Dictionary<string, object>() {}), this.safeDict(assetCtxs, i, new Dictionary<string, object>() {}));
             result.Add(data);
         }
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(result, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(result, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> info, IDictionary<string, object> market = null)
@@ -3771,21 +3771,21 @@ public partial class hyperliquid : Exchange
         //         }
         //     ]
         //
-        List<object> result = new List<object>() {};
+        List<ccxt.FundingRateHistory> result = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < (fundings?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(fundings, i);
             Int64? timestamp = this.safeInteger(entry, "time");
-            result.Add(new Dictionary<string, object>() {
+            result.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", this.safeSymbol(null, market) },
                 { "fundingRate", this.safeNumber(entry, "fundingRate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(result, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, symbol, since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(result, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     public virtual string? getDexFromHip3Symbol(IDictionary<string, object> market)
@@ -4599,7 +4599,7 @@ public partial class hyperliquid : Exchange
                 fills.Add(fill);
             }
         }
-        return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(fills, market, since, limit));
+        return this.parseLiquidations(fills, market, since, limit);
     }
 
     public override Dictionary<string, object> parseLiquidation(object liquidation, IDictionary<string, object> market = null)
@@ -4650,7 +4650,7 @@ public partial class hyperliquid : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(new List<object>() {symbol}, parameters));
-        return ccxt.BaseExchange.ToPosition(this.safeDict(positions, 0, new Dictionary<string, object>() {}));
+        return new ccxt.Position(this.safeDict(positions, 0, new Dictionary<string, object>() {}));
     }
 
     public virtual string? getDexFromSymbols(string? methodName, IList<object>? symbols = null)
@@ -5107,7 +5107,7 @@ public partial class hyperliquid : Exchange
         //         "markPx": "70.58"
         //     }
         //
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(this.extend(new Dictionary<string, object>() {}, response), market));
+        return new ccxt.Leverage(this.parseLeverage(this.extend(new Dictionary<string, object>() {}, response), market));
     }
 
     public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
@@ -5375,7 +5375,7 @@ public partial class hyperliquid : Exchange
             // the sub-account branches below already hand back the unified structure; the
             // spot <> swap branch returned the raw acknowledgement, breaking the shape
             Dictionary<string, object> currency = this.safeCurrency(code);
-            return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(transferResponse, currency));
+            return new ccxt.TransferEntry(this.parseTransfer(transferResponse, currency));
         }
         // transfer between main account and subaccount
         bool isDeposit = false;
@@ -5458,7 +5458,7 @@ public partial class hyperliquid : Exchange
             //
             // {'response': {'type': 'default'}, 'status': 'ok'}
             //
-            return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(sendAssetResponse, sendAssetCurrency));
+            return new ccxt.TransferEntry(this.parseTransfer(sendAssetResponse, sendAssetCurrency));
         }
         // a standard account keeps separate perp and spot ledgers for sub-account transfers: subAccountTransfer
         // moves perp USD, while subAccountSpotTransfer moves spot tokens (USDC included) - pass
@@ -5484,7 +5484,7 @@ public partial class hyperliquid : Exchange
             //
             // {'response': {'type': 'default'}, 'status': 'ok'}
             //
-            return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, this.safeCurrency(code)));
+            return new ccxt.TransferEntry(this.parseTransfer(response, this.safeCurrency(code)));
         } else
         {
             // Transfer spot tokens (including spot USDC) with subAccountSpotTransfer - the api
@@ -5509,7 +5509,7 @@ public partial class hyperliquid : Exchange
                 { "signature", sig },
             };
             Dictionary<string, object> response = await this.privatePostExchange(request);
-            return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+            return new ccxt.TransferEntry(this.parseTransfer(response, currency));
         }
     }
 
@@ -5722,7 +5722,7 @@ public partial class hyperliquid : Exchange
             { "userCrossRate", this.safeString(response, "userCrossRate") },
             { "userAddRate", this.safeString(response, "userAddRate") },
         };
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(data, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(data, market));
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null)
@@ -5826,7 +5826,7 @@ public partial class hyperliquid : Exchange
         // ]
         //
         List<object> rows = this.infoList(response);
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(rows, null, since, limit));
+        return this.parseLedger(rows, null, since, limit);
     }
 
     public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
@@ -6190,7 +6190,7 @@ public partial class hyperliquid : Exchange
         //     }
         // ]
         //
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(response, market, since, limit));
+        return this.parseIncomes(response, market, since, limit);
     }
 
     public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)
@@ -6915,12 +6915,12 @@ public partial class hyperliquid : Exchange
         //
         // the response is null when the account has no sub-accounts
         List<object> rows = this.infoList(response);
-        List<object> result = new List<object>() {};
+        List<ccxt.Account> result = new List<ccxt.Account>() {};
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
-            result.Add(this.parseAccount(this.safeDict(rows, i, new Dictionary<string, object>() {})));
+            result.Add(new ccxt.Account(this.parseAccount(this.safeDict(rows, i, new Dictionary<string, object>() {}))));
         }
-        return ccxt.BaseExchange.ToAccountList(result);
+        return result;
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)

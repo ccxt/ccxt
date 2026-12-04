@@ -1407,7 +1407,7 @@ public partial class lighter : Exchange
         //     }
         //
         string? status = this.safeString(response, "status");
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", (status == "200") ? "ok" : "error" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", (status == "200") ? "ok" : "error" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -2145,7 +2145,7 @@ public partial class lighter : Exchange
                 result.Add(data[i]);
             }
         }
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(result, symbols));
+        return new ccxt.FundingRates(this.parseFundingRates(result, symbols));
     }
 
     /**
@@ -2273,7 +2273,7 @@ public partial class lighter : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(new List<object>() {symbol}, parameters));
-        return ccxt.BaseExchange.ToPosition(this.safeDict(positions, 0, new Dictionary<string, object>() {}));
+        return new ccxt.Position(this.safeDict(positions, 0, new Dictionary<string, object>() {}));
     }
 
     /**
@@ -2504,7 +2504,7 @@ public partial class lighter : Exchange
         //     }
         //
         List<object> accounts = this.safeList(response, "accounts", new List<object>() {});
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(accounts, paramsAccountIndex));
+        return this.parseAccounts(accounts, paramsAccountIndex);
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
@@ -2975,7 +2975,7 @@ public partial class lighter : Exchange
             { "tx_info", txInfo },
         };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response));
+        return new ccxt.TransferEntry(this.parseTransfer(response));
     }
 
     /**
@@ -3053,7 +3053,7 @@ public partial class lighter : Exchange
         {
             ((IDictionary<string,object>)(rows != null && 0 < rows.Count ? rows[0] : null))["cursor"] = cursor;
         }
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(rows, currency, since, limit, paramsApiKeyIndex));
+        return this.parseTransfers(rows, currency, since, limit, paramsApiKeyIndex);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)

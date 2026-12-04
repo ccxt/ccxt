@@ -3517,7 +3517,7 @@ public partial class bithumb : Exchange
         //         "secondary_address": null
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
@@ -3565,7 +3565,7 @@ public partial class bithumb : Exchange
         //         "secondary_address": null
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
@@ -3603,7 +3603,7 @@ public partial class bithumb : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(response, codes, false, new Dictionary<string, object>() {}));
+        return this.parseDepositAddresses(response, codes, false, new Dictionary<string, object>() {});
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> response, Dictionary<string, object> currency = null)

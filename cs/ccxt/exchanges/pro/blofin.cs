@@ -904,7 +904,7 @@ public partial class blofin : ccxt.blofin
         Dictionary<string, object> request = this.getSubscriptionRequest(new List<object>() {requestParams});
         IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), marketType, new Dictionary<string, object>() {});
         string? url = this.safeString(typeUrls, "public");
-        return ccxt.BaseExchange.ToFundingRate(await this.watch(url, messageHash, this.deepExtend(request, paramsMarketType), messageHash));
+        return await this.watch<ccxt.FundingRate>(url, messageHash, this.deepExtend(request, paramsMarketType), messageHash);
     }
 
     public virtual void handleFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -930,7 +930,7 @@ public partial class blofin : ccxt.blofin
         string? symbol = this.safeString(fundingRate, "symbol", "");
         this.fundingRates[(string)symbol] = fundingRate;
         string messageHash = ("fundingRate:" + symbol);
-        client.resolve(fundingRate, messageHash);
+        client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
     }
 
     public async virtual Task<T> watchMultipleWrapper<T>(bool? isPublic, object channelName, object callerMethodName, IList<object> symbolsArray = null, IDictionary<string, object>? parameters = null)

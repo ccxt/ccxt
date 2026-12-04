@@ -1451,7 +1451,7 @@ public partial class deepcoin : Exchange
         Dictionary<string, object> additionalParams = new Dictionary<string, object>() {
             { "currency", code },
         };
-        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(list, codes, false, additionalParams));
+        return this.parseDepositAddresses(list, codes, false, additionalParams);
     }
 
     /**
@@ -1608,7 +1608,7 @@ public partial class deepcoin : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(data, currency, since, limit));
+        return this.parseLedger(data, currency, since, limit);
     }
 
     public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
@@ -1734,7 +1734,7 @@ public partial class deepcoin : Exchange
             transfer["toAccount"] = toAccount;
             transfer["amount"] = amount;
         }
-        return ccxt.BaseExchange.ToTransferEntry(transfer);
+        return new ccxt.TransferEntry(transfer);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -2316,7 +2316,7 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate);
         }
         bool? trigger = this.safeBool(paramsPaginate, "trigger", false);
         string? methodName = this.safeString(paramsPaginate, "methodName", "fetchCanceledAndClosedOrders");
@@ -3249,7 +3249,7 @@ public partial class deepcoin : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rates = this.safeList(data, "current_fund_rates", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(rates, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(rates, symbolsNormalized));
     }
 
     /**
@@ -3295,7 +3295,7 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rates = this.safeList(data, "current_fund_rates", new List<object>() {});
         IDictionary<string, object> entry = this.safeDict(rates, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(entry, market));
+        return new ccxt.FundingRate(this.parseFundingRate(entry, market));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -3386,7 +3386,7 @@ public partial class deepcoin : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(rows, market, since, limit));
+        return this.parseFundingRateHistories(rows, market, since, limit);
     }
 
     public override Dictionary<string, object> parseFundingRateHistory(object info, IDictionary<string, object> market = null)
@@ -3437,7 +3437,7 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
         }
         IDictionary<string, object> market = null;
         if ((symbol != null))

@@ -2299,7 +2299,7 @@ public partial class aster : Exchange
         //         "time": 1750146970000
         //     }
         //
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(this.extend(new Dictionary<string, object>() {}, response), market));
+        return new ccxt.FundingRate(this.parseFundingRate(this.extend(new Dictionary<string, object>() {}, response), market));
     }
 
     /**
@@ -2334,7 +2334,7 @@ public partial class aster : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(this.toArray(response), symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(this.toArray(response), symbolsNormalized));
     }
 
     /**
@@ -2367,7 +2367,7 @@ public partial class aster : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(response, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     /**
@@ -2417,7 +2417,7 @@ public partial class aster : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(response, market));
+        return this.parseFundingRateHistories(response, market);
     }
 
     public override Dictionary<string, object> parseFundingRateHistory(object contract, IDictionary<string, object> market = null)
@@ -2630,7 +2630,7 @@ public partial class aster : Exchange
         //         "takerCommissionRate": "0.0004"
         //     }
         //
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(response, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(response, market));
     }
 
     public virtual string? parseOrderStatus(string? status)
@@ -3971,7 +3971,7 @@ public partial class aster : Exchange
         Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
         IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
         List<object> response = await this.fapiPrivateGetV3Income(this.extend(requestUntil, paramsUntil));
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(response, market, since, limit));
+        return this.parseIncomes(response, market, since, limit);
     }
 
     public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
@@ -4087,7 +4087,7 @@ public partial class aster : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(response, currency, since, limit));
+        return this.parseLedger(response, currency, since, limit);
     }
 
     public virtual object parsePositionRisk(IDictionary<string, object> position, IDictionary<string, object>? market = null)
@@ -4913,7 +4913,7 @@ public partial class aster : Exchange
         request["kindType"] = type;
         request["clientTranId"] = clientTranId;
         Dictionary<string, object> response = await this.sapiPrivatePostV3AssetWalletTransfer(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(response, currency));
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)

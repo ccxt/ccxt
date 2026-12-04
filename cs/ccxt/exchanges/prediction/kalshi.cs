@@ -1013,7 +1013,7 @@ public partial class kalshi : PredictionExchange
         //     { "exchange_active": true, "trading_active": true }
         //
         bool? tradingActive = this.safeBool(response, "trading_active", false);
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", tradingActive == true ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", tradingActive == true ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1599,7 +1599,7 @@ public partial class kalshi : PredictionExchange
                 filteredTrades.Add(trade);
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(filteredTrades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(filteredTrades, outcomeObj, since, limit);
     }
 
     /**
@@ -1704,23 +1704,23 @@ public partial class kalshi : PredictionExchange
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioFills(this.extend(request, parameters));
         List<object> fills = this.safeList(response, "fills", new List<object>() {});
         int fillsLength = fills.Count;
-        List<object> trades = new List<object>() {};
+        List<ccxt.PredictionTrade> trades = new List<ccxt.PredictionTrade>() {};
         for (int i = 0; i < fillsLength; i++)
         {
-            trades.Add(this.parseMyTrade((fills != null && i < fills.Count ? fills[i] : null), outcomeObj));
+            trades.Add(new ccxt.PredictionTrade(this.parseMyTrade((fills != null && i < fills.Count ? fills[i] : null), outcomeObj)));
         }
         IDictionary<string, object> wantedOutcomeObj = ((outcome != null)) ? this.outcome(outcome) : new Dictionary<string, object>() {};
         string? wantedOutcome = this.safeString(wantedOutcomeObj, "outcome");
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionTrade> result = new List<ccxt.PredictionTrade>() {};
         for (int i = 0; i < (trades?.Count ?? 0); i++)
         {
-            Dictionary<string, object> trade = ((Dictionary<string, object>)trades[i]);
-            if (((wantedOutcome == null)) || ((this.safeString(trade, "outcome") == wantedOutcome)))
+            ccxt.PredictionTrade trade = trades[i];
+            if (((wantedOutcome == null)) || ((trade.outcome == wantedOutcome)))
             {
                 result.Add(trade);
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterBySinceLimit(result, since, limit, "timestamp"));
+        return this.filterBySinceLimit(result, since, limit, "timestamp");
     }
 
     /**
@@ -2126,7 +2126,7 @@ public partial class kalshi : PredictionExchange
         }
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioOrders(this.extend(request, parameters));
         IList<object> orders = (IList<object>)(this.safeList(response, "orders", new List<object>() {}));
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(orders, outcomeObj, since, limit));
+        return this.parsePredictionOrders(orders, outcomeObj, since, limit);
     }
 
     /**
@@ -2161,7 +2161,7 @@ public partial class kalshi : PredictionExchange
         }
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioOrders(this.extend(request, parameters));
         IList<object> orders = (IList<object>)(this.safeList(response, "orders", new List<object>() {}));
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(orders, outcomeObj, since, limit));
+        return this.parsePredictionOrders(orders, outcomeObj, since, limit);
     }
 
     /**
@@ -2216,7 +2216,7 @@ public partial class kalshi : PredictionExchange
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioOrdersOrderId(this.extend(new Dictionary<string, object>() {
             { "order_id", id },
         }, parameters));
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, this.safeDict(response, "order", response))));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, this.safeDict(response, "order", response))));
     }
 
     /**
@@ -2442,7 +2442,7 @@ public partial class kalshi : PredictionExchange
             }
             order["status"] = resolvedStatus;
         }
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return new ccxt.PredictionOrder(order);
     }
 
     /**
@@ -2513,7 +2513,7 @@ public partial class kalshi : PredictionExchange
         {
             order["status"] = "canceled";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return new ccxt.PredictionOrder(order);
     }
 
     /**
@@ -2546,7 +2546,7 @@ public partial class kalshi : PredictionExchange
         Dictionary<string, object> restingResponse = await this.kalshiPrivateGetPortfolioOrders(request);
         List<object> restingOrders = this.safeList(restingResponse, "orders", new List<object>() {});
         int restingOrdersLength = restingOrders.Count;
-        List<object> canceledOrders = new List<object>() {};
+        List<ccxt.PredictionOrder> canceledOrders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < restingOrdersLength; i++)
         {
             string? orderId = this.safeString((restingOrders != null && i < restingOrders.Count ? restingOrders[i] : null), "order_id");
@@ -2559,10 +2559,10 @@ public partial class kalshi : PredictionExchange
                 // carries the true side/outcome/price/count, then mark it canceled
                 Dictionary<string, object> parsed = this.parsePredictionOrder(this.safeDict(restingOrders, i, new Dictionary<string, object>() {}));
                 parsed["status"] = "canceled";
-                canceledOrders.Add(parsed);
+                canceledOrders.Add(new ccxt.PredictionOrder(parsed));
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(canceledOrders);
+        return canceledOrders;
     }
 
     /**

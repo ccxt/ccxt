@@ -1445,7 +1445,7 @@ public partial class coinone : Exchange
         //
         IDictionary<string, object> walletAddress = this.safeDict(response, "walletAddress", new Dictionary<string, object>() {});
         List<object> keys = new List<object>(walletAddress.Keys);
-        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        Dictionary<string, ccxt.DepositAddress> result = new Dictionary<string, ccxt.DepositAddress>() {};
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
@@ -1458,14 +1458,14 @@ public partial class coinone : Exchange
             string? currencyId = this.safeString(parts, 0);
             string? secondPart = this.safeString(parts, 1);
             string? code = this.safeCurrencyCode(currencyId);
-            string? address = this.safeString(this.safeValue(result, code), "address", value);
+            string? address = ((code != null && result.ContainsKey(code) && !string.IsNullOrEmpty(result[code].address)) ? result[code].address : value);
             this.checkAddress(address);
             Dictionary<string, object> depositAddress = new Dictionary<string, object>() {
                 { "info", address },
                 { "currency", code },
                 { "network", null },
                 { "address", address },
-                { "tag", this.safeString(this.safeValue(result, code), "tag") },
+                { "tag", ((code != null && result.ContainsKey(code) && !string.IsNullOrEmpty(result[code].tag)) ? result[code].tag : null) },
             };
             if ((secondPart == "tag" || secondPart == "memo"))
             {
@@ -1474,10 +1474,10 @@ public partial class coinone : Exchange
             }
             if ((code != null))
             {
-                result[(string)code] = depositAddress;
+                result[(string)code] = new ccxt.DepositAddress(depositAddress);
             }
         }
-        return ccxt.BaseExchange.ToDepositAddressList((result == null ? null : new List<object>(result.Values)));
+        return new List<ccxt.DepositAddress>(result.Values);
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)

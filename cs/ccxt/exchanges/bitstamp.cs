@@ -2095,7 +2095,7 @@ public partial class bitstamp : Exchange
         {
             tradingFee = new Dictionary<string, object>() {};
         }
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(tradingFee, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(tradingFee, market));
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null)
@@ -2161,7 +2161,7 @@ public partial class bitstamp : Exchange
         //         ...
         //     ]
         //
-        return ccxt.BaseExchange.ToTradingFees(this.parseTradingFees(response));
+        return new ccxt.TradingFees(this.parseTradingFees(response));
     }
 
     /**
@@ -2249,40 +2249,51 @@ public partial class bitstamp : Exchange
         //     ]
         //
         Dictionary<string, object> responseByCurrencyId = this.groupBy(response, "currency");
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(responseByCurrencyId, codes));
-    }
-
-    public override Dictionary<string, object> parseDepositWithdrawFee(object fee, Dictionary<string, object> currency = null)
-    {
-        Dictionary<string, object> result = this.depositWithdrawFee(fee);
-        string? code = this.safeString(currency, "code");
-        IList<object> feeEntries = this.toArray(fee);
-        Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        for (int j = 0; j < (feeEntries?.Count ?? 0); j++)
+        List<object> keys = new List<object>(responseByCurrencyId.Keys);
+        Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            IDictionary<string, object> networkEntry = this.safeDict(feeEntries, j);
-            string? networkCode = this.networkIdToCode(this.safeString(networkEntry, "network"), code);
-            double? withdrawFee = this.safeNumber(networkEntry, "fee");
-            result["withdraw"] = new Dictionary<string, object>() {
-                { "fee", withdrawFee },
-                { "percentage", null },
-            };
-            if ((networkCode != null))
+            string? currencyId = ((string)keys[i]);
+            Dictionary<string, object> currency = this.safeCurrency(currencyId);
+            string? code = this.safeString(currency, "code");
+            if (((codes == null)) || (this.inArray(code, codes)))
             {
-                networks[(string)networkCode] = new Dictionary<string, object>() {
-                    { "withdraw", new Dictionary<string, object>() {
+                List<object> feeEntries = this.safeList(responseByCurrencyId, currencyId, new List<object>() {});
+                int feeEntriesLength = feeEntries.Count;
+                Dictionary<string, object> networks = new Dictionary<string, object>() {};
+                double? withdrawFee = null;
+                for (int j = 0; j < feeEntriesLength; j++)
+                {
+                    IDictionary<string, object> networkEntry = this.safeDict(feeEntries, j);
+                    string? networkCode = this.networkIdToCode(this.safeString(networkEntry, "network"), code);
+                    withdrawFee = this.safeNumber(networkEntry, "fee");
+                    if ((networkCode != null))
+                    {
+                        networks[(string)networkCode] = new Dictionary<string, object>() {
+                            { "withdraw", new Dictionary<string, object>() {
+                                { "fee", withdrawFee },
+                                { "percentage", null },
+                            } },
+                            { "deposit", new Dictionary<string, object>() {
+                                { "fee", null },
+                                { "percentage", null },
+                            } },
+                        };
+                    }
+                }
+                Dictionary<string, object> result = this.depositWithdrawFee(feeEntries);
+                if (feeEntriesLength > 0)
+                {
+                    result["withdraw"] = new Dictionary<string, object>() {
                         { "fee", withdrawFee },
                         { "percentage", null },
-                    } },
-                    { "deposit", new Dictionary<string, object>() {
-                        { "fee", null },
-                        { "percentage", null },
-                    } },
-                };
+                    };
+                }
+                result["networks"] = networks;
+                depositWithdrawFees[(string)code] = result;
             }
         }
-        result["networks"] = networks;
-        return result;
+        return new ccxt.DepositWithdrawFees(depositWithdrawFees);
     }
 
     /**
@@ -2671,7 +2682,7 @@ public partial class bitstamp : Exchange
         //     }
         //
         List<object> values = this.safeList(response, "funding_rate_history", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(values, market, since, limit));
+        return this.parseFundingRateHistories(values, market, since, limit);
     }
 
     public override Dictionary<string, object> parseFundingRateHistory(object contract, IDictionary<string, object> market = null)
@@ -3213,7 +3224,7 @@ public partial class bitstamp : Exchange
         {
             currency = this.currency(code);
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(response, currency, since, limit));
+        return this.parseLedger(response, currency, since, limit);
     }
 
     /**
@@ -3245,7 +3256,7 @@ public partial class bitstamp : Exchange
         //         "next_funding_time": "1644406050"
         //     }
         //
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(response, market));
+        return new ccxt.FundingRate(this.parseFundingRate(response, market));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> fundingRate, IDictionary<string, object> market = null)
@@ -3364,7 +3375,7 @@ public partial class bitstamp : Exchange
         string? address = this.safeString(response, "address");
         string? tag = this.safeString2(response, "memo_id", "destination_tag");
         this.checkAddress(address);
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", null },             { "address", address },             { "tag", tag },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", null },             { "address", address },             { "tag", tag },         });
     }
 
     /**
@@ -3472,7 +3483,7 @@ public partial class bitstamp : Exchange
         transfer["amount"] = amount;
         transfer["fromAccount"] = fromAccount;
         transfer["toAccount"] = toAccount;
-        return ccxt.BaseExchange.ToTransferEntry(transfer);
+        return new ccxt.TransferEntry(transfer);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)

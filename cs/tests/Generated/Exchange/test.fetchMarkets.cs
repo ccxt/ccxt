@@ -10,7 +10,7 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchMarkets(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "fetchMarkets";
-        object markets = await invokeExchangeDynamically(exchange, "fetchMarkets");
+        Dictionary<string, object> markets = await invokeExchangeDynamicallyDict(exchange, "fetchMarkets");
         testSharedMethods.assertDictionaryResponse(exchange, method, markets);
         List<object> marketValues = new List<object>(((IDictionary<string,object>)markets).Values);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marketValues);
@@ -21,11 +21,11 @@ public partial class testMainClass : BaseTest
         detectMarketConflicts(exchange, markets);
         return true;
     }
-    public static object detectMarketConflicts(BaseExchange exchange, object marketValues)
+    public static object detectMarketConflicts(BaseExchange exchange, IDictionary<string, object> marketValues)
     {
         // detect if there are markets with different ids for the same symbol
         Dictionary<string, object> ids = new Dictionary<string, object>() {};
-        for (int i = 0; i < getArrayLength(marketValues); i++)
+        for (int i = 0; i < (marketValues?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = exchange.safeDict(marketValues, i, new Dictionary<string, object>() {});
             object symbol = (market.ContainsKey("symbol") ? market["symbol"] : null);
@@ -34,8 +34,8 @@ public partial class testMainClass : BaseTest
                 ids[(string)symbol] = (market.ContainsKey("id") ? market["id"] : null);
             } else
             {
-                bool isDifferent = !isEqual((ids != null && symbol != null && ids.ContainsKey((string)symbol) ? ids[(string)symbol] : null), (market.ContainsKey("id") ? market["id"] : null));
-                assert(!isDifferent, ((((((exchange.id + " fetchMarkets() has different ids for the same symbol: ") + symbol) + " ") + (ids != null && symbol != null && ids.ContainsKey((string)symbol) ? ids[(string)symbol] : null)) + " ") + (market.ContainsKey("id") ? market["id"] : null)));
+                bool isDifferent = !isEqual((ids != null && symbol is string gvKey0 && ids.ContainsKey(gvKey0) ? ids[gvKey0] : null), (market.ContainsKey("id") ? market["id"] : null));
+                assert(!isDifferent, ((((((exchange.id + " fetchMarkets() has different ids for the same symbol: ") + symbol) + " ") + (ids != null && symbol is string gvKey1 && ids.ContainsKey(gvKey1) ? ids[gvKey1] : null)) + " ") + (market.ContainsKey("id") ? market["id"] : null)));
             }
         }
         return true;

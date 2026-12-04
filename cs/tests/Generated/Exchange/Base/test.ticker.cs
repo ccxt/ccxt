@@ -13,7 +13,7 @@ public partial class testMainClass : BaseTest
         // books where bid==ask and a stale `last` far from the median are normal — skip the
         // crypto-oriented price-relationship checks for them. the PredictionTicker type also
         // omits vwap/previousClose entirely, so their presence must not be asserted
-        if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
         {
             skippedProperties = exchange.extend(new Dictionary<string, object>() {
                 { "symbol", true },
@@ -49,7 +49,7 @@ public partial class testMainClass : BaseTest
         // todo: atm, many exchanges fail, so temporarily decrease stict mode
         List<object> emptyAllowedFor = new List<object>() {"timestamp", "datetime", "open", "high", "low", "close", "last", "baseVolume", "quoteVolume", "previousClose", "bidVolume", "askVolume", "vwap", "change", "percentage", "average"};
         // trick csharp-transpiler for string
-        if (!isTrue((((object)method).ToString().Contains("BidsAsks"))))
+        if (!(((object)method).ToString().Contains("BidsAsks")))
         {
             emptyAllowedFor.Add("bid");
             emptyAllowedFor.Add("ask");
@@ -88,7 +88,7 @@ public partial class testMainClass : BaseTest
             }
         }
         // only check "above zero" values if exchange is not supposed to have exotic index markets
-        bool isStandardMarket = ((market != null) && isTrue(exchange.inArray((market.ContainsKey("type") ? market["type"] : null), new List<object>() {"spot", "swap", "future", "option"})));
+        bool isStandardMarket = ((market != null) && exchange.inArray((market.ContainsKey("type") ? market["type"] : null), new List<object>() {"spot", "swap", "future", "option"}));
         bool valuesShouldBePositive = isStandardMarket; // || (market === undefined) atm, no check for index markets
         if (valuesShouldBePositive && !((skippedProperties != null && skippedProperties.ContainsKey("positiveValues"))))
         {

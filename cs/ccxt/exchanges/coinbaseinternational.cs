@@ -1254,7 +1254,7 @@ public partial class coinbaseinternational : Exchange
         //     }
         //
         List<object> rawRates = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(rawRates, market, since, limit));
+        return this.parseFundingRateHistories(rawRates, market, since, limit);
     }
 
     public override Dictionary<string, object> parseFundingRateHistory(object info, IDictionary<string, object> market = null)
@@ -1971,7 +1971,7 @@ public partial class coinbaseinternational : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> transfers = this.safeList(result, "logs", new List<object>() {});
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(transfers, currency, since, limit));
+        return this.parseTransfers(transfers, currency, since, limit);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -2086,7 +2086,7 @@ public partial class coinbaseinternational : Exchange
         //     }
         //
         IDictionary<string, object> position = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPosition(this.parsePosition(position, market));
+        return new ccxt.Position(this.parsePosition(position, market));
     }
 
     public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
@@ -3470,7 +3470,7 @@ public partial class coinbaseinternational : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(result, market));
+        return new ccxt.Leverage(this.parseLeverage(result, market));
     }
 
     public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)

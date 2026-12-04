@@ -32,7 +32,7 @@ public partial class BaseTest
             var marketType1 = ((IList<object>) marketType1params1Variable)[0];
             var params1 = ((IList<object>) marketType1params1Variable)[1];
             Assert(initialParams.ContainsKey("defaultType"));
-            Assert(!(inOp(params1, "defaultType")));
+            Assert(!((params1 is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("defaultType"))));
             Assert(isEqual(marketType1, "valueFromParam"));
             //
             // case #2, should prevail: market.type

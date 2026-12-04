@@ -799,7 +799,7 @@ public partial class onetrading : Exchange
                 { "tiers", spotTiers },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     public async virtual Task<ccxt.TradingFees> FetchPrivateTradingFees(IDictionary<string, object>? parameters = null)
@@ -872,7 +872,7 @@ public partial class onetrading : Exchange
                 { "tiers", null },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     public virtual Dictionary<string, object> parseFeeTiers(IList<object> feeTiers, IDictionary<string, object> market = null)

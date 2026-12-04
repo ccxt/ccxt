@@ -65,7 +65,7 @@ public partial class testMainClass : BaseTest
             { "info", new Dictionary<string, object>() {} },
         };
         // temporary: only test QUANTO markets where that prop exists (todo: add in type later)
-        if (inOp(market, "quanto"))
+        if ((market is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("quanto")))
         {
             ((IDictionary<string,object>)format)["quanto"] = false; // whether the market is QUANTO or not
         }

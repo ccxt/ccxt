@@ -13,13 +13,13 @@ public partial class testMainClass : BaseTest
         string method = "watchLiquidationsForSymbols";
         // we have to skip some exchanges here due to the frequency of trading
         List<object> skippedExchanges = new List<object>() {};
-        if (isTrue(exchange.inArray(exchange.id, skippedExchanges)))
+        if (exchange.inArray(exchange.id, skippedExchanges))
         {
             string m1 = ((((exchange.id + " ") + method) + "() test skipped"));
             Console.WriteLine(m1);
             return false;
         }
-        if ((getValue(exchange.has, method) == null) || (getValue(exchange.has, method) is false))
+        if (isEqual((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null), null) || isEqual((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null), false))
         {
             string m2 = ((((exchange.id + " does not support ") + method) + "() method"));
             Console.WriteLine(m2);
@@ -41,7 +41,7 @@ public partial class testMainClass : BaseTest
                 // log.noLocate (asTable (response))
                 for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testLiquidation(exchange, skippedProperties, method, (response != null && i < response.Count ? response[i] : null), symbol);
+                    testLiquidation(exchange, skippedProperties, method, (response != null && i >= 0 && i < response.Count ? response[i] : null), symbol);
                 }
             } catch(Exception e)
             {

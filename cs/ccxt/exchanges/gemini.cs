@@ -1675,7 +1675,7 @@ public partial class gemini : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -2414,13 +2414,13 @@ public partial class gemini : Exchange
             { "network", networkId },
         };
         List<object> response = await this.privatePostV1AddressesNetwork(this.extend(request, paramsNetworkCode));
-        List<object> results = ((List<object>)this.parseDepositAddresses(response, new List<object>() {codeValue}, false, new Dictionary<string, object>() {
+        List<ccxt.DepositAddress> results = this.parseDepositAddresses(response, new List<object>() {codeValue}, false, new Dictionary<string, object>() {
             { "network", networkCode },
             { "currency", codeValue },
-        }));
+        });
         // one address structure per network, like every other venue (the endpoint is scoped to a
         // single network, so the last address the venue lists for it wins — same as before)
-        return new ccxt.DepositAddresses(this.indexBy(results, "network"));
+        return new ccxt.DepositAddresses { depositAddresses = this.indexBy(results, "network") };
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
@@ -2537,7 +2537,7 @@ public partial class gemini : Exchange
         Dictionary<string, object> response = await this.privatePostV1DepositCurrencyNewAddress(this.extend(request, parameters));
         string? address = this.safeString(response, "address");
         this.checkAddress(address);
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", address },             { "tag", null },             { "network", null },             { "info", response },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", address },             { "tag", null },             { "network", null },             { "info", response },         });
     }
 
     /**
@@ -2608,7 +2608,7 @@ public partial class gemini : Exchange
         //        open_interest_notional: '42244.7837'
         //    }
         //
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(response, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(response, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)

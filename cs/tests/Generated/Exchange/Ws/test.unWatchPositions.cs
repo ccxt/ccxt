@@ -29,7 +29,7 @@ public partial class testMainClass : BaseTest
             positionsSubscription = detypeForComparison(await exchange.WatchPositions());
         } catch(Exception e)
         {
-            if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+            if (!testSharedMethods.isTemporaryFailure(e))
             {
                 throw e;
             }
@@ -55,7 +55,7 @@ public partial class testMainClass : BaseTest
             responseAll = await exchange.unWatchPositions();
         } catch(Exception e)
         {
-            if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+            if (!testSharedMethods.isTemporaryFailure(e))
             {
                 throw e;
             }
@@ -72,7 +72,7 @@ public partial class testMainClass : BaseTest
             resubscribeResponse = detypeForComparison(await exchange.WatchPositions());
         } catch(Exception e)
         {
-            if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+            if (!testSharedMethods.isTemporaryFailure(e))
             {
                 throw e;
             }

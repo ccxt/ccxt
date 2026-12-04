@@ -1199,7 +1199,7 @@ public partial class binance : PredictionExchange
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToPredictionOrderList(await this.fetchPaginatedCallIncremental("fetchOpenOrders", this.FetchOpenOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest));
+            return await this.fetchPaginatedCallIncremental("fetchOpenOrders", this.FetchOpenOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest);
         }
         Int64? page = (this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1) - 1);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
@@ -1258,8 +1258,8 @@ public partial class binance : PredictionExchange
         // }
         //
         List<object> orders = this.safeList(response, "orders", new List<object>() {});
-        IList<object> parsedOrders = this.parsePredictionOrders(orders, outcomeObj, since);
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit));
+        List<ccxt.PredictionOrder> parsedOrders = this.parsePredictionOrders(orders, outcomeObj, since);
+        return this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit);
     }
 
     /**
@@ -1292,7 +1292,7 @@ public partial class binance : PredictionExchange
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToPredictionOrderList(await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest));
+            return await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest);
         }
         Int64? page = (this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1) - 1);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
@@ -1360,8 +1360,8 @@ public partial class binance : PredictionExchange
         // }
         //
         List<object> orders = this.safeList(response, "orders", new List<object>() {});
-        IList<object> parsedOrders = this.parsePredictionOrders(orders, outcomeObj, since);
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit));
+        List<ccxt.PredictionOrder> parsedOrders = this.parsePredictionOrders(orders, outcomeObj, since);
+        return this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit);
     }
 
     /**
@@ -1579,7 +1579,7 @@ public partial class binance : PredictionExchange
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToPredictionTradeList(await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest));
+            return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest);
         }
         Int64? page = (this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1) - 1);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1649,8 +1649,8 @@ public partial class binance : PredictionExchange
         // }
         //
         List<object> trades = this.safeList(response, "orders", new List<object>() {});
-        IList<object> parsedTrades = this.parsePredictionTrades(trades, outcomeObj);
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterByOutcomeSinceLimit(parsedTrades, outcome, since, limit));
+        List<ccxt.PredictionTrade> parsedTrades = this.parsePredictionTrades(trades, outcomeObj);
+        return this.filterByOutcomeSinceLimit(parsedTrades, outcome, since, limit);
     }
 
     /**
@@ -1959,7 +1959,7 @@ public partial class binance : PredictionExchange
             { "accountType", accountType },
         });
         Dictionary<string, object> response = await this.sapiPrivatePostTradePlaceOrderBundle(this.extend(orderRequest, paramsOmitted));
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", this.safeString(response, "orderId") },             { "clientOrderId", null },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", null },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "id") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "side", side },             { "price", price },             { "amount", amount },             { "filled", null },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }, market));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", this.safeString(response, "orderId") },             { "clientOrderId", null },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", null },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "id") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "side", side },             { "price", price },             { "amount", amount },             { "filled", null },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }, market));
     }
 
     /**
@@ -2060,7 +2060,7 @@ public partial class binance : PredictionExchange
             }
             throw new OrderNotFound (((this.id + " cancelOrders() failed for ") + String.Join(", ", failedDetails.ToArray()))) ;
         }
-        List<object> orders = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         int canceledOrdersLength = canceledOrders.Count;
         for (int i = 0; i < canceledOrdersLength; i++)
         {
@@ -2077,9 +2077,9 @@ public partial class binance : PredictionExchange
                 { "timestamp", null },
                 { "datetime", null },
             };
-            orders.Add(this.safePredictionOrder(order));
+            orders.Add(new ccxt.PredictionOrder(this.safePredictionOrder(order)));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(orders);
+        return orders;
     }
 
     public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)

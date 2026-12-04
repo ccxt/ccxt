@@ -808,12 +808,12 @@ public partial class hyperliquid : ccxt.hyperliquid
         // shares the userFills subscription with watchMyTrades
         string subscribeHash = ("subscribe:userFills::" + ((string)userAddress).ToLower());
         await this.waitForPendingUnsubscribe(url, "myTrades");
-        object newLiquidations = await this.watchMultiple(url, messageHashes, message, new List<object>() {subscribeHash});
+        List<ccxt.Liquidation> newLiquidations = await this.watchMultiple<List<ccxt.Liquidation>>(url, messageHashes, message, new List<object>() {subscribeHash});
         if (this.newUpdates)
         {
-            return ccxt.BaseExchange.ToLiquidationList(newLiquidations);
+            return newLiquidations;
         }
-        return ccxt.BaseExchange.ToLiquidationList(this.filterBySymbolsSinceLimit(this.myLiquidations, symbolsNormalized, since, limit, true));
+        return this.filterBySymbolsSinceLimit(this.myLiquidations, symbolsNormalized, since, limit, true);
     }
 
     /**
@@ -1020,11 +1020,11 @@ public partial class hyperliquid : ccxt.hyperliquid
         if ((isSnapshot == true) || ((this.myLiquidations == null)))
         {
             Int64? limit = this.safeInteger(this.options, "myLiquidationsLimit", 1000);
-            this.myLiquidations = new ArrayCache(limit);
+            this.myLiquidations = new ccxt.pro.ArrayCache<ccxt.Liquidation>(limit);
         }
         string? user = this.safeStringLower(entry, "user");
         List<object> fills = this.safeList(entry, "fills", new List<object>() {});
-        List<object> newLiquidations = new List<object>() {};
+        List<ccxt.Liquidation> newLiquidations = new List<ccxt.Liquidation>() {};
         for (int i = 0; i < fills.Count; i++)
         {
             IDictionary<string, object> fill = ((IDictionary<string, object>)fills[i]);
@@ -1032,7 +1032,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             // liquidator fills carry the liquidated counterparty here
             if ((this.safeStringLower(liquidation, "liquidatedUser") == user))
             {
-                newLiquidations.Add(this.parseLiquidation(fill));
+                newLiquidations.Add(new ccxt.Liquidation(this.parseLiquidation(fill)));
             }
         }
         int newLiquidationsLength = (newLiquidations?.Count ?? 0);
@@ -1040,19 +1040,19 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             return;
         }
-        ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.myLiquidations);
+        ccxt.pro.ArrayCache<ccxt.Liquidation> cache = this.myLiquidations;
         Dictionary<string, object> symbols = new Dictionary<string, object>() {};
         for (int i = 0; i < newLiquidationsLength; i++)
         {
-            cache.append((newLiquidations != null && i < newLiquidations.Count ? newLiquidations[i] : null));
-            string? liquidationSymbol = this.safeString((newLiquidations != null && i < newLiquidations.Count ? newLiquidations[i] : null), "symbol", "");
+            cache.append(newLiquidations[i]);
+            string? liquidationSymbol = newLiquidations[i].symbol ?? "";
             symbols[(string)liquidationSymbol] = true;
         }
         List<object> keys = new List<object>(symbols.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? symbol = ((string)keys[i]);
-            IList<object> symbolLiquidations = this.filterBySymbol(newLiquidations, symbol);
+            List<ccxt.Liquidation> symbolLiquidations = this.filterBySymbol(newLiquidations, symbol);
             client.resolve(symbolLiquidations, ("myLiquidations::" + symbol));
         }
         client.resolve(newLiquidations, "myLiquidations");

@@ -10,16 +10,16 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchLedgerEntry(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchLedgerEntry";
-        object items = await invokeExchangeDynamically(exchange, "fetchLedger", code);
-        int length = getArrayLength(items);
+        List<object> items = await invokeExchangeDynamicallyList(exchange, "fetchLedger", code);
+        int length = (items?.Count ?? 0);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, items, code);
         if (length > 0)
         {
-            object firstItem = getValue(items, 0);
+            object firstItem = (items != null && 0 < items.Count ? items[0] : null);
             object id = getValue(firstItem, "id");
             if ((id != null))
             {
-                object item = await invokeExchangeDynamically(exchange, "fetchLedgerEntry", id);
+                Dictionary<string, object> item = await invokeExchangeDynamicallyDict(exchange, "fetchLedgerEntry", id);
                 Int64 now = exchange.milliseconds();
                 testLedgerEntry(exchange, skippedProperties, method, item, code, now);
             }

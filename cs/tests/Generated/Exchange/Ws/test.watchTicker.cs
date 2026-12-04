@@ -25,7 +25,7 @@ public partial class testMainClass : BaseTest
                 response = detypeForComparison(await exchange.WatchTicker(((string)symbol)));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }

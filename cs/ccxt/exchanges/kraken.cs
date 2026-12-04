@@ -880,7 +880,7 @@ public partial class kraken : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result");
         string? statusRaw = this.safeString(result, "status");
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", (statusRaw == "online") ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", (statusRaw == "online") ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1098,7 +1098,7 @@ public partial class kraken : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(result, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(result, market));
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object> market)
@@ -1527,7 +1527,7 @@ public partial class kraken : Exchange
             value["id"] = key;
             items.Add(value);
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(items, currency, since, limit));
+        return this.parseLedger(items, currency, since, limit);
     }
 
     public async virtual Task<List<ccxt.LedgerEntry>> FetchLedgerEntriesByIds(IList<object> ids, string code = null, IDictionary<string, object> parameters = null)
@@ -1562,7 +1562,7 @@ public partial class kraken : Exchange
             value["id"] = key;
             items.Add(value);
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(items));
+        return this.parseLedger(items);
     }
 
     public async override Task<ccxt.LedgerEntry> FetchLedgerEntry(string id, string code = null, IDictionary<string, object> parameters = null)
@@ -3828,7 +3828,7 @@ public partial class kraken : Exchange
         {
             throw new InvalidAddress (((this.id + " privatePostDepositAddresses() returned no addresses for ") + codeResolved)) ;
         }
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(firstResult, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(firstResult, currency));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -4094,7 +4094,7 @@ public partial class kraken : Exchange
         //   }
         //
         Dictionary<string, object> transfer = this.parseTransfer(response, currency);
-        return ccxt.BaseExchange.ToTransferEntry(this.extend(transfer, new Dictionary<string, object>() {             { "amount", amount },             { "fromAccount", fromAccountParsed },             { "toAccount", toAccountParsed },         }));
+        return new ccxt.TransferEntry(this.extend(transfer, new Dictionary<string, object>() {             { "amount", amount },             { "fromAccount", fromAccountParsed },             { "toAccount", toAccountParsed },         }));
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)

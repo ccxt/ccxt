@@ -10,12 +10,12 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchDepositWithdrawals(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchTransactions";
-        object transactions = await invokeExchangeDynamically(exchange, "fetchTransactions", code);
+        List<object> transactions = await invokeExchangeDynamicallyList(exchange, "fetchTransactions", code);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, transactions, code);
         Int64 now = exchange.milliseconds();
-        for (int i = 0; i < getArrayLength(transactions); i++)
+        for (int i = 0; i < (transactions?.Count ?? 0); i++)
         {
-            testDepositWithdrawal(exchange, skippedProperties, method, getValue(transactions, i), code, now);
+            testDepositWithdrawal(exchange, skippedProperties, method, (transactions != null && i >= 0 && i < transactions.Count ? transactions[i] : null), code, now);
         }
         testSharedMethods.assertTimestampOrder(exchange, method, code, transactions);
         return true;

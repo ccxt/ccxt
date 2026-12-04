@@ -41,7 +41,7 @@ public partial class testMainClass : BaseTest
                     // todo: provide random symbols to try
                     // return false;
                     shouldReturn = true;
-                } else if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                } else if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }

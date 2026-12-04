@@ -1587,7 +1587,7 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> result = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(result, market));
+        return this.parseFundingRateHistories(result, market);
     }
 
     public override Dictionary<string, object> parseFundingRateHistory(object rawItem, IDictionary<string, object> market = null)
@@ -1763,8 +1763,8 @@ public partial class grvt : Exchange
         bool? useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if ((useTransfersEndpoint == true))
         {
-            List<object> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            List<object> transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "deposit", true), 0, new List<object>() {}), "info");
+            List<ccxt.TransferEntry> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
+            List<object> transactions = this.getListFromObjectValues(this.filterTransfersByType(transfers, "deposit", true).Item1, "info");
             return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(transactions, currency, since, limit));
         } else
         {
@@ -1829,8 +1829,8 @@ public partial class grvt : Exchange
         bool? useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if ((useTransfersEndpoint == true))
         {
-            List<object> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            List<object> transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "withdrawal", true), 0, new List<object>() {}), "info");
+            List<ccxt.TransferEntry> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
+            List<object> transactions = this.getListFromObjectValues(this.filterTransfersByType(transfers, "withdrawal", true).Item1, "info");
             return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(transactions, currency, since, limit));
         } else
         {
@@ -1864,7 +1864,7 @@ public partial class grvt : Exchange
         }
     }
 
-    public async virtual Task<List<object>> internalFetchTransfers(IDictionary<string, object> req, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null)
+    public async virtual Task<List<ccxt.TransferEntry>> internalFetchTransfers(IDictionary<string, object> req, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null)
     {
         Dictionary<string, object> response = await this.privateTradingPostFullV1TransferHistory(req);
         //
@@ -1897,7 +1897,7 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> rows = this.safeList(response, "result", new List<object>() {});
-        List<object> transfers = ((List<object>)this.parseTransfers(rows, currency, since, limit));
+        List<ccxt.TransferEntry> transfers = this.parseTransfers(rows, currency, since, limit);
         return transfers;
     }
 
@@ -2045,7 +2045,7 @@ public partial class grvt : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, null, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, null, since, limit, paramsPaginate, maxLimit);
         }
         if ((limit != null))
         {
@@ -2089,23 +2089,23 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> rows = this.safeList(response, "result", new List<object>() {});
-        List<object> transfers = ((List<object>)this.parseTransfers(rows, currency, since, limit));
-        return ccxt.BaseExchange.ToTransferEntryList(this.safeList(this.filterTransfersByType(transfers, "internal", false), 1, new List<object>() {}));
+        List<ccxt.TransferEntry> transfers = this.parseTransfers(rows, currency, since, limit);
+        return this.filterTransfersByType(transfers, "internal", false).Item2;
     }
 
-    public virtual List<object> filterTransfersByType(IList<object> transfers, string transferType, bool? onlyMainAccount = null)
+    public virtual (List<ccxt.TransferEntry>, List<ccxt.TransferEntry>) filterTransfersByType(IList<ccxt.TransferEntry> transfers, string transferType, bool? onlyMainAccount = null)
     {
         onlyMainAccount ??= true;
-        List<object> matchedResults = new List<object>() {};
-        List<object> nonMatchedResults = new List<object>() {};
+        List<ccxt.TransferEntry> matchedResults = new List<ccxt.TransferEntry>() {};
+        List<ccxt.TransferEntry> nonMatchedResults = new List<ccxt.TransferEntry>() {};
         for (int i = 0; i < (transfers?.Count ?? 0); i++)
         {
-            IDictionary<string, object> transfer = ((IDictionary<string, object>)transfers[i]);
-            string? fromAccount = this.safeString(transfer, "fromAccount", "");
-            string? toAccount = this.safeString(transfer, "toAccount", "");
+            ccxt.TransferEntry transfer = transfers[i];
+            string? fromAccount = transfer.fromAccount ?? "";
+            string? toAccount = transfer.toAccount ?? "";
             if ((onlyMainAccount == true && fromAccount == "0" && toAccount == "0") || (onlyMainAccount != true && (fromAccount != "0" || toAccount != "0")))
             {
-                string? metadata = this.safeString(this.safeDict(transfer, "info", new Dictionary<string, object>() {}), "transfer_metadata");
+                string? metadata = this.safeString(transfer.info ?? new Dictionary<string, object>() {}, "transfer_metadata");
                 object parsedMetadata = JsonHelper.Deserialize(metadata);
                 string? direction = this.safeString(parsedMetadata, "direction");
                 if ((direction == transferType))
@@ -2117,7 +2117,7 @@ public partial class grvt : Exchange
                 }
             }
         }
-        return new List<object>() {matchedResults, nonMatchedResults};
+        return (matchedResults, nonMatchedResults);
     }
 
     /**
@@ -2212,7 +2212,7 @@ public partial class grvt : Exchange
         // }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(result, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(result, currency));
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
@@ -2710,7 +2710,7 @@ public partial class grvt : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "sub_account_id", this.getSubAccountId(paramsPaginate) },
@@ -3076,7 +3076,7 @@ public partial class grvt : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallDynamic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, 1000));
+            return await this.fetchPaginatedCallDynamic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, 1000);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "sub_account_id", this.getSubAccountId(paramsPaginate) },
@@ -3117,7 +3117,7 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> result = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(result, market, since, limit));
+        return this.parseIncomes(result, market, since, limit);
     }
 
     public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)

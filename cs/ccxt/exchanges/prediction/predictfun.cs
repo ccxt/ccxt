@@ -1653,7 +1653,7 @@ public partial class predictfun : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(flattenTrades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(flattenTrades, outcomeObj, since, limit);
     }
 
     /**
@@ -1766,7 +1766,7 @@ public partial class predictfun : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(flattenTrades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(flattenTrades, outcomeObj, since, limit);
     }
 
     /**
@@ -2256,7 +2256,7 @@ public partial class predictfun : PredictionExchange
         // the venue answers with an id and a hash and nothing else - no price, size, side or
         // status - so the returned order is built from what was requested and signed, with only
         // the identifiers taken from the response
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", this.safeString2(result, "orderHash", "hash") },             { "clientOrderId", null },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", null },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "event", this.safeString(outcomeObj, "event") },             { "type", type },             { "side", side },             { "price", this.parseNumber(priceString) },             { "amount", this.parseNumber(amountString) },             { "filled", null },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", this.safeString2(result, "orderHash", "hash") },             { "clientOrderId", null },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", null },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "event", this.safeString(outcomeObj, "event") },             { "type", type },             { "side", side },             { "price", this.parseNumber(priceString) },             { "amount", this.parseNumber(amountString) },             { "filled", null },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }));
     }
 
     /**
@@ -2559,7 +2559,7 @@ public partial class predictfun : PredictionExchange
                 { "orderHash", (noop != null && i < noop.Count ? noop[i] : null) },
             }));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(rows, outcomeObj));
+        return this.parsePredictionOrders(rows, outcomeObj);
     }
 
     /**
@@ -2620,7 +2620,7 @@ public partial class predictfun : PredictionExchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(data, outcomeObj));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(data, outcomeObj));
     }
 
     /**
@@ -2641,7 +2641,7 @@ public partial class predictfun : PredictionExchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "status", "OPEN" },
         };
-        return ccxt.BaseExchange.ToPredictionOrderList(await this.fetchOrdersHelper(outcome, since, limit, this.extend(request, parameters)));
+        return await this.fetchOrdersHelper(outcome, since, limit, this.extend(request, parameters));
     }
 
     /**
@@ -2664,7 +2664,7 @@ public partial class predictfun : PredictionExchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "status", "FILLED" },
         };
-        return ccxt.BaseExchange.ToPredictionOrderList(await this.fetchOrdersHelper(outcome, since, limit, this.extend(request, parameters)));
+        return await this.fetchOrdersHelper(outcome, since, limit, this.extend(request, parameters));
     }
 
     /**
@@ -2681,7 +2681,7 @@ public partial class predictfun : PredictionExchange
      * @param {string} [params.after] cursor from a previous response, the venue pages back from the newest order
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async virtual Task<object> fetchOrdersHelper(string? outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<List<ccxt.PredictionOrder>> fetchOrdersHelper(string? outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> outcomeObj = null;

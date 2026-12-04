@@ -1246,7 +1246,7 @@ public partial class cryptomus : Exchange
         List<object> symbols = this.symbols;
         if ((symbols == null))
         {
-            return ccxt.BaseExchange.ToTradingFees(result);
+            return new ccxt.TradingFees(result);
         }
         for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
@@ -1261,7 +1261,7 @@ public partial class cryptomus : Exchange
                 { "tiers", tiers },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     public virtual Dictionary<string, object> parseFeeTiers(IList<object> feeTiers, IDictionary<string, object>? market = null)

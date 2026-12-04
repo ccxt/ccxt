@@ -2259,7 +2259,7 @@ public partial class bigone : Exchange
         string? address = this.safeString(addressObject, "value");
         string? tag = this.safeString(addressObject, "memo");
         this.checkAddress(address);
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", this.networkIdToCode(selectedNetworkId, code) },             { "address", address },             { "tag", tag },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "info", response },             { "currency", code },             { "network", this.networkIdToCode(selectedNetworkId, code) },             { "address", address },             { "tag", tag },         });
     }
 
     public virtual string? parseTransactionStatus(string? status)
@@ -2525,7 +2525,7 @@ public partial class bigone : Exchange
             transfer["amount"] = amount;
             transfer["id"] = guid;
         }
-        return ccxt.BaseExchange.ToTransferEntry(transfer);
+        return new ccxt.TransferEntry(transfer);
     }
 
     public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)

@@ -25,7 +25,7 @@ public partial class testMainClass : BaseTest
                 response = detypeForComparison(await exchange.WatchTrades(((string)symbol)));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -37,7 +37,7 @@ public partial class testMainClass : BaseTest
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response);
                 for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testTrade(exchange, skippedProperties, method, (response != null && i < response.Count ? response[i] : null), symbol, now, true);
+                    testTrade(exchange, skippedProperties, method, (response != null && i >= 0 && i < response.Count ? response[i] : null), symbol, now, true);
                 }
                 if ((((now - startTime)) > maxIdleTime))
                 {

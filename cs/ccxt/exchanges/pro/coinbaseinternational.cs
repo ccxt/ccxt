@@ -656,7 +656,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchFundingRate", parameters);
         Dictionary<string, object> ticker = ccxt.BaseExchange.FromTicker(await this.WatchTicker(symbol, paramsResolved));
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(this.extend(new Dictionary<string, object>() {}, (ticker != null && ticker.ContainsKey("info") ? ticker["info"] : null)), this.market(symbol)));
+        return new ccxt.FundingRate(this.parseFundingRate(this.extend(new Dictionary<string, object>() {}, (ticker != null && ticker.ContainsKey("info") ? ticker["info"] : null)), this.market(symbol)));
     }
 
     /**
@@ -692,7 +692,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             IDictionary<string, object> ticker = ((IDictionary<string, object>)(tickers != null && symbol != null && tickers.ContainsKey(symbol) ? tickers[symbol] : null));
             result[(string)symbol] = this.parseFundingRate(this.extend(new Dictionary<string, object>() {}, (ticker != null && ticker.ContainsKey("info") ? ticker["info"] : null)), this.market(symbol));
         }
-        return ccxt.BaseExchange.ToFundingRates(result);
+        return new ccxt.FundingRates(result);
     }
 
     /**

@@ -451,7 +451,7 @@ public partial class polymarket : Exchange
         //     }
         //
         bool? cancelOnly = this.safeBool(response, "cancel_only", false);
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", cancelOnly == true ? "maintenance" : "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", cancelOnly == true ? "maintenance" : "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1115,8 +1115,8 @@ public partial class polymarket : Exchange
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.publicGetInfoTickers(parameters);
-        IDictionary<string, object> result = ((IDictionary<string, object>)this.parseFundingRates(response));
-        return ccxt.BaseExchange.ToFundingRates(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        Dictionary<string, object> result = this.parseFundingRates(response);
+        return new ccxt.FundingRates(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
@@ -1216,21 +1216,21 @@ public partial class polymarket : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < data.Count; i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
             Int64? timestamp = this.safeInteger(entry, "timestamp");
-            rates.Add(new Dictionary<string, object>() {
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
                 { "fundingRate", this.safeNumber(entry, "funding_rate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit);
     }
 
     /**
@@ -1359,7 +1359,7 @@ public partial class polymarket : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -2036,7 +2036,7 @@ public partial class polymarket : Exchange
         parameters ??= new Dictionary<string, object>();
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(new List<object>() {symbol}, parameters));
         IDictionary<string, object> position = this.safeDict(positions, 0);
-        return ccxt.BaseExchange.ToPosition(position);
+        return new ccxt.Position(position);
     }
 
     public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
@@ -2344,13 +2344,13 @@ public partial class polymarket : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>() {};
         for (int i = 0; i < data.Count; i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
             string? marketId = this.safeString(entry, "instrument_id");
             Int64? timestamp = this.safeInteger(entry, "timestamp");
-            result.Add(new Dictionary<string, object>() {
+            result.Add(new ccxt.FundingHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", this.safeSymbol(marketId, market) },
                 { "code", this.safeCurrencyCode(this.safeString(entry, "funding_asset")) },
@@ -2358,9 +2358,9 @@ public partial class polymarket : Exchange
                 { "datetime", this.iso8601(timestamp) },
                 { "id", this.safeString(entry, "id") },
                 { "amount", this.safeNumber(entry, "funding") },
-            });
+            }));
         }
-        return ccxt.BaseExchange.ToFundingHistoryList(this.filterBySymbolSinceLimit(result, symbol, since, limit));
+        return this.filterBySymbolSinceLimit(result, symbol, since, limit);
     }
 
     public virtual string? parseTransactionStatus(string? status)
@@ -2652,7 +2652,7 @@ public partial class polymarket : Exchange
             string? rowId = this.safeString(row, "instrument_id");
             if ((rowId == this.safeString(market, "id")))
             {
-                return ccxt.BaseExchange.ToLeverage(this.parseLeverage(row, market));
+                return new ccxt.Leverage(this.parseLeverage(row, market));
             }
         }
         throw new BadSymbol (((this.id + " fetchLeverage() could not find the configuration for ") + symbol)) ;

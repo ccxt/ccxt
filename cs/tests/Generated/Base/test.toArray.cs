@@ -29,7 +29,7 @@ public partial class BaseTest
             //
             Assert(((result1?.Count ?? 0) == 3), "testToArray: length of result1 should be 3");
             Assert(((result2?.Count ?? 0) == 2), "testToArray: length of result2 should be 2");
-            Assert(isTrue(exchange.inArray(1, result1)) && isTrue(exchange.inArray(3, result1)) && isTrue(exchange.inArray(2, result1)), "testToArray: result1 should include 1, 3, and 2");
-            Assert(isTrue(exchange.inArray("x", result2)) && isTrue(exchange.inArray(2, result2)), "testToArray: result2 should include \"x\" and 2");
+            Assert(exchange.inArray(1, result1) && exchange.inArray(3, result1) && exchange.inArray(2, result1), "testToArray: result1 should include 1, 3, and 2");
+            Assert(exchange.inArray("x", result2) && exchange.inArray(2, result2), "testToArray: result2 should include \"x\" and 2");
         }
 }

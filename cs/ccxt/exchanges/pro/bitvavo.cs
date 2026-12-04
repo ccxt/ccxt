@@ -1672,7 +1672,7 @@ public partial class bitvavo : ccxt.bitvavo
             await this.loadMarkets();
         }
         await this.authenticate();
-        return ccxt.BaseExchange.ToTradingFees(await this.watchRequest("privateGetAccount", parameters));
+        return await this.watchRequestTyped<ccxt.TradingFees>("privateGetAccount", parameters);
     }
 
     /**
@@ -1752,7 +1752,7 @@ public partial class bitvavo : ccxt.bitvavo
         string? messageHash = this.safeString(message, "requestId");
         IDictionary<string, object> response = this.safeDict(message, "response");
         Dictionary<string, object> fees = this.parseTradingFees(response);
-        client.resolve(fees, messageHash);
+        client.resolve(new ccxt.TradingFees(fees), messageHash);
     }
 
     /**

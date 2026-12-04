@@ -17,16 +17,16 @@ public partial class BaseTest
                 { "a", 1 },
             }));
             // populated list is not a dict
-            Assert(!isTrue(exchange.isDictionary(new List<object>() {1, 2, 3})));
+            Assert(!exchange.isDictionary(new List<object>() {1, 2, 3}));
             // null is not a dict, in js typeof null is object so the explicit
             // null check matters, see https://github.com/ccxt/ccxt/pull/29704
-            Assert(!isTrue(exchange.isDictionary(null)));
+            Assert(!exchange.isDictionary(null));
             // undefined is not a dict
-            Assert(!isTrue(exchange.isDictionary(null)));
+            Assert(!exchange.isDictionary(null));
             // scalars are not dicts
-            Assert(!isTrue(exchange.isDictionary("str")));
-            Assert(!isTrue(exchange.isDictionary(5)));
-            Assert(!isTrue(exchange.isDictionary(true)));
+            Assert(!exchange.isDictionary("str"));
+            Assert(!exchange.isDictionary(5));
+            Assert(!exchange.isDictionary(true));
             Assert(exchange.isDictionary(new Dictionary<string, object>() {}));
         }
 }

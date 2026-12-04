@@ -1456,7 +1456,7 @@ public partial class limitless : PredictionExchange
             }
             filtered.Add(row);
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(filtered, outcomeObj, since, limit));
+        return this.parsePredictionTrades(filtered, outcomeObj, since, limit);
     }
 
     /**
@@ -1786,7 +1786,7 @@ public partial class limitless : PredictionExchange
         // pass undefined as market: parsePredictionOrder sets outcome to the market outcome while the outcome
         // lives under 'outcome', so the base outcome filter would drop every order; the per-slug
         // endpoint already scopes results and parsePredictionOrder resolves the outcome via outcomes_by_id
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(response, null, since, limit));
+        return this.parsePredictionOrders(response, null, since, limit);
     }
 
     /**
@@ -1981,7 +1981,7 @@ public partial class limitless : PredictionExchange
                 found.Add(item);
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(found));
+        return this.parsePredictionOrders(found);
     }
 
     /**
@@ -2310,7 +2310,7 @@ public partial class limitless : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.limitlessPrivateGetProfilesMe(parameters);
         List<object> responseList = new List<object>() {response};
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(responseList));
+        return this.parseAccounts(responseList);
     }
 
     /**
@@ -2516,7 +2516,7 @@ public partial class limitless : PredictionExchange
         {
             parsedOrder["status"] = "open";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(parsedOrder);
+        return new ccxt.PredictionOrder(parsedOrder);
     }
 
     public virtual string? signOrderRequest(IDictionary<string, object> signRequest, string? marketSymbol)
@@ -2705,7 +2705,7 @@ public partial class limitless : PredictionExchange
         {
             order["status"] = "canceled";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return new ccxt.PredictionOrder(order);
     }
 
     /**
@@ -2778,7 +2778,7 @@ public partial class limitless : PredictionExchange
             string feedback = ((this.id + " cancelOrders failed: ") + message);
             throw new OrderNotFound (feedback) ;
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(canceled));
+        return this.parsePredictionOrders(canceled);
     }
 
     /**
@@ -2822,7 +2822,7 @@ public partial class limitless : PredictionExchange
         //         "message": "Orders canceled successfully"
         //     }
         //
-        return ccxt.BaseExchange.ToPredictionOrderList(new List<object> {this.safePredictionOrder(new Dictionary<string, object>() {     { "info", response }, })});
+        return new List<ccxt.PredictionOrder> {new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {     { "info", response }, }))};
     }
 
     /**
@@ -2941,8 +2941,8 @@ public partial class limitless : PredictionExchange
                 }
             }
         }
-        IList<object> parsedTrades = this.parsePredictionTrades(trades, null);
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterByOutcomeSinceLimit(parsedTrades, outcomeSymbol, since, limit));
+        List<ccxt.PredictionTrade> parsedTrades = this.parsePredictionTrades(trades, null);
+        return this.filterByOutcomeSinceLimit(parsedTrades, outcomeSymbol, since, limit);
     }
 
     /**

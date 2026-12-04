@@ -10,16 +10,16 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchMyLiquidations(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchMyLiquidations";
-        if ((getValue(exchange.has, "fetchMyLiquidations") == null) || (getValue(exchange.has, "fetchMyLiquidations") is false))
+        if (isEqual((exchange.has != null && exchange.has.ContainsKey("fetchMyLiquidations") ? exchange.has["fetchMyLiquidations"] : null), null) || isEqual((exchange.has != null && exchange.has.ContainsKey("fetchMyLiquidations") ? exchange.has["fetchMyLiquidations"] : null), false))
         {
             return true;
         }
-        object items = await invokeExchangeDynamically(exchange, "fetchMyLiquidations", code);
+        List<object> items = await invokeExchangeDynamicallyList(exchange, "fetchMyLiquidations", code);
         assert(((items is IList<object>) || (items is not null && items.GetType().IsGenericType && items.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((((((exchange.id + " ") + method) + " ") + code) + " must return an array. ") + exchange.json(items)));
         // const now = exchange.milliseconds ();
-        for (int i = 0; i < getArrayLength(items); i++)
+        for (int i = 0; i < (items?.Count ?? 0); i++)
         {
-            testLiquidation(exchange, skippedProperties, method, getValue(items, i), code);
+            testLiquidation(exchange, skippedProperties, method, (items != null && i >= 0 && i < items.Count ? items[i] : null), code);
         }
         testSharedMethods.assertTimestampOrder(exchange, method, code, items);
         return true;

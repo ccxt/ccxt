@@ -1405,7 +1405,13 @@ public partial class bittrade : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> response = await this.privateGetAccountAccounts(parameters);
-        return ccxt.BaseExchange.ToAccountList(this.safeList(response, "data", new List<object>() {}));
+        List<object> data = this.safeList(response, "data", new List<object>() {});
+        List<ccxt.Account> result = new List<ccxt.Account>(data.Count);
+        for (int i = 0; i < data.Count; i++)
+        {
+            result.Add(new ccxt.Account(data[i]));
+        }
+        return result;
     }
 
     /**

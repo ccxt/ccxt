@@ -1079,19 +1079,18 @@ public partial class lighter : ccxt.lighter
         string? marketId = this.safeString(parts, 1);
         Dictionary<string, object> market = this.safeMarket(marketId);
         string? symbol = this.safeString(market, "symbol");
-        object stored = this.safeValue(this.liquidations, symbol);
-        if ((stored == null))
+        if ((this.liquidations == null))
         {
             Int64? limit = this.safeInteger(this.options, "liquidationsLimit", 1000);
-            this.liquidations = new ArrayCache(limit);
-            stored = this.liquidations;
+            this.liquidations = new ccxt.pro.ArrayCache<ccxt.Liquidation>(limit);
         }
+        ccxt.pro.ArrayCache<ccxt.Liquidation> stored = this.liquidations;
         int dataLength = data.Count;
         for (Int64 i = 0; i < dataLength; i++)
         {
             Int64? iReversed = this.parseToInt(((dataLength - 1) - i));
-            Dictionary<string, object> liquidation = this.parseWsLiquidation(this.safeDict(data, iReversed, new Dictionary<string, object>() {}), market);
-            ccxt.pro.BaseCache.appendTo(stored, liquidation);
+            ccxt.Liquidation liquidation = new ccxt.Liquidation(this.parseWsLiquidation(this.safeDict(data, iReversed, new Dictionary<string, object>() {}), market));
+            stored.append(liquidation);
         }
         string? messageHash = this.getMessageHash("liquidations", symbol);
         client.resolve(stored, messageHash);
@@ -1120,7 +1119,8 @@ public partial class lighter : ccxt.lighter
             { "channel", ("trade/" + this.safeString(market, "id", "")) },
         };
         string? messageHash = this.getMessageHash("liquidations", symbol);
-        return ccxt.BaseExchange.ToLiquidationList(await this.subscribePublic<object>(messageHash, this.extend(request, parameters)));
+        ccxt.pro.ArrayCache<ccxt.Liquidation> stored = await this.subscribePublic<ccxt.pro.ArrayCache<ccxt.Liquidation>>(messageHash, this.extend(request, parameters));
+        return new List<ccxt.Liquidation>(stored.ToArray());
     }
 
     /**

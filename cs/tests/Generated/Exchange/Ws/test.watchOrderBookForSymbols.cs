@@ -29,7 +29,7 @@ public partial class testMainClass : BaseTest
             } catch(Exception e)
             {
                 // interim workaround for InvalidNonce raised by the c# runtime
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)) && !(e is InvalidNonce))
+                if (!testSharedMethods.isTemporaryFailure(e) && !(e is InvalidNonce))
                 {
                     throw e;
                 }

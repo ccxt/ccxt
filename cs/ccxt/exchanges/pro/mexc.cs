@@ -1851,7 +1851,7 @@ public partial class mexc : ccxt.mexc
         Dictionary<string, object> requestParams = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        return ccxt.BaseExchange.ToFundingRate(await this.watchSwapPublic(channel, messageHash, requestParams, parameters));
+        return await this.watchSwapPublicTyped<ccxt.FundingRate>(channel, messageHash, requestParams, parameters);
     }
 
     /**
@@ -1905,7 +1905,7 @@ public partial class mexc : ccxt.mexc
             this.fundingRates[(string)symbol] = fundingRate;
         }
         string messageHash = ("fundingRate:" + this.safeString(fundingRate, "symbol", ""));
-        client.resolve(fundingRate, messageHash);
+        client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
     }
 
     /**

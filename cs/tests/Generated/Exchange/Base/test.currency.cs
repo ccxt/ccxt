@@ -20,7 +20,7 @@ public partial class testMainClass : BaseTest
         // todo: remove fee from empty
         List<object> emptyAllowedFor = new List<object>() {"name", "fee"};
         // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-        bool isNative = (!(getValue(exchange.has, "fetchCurrencies") == null)) && (!(getValue(exchange.has, "fetchCurrencies") is false)) && (!(getValue(exchange.has, "fetchCurrencies") is "emulated"));
+        bool isNative = (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null), false)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null), "emulated"));
         string? currencyType = exchange.safeString(entry, "type");
         if (isNative)
         {
@@ -65,7 +65,7 @@ public partial class testMainClass : BaseTest
         int networkKeysLength = networkKeys.Count;
         for (int i = 0; i < networkKeysLength; i++)
         {
-            testSharedMethods.assertUnifiedNetworkCode(exchange, skippedProperties, method, entry, (networkKeys != null && i < networkKeys.Count ? networkKeys[i] : null));
+            testSharedMethods.assertUnifiedNetworkCode(exchange, skippedProperties, method, entry, (networkKeys != null && i >= 0 && i < networkKeys.Count ? networkKeys[i] : null));
         }
         if ((networkKeysLength == 0) && ((skippedProperties != null && skippedProperties.ContainsKey("skipCurrenciesWithoutNetworks"))))
         {

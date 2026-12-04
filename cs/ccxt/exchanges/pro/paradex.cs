@@ -748,13 +748,13 @@ public partial class paradex : ccxt.paradex
         string channel = ("trades." + marketId);
         string messageHash = ("liquidations:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
         string? url = this.getWsUrl();
-        ccxt.pro.ArrayCache liquidations = await this.subscribeChannels<ccxt.pro.ArrayCache>(url, new List<object>() {messageHash}, new List<object>() {channel}, parameters);
+        ccxt.pro.ArrayCache<ccxt.Liquidation> liquidations = await this.subscribeChannels<ccxt.pro.ArrayCache<ccxt.Liquidation>>(url, new List<object>() {messageHash}, new List<object>() {channel}, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
             limitResolved = liquidations.getLimit((market.ContainsKey("symbol") ? market["symbol"] : null), limit);
         }
-        return ccxt.BaseExchange.ToLiquidationList(this.filterBySinceLimit(liquidations, since, limitResolved, "timestamp", true));
+        return this.filterBySinceLimit(liquidations, since, limitResolved, "timestamp", true);
     }
 
     public virtual Dictionary<string, object> parseWsLiquidation(IDictionary<string, object> liquidation, IDictionary<string, object>? market = null)
@@ -826,18 +826,16 @@ public partial class paradex : ccxt.paradex
         {
             // one cache per market, kept in the options next to the request id counter: this.liquidations
             // is typed as a single cache in some languages and initialized as a map in others
-            Dictionary<string, object> liquidation = this.parseWsLiquidation(data);
-            IDictionary<string, object> caches = this.safeDict(this.options, "liquidationsBySymbol", new Dictionary<string, object>() {});
-            object liquidations = this.safeValue(caches, symbol);
-            if ((liquidations == null))
-            {
-                liquidations = new ArrayCache(this.safeInteger(this.options, "liquidationsLimit", 1000));
-                caches[(string)symbol] = liquidations;
-                this.options["liquidationsBySymbol"] = caches;
-            }
-            ccxt.pro.BaseCache.appendTo(liquidations, liquidation);
+            ccxt.Liquidation liquidation = new ccxt.Liquidation(this.parseWsLiquidation(data));
             if ((symbol != null))
             {
+                ccxt.pro.ArrayCache<ccxt.Liquidation> liquidations = this.liquidationsBySymbol.TryGetValue(symbol, out var existingLiqs) ? existingLiqs : null;
+                if ((liquidations == null))
+                {
+                    liquidations = new ccxt.pro.ArrayCache<ccxt.Liquidation>(this.safeInteger(this.options, "liquidationsLimit", 1000));
+                    this.liquidationsBySymbol[symbol] = liquidations;
+                }
+                liquidations.append(liquidation);
                 client.resolve(liquidations, ("liquidations:" + symbol));
             }
         }
@@ -2113,7 +2111,7 @@ public partial class paradex : ccxt.paradex
         string? url = this.getWsUrl();
         // its own hash: funding_data.<symbol> is the hash of watchFundingRates on the all-markets channel
         string messageHash = ("fundingRate:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        return ccxt.BaseExchange.ToFundingRate(await this.subscribeChannels<object>(url, new List<object>() {messageHash}, new List<object>() {channel}, parameters));
+        return await this.subscribeChannels<ccxt.FundingRate>(url, new List<object>() {messageHash}, new List<object>() {channel}, parameters);
     }
 
     /**
@@ -2190,9 +2188,9 @@ public partial class paradex : ccxt.paradex
             {
                 result[(string)newFundingRatesSymbol] = newFundingRates;
             }
-            return ccxt.BaseExchange.ToFundingRates(result);
+            return new ccxt.FundingRates(result);
         }
-        return ccxt.BaseExchange.ToFundingRates(this.filterByArray(this.fundingRates, "symbol", symbolsNormalized));
+        return new ccxt.FundingRates(this.filterByArray(this.fundingRates, "symbol", symbolsNormalized));
     }
 
     public virtual void handleFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -2224,7 +2222,7 @@ public partial class paradex : ccxt.paradex
         // watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
         client.resolve(fundingRate, "funding_data");
         client.resolve(fundingRate, ("funding_data." + symbol));
-        client.resolve(fundingRate, ("fundingRate:" + symbol));
+        client.resolve(new ccxt.FundingRate(fundingRate), ("fundingRate:" + symbol));
     }
 
     public virtual Dictionary<string, object> parseFundingRateWs(IDictionary<string, object> contract, IDictionary<string, object>? market = null)

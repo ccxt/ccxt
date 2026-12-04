@@ -1798,7 +1798,7 @@ public partial class nado : Exchange
         //     }
         //
         string? status = this.safeString(response, "data");
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", (status == "active") ? "ok" : "error" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", (status == "active") ? "ok" : "error" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -2124,7 +2124,7 @@ public partial class nado : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, tickerId, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(data, market));
+        return new ccxt.FundingRate(this.parseFundingRate(data, market));
     }
 
     /**
@@ -2190,13 +2190,13 @@ public partial class nado : Exchange
         //     }
         //
         List<object> fundingPayments = this.safeList(response, "funding_payments", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>() {};
         for (int i = 0; i < fundingPayments.Count; i++)
         {
-            result.Add(this.parseFundingHistory(fundingPayments[i], market));
+            result.Add(new ccxt.FundingHistory(this.parseFundingHistory(fundingPayments[i], market)));
         }
-        List<object> sorted = this.sortBy(result, "timestamp");
-        return ccxt.BaseExchange.ToFundingHistoryList(this.filterBySymbolSinceLimit(sorted, symbol, since, limit));
+        List<ccxt.FundingHistory> sorted = this.sortBy(result, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     /**
@@ -2245,7 +2245,7 @@ public partial class nado : Exchange
             string? ticker = ((string)tickers[i]);
             rates.Add(this.safeDict(response, ticker, new Dictionary<string, object>() {}));
         }
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(rates, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(rates, symbolsNormalized));
     }
 
     /**
@@ -2293,7 +2293,7 @@ public partial class nado : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, tickerId, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(data, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(data, market));
     }
 
     /**

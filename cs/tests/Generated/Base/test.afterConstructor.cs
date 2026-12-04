@@ -18,30 +18,30 @@ public partial class BaseTest
             Assert((tokenBucket != null));
             double rateLimit = exchange.rateLimit;
             Assert(isEqual(rateLimit, 10.8));
-            Assert(isEqual(getValue(tokenBucket, "delay"), 0.001));
-            Assert(isEqual(getValue(tokenBucket, "refillRate"), (1 / rateLimit)));
+            Assert(isEqual((tokenBucket != null && tokenBucket.ContainsKey("delay") ? tokenBucket["delay"] : null), 0.001));
+            Assert(isEqual((tokenBucket != null && tokenBucket.ContainsKey("refillRate") ? tokenBucket["refillRate"] : null), (1 / rateLimit)));
             // fix decimal/integer issues across langs
-            Assert(exchange.inArray(getValue(tokenBucket, "capacity"), new List<object>() {1, 1}));
+            Assert(exchange.inArray((tokenBucket != null && tokenBucket.ContainsKey("capacity") ? tokenBucket["capacity"] : null), new List<object>() {1, 1}));
             object cost = exchange.parseToNumeric(exchange.safeString2(tokenBucket, "cost", "defaultCost")); // python sync, todo fix
             Assert(exchange.inArray(cost, new List<object>() {1, 1}));
-            Assert(!((tokenBucket != null && tokenBucket.ContainsKey("maxCapacity"))) || isTrue(exchange.inArray(getValue(tokenBucket, "maxCapacity"), new List<object>() {1000, 1000})));
+            Assert(!((tokenBucket != null && tokenBucket.ContainsKey("maxCapacity"))) || exchange.inArray((tokenBucket != null && tokenBucket.ContainsKey("maxCapacity") ? tokenBucket["maxCapacity"] : null), new List<object>() {1000, 1000}));
         }
-        public void helperTestSandboxState(Exchange exchange, object expectEnabled = null)
+        public void helperTestSandboxState(Exchange exchange, bool? expectEnabled = null)
         {
             expectEnabled ??= true;
             Assert(!isEqual(exchange.urls, null));
             Assert((exchange.urls != null && exchange.urls.ContainsKey("test")));
             object isSandboxModeEnabled = exchangeProp(exchange, "isSandboxModeEnabled");
-            if (isTrue(expectEnabled))
+            if ((expectEnabled == true))
             {
                 Assert(isEqual(isSandboxModeEnabled, true));
-                Assert(isEqual(getValue(getValue(exchange.urls, "api"), "public"), "https://testnet.org"));
-                Assert(isEqual(getValue(getValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
+                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("api") ? exchange.urls["api"] : null), "public"), "https://testnet.org"));
+                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("apiBackup") ? exchange.urls["apiBackup"] : null), "public"), "https://example.com"));
             } else
             {
                 Assert(!isEqual(isSandboxModeEnabled, true));
-                Assert(isEqual(getValue(getValue(exchange.urls, "api"), "public"), "https://example.com"));
-                Assert(isEqual(getValue(getValue(exchange.urls, "test"), "public"), "https://testnet.org"));
+                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("api") ? exchange.urls["api"] : null), "public"), "https://example.com"));
+                Assert(isEqual(getValue((exchange.urls != null && exchange.urls.ContainsKey("test") ? exchange.urls["test"] : null), "public"), "https://testnet.org"));
             }
         }
         public void helperTestInitSandbox()
@@ -106,7 +106,7 @@ public partial class BaseTest
                     { "BTC/USD", sampleMarket },
                 } },
             });
-            Assert((!isEqual(exchange2.markets, null)) && (!isEqual(getValue(exchange2.markets, "BTC/USD"), null)));
+            Assert((!isEqual(exchange2.markets, null)) && (!isEqual((exchange2.markets != null && exchange2.markets.ContainsKey("BTC/USD") ? exchange2.markets["BTC/USD"] : null), null)));
         }
         public void helperTestProperties()
         {
@@ -115,11 +115,11 @@ public partial class BaseTest
             // userAgents
             //
             List<object> keys = new List<object>() {"chrome", "chrome39", "chrome100"};
-            Assert(!isEqual(exchangeProp(exchange, "userAgents"), null));
+            Assert(!isEqual(exchange.userAgents, null));
             for (int i = 0; i < (keys?.Count ?? 0); i++)
             {
                 string? key = ((string)keys[i]);
-                object userAgent = getValue(exchangeProp(exchange, "userAgents"), key);
+                object userAgent = (exchange.userAgents != null && key != null && exchange.userAgents.ContainsKey(key) ? exchange.userAgents[key] : null);
                 Assert((userAgent != null));
             }
             //
@@ -205,9 +205,9 @@ public partial class BaseTest
             Assert(isEqual(exchangeProp(exchange, "enableRateLimit"), true), "enableRateLimit should be true");
             Assert(isEqual(exchangeProp(exchange, "rateLimiterAlgorithm"), "leakyBucket"), "rateLimiterAlgorithm should be \"leakyBucket\"");
             Assert(isEqual(exchange.rateLimit, 2000), "rateLimit should be 2000");
-            Assert(!isTrue(exchange.certified), "certified should be false");
-            Assert(!isTrue(exchange.pro), "pro should be false");
-            Assert(!isTrue(exchange.alias), "alias should be false");
+            Assert(!exchange.certified, "certified should be false");
+            Assert(!exchange.pro, "pro should be false");
+            Assert(!exchange.alias, "alias should be false");
             List<object> httpExceptionKeys = new List<object>() {"400", "401", "403", "404", "405", "407", "408", "409", "410", "418", "422", "429", "451", "500", "501", "502", "503", "504", "511", "520", "521", "522", "525", "526", "530"};
             // php errors with below, bcz integer key cast
             // AssertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); // todo: add better deepAssert with error classes
@@ -278,7 +278,7 @@ public partial class BaseTest
             };
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "status", exchange.status, status);
             Assert(isEqual(exchange.timeout, 10000), "timeout should be 10000");
-            Assert(!isTrue(exchange.verbose), "verbose should be false");
+            Assert(!exchange.verbose, "verbose should be false");
             // Assert (exchangeProp (exchange, 'newUpdates') === true, 'newUpdates should be true'); // todo WS
             Assert(!isEqual(exchangeProp(exchange, "reloadingMarkets"), true), "reloadingMarkets should be false");
             Assert(isEqual(exchangeProp(exchange, "marketsLoading"), null), "marketsLoading should be undefined");

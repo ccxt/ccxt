@@ -33,7 +33,7 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < allMarkets.Count; i++)
         {
             IDictionary<string, object> market = exchange.safeDict(allMarkets, i, new Dictionary<string, object>() {});
-            if (!isTrue(exchange.inArray((market.ContainsKey("type") ? market["type"] : null), collectedTypes)))
+            if (!exchange.inArray((market.ContainsKey("type") ? market["type"] : null), collectedTypes))
             {
                 collectedTypes.Add((market.ContainsKey("type") ? market["type"] : null));
             }
@@ -41,17 +41,17 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < (marketTypes?.Count ?? 0); i++)
         {
             string? mType = ((string)marketTypes[i]);
-            if (!(getValue(exchange.has, mType) == null) && !(getValue(exchange.has, mType) is false))
+            if (!isEqual((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null), null) && !isEqual((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null), false))
             {
                 bool skipMarketTypes = ((skippedProperties != null && skippedProperties.ContainsKey("optionsNotLoadedByDefault"))) && mType == "option";
-                assert(isTrue(exchange.inArray(mType, collectedTypes)) || skipMarketTypes, (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
-            } else if ((getValue(exchange.has, mType) is false))
+                assert(exchange.inArray(mType, collectedTypes) || skipMarketTypes, (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
+            } else if (isEqual((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null), false))
             {
                 // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
                 // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
                 // in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
                 bool isKnownException = ((skippedProperties != null && mType != null && skippedProperties.ContainsKey(mType)));
-                assert(!isTrue(exchange.inArray(mType, collectedTypes)) || isKnownException, (((("exchange.has[" + mType) + "] is false, but markets of type ") + mType) + " were found in exchange.markets"));
+                assert(!exchange.inArray(mType, collectedTypes) || isKnownException, (((("exchange.has[" + mType) + "] is false, but markets of type ") + mType) + " were found in exchange.markets"));
             }
         }
         return true;

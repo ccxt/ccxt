@@ -932,7 +932,7 @@ public partial class coinbaseexchange : Exchange
         //     ]
         //
         List<object> accounts = response;
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(accounts, parameters));
+        return this.parseAccounts(accounts, parameters);
     }
 
     public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
@@ -1371,7 +1371,7 @@ public partial class coinbaseexchange : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, 100));
+            return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, 100);
         }
         if ((this.markets == null))
         {
@@ -1479,7 +1479,7 @@ public partial class coinbaseexchange : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
@@ -1800,7 +1800,7 @@ public partial class coinbaseexchange : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate, 100));
+            return await this.fetchPaginatedCallDynamic("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate, 100);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
@@ -2219,7 +2219,7 @@ public partial class coinbaseexchange : Exchange
                 { "currency", code },
             }));
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(entriesWithCurrency, currency, since, limit));
+        return this.parseLedger(entriesWithCurrency, currency, since, limit);
     }
 
     /**
@@ -2535,7 +2535,7 @@ public partial class coinbaseexchange : Exchange
         Dictionary<string, object> response = await this.privatePostCoinbaseAccountsIdAddresses(this.extend(request, parameters));
         string? address = this.safeString(response, "address");
         string? tag = this.safeString(response, "destination_tag");
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", this.checkAddress(address) },             { "network", null },             { "tag", tag },             { "info", response },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", this.checkAddress(address) },             { "network", null },             { "tag", tag },             { "info", response },         });
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
