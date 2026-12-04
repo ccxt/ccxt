@@ -4063,6 +4063,7 @@ const H145_G04_STR_PTR_METHODS = new Set ([
 ]);
 const H145_G04_SAFE_STR_PTR_CALLEES = new Set ([
     ...H144_G06_SAFE_STR_PTR_CALLEES, 'hashString', 'implodeParams', 'symbol', 'marketId',
+    'parseNumber', 'priceToPrecision', 'fromEv',
 ]);
 const H145_G04_SAFE_FLOAT_PTR_CALLEES = new Set ([
     ...H144_G06_SAFE_FLOAT_PTR_CALLEES, 'parseNumber', 'safeValue2',
@@ -4076,6 +4077,7 @@ const H145_G04_MAP_VALUE_METHODS = new Set ([
 const H145_G04_SAFE_MAP_CALLEES = new Set ([
     ...H144_G06_SAFE_MAP_CALLEES, 'parseTicker', 'parseOrders', 'parseTrades',
     'ethEncodeStructuredData', 'keysort', 'json', 'deepExtend', 'getMarketFromSymbols',
+    'watch', 'watchMultiple',
 ]);
 
 function h145g04Unwrap (node: any): any {
@@ -4326,6 +4328,9 @@ function h145g04PtrReadIsSafe (go: any, r: any, ptrType: '*bool' | '*int64' | '*
     }
     if (ptrType === '*string') {
         if (h144g06IsThisCallArg (r, H145_G04_SAFE_STR_PTR_CALLEES)) { return true; }
+        if ((p?.kind === h144g06SyntaxKind.CallExpression) && (p.expression?.kind === h144g06SyntaxKind.PropertyAccessExpression)
+            && (p.expression.expression?.kind === h144g06SyntaxKind.Identifier) && (p.expression.expression.text === 'Precise')
+            && /^string/.test (p.expression.name?.text ?? '')) { return true; }
         if ((p?.kind === h144g06SyntaxKind.CallExpression) && (p.arguments?.[0] === r)
             && (p.expression?.kind === h144g06SyntaxKind.PropertyAccessExpression)
             && (p.expression.name?.text === 'getLimit')) { return true; }
@@ -4351,15 +4356,42 @@ function h145g04MapReadIsSafe (r: any): boolean {
     return false;
 }
 
+function h145g04StripDerefScalar (s: string): string | undefined {
+    const m = /^(?:ccxt\.)?DerefScalar\(/.exec (s);
+    if ((m === null) || !s.endsWith (')')) { return undefined; }
+    let depth = 0;
+    for (let i = m[0].length - 1; i < s.length; i++) {
+        const ch = s[i];
+        if (ch === '"') {
+            i += 1;
+            while ((i < s.length) && (s[i] !== '"')) { i += (s[i] === '\\') ? 2 : 1; }
+            continue;
+        }
+        if (ch === '(') { depth += 1; } else if (ch === ')') {
+            depth -= 1;
+            if (depth === 0) { return (i === s.length - 1) ? s.substring (m[0].length, i).trim () : undefined; }
+        }
+    }
+    return undefined;
+}
+
+function h145g04RewriteMapOmit (printed: string, name: string): string {
+    return printed.replace (new RegExp ('^([ \\t]*' + name + ' = )this\\.Omit\\(', 'gm'), '$1this.OmitDict(');
+}
+
 function h145g04RewritePtrBlock (go: any, node: any, name: string, family: '*bool' | '*int64' | '*float64' | '*string', printed: string, armKinds: Map<string, string>, lineKeys: WeakMap<any, Map<number, object>>, uniformKind?: string): string | undefined {
     // Simplify `if derefPtr := <expr>; derefPtr != nil { name = *derefPtr } [else { name = nil }]`.
     let work = printed.replace (
-        new RegExp ('(^|\\n)([ \\t]*)if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\} else \\{\\n\\2\\t' + name + ' = nil\\n\\2\\}(?=\\n|$)', 'g'),
-        '$1$2' + name + ' = $3',
+        new RegExp ('(^|\\n)([ \\t]*)\\} else if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\} else \\{\\n\\2\\t' + name + ' = nil\\n\\2\\}(?=\\n|$)', 'g'),
+        '$1$2} else {\n$2\t' + name + ' = $3\n$2}',
     );
     work = work.replace (
-        new RegExp ('(^|\\n)([ \\t]*)else if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\}(?=\\n|$)', 'g'),
-        '$1$2else {\n$2\t' + name + ' = $3\n$2}',
+        new RegExp ('(^|\\n)([ \\t]*)\\} else if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\}(?=\\n|$)', 'g'),
+        '$1$2} else {\n$2\t' + name + ' = $3\n$2}',
+    );
+    work = work.replace (
+        new RegExp ('(^|\\n)([ \\t]*)if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\} else \\{\\n\\2\\t' + name + ' = nil\\n\\2\\}(?=\\n|$)', 'g'),
+        '$1$2' + name + ' = $3',
     );
     work = work.replace (
         new RegExp ('(^|\\n)([ \\t]*)if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n\\2\\t' + name + ' = \\*derefPtr\\n\\2\\}(?=\\n|$)', 'g'),
@@ -4375,14 +4407,20 @@ function h145g04RewritePtrBlock (go: any, node: any, name: string, family: '*boo
         const rhsRaw = lm[2];
         const rhs = h145g04StripLineComment (rhsRaw);
         if ((rhs === 'nil') || (rhs === name)) { continue; }
-        if (rhs.includes ('func(') || /\bTernary\(/.test (rhs)) { return undefined; }
-        const rhsUnparen = rhs.replace (/^\(([\s\S]*)\)$/, '$1').trim ();
-        const kind = armKinds.get (rhs) ?? armKinds.get (rhsUnparen) ?? uniformKind;
+        if (rhs.includes ('func(') || /\b(?:Ternary|SafeStringPtr|Int64PtrTyped)\(/.test (rhs) || rhs.startsWith ('&')) { return undefined; }
+        const dsInner = h145g04StripDerefScalar (rhs);
+        const lookupExpr = dsInner ?? rhs;
+        const rhsUnparen = lookupExpr.replace (/^\(([\s\S]*)\)$/, '$1').trim ();
+        const kind = armKinds.get (lookupExpr) ?? armKinds.get (rhsUnparen) ?? uniformKind;
         if (kind === undefined) { return undefined; }
-        if ((kind === 'ptr') || (kind === 'nil') || (kind === 'self')) { continue; }
+        if (kind === 'ptr') {
+            if (dsInner !== undefined) { lines[i] = ind + name + ' = ' + dsInner; }
+            continue;
+        }
+        if ((kind === 'nil') || (kind === 'self')) { continue; }
         const tmp = h144g06FreshLineTmp (go, node, name + suffix, i + 1, lineKeys);
         if (tmp === undefined) { return undefined; }
-        const expr = (kind === 'int-lit') ? ('int64(' + rhs + ')') : ((kind === 'num-lit') ? ('float64(' + rhs + ')') : rhs);
+        const expr = (kind === 'int-lit') ? ('int64(' + lookupExpr + ')') : ((kind === 'num-lit') ? ('float64(' + lookupExpr + ')') : lookupExpr);
         lines[i] = ind + tmp + ' := ' + expr + '\n' + ind + name + ' = &' + tmp;
     }
     return lines.join ('\n');
@@ -4395,10 +4433,23 @@ export function installH145G04 (goTranspiler: any): void {
     const int64TernaryDecls = new WeakSet<any> ();
     const int64TernaryChecked = new WeakMap<any, boolean> ();
     const int64TernaryInProgress = new Set<any> ();
+    const int64ZeroTernaryDecls = new WeakSet<any> ();
     const sumZeroDecls = new WeakMap<any, { 'name': string, 'type': 'int64' | '*float64' }> ();
     const ptrWriteDecls = new WeakMap<any, { 'name': string, 'family': '*bool' | '*int64' | '*float64' | '*string' }> ();
+    const mapWriteDecls = new WeakSet<any> ();
     const swapDecls = new WeakSet<any> ();
     const lineKeys = new WeakMap<any, Map<number, object>> ();
+    let suppressIdent: any = undefined;
+
+    const withSuppress = <T>(ident: any, fn: () => T): T => {
+        const prevSup = suppressIdent;
+        suppressIdent = ident;
+        try {
+            return fn ();
+        } finally {
+            suppressIdent = prevSup;
+        }
+    };
 
     const isInt64TernaryDecl = (go: any, decl: any): boolean => {
         if (int64TernaryDecls.has (decl)) { return true; }
@@ -4448,6 +4499,7 @@ export function installH145G04 (goTranspiler: any): void {
     };
 
     h144g06InstAround (goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
+        if ((suppressIdent !== undefined) && (node === suppressIdent)) { return undefined; }
         const known = prev.call (this, node);
         if ((known !== undefined) || (node?.kind !== h144g06SyntaxKind.Identifier)) { return known; }
         const decl = h144g06ParamDecl (this, node);
@@ -4455,6 +4507,141 @@ export function installH145G04 (goTranspiler: any): void {
         if (declaredTypes.has (decl)) { return declaredTypes.get (decl); }
         if (isInt64TernaryDecl (this, decl)) { return 'int64'; }
         return undefined;
+    });
+
+    h144g06InstAround (goTranspiler, 'printInlineEquality', function (this: any, prev, left, right, leftText: string, rightText: string, isEq: boolean) {
+        const lIsId = (left?.kind === h144g06SyntaxKind.Identifier);
+        const rIsId = (right?.kind === h144g06SyntaxKind.Identifier);
+        if (lIsId && rIsId) {
+            const lt = this.goDeclaredTypeOfIdentifier?.(left);
+            const rt = this.goDeclaredTypeOfIdentifier?.(right);
+            const lDecl = h144g06ParamDecl (this, left);
+            const rDecl = h144g06ParamDecl (this, right);
+            if ((lt === 'int') && (rt === 'int64') && (rDecl !== undefined) && ((declaredTypes.get (rDecl) === 'int64') || int64TernaryDecls.has (rDecl))) {
+                return isEq ? `(int64(${leftText}) == ${rightText})` : `(int64(${leftText}) != ${rightText})`;
+            }
+            if ((rt === 'int') && (lt === 'int64') && (lDecl !== undefined) && ((declaredTypes.get (lDecl) === 'int64') || int64TernaryDecls.has (lDecl))) {
+                return isEq ? `(${leftText} == int64(${rightText}))` : `(${leftText} != int64(${rightText}))`;
+            }
+        }
+        return prev.call (this, left, right, leftText, rightText, isEq);
+    });
+
+    const tryDerefInitTyping = (go: any, decl: any, name: string, indent: string, scope: any, outerScope: any, initExpr: string): string | undefined => {
+        if (decl.initializer === undefined) { return undefined; }
+        const initFam = ([ '*string', '*int64', '*float64', '*bool' ] as const).find ((f) => h145g04ArmKind (go, decl.initializer, f, decl.name.text, declaredTypes) === 'ptr');
+        if ((initFam !== undefined) && !go.goTypeNameIsShadowed?.(scope, initFam)) {
+            const suffix = (initFam === '*bool') ? 'Bool' : ((initFam === '*string') ? 'Str' : 'Val');
+            if (!h144g06HasTmpClash (go, outerScope, name + suffix)) {
+                const occ = h144g06CollectOccurrences (go, decl);
+                if ((occ !== undefined) && occ.writes.every ((w: any) => w.parent?.kind === h144g06SyntaxKind.ExpressionStatement)) {
+                    const writesOk = occ.writes.every ((w: any) => {
+                        const arms: any[] = [];
+                        h145g04FlattenTernaryArms (w.right, arms);
+                        return (arms.length > 0) && arms.every ((a) => h145g04ArmKind (go, a, initFam, decl.name.text, declaredTypes) !== undefined);
+                    });
+                    if (writesOk && occ.reads.every ((r: any) => h145g04PtrReadIsSafe (go, r, initFam))) {
+                        declaredTypes.set (decl, initFam);
+                        ptrWriteDecls.set (decl, { name, 'family': initFam });
+                        return indent + 'var ' + name + ' ' + initFam + ' = ' + initExpr;
+                    }
+                }
+            }
+        }
+        if ((initFam === '*string') || (initFam === '*float64')) {
+            const occ = h144g06CollectOccurrences (go, decl);
+            if ((occ !== undefined) && (occ.writes.length === 1) && (occ.writes[0].parent?.kind === h144g06SyntaxKind.ExpressionStatement)) {
+                const wRhs = h145g04Unwrap (occ.writes[0].right);
+                if (wRhs?.kind === h144g06SyntaxKind.Identifier) {
+                    const partnerDecl = h144g06ParamDecl (go, wRhs);
+                    if ((partnerDecl?.kind === h144g06SyntaxKind.VariableDeclaration) && (partnerDecl.initializer !== undefined)) {
+                        const pInitKind = h145g04ArmKind (go, partnerDecl.initializer, initFam, partnerDecl.name?.text ?? '', declaredTypes);
+                        const isCopyTemp = (pInitKind === undefined) && (partnerDecl.initializer.kind === h144g06SyntaxKind.Identifier)
+                            && (h145g04ArmKind (go, h144g06ParamDecl (go, partnerDecl.initializer)?.initializer, initFam, '', declaredTypes) === 'ptr');
+                        const tempSrcDecl = isCopyTemp ? h144g06ParamDecl (go, partnerDecl.initializer) : undefined;
+                        if ((pInitKind === 'ptr') || isCopyTemp) {
+                            const localSwap = new WeakSet<any> ([ decl, partnerDecl ]);
+                            if (tempSrcDecl !== undefined) { localSwap.add (tempSrcDecl); }
+                            for (const r of occ.reads) {
+                                if ((r.parent?.kind === h144g06SyntaxKind.VariableDeclaration) && (r.parent.initializer === r)) { localSwap.add (r.parent); }
+                            }
+                            if (occ.reads.every ((r: any) => h145g04PtrReadIsSafe (go, r, initFam, localSwap))) {
+                                declaredTypes.set (decl, initFam);
+                                swapDecls.add (decl);
+                                return indent + 'var ' + name + ' ' + initFam + ' = ' + initExpr;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return undefined;
+    };
+
+    h144g06InstAround (goTranspiler, 'printVariableStatement', function (this: any, prev, node, identation) {
+        const decls = node?.declarationList?.declarations;
+        const decl = (decls?.length === 1) ? decls[0] : undefined;
+        const suppressForInt64 = (decl !== undefined) && h144g06IsIdent (decl?.name) && isInt64TernaryDecl (this, decl);
+        const printed = suppressForInt64 ? withSuppress (decl.name, () => prev.call (this, node, identation)) : prev.call (this, node, identation);
+        if ((typeof printed !== 'string') || (decl === undefined) || !h144g06IsIdent (decl?.name)
+            || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
+        const name = this.printNode (decl.name, 0);
+        const scope = this.goEnclosingFunction?.(decl);
+        if (scope === undefined) { return printed; }
+        const outerScope = this.goOutermostFunction?.(decl) ?? scope;
+
+        const uninitM = new RegExp ('^((?:[ \\t]*\\/\\/[^\\n]*\\n)*)([ \\t]*)var ' + name + ' any\\n([\\s\\S]+)$').exec (printed);
+        if (uninitM === null) { return printed; }
+        const lead = uninitM[1];
+        const indent = uninitM[2];
+        const body = uninitM[3];
+
+        // 1a. Non-nil int64 ternary (`pageSize`, `sz`, etc.).
+        if (suppressForInt64 || isInt64TernaryDecl (this, decl)) {
+            declaredTypes.set (decl, 'int64');
+            return lead + indent + 'var ' + name + ' int64\n' + body;
+        }
+
+        // 1b. `derefPtr` init (`var x any\nif derefPtr := <*T call>; derefPtr != nil { x = *derefPtr }`).
+        const derefM = new RegExp ('^' + indent + 'if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n' + indent + '\\t' + name + ' = \\*derefPtr\\n' + indent + '\\}$').exec (body);
+        if (derefM !== null) {
+            const typed = tryDerefInitTyping (this, decl, name, indent, scope, outerScope, derefM[1]);
+            return (typed !== undefined) ? (lead + typed) : printed;
+        }
+
+        // 1c. Ternary-initialized `var <name> any\nif ...` (`*bool`, `*int64`, `*float64`, `*string`, `map[string]any`).
+        const initUnwrapped = h145g04Unwrap (decl.initializer);
+        if (initUnwrapped?.kind === h144g06SyntaxKind.ConditionalExpression) {
+            const occ = h144g06CollectOccurrences (this, decl);
+            if ((occ !== undefined) && (occ.writes.length === 0)) {
+                const arms: any[] = [];
+                h145g04FlattenTernaryArms (initUnwrapped, arms);
+                if (arms.length >= 2) {
+                    for (const fam of [ '*bool', '*int64', '*float64', '*string' ] as const) {
+                        const suffix = (fam === '*bool') ? 'Bool' : ((fam === '*string') ? 'Str' : 'Val');
+                        if (this.goTypeNameIsShadowed?.(scope, fam) || h144g06HasTmpClash (this, outerScope, name + suffix)) { continue; }
+                        const armMap = buildArmKindMap (this, arms, fam, decl.name.text);
+                        if ((armMap === undefined) || !occ.reads.every ((r: any) => h145g04PtrReadIsSafe (this, r, fam))) { continue; }
+                        const distinctKinds = new Set ([ ...armMap.values () ]);
+                        const uniformKind = (distinctKinds.size === 1) ? [ ...distinctKinds ][0] : undefined;
+                        const rewrittenBody = h145g04RewritePtrBlock (this, node, name, fam, body, armMap, lineKeys, uniformKind);
+                        if (rewrittenBody !== undefined) {
+                            declaredTypes.set (decl, fam);
+                            return lead + indent + 'var ' + name + ' ' + fam + '\n' + rewrittenBody;
+                        }
+                    }
+                    if (!this.goTypeNameIsShadowed?.(scope, 'map[string]any')) {
+                        const mapKinds = arms.map ((a) => h145g04MapArmKind (this, a, decl.name.text, declaredTypes));
+                        if (mapKinds.every ((k) => k !== undefined) && mapKinds.includes ('map')
+                            && (occ.reads.length > 0) && occ.reads.every ((r: any) => h145g04MapReadIsSafe (r))) {
+                            declaredTypes.set (decl, 'map[string]any');
+                            return lead + indent + 'var ' + name + ' map[string]any\n' + h145g04RewriteMapOmit (body, name);
+                        }
+                    }
+                }
+            }
+        }
+        return printed;
     });
 
     h144g06InstAround (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
@@ -4466,107 +4653,6 @@ export function installH145G04 (goTranspiler: any): void {
         const scope = this.goEnclosingFunction?.(decl);
         if (scope === undefined) { return printed; }
         const outerScope = this.goOutermostFunction?.(decl) ?? scope;
-
-        // 1. Multi-line `var <name> any\n...` (ternary or derefPtr init).
-        const uninitM = new RegExp ('^([ \\t]*)var ' + name + ' any\\n([\\s\\S]+)$').exec (printed);
-        if (uninitM !== null) {
-            const indent = uninitM[1];
-            const body = uninitM[2];
-
-            // 1a. Non-nil int64 ternary (`pageSize`, `sz`, etc.).
-            if (isInt64TernaryDecl (this, decl)) {
-                declaredTypes.set (decl, 'int64');
-                return indent + 'var ' + name + ' int64\n' + body;
-            }
-
-            // 1b. `derefPtr` init (`var x any\nif derefPtr := <*T call>; derefPtr != nil { x = *derefPtr }`).
-            const derefM = new RegExp ('^' + indent + 'if derefPtr := ([^\\n;]+); derefPtr != nil \\{\\n' + indent + '\\t' + name + ' = \\*derefPtr\\n' + indent + '\\}$').exec (body);
-            if ((derefM !== null) && (decl.initializer !== undefined)) {
-                const initExpr = derefM[1];
-                const initFam = ([ '*string', '*int64', '*float64', '*bool' ] as const).find ((f) => h145g04ArmKind (this, decl.initializer, f, decl.name.text, declaredTypes) === 'ptr');
-                if ((initFam !== undefined) && !this.goTypeNameIsShadowed?.(scope, initFam)) {
-                    const suffix = (initFam === '*bool') ? 'Bool' : ((initFam === '*string') ? 'Str' : 'Val');
-                    if (!h144g06HasTmpClash (this, outerScope, name + suffix)) {
-                        const occ = h144g06CollectOccurrences (this, decl);
-                        if ((occ !== undefined) && occ.writes.every ((w: any) => w.parent?.kind === h144g06SyntaxKind.ExpressionStatement)) {
-                            const writesOk = occ.writes.every ((w: any) => {
-                                const arms: any[] = [];
-                                h145g04FlattenTernaryArms (w.right, arms);
-                                return (arms.length > 0) && arms.every ((a) => h145g04ArmKind (this, a, initFam, decl.name.text, declaredTypes) !== undefined);
-                            });
-                            if (writesOk && occ.reads.every ((r: any) => h145g04PtrReadIsSafe (this, r, initFam))) {
-                                declaredTypes.set (decl, initFam);
-                                ptrWriteDecls.set (decl, { name, 'family': initFam });
-                                return indent + 'var ' + name + ' ' + initFam + ' = ' + initExpr;
-                            }
-                        }
-                    }
-                }
-                // Paired swap locals (`quoteVolume` / `baseVolume` + `temp`).
-                if ((initFam === '*string') || (initFam === '*float64')) {
-                    const occ = h144g06CollectOccurrences (this, decl);
-                    if ((occ !== undefined) && (occ.writes.length === 1) && (occ.writes[0].parent?.kind === h144g06SyntaxKind.ExpressionStatement)) {
-                        const wRhs = h145g04Unwrap (occ.writes[0].right);
-                        if (wRhs?.kind === h144g06SyntaxKind.Identifier) {
-                            const partnerDecl = h144g06ParamDecl (this, wRhs);
-                            if ((partnerDecl?.kind === h144g06SyntaxKind.VariableDeclaration) && (partnerDecl.initializer !== undefined)) {
-                                const pInitKind = h145g04ArmKind (this, partnerDecl.initializer, initFam, partnerDecl.name?.text ?? '', declaredTypes);
-                                const isCopyTemp = (pInitKind === undefined) && (partnerDecl.initializer.kind === h144g06SyntaxKind.Identifier)
-                                    && (h145g04ArmKind (this, h144g06ParamDecl (this, partnerDecl.initializer)?.initializer, initFam, '', declaredTypes) === 'ptr');
-                                const tempSrcDecl = isCopyTemp ? h144g06ParamDecl (this, partnerDecl.initializer) : undefined;
-                                if ((pInitKind === 'ptr') || isCopyTemp) {
-                                    const localSwap = new WeakSet<any> ([ decl, partnerDecl ]);
-                                    if (tempSrcDecl !== undefined) { localSwap.add (tempSrcDecl); }
-                                    for (const r of occ.reads) {
-                                        if ((r.parent?.kind === h144g06SyntaxKind.VariableDeclaration) && (r.parent.initializer === r)) { localSwap.add (r.parent); }
-                                    }
-                                    if (occ.reads.every ((r: any) => h145g04PtrReadIsSafe (this, r, initFam, localSwap))) {
-                                        declaredTypes.set (decl, initFam);
-                                        swapDecls.add (decl);
-                                        return indent + 'var ' + name + ' ' + initFam + ' = ' + initExpr;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                return printed;
-            }
-
-            // 1c. Ternary-initialized `var <name> any\nif ...` (`*bool`, `*int64`, `*float64`, `*string`, `map[string]any`).
-            const initUnwrapped = h145g04Unwrap (decl.initializer);
-            if (initUnwrapped?.kind === h144g06SyntaxKind.ConditionalExpression) {
-                const occ = h144g06CollectOccurrences (this, decl);
-                if ((occ !== undefined) && (occ.writes.length === 0)) {
-                    const arms: any[] = [];
-                    h145g04FlattenTernaryArms (initUnwrapped, arms);
-                    if (arms.length >= 2) {
-                        for (const fam of [ '*bool', '*int64', '*float64', '*string' ] as const) {
-                            const suffix = (fam === '*bool') ? 'Bool' : ((fam === '*string') ? 'Str' : 'Val');
-                            if (this.goTypeNameIsShadowed?.(scope, fam) || h144g06HasTmpClash (this, outerScope, name + suffix)) { continue; }
-                            const armMap = buildArmKindMap (this, arms, fam, decl.name.text);
-                            if ((armMap === undefined) || !occ.reads.every ((r: any) => h145g04PtrReadIsSafe (this, r, fam))) { continue; }
-                            const distinctKinds = new Set ([ ...armMap.values () ]);
-                            const uniformKind = (distinctKinds.size === 1) ? [ ...distinctKinds ][0] : undefined;
-                            const rewrittenBody = h145g04RewritePtrBlock (this, decl, name, fam, body, armMap, lineKeys, uniformKind);
-                            if (rewrittenBody !== undefined) {
-                                declaredTypes.set (decl, fam);
-                                return indent + 'var ' + name + ' ' + fam + '\n' + rewrittenBody;
-                            }
-                        }
-                        if (!this.goTypeNameIsShadowed?.(scope, 'map[string]any')) {
-                            const mapKinds = arms.map ((a) => h145g04MapArmKind (this, a, decl.name.text, declaredTypes));
-                            if (mapKinds.every ((k) => k !== undefined) && mapKinds.includes ('map')
-                                && (occ.reads.length > 0) && occ.reads.every ((r: any) => h145g04MapReadIsSafe (r))) {
-                                declaredTypes.set (decl, 'map[string]any');
-                                return indent + 'var ' + name + ' map[string]any\n' + body;
-                            }
-                        }
-                    }
-                }
-            }
-            return printed;
-        }
 
         // 2. Single-line `var <name> any = <rhs>`.
         const singleM = new RegExp ('^([ \\t]*)var ' + name + ' any = ([^\\n]+)$').exec (printed);
@@ -4600,6 +4686,7 @@ export function installH145G04 (goTranspiler: any): void {
                 })
                 && occ.reads.every ((r: any) => h144g06ZeroValueReadIsSafe (this, r, 'int64'))) {
                 declaredTypes.set (decl, 'int64');
+                int64ZeroTernaryDecls.add (decl);
                 return indent + 'var ' + name + ' int64 = 0';
             }
             // Float64 arithmetic of *float64 locals (`coinbase.go:7315 holdAmount`).
@@ -4693,6 +4780,7 @@ export function installH145G04 (goTranspiler: any): void {
                 if ((mapKinds.length > 0) && mapKinds.every ((k) => k !== undefined) && mapKinds.includes ('map')
                     && (occ.reads.length > 0) && occ.reads.every ((r: any) => h145g04MapReadIsSafe (r))) {
                     declaredTypes.set (decl, 'map[string]any');
+                    mapWriteDecls.add (decl);
                     return indent + 'var ' + name + ' map[string]any = nil';
                 }
             }
@@ -4719,17 +4807,26 @@ export function installH145G04 (goTranspiler: any): void {
                 declaredTypes.set (decl, '[]string');
                 return indent + 'var ' + name + ' []string = nil';
             }
+            return printed;
+        }
+
+        // 2d. Single-line `var <name> any = (?:ccxt.)?DerefScalar(<*T expr>)` (expands to `if derefPtr :=` in post-pass).
+        const dsInit = h145g04StripDerefScalar (rhsText.trim ());
+        if (dsInit !== undefined) {
+            const typed = tryDerefInitTyping (this, decl, name, indent, scope, outerScope, dsInit);
+            if (typed !== undefined) { return typed; }
         }
         return printed;
     });
 
     h144g06InstAround (goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
-        const printed = prev.call (this, node, identation);
         const expr = node?.expression;
-        if ((typeof printed !== 'string') || (expr?.kind !== h144g06SyntaxKind.BinaryExpression) || (expr.operatorToken?.kind !== h144g06SyntaxKind.EqualsToken)
-            || (expr.left?.kind !== h144g06SyntaxKind.Identifier)) { return printed; }
-        const decl = h144g06ParamDecl (this, expr.left);
-        if (decl === undefined) { return printed; }
+        const isAssignIdent = (expr?.kind === h144g06SyntaxKind.BinaryExpression) && (expr.operatorToken?.kind === h144g06SyntaxKind.EqualsToken)
+            && (expr.left?.kind === h144g06SyntaxKind.Identifier);
+        const decl = isAssignIdent ? h144g06ParamDecl (this, expr.left) : undefined;
+        const needsSuppress = (decl !== undefined) && (ptrWriteDecls.has (decl) || int64ZeroTernaryDecls.has (decl) || mapWriteDecls.has (decl) || sumZeroDecls.has (decl));
+        const printed = needsSuppress ? withSuppress (expr.left, () => prev.call (this, node, identation)) : prev.call (this, node, identation);
+        if ((typeof printed !== 'string') || (decl === undefined)) { return printed; }
 
         const sumInfo = sumZeroDecls.get (decl);
         if (sumInfo !== undefined) {
@@ -4738,6 +4835,29 @@ export function installH145G04 (goTranspiler: any): void {
                 return printed.replace (re, '$1' + sumInfo.name + ' = ' + sumInfo.name + ' + $2');
             }
             return printed.replace (re, '$1' + sumInfo.name + ' = this.SumFloat64(' + sumInfo.name + ', $2)');
+        }
+        // Fallback when H144-G06 typed the 0-init `int64` local because its `this.sum(x, y)` arg `y` became `int64` here.
+        const rhsUnwrapped = h145g04Unwrap (expr.right);
+        if ((rhsUnwrapped?.kind === h144g06SyntaxKind.CallExpression) && (rhsUnwrapped.arguments?.length === 2)
+            && (rhsUnwrapped.expression?.kind === h144g06SyntaxKind.PropertyAccessExpression)
+            && (rhsUnwrapped.expression.expression?.kind === h144g06SyntaxKind.ThisKeyword)
+            && (rhsUnwrapped.expression.name?.text === 'sum')) {
+            const a0 = h145g04Unwrap (rhsUnwrapped.arguments[0]);
+            const a1 = h145g04Unwrap (rhsUnwrapped.arguments[1]);
+            if ((a0?.kind === h144g06SyntaxKind.Identifier) && (a0.text === expr.left.text)
+                && (a1?.kind === h144g06SyntaxKind.Identifier) && (this.goDeclaredTypeOfIdentifier?.(expr.left) === 'int64')
+                && (this.goDeclaredTypeOfIdentifier?.(a1) === 'int64')) {
+                const a1Decl = h144g06ParamDecl (this, a1);
+                if ((a1Decl !== undefined) && (int64TernaryDecls.has (a1Decl) || (declaredTypes.get (a1Decl) === 'int64'))) {
+                    const leftName = this.printNode (expr.left, 0);
+                    const re = new RegExp ('^([ \\t]*)' + leftName + ' = this\\.Sum\\(' + leftName + ', ([^\\n]+)\\)$', 'm');
+                    return printed.replace (re, '$1' + leftName + ' = ' + leftName + ' + $2');
+                }
+            }
+        }
+
+        if (mapWriteDecls.has (decl)) {
+            return h145g04RewriteMapOmit (printed, this.printNode (expr.left, 0));
         }
 
         const ptrInfo = ptrWriteDecls.get (decl);
@@ -4752,8 +4872,10 @@ export function installH145G04 (goTranspiler: any): void {
                 kinds.add (k);
                 const p = h145g04StripLineComment (this.printNode (a, 0) ?? '');
                 if ((p !== '') && !p.includes ('\n')) {
+                    const pInner = h145g04StripDerefScalar (p) ?? p;
                     armMap.set (p, k);
-                    armMap.set (p.replace (/^\(([\s\S]*)\)$/, '$1').trim (), k);
+                    armMap.set (pInner, k);
+                    armMap.set (pInner.replace (/^\(([\s\S]*)\)$/, '$1').trim (), k);
                 }
             }
             const uniformKind = (kinds.size === 1) ? [ ...kinds ][0] : undefined;

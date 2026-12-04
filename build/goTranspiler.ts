@@ -23161,16 +23161,17 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
         edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' ' + elemType + ' = ' + arr + '[' + idx + ']' });
     }
 
-    // 2. Same-file Async `rN.Value` (`map[string]any`) nil-init locals with verified nil-safe reads.
+    // 2. Same-file Async `rN.Value` (`map[string]any` / `[]any`) nil-init locals with verified nil-safe reads.
     const rValRe = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = \3\.Value\n\1\}(?=\n)/g;
-    const rMapCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Extend|DeepExtend|ParseConversion)\($/;
+    const rMapCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Extend|DeepExtend|ParseConversion|TradeDeleteTradeOrders\w*)\($/;
     for (let m = rValRe.exec (masked); m !== null; m = rValRe.exec (masked)) {
         if (handledPos.has (m.index)) { continue; }
         const [ ind, name, r ] = [ m[1], m[2], m[3] ];
         const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
         const fn = masked.substring (fs0, fe0);
         const recv = goChan3EnclosingReceiver (masked, m.index + 1);
-        if (lookupRType (fn, recv, r) !== 'map[string]any') { continue; }
+        const rType = lookupRType (fn, recv, r);
+        if ((rType !== 'map[string]any') && (rType !== '[]any')) { continue; }
         const offset = m.index - fs0;
         const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
         if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
@@ -23181,6 +23182,13 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
             seen = true;
             const before = rest.substring (Math.max (0, u.index - 160), u.index);
             const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            if (/^\s*\.\(/.test (after)) { safe = false; break; }
+            if (rType === '[]any') {
+                const asCache = /\n\t+var (\w+) (?:ccxt\.)?ArrayCacheInterface = (?:ccxt\.)?AsArrayCache\($/.exec (before);
+                if ((asCache !== null) && /^\)\s*\n/.test (after) && !new RegExp ('\\b' + asCache[1] + '\\s*[!=]=\\s*nil\\b').test (fn)) { continue; }
+                safe = false;
+                continue;
+            }
             if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { continue; }
             const call = h144g06EnclosingCall (before);
             if ((call !== undefined) && rMapCalls.test (call.callee) && /^[,)]/.test (after.trimStart ())) { continue; }
@@ -23193,11 +23201,12 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
         }
         if (!safe || !seen) { continue; }
         handledPos.add (m.index);
-        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' map[string]any = ' + r + '.Value' });
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' ' + rType + ' = ' + r + '.Value' });
     }
 
-    // 3. Verified `StructBox` nil-init locals stored into map/list passed to struct-return converters.
+    // 3. Verified `StructBox` nil-init locals stored into map/list passed to struct-return converters or SafeString/SafePredictionOrderBook.
     const sboxRe = /\n(\t+)var (\w+) any = nil\n\1if !((?:ccxt\.)?)StructAbsent\((r\d*)\.Value\) \{\n\1\t\2 = \3StructBox\(\4\.Value, ((?:ccxt\.)?\w+ToMap)\)\n\1\}(?=\n)/g;
+    const sboxSafeCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp|PredictionOrderBook)\w*)\($/;
     for (let m = sboxRe.exec (masked); m !== null; m = sboxRe.exec (masked)) {
         if (handledPos.has (m.index)) { continue; }
         const [ ind, name, q, r, toMap ] = [ m[1], m[2], m[3], m[4], m[5] ];
@@ -23211,8 +23220,10 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
         let seen = false;
         for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
             seen = true;
-            const before = rest.substring (Math.max (0, u.index - 120), u.index);
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
             const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            const call = h144g06EnclosingCall (before);
+            if ((call !== undefined) && sboxSafeCalls.test (call.callee) && /^[,)]/.test (after.trimStart ())) { continue; }
             const mapSet = /\n\t+(\w+)\[[^\n\]]+\] = $/.exec (before);
             if ((mapSet !== null) && /^\s*\n/.test (after) && new RegExp ('FilterByArrayTickers\\(' + mapSet[1] + ',').test (fn)) { continue; }
             const listAdd = /\n\t+(\w+) = append\(\1, $/.exec (before);
@@ -23248,14 +23259,16 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
         }
     }
 
-    // 5. Post-struct-return `ParseWsTrade`/`TradeToMap` (`map[string]any`) and `OHLCVToList` (`[]any`) nil-init locals.
+    // 5. Post-struct-return (`ParseWsTrade`/`TradeToMap`/`OHLCVToList`) & branched `rN.Value` nil-init locals.
     const srDeclRe = /\n(\t+)var (\w+) any = nil(?=\n)/g;
-    const srMapReadRe = /^(?:this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value)\w*|Extend)|\w+\.Append)\($/;
+    const srMapReadRe = /^(?:this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value)\w*|Extend|DeepExtend|ParseTicker|ParseTickers)|(?:ccxt\.)?TickerMapFromMap|\w+\.Append)\($/;
+    const srListReadRe = /^(?:this\.(?:FilterBySinceLimit|FilterBySymbolSinceLimit|ParseTickers)|(?:ccxt\.)?ToGetsLimit|\w+\.Append)\($/;
     for (let m = srDeclRe.exec (masked); m !== null; m = srDeclRe.exec (masked)) {
         if (handledPos.has (m.index)) { continue; }
         const [ ind, name ] = [ m[1], m[2] ];
         const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
         const fn = masked.substring (fs0, fe0);
+        const recv = goChan3EnclosingReceiver (masked, m.index + 1);
         if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
         if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=').test (fn)) { continue; }
         const writeRe = new RegExp ('\\n\\t+' + name + ' = ([^\\n]+)(?=\\n)', 'g');
@@ -23267,8 +23280,13 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
             const rhs = w[1].trim ();
             if (rhs === 'nil') { continue; }
             let wt: 'map[string]any' | '[]any' | undefined = undefined;
+            const rvM = /^(r\d*)\.Value$/.exec (rhs);
             if (/^(?:this\.(?:DerivedExchange\.)?ParseWsTrade\(|(?:ccxt\.)?TradeToMap\()/.test (rhs)) { wt = 'map[string]any'; }
             else if (/^(?:ccxt\.)?OHLCVToList\(/.test (rhs)) { wt = '[]any'; }
+            else if (rvM !== null) {
+                const rt = lookupRType (fn, recv, rvM[1]);
+                if ((rt === 'map[string]any') || (rt === '[]any')) { wt = rt; }
+            }
             if ((wt === undefined) || ((targetType !== undefined) && (targetType !== wt))) { okWrites = false; break; }
             targetType = wt;
         }
@@ -23291,12 +23309,118 @@ function h145g04TypedChanAndTupleLocals (content: string): string {
             seen = true;
             const before = rest.substring (Math.max (0, u.index - 160), u.index);
             const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            if (/^\s*\.\(/.test (after)) { safe = false; break; }
+            if ((targetType === 'map[string]any') && /\n\t+\w+\[[^\n\]]+\] = $/.test (before) && /^\s*\n/.test (after)) { continue; }
             const call = h144g06EnclosingCall (before);
             if ((call === undefined) || !/^[,)]/.test (after.trimStart ())) { safe = false; break; }
-            safe = (targetType === 'map[string]any') ? srMapReadRe.test (call.callee) : /^\w+\.Append\($/.test (call.callee);
+            safe = (targetType === 'map[string]any') ? srMapReadRe.test (call.callee) : srListReadRe.test (call.callee);
         }
         if (!safe || !seen) { continue; }
         edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' ' + targetType + ' = nil' });
+    }
+
+    // Helper for post-pass float64 arithmetic expressions (`(*a - *b)`, `((*a + *b) / 2)`, `(*a / 100)`).
+    const isFloat64ArithRhs = (fn: string, rhs: string): boolean => {
+        if (!/^\([*\w\s+\-*/().]+\)$/.test (rhs)) { return false; }
+        let hasFloat = false;
+        const derefs = [ ...rhs.matchAll (/\*([A-Za-z_]\w*)/g) ];
+        if (derefs.length === 0) { return false; }
+        for (const d of derefs) {
+            const id = d[1];
+            if (!new RegExp ('(?:\\bvar ' + id + ' \\*float64\\b|[ (,]' + id + ' \\*float64\\b)').test (fn)) { return false; }
+            hasFloat = true;
+        }
+        const stripped = rhs.replace (/\*[A-Za-z_]\w*/g, '').replace (/[0-9]+(?:\.[0-9]+)?/g, '').replace (/[\s()+\-*/]/g, '');
+        return hasFloat && (stripped === '');
+    };
+
+    // 6. Post-pass `var x any = 0` whose writes are float64 arithmetic (`coinbase.go:7315 holdAmount`).
+    const zeroFloatRe = /\n(\t+)var (\w+) any = 0(?=\n)/g;
+    for (let m = zeroFloatRe.exec (masked); m !== null; m = zeroFloatRe.exec (masked)) {
+        const [ ind, name ] = [ m[1], m[2] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
+        if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=').test (fn)) { continue; }
+        const writeRe = new RegExp ('\\n\\t+' + name + ' = ([^\\n]+)(?=\\n)', 'g');
+        const writes = [ ...fn.matchAll (writeRe) ];
+        if ((writes.length === 0) || !writes.every ((w) => isFloat64ArithRhs (fn, w[1].trim ()))) { continue; }
+        const skipSpans: Array<[ number, number ]> = [ [ m.index - fs0, m.index - fs0 + m[0].length ] ];
+        for (const w of writes) { skipSpans.push ([ w.index!, w.index! + w[0].length ]); }
+        skipSpans.sort ((a, b) => a[0] - b[0]);
+        let rest = '';
+        let cur = 0;
+        for (const [ s, e ] of skipSpans) {
+            if (s > cur) { rest += fn.substring (cur, s); }
+            cur = Math.max (cur, e);
+        }
+        rest += fn.substring (cur);
+        if (new RegExp ('(?<![\\w.])' + name + '\\s*:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 80), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 8);
+            if (/\n\t+"[^"]+":\s*$/.test (before) && /^,\s*\n/.test (after)) { continue; }
+            if (/\n\t+\w+\[[^\n\]]+\] = $/.test (before) && /^\s*\n/.test (after)) { continue; }
+            safe = false;
+        }
+        if (!safe || !seen) { continue; }
+        edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' float64 = 0' });
+    }
+
+    // 7. Post-pass `var x any; if derefPtr := this.SafeNumber*(...); ...` with float64 arithmetic writes (`mid`, `price`, `remaining`).
+    const derefFloatRe = /\n(\t+)var (\w+) any\n\1if derefPtr := (this\.SafeNumber\d*\([^\n]+\)); derefPtr != nil \{\n\1\t\2 = \*derefPtr\n\1\}(?=\n)/g;
+    for (let m = derefFloatRe.exec (masked); m !== null; m = derefFloatRe.exec (masked)) {
+        const [ ind, name, initCall ] = [ m[1], m[2], m[3] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
+        if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=|\\b' + name + 'Val\\d*\\b').test (fn)) { continue; }
+        const offset = m.index - fs0;
+        const afterDecl = fn.substring (offset + m[0].length);
+        const writeRe = new RegExp ('\\n(\\t+)' + name + ' = ([^\\n]+)(?=\\n)', 'g');
+        const writes = [ ...afterDecl.matchAll (writeRe) ];
+        if ((writes.length === 0) || !writes.every ((w) => isFloat64ArithRhs (fn, w[2].trim ()))) { continue; }
+        const skipSpans: Array<[ number, number ]> = [ [ offset, offset + m[0].length ] ];
+        for (const w of writes) {
+            const ws = offset + m[0].length + w.index!;
+            skipSpans.push ([ ws, ws + w[0].length ]);
+        }
+        skipSpans.sort ((a, b) => a[0] - b[0]);
+        let rest = '';
+        let cur = 0;
+        for (const [ s, e ] of skipSpans) {
+            if (s > cur) { rest += fn.substring (cur, s); }
+            cur = Math.max (cur, e);
+        }
+        rest += fn.substring (cur);
+        if (new RegExp ('(?<![\\w.])' + name + '\\s*:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 80), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { continue; }
+            if (/\n\t+"[^"]+":\s*$/.test (before) && /^,\s*\n/.test (after)) { continue; }
+            if (/\n\t+\w+\[[^\n\]]+\] = $/.test (before) && /^\s*\n/.test (after)) { continue; }
+            safe = false;
+        }
+        if (!safe || !seen) { continue; }
+        const initPrefixLen = 1 + ind.length + ('var ' + name + ' any\n' + ind + 'if derefPtr := ').length;
+        const origInitCall = content.substring (m.index + initPrefixLen, m.index + initPrefixLen + initCall.length);
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' *float64 = ' + origInitCall });
+        for (let wi = 0; wi < writes.length; wi++) {
+            const w = writes[wi];
+            const ws = fs0 + offset + m[0].length + w.index!;
+            const origRhs = content.substring (ws + 1 + w[1].length + (name + ' = ').length, ws + w[0].length).trim ();
+            const tmp = (wi === 0) ? (name + 'Val') : (name + 'Val' + (wi + 1));
+            edits.push ({ 'start': ws, 'end': ws + w[0].length, 'text': '\n' + w[1] + tmp + ' := ' + origRhs + '\n' + w[1] + name + ' = &' + tmp });
+        }
     }
     return edits.length ? goChan3Splice (content, edits) : content;
 }
