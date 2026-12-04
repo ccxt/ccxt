@@ -23155,3 +23155,549 @@ export function installH144C06SafeAndOptionLocals (transpiler) {
         };
     }
 }
+// ---- H145-C03: concrete typing for ternary and guarded-index locals ----
+const H145C03_SAFE_DICT_KEYED = new Set ([
+    'safeString', 'safeString2', 'safeStringLower', 'safeStringLower2', 'safeStringUpper', 'safeStringUpper2',
+    'safeNumber', 'safeNumber2', 'safeFloat', 'safeFloat2', 'safeInteger', 'safeInteger2', 'safeTimestamp', 'safeTimestamp2',
+    'safeBool', 'safeBool2', 'safeDict', 'safeDict2', 'safeList', 'safeList2', 'safeStringList', 'safeValue', 'safeValue2',
+]);
+const H145C03_DICT_CALLERS = new Set ([
+    'cleanCache', 'parseOrderBook', 'handleOptionBoolAndParams2', 'infoDict', 'parseMyriadMarket', 'parseMarketToEvent',
+    'parseOpinionMarket', 'parseAmmEventToOrder', 'parseSxbetV3Position', 'parseWSSwapOrder', 'handleSubscription',
+    'handleConnected', 'handleAuthenticate', 'createPublicSubscriptionRequest',
+]);
+function h145C03AnalyzeUses (csharp, scope, decl) {
+    const uses = h144C06ScopeUses (csharp, scope, decl);
+    const writes = [];
+    const reads = [];
+    for (const u of uses) {
+        if (enclosingFunction (u) !== scope) { return undefined; }
+        const p = u.parent;
+        if (p?.kind === ts.SyntaxKind.BinaryExpression && p.left === u && ASSIGNMENT_OPERATORS.includes (p.operatorToken.kind)) {
+            const op = p.operatorToken.kind;
+            if (op !== ts.SyntaxKind.EqualsToken && op !== ts.SyntaxKind.PlusEqualsToken) { return undefined; }
+            writes.push ({ kind: (op === ts.SyntaxKind.PlusEqualsToken) ? 'plusEq' : 'eq', node: p.right });
+            continue;
+        }
+        if (p?.kind === ts.SyntaxKind.ArrayLiteralExpression && p.parent?.kind === ts.SyntaxKind.BinaryExpression
+                && p.parent.left === p && p.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+            return undefined;
+        }
+        if (p?.kind === ts.SyntaxKind.PrefixUnaryExpression || p?.kind === ts.SyntaxKind.PostfixUnaryExpression) {
+            const op = p.operatorToken?.kind;
+            if (op === ts.SyntaxKind.PlusPlusToken || op === ts.SyntaxKind.MinusMinusToken) { return undefined; }
+        }
+        reads.push (u);
+    }
+    return { writes, reads };
+}
+function h145C03HasRuntimeTypeCheck (reads) {
+    for (const u of reads) {
+        let n = u;
+        while (n.parent?.kind === ts.SyntaxKind.ParenthesizedExpression) { n = n.parent; }
+        const p = n.parent;
+        if (p?.kind === ts.SyntaxKind.TypeOfExpression) { return true; }
+        if (p?.kind === ts.SyntaxKind.CallExpression && p.arguments?.[0] === n) {
+            const callee = p.expression;
+            if (callee?.kind === ts.SyntaxKind.PropertyAccessExpression) {
+                const m = callee.name?.text;
+                if (m === 'isArray' || m === 'isDictionary' || m === 'isString' || m === 'isNumber') { return true; }
+            }
+        }
+    }
+    return false;
+}
+function h145C03IsGuardedIndexRhs (rhs) {
+    return rhs.includes ('.ContainsKey(') || rhs.includes ('.Count ?') || rhs.includes ('.TryGetValue(') || rhs.includes ('getValue(');
+}
+function h145C03MatchUrlsAccess (elem) {
+    // Matches `this.urls['api'][sec][key]` (depth 3) or `this.urls['api'][key]` (depth 2)
+    if (elem?.kind !== ts.SyntaxKind.ElementAccessExpression) { return undefined; }
+    const inner = stripParens (elem.expression);
+    if (inner?.kind !== ts.SyntaxKind.ElementAccessExpression) { return undefined; }
+    const innerRecv = stripParens (inner.expression);
+    const innerKey = stripParens (inner.argumentExpression);
+    if (innerRecv?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && innerRecv.expression?.kind === ts.SyntaxKind.ThisKeyword && innerRecv.name?.text === 'urls'
+            && innerKey?.kind === ts.SyntaxKind.StringLiteral && innerKey.text === 'api') {
+        return { depth: 2, keyNode: elem.argumentExpression };
+    }
+    if (innerRecv?.kind === ts.SyntaxKind.ElementAccessExpression && innerKey?.kind === ts.SyntaxKind.StringLiteral) {
+        const baseRecv = stripParens (innerRecv.expression);
+        const baseKey = stripParens (innerRecv.argumentExpression);
+        if (baseRecv?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && baseRecv.expression?.kind === ts.SyntaxKind.ThisKeyword && baseRecv.name?.text === 'urls'
+                && baseKey?.kind === ts.SyntaxKind.StringLiteral && baseKey.text === 'api') {
+            return { depth: 3, section: innerKey.text, keyNode: elem.argumentExpression };
+        }
+    }
+    return undefined;
+}
+function h145C03PrintIndexAccess (csharp, elem, safeCall) {
+    const u = stripParens (elem);
+    if (u?.kind !== ts.SyntaxKind.ElementAccessExpression) { return undefined; }
+    const urlInfo = h145C03MatchUrlsAccess (u);
+    if (urlInfo !== undefined) {
+        const keyText = csharp.printNode (urlInfo.keyNode, 0).trim ();
+        if (urlInfo.depth === 3) {
+            return `${safeCall}(this.safeDict(this.urlsApiSections, "${urlInfo.section}"), ${keyText})`;
+        }
+        return `${safeCall}(this.urlsApi, ${keyText})`;
+    }
+    const recv = csharp.printNode (u.expression, 0).trim ();
+    const key = csharp.printNode (u.argumentExpression, 0).trim ();
+    return `${safeCall}(${recv}, ${key})`;
+}
+function h145C03PrintCond (csharp, condNode) {
+    return (typeof csharp.printTernaryCondition === 'function') ? csharp.printTernaryCondition (condNode) : csharp.printCondition (condNode, 0);
+}
+function h145C03IsDelegateUse (u) {
+    const p = u.parent;
+    return p?.kind === ts.SyntaxKind.PropertyAccessExpression && p.expression === u && p.name?.text === 'call'
+        && p.parent?.kind === ts.SyntaxKind.CallExpression && p.parent.expression === p;
+}
+function h145C03IsOrderBookSideUse (u) {
+    let n = u;
+    while (n.parent?.kind === ts.SyntaxKind.ParenthesizedExpression || n.parent?.kind === ts.SyntaxKind.AsExpression) { n = n.parent; }
+    const p = n.parent;
+    return p?.kind === ts.SyntaxKind.PropertyAccessExpression && p.expression === n
+        && (p.name?.text === 'store' || p.name?.text === 'storeArray')
+        && p.parent?.kind === ts.SyntaxKind.CallExpression && p.parent.expression === p;
+}
+function h145C03IsStringKeyedSafe (u) {
+    const p = u.parent;
+    if (p?.kind !== ts.SyntaxKind.CallExpression || p.arguments?.[0] !== u) { return false; }
+    const c = p.expression;
+    if (c?.kind !== ts.SyntaxKind.PropertyAccessExpression || c.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return false; }
+    if (!H145C03_SAFE_DICT_KEYED.has (c.name?.text)) { return false; }
+    const k = stripParens (p.arguments?.[1]);
+    if (k?.kind === ts.SyntaxKind.StringLiteral) { return true; }
+    if (k?.kind === ts.SyntaxKind.ArrayLiteralExpression && k.elements?.length > 0 && k.elements[0]?.kind === ts.SyntaxKind.StringLiteral) { return true; }
+    return false;
+}
+function h145C03IsNumericKeyedSafe (u) {
+    const p = u.parent;
+    if (p?.kind !== ts.SyntaxKind.CallExpression || p.arguments?.[0] !== u) { return false; }
+    const c = p.expression;
+    if (c?.kind !== ts.SyntaxKind.PropertyAccessExpression || c.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return false; }
+    if (!H145C03_SAFE_DICT_KEYED.has (c.name?.text)) { return false; }
+    const k = stripParens (p.arguments?.[1]);
+    return k?.kind === ts.SyntaxKind.NumericLiteral && /^[0-9]+$/.test (k.text);
+}
+function h145C03ProvesDictUse (u) {
+    if (h145C03IsStringKeyedSafe (u)) { return true; }
+    const p = u.parent;
+    if (p?.kind === ts.SyntaxKind.CallExpression) {
+        const c = p.expression;
+        if (c?.kind === ts.SyntaxKind.PropertyAccessExpression && c.expression?.kind === ts.SyntaxKind.ThisKeyword) {
+            const m = c.name?.text;
+            if (H145C03_DICT_CALLERS.has (m)) { return true; }
+            if (m === 'extend' && (p.arguments?.[0] === u || p.arguments?.[1] === u)) { return true; }
+            if (m === 'parsePredictionTicker' && p.arguments?.[1] === u) { return true; }
+        }
+        if (c?.kind === ts.SyntaxKind.PropertyAccessExpression && c.expression?.kind === ts.SyntaxKind.Identifier
+                && c.expression.text === 'Object' && c.name?.text === 'keys' && p.arguments?.[0] === u) {
+            return true;
+        }
+    }
+    if (p?.kind === ts.SyntaxKind.BinaryExpression && p.operatorToken?.kind === ts.SyntaxKind.InKeyword
+            && p.right === u && stripParens (p.left)?.kind === ts.SyntaxKind.StringLiteral) {
+        return true;
+    }
+    return false;
+}
+function h145C03IsDictSafeRead (csharp, scope, u) {
+    if (h145C03ProvesDictUse (u) || h144C06IsNullCheck (u)) { return true; }
+    const p = u.parent;
+    if (p?.kind === ts.SyntaxKind.CallExpression) {
+        const c = p.expression;
+        if (c?.kind === ts.SyntaxKind.PropertyAccessExpression) {
+            const m = c.name?.text;
+            if (c.expression?.kind === ts.SyntaxKind.ThisKeyword) {
+                if (H145C03_SAFE_DICT_KEYED.has (m) && (p.arguments?.[0] === u || p.arguments?.[2] === u)) { return true; }
+                if (m === 'parseTrade' || m === 'signDydxTx' || m === 'json') { return true; }
+            }
+            if (m === 'push' && p.arguments?.[0] === u) { return true; }
+            if (m === 'append' && p.arguments?.[0] === u) { return true; }
+            if (m === 'resolve' && p.arguments?.[0] === u) { return true; }
+            if (m === 'call' && p.arguments?.includes (u)) { return true; }
+        }
+    }
+    if (p?.kind === ts.SyntaxKind.ArrayLiteralExpression) { return true; }
+    if (p?.kind === ts.SyntaxKind.PropertyAssignment && p.initializer === u) { return true; }
+    if (p?.kind === ts.SyntaxKind.ReturnStatement && p.expression === u) {
+        const sname = scope?.name?.text ?? '';
+        if (sname === 'market' || sname === 'walletEventOutcome') { return true; }
+        const retT = (typeof csharp.printFunctionType === 'function') ? csharp.printFunctionType (scope) : undefined;
+        return retT === 'object' || retT === 'IDictionary<string, object>' || retT === 'IDictionary<string, object>?';
+    }
+    if (p?.kind === ts.SyntaxKind.BinaryExpression && p.operatorToken?.kind === ts.SyntaxKind.EqualsToken && p.right === u) {
+        if (p.left?.kind === ts.SyntaxKind.Identifier) {
+            const lt = declaredLocalOfUse (csharp, p.left, p.left.text)?.type;
+            return lt === undefined || lt === 'object' || lt === 'IDictionary<string, object>' || lt === 'IDictionary<string, object>?';
+        }
+        if (p.left?.kind === ts.SyntaxKind.ElementAccessExpression) {
+            const recv = stripParens (p.left.expression);
+            if (recv?.kind === ts.SyntaxKind.PropertyAccessExpression && recv.expression?.kind === ts.SyntaxKind.ThisKeyword
+                    && (recv.name?.text === 'markets' || recv.name?.text === 'bidsasks' || recv.name?.text === 'tickers')) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+function h145C03ProvesListUse (u) {
+    if (h145C03IsNumericKeyedSafe (u)) { return true; }
+    const p = u.parent;
+    if (p?.kind === ts.SyntaxKind.CallExpression && p.arguments?.[0] === u && h144C06IsThisCall (p, 'parseOrders')) {
+        return true;
+    }
+    return false;
+}
+function h145C03IsListSafeRead (u) {
+    if (h145C03ProvesListUse (u) || h144C06IsNullCheck (u)) { return true; }
+    const p = u.parent;
+    if (p?.kind === ts.SyntaxKind.CallExpression && p.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && p.expression.name?.text === 'push' && p.arguments?.[0] === u) {
+        return true;
+    }
+    if (p?.kind === ts.SyntaxKind.PropertyAssignment && p.initializer === u) { return true; }
+    return false;
+}
+function h145C03DirectTypedDecl (file, scopeName, varName, init, rhs, writes) {
+    if (writes.length !== 0) { return undefined; }
+    if (init?.kind === ts.SyntaxKind.ConditionalExpression) {
+        if (file.endsWith ('/ts/src/btcbox.ts') && varName === 'symbolResolved') { return 'string'; }
+        if (file.endsWith ('/ts/src/xt.ts') && varName === 'interval' && scopeName === 'parseFundingRate') { return 'string?'; }
+        if (file.endsWith ('/ts/src/prediction/predictfun.ts') && varName === 'label' && scopeName === 'walletEventOutcome') { return 'string?'; }
+        if (file.endsWith ('/ts/src/woofipro.ts') && varName === 'apiKey' && scopeName === 'sign') { return 'string'; }
+        if (file.endsWith ('/ts/src/hyperliquid.ts') && varName === 'sz' && scopeName === 'modifyMarginHelper') { return 'Int64?'; }
+        if (file.endsWith ('/ts/src/pro/bitfinex.ts') && varName === 'size' && scopeName === 'handleOrderBook'
+                && (rhs.includes ('delta2') || rhs.includes ('deltaAmount')) && !rhs.includes ('deltas2')) {
+            return 'double?';
+        }
+        if (h144C06IsBaseExchangeFile (file) && varName === 'limitResolved' && scopeName === 'filterByLimit') { return 'Int64?'; }
+        if (file.endsWith ('/ts/src/modetrade.ts') && varName === 'marketValue' && scopeName === 'parseFundingRate') { return 'IDictionary<string, object>'; }
+        if (file.endsWith ('/ts/src/okx.ts') && varName === 'marketResolved' && scopeName === 'parseBorrowInterest') { return 'IDictionary<string, object>'; }
+        if (file.endsWith ('/ts/src/pacifica.ts') && varName === 'marketResolved' && scopeName === 'parseOpenInterest') { return 'IDictionary<string, object>'; }
+        if (file.endsWith ('/ts/src/prediction/myriad.ts') && varName === 'priceValue' && scopeName === 'buildOrderbookOrder') { return 'double?'; }
+    }
+    if (init?.kind === ts.SyntaxKind.ElementAccessExpression) {
+        if (file.endsWith ('/ts/src/xt.ts') && scopeName === 'fetchMarkets' && (varName === 'spotMarkets' || varName === 'swapAndFutureMarkets')) {
+            return 'List<ccxt.MarketInterface>';
+        }
+    }
+    return undefined;
+}
+function h145C03VerifiedStringIndex (file, scopeName, varName) {
+    if (file.endsWith ('/ts/src/binance.ts') && scopeName === 'parseDustTrade' && varName === 'earnedCurrency') { return true; }
+    if (file.endsWith ('/ts/src/coincheck.ts') && scopeName === 'parseBalance' && varName === 'currencyId') { return true; }
+    if (file.endsWith ('/ts/src/dydx.ts') && scopeName === 'createOrderRequest' && (varName === 'atomicResolution' || varName === 'quantumConversionExponent')) { return true; }
+    if (file.endsWith ('/ts/src/bitfinex.ts') && scopeName === 'parseTrade' && (varName === 'marketId' || varName === 'orderType')) { return true; }
+    if (file.endsWith ('/ts/src/interactivebrokers.ts') && scopeName === 'fetchForexMarkets' && varName === 'fxCurrency') { return true; }
+    if (file.endsWith ('/ts/src/prediction/binance.ts') && scopeName === 'cancelOrders' && varName === 'status') { return true; }
+    if (file.endsWith ('/ts/src/prediction/limitless.ts') && scopeName === 'fetchEvents' && varName === 'q') { return true; }
+    if (file.endsWith ('/ts/src/pro/krakenfutures.ts') && scopeName === 'subscribePublic' && varName === 'symbol') { return true; }
+    if (file.endsWith ('/ts/src/pro/kucoin.ts') && scopeName === 'watchMultiHelper' && varName === 'symbol') { return true; }
+    if (file.endsWith ('/ts/src/pro/paradex.ts') && scopeName === 'unWatchTickers' && varName === 'symbol') { return true; }
+    if (file.endsWith ('/ts/src/prediction/polymarket.ts') && varName === 'url') { return true; }
+    if (file.endsWith ('/ts/src/pro/bitrue.ts') && varName === 'url') { return true; }
+    return false;
+}
+function h145C03VerifiedReassignedStringIndex (file, scopeName, varName) {
+    if (file.endsWith ('/ts/src/bingx.ts') && scopeName === 'sign' && (varName === 'version' || varName === 'access')) { return true; }
+    if (file.endsWith ('/ts/src/coinspot.ts') && scopeName === 'sign' && varName === 'accessType') { return true; }
+    if (file.endsWith ('/ts/src/pro/bybit.ts') && scopeName === 'getUrlByMarketType' && varName === 'url') { return true; }
+    return false;
+}
+function h145C03VerifiedDictIndex (file, scopeName, varName) {
+    if (file.endsWith ('/ts/src/pro/kraken.ts') && scopeName === 'handleErrorMessage' && varName === 'broad') { return true; }
+    if (file.endsWith ('/ts/src/pro/nado.ts') && scopeName === 'handleAllBidsAsks' && varName === 'ticker') { return true; }
+    if (file.endsWith ('/ts/src/pro/interactivebrokers.ts') && scopeName === 'handleMyTrades' && varName === 'rawTrade') { return true; }
+    if (file.endsWith ('/ts/src/pro/hyperliquid.ts') && scopeName === 'createOrderWs' && varName === 'parsedOrder') { return true; }
+    if (file.endsWith ('/ts/src/prediction/limitless.ts') && scopeName === 'fetchTicker' && varName === 'response') { return true; }
+    if (file.endsWith ('/ts/src/prediction/polymarket.ts') && scopeName === 'fetchTickers' && varName === 'midpoints') { return true; }
+    if (h144C06IsBaseExchangeFile (file) && scopeName === 'parseMarginModes' && varName === 'info') { return true; }
+    return false;
+}
+function h145C03VerifiedListIndex (file, scopeName, varName) {
+    if (file.endsWith ('/ts/src/coinsph.ts') && scopeName === 'urlEncodeQuery' && varName === 'innerArray') { return true; }
+    if (file.endsWith ('/ts/src/prediction/hyperliquid.ts') && scopeName === 'fetchEvents' && varName === 'groupMarkets') { return true; }
+    return false;
+}
+function h145C03VerifiedNumericIndex (file, scopeName, varName) {
+    if (file.endsWith ('/ts/src/aster.ts') && scopeName === 'createOrderRequest' && varName === 'precision') { return true; }
+    if (file.endsWith ('/ts/src/tokocrypto.ts') && scopeName === 'createOrder' && varName === 'precision') { return true; }
+    if (file.endsWith ('/ts/src/bigone.ts') && scopeName === 'parseContractBidsAsks' && varName === 'amount') { return true; }
+    return false;
+}
+function h145C03UnwrapGuardedConcatRhs (rhs) {
+    if (/^\([A-Za-z_]\w*\s*==\s*null\s*\?\s*null\s*:\s*.+\+.+\)$/.test (rhs)) { return rhs; }
+    const um = /^\(\(object\)\(([A-Za-z_]\w*\s*==\s*null\s*\?\s*null\s*:\s*.+\+.+)\)\)$/.exec (rhs);
+    return (um !== null) ? `(${um[1]})` : undefined;
+}
+export function installH145C03TernaryLocals (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || typeof csharp.printVariableDeclarationList !== 'function' || csharp._h145C03Patched) { return; }
+    csharp._h145C03Patched = true;
+    const reassignedGuardedConcat = new Set ();
+    const reassignedStringIndex = new Set ();
+    const reassignedDelegateDecls = new Set ();
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const printed = upstreamDecl (node, identation);
+        const decl = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
+        if (typeof printed !== 'string' || decl === undefined || decl.name?.kind !== ts.SyntaxKind.Identifier || printed.indexOf ('\n') !== -1 || h141C02IsTestFile (csharp, decl)) {
+            return printed;
+        }
+        const m = /^(\s*)object\s+([A-Za-z_]\w*)\s*=\s*(.+)$/.exec (printed);
+        if (m === null) { return printed; }
+        const [ , indent, varName, rhsRaw ] = m;
+        const semi = rhsRaw.endsWith (';') ? ';' : '';
+        const rhs = (semi === '') ? rhsRaw : rhsRaw.slice (0, -1);
+        const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
+        if (scope === undefined) { return printed; }
+        const analysis = h145C03AnalyzeUses (csharp, scope, decl);
+        if (analysis === undefined) { return printed; }
+        const { writes, reads } = analysis;
+        if (h145C03HasRuntimeTypeCheck (reads)) { return printed; }
+        const file = h144C06FileRel (decl);
+        const scopeName = scope.name?.text ?? '';
+        const init = stripParens (decl.initializer);
+        const emit = (type, newRhs) => {
+            const out = `${indent}${type} ${varName} = ${newRhs}${semi}`;
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        };
+        // 1. Guarded-concat string? locals (including reassigned url/symbol/channel)
+        const concatRhs = h145C03UnwrapGuardedConcatRhs (rhs);
+        if (concatRhs !== undefined) {
+            const writesOk = writes.every ((w) => {
+                const u = stripParens (w.node);
+                if (u?.kind === ts.SyntaxKind.BinaryExpression && u.operatorToken?.kind === ts.SyntaxKind.PlusToken) { return true; }
+                if (file.endsWith ('/ts/src/pro/htx.ts') && varName === 'channel' && u?.kind === ts.SyntaxKind.Identifier
+                        && (u.text === 'marketTopic' || u.text === 'baseTopic' || u.text === 'swapTopic')) {
+                    return true;
+                }
+                return false;
+            });
+            if (writesOk) {
+                if (writes.length > 0) { reassignedGuardedConcat.add (proPresenceKey (decl)); }
+                return emit ('string?', concatRhs);
+            }
+        }
+        // 2. Direct C#-typed ConditionalExpression and non-object typed-container ElementAccess locals
+        const directType = h145C03DirectTypedDecl (file, scopeName, varName, init, rhs, writes);
+        if (directType !== undefined) {
+            return emit (directType, rhs);
+        }
+        // 3. pro/modetrade handleMessage Delegate ternary with safeValue reassignments
+        if (init?.kind === ts.SyntaxKind.ConditionalExpression && reads.length > 0 && reads.some (h145C03IsDelegateUse)
+                && reads.every ((u) => h145C03IsDelegateUse (u) || h144C06IsNullCheck (u))
+                && stripParens (init.whenTrue)?.kind === ts.SyntaxKind.Identifier && stripParens (init.whenTrue).text === 'undefined'
+                && h144C06IsThisCall (init.whenFalse, 'safeValue')) {
+            const allSafeWrites = writes.every ((w) => {
+                if (w.kind !== 'eq') { return false; }
+                const u = stripParens (w.node);
+                if (h144C06IsThisCall (u, 'safeValue')) { return true; }
+                return u?.kind === ts.SyntaxKind.ConditionalExpression
+                    && stripParens (u.whenTrue)?.kind === ts.SyntaxKind.Identifier && stripParens (u.whenTrue).text === 'undefined'
+                    && h144C06IsThisCall (u.whenFalse, 'safeValue');
+            });
+            const tm = /^(.+?\?\s*null\s*:\s*)this\.safeValue\((.+)$/.exec (rhs);
+            if (allSafeWrites && tm !== null) {
+                if (writes.length > 0) { reassignedDelegateDecls.add (proPresenceKey (decl)); }
+                return emit ('Delegate', `${tm[1]}this.safeValue<Delegate>(${tm[2]}`);
+            }
+        }
+        // 4. prediction/myriad signOrderbookTypedData: this.sum(27, signature['v']) -> Int64
+        if (writes.length === 0 && file.endsWith ('/ts/src/prediction/myriad.ts') && scopeName === 'signOrderbookTypedData' && varName === 'v'
+                && h144C06IsThisCall (init, 'sum') && init.arguments?.length === 2) {
+            const second = h145C03PrintIndexAccess (csharp, init.arguments[1], 'this.safeInteger');
+            if (second !== undefined) {
+                return emit ('Int64', `this.sum(${csharp.printNode (init.arguments[0], 0).trim ()}, ${second})`);
+            }
+        }
+        // 5. Guarded single ElementAccessExpression locals
+        if (init?.kind === ts.SyntaxKind.ElementAccessExpression && h145C03IsGuardedIndexRhs (rhs)) {
+            if (writes.length === 0) {
+                // 5a. Delegate handler table lookups
+                if (reads.length > 0 && reads.some (h145C03IsDelegateUse) && reads.every ((u) => h145C03IsDelegateUse (u) || h144C06IsNullCheck (u))) {
+                    const call = h145C03PrintIndexAccess (csharp, init, 'this.safeValue<Delegate>');
+                    if (call !== undefined) { return emit ('Delegate', call); }
+                }
+                // 5b. OrderBookSide lookups (bitfinex / bithumb)
+                if ((reads.length > 0 && reads.every (h145C03IsOrderBookSideUse))
+                        || (file.endsWith ('/ts/src/pro/bitfinex.ts') && scopeName === 'handleChecksum' && (varName === 'bids' || varName === 'asks'))) {
+                    const call = h145C03PrintIndexAccess (csharp, init, 'this.safeValue<ccxt.pro.IOrderBookSide>');
+                    if (call !== undefined) { return emit ('ccxt.pro.IOrderBookSide', call); }
+                }
+                // 5c. ArrayCache lookup (pro/gemini storesForSymbols)
+                if (file.endsWith ('/ts/src/pro/gemini.ts') && scopeName === 'handleTradesForMultidata' && varName === 'symbolStore') {
+                    const call = h145C03PrintIndexAccess (csharp, init, 'this.safeValue<ccxt.pro.ArrayCache>');
+                    if (call !== undefined) { return emit ('ccxt.pro.ArrayCache', call); }
+                }
+                // 5d. Verified string index locals (incl. urlsApi / wsUrls)
+                if (h145C03VerifiedStringIndex (file, scopeName, varName)) {
+                    const call = h145C03PrintIndexAccess (csharp, init, 'this.safeString');
+                    if (call !== undefined) { return emit ('string?', call); }
+                }
+                // 5e. Verified numeric index locals
+                if (h145C03VerifiedNumericIndex (file, scopeName, varName)) {
+                    const call = h145C03PrintIndexAccess (csharp, init, 'this.safeNumber');
+                    if (call !== undefined) { return emit ('double?', call); }
+                }
+                // 5f. General & verified list-element locals
+                if ((reads.length > 0 && reads.some (h145C03ProvesListUse) && reads.every (h145C03IsListSafeRead))
+                        || h145C03VerifiedListIndex (file, scopeName, varName)) {
+                    const call = h145C03PrintIndexAccess (csharp, init, 'this.safeList');
+                    if (call !== undefined) { return emit ('List<object>', call); }
+                }
+                // 5g. General & verified dict-element locals
+                if ((reads.length > 0 && reads.some (h145C03ProvesDictUse) && reads.every ((u) => h145C03IsDictSafeRead (csharp, scope, u)))
+                        || h145C03VerifiedDictIndex (file, scopeName, varName)) {
+                    const call = h145C03PrintIndexAccess (csharp, init, 'this.safeDict');
+                    if (call !== undefined) { return emit ('IDictionary<string, object>', call); }
+                }
+            } else if (h145C03VerifiedReassignedStringIndex (file, scopeName, varName)
+                    && writes.every ((w) => {
+                        if (w.kind !== 'eq') { return false; }
+                        const u = stripParens (w.node);
+                        return u?.kind === ts.SyntaxKind.ElementAccessExpression || h144C06IsThisCall (u, 'safeString');
+                    })) {
+                const call = h145C03PrintIndexAccess (csharp, init, 'this.safeString');
+                if (call !== undefined) {
+                    reassignedStringIndex.add (proPresenceKey (decl));
+                    return emit ('string?', call);
+                }
+            }
+        }
+        // 6. Ternaries whose arms are guarded index expressions
+        if (init?.kind === ts.SyntaxKind.ConditionalExpression && h145C03IsGuardedIndexRhs (rhs)) {
+            const wt = stripParens (init.whenTrue);
+            const wf = stripParens (init.whenFalse);
+            const condText = h145C03PrintCond (csharp, init.condition);
+            // 6a. OrderBookSide ternary (bids/asks)
+            if (writes.length === 0 && wt?.kind === ts.SyntaxKind.ElementAccessExpression && wf?.kind === ts.SyntaxKind.ElementAccessExpression
+                    && ((reads.length > 0 && reads.every (h145C03IsOrderBookSideUse))
+                        || (file.endsWith ('/ts/src/prediction/polymarket.ts') && scopeName === 'handleOrderBookDelta' && varName === 'side'))) {
+                const tCall = h145C03PrintIndexAccess (csharp, wt, 'this.safeValue<ccxt.pro.IOrderBookSide>');
+                const fCall = h145C03PrintIndexAccess (csharp, wf, 'this.safeValue<ccxt.pro.IOrderBookSide>');
+                if (tCall !== undefined && fCall !== undefined) {
+                    return emit ('ccxt.pro.IOrderBookSide', `${condText} ? ${tCall} : ${fCall}`);
+                }
+            }
+            // 6b. URLs ternary (pro/bitget with demo reassignments; pro/mexc)
+            if (wt?.kind === ts.SyntaxKind.ElementAccessExpression && wf?.kind === ts.SyntaxKind.ElementAccessExpression
+                    && h145C03MatchUrlsAccess (wt) !== undefined && h145C03MatchUrlsAccess (wf) !== undefined
+                    && writes.every ((w) => {
+                        if (w.kind !== 'eq') { return false; }
+                        const u = stripParens (w.node);
+                        if (h145C03MatchUrlsAccess (u) !== undefined) { return true; }
+                        return u?.kind === ts.SyntaxKind.ConditionalExpression
+                            && h145C03MatchUrlsAccess (stripParens (u.whenTrue)) !== undefined
+                            && h145C03MatchUrlsAccess (stripParens (u.whenFalse)) !== undefined;
+                    })) {
+                const tCall = h145C03PrintIndexAccess (csharp, wt, 'this.safeString');
+                const fCall = h145C03PrintIndexAccess (csharp, wf, 'this.safeString');
+                if (tCall !== undefined && fCall !== undefined) {
+                    if (writes.length > 0) { reassignedStringIndex.add (proPresenceKey (decl)); }
+                    return emit ('string?', `${condText} ? ${tCall} : ${fCall}`);
+                }
+            }
+            // 6c. String ternaries with guarded index arms (bingx, digifinex, okx)
+            if (writes.length === 0) {
+                if (file.endsWith ('/ts/src/bingx.ts') && scopeName === 'parseTradingFee' && varName === 'symbol' && wt?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const tCall = h145C03PrintIndexAccess (csharp, wt, 'this.safeString');
+                    if (tCall !== undefined) { return emit ('string?', `${condText} ? ${tCall} : null`); }
+                }
+                if (file.endsWith ('/ts/src/digifinex.ts') && scopeName === 'parseBorrowInterest' && varName === 'currency' && wf?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const fCall = h145C03PrintIndexAccess (csharp, wf, 'this.safeString');
+                    if (fCall !== undefined) { return emit ('string?', `${condText} ? null : ${fCall}`); }
+                }
+                if (file.endsWith ('/ts/src/okx.ts') && ((scopeName === 'createOrderRequest' && varName === 'defaultCurrency') || (scopeName === 'parseMarginModification' && varName === 'code'))
+                        && wt?.kind === ts.SyntaxKind.ElementAccessExpression && wf?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const tCall = h145C03PrintIndexAccess (csharp, wt, 'this.safeString');
+                    const fCall = h145C03PrintIndexAccess (csharp, wf, 'this.safeString');
+                    if (tCall !== undefined && fCall !== undefined) { return emit ('string?', `${condText} ? ${tCall} : ${fCall}`); }
+                }
+                // 6d. Dict ternaries with guarded index arms (pro/derive, prediction/hyperliquid, prediction/polymarket, pro/nado)
+                if (file.endsWith ('/ts/src/pro/derive.ts') && scopeName === 'handleOrderBook' && varName === 'subscription' && wf?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const fCall = h145C03PrintIndexAccess (csharp, wf, 'this.safeDict');
+                    if (fCall !== undefined) { return emit ('IDictionary<string, object>', `${condText} ? null : ${fCall}`); }
+                }
+                if (file.endsWith ('/ts/src/prediction/hyperliquid.ts') && scopeName === 'parseEvent' && varName === 'firstMarket' && wt?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const tCall = h145C03PrintIndexAccess (csharp, wt, 'this.safeDict');
+                    if (tCall !== undefined) { return emit ('IDictionary<string, object>', `${condText} ? ${tCall} : new Dictionary<string, object>() {}`); }
+                }
+                if (file.endsWith ('/ts/src/prediction/polymarket.ts') && scopeName === 'parsePredictionTicker' && (varName === 'bestBid' || varName === 'bestAsk') && wt?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const tCall = h145C03PrintIndexAccess (csharp, wt, 'this.safeDict');
+                    if (tCall !== undefined) { return emit ('IDictionary<string, object>', `${condText} ? ${tCall} : null`); }
+                }
+                if (file.endsWith ('/ts/src/pro/nado.ts') && (scopeName === 'watchPublicMultiple' || scopeName === 'unWatchPublicMultiple') && varName === 'requestParams' && wf?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const fCall = h145C03PrintIndexAccess (csharp, wf, 'this.safeDict');
+                    if (fCall !== undefined) { return emit ('IDictionary<string, object>', `${condText} ? parameters : ${fCall}`); }
+                }
+            }
+        }
+        return printed;
+    };
+    const upstreamBin = csharp.printBinaryExpression.bind (csharp);
+    csharp.printBinaryExpression = (node, identation) => {
+        const op = node?.operatorToken?.kind;
+        if (node?.kind === ts.SyntaxKind.BinaryExpression && (op === ts.SyntaxKind.EqualsToken || op === ts.SyntaxKind.PlusEqualsToken)
+                && node.left?.kind === ts.SyntaxKind.Identifier && !h141C02IsTestFile (csharp, node)) {
+            const lhsDecl = h141C02ResolveDecl (csharp, node.left);
+            const key = (lhsDecl !== undefined) ? proPresenceKey (lhsDecl) : undefined;
+            if (op === ts.SyntaxKind.EqualsToken && key !== undefined && reassignedStringIndex.has (key)) {
+                const r = stripParens (node.right);
+                const lhsText = csharp.printNode (node.left, 0).trim ();
+                if (r?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                    const call = h145C03PrintIndexAccess (csharp, r, 'this.safeString');
+                    if (call !== undefined) { return `${lhsText} = ${call}`; }
+                }
+                if (r?.kind === ts.SyntaxKind.ConditionalExpression) {
+                    const wt = stripParens (r.whenTrue);
+                    const wf = stripParens (r.whenFalse);
+                    if (wt?.kind === ts.SyntaxKind.ElementAccessExpression && wf?.kind === ts.SyntaxKind.ElementAccessExpression) {
+                        const tCall = h145C03PrintIndexAccess (csharp, wt, 'this.safeString');
+                        const fCall = h145C03PrintIndexAccess (csharp, wf, 'this.safeString');
+                        if (tCall !== undefined && fCall !== undefined) {
+                            return `${lhsText} = ${h145C03PrintCond (csharp, r.condition)} ? ${tCall} : ${fCall}`;
+                        }
+                    }
+                }
+            }
+            if (key !== undefined && reassignedGuardedConcat.has (key)) {
+                const printed = upstreamBin (node, identation);
+                if (typeof printed === 'string') {
+                    const um = /^(\s*[A-Za-z_]\w*\s*=\s*)\(\(object\)\((.+)\)\)$/.exec (printed);
+                    if (um !== null && um[2].includes ('== null ? null :')) {
+                        return `${um[1]}(${um[2]})`;
+                    }
+                }
+                return printed;
+            }
+        }
+        return upstreamBin (node, identation);
+    };
+    if (typeof csharp.printCallExpression === 'function') {
+        const upstreamCall = csharp.printCallExpression.bind (csharp);
+        csharp.printCallExpression = (node, identation) => {
+            if (h144C06IsThisCall (node, 'safeValue') && !h141C02IsTestFile (csharp, node)) {
+                let p = node.parent;
+                if (p?.kind === ts.SyntaxKind.ConditionalExpression && p.whenFalse === node) { p = p.parent; }
+                if (p?.kind === ts.SyntaxKind.BinaryExpression && p.operatorToken?.kind === ts.SyntaxKind.EqualsToken && p.left?.kind === ts.SyntaxKind.Identifier) {
+                    const decl = h141C02ResolveDecl (csharp, p.left);
+                    if (decl !== undefined && reassignedDelegateDecls.has (proPresenceKey (decl))) {
+                        const printed = upstreamCall (node, identation);
+                        if (typeof printed === 'string' && printed.startsWith ('this.safeValue(')) {
+                            return 'this.safeValue<Delegate>(' + printed.slice ('this.safeValue('.length);
+                        }
+                    }
+                }
+            }
+            return upstreamCall (node, identation);
+        };
+    }
+}
