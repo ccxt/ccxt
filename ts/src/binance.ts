@@ -2958,7 +2958,7 @@ export default class binance extends Exchange {
                         return this.markets[futuresSymbol];
                     }
                 }
-            } else if (symbol in this.futuresOldSymbolsMap && this.futuresOldSymbolsMap[symbol] in this.markets) {
+            } else if (symbol in this.futuresOldSymbolsMap) {
                 const newSymbol = this.futuresOldSymbolsMap[symbol];
                 return this.markets[newSymbol];
             } else if ((symbol.indexOf ('-C') > -1) || (symbol.indexOf ('-P') > -1)) { // both exchange-id and unified symbols are supported this way regardless of the defaultType

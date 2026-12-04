@@ -7818,7 +7818,7 @@ export class BaseExchange {
                 }
             }
             return marketsList[0];
-        } else if (symbol in this.futuresOldSymbolsMap && this.futuresOldSymbolsMap[symbol] in markets) {
+        } else if (symbol in this.futuresOldSymbolsMap) {
             const newSymbol = this.futuresOldSymbolsMap[symbol];
             return markets[newSymbol];
         } else if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-'))) {
