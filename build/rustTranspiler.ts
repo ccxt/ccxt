@@ -12278,8 +12278,7 @@ impl std::ops::DerefMut for ${coreName} {
                     // The transpiled tests emit private `fn testX()` entry points — we call them from base/mod.rs, so make them pub. Cover async too.
                     [/^(\s*)fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub fn $2('],
                     [/^(\s*)async fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub async fn $2('],
-                    // Base tests live in the `ccxt_tests` crate, not in `ccxt`. Route test-only helpers to `crate::test_helpers`, the rest to `ccxt::runtime`.
-                    [/\bcrate::runtime::(is_true)\b/g, 'crate::test_helpers::$1'],
+                    // Base tests live in the `ccxt_tests` crate, not in `ccxt`. Route runtime paths to `ccxt`.
                     [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
                     [/\bcrate::runtime\b/g,           'ccxt::runtime'],
                     [/\bcrate::precise\b/g,           'ccxt::precise'],
@@ -12294,10 +12293,8 @@ impl std::ops::DerefMut for ${coreName} {
                 ]).trim();
                 // `crate::tests_support::shared::assert_X(e, …)` calls — fold trailing args into `&[…]` to match the unified `(exchange, args: &[Value])` signature.
                 content = this.wrapSharedHelperCalls(content);
-                // Drop assert!'s second arg (a Value::Str message) — Rust's `assert!` requires a string-literal format, not a Value. Done paren-balanced so the regex above doesn't have to be awar...
+                // Drop assert!'s second arg (a Value::Str message) — Rust's `assert!` requires a string-literal format, not a Value.
                 content = this.stripAssertSecondArg(content);
-                // Wrap every `assert!(EXPR)` body in `is_true(&(EXPR))` so Value-typed expressions (the dominant case) satisfy Rust's `bool` requirement. `IsTruthy` is generic so already-bool exp...
-                content = this.wrapAssertInIsTrue(content);
                 // Test-helper functions take `exchange: Value` from the transpiler, but `make_exchange` returns the typed `Exchange` struct. Retype the param so call sites (which we also adjust b...
                 content = content.replace( /(fn\s+\w+\s*\()mut\s+exchange:\s*Value\b/g, '$1mut exchange: ccxt::exchange::Exchange', );
                 // Rewrite `helperX(exchange, ...)` → `&mut exchange` for local helpers (file-private fn's). Only fires when the call site is `<ident>(exchange,` AND the file actually defines a `f...
@@ -12358,7 +12355,6 @@ impl std::ops::DerefMut for ${coreName} {
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
                     'use ccxt::Value;',
                     'use ccxt::runtime::*;',
-                    'use crate::test_helpers::{is_true};',
                     // The transpiled tests reference bare types `ArrayCache`, `ArrayCacheByTimestamp`, etc. from `'../../base/ws/Cache.js'` — provide them via the tests_support stubs.
                     'use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};',
                     'use ccxt::exchange_generated::ExchangeBase;',
@@ -12436,10 +12432,9 @@ impl std::ops::DerefMut for ${coreName} {
                 content = this.stripMutSelfFieldClones(content);
                 content = this.rewriteSelfFieldMutCloneCast(content);
                 content = this.markMethodsAsyncIfBodyAwaits(content);
-                // `assert (cond, msg)` → `assert!(cond, "msg")` → strip the second arg → wrap inner in `is_true(&(…))`. Same sequence as the REST `transpileBaseTests` pipeline.
+                // `assert (cond, msg)` → `assert!(cond, "msg")` → strip the second arg.
                 content = content .replace(/\bassert\s*\(/g, 'assert!(');
                 content = this.stripAssertSecondArg(content);
-                content = this.wrapAssertInIsTrue(content);
                 // The transpiler can't represent the JS `for (const prop in a)` loop the TS `equals(a, b)` helper uses, so it emits only the length-comparison head and drops the recursive walk. R...
                 content = content.replace(
                     /fn\s+equals\s*\(\s*(?:mut\s+)?a:\s*Value\s*,\s*(?:mut\s+)?b:\s*Value\s*\)\s*->\s*Value\s*\{[\s\S]*?\n\}/,
@@ -12459,7 +12454,7 @@ impl std::ops::DerefMut for ${coreName} {
                         return `${cls}::new(${args}, Value::Null)`;
                     },
                 );
-                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true};', 'use ccxt::pro::*;', '', content, ].join('\n')
+                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use ccxt::pro::*;', '', content, ].join('\n')
                     .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);
@@ -12528,24 +12523,6 @@ impl std::ops::DerefMut for ${coreName} {
             '/// hand-written runner under `--baseTests --ws`.', 'pub fn run_all() {', calls, '}', '',
         ].join('\n');
         overwriteFileAndFolder(`${outDir}/mod.rs`, file);
-    }
-    // / Paren-balanced walker. For every `assert!(<expr>)`, wraps / `<expr>` in `crate::ccxt_runtime_is_true_alias(&(<expr>))` — we / use `ccxt::runtime::is_true` (re-exported). Lets ...
-    wrapAssertInIsTrue(content: string): string {
-        const marker = 'assert!(';
-        let out = '';
-        let i = 0;
-        while (i < content.length) {
-            const idx = content.indexOf(marker, i);
-            if (idx < 0) { out += content.slice(i); break; }
-            out += content.slice(i, idx + marker.length);
-            const j = balancedCloseIndex(content, idx + marker.length);
-            if (j >= content.length) { out += content.slice(idx + marker.length); break; }
-            const inner = content.slice(idx + marker.length, j).trim();
-            // Don't double-wrap if it already starts with `is_true`.
-            if (inner.startsWith('is_true(') || inner.startsWith('crate::test_helpers::is_true(') || inner.startsWith('ccxt::runtime::is_true(')) { out += inner + ')'; } else { out += `crate::test_helpers::is_true(&(${inner}))` + ')'; }
-            i = j + 1;
-        }
-        return out;
     }
     // Paren-balanced walker. For every `assert!(<args>)`, drops the second top-level arg (a `Value::Str` message that Rust's assert! macro can't accept). Leaves one-arg calls untouched.
     stripAssertSecondArg(content: string): string {
@@ -12638,7 +12615,6 @@ impl std::ops::DerefMut for ${coreName} {
         // Go-style: retype exchange-method calls to dispatch through the cached real Core (mirrors `exchange ccxt.ICoreExchange` interface dispatch in Go). Replaces what was hand-stubbed ...
         content = this.rewriteExchangeMethodCalls(content);
         content = this.stripAssertSecondArg(content);
-        content = this.wrapAssertInIsTrue(content);
         content = this.dropRedundantIsTrue(content);
         content = this.rewriteNativeErrorClassChecks(content);
         content = fieldChainInserts(content);
@@ -12871,8 +12847,8 @@ impl std::ops::DerefMut for ${coreName} {
             content = this.wrapFreeVariadicCalls(content, { dump:            0, assert:          1, ioFileRead:      1, initExchange:    1, getExchangeProp: 2, });
             // TS collects test invocations into a promise array (`promises.push (this.testSafe (...))`) and resolves them with `Promise.all`. Rust can't store futures in a `Value` list, so `....
             content = this.appendAwaitToAsyncCalls(content, asyncMethods);
-            // `self.<field> = <boolean expression>;` — the struct fields are `Value`; wrap `||` / `&&` / `is_true(...)` results.
-            content = content.replace( /(\bself\.[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*)([^;\n]*(?:\|\||&&)[^;\n]*)(;)/g, '$1Value::Bool($2)$3', );
+            // `self.<field> = <boolean expression>;` — box unboxed logical expressions for `Value` struct fields.
+            content = content.replace( /(\bself\.[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*)(?!\s*Value::Bool\()([^;\n]*(?:\|\||&&)[^;\n]*)(;)/g, '$1Value::Bool($2)$3', );
             // paradex's broker-id test signs the order via `starknetSign()`, which isn't ported to the Rust runtime yet (it throws NotSupported), so the request is never built and the "CCXT i...
             content = content.replace( /\bself\.test_paradex\(\)\.await/g, 'Value::Null /* paradex broker-id skipped: starknetSign() not ported to Rust */', );
             // `continue` inside a transpiled `for`→`while` must still run the manual loop increment — labelled-block rewrite. Methods that assign to `self.<field>` need `&mut self`.
@@ -12891,7 +12867,7 @@ impl std::ops::DerefMut for ${coreName} {
                 + 'let mut __g = 0; '
                 // an unWatch* call must not be repeated: every repeat re-sends the unsubscribe and the sentMessages assertion counts it, so its leftover frames (per-symbol acks) are replayed into...
                 + 'if matches!(&method, Value::Str(__m) if __m.starts_with("unWatch")) { drainWsMessages(&mut exchange, url.clone()).await; } else { '
-                + 'while is_true(&wsHasQueuedMessages(exchange.clone(), url.clone())) && __g < 500 { '
+                + 'while wsHasQueuedMessages(exchange.clone(), url.clone()) && __g < 500 { '
                 + '__w = callExchangeMethodDynamically(&mut exchange, $1).await; __g += 1; } } '
                 + 'let mut promises: Vec<Value> = vec![__w, Value::Bool(true)];',
             );

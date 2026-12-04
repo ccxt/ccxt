@@ -67,8 +67,8 @@ pub mod shared {
 
     /// `testSharedMethods.isTemporaryFailure(e)` — treats transient
     /// OperationFailed errors (excluding OnMaintenance) as retryable.
-    pub fn is_temporary_failure(e: ccxt::error::CaughtError) -> Value {
-        Value::Bool(e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))
+    pub fn is_temporary_failure(e: ccxt::error::CaughtError) -> bool {
+        e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance")
     }
 
     pub trait AsValue { fn as_value(&self) -> Value; }
@@ -175,7 +175,7 @@ pub mod shared {
             if !matches!(symbol, Value::Null) && market_exists(&exchange, &symbol) {
                 let has_ohlcv = crate::test_helpers::ExchangeOps::has(&exchange)
                     .as_map().and_then(|m| m.get("fetchOHLCV")).cloned().unwrap_or(Value::Null);
-                if crate::test_helpers::is_true(&has_ohlcv) {
+                if matches!(&has_ohlcv, Value::Bool(true)) || matches!(&has_ohlcv, Value::Str(s) if !s.is_empty()) {
                     return true;
                 }
             }

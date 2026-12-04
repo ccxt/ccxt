@@ -42,12 +42,12 @@ pub fn getCliPositionalArg(index: Value) -> Value {
 
 // ── environment / platform ──────────────────────────────────────────────────
 
-pub fn isSync()    -> Value { Value::Bool(false) }
+pub fn isSync()    -> bool  { false }
 pub fn getLang()   -> Value { Value::Str(LANG.to_string().into()) }
 pub fn getExt()    -> Value { Value::Str(EXT.to_string().into()) }
-pub fn isWindows() -> Value { Value::Bool(cfg!(target_os = "windows")) }
-pub fn isLinux()   -> Value { Value::Bool(cfg!(target_os = "linux")) }
-pub fn isAmd64()   -> Value { Value::Bool(cfg!(target_arch = "x86_64")) }
+pub fn isWindows() -> bool  { cfg!(target_os = "windows") }
+pub fn isLinux()   -> bool  { cfg!(target_os = "linux") }
+pub fn isAmd64()   -> bool  { cfg!(target_arch = "x86_64") }
 
 /// Repo root with a trailing slash (mirrors Go's `GetRootDir`).
 pub fn getRootDir() -> Value {
@@ -138,9 +138,10 @@ pub fn panic_to_value(payload: Box<dyn std::any::Any + Send>) -> Value {
 
 // ── assertions ──────────────────────────────────────────────────────────────
 
-/// Truthiness for `assert` and transpiled tests — accepts `Value`, `&Value`, `bool`, or `&bool`.
-pub trait IsTruthy { fn truthy(&self) -> bool; }
-impl IsTruthy for Value {
+/// Truthiness for `assert` — accepts `bool`, `Value`, or `&Value`.
+pub trait Truthy { fn truthy(&self) -> bool; }
+impl Truthy for bool      { fn truthy(&self) -> bool { *self } }
+impl Truthy for Value {
     fn truthy(&self) -> bool {
         match self {
             Value::Null => false,
@@ -153,16 +154,7 @@ impl IsTruthy for Value {
         }
     }
 }
-impl IsTruthy for bool      { fn truthy(&self) -> bool { *self } }
-impl IsTruthy for &Value    { fn truthy(&self) -> bool { <Value as IsTruthy>::truthy(*self) } }
-impl IsTruthy for &bool     { fn truthy(&self) -> bool { **self } }
-
-pub fn is_true<T: IsTruthy + ?Sized>(v: &T) -> bool { v.truthy() }
-
-pub trait Truthy { fn truthy(&self) -> bool; }
-impl Truthy for bool      { fn truthy(&self) -> bool { *self } }
-impl Truthy for Value     { fn truthy(&self) -> bool { is_true(self) } }
-impl Truthy for &Value    { fn truthy(&self) -> bool { is_true(self) } }
+impl Truthy for &Value    { fn truthy(&self) -> bool { <Value as Truthy>::truthy(*self) } }
 
 /// `assert(condition, ...message)` — the test harness's assertion.
 /// A plain function (not Rust's `assert!` macro) so the transpiled
@@ -424,8 +416,8 @@ pub fn injectWsMessage(_exchange: Value, url: Value, message: Value) -> Value {
     Value::Null
 }
 
-pub fn wsClientHasPendingFutures(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_has_pending_futures(&ws_url(&url)))
+pub fn wsClientHasPendingFutures(_exchange: Value, url: Value) -> bool {
+    ccxt::pro::ws_client::mock_has_pending_futures(&ws_url(&url))
 }
 
 pub fn markWsTestCompleted(_exchange: Value, url: Value) -> Value {
@@ -433,8 +425,8 @@ pub fn markWsTestCompleted(_exchange: Value, url: Value) -> Value {
     Value::Null
 }
 
-pub fn isWsTestCompleted(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_is_completed(&ws_url(&url)))
+pub fn isWsTestCompleted(_exchange: Value, url: Value) -> bool {
+    ccxt::pro::ws_client::mock_is_completed(&ws_url(&url))
 }
 
 pub fn rejectPendingWsFutures(_exchange: Value, url: Value) -> Value {
@@ -487,8 +479,8 @@ pub async fn drainWsMessages(exchange: &mut Value, url: Value) -> Value {
 /// Whether the mock inbound queue still has frames to drain — the
 /// parsedResponse loop keeps re-watching until every frame is consumed so the
 /// asserted structure reflects the final state after all deltas.
-pub fn wsHasQueuedMessages(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_has_queued_messages(&ws_url(&url)))
+pub fn wsHasQueuedMessages(_exchange: Value, url: Value) -> bool {
+    ccxt::pro::ws_client::mock_has_queued_messages(&ws_url(&url))
 }
 
 #[cfg(feature = "exchange-tests")]
