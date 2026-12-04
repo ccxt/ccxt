@@ -268,8 +268,11 @@ func Encode(data string) string {
 	return data // stub
 }
 
-func (e *BaseExchange) Decode(data string) string {
-	return data // stub
+func (e *BaseExchange) Decode(data any) string {
+	if b, ok := data.([]byte); ok {
+		return string(b)
+	}
+	return data.(string) // stub
 }
 
 // func (e *BaseExchange) IntToBase16(number any) string {
