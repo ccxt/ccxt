@@ -11166,7 +11166,7 @@ class NewTranspiler {
             if ((param.goType === 'map[string]any') && (structRow?.endsWith ('ToMap') === true)) { return `${structRow}(${this.safeGoName(param.name)})`; }
             // optional params live on the options struct: hand the field straight to the core call instead of hopping through an identically-typed local
             if (this.usesOptionsStruct(methodWrapper.parameters) && this.isOptionalGoParam(param)) {
-                if (methodName === 'fetchPaginatedCallDynamic' && param.name === 'params') { return 'paramsArg'; }
+                if ((methodName === 'fetchPaginatedCallDynamic' || isH142G01ConcreteFetchMethod(methodName)) && param.name === 'params') { return 'paramsArg'; }
                 if (methodName === 'fetchPaginatedCallDynamic' && param.name === 'removeRepeated') { return 'removeRepeatedArg'; }
                 return `opts.${capitalize(param.name)}`;
             }
@@ -11190,6 +11190,8 @@ class NewTranspiler {
 
         if (stringArgs =='params ...any') { params = 'params...'; }
 
+        const hasOptionalParamsArg = this.usesOptionsStruct(methodWrapper.parameters)
+            && methodWrapper.parameters.some((p: any) => p.name === 'params' && this.isOptionalGoParam(p));
         const extraDefaults = (methodName === 'fetchPaginatedCallDynamic') ? [
             `${two}paramsArg := map[string]any{}`,
             `${two}if opts.Params != nil {`,
@@ -11199,7 +11201,12 @@ class NewTranspiler {
             `${two}if opts.RemoveRepeated != nil {`,
             `${three}removeRepeatedArg = *opts.RemoveRepeated`,
             `${two}}`,
-        ] : [];
+        ] : (isH142G01ConcreteFetchMethod(methodName) && hasOptionalParamsArg ? [
+            `${two}paramsArg := map[string]any{}`,
+            `${two}if opts.Params != nil {`,
+            `${three}paramsArg = *opts.Params`,
+            `${two}}`,
+        ] : []);
         const body = [
            `${defaultParams}`,
             ...extraDefaults,
@@ -22115,4 +22122,16 @@ function h141g06TypedTestMapLocals (content: string): string {
         }
     }
     return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+// ---- H142-G01: unified fetch* core methods with concrete map[string]any params ----
+// Core signatures take `params map[string]any` instead of `optionalArgs ...any`, so typed wrappers
+// dereference `opts.Params` into a non-nil map before calling the async core.
+function isH142G01ConcreteFetchMethod (methodName: string): boolean {
+    return (methodName === 'fetchOHLCV')
+        || (methodName === 'fetchOrders')
+        || (methodName === 'fetchOpenOrders')
+        || (methodName === 'fetchClosedOrders')
+        || (methodName === 'fetchMyTrades')
+        || (methodName === 'fetchTrades');
 }

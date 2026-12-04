@@ -14,20 +14,6 @@ import (
 
 type Dict map[string]any
 
-// joinElemStrings is the per-element string conversion of a []any (nil for a nil slice)
-func joinElemStrings(v []any) []string {
-	var strSlice []string
-	for _, elem := range v {
-		elem = derefScalar(elem)
-		if f, ok := elem.(float64); ok {
-			strSlice = append(strSlice, strconv.FormatFloat(f, 'f', -1, 64))
-		} else {
-			strSlice = append(strSlice, fmt.Sprint(elem))
-		}
-	}
-	return strSlice
-}
-
 // derefScalar reproduces untyped-nil semantics for a maybe-undefined value that
 // travels as a pointer: a nil pointer becomes untyped nil (absent), a non-nil one
 // becomes the value it points at. Pointer types that are values in their own right
@@ -243,40 +229,6 @@ func GetArgString(args []any, index int, def string) string {
 		return res
 	}
 	goArgPanic("GetArgString", index, val)
-	return def
-}
-
-// GetArgInt64 returns the integer the caller passed, or def when the argument is absent.
-// The numeric widening keeps the argument classes the dynamic GetArg accepts for a `number`
-// parameter (`int` from an untyped Go literal, `float64` from a JS-shaped caller) readable.
-func GetArgInt64(args []any, index int, def int64) int64 {
-	val, ok := goArgValue(args, index)
-	if !ok {
-		return def
-	}
-	switch res := val.(type) {
-	case int64:
-		return res
-	case int:
-		return int64(res)
-	case int32:
-		return int64(res)
-	case int16:
-		return int64(res)
-	case int8:
-		return int64(res)
-	case uint:
-		return int64(res)
-	case uint32:
-		return int64(res)
-	case uint64:
-		return int64(res)
-	case float64:
-		return int64(res)
-	case float32:
-		return int64(res)
-	}
-	goArgPanic("GetArgInt64", index, val)
 	return def
 }
 

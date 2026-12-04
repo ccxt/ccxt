@@ -1200,10 +1200,16 @@ func (this *BaseExchange) SafeStringList(dictionaryOrList any, keys []any) []str
 		}
 		return v
 	case []any:
-		if s := joinElemStrings(v); s != nil {
-			return s
+		out := make([]string, 0, len(v))
+		for _, elem := range v {
+			elem = derefScalar(elem)
+			if f, ok := elem.(float64); ok {
+				out = append(out, strconv.FormatFloat(f, 'f', -1, 64))
+			} else {
+				out = append(out, fmt.Sprint(elem))
+			}
 		}
-		return []string{}
+		return out
 	}
 	if isListValue(value) {
 		return []string{}
