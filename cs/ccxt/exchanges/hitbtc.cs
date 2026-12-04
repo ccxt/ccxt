@@ -504,8 +504,30 @@ public partial class hitbtc : Exchange
                     { "taker", this.parseNumber("0.0009") },
                     { "maker", this.parseNumber("0.0009") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "maker", new List<object>() {new List<object> {0.0, 0.0009}, new List<object> {10.0, 0.0007}, new List<object> {100.0, 0.0006}, new List<object> {500.0, 0.0005}, new List<object> {1000.0, 0.0003}, new List<object> {5000.0, 0.0002}, new List<object> {10000.0, 0.0001}, new List<object> {20000.0, 0.0}, new List<object> {50000.0, -0.0001}, new List<object> {100000.0, -0.0001}} },
-                        { "taker", new List<object>() {new List<object> {0.0, 0.0009}, new List<object> {10.0, 0.0008}, new List<object> {100.0, 0.0007}, new List<object> {500.0, 0.0007}, new List<object> {1000.0, 0.0006}, new List<object> {5000.0, 0.0006}, new List<object> {10000.0, 0.0005}, new List<object> {20000.0, 0.0004}, new List<object> {50000.0, 0.0003}, new List<object> {100000.0, 0.0002}} },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.0009},
+                            new List<object> {10.0, 0.0007},
+                            new List<object> {100.0, 0.0006},
+                            new List<object> {500.0, 0.0005},
+                            new List<object> {1000.0, 0.0003},
+                            new List<object> {5000.0, 0.0002},
+                            new List<object> {10000.0, 0.0001},
+                            new List<object> {20000.0, 0.0},
+                            new List<object> {50000.0, -0.0001},
+                            new List<object> {100000.0, -0.0001}
+                        } },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.0009},
+                            new List<object> {10.0, 0.0008},
+                            new List<object> {100.0, 0.0007},
+                            new List<object> {500.0, 0.0007},
+                            new List<object> {1000.0, 0.0006},
+                            new List<object> {5000.0, 0.0006},
+                            new List<object> {10000.0, 0.0005},
+                            new List<object> {20000.0, 0.0004},
+                            new List<object> {50000.0, 0.0003},
+                            new List<object> {100000.0, 0.0002}
+                        } },
                     } },
                 } },
             } },
@@ -4320,13 +4342,13 @@ public partial class hitbtc : Exchange
         return ((bool?)((object)(null)));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string? implodedPath = this.implodeParams(path, parameters);
         string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
         if ((apiUrl == null))

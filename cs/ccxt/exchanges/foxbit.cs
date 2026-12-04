@@ -2201,7 +2201,7 @@ public partial class foxbit : Exchange
         string? currencySymbol = this.safeCurrencyCode(exchangeSymbol);
         string direction = "in";
         double? amount = this.safeNumber(item, "amount");
-        object realAmount = amount;
+        double? realAmount = amount;
         double? balance = this.safeNumber(item, "balance");
         Dictionary<string, object> fee = new Dictionary<string, object>() {
             { "cost", this.safeNumber(item, "fee") },
@@ -2244,7 +2244,7 @@ public partial class foxbit : Exchange
         };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2263,7 +2263,7 @@ public partial class foxbit : Exchange
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
         string url = (apiUrl + fullPath);
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         Int64 timestamp = this.milliseconds();
         string query = "";
         string signatureQuery = "";

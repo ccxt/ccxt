@@ -141,6 +141,11 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
         return await this.watchMultiple(url, messageHashes, request, messageHashes);
     }
 
+    protected async Task<T> subscribeMultipleTyped<T>(string name, IList<object>? symbols = null, string? messageHashStart = null, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.subscribeMultiple(name, symbols, messageHashStart, parameters));
+    }
+
     /**
      * @method
      * @name coinbaseexchange#watchTicker
@@ -183,7 +188,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
         }
         string channel = "ticker";
         string messageHash = "ticker";
-        object ticker = await this.subscribeMultiple(channel, symbols, messageHash, parameters);
+        Dictionary<string, object> ticker = await this.subscribeMultipleTyped<Dictionary<string, object>>(channel, symbols, messageHash, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};

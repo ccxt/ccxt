@@ -817,7 +817,7 @@ public partial class btcbox : Exchange
             await this.loadMarkets();
         }
         // a special case for btcbox – default symbol is BTC/JPY
-        object symbolResolved = ((symbol == null)) ? "BTC/JPY" : symbol;
+        string symbolResolved = ((symbol == null)) ? "BTC/JPY" : symbol;
         Dictionary<string, object> market = this.market(symbolResolved);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", type },

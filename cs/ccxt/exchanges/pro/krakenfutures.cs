@@ -135,7 +135,7 @@ public partial class krakenfutures : ccxt.krakenfutures
         string messageHashSuffix = "";
         for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
-            object symbol = (symbols != null && i < symbols.Count ? symbols[i] : null);
+            string? symbol = this.safeString(symbols, i);
             marketIds.Add(this.marketId(symbol));
         }
         int length = symbols?.Count ?? 0;
@@ -218,7 +218,7 @@ public partial class krakenfutures : ccxt.krakenfutures
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        object ticker = await this.watchMultiHelper<object>("ticker", "ticker", symbolsNormalized, null, parameters);
+        Dictionary<string, object> ticker = await this.watchMultiHelper<Dictionary<string, object>>("ticker", "ticker", symbolsNormalized, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -244,7 +244,7 @@ public partial class krakenfutures : ccxt.krakenfutures
     public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object ticker = await this.watchMultiHelper<object>("bidask", "ticker_lite", symbols, null, parameters);
+        Dictionary<string, object> ticker = await this.watchMultiHelper<Dictionary<string, object>>("bidask", "ticker_lite", symbols, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -341,7 +341,7 @@ public partial class krakenfutures : ccxt.krakenfutures
             messageHash = ("::" + String.Join(",", symbolsNormalized.ToArray()));
         }
         messageHash = ("positions" + messageHash);
-        object newPositions = await this.subscribePrivate<object>("open_positions", messageHash, parameters);
+        IList<object> newPositions = await this.subscribePrivate<IList<object>>("open_positions", messageHash, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -396,7 +396,7 @@ public partial class krakenfutures : ccxt.krakenfutures
         List<object> newPositions = new List<object>() {};
         for (int i = 0; i < rawPositions.Count; i++)
         {
-            object rawPosition = rawPositions[i];
+            IDictionary<string, object> rawPosition = this.safeDict(rawPositions, i);
             Int64? timestamp = this.safeInteger(message, "timestamp");
             Dictionary<string, object> position = this.parseWsPosition(rawPosition, null, timestamp);
             newPositions.Add(position);
@@ -944,7 +944,7 @@ public partial class krakenfutures : ccxt.krakenfutures
                 string? cancelledOrderId = this.safeString(message, "order_id");
                 for (int i = 0; i < (orders?.Count ?? 0); i++)
                 {
-                    object currentOrder = (orders != null && i < orders.Count ? orders[i] : null);
+                    IDictionary<string, object> currentOrder = this.safeDict(orders, i);
                     string? currentOrderId = this.safeString(currentOrder, "id");
                     if ((currentOrderId == cancelledOrderId))
                     {

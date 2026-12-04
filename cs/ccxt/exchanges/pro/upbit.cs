@@ -112,7 +112,7 @@ public partial class upbit : ccxt.upbit
     public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object newTickers = await this.watchPublicMultiple<object>(symbols, "ticker");
+        Dictionary<string, object> newTickers = await this.watchPublicMultiple<Dictionary<string, object>>(symbols, "ticker");
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};

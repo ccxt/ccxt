@@ -481,7 +481,7 @@ public partial class binance : PredictionExchange
             int parsedMarketsLength = parsedMarkets.Count;
             for (int mi = 0; mi < parsedMarketsLength; mi++)
             {
-                object m = (parsedMarkets != null && mi < parsedMarkets.Count ? parsedMarkets[mi] : null);
+                IDictionary<string, object> m = this.safeDict(parsedMarkets, mi);
                 // prediction market rows are keyed by the unified 'market' handle
                 string? handle = this.safeString(m, "market");
                 if ((handle != null))
@@ -2084,7 +2084,7 @@ public partial class binance : PredictionExchange
         int canceledOrdersLength = canceledOrders.Count;
         for (int i = 0; i < canceledOrdersLength; i++)
         {
-            object status = (canceledOrders != null && i < canceledOrders.Count ? canceledOrders[i] : null);
+            string? status = this.safeString(canceledOrders, i);
             Dictionary<string, object> order = new Dictionary<string, object>() {
                 { "id", status },
                 { "clientOrderId", null },
@@ -2131,7 +2131,7 @@ public partial class binance : PredictionExchange
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2144,7 +2144,7 @@ public partial class binance : PredictionExchange
             baseUrl = this.safeString(baseUrls, "sapi", "");
         }
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         this.checkRequiredCredentials();
         Dictionary<string, object> extendedParams = this.extend(new Dictionary<string, object>() {
             { "timestamp", this.nonce() },

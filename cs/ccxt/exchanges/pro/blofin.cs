@@ -335,7 +335,7 @@ public partial class blofin : ccxt.blofin
         {
             throw new ArgumentsRequired ((this.id + " watchTickers() requires a list of symbols")) ;
         }
-        object ticker = await this.watchMultipleWrapper<object>(true, "tickers", "watchTickers", symbols, parameters);
+        Dictionary<string, object> ticker = await this.watchMultipleWrapper<Dictionary<string, object>>(true, "tickers", "watchTickers", symbols, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -837,7 +837,7 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        object newPositions = await this.watchMultipleWrapper<object>(false, "positions", "watchPositions", symbols, parameters);
+        Dictionary<string, object> newPositions = await this.watchMultipleWrapper<Dictionary<string, object>>(false, "positions", "watchPositions", symbols, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -1157,7 +1157,7 @@ public partial class blofin : ccxt.blofin
             { "positions", this.handlePositions },
             { "funding-rate", this.handleFundingRate },
         };
-        object method = null;
+        Delegate method = null;
         string? eventVar = this.safeString(message, "event");
         if (eventVar == "subscribe")
         {
@@ -1177,10 +1177,10 @@ public partial class blofin : ccxt.blofin
         }
         IDictionary<string, object> arg = this.safeDict(message, "arg");
         string? channelName = this.safeString(arg, "channel");
-        method = this.safeValue(methods, channelName);
+        method = this.safeValue<Delegate>(methods, channelName);
         if (((method == null)) && (channelName.IndexOf("candle", StringComparison.Ordinal) >= 0))
         {
-            method = methods["candle"];
+            method = this.safeValue<Delegate>(methods, "candle");
         }
         if ((method != null))
         {

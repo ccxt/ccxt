@@ -104,6 +104,11 @@ public partial class lighter : ccxt.lighter
         return await this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscription);
     }
 
+    protected async Task<T> subscribePublicMultipleTyped<T>(IList<object> messageHashes, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.subscribePublicMultiple(messageHashes, parameters));
+    }
+
     public async virtual Task<object> unsubscribe(string? messageHash, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -441,7 +446,7 @@ public partial class lighter : ccxt.lighter
                 messageHashes.Add(this.getMessageHash("ticker", symbol));
             }
         }
-        object newTicker = await this.subscribePublicMultiple(messageHashes, this.extend(request, parameters));
+        Dictionary<string, object> newTicker = await this.subscribePublicMultipleTyped<Dictionary<string, object>>(messageHashes, this.extend(request, parameters));
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};

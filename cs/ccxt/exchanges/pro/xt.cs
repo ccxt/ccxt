@@ -436,7 +436,7 @@ public partial class xt : ccxt.xt
         }
         if ((name != null))
         {
-            object tickers = await this.subscribe<object>(name, "public", "watchTickers", market, symbols, parameters);
+            IDictionary<string, object> tickers = await this.subscribe<IDictionary<string, object>>(name, "public", "watchTickers", market, symbols, parameters);
             if (this.newUpdates)
             {
                 return ccxt.BaseExchange.ToTickers(tickers);
@@ -782,7 +782,7 @@ public partial class xt : ccxt.xt
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbols, since, limit, true));
         }
         string name = "position";
-        object newPositions = await this.subscribe<object>(name, "private", "watchPositions", null, null, parameters);
+        IList<object> newPositions = await this.subscribe<IList<object>>(name, "private", "watchPositions", null, null, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -1856,7 +1856,7 @@ public partial class xt : ccxt.xt
         {
             for (int j = 0; j < (messageHashes?.Count ?? 0); j++)
             {
-                object unsubHash = messageHashes[j];
+                string? unsubHash = this.safeValue<string>(messageHashes, j);
                 string? subHash = ((string)(subMessageHashes != null && j < subMessageHashes.Count ? subMessageHashes[j] : null));
                 this.cleanUnsubscription(client, subHash, unsubHash);
             }

@@ -4404,7 +4404,7 @@ public partial class delta : Exchange
         };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -4417,7 +4417,7 @@ public partial class delta : Exchange
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
         string url = (apiUrl + requestPath);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string? requestBody = null;
         Dictionary<string, object> requestHeaders = null;
         if (apiName == "public")

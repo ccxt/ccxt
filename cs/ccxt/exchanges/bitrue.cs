@@ -423,8 +423,30 @@ public partial class bitrue : Exchange
                         { "taker", this.parseNumber("0.000400") },
                         { "maker", this.parseNumber("0.000200") },
                         { "tiers", new Dictionary<string, object>() {
-                            { "taker", new List<object>() {new List<object> {0.0, 0.000400}, new List<object> {250.0, 0.000400}, new List<object> {2500.0, 0.000350}, new List<object> {7500.0, 0.000320}, new List<object> {22500.0, 0.000300}, new List<object> {50000.0, 0.000270}, new List<object> {100000.0, 0.000250}, new List<object> {200000.0, 0.000220}, new List<object> {400000.0, 0.000200}, new List<object> {750000.0, 0.000170}} },
-                            { "maker", new List<object>() {new List<object> {0.0, 0.000200}, new List<object> {250.0, 0.000160}, new List<object> {2500.0, 0.000140}, new List<object> {7500.0, 0.000120}, new List<object> {22500.0, 0.000100}, new List<object> {50000.0, 0.000080}, new List<object> {100000.0, 0.000060}, new List<object> {200000.0, 0.000040}, new List<object> {400000.0, 0.000020}, new List<object> {750000.0, 0.0}} },
+                            { "taker", new List<object>() {
+                                new List<object> {0.0, 0.000400},
+                                new List<object> {250.0, 0.000400},
+                                new List<object> {2500.0, 0.000350},
+                                new List<object> {7500.0, 0.000320},
+                                new List<object> {22500.0, 0.000300},
+                                new List<object> {50000.0, 0.000270},
+                                new List<object> {100000.0, 0.000250},
+                                new List<object> {200000.0, 0.000220},
+                                new List<object> {400000.0, 0.000200},
+                                new List<object> {750000.0, 0.000170}
+                            } },
+                            { "maker", new List<object>() {
+                                new List<object> {0.0, 0.000200},
+                                new List<object> {250.0, 0.000160},
+                                new List<object> {2500.0, 0.000140},
+                                new List<object> {7500.0, 0.000120},
+                                new List<object> {22500.0, 0.000100},
+                                new List<object> {50000.0, 0.000080},
+                                new List<object> {100000.0, 0.000060},
+                                new List<object> {200000.0, 0.000040},
+                                new List<object> {400000.0, 0.000020},
+                                new List<object> {750000.0, 0.0}
+                            } },
                         } },
                     } },
                 } },
@@ -436,8 +458,30 @@ public partial class bitrue : Exchange
                         { "taker", this.parseNumber("0.000500") },
                         { "maker", this.parseNumber("0.000100") },
                         { "tiers", new Dictionary<string, object>() {
-                            { "taker", new List<object>() {new List<object> {0.0, 0.000500}, new List<object> {250.0, 0.000450}, new List<object> {2500.0, 0.000400}, new List<object> {7500.0, 0.000300}, new List<object> {22500.0, 0.000250}, new List<object> {50000.0, 0.000240}, new List<object> {100000.0, 0.000240}, new List<object> {200000.0, 0.000240}, new List<object> {400000.0, 0.000240}, new List<object> {750000.0, 0.000240}} },
-                            { "maker", new List<object>() {new List<object> {0.0, 0.000100}, new List<object> {250.0, 0.000080}, new List<object> {2500.0, 0.000050}, new List<object> {7500.0, 0.0000030}, new List<object> {22500.0, 0.0}, new List<object> {50000.0, -0.000050}, new List<object> {100000.0, -0.000060}, new List<object> {200000.0, -0.000070}, new List<object> {400000.0, -0.000080}, new List<object> {750000.0, -0.000090}} },
+                            { "taker", new List<object>() {
+                                new List<object> {0.0, 0.000500},
+                                new List<object> {250.0, 0.000450},
+                                new List<object> {2500.0, 0.000400},
+                                new List<object> {7500.0, 0.000300},
+                                new List<object> {22500.0, 0.000250},
+                                new List<object> {50000.0, 0.000240},
+                                new List<object> {100000.0, 0.000240},
+                                new List<object> {200000.0, 0.000240},
+                                new List<object> {400000.0, 0.000240},
+                                new List<object> {750000.0, 0.000240}
+                            } },
+                            { "maker", new List<object>() {
+                                new List<object> {0.0, 0.000100},
+                                new List<object> {250.0, 0.000080},
+                                new List<object> {2500.0, 0.000050},
+                                new List<object> {7500.0, 0.0000030},
+                                new List<object> {22500.0, 0.0},
+                                new List<object> {50000.0, -0.000050},
+                                new List<object> {100000.0, -0.000060},
+                                new List<object> {200000.0, -0.000070},
+                                new List<object> {400000.0, -0.000080},
+                                new List<object> {750000.0, -0.000090}
+                            } },
                         } },
                     } },
                 } },
@@ -2215,7 +2259,9 @@ public partial class bitrue : Exchange
                 string? cost = this.safeString(paramsRequiresPrice, "cost");
                 if ((price == null) && (cost == null))
                 {
-                    throw new InvalidOrder ((this.id + " createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options[\"createMarketBuyOrderRequiresPrice\"] = false to supply the cost in the amount argument (the exchange-specific behaviour)")) ;
+                    throw new InvalidOrder ((this.id
+                        + (" createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for "
+                            + "you from price and amount, or, alternatively, add .options[\"createMarketBuyOrderRequiresPrice\"] = false to supply the cost in the amount argument (the exchange-specific behaviour)"))) ;
                 } else
                 {
                     string? amountString = this.numberToString(amount);
@@ -3506,7 +3552,7 @@ public partial class bitrue : Exchange
         throw new NotSupported ((this.id + " setMargin only support linear or inverse swap markets")) ;
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3527,7 +3573,7 @@ public partial class bitrue : Exchange
         {
             url = ((((apiUrl + "/") + version) + "/") + endpointPath);
         }
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         if (access == "private")
         {
             this.checkRequiredCredentials();
@@ -3568,7 +3614,7 @@ public partial class bitrue : Exchange
                 string signMessage = ((timestamp + method) + (((((signPrefix + "/") + version) + "/") + path)));
                 if ((method == "GET"))
                 {
-                    if ((new List<object>(((IDictionary<string,object>)paramsOmitted).Keys)).Count > 0)
+                    if ((new List<object>(paramsOmitted.Keys)).Count > 0)
                     {
                         signMessage = signMessage + ("?" + this.urlencode(paramsOmitted));
                     }
@@ -3597,7 +3643,7 @@ public partial class bitrue : Exchange
             }
         } else
         {
-            if ((new List<object>(((IDictionary<string,object>)paramsOmitted).Keys)).Count > 0)
+            if ((new List<object>(paramsOmitted.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(paramsOmitted));
             }
@@ -3702,7 +3748,7 @@ public partial class bitrue : Exchange
             List<object> byLimit = this.safeList(config, "byLimit", new List<object>() {});
             for (int i = 0; i < byLimit.Count; i++)
             {
-                object entry = byLimit[i];
+                List<object> entry = this.safeList(byLimit, i);
                 Int64? threshold = this.safeInteger(entry, 0);
                 if ((limit != null) && (threshold != null) && limit.Value <= threshold.Value)
                 {

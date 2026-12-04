@@ -452,7 +452,7 @@ public partial class apex : ccxt.apex
             string messageHash = ("ticker:" + symbol);
             messageHashes.Add(messageHash);
         }
-        object ticker = await this.watchTopics<object>(url, messageHashes, topics, parameters);
+        Dictionary<string, object> ticker = await this.watchTopics<Dictionary<string, object>>(url, messageHashes, topics, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -739,7 +739,7 @@ public partial class apex : ccxt.apex
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized2, since, limit, true));
         }
         List<object> topics = new List<object>() {"positions"};
-        object newPositions = await this.watchTopics<object>(url, new List<object>() {messageHash}, topics, parameters);
+        IList<object> newPositions = await this.watchTopics<IList<object>>(url, new List<object>() {messageHash}, topics, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -1160,7 +1160,7 @@ public partial class apex : ccxt.apex
             string? key = ((string)keys[i]);
             if ((topic?.IndexOf((string)keys[i], StringComparison.Ordinal) ?? -1) >= 0)
             {
-                object method = (key != null && methods.ContainsKey(key) ? methods[key] : null);
+                Delegate method = this.safeValue<Delegate>(methods, key);
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message});
                 return;
             }

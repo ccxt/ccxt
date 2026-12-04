@@ -948,7 +948,7 @@ public partial class bingx : ccxt.bingx
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)(this.ohlcvs != null && symbol != null && this.ohlcvs.TryGetValue(symbol, out var ohlcvsRow1) && ohlcvsRow1 != null && unifiedTimeframe != null && ohlcvsRow1.TryGetValue(unifiedTimeframe, out var ohlcvsValue1) ? ohlcvsValue1 : null));
         for (int i = 0; i < (candles?.Count ?? 0); i++)
         {
-            object candle = candles[i];
+            IDictionary<string, object> candle = this.safeDict(candles, i);
             List<object> parsed = this.parseWsOHLCV(candle, market);
             stored.append(parsed);
         }
@@ -1881,7 +1881,7 @@ public partial class bingx : ccxt.bingx
                     // Match both id and symbol: several cached orders can share a symbol.
                     for (int i = 0; i < (stored?.Count ?? 0); i++)
                     {
-                        object previousOrder = (stored != null && i < stored.Count ? stored[i] : null);
+                        IDictionary<string, object> previousOrder = this.safeDict(stored, i);
                         if (((this.safeString(previousOrder, "id") == orderId)) && ((this.safeString(previousOrder, "symbol") == this.safeString(parsedOrder, "symbol"))))
                         {
                             Int64? previousTimestamp = this.safeInteger(previousOrder, "lastUpdateTimestamp");

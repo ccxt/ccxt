@@ -189,7 +189,7 @@ public partial class bybit : ccxt.bybit
         IDictionary<string, object> market = null;
         IDictionary<string, object> wsUrls = this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", new Dictionary<string, object>() {});
         IDictionary<string, object> accessibilityUrls = this.safeDict(wsUrls, accessibility, new Dictionary<string, object>() {});
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
+        string? url = this.safeString(this.urlsApi, "ws");
         if ((symbol != null))
         {
             market = this.market(symbol);
@@ -213,16 +213,16 @@ public partial class bybit : ccxt.bybit
             bool? isUnifiedAccount = this.safeBool(unified, 1, false);
             if ((isUsdcSettled == true) && (isUnifiedMargin != true) && (isUnifiedAccount != true))
             {
-                url = (accessibilityUrls != null && accessibilityUrls.ContainsKey("usdc") ? accessibilityUrls["usdc"] : null);
+                url = this.safeString(accessibilityUrls, "usdc");
             } else
             {
-                url = (accessibilityUrls != null && accessibilityUrls.ContainsKey("contract") ? accessibilityUrls["contract"] : null);
+                url = this.safeString(accessibilityUrls, "contract");
             }
         } else
         {
             if ((isSpot == true))
             {
-                url = (accessibilityUrls != null && accessibilityUrls.ContainsKey("spot") ? accessibilityUrls["spot"] : null);
+                url = this.safeString(accessibilityUrls, "spot");
             } else if ((type == "swap") || (type == "future"))
             {
                 string? subType = ((string)this.handleSubTypeAndParams(methodValue, market, parameters, "linear")[0]);
@@ -230,7 +230,7 @@ public partial class bybit : ccxt.bybit
             } else
             {
                 // option
-                url = (accessibilityUrls != null && accessibilityUrls.ContainsKey("option") ? accessibilityUrls["option"] : null);
+                url = this.safeString(accessibilityUrls, "option");
             }
         }
         string? urlResolved = this.implodeHostname(url);
@@ -452,7 +452,7 @@ public partial class bybit : ccxt.bybit
             topics.Add(((topic + ".") + marketId));
             messageHashes.Add(("ticker:" + this.safeString(symbolsValue, i, "")));
         }
-        object ticker = await this.watchTopics<object>(url, messageHashes, topics, paramsValue);
+        Dictionary<string, object> ticker = await this.watchTopics<Dictionary<string, object>>(url, messageHashes, topics, paramsValue);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -707,7 +707,7 @@ public partial class bybit : ccxt.bybit
             topics.Add(topic);
             messageHashes.Add(("bidask:" + this.safeString(symbolsValue, i, "")));
         }
-        object ticker = await this.watchTopics<object>(url, messageHashes, topics, paramsValue);
+        Dictionary<string, object> ticker = await this.watchTopics<Dictionary<string, object>>(url, messageHashes, topics, paramsValue);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(ticker);
@@ -1787,7 +1787,7 @@ public partial class bybit : ccxt.bybit
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future("fetchPositionsSnapshot"));
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
-        object newPositions = await this.watchTopics<object>(url, new List<object>() {messageHash}, new List<object>() {"position"}, parameters);
+        IList<object> newPositions = await this.watchTopics<IList<object>>(url, new List<object>() {messageHash}, new List<object>() {"position"}, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -3007,7 +3007,7 @@ public partial class bybit : ccxt.bybit
             string? key = ((string)keys[i]);
             if ((topic?.IndexOf(key, StringComparison.Ordinal) ?? -1) >= 0)
             {
-                object method = (key != null && methods.ContainsKey(key) ? methods[key] : null);
+                Delegate method = this.safeValue<Delegate>(methods, key);
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message});
                 return;
             }
@@ -3139,7 +3139,7 @@ public partial class bybit : ccxt.bybit
             }
             if (messageHash.StartsWith("unsubscribe"))
             {
-                object subscription = (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash) ? client.subscriptions[messageHash] : null);
+                IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash);
                 string? subId = this.safeString(subscription, "id");
                 if ((reqId != subId))
                 {
@@ -3151,7 +3151,7 @@ public partial class bybit : ccxt.bybit
                 {
                     for (int j = 0; j < (messageHashes?.Count ?? 0); j++)
                     {
-                        object unsubHash = messageHashes[j];
+                        string? unsubHash = this.safeValue<string>(messageHashes, j);
                         string? subHash = this.safeString(subMessageHashes, j);
                         bool usePrefix = (subHash == "orders") || (subHash == "myTrades") || (subHash == "positions");
                         this.cleanUnsubscription(client, subHash, unsubHash, usePrefix);

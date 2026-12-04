@@ -607,6 +607,11 @@ public partial class kucoin : ccxt.kucoin
         return await this.watchMultiple(url, messageHashes, message, messageHashes, subscription);
     }
 
+    protected async Task<T> subscribePublicMultipleUtaTyped<T>(IList<object> messageHashes, string channel, IList<object> symbols, IDictionary<string, object>? parameters = null, object subscription = null)
+    {
+        return (T)(await this.subscribePublicMultipleUta(messageHashes, channel, symbols, parameters, subscription));
+    }
+
     public async virtual Task<ccxt.Tickers> WatchUtaTickers(IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -624,7 +629,7 @@ public partial class kucoin : ccxt.kucoin
             string subMessageHash = ((messageHash + ":") + this.safeString(market, "symbol", ""));
             messageHashes.Add(subMessageHash);
         }
-        object tickers = await this.subscribePublicMultipleUta(messageHashes, "ticker", symbolsNormalized, parameters);
+        Dictionary<string, object> tickers = await this.subscribePublicMultipleUtaTyped<Dictionary<string, object>>(messageHashes, "ticker", symbolsNormalized, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(tickers);
@@ -874,7 +879,7 @@ public partial class kucoin : ccxt.kucoin
         {
             channelName = "/contractMarket/tickerV2:";
         }
-        object ticker = await this.watchMultiHelper("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, parameters);
+        Dictionary<string, object> ticker = await this.watchMultiHelperTyped<Dictionary<string, object>>("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -904,7 +909,7 @@ public partial class kucoin : ccxt.kucoin
         List<object> messageHashes = new List<object>() {};
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
-            object symbol = (symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null);
+            string? symbol = this.safeString(symbolsNormalized, i);
             Dictionary<string, object> market = this.market(symbol);
             messageHashes.Add(("bidask@" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
@@ -920,6 +925,11 @@ public partial class kucoin : ccxt.kucoin
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         return await this.watchMultiple(url, messageHashes, message, messageHashes);
+    }
+
+    protected async Task<T> watchMultiHelperTyped<T>(string methodName, string channelName, bool? isFuturesChannel, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchMultiHelper(methodName, channelName, isFuturesChannel, symbols, parameters));
     }
 
     public virtual void handleBidAsk(WebSocketClient client, Dictionary<string, object> message)
@@ -2092,7 +2102,7 @@ public partial class kucoin : ccxt.kucoin
         IDictionary<string, object> limits = this.safeDict(this.options, "orderBookLimits", new Dictionary<string, object>() {});
         for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
-            object symbol = symbols[i];
+            string? symbol = this.safeValue<string>(symbols, i);
             Int64? storedLimit = this.safeInteger(limits, symbol);
             // reuse the existing book so user-held references keep updating; rebuild only if depth changed
             if (!((this.orderbooks != null && symbol is string inOpKey2 && this.orderbooks.ContainsKey(inOpKey2))) || ((storedLimit != limit)))
@@ -3314,7 +3324,7 @@ public partial class kucoin : ccxt.kucoin
         Dictionary<string, object> paramsExtended = this.extend(paramsUta, new Dictionary<string, object>() {
             { "tradeType", tradeType },
         });
-        object newPositions = await this.subscribePrivateUta(messageHashes, channel, channel, null, paramsExtended);
+        IList<object> newPositions = await this.subscribePrivateUtaTyped<IList<object>>(messageHashes, channel, channel, null, paramsExtended);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);

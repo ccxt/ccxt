@@ -226,7 +226,7 @@ public partial class opinion : PredictionExchange
             Int64? total = this.safeInteger(result, "total");
             for (int i = 0; i < rawMarketsLength; i++)
             {
-                object raw = (rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null);
+                IDictionary<string, object> raw = this.safeDict(rawMarkets, i);
                 fetchedRawRows.Add(raw);
                 Int64? marketType = this.safeInteger(raw, "marketType");
                 if ((marketType == 1))
@@ -297,7 +297,7 @@ public partial class opinion : PredictionExchange
      * @param {string} [eventSlug] the slug of the parent event
      * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
      */
-    public virtual object parseOpinionMarket(object raw, string? eventSlug = null)
+    public virtual Dictionary<string, object> parseOpinionMarket(object raw, string? eventSlug = null)
     {
         // {
         //     "chainId": "56",
@@ -531,7 +531,7 @@ public partial class opinion : PredictionExchange
             int eventMarketsLength = eventMarkets.Count;
             for (int mi = 0; mi < eventMarketsLength; mi++)
             {
-                object m = (eventMarkets != null && mi < eventMarkets.Count ? eventMarkets[mi] : null);
+                IDictionary<string, object> m = this.safeDict(eventMarkets, mi);
                 string? marketKey = this.safeString(m, "market");
                 if ((marketKey != null))
                 {
@@ -1507,7 +1507,7 @@ public partial class opinion : PredictionExchange
             Int64? marketId = this.safeInteger((trades != null && i < trades.Count ? trades[i] : null), "marketId");
             if (((tokenId == null)) && ((marketId != null)))
             {
-                object tradeMarket = await this.loadTradeMarket(marketId);
+                IDictionary<string, object> tradeMarket = await this.loadTradeMarket(marketId);
                 IDictionary<string, object> info = this.safeDict(tradeMarket, "info", new Dictionary<string, object>() {});
                 bool isYes = ((this.safeStringLower((trades != null && i < trades.Count ? trades[i] : null), "outcomeSideEnum") == "yes"));
                 Dictionary<string, object> extra = new Dictionary<string, object>() {};
@@ -1535,7 +1535,7 @@ public partial class opinion : PredictionExchange
      * @param {int} marketId the numeric market id
      * @returns {object} the parsed market
      */
-    public async virtual Task<object> loadTradeMarket(Int64? marketId)
+    public async virtual Task<IDictionary<string, object>> loadTradeMarket(Int64? marketId)
     {
         string cacheKey = "tradeMarketsById";
         IDictionary<string, object> cached = this.safeDict(this.options, cacheKey, new Dictionary<string, object>() {});
@@ -1550,7 +1550,7 @@ public partial class opinion : PredictionExchange
         });
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(result, "data", new Dictionary<string, object>() {});
-        object market = this.parseOpinionMarket(data);
+        Dictionary<string, object> market = this.parseOpinionMarket(data);
         if ((market == null))
         {
             throw new ExchangeError (((this.id + " loadTradeMarket() could not parse market ") + idStr)) ;
@@ -2103,7 +2103,7 @@ public partial class opinion : PredictionExchange
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, sym);
         string? sideStr = this.safeString(message, "side");
-        object bookSide = (sideStr == "bids") ? (orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null) : (orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null);
+        ccxt.pro.IOrderBookSide bookSide = (sideStr == "bids") ? this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "bids") : this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "asks");
         double? price = this.safeNumber(message, "price");
         double? size = this.safeNumber(message, "size");
         (bookSide as IOrderBookSide).storeArray(new List<object>() {price, size});
@@ -2494,7 +2494,7 @@ public partial class opinion : PredictionExchange
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2504,7 +2504,7 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> baseUrls = this.urlsApi;
         string baseUrl = this.safeString(baseUrls, apiGroup, ((string)(baseUrls != null && baseUrls.ContainsKey("opinion") ? baseUrls["opinion"] : null)));
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> existingHeaders = new Dictionary<string, object>() {};
         Dictionary<string, object> headersExtended = this.extend(new Dictionary<string, object>() {
             { "Accept", "application/json" },
@@ -2544,7 +2544,7 @@ public partial class opinion : PredictionExchange
         string? bodyValue = null;
         if ((method == "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }

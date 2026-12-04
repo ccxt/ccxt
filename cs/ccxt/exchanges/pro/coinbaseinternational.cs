@@ -557,7 +557,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             channels.Add(("user.changes.any.any." + interval));
         }
-        object positions = await this.subscribe<object>(channels, channels, true, paramsInterval);
+        IList<object> positions = await this.subscribe<IList<object>>(channels, channels, true, paramsInterval);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);
@@ -810,7 +810,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
             channels.Add(((("ticker." + this.safeString(market, "id", "")) + ".") + interval));
         }
-        object ticker = await this.subscribe<object>(channels, channels, isPrivate, paramsInterval);
+        Dictionary<string, object> ticker = await this.subscribe<Dictionary<string, object>>(channels, channels, isPrivate, paramsInterval);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -957,7 +957,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
             channels.Add(("quote." + this.safeString(market, "id", "")));
         }
-        object ticker = await this.subscribe<object>(channels, channels, false, paramsResolved);
+        Dictionary<string, object> ticker = await this.subscribe<Dictionary<string, object>>(channels, channels, false, paramsResolved);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1098,7 +1098,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         List<object> channels = new List<object>() {};
         for (int i = 0; i < symbolsAndTimeframesLength; i++)
         {
-            object current = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
+            List<object> current = this.safeList(symbolsAndTimeframes, i);
             string? currentTimeframe = this.safeString(current, 1, "");
             string? resolution = this.safeString(this.timeframes, currentTimeframe, currentTimeframe);
             Dictionary<string, object> market = this.market(this.safeString(current, 0));
@@ -1161,7 +1161,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         int symbolsAndTimeframesLength = symbolsAndTimeframes?.Count ?? 0;
         for (int i = 0; i < symbolsAndTimeframesLength; i++)
         {
-            object current = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
+            List<object> current = this.safeList(symbolsAndTimeframes, i);
             string? timeframe = this.safeString(current, 1, "");
             string? resolution = this.safeString(this.timeframes, timeframe, timeframe);
             Dictionary<string, object> market = this.market(this.safeString(current, 0));

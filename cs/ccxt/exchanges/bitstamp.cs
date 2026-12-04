@@ -987,8 +987,32 @@ public partial class bitstamp : Exchange
                     { "taker", this.parseNumber("0.004") },
                     { "maker", this.parseNumber("0.004") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.004}, new List<object> {10000.0, 0.003}, new List<object> {100000.0, 0.002}, new List<object> {500000.0, 0.0018}, new List<object> {1500000.0, 0.0016}, new List<object> {5000000.0, 0.0012}, new List<object> {20000000.0, 0.001}, new List<object> {50000000.0, 0.0008}, new List<object> {100000000.0, 0.0006}, new List<object> {250000000.0, 0.0005}, new List<object> {1000000000.0, 0.0003}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.003}, new List<object> {10000.0, 0.002}, new List<object> {100000.0, 0.001}, new List<object> {500000.0, 0.0008}, new List<object> {1500000.0, 0.0006}, new List<object> {5000000.0, 0.0003}, new List<object> {20000000.0, 0.002}, new List<object> {50000000.0, 0.0001}, new List<object> {100000000.0, 0.0}, new List<object> {250000000.0, 0.0}, new List<object> {1000000000.0, 0.0}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.004},
+                            new List<object> {10000.0, 0.003},
+                            new List<object> {100000.0, 0.002},
+                            new List<object> {500000.0, 0.0018},
+                            new List<object> {1500000.0, 0.0016},
+                            new List<object> {5000000.0, 0.0012},
+                            new List<object> {20000000.0, 0.001},
+                            new List<object> {50000000.0, 0.0008},
+                            new List<object> {100000000.0, 0.0006},
+                            new List<object> {250000000.0, 0.0005},
+                            new List<object> {1000000000.0, 0.0003}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.003},
+                            new List<object> {10000.0, 0.002},
+                            new List<object> {100000.0, 0.001},
+                            new List<object> {500000.0, 0.0008},
+                            new List<object> {1500000.0, 0.0006},
+                            new List<object> {5000000.0, 0.0003},
+                            new List<object> {20000000.0, 0.002},
+                            new List<object> {50000000.0, 0.0001},
+                            new List<object> {100000000.0, 0.0},
+                            new List<object> {250000000.0, 0.0},
+                            new List<object> {1000000000.0, 0.0}
+                        } },
                     } },
                 } },
                 { "funding", new Dictionary<string, object>() {
@@ -3371,7 +3395,7 @@ public partial class bitstamp : Exchange
         }
         // the per-currency implicit methods (privatePostBtcAddress etc.) all route
         // through request(), called here directly to avoid dynamic dispatch
-        object response = await this.request(((string)(this.getCurrencyName(code) + "_address/")), new List<object>() {"private"}, "POST", parameters);
+        Dictionary<string, object> response = await this.requestTyped<Dictionary<string, object>>(((string)(this.getCurrencyName(code) + "_address/")), new List<object>() {"private"}, "POST", parameters);
         string? address = this.safeString(response, "address");
         string? tag = this.safeString2(response, "memo_id", "destination_tag");
         this.checkAddress(address);
@@ -3524,7 +3548,7 @@ public partial class bitstamp : Exchange
         return this.milliseconds();
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3538,7 +3562,7 @@ public partial class bitstamp : Exchange
         string url = (apiUrl + "/");
         url = url + (this.version + "/");
         url = url + this.implodeParams(path, parameters);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         bool isPrivatePost = (apiName != "public") && ((method == "POST"));
         // an empty POST triggers an API0020 error, so empty requests send a dummy object
         // https://github.com/ccxt/ccxt/issues/6846

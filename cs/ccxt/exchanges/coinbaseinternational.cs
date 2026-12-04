@@ -110,7 +110,14 @@ public partial class coinbaseinternational : Exchange
                     { "rest", "https://drb.coinbase.com/api/v2" },
                 } },
                 { "www", "https://international.coinbase.com" },
-                { "doc", new List<object>() {"https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview", "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/technical#authentication", "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication", "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication#generating-a-jwt", "https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/access-and-refresh-tokens", "https://docs.deribit.com"} },
+                { "doc", new List<object>() {
+                    "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview",
+                    "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/technical#authentication",
+                    "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication",
+                    "https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication#generating-a-jwt",
+                    "https://docs.cdp.coinbase.com/coinbase-app/oauth2-integration/access-and-refresh-tokens",
+                    "https://docs.deribit.com"
+                } },
                 { "fees", new List<object>() {"https://help.coinbase.com/en/international-exchange/trading-deposits-withdrawals/international-exchange-fees"} },
                 { "referral", "" },
             } },
@@ -2766,7 +2773,7 @@ public partial class coinbaseinternational : Exchange
             amount = this.parseNumber(this.safeString(order, "contracts", Precise.stringDiv(this.safeString(order, "amount"), contractSize)));
             filled = this.parseNumber(Precise.stringDiv(this.safeString(order, "filled_amount"), contractSize));
         }
-        object remaining = null;
+        double? remaining = null;
         if (((filled != null)) && ((amount != null)))
         {
             remaining = (amount - filled);

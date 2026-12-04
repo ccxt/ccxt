@@ -4935,12 +4935,12 @@ public partial class whitebit : Exchange
         return ((Int64)((object)((this.milliseconds() - this.safeInteger(this.options, "timeDifference", 0))))!);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string? version = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? accessibility = ((string)(api != null && 1 < api.Count ? api[1] : null));
         Dictionary<string, object> publicHeaders = new Dictionary<string, object>() {};
@@ -4954,7 +4954,7 @@ public partial class whitebit : Exchange
         string url = (apiUrl + pathWithParams);
         if (accessibility == "public")
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }

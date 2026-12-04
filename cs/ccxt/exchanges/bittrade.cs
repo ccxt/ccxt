@@ -2475,7 +2475,7 @@ public partial class bittrade : Exchange
         return ccxt.BaseExchange.ToTransaction(this.parseTransaction(response, currency));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2495,7 +2495,7 @@ public partial class bittrade : Exchange
             url = url + "v2";
         }
         url = url + ("/" + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         if (apiName == "private" || apiName == "v2Private")
         {
             this.checkRequiredCredentials();
@@ -2534,7 +2534,7 @@ public partial class bittrade : Exchange
             }
         } else
         {
-            if ((new List<object>(((IDictionary<string,object>)parameters).Keys)).Count > 0)
+            if ((new List<object>(parameters.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(parameters));
             }

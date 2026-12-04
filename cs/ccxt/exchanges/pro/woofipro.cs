@@ -684,10 +684,10 @@ public partial class woofipro : ccxt.woofipro
         if (!authenticated)
         {
             string ts = this.nonce().ToString();
-            object secret = this.secret;
+            string? secret = this.secret;
             if (this.secret.IndexOf("ed25519:", StringComparison.Ordinal) >= 0)
             {
-                List<object> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList<object>();
+                List<string> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList();
                 secret = (parts != null && 1 < parts.Count ? parts[1] : null);
             }
             string signature = eddsa(ts, this.base58ToBinary(secret), ed25519);

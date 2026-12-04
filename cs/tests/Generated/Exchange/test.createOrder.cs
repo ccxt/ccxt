@@ -274,7 +274,8 @@ public partial class testMainClass : BaseTest
         }
         finalAmount = (finalAmount + amountPrecision);
         finalAmount = (finalAmount * 1.1); // add around 10% to ensure "cost" is enough
-        finalAmount = (double.TryParse(exchange.decimalToPrecision(finalAmount, 2, exchange.safeValue((market != null && market.ContainsKey("precision") ? market["precision"] : null), "amount"), exchange.precisionMode), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat0) ? (double?)__parsedFloat0 : null); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
+        finalAmount = (double.TryParse(exchange.decimalToPrecision(finalAmount, 2, exchange.safeValue((market != null
+            && market.ContainsKey("precision") ? market["precision"] : null), "amount"), exchange.precisionMode), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat0) ? (double?)__parsedFloat0 : null); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
         return finalAmount;
     }
     async static public Task<object> tcoTryCancelOrder(BaseExchange exchange, object symbol, object order, IDictionary<string, object> skippedProperties)

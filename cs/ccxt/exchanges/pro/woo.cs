@@ -645,7 +645,7 @@ public partial class woo : ccxt.woo
             { "topic", topic },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        object bidsasks = await this.watchPublic<object>(topic, message);
+        Dictionary<string, object> bidsasks = await this.watchPublic<Dictionary<string, object>>(topic, message);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(bidsasks);

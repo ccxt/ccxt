@@ -1075,10 +1075,10 @@ public partial class pacifica : Exchange
         IList<object> userAccountparamsOriginAndSingleAddressVariable = (IList<object>)this.handleOriginAndSingleAddress("fetchLeverage", parameters);
         string? userAccount = (string)userAccountparamsOriginAndSingleAddressVariable[0];
         IDictionary<string, object> paramsOriginAndSingleAddress = ((IDictionary<string, object>)userAccountparamsOriginAndSingleAddressVariable[1]);
-        object settings = null;
+        IDictionary<string, object> settings = null;
         if ((userAccount == this.walletAddress))
         {
-            settings = this.handleOption("fetchLeverage", "settings");
+            settings = this.handleOptionDict("fetchLeverage", "settings");
         } else
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1224,10 +1224,10 @@ public partial class pacifica : Exchange
         IList<object> userAccountparamsOriginAndSingleAddressVariable = (IList<object>)this.handleOriginAndSingleAddress("fetchMarginMode", parameters);
         string? userAccount = (string)userAccountparamsOriginAndSingleAddressVariable[0];
         IDictionary<string, object> paramsOriginAndSingleAddress = ((IDictionary<string, object>)userAccountparamsOriginAndSingleAddressVariable[1]);
-        object settings = null;
+        IDictionary<string, object> settings = null;
         if ((userAccount == this.walletAddress))
         {
-            settings = this.handleOption("fetchMarginMode", "settings");
+            settings = this.handleOptionDict("fetchMarginMode", "settings");
         } else
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -2190,7 +2190,7 @@ public partial class pacifica : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "clientOrderIds");
         for (int i = 0; i < clientOrderIds.Count; i++)
         {
-            object cloid = clientOrderIds[i];
+            string? cloid = this.safeValue<string>(clientOrderIds, i);
             Dictionary<string, object> cloidParams = new Dictionary<string, object>() {
                 { "clientOrderId", cloid },
             };
@@ -3496,7 +3496,7 @@ public partial class pacifica : Exchange
         //     }
         //
         string? marketId = this.safeString(interest, "symbol");
-        object marketResolved = ((marketId != null)) ? this.safeMarket(marketId,((IDictionary<string, object>)market)) : market;
+        IDictionary<string, object> marketResolved = ((marketId != null)) ? this.safeMarket(marketId,((IDictionary<string, object>)market)) : market;
         string? symbol = null;
         if ((marketId != null))
         {
@@ -4204,7 +4204,7 @@ public partial class pacifica : Exchange
         return ((bool?)((object)(null)));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -4224,11 +4224,11 @@ public partial class pacifica : Exchange
         }
         string host = this.implodeHostname(baseApiUrl);
         string url = ((((host + "/api/") + this.version) + "/") + this.implodeParams(path, parameters));
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> headersValue = new Dictionary<string, object>() {
             { "Content-Type", "application/json" },
         };
-        if (((method == "GET")) && ((new List<object>(((IDictionary<string,object>)paramsOmitted).Keys)).Count > 0))
+        if (((method == "GET")) && ((new List<object>(paramsOmitted.Keys)).Count > 0))
         {
             url = url + ("?" + this.urlencode(paramsOmitted));
             headersValue["Accept"] = "*/*";
@@ -4332,10 +4332,10 @@ public partial class pacifica : Exchange
         if (!this.isSandboxModeEnabled)
         {
             bool useBuilder = ((bool)this.handleOption("postActionRequest", "builderFee", true));
-            object builderCode = null;
+            string? builderCode = null;
             if ((useBuilder == true))
             {
-                builderCode = this.handleOption("postActionRequest", "builderCode");
+                builderCode = this.handleOptionString("postActionRequest", "builderCode");
             }
             if ((builderCode != null))
             {

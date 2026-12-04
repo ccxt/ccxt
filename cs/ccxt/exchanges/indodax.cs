@@ -1014,7 +1014,7 @@ public partial class indodax : Exchange
         for (int i = 0; i < marketIds.Count; i++)
         {
             string? marketId = ((string)marketIds[i]);
-            object marketOrders = (marketId != null && ordersDict.ContainsKey(marketId) ? ordersDict[marketId] : null);
+            List<object> marketOrders = this.safeList(ordersDict, marketId);
             market = this.safeMarket(marketId);
             IList<object> parsedOrders = ccxt.BaseExchange.FromOrderList(this.parseOrders(marketOrders, market, since, limit));
             exchangeOrders = this.arrayConcat(exchangeOrders, parsedOrders);

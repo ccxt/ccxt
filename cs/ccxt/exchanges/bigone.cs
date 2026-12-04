@@ -518,7 +518,7 @@ public partial class bigone : Exchange
     {
         // we use undocumented link (possible, less informative alternative is : https://big.one/api/uc/v3/assets/accounts)
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchCurrencies", this.webExchangeGetV3Assets, true);
+        Dictionary<string, object> data = await this.fetchWebEndpointDict("fetchCurrencies", this.webExchangeGetV3Assets, true);
         if ((data == null))
         {
             return new Dictionary<string, object>() {};
@@ -1189,7 +1189,7 @@ public partial class bigone : Exchange
         for (int i = 0; i < bidsAsksKeys.Count; i++)
         {
             string? price = ((string)bidsAsksKeys[i]);
-            object amount = (bidsAsks != null && price != null && bidsAsks.ContainsKey(price) ? bidsAsks[price] : null);
+            double? amount = this.safeNumber(bidsAsks, price);
             result.Add(new List<object> {this.parseNumber(price), this.parseNumber(amount)});
         }
         return result;
@@ -2151,14 +2151,14 @@ public partial class bigone : Exchange
         return ((Int64)((object)(this.sum((this.microseconds() * 1000), exchangeTimeCorrection)))!);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? bodySigned = null;
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
         if ((apiUrl == null))
         {
@@ -2169,7 +2169,7 @@ public partial class bigone : Exchange
         Dictionary<string, object> headersValue = new Dictionary<string, object>() {};
         if (apiName == "public" || apiName == "webExchange" || apiName == "contractPublic")
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }
@@ -2186,7 +2186,7 @@ public partial class bigone : Exchange
             headersValue["Authorization"] = ("Bearer " + token);
             if ((method == "GET"))
             {
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                if ((new List<object>(query.Keys)).Count > 0)
                 {
                     url = url + ("?" + this.urlencode(query));
                 }

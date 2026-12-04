@@ -1208,11 +1208,11 @@ public partial class hyperliquid : Exchange
         (string?, IDictionary<string, object>) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("fetchBalance", paramsMarketType);
         string? marginMode = marginModeparamsMarginModeVariable.Item1;
         IDictionary<string, object> paramsMarginMode = (marginModeparamsMarginModeVariable.Item2);
-        var isUnifiedEnabledparamsValueVariable = await this.isUnifiedEnabled("fetchBalance", userAddress, shouldRefresh, paramsMarginMode);
-        var isUnifiedEnabled = isUnifiedEnabledparamsValueVariable[0];
-        var paramsValue = isUnifiedEnabledparamsValueVariable[1];
+        (bool?, IDictionary<string, object>) isUnifiedEnabledparamsValueVariable = await this.isUnifiedEnabled("fetchBalance", userAddress, shouldRefresh, paramsMarginMode);
+        bool? isUnifiedEnabled = isUnifiedEnabledparamsValueVariable.Item1;
+        IDictionary<string, object> paramsValue = isUnifiedEnabledparamsValueVariable.Item2;
         string? dex = this.safeString(paramsValue, "dex");
-        bool isSpot = (((type == "spot")) || ((isUnifiedEnabled is true))) && ((dex == null));
+        bool isSpot = (((type == "spot")) || ((isUnifiedEnabled == true))) && ((dex == null));
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", isSpot ? "spotClearinghouseState" : "clearinghouseState" },
             { "user", userAddress },
@@ -2270,7 +2270,7 @@ public partial class hyperliquid : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {bool} enableUnifiedMargin
      */
-    public async virtual Task<List<object>> isUnifiedEnabled(string method, object address = null, bool? shouldRefresh = null, object parameters = null)
+    public async virtual Task<(bool?, IDictionary<string, object>)> isUnifiedEnabled(string method, object address = null, bool? shouldRefresh = null, object parameters = null)
     {
         shouldRefresh ??= false;
         parameters ??= new Dictionary<string, object>();
@@ -2322,7 +2322,7 @@ public partial class hyperliquid : Exchange
             // don't cache this result if this is a different addresss
             this.options["enableUnifiedMargin"] = enableUnifiedMargin; // cache this for future calls
         }
-        return new List<object>() {enableUnifiedMargin, paramsEnableUnifiedMargin};
+        return (enableUnifiedMargin, paramsEnableUnifiedMargin);
     }
 
     /**
@@ -5242,7 +5242,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Int64? asset = this.parseToInt((market.ContainsKey("baseId") ? market["baseId"] : null));
         Int64? szAbs = this.parseToInt(Precise.stringMul(this.amountToPrecision(symbol, amount), "1000000"));
-        object sz = ((type == "reduce")) ? (szAbs = -szAbs) : szAbs;
+        Int64? sz = ((type == "reduce")) ? (szAbs = -szAbs) : szAbs;
         Int64? nonce = this.incrementingNonce();
         Dictionary<string, object> updateAction = new Dictionary<string, object>() {
             { "type", "updateIsolatedMargin" },
@@ -5401,19 +5401,19 @@ public partial class hyperliquid : Exchange
         IList<object> masterAddressparamsAddressVariable = (IList<object>)this.handlePublicAddress("transfer", paramsMethod);
         var masterAddress = masterAddressparamsAddressVariable[0];
         IDictionary<string, object> paramsAddress = ((IDictionary<string, object>)masterAddressparamsAddressVariable[1]);
-        object query = paramsAddress;
+        IDictionary<string, object> query = paramsAddress;
         bool useSendAsset = ((transferMethod == "sendAsset"));
         if ((transferMethod == null))
         {
             bool? isUnified = null;
-            var isUnifiedqueryVariable = await this.isUnifiedEnabled("transfer", masterAddress, false, query);
-            isUnified = (bool?)isUnifiedqueryVariable[0];
-            query = isUnifiedqueryVariable[1];
+            (bool?, IDictionary<string, object>) isUnifiedqueryVariable = await this.isUnifiedEnabled("transfer", masterAddress, false, query);
+            isUnified = isUnifiedqueryVariable.Item1;
+            query = isUnifiedqueryVariable.Item2;
             useSendAsset = ((isUnified == true));
         }
         if (useSendAsset)
         {
-            object paramsSendAsset = query;
+            IDictionary<string, object> paramsSendAsset = query;
             Dictionary<string, object> sendAssetCurrency = this.currency(code);
             IDictionary<string, object> sendAssetCurrencyInfo = this.safeDict(sendAssetCurrency, "info", new Dictionary<string, object>() {});
             string sendAssetToken = ((this.safeString(sendAssetCurrencyInfo, "name", "") + ":") + this.safeString(sendAssetCurrencyInfo, "tokenId", ""));

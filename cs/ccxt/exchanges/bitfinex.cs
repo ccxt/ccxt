@@ -1470,7 +1470,7 @@ public partial class bitfinex : Exchange
         List<object> orders = orderbook;
         for (int i = 0; i < (orders?.Count ?? 0); i++)
         {
-            object order = orders[i];
+            List<object> order = this.safeList(orders, i);
             double? price = this.safeNumber(order, priceIndex);
             string? signedAmount = this.safeString(order, 2);
             string? amount = Precise.stringAbs(signedAmount);
@@ -1763,7 +1763,7 @@ public partial class bitfinex : Exchange
         Int64? timestamp = this.safeInteger(tradeList, timestampIndex);
         if (isPrivate)
         {
-            object marketId = (tradeList != null && 1 < tradeList.Count ? tradeList[1] : null);
+            string? marketId = this.safeString(tradeList, 1);
             symbol = this.safeSymbol(marketId);
             orderId = this.safeString(tradeList, 3);
             Int64? maker = this.safeInteger(tradeList, 8);
@@ -1776,7 +1776,7 @@ public partial class bitfinex : Exchange
                 { "cost", feeCostString },
                 { "currency", feeCurrency },
             };
-            object orderType = (tradeList != null && 6 < tradeList.Count ? tradeList[6] : null);
+            string? orderType = this.safeString(tradeList, 6);
             type = this.safeString((this.options != null && this.options.ContainsKey("exchangeTypes") ? this.options["exchangeTypes"] : null), orderType);
         }
         return this.safeTrade(new Dictionary<string, object>() {
@@ -3546,14 +3546,14 @@ public partial class bitfinex : Exchange
         return this.milliseconds();
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string request = ("/" + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         if (apiName == "v1")
         {
             request = ("v1" + request);
@@ -3571,7 +3571,7 @@ public partial class bitfinex : Exchange
         Dictionary<string, object> requestHeaders = null;
         if (apiName == "public")
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }
@@ -3938,7 +3938,7 @@ public partial class bitfinex : Exchange
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < (rawRatesData?.Count ?? 0); i++)
         {
-            object fr = rawRatesData[i];
+            List<object> fr = this.safeList(rawRatesData, i);
             rates.Add(new ccxt.FundingRateHistory(this.parseFundingRateHistoryRow(fr, market)));
         }
         List<ccxt.FundingRateHistory> reversedArray = new List<ccxt.FundingRateHistory>() {};

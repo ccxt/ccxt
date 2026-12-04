@@ -519,7 +519,7 @@ public partial class ndax : ccxt.ndax
             double? amount = this.safeFloat(bidask, 8);
             Int64? side = this.safeInteger(bidask, 9);
             // 0 buy, 1 sell, 2 short reserved for future use, 3 unknown
-            object orderbookSide = ((side == 0)) ? (orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null) : (orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null);
+            ccxt.pro.IOrderBookSide orderbookSide = ((side == 0)) ? this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "bids") : this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "asks");
             // 0 new, 1 update, 2 remove
             if ((type == 0))
             {

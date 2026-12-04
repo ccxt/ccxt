@@ -2001,7 +2001,7 @@ public partial class bit2me : Exchange
         return this.milliseconds();
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2009,12 +2009,12 @@ public partial class bit2me : Exchange
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         Dictionary<string, object> requestHeaders = null;
         string? requestBody = null;
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string url = ("/" + this.implodeParams(path, parameters));
         bool isGetOrDelete = ((method == "GET")) || ((method == "DELETE"));
         if (isGetOrDelete)
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }
@@ -2030,7 +2030,7 @@ public partial class bit2me : Exchange
             {
                 // always send a json body, some http clients label an empty body as octet-stream and the gateway rejects it
                 // an empty query is spelled out, php encodes an empty array as [] and would sign and post that instead of {}
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                if ((new List<object>(query.Keys)).Count > 0)
                 {
                     requestBody = this.json(query);
                 } else

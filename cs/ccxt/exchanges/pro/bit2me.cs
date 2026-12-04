@@ -721,7 +721,7 @@ public partial class bit2me : ccxt.bit2me
         List<object> orders = new List<object>() {};
         for (int i = 0; i < deleted.Count; i++)
         {
-            object entry = deleted[i];
+            IDictionary<string, object> entry = this.safeDict(deleted, i);
             orders.Add(ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {
                 { "info", entry },
                 { "id", this.safeString(entry, "id") },
@@ -730,7 +730,7 @@ public partial class bit2me : ccxt.bit2me
         }
         for (int i = 0; i < notDeleted.Count; i++)
         {
-            object entry = notDeleted[i];
+            IDictionary<string, object> entry = this.safeDict(notDeleted, i);
             orders.Add(ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {
                 { "info", entry },
                 { "id", this.safeString(entry, "id") },

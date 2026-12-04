@@ -287,7 +287,7 @@ public partial class gemini : ccxt.gemini
         for (int i = 0; i < symbols.Count; i++)
         {
             string? symbol = ((string)symbols[i]);
-            object symbolStore = (symbol != null && storesForSymbols.ContainsKey(symbol) ? storesForSymbols[symbol] : null);
+            ccxt.pro.ArrayCache symbolStore = this.safeValue<ccxt.pro.ArrayCache>(storesForSymbols, symbol);
             string messageHash = ("trades:" + symbol);
             client.resolve(symbolStore, messageHash);
         }
@@ -462,7 +462,7 @@ public partial class gemini : ccxt.gemini
             List<object> asksSnapshot = new List<object>() {};
             for (int i = 0; i < changes.Count; i++)
             {
-                object delta = changes[i];
+                List<object> delta = this.safeList(changes, i);
                 List<object> bidAsk = new List<object> {this.safeNumber(delta, 1), this.safeNumber(delta, 2)};
                 if ((this.safeString(delta, 0) == "buy"))
                 {
@@ -482,7 +482,7 @@ public partial class gemini : ccxt.gemini
         }
         for (int i = 0; i < changes.Count; i++)
         {
-            object delta = changes[i];
+            List<object> delta = this.safeList(changes, i);
             double? price = this.safeNumber(delta, 1);
             double? size = this.safeNumber(delta, 2);
             if ((this.safeString(delta, 0) == "buy"))
@@ -561,7 +561,7 @@ public partial class gemini : ccxt.gemini
         //     type: 'update'
         // }
         //
-        object firstBidAsk = (rawBidAskChanges != null && 0 < rawBidAskChanges.Count ? rawBidAskChanges[0] : null);
+        IDictionary<string, object> firstBidAsk = this.safeDict(rawBidAskChanges, 0);
         string marketId = this.safeString(firstBidAsk, "symbol", "").ToLower();
         Dictionary<string, object> market = this.safeMarket(marketId);
         string? symbol = this.safeString(market, "symbol", "");
@@ -569,7 +569,7 @@ public partial class gemini : ccxt.gemini
         Dictionary<string, object> currentBidAsk = new Dictionary<string, object>() {};
         if (((symbol != null) && (this.bidsasks != null && this.bidsasks.ContainsKey(symbol))))
         {
-            object cachedBidAsk = (this.bidsasks != null && symbol != null && this.bidsasks.ContainsKey(symbol) ? this.bidsasks[symbol] : null);
+            IDictionary<string, object> cachedBidAsk = this.safeDict(this.bidsasks, symbol);
             currentBidAsk = this.extend(new Dictionary<string, object>() {}, cachedBidAsk);
         } else
         {
@@ -673,7 +673,7 @@ public partial class gemini : ccxt.gemini
         //   },
         //   ...
         //
-        object firstChange = (rawOrderBookChanges != null && 0 < rawOrderBookChanges.Count ? rawOrderBookChanges[0] : null);
+        IDictionary<string, object> firstChange = this.safeDict(rawOrderBookChanges, 0);
         string marketId = this.safeString(firstChange, "symbol", "").ToLower();
         Dictionary<string, object> market = this.safeMarket(marketId);
         string? symbol = this.safeString(market, "symbol", "");

@@ -595,7 +595,7 @@ public partial class polymarket : PredictionExchange
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
         for (int rei = 0; rei < (rawEvents?.Count ?? 0); rei++)
         {
-            object rawEvent = rawEvents[rei];
+            IDictionary<string, object> rawEvent = this.safeDict(rawEvents, rei);
             List<object> ccxtMarkets = this.parseEventToMarkets(rawEvent);
             for (int mi = 0; mi < (ccxtMarkets?.Count ?? 0); mi++)
             {
@@ -1023,7 +1023,7 @@ public partial class polymarket : PredictionExchange
             // Gamma API returns these arrays as JSON-encoded strings
             IList<object> outcomeLabels = new List<object>() {};
             IList<object> clobTokenIds = new List<object>() {};
-            object outcomePrices = new List<object>() {};
+            List<object> outcomePrices = new List<object>() {};
             List<object> parsedOutcomes = JsonHelper.DeserializeList(this.safeString(market, "outcomes", "[]"));
             List<object> parsedTokenIds = JsonHelper.DeserializeList(this.safeString(market, "clobTokenIds", "[]"));
             List<object> parsedPrices = JsonHelper.DeserializeList(this.safeString(market, "outcomePrices", "[]"));
@@ -1432,7 +1432,7 @@ public partial class polymarket : PredictionExchange
             var hxauTask58619_2 = this.clobPublicPostLastTradesPrices(bookParams);
             await Task.WhenAll(hxauTask58619_0, hxauTask58619_1, hxauTask58619_2);
             List<object> responses = new List<object> { hxauTask58619_0.Result, hxauTask58619_1.Result, hxauTask58619_2.Result };
-            object midpoints = (responses != null && 1 < responses.Count ? responses[1] : null);
+            IDictionary<string, object> midpoints = this.safeDict(responses, 1);
             List<object> books = this.safeList(responses, 0, new List<object>() {});
             Dictionary<string, object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, new List<object>() {}), "token_id");
             int booksLength = books.Count;
@@ -1444,7 +1444,7 @@ public partial class polymarket : PredictionExchange
                 {
                     continue;
                 }
-                object outcomeObj = (outcomesByTokenId.ContainsKey(tokenId) ? outcomesByTokenId[tokenId] : null);
+                IDictionary<string, object> outcomeObj = this.safeDict(outcomesByTokenId, tokenId);
                 string? mid = this.safeString(midpoints, tokenId);
                 Dictionary<string, object> tickerInput = new Dictionary<string, object>() {
                     { "midpoint", new Dictionary<string, object>() {
@@ -1453,7 +1453,7 @@ public partial class polymarket : PredictionExchange
                     { "book", book },
                     { "lastTrade", this.safeDict(lastTradesByTokenId, tokenId, new Dictionary<string, object>() {}) },
                 };
-                Dictionary<string, object> ticker = this.parsePredictionTicker(tickerInput,((IDictionary<string, object>)outcomeObj));
+                Dictionary<string, object> ticker = this.parsePredictionTicker(tickerInput, outcomeObj);
                 string? symbolKey = this.safeString(ticker, "outcome", tokenId);
                 result[(string)symbolKey] = ticker;
             }
@@ -1514,8 +1514,8 @@ public partial class polymarket : PredictionExchange
         int bidsLength = (bids?.Count ?? 0);
         int asksLength = (asks?.Count ?? 0);
         // the CLOB book endpoint returns levels sorted away from the touch (bids ascending, asks descending), so the best level is the last entry
-        object bestBid = (bidsLength > 0) ? (bids != null && (bidsLength - 1) < bids.Count ? bids[(bidsLength - 1)] : null) : null;
-        object bestAsk = (asksLength > 0) ? (asks != null && (asksLength - 1) < asks.Count ? asks[(asksLength - 1)] : null) : null;
+        IDictionary<string, object> bestBid = (bidsLength > 0) ? this.safeDict(bids, (bidsLength - 1)) : null;
+        IDictionary<string, object> bestAsk = (asksLength > 0) ? this.safeDict(asks, (asksLength - 1)) : null;
         // book.last_trade_price is market-level and denominated in whichever token traded last —
         // on the complementary token it is the OTHER side's price, so only the per-token
         // last-trade-price endpoint value is usable here; that endpoint reports "0" for a
@@ -2495,7 +2495,7 @@ public partial class polymarket : PredictionExchange
             for (int i = 0; i < (response?.Count ?? 0); i++)
             {
                 // request echo first so the response's real orderID/status win on overlap
-                object rawItem = response[i];
+                IDictionary<string, object> rawItem = this.safeDict(response, i);
                 Dictionary<string, object> enriched = this.extend(this.safeDict(requests, i), rawItem);
                 Dictionary<string, object> parsedItem = this.parsePredictionOrder(enriched, this.safeDict(outcomes, i));
                 parsedItem["info"] = rawItem; // keep info the raw exchange response
@@ -2551,7 +2551,7 @@ public partial class polymarket : PredictionExchange
         {
             orderTypeStr = isMarket ? "FOK" : "GTC";
         }
-        object priceResolved = price;
+        double? priceResolved = price;
         if ((priceResolved == null))
         {
             if (!isMarket)
@@ -2844,7 +2844,33 @@ public partial class polymarket : PredictionExchange
         // ethAbiEncode needs portable value types: bytes32 as binary, uint256 as bigint
         // raw hex/decimal strings encode in ethers/JS but throw in the python/php codecs
         byte[] orderTypeHash = ((byte[])this.hash(orderTypeString, keccak, "binary"));
-        byte[] contentsData = this.ethAbiEncode(new List<object>() {"bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32", "bytes32"}, new List<object>() {orderTypeHash, this.convertToBigInt((message != null && message.ContainsKey("salt") ? message["salt"] : null)), (message != null && message.ContainsKey("maker") ? message["maker"] : null), (message != null && message.ContainsKey("signer") ? message["signer"] : null), this.convertToBigInt((message != null && message.ContainsKey("tokenId") ? message["tokenId"] : null)), this.convertToBigInt((message != null && message.ContainsKey("makerAmount") ? message["makerAmount"] : null)), this.convertToBigInt((message != null && message.ContainsKey("takerAmount") ? message["takerAmount"] : null)), (message != null && message.ContainsKey("side") ? message["side"] : null), (message != null && message.ContainsKey("signatureType") ? message["signatureType"] : null), this.convertToBigInt((message != null && message.ContainsKey("timestamp") ? message["timestamp"] : null)), this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("metadata") ? message["metadata"] : null))), this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("builder") ? message["builder"] : null)))});
+        byte[] contentsData = this.ethAbiEncode(new List<object>() {
+            "bytes32",
+            "uint256",
+            "address",
+            "address",
+            "uint256",
+            "uint256",
+            "uint256",
+            "uint8",
+            "uint8",
+            "uint256",
+            "bytes32",
+            "bytes32"
+        }, new List<object>() {
+            orderTypeHash,
+            this.convertToBigInt((message != null && message.ContainsKey("salt") ? message["salt"] : null)),
+            (message != null && message.ContainsKey("maker") ? message["maker"] : null),
+            (message != null && message.ContainsKey("signer") ? message["signer"] : null),
+            this.convertToBigInt((message != null && message.ContainsKey("tokenId") ? message["tokenId"] : null)),
+            this.convertToBigInt((message != null && message.ContainsKey("makerAmount") ? message["makerAmount"] : null)),
+            this.convertToBigInt((message != null && message.ContainsKey("takerAmount") ? message["takerAmount"] : null)),
+            (message != null && message.ContainsKey("side") ? message["side"] : null),
+            (message != null && message.ContainsKey("signatureType") ? message["signatureType"] : null),
+            this.convertToBigInt((message != null && message.ContainsKey("timestamp") ? message["timestamp"] : null)),
+            this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("metadata") ? message["metadata"] : null))),
+            this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("builder") ? message["builder"] : null)))
+        });
         string contentsHash = ("0x" + (this.hash(contentsData, keccak, "hex")));
         byte[] domainTypeHash = ((byte[])this.hash("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)", keccak, "binary"));
         byte[] nameHash = ((byte[])this.hash(domainName, keccak, "binary"));
@@ -3071,8 +3097,8 @@ public partial class polymarket : PredictionExchange
         List<object> result = new List<object>() {};
         for (int rei = 0; rei < (rawEvents?.Count ?? 0); rei++)
         {
-            object rawEvent = rawEvents[rei];
-            object eventForParsing = rawEvent;
+            IDictionary<string, object> rawEvent = this.safeDict(rawEvents, rei);
+            IDictionary<string, object> eventForParsing = rawEvent;
             List<object> ccxtMarkets = this.parseEventToMarkets(eventForParsing);
             int ccxtMarketsLength = (ccxtMarkets?.Count ?? 0);
             if ((ccxtMarketsLength == 0))
@@ -3342,7 +3368,7 @@ public partial class polymarket : PredictionExchange
         string? access = ((string)(api != null && 1 < api.Count ? api[1] : null));
         IDictionary<string, object> baseUrls = this.urlsApi;
         string? baseUrl = this.safeString(baseUrls, apiGroup, (baseUrls != null && baseUrls.ContainsKey("gamma") ? baseUrls["gamma"] : null));
-        object url = (baseUrl == null ? null : baseUrl + "/" + this.implodeParams(path, parameters));
+        string? url = (baseUrl == null ? null : baseUrl + "/" + this.implodeParams(path, parameters));
         // an empty params container must not become a body: in PHP an empty array is
         // indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         bool isArrayBody = false;
@@ -3382,7 +3408,7 @@ public partial class polymarket : PredictionExchange
             }
             if (querystring != "")
             {
-                url = ((object)(url == null ? null : url + ("?" + querystring)));
+                url = (url == null ? null : url + ("?" + querystring));
             }
         } else if (isArrayBody)
         {
@@ -3782,7 +3808,7 @@ public partial class polymarket : PredictionExchange
             double? price = this.safeNumber(change, "price");
             double? size = this.safeNumber(change, "size");
             bool isBuy = (this.safeStringUpper(change, "side", "") == "BUY");
-            object side = isBuy ? (orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null) : (orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null);
+            ccxt.pro.IOrderBookSide side = isBuy ? this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "bids") : this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "asks");
             // storeArray([price, size]) inserts/updates or removes (size=0) the level
             object sideRef = side;
             (sideRef as IOrderBookSide).storeArray(new List<object>() {price, size});
@@ -3866,7 +3892,7 @@ public partial class polymarket : PredictionExchange
             { "assets_ids", new List<object>() {tokenId} },
             { "type", "market" },
         };
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
+        string? url = this.safeString(this.urlsApi, "ws");
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, subscribeMsg, subscribeHash));
         return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
@@ -3893,7 +3919,7 @@ public partial class polymarket : PredictionExchange
             { "assets_ids", new List<object>() {tokenId} },
             { "type", "market" },
         };
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
+        string? url = this.safeString(this.urlsApi, "ws");
         ccxt.pro.ArrayCache trades = await this.watch<ccxt.pro.ArrayCache>(url, messageHash, subscribeMsg, subscribeHash);
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit, "timestamp", true));
     }
@@ -3930,7 +3956,7 @@ public partial class polymarket : PredictionExchange
                 ((IDictionary<string,object>)this.orderbooks)[(string)outcomeValue] = seededBook;
             }
         }
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
+        string? url = this.safeString(this.urlsApi, "ws");
         await this.watch(url, messageHash, subscribeMsg, subscribeHash);
         // the watch resolves with the book cached under this outcome
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, outcomeValue);
@@ -4083,7 +4109,7 @@ public partial class polymarket : PredictionExchange
             { "markets", new List<object>() {} },
             { "type", "user" },
         };
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("wsUser") ? this.urlsApi["wsUser"] : null);
+        string? url = this.safeString(this.urlsApi, "wsUser");
         string subscribeHash = "user";
         return await this.watch(url, messageHash, this.extend(subscribeMsg, parameters), subscribeHash);
     }

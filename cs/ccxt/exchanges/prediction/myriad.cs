@@ -291,7 +291,7 @@ public partial class myriad : PredictionExchange
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
         for (int i = 0; i < (rawMarkets?.Count ?? 0); i++)
         {
-            object raw = rawMarkets[i];
+            IDictionary<string, object> raw = this.safeDict(rawMarkets, i);
             Dictionary<string, object> m = this.parseMyriadMarket(raw);
             flatMarkets.Add(m);
             Dictionary<string, object> ev = this.parseMarketToEvent(raw, m);
@@ -846,7 +846,17 @@ public partial class myriad : PredictionExchange
         // tx fields (nonce/gas/fees/value) are hex strings; chainId is an int. Verified
         // byte-identical to ethers' serialization
         string? accessList = this.rlpEncodeList(new List<object>() {});
-        List<object> fields = new List<object> {this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList};
+        List<object> fields = new List<object> {
+            this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))),
+            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))),
+            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))),
+            accessList
+        };
         string payload = ("02" + this.rlpEncodeList(fields));
         string hashHex = ((string)this.hash(this.base16ToBinary(payload), keccak, "hex"));
         Dictionary<string, object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1, null);
@@ -885,7 +895,7 @@ public partial class myriad : PredictionExchange
         Dictionary<string, object> headers = new Dictionary<string, object>() {
             { "Content-Type", "application/json" },
         };
-        object response = await this.fetch(rpcUrl, "POST", headers, this.json(payload));
+        Dictionary<string, object> response = await this.fetchTyped<Dictionary<string, object>>(rpcUrl, "POST", headers, this.json(payload));
         object rpcError = this.safeValue(response, "error");
         if ((rpcError != null))
         {
@@ -1069,7 +1079,7 @@ public partial class myriad : PredictionExchange
             throw new ArgumentsRequired ((this.id + " createOrder() requires a price for limit orders")) ;
         }
         int marketPrice = ((sideInt == 0)) ? 1 : 0;
-        object priceValue = ((price != null)) ? price : marketPrice;
+        double? priceValue = ((price != null)) ? price : marketPrice;
         string? priceWei = this.toOrderbookWei(priceValue);
         if (Precise.stringLt(priceWei, "1"))
         {
@@ -1225,7 +1235,7 @@ public partial class myriad : PredictionExchange
         string? gasLimit = this.safeString(parameters, "gasLimit", "0xaae60");
         string sideStr = sideLower;
         Dictionary<string, object> quoteParams = this.omit(parameters, new List<object>() {"rpcUrl", "rpc", "token", "tokenAddress", "gasLimit", "costDenominated", "quote", "transactionHash", "txHash", "skipAllowance", "skipWaitForReceipt"});
-        object quote = this.safeDict(parameters, "quote");
+        IDictionary<string, object> quote = this.safeDict(parameters, "quote");
         if ((quote == null))
         {
             quote = await this.FetchTradeQuote(outcome, sideStr, amount, quoteParams);
@@ -1313,7 +1323,7 @@ public partial class myriad : PredictionExchange
         string? sRaw = this.safeString(signature, "s", "");
         string r = (rRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
         string s = (sRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
-        object v = this.sum(27, (signature != null && signature.ContainsKey("v") ? signature["v"] : null));
+        Int64 v = this.sum(27, this.safeInteger(signature, "v"));
         string sigHex = ((("0x" + r) + s) + this.intToBase16(v));
         return sigHex.ToLower();
     }
@@ -1735,7 +1745,7 @@ public partial class myriad : PredictionExchange
         int rowsLength = rows.Count;
         for (int i = 0; i < rowsLength; i++)
         {
-            object row = (rows != null && i < rows.Count ? rows[i] : null);
+            IDictionary<string, object> row = this.safeDict(rows, i);
             string? action = this.safeStringLower(row, "action");
             if ((action != "buy") && (action != "sell"))
             {
@@ -3104,7 +3114,7 @@ public partial class myriad : PredictionExchange
         bool outcomeSelected = false;
         for (int i = 0; i < outcomes.Count; i++)
         {
-            object oc = outcomes[i];
+            IDictionary<string, object> oc = this.safeDict(outcomes, i);
             string? currentId = this.safeString(oc, "id", this.safeString(oc, "outcomeId"));
             string? currentTitle = this.safeString(oc, "title", this.safeString(oc, "label"));
             if (((outcomeId != null)) && ((currentId == outcomeId)))
@@ -3125,7 +3135,7 @@ public partial class myriad : PredictionExchange
         {
             for (int i = 0; i < chartsList.Count; i++)
             {
-                object chartObj = chartsList[i];
+                IDictionary<string, object> chartObj = this.safeDict(chartsList, i);
                 if ((this.safeString(chartObj, "timeframe") == bucketKey))
                 {
                     chart = chartObj;
@@ -3248,8 +3258,8 @@ public partial class myriad : PredictionExchange
             IList<object> grouped = (IList<object>)((key != null && outcomesByMarket.ContainsKey(key) ? outcomesByMarket[key] : null));
             for (int j = 0; j < (grouped?.Count ?? 0); j++)
             {
-                object outcomeObj = grouped[j];
-                Dictionary<string, object> ticker = this.parsePredictionTicker(response,((IDictionary<string, object>)outcomeObj));
+                IDictionary<string, object> outcomeObj = this.safeDict(grouped, j);
+                Dictionary<string, object> ticker = this.parsePredictionTicker(response, outcomeObj);
                 string? symbolKey = this.safeString(ticker, "outcome");
                 if ((symbolKey != null))
                 {
@@ -3499,7 +3509,7 @@ public partial class myriad : PredictionExchange
         int rawMarketsLength = (rawMarkets?.Count ?? 0);
         for (int i = 0; i < rawMarketsLength; i++)
         {
-            object raw = (rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null);
+            IDictionary<string, object> raw = this.safeDict(rawMarkets, i);
             Dictionary<string, object> m = this.parseMyriadMarket(raw);
             string? marketHandle = this.safeString(m, "market");
             if (((marketHandle != null)) && (((marketHandle != null) && seenMarketHandles.ContainsKey(marketHandle))))
@@ -3810,7 +3820,7 @@ public partial class myriad : PredictionExchange
             double? price = this.fromWei(this.safeString(change, "price"));
             double? amount = this.fromWei(this.safeString(change, "amount"));
             string? sideStr = this.safeString(change, "side");
-            object bookSide = (sideStr == "bid") ? (orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null) : (orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null);
+            ccxt.pro.IOrderBookSide bookSide = (sideStr == "bid") ? this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "bids") : this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "asks");
             (bookSide as IOrderBookSide).storeArray(new List<object>() {price, amount});
             orderbook["timestamp"] = ts;
             orderbook["datetime"] = this.iso8601(ts);
@@ -4410,7 +4420,7 @@ public partial class myriad : PredictionExchange
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -4418,14 +4428,14 @@ public partial class myriad : PredictionExchange
         string? apiGroup = ((string)(api != null && 0 < api.Count ? api[0] : null));
         IDictionary<string, object> baseUrls = this.urlsApi;
         string? baseUrl = this.safeString(baseUrls, apiGroup, (baseUrls != null && baseUrls.ContainsKey("myriad") ? baseUrls["myriad"] : null));
-        object url = (baseUrl == null ? null : baseUrl + "/" + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        string? url = (baseUrl == null ? null : baseUrl + "/" + this.implodeParams(path, parameters));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         if ((method == "GET"))
         {
             string querystring = this.urlencode(query);
             if (querystring != "")
             {
-                url = ((object)(url == null ? null : url + ("?" + querystring)));
+                url = (url == null ? null : url + ("?" + querystring));
             }
         }
         Dictionary<string, object> existingHeaders = new Dictionary<string, object>() {};
@@ -4438,7 +4448,7 @@ public partial class myriad : PredictionExchange
         string? bodyValue = null;
         if ((method != "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 bodyValue = this.json(query);
             }

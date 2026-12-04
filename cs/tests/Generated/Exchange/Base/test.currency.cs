@@ -20,7 +20,8 @@ public partial class testMainClass : BaseTest
         // todo: remove fee from empty
         List<object> emptyAllowedFor = new List<object>() {"name", "fee"};
         // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-        bool isNative = (((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) is false)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) is "emulated"));
+        bool isNative = (((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) is false))
+            && (!((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) is "emulated"));
         string? currencyType = exchange.safeString(entry, "type");
         if (isNative)
         {

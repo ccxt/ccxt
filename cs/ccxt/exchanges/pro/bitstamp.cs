@@ -952,7 +952,7 @@ public partial class bitstamp : ccxt.bitstamp
         IList<object> entries = cache;
         for (int i = 0; i < (entries?.Count ?? 0); i++)
         {
-            object entry = entries[i];
+            IDictionary<string, object> entry = this.safeDict(entries, i);
             string? entrySymbol = this.safeString(entry, "symbol");
             if (!this.inArray(entrySymbol, symbols))
             {
@@ -1019,7 +1019,7 @@ public partial class bitstamp : ccxt.bitstamp
             string? key = ((string)keys[i]);
             if (channel.IndexOf(key, StringComparison.Ordinal) > -1)
             {
-                object method = (key != null && methods.ContainsKey(key) ? methods[key] : null);
+                Delegate method = this.safeValue<Delegate>(methods, key);
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message});
             }
         }

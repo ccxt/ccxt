@@ -2213,14 +2213,14 @@ public partial class zebpay : Exchange
         };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? bodySigned = null;
         Dictionary<string, object> headersSigned = null;
-        object paramsOmitted = this.omit(parameters, "defaultType");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "defaultType");
         bool isV1 = path.IndexOf("v1/", StringComparison.Ordinal) > -1;
         string marketType = "spot";
         if (isV1)
@@ -2236,20 +2236,20 @@ public partial class zebpay : Exchange
         string suffix = "";
         string timestamp = this.milliseconds().ToString();
         string signature = "";
-        object query = this.omit(paramsOmitted, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(paramsOmitted, this.extractParams(path));
         string? access = ((string)(api != null && 0 < api.Count ? api[0] : null));
         if (access == "public")
         {
             if ((method == "GET") || (method == "DELETE"))
             {
-                if (((new List<object>(((IDictionary<string,object>)query).Keys)).Count != 0))
+                if (((new List<object>(query.Keys)).Count != 0))
                 {
                     suffix = ("?" + this.urlencode(query));
                 }
             } else
             {
                 string? priceType = this.safeString(paramsOmitted, "priceType");
-                object paramsBody = this.omit(paramsOmitted, "priceType");
+                Dictionary<string, object> paramsBody = this.omit(paramsOmitted, "priceType");
                 if ((priceType != null))
                 {
                     suffix = ("?" + this.urlencode(new Dictionary<string, object>() {

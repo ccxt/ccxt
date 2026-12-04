@@ -1351,7 +1351,7 @@ public partial class phemex : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < (products?.Count ?? 0); i++)
         {
-            object market = products[i];
+            IDictionary<string, object> market = this.safeDict(products, i);
             string? type = this.safeStringLower(market, "type");
             if ((type == "perpetual") || (type == "perpetualv2") || (type == "perpetualpilot"))
             {
@@ -1487,7 +1487,7 @@ public partial class phemex : Exchange
         List<object> sides = new List<object>() {bidsKey, asksKey};
         for (int i = 0; i < (sides?.Count ?? 0); i++)
         {
-            object side = sides[i];
+            string? side = this.safeValue<string>(sides, i);
             List<object> orders = new List<object>() {};
             List<object> bidasks = this.safeList(orderbook, side, new List<object>() {});
             for (int k = 0; k < bidasks.Count; k++)
@@ -5346,19 +5346,19 @@ public partial class phemex : Exchange
         return tiers;
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string requestPath = ("/" + this.implodeParams(path, parameters));
         string url = requestPath;
         string queryString = "";
         if (((method == "GET")) || ((method == "DELETE")) || ((method == "PUT")) || (url == "/positions/assign"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 queryString = this.urlencodeWithArrayRepeat(query);
                 url = url + ("?" + queryString);

@@ -1073,13 +1073,13 @@ public partial class htx : ccxt.htx
             baseId = this.safeString(market, "baseId");
         }
         string? prefix = orderType;
-        object messageHash = prefix;
-        object channel = (prefix == null ? null : prefix + "." + "*");
+        string? messageHash = prefix;
+        string? channel = (prefix == null ? null : prefix + "." + "*");
         if ((subType == "linear"))
         {
             // USDT Margined Contracts Example: LTC/USDT:USDT
             string? marginMode = this.safeString(paramsOmitted, "margin", "cross");
-            object marginPrefix = prefix;
+            string? marginPrefix = prefix;
             if (marginMode == "cross")
             {
                 marginPrefix = (prefix == null ? null : prefix + "_cross");
@@ -1092,7 +1092,7 @@ public partial class htx : ccxt.htx
                 channel = marketTopic;
             } else
             {
-                channel = ((object)(marginPrefix == null ? null : marginPrefix + "." + "*"));
+                channel = (marginPrefix == null ? null : marginPrefix + "." + "*");
             }
         } else if ((type == "future"))
         {
@@ -1869,7 +1869,7 @@ public partial class htx : ccxt.htx
             { "isV5", isV5Linear },
             { "margin", marginMode },
         };
-        object newPositions = await this.subscribePrivate<object>(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        IList<object> newPositions = await this.subscribePrivate<IList<object>>(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -2509,7 +2509,7 @@ public partial class htx : ccxt.htx
         {
             for (int i = 0; i < (messageHashes?.Count ?? 0); i++)
             {
-                object unsubHash = messageHashes[i];
+                string? unsubHash = this.safeValue<string>(messageHashes, i);
                 string? subHash = ((string)(subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null));
                 this.cleanUnsubscription(client, subHash, unsubHash);
             }

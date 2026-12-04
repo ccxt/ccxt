@@ -2286,7 +2286,7 @@ public partial class aster : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object response = await this.fapiPublicGetV3PremiumIndex(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("fapiPublicGetV3PremiumIndex", this.extend(request, parameters));
         //
         //     {
         //         "symbol": "BTCUSDT",
@@ -3312,7 +3312,7 @@ public partial class aster : Exchange
                 {
                     string? quoteOrderQtyNew = this.safeString2(parameters, "quoteOrderQty", "cost");
                     IDictionary<string, object> marketPrecision = this.safeDict(market, "precision", new Dictionary<string, object>() {});
-                    object precision = (marketPrecision != null && marketPrecision.ContainsKey("price") ? marketPrecision["price"] : null);
+                    double? precision = this.safeNumber(marketPrecision, "price");
                     if ((quoteOrderQtyNew != null))
                     {
                         request["quoteOrderQty"] = this.decimalToPrecision(quoteOrderQtyNew, TRUNCATE, precision, this.precisionMode);

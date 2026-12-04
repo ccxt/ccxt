@@ -162,6 +162,11 @@ public partial class okx : ccxt.okx
         return await this.watchMultiple(url, messageHashes, request, messageHashes);
     }
 
+    protected async Task<T> subscribeMultipleTyped<T>(string access, string? channel, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.subscribeMultiple(access, channel, symbols, parameters));
+    }
+
     public async virtual Task<T> subscribe<T>(string access, string? messageHash, object channel, string? symbol, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -406,7 +411,7 @@ public partial class okx : ccxt.okx
         }
         string? symbolValue = this.symbol(symbol);
         ccxt.FundingRates fr = await this.WatchFundingRates(new List<object>() {symbolValue}, parameters);
-        return ((symbolValue) is string _fk403 && fr.fundingRates != null && fr.fundingRates.TryGetValue(_fk403, out var _fv403) ? _fv403 : default(ccxt.FundingRate));
+        return ((symbolValue) is string _fk408 && fr.fundingRates != null && fr.fundingRates.TryGetValue(_fk408, out var _fv408) ? _fv408 : default(ccxt.FundingRate));
     }
 
     /**
@@ -561,7 +566,7 @@ public partial class okx : ccxt.okx
         (string?, IDictionary<string, object>) channelparamsChannelVariable = this.handleOptionStringAndParams(parameters, "watchTickers", "channel", "tickers");
         string? channel = channelparamsChannelVariable.Item1;
         IDictionary<string, object> paramsChannel = (channelparamsChannelVariable.Item2);
-        object newTickers = await this.subscribeMultiple("public", channel, symbolsNormalized, paramsChannel);
+        Dictionary<string, object> newTickers = await this.subscribeMultipleTyped<Dictionary<string, object>>("public", channel, symbolsNormalized, paramsChannel);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(newTickers);
@@ -616,7 +621,7 @@ public partial class okx : ccxt.okx
         (string?, IDictionary<string, object>) channelparamsChannelVariable = this.handleOptionStringAndParams(parameters, "watchMarkPrices", "channel", "mark-price");
         string? channel = channelparamsChannelVariable.Item1;
         IDictionary<string, object> paramsChannel = (channelparamsChannelVariable.Item2);
-        object newTickers = await this.subscribeMultiple("public", channel, symbolsNormalized, paramsChannel);
+        Dictionary<string, object> newTickers = await this.subscribeMultipleTyped<Dictionary<string, object>>("public", channel, symbolsNormalized, paramsChannel);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(newTickers);

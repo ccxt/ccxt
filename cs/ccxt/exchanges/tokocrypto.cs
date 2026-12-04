@@ -2082,7 +2082,7 @@ public partial class tokocrypto : Exchange
             if ((side == "buy"))
             {
                 IDictionary<string, object> marketPrecision = this.safeDict(market, "precision", new Dictionary<string, object>() {});
-                object precision = (marketPrecision != null && marketPrecision.ContainsKey("price") ? marketPrecision["price"] : null);
+                double? precision = this.safeNumber(marketPrecision, "price");
                 object quoteAmount = null;
                 bool? createMarketBuyOrderRequiresPrice = true;
                 (bool?, IDictionary<string, object>) createMarketBuyOrderRequiresPriceparamsRequestVariable = this.handleOptionBoolAndParams(paramsRequest, "createOrder", "createMarketBuyOrderRequiresPrice", true);
@@ -3114,7 +3114,7 @@ public partial class tokocrypto : Exchange
             Int64? limit = this.safeInteger(paramsDict, "limit");
             for (int i = 0; i < byLimit.Count; i++)
             {
-                object entry = byLimit[i];
+                List<object> entry = this.safeList(byLimit, i);
                 Int64? entryLimit = this.safeInteger(entry, 0);
                 if (((limit != null)) && ((entryLimit != null)) && (limit.Value <= entryLimit.Value))
                 {

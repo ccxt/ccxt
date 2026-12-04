@@ -1037,7 +1037,7 @@ public partial class woofipro : Exchange
         Dictionary<string, object> indexedChains = this.indexBy(chainRows, "chain_id");
         for (int i = 0; i < tokenRows.Count; i++)
         {
-            object token = tokenRows[i];
+            IDictionary<string, object> token = this.safeDict(tokenRows, i);
             Dictionary<string, object> parsed = this.parseCurrency(new Dictionary<string, object>() {
                 { "_token", token },
                 { "_indexedChains", indexedChains },
@@ -1539,7 +1539,7 @@ public partial class woofipro : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < rows.Count; i++)
         {
-            object row = rows[i];
+            IDictionary<string, object> row = this.safeDict(rows, i);
             string? marketId = this.safeString(row, "symbol", "");
             if (((this.markets_by_id == null)) || !(((marketId != null) && this.markets_by_id.ContainsKey(marketId))))
             {
@@ -1663,7 +1663,7 @@ public partial class woofipro : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < rows.Count; i++)
         {
-            object row = rows[i];
+            IDictionary<string, object> row = this.safeDict(rows, i);
             string? marketId = this.safeString(row, "symbol", "");
             if (((this.markets_by_id == null)) || !(((marketId != null) && this.markets_by_id.ContainsKey(marketId))))
             {
@@ -4113,7 +4113,7 @@ public partial class woofipro : Exchange
             string ts = this.nonce().ToString();
             url = url + pathWithParams;
             bool hasKeyPrefix = this.apiKey.IndexOf("ed25519:", StringComparison.Ordinal) >= 0;
-            object apiKey = hasKeyPrefix ? this.apiKey : (("ed25519:" + this.apiKey));
+            string apiKey = hasKeyPrefix ? this.apiKey : (("ed25519:" + this.apiKey));
             Dictionary<string, object> authHeaders = new Dictionary<string, object>() {
                 { "orderly-account-id", this.accountId },
                 { "orderly-key", apiKey },
@@ -4138,10 +4138,10 @@ public partial class woofipro : Exchange
                     requestBody = "";
                 }
             }
-            object secret = this.secret;
+            string? secret = this.secret;
             if (this.secret.IndexOf("ed25519:", StringComparison.Ordinal) >= 0)
             {
-                List<object> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList<object>();
+                List<string> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList();
                 secret = (parts != null && 1 < parts.Count ? parts[1] : null);
             }
             string signature = eddsa(auth, this.base58ToBinary(secret), ed25519);

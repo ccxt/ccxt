@@ -1548,10 +1548,10 @@ public partial class dydx : Exchange
         string? amountStr = this.amountToPrecision(symbol, amount);
         string? priceStr = this.priceToPrecision(symbol, price);
         IDictionary<string, object> marketInfo = this.safeDict(market, "info", new Dictionary<string, object>() {});
-        object atomicResolution = (marketInfo != null && marketInfo.ContainsKey("atomicResolution") ? marketInfo["atomicResolution"] : null);
+        string? atomicResolution = this.safeString(marketInfo, "atomicResolution");
         string? quantumScale = this.pow("10", Precise.stringNeg(atomicResolution));
         string? quantums = Precise.stringMul(amountStr, quantumScale);
-        object quantumConversionExponent = (marketInfo != null && marketInfo.ContainsKey("quantumConversionExponent") ? marketInfo["quantumConversionExponent"] : null);
+        string? quantumConversionExponent = this.safeString(marketInfo, "quantumConversionExponent");
         string? priceScale = this.pow("10", Precise.stringSub(Precise.stringSub(atomicResolution, quantumConversionExponent), "-6"));
         string? subticks = Precise.stringMul(priceStr, priceScale);
         int clientMetadata = 0;
@@ -1620,7 +1620,7 @@ public partial class dydx : Exchange
         }
         Int64? latestBlockHeight = this.safeInteger(paramsSubAccountId, "latestBlockHeight");
         Int64? goodTillBlock = this.safeInteger(paramsSubAccountId, "goodTillBlock");
-        object goodTillBlockTime = null;
+        Int64? goodTillBlockTime = null;
         int goodTillBlockTimeInSeconds = 2592000;
         // default is 30 days
         (Int64?, object) goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable = this.handleOptionIntegerAndParams(paramsSubAccountId, "createOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds);
@@ -1771,7 +1771,7 @@ public partial class dydx : Exchange
         });
         List<object> orderRequestRes = this.createOrderRequest(symbol, type, side, amount, price, newParams);
         Dictionary<string, object> orderId = ((Dictionary<string, object>)(orderRequestRes != null && 0 < orderRequestRes.Count ? orderRequestRes[0] : null));
-        object orderRequest = (orderRequestRes != null && 1 < orderRequestRes.Count ? orderRequestRes[1] : null);
+        IDictionary<string, object> orderRequest = this.safeDict(orderRequestRes, 1);
         string? chainName = this.safeString(this.options, "chainName");
         string? privateKey = this.safeString(credentials, "privateKey", "");
         string? signedTx = this.signDydxTx(privateKey, orderRequest, "", chainName, account, null);
@@ -1847,7 +1847,7 @@ public partial class dydx : Exchange
         (Int64?, object) goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable = this.handleOptionIntegerAndParams(paramsOmitted, "cancelOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds);
         Int64? goodTillBlockTimeInSecondsOption = goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable.Item1;
         IDictionary<string, object> paramsGoodTillBlockTimeInSeconds = ((IDictionary<string, object>)goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable.Item2);
-        object goodTillBlockTime = null;
+        Int64? goodTillBlockTime = null;
         int defaultOrderFlags = isTrigger == true ? 32 : 64;
         Int64? orderFlags = this.safeInteger(paramsGoodTillBlockTimeInSeconds, "orderFlags", defaultOrderFlags);
         (Int64?, object) subAccountIdOptionVariable = this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, "cancelOrder", "subAccountId", 0);
@@ -2860,7 +2860,7 @@ public partial class dydx : Exchange
         throw new ArgumentsRequired ((this.id + " getWalletAddress() requires a wallet address. Set `walletAddress` or `dydxAccount` in exchange options.")) ;
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> section = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> section, string method, Dictionary<string, object> parameters)
     {
         section ??= new List<object>();
         method ??= "GET";
@@ -2874,7 +2874,7 @@ public partial class dydx : Exchange
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
         string url = ((apiUrl + "/") + pathWithParams);
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> paramsSorted = this.keysort(paramsOmitted);
         if ((method == "GET"))
         {

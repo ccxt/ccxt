@@ -1112,10 +1112,10 @@ public partial class coinspot : Exchange
         string? requestBody = null;
         int apiLength = (api?.Count ?? 0);
         bool isVersionedApi = apiLength > 1;
-        object accessType = (api != null && 0 < api.Count ? api[0] : null);
+        string? accessType = this.safeString(api, 0);
         if (isVersionedApi)
         {
-            accessType = (api != null && 1 < api.Count ? api[1] : null);
+            accessType = this.safeString(api, 1);
         }
         string endpoint = ("/" + this.implodeParams(path, parameters));
         string fullPath = endpoint;
@@ -1129,7 +1129,7 @@ public partial class coinspot : Exchange
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
         string url = (apiUrl + fullPath);
-        if ((accessType is "private"))
+        if ((accessType == "private"))
         {
             this.checkRequiredCredentials();
             // coinspot requires an increasing nonce

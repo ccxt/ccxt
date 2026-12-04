@@ -1595,7 +1595,7 @@ public partial class interactivebrokers : Exchange
         List<object> positionAssetClasses = this.safeList(balanceOptions, "positionAssetClasses", new List<object>() {"CRYPTO"});
         for (int i = 0; i < positions.Count; i++)
         {
-            object position = positions[i];
+            IDictionary<string, object> position = this.safeDict(positions, i);
             // portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
             string? assetClass = this.safeString2(position, "secType", "assetClass");
             if (!this.inArray(assetClass, positionAssetClasses))
@@ -1615,7 +1615,7 @@ public partial class interactivebrokers : Exchange
         Dictionary<string, object> used = new Dictionary<string, object>() {};
         for (int i = 0; i < orders.Count; i++)
         {
-            object order = orders[i];
+            IDictionary<string, object> order = this.safeDict(orders, i);
             string? status = this.parseOrderStatus(this.safeString2(order, "status", "order_status"));
             if (status != "open")
             {
@@ -1917,7 +1917,7 @@ public partial class interactivebrokers : Exchange
             List<object> secdefs = this.safeList(responses[i], "secdef", new List<object>() {});
             for (int j = 0; j < secdefs.Count; j++)
             {
-                object secdef = secdefs[j];
+                IDictionary<string, object> secdef = this.safeDict(secdefs, j);
                 string? conid = this.safeString(secdef, "conid", "");
                 IDictionary<string, object> entry = this.safeDict(plainEntries, conid);
                 entries.Add(this.extend(entry, secdef));
@@ -1944,8 +1944,8 @@ public partial class interactivebrokers : Exchange
         List<object> fxResults = new List<object>(await Task.WhenAll(promises));
         for (int i = 0; i < (fxResults?.Count ?? 0); i++)
         {
-            object pairsResponse = fxResults[i];
-            object fxCurrency = (forexCurrencies != null && i < forexCurrencies.Count ? forexCurrencies[i] : null);
+            IDictionary<string, object> pairsResponse = this.safeDict(fxResults, i);
+            string? fxCurrency = this.safeString(forexCurrencies, i);
             List<object> pairs = this.safeList(pairsResponse, fxCurrency, new List<object>() {});
             for (int j = 0; j < pairs.Count; j++)
             {
@@ -1984,7 +1984,7 @@ public partial class interactivebrokers : Exchange
             List<object> result = this.safeList(results, i, new List<object>() {});
             for (int j = 0; j < result.Count; j++)
             {
-                object entry = result[j];
+                IDictionary<string, object> entry = this.safeDict(result, j);
                 List<object> sections = this.safeList(entry, "sections", new List<object>() {});
                 for (int k = 0; k < sections.Count; k++)
                 {
@@ -2029,7 +2029,7 @@ public partial class interactivebrokers : Exchange
                 { "type", scanTypes[i] },
                 { "filter", new List<object>() {} },
             };
-            object response = await this.marketsEndpointCall(request, "webapiPostV1ApiIserverScannerRun", new Dictionary<string, object>() {});
+            Dictionary<string, object> response = await this.marketsEndpointCallTyped<Dictionary<string, object>>(request, "webapiPostV1ApiIserverScannerRun", new Dictionary<string, object>() {});
             //
             //     {
             //         "contracts": [
@@ -2051,7 +2051,7 @@ public partial class interactivebrokers : Exchange
             List<object> contracts = this.safeList(response, "contracts", new List<object>() {});
             for (int j = 0; j < contracts.Count; j++)
             {
-                object contract = contracts[j];
+                IDictionary<string, object> contract = this.safeDict(contracts, j);
                 string? listingExchange = this.safeString(contract, "listing_exchange");
                 string? symbol = this.safeString(contract, "symbol");
                 if (((symbol != null)) && (listingExchange == "COINDERIV") && !this.inArray(symbol, result))
@@ -2098,7 +2098,7 @@ public partial class interactivebrokers : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbols", joined },
         };
-        object response = await this.marketsEndpointCall(this.extend(request, parameters), "webapiGetV1ApiTrsrvFutures", new Dictionary<string, object>() {});
+        Dictionary<string, object> response = await this.marketsEndpointCallTyped<Dictionary<string, object>>(this.extend(request, parameters), "webapiGetV1ApiTrsrvFutures", new Dictionary<string, object>() {});
         //
         //     {
         //         "MBT": [
@@ -2122,7 +2122,7 @@ public partial class interactivebrokers : Exchange
             List<object> contracts = this.safeList(response, symbols[i], new List<object>() {});
             for (int j = 0; j < contracts.Count; j++)
             {
-                object contract = contracts[j];
+                IDictionary<string, object> contract = this.safeDict(contracts, j);
                 string? conid = this.safeString(contract, "conid");
                 if ((conid != null))
                 {
@@ -2149,7 +2149,7 @@ public partial class interactivebrokers : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < (markets?.Count ?? 0); i++)
         {
-            object market = markets[i];
+            IDictionary<string, object> market = this.safeDict(markets, i);
             string? parsedType = this.safeString(market, "type");
             if (withSwaps && (parsedType == "swap"))
             {
@@ -2192,7 +2192,7 @@ public partial class interactivebrokers : Exchange
             List<object> cfds = this.safeList(responses, i, new List<object>() {});
             for (int j = 0; j < cfds.Count; j++)
             {
-                object cfd = cfds[j];
+                IDictionary<string, object> cfd = this.safeDict(cfds, j);
                 string conid = this.safeString(cfd, "conid");
                 entries[(string)conid] = cfd;
             }
@@ -2534,7 +2534,7 @@ public partial class interactivebrokers : Exchange
             List<object> contracts = this.safeList(contractResults, i, new List<object>() {});
             for (int j = 0; j < contracts.Count; j++)
             {
-                object contract = contracts[j];
+                IDictionary<string, object> contract = this.safeDict(contracts, j);
                 string? conid = this.safeString(contract, "conid");
                 if ((conid != null))
                 {
@@ -2591,7 +2591,7 @@ public partial class interactivebrokers : Exchange
             //
             for (int k = 0; k < (stocks?.Count ?? 0); k++)
             {
-                object stock = stocks[k];
+                IDictionary<string, object> stock = this.safeDict(stocks, k);
                 string? stockConid = this.safeString(stock, "conid");
                 if ((stockConid != null))
                 {
@@ -2658,6 +2658,11 @@ public partial class interactivebrokers : Exchange
             }
         }
         return null;
+    }
+
+    protected async Task<T> marketsEndpointCallTyped<T>(IDictionary<string, object> request, string ep, object defaultValue = null)
+    {
+        return (T)(await this.marketsEndpointCall(request, ep, defaultValue));
     }
 
     public override Dictionary<string, object> parseMarket(object market)
@@ -3032,7 +3037,7 @@ public partial class interactivebrokers : Exchange
         IDictionary<string, object> cryptoCmeFutureSymbols = this.safeDict(options, "cryptoCmeFutureSymbols", new Dictionary<string, object>() {});
         IDictionary<string, object> cryptoCboeFutureSymbols = this.safeDict(options, "cryptoCboeFutureSymbols", new Dictionary<string, object>() {});
         string microNanoPrefix = "";
-        object bs = this.safeCurrencyCode(baseTickerId);
+        string? bs = this.safeCurrencyCode(baseTickerId);
         string? contractSize = null;
         Int64? expiry = null;
         if (isFut)
@@ -3070,7 +3075,9 @@ public partial class interactivebrokers : Exchange
             contractSize = this.safeString(market, "multiplier"); // 0.1 BTC for MBT, 5 BTC for BRR
             if ((expirationDate != null))
             {
-                string expiryDatetime = (((((((expirationDate == null) ? null : expirationDate.Substring(0, Math.Min(4, expirationDate.Length))) + "-") + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(4, expirationDate.Length), Math.Min(6, expirationDate.Length) - Math.Min(4, expirationDate.Length)))) + "-") + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(6, expirationDate.Length), Math.Min(8, expirationDate.Length) - Math.Min(6, expirationDate.Length)))) + "T00:00:00Z");
+                string expiryDatetime = (((((((expirationDate == null) ? null : expirationDate.Substring(0, Math.Min(4, expirationDate.Length))) + "-")
+                    + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(4, expirationDate.Length), Math.Min(6, expirationDate.Length) - Math.Min(4, expirationDate.Length)))) + "-")
+                    + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(6, expirationDate.Length), Math.Min(8, expirationDate.Length) - Math.Min(6, expirationDate.Length)))) + "T00:00:00Z");
                 expiry = this.parse8601(expiryDatetime);
             }
         } else if (isBond)
@@ -3080,12 +3087,12 @@ public partial class interactivebrokers : Exchange
             string? coupon = this.safeString(market, "coupon", ""); // "No Coupon" for bills and strips
             if ((coupon != "") && (((coupon?.IndexOf(" ", StringComparison.Ordinal) ?? -1) == -1)))
             {
-                bs = ((object)(bs == null ? null : bs + "-" + coupon));
+                bs = (bs == null ? null : bs + "-" + coupon);
             }
             string? maturityDate = this.safeString(market, "maturityDate"); // 20270131
             if ((maturityDate != null))
             {
-                bs = ((object)(bs == null ? null : bs + "-" + ((maturityDate == null) ? null : maturityDate.Substring(Math.Min(2, maturityDate.Length), Math.Min(8, maturityDate.Length) - Math.Min(2, maturityDate.Length)))));
+                bs = (bs == null ? null : bs + "-" + ((maturityDate == null) ? null : maturityDate.Substring(Math.Min(2, maturityDate.Length), Math.Min(8, maturityDate.Length) - Math.Min(2, maturityDate.Length))));
             }
         } else if (isStock || isCfd)
         {
@@ -3103,17 +3110,17 @@ public partial class interactivebrokers : Exchange
                 contractSize = this.safeString(this.options, "defaultContractSize", "1");
             }
         }
-        object symbol = ((object)(bs == null ? null : bs + "." + microNanoPrefix + listingExchange + "/" + quote)); // specific to IBKR
+        string? symbol = (bs == null ? null : bs + "." + microNanoPrefix + listingExchange + "/" + quote); // specific to IBKR
         string? settleId = null;
         string? settle = null;
         if (isContract)
         {
             settleId = quoteId;
             settle = quote;
-            symbol = ((object)(bs == null ? null : bs + "." + microNanoPrefix + listingExchange + "/" + quote + ":" + settle));
+            symbol = (bs == null ? null : bs + "." + microNanoPrefix + listingExchange + "/" + quote + ":" + settle);
             if (isFuture)
             {
-                symbol = ((object)(bs == null ? null : bs + "." + microNanoPrefix + listingExchange + "/" + quote + ":" + settle + "-" + (string)(object)(this.yymmdd(expiry))));
+                symbol = (bs == null ? null : bs + "." + microNanoPrefix + listingExchange + "/" + quote + ":" + settle + "-" + (string)(object)(this.yymmdd(expiry)));
             }
         }
         string marketType = "spot";
@@ -4653,7 +4660,11 @@ public partial class interactivebrokers : Exchange
         if (((timestamp == null)) && ((orderTime != null)))
         {
             // YYMMDDhhmmss in UTC
-            string datetime = (((((((((((("20" + ((orderTime == null) ? null : orderTime.Substring(0, Math.Min(2, orderTime.Length)))) + "-") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(2, orderTime.Length), Math.Min(4, orderTime.Length) - Math.Min(2, orderTime.Length)))) + "-") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(4, orderTime.Length), Math.Min(6, orderTime.Length) - Math.Min(4, orderTime.Length)))) + "T") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(6, orderTime.Length), Math.Min(8, orderTime.Length) - Math.Min(6, orderTime.Length)))) + ":") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(8, orderTime.Length), Math.Min(10, orderTime.Length) - Math.Min(8, orderTime.Length)))) + ":") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(10, orderTime.Length), Math.Min(12, orderTime.Length) - Math.Min(10, orderTime.Length)))) + "Z");
+            string datetime = (((((((((((("20" + ((orderTime == null) ? null : orderTime.Substring(0, Math.Min(2, orderTime.Length)))) + "-") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(2, orderTime.Length), Math.Min(4, orderTime.Length) - Math.Min(2, orderTime.Length)))) + "-")
+                + ((orderTime == null) ? null : orderTime.Substring(Math.Min(4, orderTime.Length), Math.Min(6, orderTime.Length) - Math.Min(4, orderTime.Length)))) + "T")
+                + ((orderTime == null) ? null : orderTime.Substring(Math.Min(6, orderTime.Length), Math.Min(8, orderTime.Length) - Math.Min(6, orderTime.Length)))) + ":")
+                + ((orderTime == null) ? null : orderTime.Substring(Math.Min(8, orderTime.Length), Math.Min(10, orderTime.Length) - Math.Min(8, orderTime.Length)))) + ":")
+                + ((orderTime == null) ? null : orderTime.Substring(Math.Min(10, orderTime.Length), Math.Min(12, orderTime.Length) - Math.Min(10, orderTime.Length)))) + "Z");
             timestamp = this.parse8601(datetime);
         }
         string? rawType = this.safeString2(order, "origOrderType", "order_type");
@@ -5247,10 +5258,10 @@ public partial class interactivebrokers : Exchange
      */
     public virtual string? ibkrGatewayBaseUrl(string baseUrl, string gatewayUrl)
     {
-        object gateway = gatewayUrl;
-        if (!((string)gateway).EndsWith("/"))
+        string? gateway = gatewayUrl;
+        if (!gateway.EndsWith("/"))
         {
-            gateway = ((object)(gateway == null ? null : gateway + "/"));
+            gateway = (gateway == null ? null : gateway + "/");
         }
         string prefix = "https://api.ibkr.com/";
         if (baseUrl.StartsWith(prefix))

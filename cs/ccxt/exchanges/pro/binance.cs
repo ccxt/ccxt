@@ -453,9 +453,9 @@ public partial class binance : ccxt.binance
         {
             firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         }
-        List<object> resolvedAuth = this.resolveAuthType("watchLiquidationsForSymbols", firstMarket, parameters);
-        string? type = ((string)(resolvedAuth != null && 0 < resolvedAuth.Count ? resolvedAuth[0] : null));
-        object paramsValue = (resolvedAuth != null && 2 < resolvedAuth.Count ? resolvedAuth[2] : null);
+        (string?, string?, IDictionary<string, object>) resolvedAuth = this.resolveAuthType("watchLiquidationsForSymbols", firstMarket, parameters);
+        string? type = resolvedAuth.Item1;
+        IDictionary<string, object> paramsValue = resolvedAuth.Item3;
         // the spot check runs on the RESOLVED type: a spot default combined
         // with a linear or inverse defaultSubType means the caller wants the
         // matching derivatives stream, so the rewrite is allowed to route it
@@ -689,10 +689,10 @@ public partial class binance : ccxt.binance
                 messageHashes.Add(("myLiquidations::" + symbol));
             }
         }
-        var typesubTypeparamsValueVariable = this.resolveAuthType("watchMyLiquidationsForSymbols", market, parameters);
-        string? type = (string)typesubTypeparamsValueVariable[0];
-        string? subType = (string)typesubTypeparamsValueVariable[1];
-        var paramsValue = typesubTypeparamsValueVariable[2];
+        (string?, string?, IDictionary<string, object>) typesubTypeparamsValueVariable = this.resolveAuthType("watchMyLiquidationsForSymbols", market, parameters);
+        string? type = typesubTypeparamsValueVariable.Item1;
+        string? subType = typesubTypeparamsValueVariable.Item2;
+        IDictionary<string, object> paramsValue = typesubTypeparamsValueVariable.Item3;
         // hand the resolved type forward: the helper already omitted type and
         // subType from params, so a bare authenticate would re-derive from
         // options.defaultType and seed a different bucket than the listenKey
@@ -1365,7 +1365,7 @@ public partial class binance : ccxt.binance
         // handle list of symbols
         for (int i = 0; i < symbols.Count; i++)
         {
-            object symbol = symbols[i];
+            string? symbol = this.safeValue<string>(symbols, i);
             if (!((this.orderbooks != null && symbol is string inOpKey0 && this.orderbooks.ContainsKey(inOpKey0))))
             {
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
@@ -1413,7 +1413,7 @@ public partial class binance : ccxt.binance
         {
             for (int j = 0; j < (messageHashes?.Count ?? 0); j++)
             {
-                object unsubHash = messageHashes[j];
+                string? unsubHash = this.safeValue<string>(messageHashes, j);
                 string? subHash = this.safeString(subMessageHashes, j, "");
                 this.cleanUnsubscription(client, subHash, unsubHash);
             }
@@ -1965,7 +1965,7 @@ public partial class binance : ccxt.binance
             List<object> stockMessageHashes = new List<object>() {};
             for (int i = 0; i < (symbolsAndTimeframes?.Count ?? 0); i++)
             {
-                object stockSymAndTf = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
+                List<object> stockSymAndTf = this.safeList(symbolsAndTimeframes, i);
                 string? stockSymbolString = this.symbol(this.safeString(stockSymAndTf, 0, ""));
                 Dictionary<string, object> stockMarket = this.market(stockSymbolString);
                 string? stockTicker = this.safeString2(stockMarket, "base", "id");
@@ -2019,7 +2019,7 @@ public partial class binance : ccxt.binance
         List<object> subscribeHashes = new List<object>() {};
         for (int i = 0; i < (symbolsAndTimeframes?.Count ?? 0); i++)
         {
-            object symAndTf = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
+            List<object> symAndTf = this.safeList(symbolsAndTimeframes, i);
             string? symbolString = this.safeString(symAndTf, 0, "");
             string? timeframeString = this.safeString(symAndTf, 1, "");
             string? interval = this.safeString(this.timeframes, timeframeString, timeframeString);
@@ -2118,7 +2118,7 @@ public partial class binance : ccxt.binance
         List<object> messageHashes = new List<object>() {};
         for (int i = 0; i < (symbolsAndTimeframes?.Count ?? 0); i++)
         {
-            object symAndTf = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
+            List<object> symAndTf = this.safeList(symbolsAndTimeframes, i);
             string? symbolString = this.safeString(symAndTf, 0, "");
             string? timeframeString = this.safeString(symAndTf, 1, "");
             string? interval = this.safeString(this.timeframes, timeframeString, timeframeString);
@@ -2513,7 +2513,7 @@ public partial class binance : ccxt.binance
         (string?, IDictionary<string, object>) channelNameparamsNameVariable = this.handleOptionStringAndParams(parameters, "watchMarkPrices", "name", "markPrice");
         string? channelName = channelNameparamsNameVariable.Item1;
         IDictionary<string, object> paramsName = (channelNameparamsNameVariable.Item2);
-        object newTickers = await this.watchMultiTickerHelper("watchMarkPrices", channelName, symbols, paramsName);
+        Dictionary<string, object> newTickers = await this.watchMultiTickerHelperTyped<Dictionary<string, object>>("watchMarkPrices", channelName, symbols, paramsName);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(newTickers);
@@ -2557,7 +2557,7 @@ public partial class binance : ccxt.binance
                 throw new ArgumentsRequired ((this.id + " watchTickers() with stock stream requires symbols")) ;
             }
             IList<object> stockSymbols = this.marketSymbols(symbols, null, false, false, true);
-            object stockResult = await this.watchStockMarketStream(new List<object>() {"price"}, new List<object>() {"stock:price"}, paramsStock);
+            Dictionary<string, object> stockResult = await this.watchStockMarketStreamTyped<Dictionary<string, object>>(new List<object>() {"price"}, new List<object>() {"stock:price"}, paramsStock);
             if (this.newUpdates)
             {
                 return ccxt.BaseExchange.ToTickers(stockResult);
@@ -2571,7 +2571,7 @@ public partial class binance : ccxt.binance
         {
             throw new BadRequest ((this.id + " deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead")) ;
         }
-        object newTickers = await this.watchMultiTickerHelper("watchTickers", channelName, symbols, paramsName);
+        Dictionary<string, object> newTickers = await this.watchMultiTickerHelperTyped<Dictionary<string, object>>("watchTickers", channelName, symbols, paramsName);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(newTickers);
@@ -2728,7 +2728,7 @@ public partial class binance : ccxt.binance
                 stockStreams.Add((stockTicker + "@quote"));
                 stockMessageHashes.Add(("stock:quote:" + (stockSymbols[i])));
             }
-            object stockResult = await this.watchStockMarketStream(stockStreams, stockMessageHashes, paramsStock);
+            Dictionary<string, object> stockResult = await this.watchStockMarketStreamTyped<Dictionary<string, object>>(stockStreams, stockMessageHashes, paramsStock);
             if (this.newUpdates)
             {
                 return ccxt.BaseExchange.ToTickers(stockResult);
@@ -2736,7 +2736,7 @@ public partial class binance : ccxt.binance
             return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", stockSymbols));
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, false, true);
-        object result = await this.watchMultiTickerHelper("watchBidsAsks", "bookTicker", symbolsNormalized, paramsStock);
+        Dictionary<string, object> result = await this.watchMultiTickerHelperTyped<Dictionary<string, object>>("watchBidsAsks", "bookTicker", symbolsNormalized, paramsStock);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(result);
@@ -2744,7 +2744,7 @@ public partial class binance : ccxt.binance
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized));
     }
 
-    public async virtual Task<object> watchMultiTickerHelper(string methodName, object channelName, IList<object>? symbols = null, IDictionary<string, object>? parameters = null, bool? isUnsubscribe = null)
+    public async virtual Task<object> watchMultiTickerHelper(string methodName, string? channelName, IList<object>? symbols = null, IDictionary<string, object>? parameters = null, bool? isUnsubscribe = null)
     {
         parameters ??= new Dictionary<string, object>();
         isUnsubscribe ??= false;
@@ -2914,7 +2914,7 @@ public partial class binance : ccxt.binance
                 unsubscribeMessageHashes.Add(("unsubscribe::" + channel));
             }
         }
-        object streamHash = channelName;
+        string? streamHash = channelName;
         if ((symbolsNormalized != null))
         {
             streamHash = ((channel + "::") + String.Join(",", symbolsNormalized.ToArray()));
@@ -2970,6 +2970,11 @@ public partial class binance : ccxt.binance
             }
             return newDict;
         }
+    }
+
+    protected async Task<T> watchMultiTickerHelperTyped<T>(string methodName, string? channelName, IList<object>? symbols = null, IDictionary<string, object>? parameters = null, bool? isUnsubscribe = null)
+    {
+        return (T)(await this.watchMultiTickerHelper(methodName, channelName, symbols, parameters, isUnsubscribe));
     }
 
     public virtual ccxt.Ticker parseWsTicker(IDictionary<string, object> message, string? marketType)
@@ -3576,9 +3581,9 @@ public partial class binance : ccxt.binance
     {
         parameters ??= new Dictionary<string, object>();
         Int64 time = this.milliseconds();
-        List<object> resolvedAuth = this.resolveAuthType("authenticate", null, parameters);
-        string? type = ((string)(resolvedAuth != null && 0 < resolvedAuth.Count ? resolvedAuth[0] : null));
-        object paramsAuth = (resolvedAuth != null && 2 < resolvedAuth.Count ? resolvedAuth[2] : null);
+        (string?, string?, IDictionary<string, object>) resolvedAuth = this.resolveAuthType("authenticate", null, parameters);
+        string? type = resolvedAuth.Item1;
+        IDictionary<string, object> paramsAuth = resolvedAuth.Item3;
         (bool?, IDictionary<string, object>) isPortfolioMarginparamsPortfolioMarginVariable = this.handleOptionBoolAndParams2(paramsAuth, "authenticate", "papi", "portfolioMargin", false);
         bool? isPortfolioMargin = isPortfolioMarginparamsPortfolioMarginVariable.Item1;
         IDictionary<string, object> paramsPortfolioMargin = (isPortfolioMarginparamsPortfolioMarginVariable.Item2);
@@ -4179,10 +4184,10 @@ public partial class binance : ccxt.binance
         // re-derives from its own method scope, so without this a method-scoped
         // options.watchBalance.type seeds one bucket while the read below
         // indexes another - the same derive-first shape watchOrders uses
-        var typesubTypeparamsValueVariable = this.resolveAuthType("watchBalance", null, parameters);
-        string type = (string)typesubTypeparamsValueVariable[0];
-        string? subType = (string)typesubTypeparamsValueVariable[1];
-        var paramsValue = typesubTypeparamsValueVariable[2];
+        (string?, string?, IDictionary<string, object>) typesubTypeparamsValueVariable = this.resolveAuthType("watchBalance", null, parameters);
+        string? type = typesubTypeparamsValueVariable.Item1;
+        string? subType = typesubTypeparamsValueVariable.Item2;
+        IDictionary<string, object> paramsValue = typesubTypeparamsValueVariable.Item3;
         await this.authenticate(this.extend(new Dictionary<string, object>() {
             { "type", type },
             { "subType", subType },
@@ -4372,7 +4377,7 @@ public partial class binance : ccxt.binance
         return accountType;
     }
 
-    public virtual List<object> resolveAuthType(string methodName, IDictionary<string, object>? market = null, IDictionary<string, object> parameters = null)
+    public virtual (string?, string?, IDictionary<string, object>) resolveAuthType(string methodName, IDictionary<string, object>? market = null, IDictionary<string, object> parameters = null)
     {
         // the single home for user-data type derivation: market type, subType,
         // and the guarded linear/inverse rewrite. option and stock must keep
@@ -4403,7 +4408,7 @@ public partial class binance : ccxt.binance
         }
         // sites consuming every element unpack this; the two that skip subType
         // index it positionally instead, so no receiver is declared-but-unread
-        return new List<object>() {type, subType, paramsSubType};
+        return (type, subType, paramsSubType);
     }
 
     public virtual string? getMarketType(string? method, IDictionary<string, object> market, IDictionary<string, object> parameters = null)
@@ -5213,10 +5218,10 @@ public partial class binance : ccxt.binance
             market = this.market(symbol);
             messageHash = ("orders:" + this.symbol(symbol));
         }
-        var typesubTypeparamsValueVariable = this.resolveAuthType("watchOrders", market, paramsStock);
-        string? type = (string)typesubTypeparamsValueVariable[0];
-        string? subType = (string)typesubTypeparamsValueVariable[1];
-        var paramsValue = typesubTypeparamsValueVariable[2];
+        (string?, string?, IDictionary<string, object>) typesubTypeparamsValueVariable = this.resolveAuthType("watchOrders", market, paramsStock);
+        string? type = typesubTypeparamsValueVariable.Item1;
+        string? subType = typesubTypeparamsValueVariable.Item2;
+        IDictionary<string, object> paramsValue = typesubTypeparamsValueVariable.Item3;
         Dictionary<string, object> paramsExtended = this.extend(paramsValue, new Dictionary<string, object>() {
             { "type", type },
             { "symbol", symbolResolved },
@@ -5911,11 +5916,11 @@ public partial class binance : ccxt.binance
         }
         string? type = null;
         string? subType = null;
-        object paramsAuth = null;
-        var typesubTypeparamsAuthVariable = this.resolveAuthType("watchPositions", market, parameters);
-        type = (string)typesubTypeparamsAuthVariable[0];
-        subType = (string)typesubTypeparamsAuthVariable[1];
-        paramsAuth = typesubTypeparamsAuthVariable[2];
+        IDictionary<string, object> paramsAuth = null;
+        (string?, string?, IDictionary<string, object>) typesubTypeparamsAuthVariable = this.resolveAuthType("watchPositions", market, parameters);
+        type = typesubTypeparamsAuthVariable.Item1;
+        subType = typesubTypeparamsAuthVariable.Item2;
+        paramsAuth = typesubTypeparamsAuthVariable.Item3;
         // spot and margin have no positions - whatever still RESOLVES to spot
         // or margin after the helper falls through to the derivatives stream
         // matching the subType. requests a defaultSubType already rewrote
@@ -6433,10 +6438,10 @@ public partial class binance : ccxt.binance
             market = this.market(symbol);
             symbolResolved = this.symbol(symbol);
         }
-        var typesubTypeparamsAuthVariable = this.resolveAuthType("watchMyTrades", market, parameters);
-        string? type = (string)typesubTypeparamsAuthVariable[0];
-        string? subType = (string)typesubTypeparamsAuthVariable[1];
-        var paramsAuth = typesubTypeparamsAuthVariable[2];
+        (string?, string?, IDictionary<string, object>) typesubTypeparamsAuthVariable = this.resolveAuthType("watchMyTrades", market, parameters);
+        string? type = typesubTypeparamsAuthVariable.Item1;
+        string? subType = typesubTypeparamsAuthVariable.Item2;
+        IDictionary<string, object> paramsAuth = typesubTypeparamsAuthVariable.Item3;
         string messageHash = "myTrades";
         Dictionary<string, object> symbolParams = new Dictionary<string, object>() {};
         if (((symbolResolved != null)) && ((market != null)))

@@ -700,10 +700,10 @@ public partial class modetrade : ccxt.modetrade
         if (!authenticated)
         {
             string ts = this.nonce().ToString();
-            object secret = this.secret;
+            string? secret = this.secret;
             if (this.secret.IndexOf("ed25519:", StringComparison.Ordinal) >= 0)
             {
-                List<object> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList<object>();
+                List<string> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList();
                 secret = (parts != null && 1 < parts.Count ? parts[1] : null);
             }
             string signature = eddsa(ts, this.base58ToBinary(secret), ed25519);
@@ -1508,7 +1508,7 @@ public partial class modetrade : ccxt.modetrade
             { "bbos", this.handleBidAsk },
         };
         string? eventVar = this.safeString(message, "event");
-        object method = ((eventVar == null)) ? null : this.safeValue(methods, eventVar);
+        Delegate method = ((eventVar == null)) ? null : this.safeValue<Delegate>(methods, eventVar);
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});
@@ -1517,7 +1517,7 @@ public partial class modetrade : ccxt.modetrade
         string? topic = this.safeString(message, "topic");
         if ((topic != null))
         {
-            method = this.safeValue(methods, topic);
+            method = this.safeValue<Delegate>(methods, topic);
             if ((method != null))
             {
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message});
@@ -1532,7 +1532,7 @@ public partial class modetrade : ccxt.modetrade
                 {
                     return;
                 }
-                method = this.safeValue(methods, name);
+                method = this.safeValue<Delegate>(methods, name);
                 if ((method != null))
                 {
                     DynamicInvoker.InvokeMethod(method, new object[] { client, message});
@@ -1543,7 +1543,7 @@ public partial class modetrade : ccxt.modetrade
                 if ((splitNameLength == 2))
                 {
                     string? splitNameFirst = this.safeString(splitName, 0);
-                    method = ((splitNameFirst == null)) ? null : this.safeValue(methods, splitNameFirst);
+                    method = ((splitNameFirst == null)) ? null : this.safeValue<Delegate>(methods, splitNameFirst);
                     if ((method != null))
                     {
                         DynamicInvoker.InvokeMethod(method, new object[] { client, message});

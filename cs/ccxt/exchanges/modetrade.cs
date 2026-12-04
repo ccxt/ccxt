@@ -1194,7 +1194,7 @@ public partial class modetrade : Exchange
         //         }
         //
         string? symbol = this.safeString(fundingRate, "symbol");
-        object marketValue = ((symbol == null)) ? market : this.market(symbol);
+        IDictionary<string, object> marketValue = ((symbol == null)) ? market : this.market(symbol);
         Int64? nextFundingTimestamp = this.safeInteger(fundingRate, "next_funding_time");
         Int64? estFundingRateTimestamp = this.safeInteger(fundingRate, "est_funding_rate_timestamp");
         Int64? lastFundingRateTimestamp = this.safeInteger(fundingRate, "last_funding_rate_timestamp");
@@ -1542,7 +1542,7 @@ public partial class modetrade : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < rows.Count; i++)
         {
-            object row = rows[i];
+            IDictionary<string, object> row = this.safeDict(rows, i);
             string? marketId = this.safeString(row, "symbol", "");
             if (((this.markets_by_id == null)) || !(((marketId != null) && this.markets_by_id.ContainsKey(marketId))))
             {
@@ -1638,7 +1638,7 @@ public partial class modetrade : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < rows.Count; i++)
         {
-            object row = rows[i];
+            IDictionary<string, object> row = this.safeDict(rows, i);
             string? marketId = this.safeString(row, "symbol", "");
             if (((this.markets_by_id == null)) || !(((marketId != null) && this.markets_by_id.ContainsKey(marketId))))
             {
@@ -3920,10 +3920,10 @@ public partial class modetrade : Exchange
                 signedHeaders["content-type"] = "application/x-www-form-urlencoded";
                 signedBody = ((method == "DELETE")) ? "" : null;
             }
-            object secret = this.secret;
+            string? secret = this.secret;
             if (this.secret.IndexOf("ed25519:", StringComparison.Ordinal) >= 0)
             {
-                List<object> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList<object>();
+                List<string> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList();
                 secret = (parts != null && 1 < parts.Count ? parts[1] : null);
             }
             string signature = eddsa(auth, this.base58ToBinary(secret), ed25519);

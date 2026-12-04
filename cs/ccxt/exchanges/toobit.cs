@@ -1525,7 +1525,14 @@ public partial class toobit : Exchange
 
     public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
-        return new List<object> {this.safeIntegerN(ohlcv, new List<object>() {0, "time", "t"}), this.safeNumberN(ohlcv, new List<object>() {1, "open", "o"}), this.safeNumberN(ohlcv, new List<object>() {2, "high", "h"}), this.safeNumberN(ohlcv, new List<object>() {3, "low", "l"}), this.safeNumberN(ohlcv, new List<object>() {4, "close", "c"}), this.safeNumberN(ohlcv, new List<object>() {5, "volume", "v"})};
+        return new List<object> {
+            this.safeIntegerN(ohlcv, new List<object>() {0, "time", "t"}),
+            this.safeNumberN(ohlcv, new List<object>() {1, "open", "o"}),
+            this.safeNumberN(ohlcv, new List<object>() {2, "high", "h"}),
+            this.safeNumberN(ohlcv, new List<object>() {3, "low", "l"}),
+            this.safeNumberN(ohlcv, new List<object>() {4, "close", "c"}),
+            this.safeNumberN(ohlcv, new List<object>() {5, "volume", "v"})
+        };
     }
 
     /**
@@ -1591,7 +1598,7 @@ public partial class toobit : Exchange
         List<object> rows = new List<object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            object ticker = response[i];
+            IDictionary<string, object> ticker = this.safeDict(response, i);
             string? marketId = this.safeString(ticker, "s");
             if (((marketId != null)) && ((this.markets_by_id != null)) && (((marketId != null) && this.markets_by_id.ContainsKey(marketId))))
             {

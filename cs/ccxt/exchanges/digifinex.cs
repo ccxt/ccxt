@@ -3938,7 +3938,7 @@ public partial class digifinex : Exchange
         string? leverageString = this.safeString(info, "leverage_ratio");
         string? amountInvested = Precise.stringDiv(amountString, leverageString);
         string? amountBorrowed = Precise.stringSub(amountString, amountInvested);
-        object currency = ((market == null)) ? null : (market != null && market.ContainsKey("base") ? market["base"] : null);
+        string? currency = ((market == null)) ? null : this.safeString(market, "base");
         string? symbol = this.safeSymbol(marketId, market);
         return new Dictionary<string, object>() {
             { "info", info },
@@ -4073,7 +4073,7 @@ public partial class digifinex : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < (info?.Count ?? 0); i++)
         {
-            object item = info[i];
+            IDictionary<string, object> item = this.safeDict(info, i);
             string? currency = this.safeString(item, codeKey);
             string? code = this.safeCurrencyCode(currency);
             Dictionary<string, object> borrowRate = this.parseBorrowRate(item);

@@ -783,7 +783,7 @@ public partial class kraken : ccxt.kraken
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        object ticker = await this.watchMultiHelper("ticker", "ticker", symbolsNormalized, null, parameters);
+        Dictionary<string, object> ticker = await this.watchMultiHelperTyped<Dictionary<string, object>>("ticker", "ticker", symbolsNormalized, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -812,7 +812,7 @@ public partial class kraken : ccxt.kraken
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         parameters["event_trigger"] = "bbo";
-        object ticker = await this.watchMultiHelper("bidask", "ticker", symbolsNormalized, null, parameters);
+        Dictionary<string, object> ticker = await this.watchMultiHelperTyped<Dictionary<string, object>>("bidask", "ticker", symbolsNormalized, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1664,7 +1664,7 @@ public partial class kraken : ccxt.kraken
                 int length = (stored?.Count ?? 0);
                 if ((length == limit) && ((previousOrder == null)))
                 {
-                    object first = (stored != null && 0 < stored.Count ? stored[0] : null);
+                    IDictionary<string, object> first = this.safeDict(stored, 0);
                     IDictionary<string, object> symbolsByOrderId = this.safeDict(this.options, "symbolsByOrderId", new Dictionary<string, object>() {});
                     string? firstId = this.safeString(first, "id");
                     if (((firstId != null)) && (((firstId != null) && symbolsByOrderId.ContainsKey(firstId))))
@@ -1795,6 +1795,11 @@ public partial class kraken : ccxt.kraken
         request["params"] = this.deepExtend(request["params"], parameters);
         string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("publicV2") ? this.urlsApiSections["ws"]["publicV2"] : null));
         return await this.watchMultiple(url, messageHashes, request, messageHashes, subscriptionArgs);
+    }
+
+    protected async Task<T> watchMultiHelperTyped<T>(string unifiedName, string channelName, IList<object>? symbols = null, object subscriptionArgs = null, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchMultiHelper(unifiedName, channelName, symbols, subscriptionArgs, parameters));
     }
 
     /**
@@ -1996,7 +2001,7 @@ public partial class kraken : ccxt.kraken
             string? requestId = this.safeString2(message, "reqid", "req_id");
             if ((requestId != null))
             {
-                object broad = (this.exceptionsWs != null && this.exceptionsWs.ContainsKey("broad") ? this.exceptionsWs["broad"] : null);
+                IDictionary<string, object> broad = this.safeDict((this.exceptions != null && this.exceptions.ContainsKey("ws") ? this.exceptions["ws"] : null), "broad");
                 try
                 {
                     this.throwBroadlyMatchedException(this.exceptionsWsBroad, errorMessage, errorMessage);

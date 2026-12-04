@@ -2192,7 +2192,7 @@ public partial class bitso : Exchange
         return this.milliseconds();
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2200,10 +2200,10 @@ public partial class bitso : Exchange
         Dictionary<string, object> requestHeaders = null;
         string? requestBody = null;
         string endpoint = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         if ((method == "GET") || (method == "DELETE"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 endpoint = endpoint + ("?" + this.urlencode(query));
             }
@@ -2223,7 +2223,7 @@ public partial class bitso : Exchange
             string request = ((nonce + method) + endpoint);
             if ((method != "GET") && (method != "DELETE"))
             {
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                if ((new List<object>(query.Keys)).Count > 0)
                 {
                     string jsonBody = this.json(query);
                     requestBody = jsonBody;

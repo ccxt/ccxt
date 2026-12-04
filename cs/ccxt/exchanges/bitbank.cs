@@ -1111,7 +1111,7 @@ public partial class bitbank : Exchange
         parameters ??= new Dictionary<string, object>();
         List<object> tagAndParams = this.handleParamString(parameters, "tag");
         string? tagWithdrawTag = ((string)(tagAndParams != null && 0 < tagAndParams.Count ? tagAndParams[0] : null));
-        object paramsWithdrawTag = (tagAndParams != null && 1 < tagAndParams.Count ? tagAndParams[1] : null);
+        IDictionary<string, object> paramsWithdrawTag = this.safeDict(tagAndParams, 1);
         this.checkAddress(address, code, tagWithdrawTag);
         if (!(parameters.ContainsKey("uuid")))
         {

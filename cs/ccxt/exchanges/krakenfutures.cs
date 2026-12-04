@@ -2619,7 +2619,7 @@ public partial class krakenfutures : Exchange
             List<object> executions = new List<object>() {};
             for (int i = 0; i < orderEvents.Count; i++)
             {
-                object item = orderEvents[i];
+                IDictionary<string, object> item = this.safeDict(orderEvents, i);
                 if ((this.safeString(item, "type") == "EXECUTION"))
                 {
                     executions.Add(item);
@@ -4261,7 +4261,7 @@ public partial class krakenfutures : Exchange
         throw new ExchangeError (feedback) ;
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -4271,20 +4271,20 @@ public partial class krakenfutures : Exchange
         IDictionary<string, object> methodVersions = this.safeDict(apiVersions, method, new Dictionary<string, object>() {});
         string? defaultVersion = this.safeString(methodVersions, path, this.version);
         string? version = this.safeString(parameters, "version", defaultVersion);
-        object paramsOmitted = this.omit(parameters, "version");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "version");
         IDictionary<string, object> apiAccess = this.safeDict((this.options != null && this.options.ContainsKey("access") ? this.options["access"] : null), apiName, new Dictionary<string, object>() {});
         IDictionary<string, object> methodAccess = this.safeDict(apiAccess, method, new Dictionary<string, object>() {});
         string? access = this.safeString(methodAccess, path, "public");
         string? endpoint = ((string)(version == null ? null : version + "/" + this.implodeParams(path, paramsOmitted)));
-        object paramsOmitted2 = this.omit(paramsOmitted, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, this.extractParams(path));
         string? query = endpoint;
         string postData = "";
         if ((path == "batchorder"))
         {
             postData = ("json=" + this.json(paramsOmitted2));
-        } else if ((new List<object>(((IDictionary<string,object>)paramsOmitted2).Keys)).Count > 0)
+        } else if ((new List<object>(paramsOmitted2.Keys)).Count > 0)
         {
-            if ((paramsOmitted2 is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("orderIds")))
+            if (paramsOmitted2.ContainsKey("orderIds"))
             {
                 postData = this.urlencodeWithArrayRepeat(paramsOmitted2);
             } else

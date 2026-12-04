@@ -134,7 +134,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             // not sure why but it is happening sometimes
             return this.safeOrder(new Dictionary<string, object>() {});
         }
-        object parsedOrder = (orders != null && 0 < orders.Count ? orders[0] : null);
+        IDictionary<string, object> parsedOrder = this.safeDict(orders, 0);
         return ccxt.BaseExchange.ToOrder(parsedOrder);
     }
 
@@ -1426,9 +1426,9 @@ public partial class hyperliquid : ccxt.hyperliquid
         IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchBalance", null, paramsValue);
         string? type = (string)typeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
-        List<object> unifiedResult = await this.isUnifiedEnabled("watchBalance", userAddress, false, paramsMarketType);
-        bool? isUnifiedEnabled = this.safeBool(unifiedResult, 0, false);
-        IDictionary<string, object> paramsValue2 = this.safeDict(unifiedResult, 1, paramsMarketType);
+        (bool?, IDictionary<string, object>) unifiedResult = await this.isUnifiedEnabled("watchBalance", userAddress, false, paramsMarketType);
+        bool? isUnifiedEnabled = (unifiedResult.Item1 ?? false);
+        IDictionary<string, object> paramsValue2 = (unifiedResult.Item2 ?? paramsMarketType);
         string? dex = this.safeString(paramsValue2, "dex");
         bool isSpot = (((type == "spot")) || (isUnifiedEnabled == true)) && ((dex == null));
         string topic = "clearinghouseState";
@@ -1489,9 +1489,9 @@ public partial class hyperliquid : ccxt.hyperliquid
         IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("unWatchBalance", null, paramsValue);
         string? type = (string)typeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
-        List<object> unifiedResult = await this.isUnifiedEnabled("unWatchBalance", userAddress, false, paramsMarketType);
-        bool? isUnifiedEnabled = this.safeBool(unifiedResult, 0, false);
-        IDictionary<string, object> paramsValue2 = this.safeDict(unifiedResult, 1, paramsMarketType);
+        (bool?, IDictionary<string, object>) unifiedResult = await this.isUnifiedEnabled("unWatchBalance", userAddress, false, paramsMarketType);
+        bool? isUnifiedEnabled = (unifiedResult.Item1 ?? false);
+        IDictionary<string, object> paramsValue2 = (unifiedResult.Item2 ?? paramsMarketType);
         string? dex = this.safeString(paramsValue2, "dex");
         bool isSpot = (((type == "spot")) || (isUnifiedEnabled == true)) && ((dex == null));
         string topic = "clearinghouseState";
@@ -2422,7 +2422,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             string? key = ((string)keys[i]);
             if ((topic?.IndexOf((string)keys[i], StringComparison.Ordinal) ?? -1) >= 0)
             {
-                object method = (key != null && methods.ContainsKey(key) ? methods[key] : null);
+                Delegate method = this.safeValue<Delegate>(methods, key);
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message});
                 return;
             }

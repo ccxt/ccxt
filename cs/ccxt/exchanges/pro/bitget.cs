@@ -97,18 +97,18 @@ public partial class bitget : ccxt.bitget
         });
     }
 
-    public virtual (string?, IDictionary<string, object>) getInstType(string? methodName, IDictionary<string, object> market, bool? uta = null, object parameters = null)
+    public virtual (string?, IDictionary<string, object>) getInstType(string? methodName, IDictionary<string, object> market, bool? uta = null, IDictionary<string, object> parameters = null)
     {
         uta ??= false;
         parameters ??= new Dictionary<string, object>();
         bool useProductType = ((market == null)) || (this.safeBool(market, "swap", false) == true) || (this.safeBool(market, "future", false) == true);
         string? instTypeDefault = "SPOT";
-        object paramsProductType = parameters;
+        IDictionary<string, object> paramsProductType = parameters;
         if (useProductType)
         {
-            IList<object> instTypeDefaultparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-            instTypeDefault = (string)instTypeDefaultparamsProductTypeVariable[0];
-            paramsProductType = instTypeDefaultparamsProductTypeVariable[1];
+            (string?, IDictionary<string, object>) instTypeDefaultparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+            instTypeDefault = instTypeDefaultparamsProductTypeVariable.Item1;
+            paramsProductType = instTypeDefaultparamsProductTypeVariable.Item2;
         }
         (string?, IDictionary<string, object>) instTypeOptionparamsInstTypeVariable = this.handleOptionStringAndParams(paramsProductType, methodName, "instType", instTypeDefault);
         string? instTypeOption = instTypeOptionparamsInstTypeVariable.Item1;
@@ -235,7 +235,7 @@ public partial class bitget : ccxt.bitget
             topics.Add(args);
             messageHashes.Add(("ticker:" + symbol));
         }
-        object tickers = await this.watchPublicMultiple<object>(uta, messageHashes, topics, paramsValue);
+        Dictionary<string, object> tickers = await this.watchPublicMultiple<Dictionary<string, object>>(uta, messageHashes, topics, paramsValue);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -505,7 +505,7 @@ public partial class bitget : ccxt.bitget
             topics.Add(args);
             messageHashes.Add(("bidask:" + symbol));
         }
-        object tickers = await this.watchPublicMultiple<object>(uta, messageHashes, topics, paramsValue);
+        Dictionary<string, object> tickers = await this.watchPublicMultiple<Dictionary<string, object>>(uta, messageHashes, topics, paramsValue);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1161,14 +1161,14 @@ public partial class bitget : ccxt.bitget
                     if (i < bidsLength)
                     {
                         IList<object> bidLevel = ((storedBids != null && i < storedBids.Count ? storedBids[i] : null) as IList<object>);
-                        object bidParts = (bidLevel != null && 2 < bidLevel.Count ? bidLevel[2] : null);
+                        List<object> bidParts = this.safeList(bidLevel, 2);
                         payloadArray.Add(this.safeString(bidParts, 0, ""));
                         payloadArray.Add(this.safeString(bidParts, 1, ""));
                     }
                     if (i < asksLength)
                     {
                         IList<object> askLevel = ((storedAsks != null && i < storedAsks.Count ? storedAsks[i] : null) as IList<object>);
-                        object askParts = (askLevel != null && 2 < askLevel.Count ? askLevel[2] : null);
+                        List<object> askParts = this.safeList(askLevel, 2);
                         payloadArray.Add(this.safeString(askParts, 0, ""));
                         payloadArray.Add(this.safeString(askParts, 1, ""));
                     }
@@ -2985,7 +2985,7 @@ public partial class bitget : ccxt.bitget
     public async virtual Task<T> watchPublic<T>(object uta, object messageHash, IDictionary<string, object> args, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("utaPublic") ? this.urlsApiSections["ws"]["utaPublic"] : null) : (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("public") ? this.urlsApiSections["ws"]["public"] : null);
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "public");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -2994,10 +2994,10 @@ public partial class bitget : ccxt.bitget
             {
                 if ((uta is true))
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("utaPublic") ? this.urlsApiSections["demo"]["utaPublic"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPublic");
                 } else
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("public") ? this.urlsApiSections["demo"]["public"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "public");
                 }
             }
         }
@@ -3012,7 +3012,7 @@ public partial class bitget : ccxt.bitget
     public async virtual Task<object> unWatchPublic(object uta, string messageHash, IDictionary<string, object> args, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("utaPublic") ? this.urlsApiSections["ws"]["utaPublic"] : null) : (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("public") ? this.urlsApiSections["ws"]["public"] : null);
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "public");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -3021,10 +3021,10 @@ public partial class bitget : ccxt.bitget
             {
                 if ((uta is true))
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("utaPublic") ? this.urlsApiSections["demo"]["utaPublic"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPublic");
                 } else
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("public") ? this.urlsApiSections["demo"]["public"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "public");
                 }
             }
         }
@@ -3040,7 +3040,7 @@ public partial class bitget : ccxt.bitget
     {
         parameters ??= new Dictionary<string, object>();
         bool isUta = ((uta is true));
-        object url = isUta ? (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("utaPrivate") ? this.urlsApiSections["ws"]["utaPrivate"] : null) : (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("private") ? this.urlsApiSections["ws"]["private"] : null);
+        string? url = isUta ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPrivate") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "private");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -3049,10 +3049,10 @@ public partial class bitget : ccxt.bitget
             {
                 if (isUta)
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("utaPrivate") ? this.urlsApiSections["demo"]["utaPrivate"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPrivate");
                 } else
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("private") ? this.urlsApiSections["demo"]["private"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "private");
                 }
             }
         }
@@ -3070,7 +3070,7 @@ public partial class bitget : ccxt.bitget
     public async virtual Task<T> watchPublicMultiple<T>(object uta, IList<object> messageHashes, IList<object> argsArray, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("utaPublic") ? this.urlsApiSections["ws"]["utaPublic"] : null) : (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("public") ? this.urlsApiSections["ws"]["public"] : null);
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "public");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -3078,7 +3078,7 @@ public partial class bitget : ccxt.bitget
             string? instType = this.safeString(argsArrayFirst, "instType");
             if ((instType != "SCOIN-FUTURES") && (instType != "SUSDT-FUTURES") && (instType != "SUSDC-FUTURES"))
             {
-                url = ((uta is true)) ? (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("utaPublic") ? this.urlsApiSections["demo"]["utaPublic"] : null) : (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("public") ? this.urlsApiSections["demo"]["public"] : null);
+                url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "demo"), "public");
             }
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -3122,7 +3122,7 @@ public partial class bitget : ccxt.bitget
     public async virtual Task<T> watchPrivate<T>(object uta, string messageHash, string subscriptionHash, IDictionary<string, object> args, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("utaPrivate") ? this.urlsApiSections["ws"]["utaPrivate"] : null) : (this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("private") ? this.urlsApiSections["ws"]["private"] : null);
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPrivate") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "private");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -3131,10 +3131,10 @@ public partial class bitget : ccxt.bitget
             {
                 if ((uta is true))
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("utaPrivate") ? this.urlsApiSections["demo"]["utaPrivate"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPrivate");
                 } else
                 {
-                    url = (this.urlsApiSections.ContainsKey("demo") && this.urlsApiSections["demo"].ContainsKey("private") ? this.urlsApiSections["demo"]["private"] : null);
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "private");
                 }
             }
         }

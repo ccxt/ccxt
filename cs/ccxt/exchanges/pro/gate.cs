@@ -189,7 +189,7 @@ public partial class gate : ccxt.gate
         parameters["textIsRequired"] = true;
         Dictionary<string, object> request = this.createOrderRequest(symbolValue, type, side, amount, price, parameters);
         await this.authenticate(url, messageType);
-        object rawOrder = await this.requestPrivate(url, request, channel);
+        IDictionary<string, object> rawOrder = await this.requestPrivateTyped<IDictionary<string, object>>(url, request, channel);
         ccxt.Order order = this.parseOrder(this.extend(new Dictionary<string, object>() {}, rawOrder), market);
         return order;
     }
@@ -229,7 +229,7 @@ public partial class gate : ccxt.gate
         string channel = (messageType + ".order_batch_place");
         string? url = this.getUrlByMarket(market);
         await this.authenticate(url, messageType);
-        object rawOrders = await this.requestPrivate(url, request, channel);
+        IList<object> rawOrders = await this.requestPrivateTyped<IList<object>>(url, request, channel);
         return this.parseOrders(rawOrders, market);
     }
 
@@ -271,7 +271,7 @@ public partial class gate : ccxt.gate
         Dictionary<string, object> request = requestrequestParamsVariable.Item1;
         IDictionary<string, object> requestParams = requestrequestParamsVariable.Item2;
         await this.authenticate(url, messageType);
-        object rawOrders = await this.requestPrivate(url, this.extend(request, requestParams), channelOption);
+        IList<object> rawOrders = await this.requestPrivateTyped<IList<object>>(url, this.extend(request, requestParams), channelOption);
         return this.parseOrders(rawOrders, market);
     }
 
@@ -317,7 +317,7 @@ public partial class gate : ccxt.gate
         Dictionary<string, object> orderRequest = this.extend(request, new Dictionary<string, object>() {
             { "order_id", id.ToString() },
         });
-        object res = await this.requestPrivate(url, this.extend(orderRequest, requestParams), channel);
+        IDictionary<string, object> res = await this.requestPrivateTyped<IDictionary<string, object>>(url, this.extend(orderRequest, requestParams), channel);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, res), market);
     }
 
@@ -349,7 +349,7 @@ public partial class gate : ccxt.gate
         string channel = (messageType + ".order_amend");
         string? url = this.getUrlByMarket(market);
         await this.authenticate(url, messageType);
-        object rawOrder = await this.requestPrivate(url, extendedRequest, channel);
+        IDictionary<string, object> rawOrder = await this.requestPrivateTyped<IDictionary<string, object>>(url, extendedRequest, channel);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, rawOrder), market);
     }
 
@@ -390,7 +390,7 @@ public partial class gate : ccxt.gate
         string channel = (messageType + ".order_status");
         string? url = this.getUrlByMarket(market);
         await this.authenticate(url, messageType);
-        object rawOrder = await this.requestPrivate(url, this.extend(request, requestParams), channel);
+        IDictionary<string, object> rawOrder = await this.requestPrivateTyped<IDictionary<string, object>>(url, this.extend(request, requestParams), channel);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, rawOrder), market);
     }
 
@@ -468,7 +468,7 @@ public partial class gate : ccxt.gate
         string channel = (messageType + ".order_list");
         string? url = this.getUrlByMarket(market);
         await this.authenticate(url, messageType);
-        object rawOrders = await this.requestPrivate(url, this.extend(newRequest, requestParams), channel);
+        IList<object> rawOrders = await this.requestPrivateTyped<IList<object>>(url, this.extend(newRequest, requestParams), channel);
         IList<object> orders = ccxt.BaseExchange.FromOrderList(this.parseOrders(rawOrders, market));
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limit));
     }
@@ -1069,7 +1069,7 @@ public partial class gate : ccxt.gate
             string? symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((prefix + ":") + symbol));
         }
-        object tickerOrBidAsk = await this.subscribePublicMultiple<object>(url, messageHashes, marketIds, channel, paramsMethod);
+        Dictionary<string, object> tickerOrBidAsk = await this.subscribePublicMultiple<Dictionary<string, object>>(url, messageHashes, marketIds, channel, paramsMethod);
         if (this.newUpdates)
         {
             Dictionary<string, object> items = new Dictionary<string, object>() {};
@@ -1845,7 +1845,7 @@ public partial class gate : ccxt.gate
         {
             return ccxt.BaseExchange.ToPositionList(await client.future((type + ":fetchPositionsSnapshot")));
         }
-        object positions = await this.subscribePrivate<object>(url, messageHash, payload, channel, query, true);
+        IList<object> positions = await this.subscribePrivate<IList<object>>(url, messageHash, payload, channel, query, true);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);
@@ -2530,7 +2530,7 @@ public partial class gate : ccxt.gate
         {
             string? subscriptionHash = this.safeString(client.subscriptions, id);
             object subscription = client.getSubscription(subscriptionHash);
-            object method = (channel != null && methods.ContainsKey(channel) ? methods[channel] : null);
+            Delegate method = this.safeValue<Delegate>(methods, channel);
             DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
         }
         if (((id != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(id))))
@@ -2573,7 +2573,7 @@ public partial class gate : ccxt.gate
             }
             if (messageHash.StartsWith("unsubscribe"))
             {
-                object subscription = (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash) ? client.subscriptions[messageHash] : null);
+                IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash);
                 string? subId = this.safeString(subscription, "id");
                 if ((id != subId))
                 {
@@ -2585,7 +2585,7 @@ public partial class gate : ccxt.gate
                 {
                     for (int j = 0; j < (messageHashes?.Count ?? 0); j++)
                     {
-                        object unsubHash = messageHashes[j];
+                        string? unsubHash = this.safeValue<string>(messageHashes, j);
                         string? subHash = ((string)(subMessageHashes != null && j < subMessageHashes.Count ? subMessageHashes[j] : null));
                         this.cleanUnsubscription(client, subHash, unsubHash);
                     }
@@ -2943,6 +2943,11 @@ public partial class gate : ccxt.gate
             { "payload", payload },
         };
         return await this.watch(url, messageHash, request, messageHash, requestIdResolved);
+    }
+
+    protected async Task<T> requestPrivateTyped<T>(string? url, object reqParams, string? channel, string? requestId = null)
+    {
+        return (T)(await this.requestPrivate(url, reqParams, channel, requestId));
     }
 
     public async virtual Task<T> subscribePrivate<T>(string? url, string messageHash, object payload, string? channel, object parameters, bool? requiresUid = null)

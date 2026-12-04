@@ -4353,7 +4353,7 @@ public partial class okx : Exchange
         {
             if (margin)
             {
-                object defaultCurrency = ((side == "buy")) ? (market.ContainsKey("quote") ? market["quote"] : null) : (market.ContainsKey("base") ? market["base"] : null);
+                string? defaultCurrency = ((side == "buy")) ? this.safeString(market, "quote") : this.safeString(market, "base");
                 string? currency = this.safeString(parameters, "ccy", defaultCurrency);
                 request["ccy"] = this.safeCurrencyCode(currency);
             }
@@ -4431,7 +4431,10 @@ public partial class okx : Exchange
                             }
                         } else if ((notionalParam == null))
                         {
-                            throw new InvalidOrder ((this.id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra parameter (the exchange-specific behaviour)")) ;
+                            throw new InvalidOrder ((this.id
+                                + (" createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you "
+                                    + "from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra "
+                                    + "parameter (the exchange-specific behaviour)"))) ;
                         }
                     } else
                     {
@@ -8307,7 +8310,7 @@ public partial class okx : Exchange
                     List<object> taggedOrders = new List<object>() {};
                     for (int i = 0; i < hxList373576.Count; i++)
                     {
-                        object entry = hxList373576[i];
+                        IDictionary<string, object> entry = this.safeDict(parameters, i);
                         string? clientOrderId = this.safeString(entry, "clOrdId");
                         if ((clientOrderId == null))
                         {
@@ -9251,7 +9254,7 @@ public partial class okx : Exchange
         string? amount = Precise.stringAbs(amountRaw);
         string? marketId = this.safeString(data, "instId");
         Dictionary<string, object> responseMarket = this.safeMarket(marketId,((IDictionary<string, object>)market));
-        object code = (this.safeBool(responseMarket, "inverse", false) == true) ? (responseMarket != null && responseMarket.ContainsKey("base") ? responseMarket["base"] : null) : (responseMarket != null && responseMarket.ContainsKey("quote") ? responseMarket["quote"] : null);
+        string? code = (this.safeBool(responseMarket, "inverse", false) == true) ? this.safeString(responseMarket, "base") : this.safeString(responseMarket, "quote");
         Int64? timestamp = this.safeInteger(data, "ts");
         return new Dictionary<string, object>() {
             { "info", data },
@@ -9487,7 +9490,7 @@ public partial class okx : Exchange
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)
     {
         string? instId = this.safeString(info, "instId");
-        object marketResolved = ((instId != null)) ? this.safeMarket(instId,((IDictionary<string, object>)market)) : market;
+        IDictionary<string, object> marketResolved = ((instId != null)) ? this.safeMarket(instId,((IDictionary<string, object>)market)) : market;
         Int64? timestamp = this.safeInteger(info, "ts");
         return new Dictionary<string, object>() {
             { "info", info },

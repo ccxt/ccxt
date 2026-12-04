@@ -368,7 +368,7 @@ public partial class hitbtc : ccxt.hitbtc
             string? marketId = ((string)marketIds[i]);
             Dictionary<string, object> market = this.safeMarket(marketId);
             string? symbol = this.safeSymbol(marketId, market);
-            object item = (data != null && marketId != null && data.ContainsKey(marketId) ? data[marketId] : null);
+            IDictionary<string, object> item = this.safeDict(data, marketId);
             string messageHash = ("orderbooks::" + symbol);
             if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
@@ -1162,7 +1162,7 @@ public partial class hitbtc : ccxt.hitbtc
             List<object> data = this.safeList(message, "params", new List<object>() {});
             for (int i = 0; i < data.Count; i++)
             {
-                object order = data[i];
+                IDictionary<string, object> order = this.safeDict(data, i);
                 this.handleOrderHelper(client, message, order);
             }
         }
@@ -1729,7 +1729,7 @@ public partial class hitbtc : ccxt.hitbtc
         List<object> subscriptionHashes = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
         for (int i = 0; i < subscriptionHashes.Count; i++)
         {
-            object subscription = (client.subscriptions != null && subscriptionHashes[i] != null && client.subscriptions.ContainsKey((string)subscriptionHashes[i]) ? client.subscriptions[(string)subscriptionHashes[i]] : null);
+            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, subscriptionHashes[i]);
             bool? isUnSubscription = this.safeBool(subscription, "unsubscribe", false);
             string? subscriptionId = this.safeString(subscription, "id");
             if ((isUnSubscription == true) && ((subscriptionId != null)) && ((subscriptionId == id)))

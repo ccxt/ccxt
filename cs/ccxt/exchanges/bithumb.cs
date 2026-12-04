@@ -591,7 +591,7 @@ public partial class bithumb : Exchange
             //
             for (int i = 0; i < (response?.Count ?? 0); i++)
             {
-                object entry = response[i];
+                IDictionary<string, object> entry = this.safeDict(response, i);
                 string? marketId = this.safeString(entry, "market");
                 string? baseId = null;
                 string? quoteId = null;
@@ -1296,7 +1296,7 @@ public partial class bithumb : Exchange
             List<object> responses = new List<object>(await Task.WhenAll(promises));
             for (int i = 0; i < (quotes?.Count ?? 0); i++)
             {
-                object quote = quotes[i];
+                string? quote = this.safeValue<string>(quotes, i);
                 IDictionary<string, object> response = this.safeDict(responses, i);
                 IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
                 Int64? timestamp = this.safeInteger(data, "date");

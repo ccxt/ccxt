@@ -179,8 +179,34 @@ public partial class blockchaincom : Exchange
                     { "tierBased", true },
                     { "percentage", true },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.0045}, new List<object> {10000.0, 0.0035}, new List<object> {50000.0, 0.0018}, new List<object> {100000.0, 0.0018}, new List<object> {500000.0, 0.0018}, new List<object> {1000000.0, 0.0018}, new List<object> {2500000.0, 0.0018}, new List<object> {5000000.0, 0.0016}, new List<object> {25000000.0, 0.0014}, new List<object> {100000000.0, 0.0011}, new List<object> {500000000.0, 0.0008}, new List<object> {1000000000.0, 0.0006}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.004}, new List<object> {10000.0, 0.0017}, new List<object> {50000.0, 0.0015}, new List<object> {100000.0, 0.0008}, new List<object> {500000.0, 0.0007}, new List<object> {1000000.0, 0.0006}, new List<object> {2500000.0, 0.0005}, new List<object> {5000000.0, 0.0004}, new List<object> {25000000.0, 0.0003}, new List<object> {100000000.0, 0.0002}, new List<object> {500000000.0, 0.0001}, new List<object> {1000000000.0, 0.0}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.0045},
+                            new List<object> {10000.0, 0.0035},
+                            new List<object> {50000.0, 0.0018},
+                            new List<object> {100000.0, 0.0018},
+                            new List<object> {500000.0, 0.0018},
+                            new List<object> {1000000.0, 0.0018},
+                            new List<object> {2500000.0, 0.0018},
+                            new List<object> {5000000.0, 0.0016},
+                            new List<object> {25000000.0, 0.0014},
+                            new List<object> {100000000.0, 0.0011},
+                            new List<object> {500000000.0, 0.0008},
+                            new List<object> {1000000000.0, 0.0006}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.004},
+                            new List<object> {10000.0, 0.0017},
+                            new List<object> {50000.0, 0.0015},
+                            new List<object> {100000.0, 0.0008},
+                            new List<object> {500000.0, 0.0007},
+                            new List<object> {1000000.0, 0.0006},
+                            new List<object> {2500000.0, 0.0005},
+                            new List<object> {5000000.0, 0.0004},
+                            new List<object> {25000000.0, 0.0003},
+                            new List<object> {100000000.0, 0.0002},
+                            new List<object> {500000000.0, 0.0001},
+                            new List<object> {1000000000.0, 0.0}
+                        } },
                     } },
                 } },
             } },
@@ -1367,7 +1393,7 @@ public partial class blockchaincom : Exchange
         return this.parseOrder(response);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -1380,7 +1406,7 @@ public partial class blockchaincom : Exchange
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
         string url = (apiUrl + requestPath);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         bool isPrivate = (apiName == "private");
         bool isPrivatePost = isPrivate && ((method != "GET"));
         Dictionary<string, object> privateHeaders = new Dictionary<string, object>() {
@@ -1402,7 +1428,7 @@ public partial class blockchaincom : Exchange
         }
         if (apiName == "public")
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }
@@ -1411,7 +1437,7 @@ public partial class blockchaincom : Exchange
             this.checkRequiredCredentials();
             if (((method == "GET")))
             {
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                if ((new List<object>(query.Keys)).Count > 0)
                 {
                     url = url + ("?" + this.urlencode(query));
                 }

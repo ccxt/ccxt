@@ -3414,8 +3414,8 @@ public partial class mexc : Exchange
             }
             string? method = this.safeString(this.options, "fetchOrders", "contractPrivateGetOrderListHistoryOrders");
             method = this.safeString(query, "method", method);
-            object ordersOfRegular = new List<object>() {};
-            object ordersOfTrigger = new List<object>() {};
+            List<object> ordersOfRegular = new List<object>() {};
+            List<object> ordersOfTrigger = new List<object>() {};
             if (method == "contractPrivateGetOrderListHistoryOrders")
             {
                 Dictionary<string, object> response = await this.contractPrivateGetOrderListHistoryOrders(this.extend(request, query));
@@ -3453,7 +3453,7 @@ public partial class mexc : Exchange
                 //          ]
                 //     }
                 //
-                ordersOfRegular = this.safeValue(response, "data");
+                ordersOfRegular = this.safeList(response, "data");
             } else
             {
                 // the Planorder endpoints work not only for stop-market orders, but also for stop-limit orders that were supposed to have a separate endpoint
@@ -3484,7 +3484,7 @@ public partial class mexc : Exchange
                 //         ]
                 //     }
                 //
-                ordersOfTrigger = this.safeValue(response, "data");
+                ordersOfTrigger = this.safeList(response, "data");
             }
             List<object> merged = this.arrayConcat(ordersOfTrigger, ordersOfRegular);
             return this.parseOrders(merged, market, since, limit, paramsOmitted);
@@ -6606,7 +6606,7 @@ public partial class mexc : Exchange
         Dictionary<string, object> withdrawFees = new Dictionary<string, object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            object entry = response[i];
+            IDictionary<string, object> entry = this.safeDict(response, i);
             string? currencyId = this.safeString(entry, "coin");
             Dictionary<string, object> currency = this.safeCurrency(currencyId);
             string? code = this.safeString(currency, "code");

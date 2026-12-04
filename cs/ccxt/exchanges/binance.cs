@@ -2926,8 +2926,30 @@ public partial class binance : Exchange
                         { "taker", this.parseNumber("0.000500") },
                         { "maker", this.parseNumber("0.000200") },
                         { "tiers", new Dictionary<string, object>() {
-                            { "taker", new List<object>() {new List<object> {0.0, 0.000400}, new List<object> {250.0, 0.000400}, new List<object> {2500.0, 0.000350}, new List<object> {7500.0, 0.000320}, new List<object> {22500.0, 0.000300}, new List<object> {50000.0, 0.000270}, new List<object> {100000.0, 0.000250}, new List<object> {200000.0, 0.000220}, new List<object> {400000.0, 0.000200}, new List<object> {750000.0, 0.000170}} },
-                            { "maker", new List<object>() {new List<object> {0.0, 0.000200}, new List<object> {250.0, 0.000160}, new List<object> {2500.0, 0.000140}, new List<object> {7500.0, 0.000120}, new List<object> {22500.0, 0.000100}, new List<object> {50000.0, 0.000080}, new List<object> {100000.0, 0.000060}, new List<object> {200000.0, 0.000040}, new List<object> {400000.0, 0.000020}, new List<object> {750000.0, 0.0}} },
+                            { "taker", new List<object>() {
+                                new List<object> {0.0, 0.000400},
+                                new List<object> {250.0, 0.000400},
+                                new List<object> {2500.0, 0.000350},
+                                new List<object> {7500.0, 0.000320},
+                                new List<object> {22500.0, 0.000300},
+                                new List<object> {50000.0, 0.000270},
+                                new List<object> {100000.0, 0.000250},
+                                new List<object> {200000.0, 0.000220},
+                                new List<object> {400000.0, 0.000200},
+                                new List<object> {750000.0, 0.000170}
+                            } },
+                            { "maker", new List<object>() {
+                                new List<object> {0.0, 0.000200},
+                                new List<object> {250.0, 0.000160},
+                                new List<object> {2500.0, 0.000140},
+                                new List<object> {7500.0, 0.000120},
+                                new List<object> {22500.0, 0.000100},
+                                new List<object> {50000.0, 0.000080},
+                                new List<object> {100000.0, 0.000060},
+                                new List<object> {200000.0, 0.000040},
+                                new List<object> {400000.0, 0.000020},
+                                new List<object> {750000.0, 0.0}
+                            } },
                         } },
                     } },
                 } },
@@ -2939,8 +2961,30 @@ public partial class binance : Exchange
                         { "taker", this.parseNumber("0.000500") },
                         { "maker", this.parseNumber("0.000100") },
                         { "tiers", new Dictionary<string, object>() {
-                            { "taker", new List<object>() {new List<object> {0.0, 0.000500}, new List<object> {250.0, 0.000450}, new List<object> {2500.0, 0.000400}, new List<object> {7500.0, 0.000300}, new List<object> {22500.0, 0.000250}, new List<object> {50000.0, 0.000240}, new List<object> {100000.0, 0.000240}, new List<object> {200000.0, 0.000240}, new List<object> {400000.0, 0.000240}, new List<object> {750000.0, 0.000240}} },
-                            { "maker", new List<object>() {new List<object> {0.0, 0.000100}, new List<object> {250.0, 0.000080}, new List<object> {2500.0, 0.000050}, new List<object> {7500.0, 0.0000030}, new List<object> {22500.0, 0.0}, new List<object> {50000.0, -0.000050}, new List<object> {100000.0, -0.000060}, new List<object> {200000.0, -0.000070}, new List<object> {400000.0, -0.000080}, new List<object> {750000.0, -0.000090}} },
+                            { "taker", new List<object>() {
+                                new List<object> {0.0, 0.000500},
+                                new List<object> {250.0, 0.000450},
+                                new List<object> {2500.0, 0.000400},
+                                new List<object> {7500.0, 0.000300},
+                                new List<object> {22500.0, 0.000250},
+                                new List<object> {50000.0, 0.000240},
+                                new List<object> {100000.0, 0.000240},
+                                new List<object> {200000.0, 0.000240},
+                                new List<object> {400000.0, 0.000240},
+                                new List<object> {750000.0, 0.000240}
+                            } },
+                            { "maker", new List<object>() {
+                                new List<object> {0.0, 0.000100},
+                                new List<object> {250.0, 0.000080},
+                                new List<object> {2500.0, 0.000050},
+                                new List<object> {7500.0, 0.0000030},
+                                new List<object> {22500.0, 0.0},
+                                new List<object> {50000.0, -0.000050},
+                                new List<object> {100000.0, -0.000060},
+                                new List<object> {200000.0, -0.000070},
+                                new List<object> {400000.0, -0.000080},
+                                new List<object> {750000.0, -0.000090}
+                            } },
                         } },
                     } },
                 } },
@@ -4376,7 +4420,7 @@ public partial class binance : Exchange
         {
             if (((this.markets != null)) && ((this.markets != null && symbol is string inOpKey0 && this.markets.ContainsKey(inOpKey0))))
             {
-                object market = (this.markets != null && symbol != null && this.markets.ContainsKey((string)symbol) ? this.markets[(string)symbol] : null);
+                IDictionary<string, object> market = this.safeDict(this.markets, symbol);
                 // begin diff
                 if (isLegacy && (this.safeBool(market, "spot", false) == true))
                 {
@@ -4408,7 +4452,7 @@ public partial class binance : Exchange
                 // end diff
                 for (int i = 0; i < markets.Count; i++)
                 {
-                    object market = markets[i];
+                    IDictionary<string, object> market = this.safeDict(markets, i);
                     if ((this.safeBool(market, defaultType, false) == true))
                     {
                         return ccxt.BaseExchange.ToDict(market);
@@ -7970,7 +8014,7 @@ public partial class binance : Exchange
             string? side = this.safeString(rawOrder, "side");
             double? amount = this.safeNumber(rawOrder, "amount");
             double? price = this.safeNumber(rawOrder, "price");
-            object orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
+            IDictionary<string, object> orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
             bool? isPortfolioMargin = null;
             (bool?, IDictionary<string, object>) isPortfolioMarginorderParamsVariable = this.handleOptionBoolAndParams2(orderParams, "editOrders", "papi", "portfolioMargin", false);
             isPortfolioMargin = isPortfolioMarginorderParamsVariable.Item1;
@@ -9213,7 +9257,7 @@ public partial class binance : Exchange
             }
             for (int i = 0; i < (clientOrderIdKeys?.Count ?? 0); i++)
             {
-                object currentClientOrderIdKey = clientOrderIdKeys[i];
+                string? currentClientOrderIdKey = this.safeValue<string>(clientOrderIdKeys, i);
                 string? currentClientOrderId = this.safeString(parameters, currentClientOrderIdKey);
                 if ((currentClientOrderId == null))
                 {
@@ -10466,7 +10510,8 @@ public partial class binance : Exchange
             bool? optValue = this.safeBool(this.options, "warnOnFetchOpenOrdersWithoutSymbol"); // for backward compatibility
             if (((optValue == true)) || ((optValue == null) && ((warnWithoutSymbol == true))))
             {
-                throw new ExchangeError ((((this.id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ") + this.id) + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message.")) ;
+                throw new ExchangeError ((((this.id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ")
+                    + this.id) + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message.")) ;
             }
         }
         IList<object> typeparamsMarginModeVariable = (IList<object>)this.handleMarketTypeAndParams("fetchOpenOrders", market, paramsMarginMode, "spot");
@@ -11878,7 +11923,7 @@ public partial class binance : Exchange
         string? currencyId = this.safeString(trade, "fromAsset");
         string? tradedCurrency = this.safeCurrencyCode(currencyId);
         Dictionary<string, object> bnb = this.currency("BNB");
-        object earnedCurrency = (bnb != null && bnb.ContainsKey("code") ? bnb["code"] : null);
+        string? earnedCurrency = this.safeString(bnb, "code");
         string? applicantSymbol = ((string)(((object)(earnedCurrency == null ? null : earnedCurrency + "/" + tradedCurrency))));
         bool tradedCurrencyIsQuote = false;
         if (((this.markets != null)) && ((earnedCurrency != null)) && ((tradedCurrency != null)))
@@ -13342,7 +13387,7 @@ public partial class binance : Exchange
             for (int i = 0; i < symbols.Count; i++)
             {
                 string? symbol = ((string)symbols[i]);
-                object market = (markets != null && symbol != null && markets.ContainsKey(symbol) ? markets[symbol] : null);
+                IDictionary<string, object> market = this.safeDict(markets, symbol);
                 if ((this.safeBool(market, "linear", false) == true))
                 {
                     linearFees[(string)symbol] = new Dictionary<string, object>() {
@@ -13381,7 +13426,7 @@ public partial class binance : Exchange
             for (int i = 0; i < symbols.Count; i++)
             {
                 string? symbol = ((string)symbols[i]);
-                object market = (markets != null && symbol != null && markets.ContainsKey(symbol) ? markets[symbol] : null);
+                IDictionary<string, object> market = this.safeDict(markets, symbol);
                 if ((this.safeBool(market, "inverse", false) == true))
                 {
                     inverseFees[(string)symbol] = new Dictionary<string, object>() {
@@ -13873,7 +13918,7 @@ public partial class binance : Exchange
         string? maintenanceMarginPercentageString = null;
         for (int i = 0; i < leverageBracket.Count; i++)
         {
-            object bracket = leverageBracket[i];
+            List<object> bracket = this.safeList(leverageBracket, i);
             if (Precise.stringLt(notionalStringAbs, this.safeString(bracket, 0)))
             {
                 break;
@@ -14120,7 +14165,7 @@ public partial class binance : Exchange
         string? maintenanceMarginPercentageString = null;
         for (int i = 0; i < leverageBracket.Count; i++)
         {
-            object bracket = leverageBracket[i];
+            List<object> bracket = this.safeList(leverageBracket, i);
             if (Precise.stringLt(notionalStringAbs, this.safeString(bracket, 0)))
             {
                 break;
@@ -15985,7 +16030,8 @@ public partial class binance : Exchange
             {
                 throw new AuthenticationError ((this.id + " userDataStream endpoint requires `apiKey` credential")) ;
             }
-        } else if ((apiName == "private") || (apiName == "eapiPrivate") || (apiName == "sapi" && (path != "system/status")) || (apiName == "sapiV2") || (apiName == "sapiV3") || (apiName == "sapiV4") || (apiName == "dapiPrivate") || (apiName == "dapiPrivateV2") || (apiName == "fapiPrivate") || (apiName == "fapiPrivateV2") || (apiName == "fapiPrivateV3") || (apiName == "papiV2" || apiName == "papi" && (path != "ping")))
+        } else if ((apiName == "private") || (apiName == "eapiPrivate") || (apiName == "sapi" && (path != "system/status")) || (apiName == "sapiV2") || (apiName == "sapiV3") || (apiName == "sapiV4") || (apiName == "dapiPrivate") || (apiName == "dapiPrivateV2") || (apiName == "fapiPrivate")
+            || (apiName == "fapiPrivateV2") || (apiName == "fapiPrivateV3") || (apiName == "papiV2" || apiName == "papi" && (path != "ping")))
         {
             this.checkRequiredCredentials();
             if ((url.IndexOf("testnet.binancefuture.com", StringComparison.Ordinal) > -1) && this.isSandboxModeEnabled && (!(this.safeBool(this.options, "disableFuturesSandboxWarning", false) == true)))
@@ -16284,7 +16330,7 @@ public partial class binance : Exchange
             List<object> byLimit = this.safeList(config, "byLimit", new List<object>() {});
             for (int i = 0; i < byLimit.Count; i++)
             {
-                object entry = byLimit[i];
+                List<object> entry = this.safeList(byLimit, i);
                 Int64? entryLimit = this.safeInteger(entry, 0, 0);
                 if ((limit != null) && limit.Value <= entryLimit.GetValueOrDefault())
                 {

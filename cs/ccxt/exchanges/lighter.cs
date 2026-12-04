@@ -1538,10 +1538,10 @@ public partial class lighter : Exchange
                 type = "swap";
             }
             string? marketSymbol = this.safeString(market, "symbol");
-            object baseId = marketSymbol;
+            string? baseId = marketSymbol;
             if ((marketSymbol != null) && (marketSymbol.IndexOf("/", StringComparison.Ordinal) != -1))
             {
-                List<object> symbolParts = marketSymbol.Split(new [] {"/"}, StringSplitOptions.None).ToList<object>();
+                List<string> symbolParts = marketSymbol.Split(new [] {"/"}, StringSplitOptions.None).ToList();
                 baseId = (symbolParts != null && 0 < symbolParts.Count ? symbolParts[0] : null);
             }
             string quoteId = "USDC";

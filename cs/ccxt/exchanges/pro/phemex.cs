@@ -870,7 +870,7 @@ public partial class phemex : ccxt.phemex
         for (int i = 0; i < subscriptionHashes.Count; i++)
         {
             string? subscriptionHash = ((string)subscriptionHashes[i]);
-            object subscription = (client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash) ? client.subscriptions[subscriptionHash] : null);
+            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, subscriptionHash);
             bool? isUnSubscription = this.safeBool(subscription, "unsubscribe", false);
             string? subscriptionId = this.safeString(subscription, "id");
             if ((isUnSubscription == true) && ((subscriptionId != null)) && ((subscriptionId == id)))
@@ -1161,7 +1161,7 @@ public partial class phemex : ccxt.phemex
         string? type = null;
         for (int i = 0; i < tradesLength; i++)
         {
-            object rawTrade = (message != null && i < message.Count ? message[i] : null);
+            IDictionary<string, object> rawTrade = this.safeDict(message, i);
             string? marketId = this.safeString(rawTrade, "symbol");
             Dictionary<string, object> market = this.safeMarket(marketId);
             ccxt.Trade parsed = this.parseTrade(rawTrade);
@@ -1441,7 +1441,7 @@ public partial class phemex : ccxt.phemex
             }
             for (int i = 0; i < updatesLength; i++)
             {
-                object update = (updates != null && i < updates.Count ? updates[i] : null);
+                IDictionary<string, object> update = this.safeDict(updates, i);
                 string? action = this.safeString(update, "action");
                 if (((action != null)) && (action != "Cancel"))
                 {

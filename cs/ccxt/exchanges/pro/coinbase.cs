@@ -368,7 +368,7 @@ public partial class coinbase : ccxt.coinbase
             symbolsResolved = this.marketSymbols(this.symbols);
         }
         string name = "ticker_batch";
-        object ticker = await this.subscribeMultiple<object>(name, false, symbolsResolved, parameters);
+        Dictionary<string, object> ticker = await this.subscribeMultiple<Dictionary<string, object>>(name, false, symbolsResolved, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -1203,7 +1203,7 @@ public partial class coinbase : ccxt.coinbase
             {
                 for (int i = 0; i < (messageHashes?.Count ?? 0); i++)
                 {
-                    object messageHash = messageHashes[i];
+                    string? messageHash = this.safeValue<string>(messageHashes, i);
                     string? subHash = ((string)(subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null));
                     this.cleanUnsubscription(client, subHash, messageHash);
                 }

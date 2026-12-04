@@ -9804,7 +9804,7 @@ public partial class htx : Exchange
             string? marketId = this.safeString(market, "id");
             for (int i = 0; i < positions.Count; i++)
             {
-                object entry = positions[i];
+                IDictionary<string, object> entry = this.safeDict(positions, i);
                 if ((this.safeString(entry, "contract_code") == marketId))
                 {
                     position = entry;

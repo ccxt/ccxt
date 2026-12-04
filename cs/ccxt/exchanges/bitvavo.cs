@@ -305,8 +305,30 @@ public partial class bitvavo : Exchange
                     { "taker", this.parseNumber("0.0025") },
                     { "maker", this.parseNumber("0.0015") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.0025}, new List<object> {100000.0, 0.0020}, new List<object> {250000.0, 0.0018}, new List<object> {500000.0, 0.0016}, new List<object> {1000000.0, 0.0014}, new List<object> {2500000.0, 0.0012}, new List<object> {5000000.0, 0.0010}, new List<object> {10000000.0, 0.0008}, new List<object> {25000000.0, 0.0004}, new List<object> {100000000.0, 0.0002}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.0015}, new List<object> {100000.0, 0.0010}, new List<object> {250000.0, 0.0009}, new List<object> {500000.0, 0.0008}, new List<object> {1000000.0, 0.0005}, new List<object> {2500000.0, 0.0003}, new List<object> {5000000.0, 0.0001}, new List<object> {10000000.0, 0.0}, new List<object> {25000000.0, 0.0}, new List<object> {100000000.0, 0.0}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.0025},
+                            new List<object> {100000.0, 0.0020},
+                            new List<object> {250000.0, 0.0018},
+                            new List<object> {500000.0, 0.0016},
+                            new List<object> {1000000.0, 0.0014},
+                            new List<object> {2500000.0, 0.0012},
+                            new List<object> {5000000.0, 0.0010},
+                            new List<object> {10000000.0, 0.0008},
+                            new List<object> {25000000.0, 0.0004},
+                            new List<object> {100000000.0, 0.0002}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.0015},
+                            new List<object> {100000.0, 0.0010},
+                            new List<object> {250000.0, 0.0009},
+                            new List<object> {500000.0, 0.0008},
+                            new List<object> {1000000.0, 0.0005},
+                            new List<object> {2500000.0, 0.0003},
+                            new List<object> {5000000.0, 0.0001},
+                            new List<object> {10000000.0, 0.0},
+                            new List<object> {25000000.0, 0.0},
+                            new List<object> {100000000.0, 0.0}
+                        } },
                     } },
                 } },
                 { "byCategory", new Dictionary<string, object>() {
@@ -722,7 +744,7 @@ public partial class bitvavo : Exchange
         // btw, absolutely all of them have 1 network atm
         for (int j = 0; j < networksArray.Count; j++)
         {
-            object networkId = networksArray[j];
+            string? networkId = this.safeValue<string>(networksArray, j);
             string? networkCode = this.networkIdToCode(networkId, code);
             if ((networkCode != null))
             {
@@ -793,7 +815,7 @@ public partial class bitvavo : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "market", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object response = await this.publicGetTicker24h(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicGetTicker24h", this.extend(request, parameters));
         //
         //     {
         //         "market":"ETH-BTC",
@@ -880,7 +902,7 @@ public partial class bitvavo : Exchange
         {
             await this.loadMarkets();
         }
-        object response = await this.publicGetTicker24h(parameters);
+        List<object> response = await this.callAsync<List<object>>("publicGetTicker24h", parameters);
         //
         //     [
         //         {
@@ -2970,7 +2992,7 @@ public partial class bitvavo : Exchange
         return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(response, codes, "symbol"));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2978,7 +3000,7 @@ public partial class bitvavo : Exchange
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         Dictionary<string, object> requestHeaders = null;
         string? requestBody = null;
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string url = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
         bool getOrDelete = ((method == "GET")) || ((method == "DELETE"));
         if (getOrDelete)

@@ -856,7 +856,7 @@ public partial class nado : ccxt.nado
             { "subaccount", sender },
             { "product_id", productId },
         };
-        object positions = await this.watchPrivate<object>("position_change", stream, messageHash, paramsSubaccount);
+        IList<object> positions = await this.watchPrivate<IList<object>>("position_change", stream, messageHash, paramsSubaccount);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);
@@ -951,7 +951,7 @@ public partial class nado : ccxt.nado
         {
             throw new NotSupported ((this.id + " createOrderWs() does not support trigger orders, use createOrder() instead")) ;
         }
-        object response = await this.watchExecuteRequest(requestIdString, request);
+        Dictionary<string, object> response = await this.watchExecuteRequest(requestIdString, request);
         //
         //     {
         //         "status": "success",
@@ -1007,7 +1007,7 @@ public partial class nado : ccxt.nado
             throw new ArgumentsRequired ((this.id + " ws execute requires params.id")) ;
         }
         Dictionary<string, object> request = await this.EditOrderRequest(id, symbol, type, side, amount, price, paramsExtended);
-        object response = await this.watchExecuteRequest(requestIdString, request);
+        Dictionary<string, object> response = await this.watchExecuteRequest(requestIdString, request);
         //
         //     {
         //         "status": "success",
@@ -1083,7 +1083,7 @@ public partial class nado : ccxt.nado
             throw new ArgumentsRequired ((this.id + " ws execute requires params.id")) ;
         }
         Dictionary<string, object> request = await this.CancelOrdersRequest(ids, symbol, paramsExtended);
-        object response = await this.watchExecuteRequest(requestIdString, request);
+        Dictionary<string, object> response = await this.watchExecuteRequest(requestIdString, request);
         //
         //     {
         //         "status": "success",
@@ -1143,7 +1143,7 @@ public partial class nado : ccxt.nado
             throw new ArgumentsRequired ((this.id + " ws execute requires params.id")) ;
         }
         Dictionary<string, object> request = await this.CancelAllOrdersRequest(symbol, paramsExtended);
-        object response = await this.watchExecuteRequest(requestIdString, request);
+        Dictionary<string, object> response = await this.watchExecuteRequest(requestIdString, request);
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> cancelledOrders = this.safeList(data, "cancelled_orders", new List<object>() {});
         List<object> result = new List<object>() {};
@@ -1156,14 +1156,14 @@ public partial class nado : ccxt.nado
         return ccxt.BaseExchange.ToOrderList(result);
     }
 
-    public async virtual Task<object> watchExecuteRequest(string? requestIdString, IDictionary<string, object> request)
+    public async virtual Task<Dictionary<string, object>> watchExecuteRequest(string? requestIdString, IDictionary<string, object> request)
     {
         // the v2 gateway dispatches requests concurrently, so responses arrive
         // in completion order, not send order — every execute carries a unique
         // request id and its response is correlated by the echoed id
         string? url = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "gateway");
         string messageHash = ("execute:" + requestIdString);
-        return await this.watch(url, messageHash, request, messageHash);
+        return await this.watch<Dictionary<string, object>>(url, messageHash, request, messageHash);
     }
 
     public async virtual Task<T> watchPublic<T>(string? streamType, IDictionary<string, object> market, string messageHash, IDictionary<string, object>? parameters = null)
@@ -1256,7 +1256,7 @@ public partial class nado : ccxt.nado
         string? url = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "subscriptions");
         var client = this.client(url);
         string messageHash = "authenticated";
-        object authenticated = this.safeValue(client.subscriptions, messageHash);
+        bool? authenticated = this.safeBool(client.subscriptions, messageHash);
         if ((authenticated != null))
         {
             Future future = ((Future)this.safeValue(client.futures, messageHash));
@@ -1346,9 +1346,9 @@ public partial class nado : ccxt.nado
             bool clientSubscription = (this.safeValue(client.subscriptions, messageHash)) != null;
             if (!clientSubscription)
             {
-                object market = (markets != null && i < markets.Count ? markets[i] : null);
+                IDictionary<string, object> market = this.safeDict(markets, i);
                 Int64 id = this.requestId();
-                object requestParams = ((subscriptionParams == null)) ? parameters : (subscriptionParams != null && i < subscriptionParams.Count ? subscriptionParams[i] : null);
+                IDictionary<string, object> requestParams = ((subscriptionParams == null)) ? parameters : this.safeDict(subscriptionParams, i);
                 Dictionary<string, object> request = this.createPublicSubscriptionRequest("subscribe", streamType, market, id, requestParams);
                 string subscribeHash = ("subscribe:" + this.json((request != null && request.ContainsKey("stream") ? request["stream"] : null)));
                 bool streamSubscription = (this.safeValue(client.subscriptions, subscribeHash)) != null;
@@ -1397,7 +1397,7 @@ public partial class nado : ccxt.nado
             string? messageHash = this.safeString(messageHashes, i, "");
             Int64 id = this.requestId();
             string unsubscribeHash = ("unsubscribe:" + messageHash);
-            object requestParams = ((subscriptionParams == null)) ? parameters : (subscriptionParams != null && i < subscriptionParams.Count ? subscriptionParams[i] : null);
+            IDictionary<string, object> requestParams = ((subscriptionParams == null)) ? parameters : this.safeDict(subscriptionParams, i);
             Dictionary<string, object> request = this.createPublicSubscriptionRequest("unsubscribe", streamType, (markets != null && i < markets.Count ? markets[i] : null), id, requestParams);
             Dictionary<string, object> subscription = new Dictionary<string, object>() {
                 { "id", id },
@@ -1877,7 +1877,7 @@ public partial class nado : ccxt.nado
         for (int i = 0; i < symbols.Count; i++)
         {
             string? symbol = ((string)symbols[i]);
-            object ticker = (tickers != null && symbol != null && tickers.ContainsKey(symbol) ? tickers[symbol] : null);
+            IDictionary<string, object> ticker = this.safeDict(tickers, symbol);
             this.bidsasks[(string)symbol] = ticker;
             this.tickers[(string)symbol] = ticker;
             client.resolve(ticker, ("bidask:" + symbol));

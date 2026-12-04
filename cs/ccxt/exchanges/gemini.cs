@@ -663,7 +663,7 @@ public partial class gemini : Exchange
     public async virtual Task<ccxt.Currencies> FetchCurrenciesFromWeb(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchCurrencies", this.webExchangeGet, true, "=\"currencyData\">", "</script>");
+        Dictionary<string, object> data = await this.fetchWebEndpointDict("fetchCurrencies", this.webExchangeGet, true, "=\"currencyData\">", "</script>");
         if ((data == null))
         {
             return new ccxt.Currencies(new Dictionary<string, object>() {});
@@ -786,13 +786,13 @@ public partial class gemini : Exchange
     public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsFromWeb(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchMarkets", this.webGetRestApi, false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>");
+        string? data = await this.fetchWebEndpointString("fetchMarkets", this.webGetRestApi, false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>");
         string error = (this.id + " fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.");
         if (!(data is string))
         {
             throw new NotSupported (error) ;
         }
-        List<object> tables = ((string)data).Split(new [] {"tbody>"}, StringSplitOptions.None).ToList<object>();
+        List<object> tables = data.Split(new [] {"tbody>"}, StringSplitOptions.None).ToList<object>();
         int numTables = tables.Count;
         if (numTables < 2)
         {
@@ -1111,7 +1111,7 @@ public partial class gemini : Exchange
             string lowerCaseId = marketIdWithoutPerp.ToLower();
             if (conflictingMarkets.ContainsKey(lowerCaseId))
             {
-                object conflictingMarket = (lowerCaseId != null && conflictingMarkets.ContainsKey(lowerCaseId) ? conflictingMarkets[lowerCaseId] : null);
+                IDictionary<string, object> conflictingMarket = this.safeDict(conflictingMarkets, lowerCaseId);
                 baseId = this.safeString(conflictingMarket, "base");
                 quoteId = this.safeString(conflictingMarket, "quote");
                 if (isPerp)
@@ -2431,14 +2431,14 @@ public partial class gemini : Exchange
         return new ccxt.DepositAddresses { depositAddresses = this.indexBy(results, "network") };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string url = ("/" + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> headersSigned = null;
         if (apiName == "private")
         {

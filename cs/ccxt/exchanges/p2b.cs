@@ -218,8 +218,32 @@ public partial class p2b : Exchange
                     { "taker", this.parseNumber("0.002") },
                     { "maker", this.parseNumber("0.002") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.002}, new List<object> {1.0, 0.0019}, new List<object> {5.0, 0.0018}, new List<object> {10.0, 0.0017}, new List<object> {25.0, 0.0016}, new List<object> {75.0, 0.0015}, new List<object> {100.0, 0.0014}, new List<object> {150.0, 0.0013}, new List<object> {300.0, 0.0012}, new List<object> {450.0, 0.0011}, new List<object> {500.0, 0.001}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.002}, new List<object> {1.0, 0.0018}, new List<object> {5.0, 0.0016}, new List<object> {10.0, 0.0014}, new List<object> {25.0, 0.0012}, new List<object> {75.0, 0.001}, new List<object> {100.0, 0.0008}, new List<object> {150.0, 0.0006}, new List<object> {300.0, 0.0004}, new List<object> {450.0, 0.0002}, new List<object> {500.0, 0.0001}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.002},
+                            new List<object> {1.0, 0.0019},
+                            new List<object> {5.0, 0.0018},
+                            new List<object> {10.0, 0.0017},
+                            new List<object> {25.0, 0.0016},
+                            new List<object> {75.0, 0.0015},
+                            new List<object> {100.0, 0.0014},
+                            new List<object> {150.0, 0.0013},
+                            new List<object> {300.0, 0.0012},
+                            new List<object> {450.0, 0.0011},
+                            new List<object> {500.0, 0.001}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.002},
+                            new List<object> {1.0, 0.0018},
+                            new List<object> {5.0, 0.0016},
+                            new List<object> {10.0, 0.0014},
+                            new List<object> {25.0, 0.0012},
+                            new List<object> {75.0, 0.001},
+                            new List<object> {100.0, 0.0008},
+                            new List<object> {150.0, 0.0006},
+                            new List<object> {300.0, 0.0004},
+                            new List<object> {450.0, 0.0002},
+                            new List<object> {500.0, 0.0001}
+                        } },
                     } },
                 } },
             } },
@@ -1366,7 +1390,7 @@ public partial class p2b : Exchange
         for (int i = 0; i < keys.Count; i++)
         {
             string? marketId = ((string)keys[i]);
-            object marketOrders = (marketId != null && result.ContainsKey(marketId) ? result[marketId] : null);
+            List<object> marketOrders = this.safeList(result, marketId);
             IList<object> parsedOrders = ccxt.BaseExchange.FromOrderList(this.parseOrders(marketOrders, market, sinceResolved, limit));
             orders = this.arrayConcat(orders, parsedOrders);
         }
@@ -1443,7 +1467,7 @@ public partial class p2b : Exchange
         }, marketResolved);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -1456,10 +1480,10 @@ public partial class p2b : Exchange
         }
         string baseUrl = baseApiUrl;
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         if ((method == "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)paramsOmitted).Keys)).Count > 0)
+            if ((new List<object>(paramsOmitted.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(paramsOmitted));
             }

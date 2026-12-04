@@ -48,7 +48,8 @@ public partial class testMainClass : BaseTest
             bool same_string = ((entryKeyVal is string)) && ((formatKeyVal is string));
             bool same_numeric = ((entryKeyVal is Int64 || entryKeyVal is int || entryKeyVal is float || entryKeyVal is double)) && ((formatKeyVal is Int64 || formatKeyVal is int || formatKeyVal is float || formatKeyVal is double));
             bool same_boolean = (((entryKeyVal is true)) || ((entryKeyVal is false))) && (((formatKeyVal is true)) || ((formatKeyVal is false)));
-            bool same_array = ((entryKeyVal is IList<object>) || (entryKeyVal is not null && entryKeyVal.GetType().IsGenericType && entryKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && ((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
+            bool same_array = ((entryKeyVal is IList<object>) || (entryKeyVal is not null && entryKeyVal.GetType().IsGenericType && entryKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))
+                && ((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
             // PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
             // returns false for an empty {} format marker — accept a dict entry against an empty-array format
             bool formatIsEmptyArray = false;
@@ -438,7 +439,8 @@ public partial class testMainClass : BaseTest
                 {
                     return;  // todo: remove undefined check to make stricter
                 }
-                assert(((feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is Int64 || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is int || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is float || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is double), ((keyString + " \"cost\" must be numeric type") + logText));
+                assert(((feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is Int64 || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is int || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is float
+                    || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is double), ((keyString + " \"cost\" must be numeric type") + logText));
                 // assertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
                 assert(feeObject.ContainsKey("currency"), ((("\"" + (keyString)) + "\" fee object should contain \"currency\" key") + (logText)));
                 assertCurrencyCode(exchange, skippedProperties, method, entry, (feeObject != null && feeObject.ContainsKey("currency") ? feeObject["currency"] : null));

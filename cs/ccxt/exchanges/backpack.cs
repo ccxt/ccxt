@@ -1289,16 +1289,16 @@ public partial class backpack : Exchange
      * @param {string} toCode destination currency code
      * @returns {object} resolved stock RFQ market
      */
-    public virtual IDictionary<string, object> rfqConversionMarket(object fromCode, object toCode)
+    public virtual IDictionary<string, object> rfqConversionMarket(string? fromCode, string? toCode)
     {
-        bool fromIsStock = ((string)fromCode).EndsWith(".US") || ((string)fromCode).EndsWith(".HK");
-        bool toIsStock = ((string)toCode).EndsWith(".US") || ((string)toCode).EndsWith(".HK");
+        bool fromIsStock = fromCode.EndsWith(".US") || fromCode.EndsWith(".HK");
+        bool toIsStock = toCode.EndsWith(".US") || toCode.EndsWith(".HK");
         if ((fromIsStock == toIsStock))
         {
             throw new NotSupported ((this.id + " conversion requires exactly one stock currency")) ;
         }
-        object stockCode = fromCode;
-        object quoteCode = toCode;
+        string? stockCode = fromCode;
+        string? quoteCode = toCode;
         if (!fromIsStock)
         {
             stockCode = toCode;
@@ -1487,8 +1487,8 @@ public partial class backpack : Exchange
         if ((quoteId != null))
         {
             Dictionary<string, object> acceptParams = this.omit(query, new List<object>() {"quoteId", "price", "baseAmount", "clientOrderId"});
-            object accepted = await this.acceptRfqQuote(id, quoteId, this.safeSymbol(null, market), acceptParams);
-            return new ccxt.Conversion(this.parseConversion(((IDictionary<string, object>)accepted), this.currency(fromCode), this.currency(toCode)));
+            Dictionary<string, object> accepted = await this.acceptRfqQuote(id, quoteId, this.safeSymbol(null, market), acceptParams);
+            return new ccxt.Conversion(this.parseConversion(accepted, this.currency(fromCode), this.currency(toCode)));
         }
         string? amountString = this.numberToString(amount);
         if (((amountString == null)) || !Precise.stringGt(amountString, "0"))
@@ -1765,7 +1765,7 @@ public partial class backpack : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < (symbolsResolved?.Count ?? 0); i++)
         {
-            object marketSymbol = symbolsResolved[i];
+            string? marketSymbol = this.safeValue<string>(symbolsResolved, i);
             Dictionary<string, object> market = this.market(marketSymbol);
             if ((stockOnly == true) && ((((market.ContainsKey("stock") ? market["stock"] : null) as bool?) != true)))
             {
@@ -3100,7 +3100,7 @@ public partial class backpack : Exchange
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async virtual Task<object> acceptRfqQuote(object id, object quoteId, object symbol, IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, object>> acceptRfqQuote(object id, object quoteId, object symbol, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();

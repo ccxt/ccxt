@@ -3923,7 +3923,8 @@ public partial class extended : Exchange
 
     public virtual string? getExtendedOrderMsgHash(IDictionary<string, object> settlement)
     {
-        System.Numerics.BigInteger orderTypeHash = this.convertToBigInt(this.extendedStarknetGetSelectorFromName("\"Order\"(\"position_id\":\"felt\",\"base_asset_id\":\"AssetId\",\"base_amount\":\"i64\",\"quote_asset_id\":\"AssetId\",\"quote_amount\":\"i64\",\"fee_asset_id\":\"AssetId\",\"fee_amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"));
+        System.Numerics.BigInteger orderTypeHash = this.convertToBigInt(this.extendedStarknetGetSelectorFromName(
+            "\"Order\"(\"position_id\":\"felt\",\"base_asset_id\":\"AssetId\",\"base_amount\":\"i64\",\"quote_asset_id\":\"AssetId\",\"quote_amount\":\"i64\",\"fee_asset_id\":\"AssetId\",\"fee_amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"));
         System.Numerics.BigInteger domainHash = this.getExtendedDomainHash();
         // Order fields
         System.Numerics.BigInteger positionId = this.convertToBigInt(this.safeString(settlement, "collateralPosition", "0"));
@@ -3947,7 +3948,15 @@ public partial class extended : Exchange
         System.Numerics.BigInteger withdrawalTypeHash = this.convertToBigInt(this.extendedStarknetGetSelectorFromName("\"Withdrawal\"(\"recipient\":\"felt\",\"position_id\":\"PositionId\",\"collateral_id\":\"AssetId\",\"amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"));
         System.Numerics.BigInteger domainHash = this.getExtendedDomainHash();
         IDictionary<string, object> expiration = this.safeDict(settlement, "expiration", new Dictionary<string, object>() {});
-        System.Numerics.BigInteger withdrawalHash = this.convertToBigInt(this.extendedStarknetComputePoseidonHashOnElements(new List<object>() {withdrawalTypeHash, this.convertToBigInt(this.safeString(settlement, "recipient", "0")), this.convertToBigInt(this.safeString(settlement, "positionId", "0")), this.convertToBigInt(this.safeString(settlement, "collateralId", "0")), this.convertToBigInt(this.safeString(settlement, "amount", "0")), this.convertToBigInt(this.safeString(expiration, "seconds", "0")), this.convertToBigInt(this.safeString(settlement, "salt", "0"))}));
+        System.Numerics.BigInteger withdrawalHash = this.convertToBigInt(this.extendedStarknetComputePoseidonHashOnElements(new List<object>() {
+            withdrawalTypeHash,
+            this.convertToBigInt(this.safeString(settlement, "recipient", "0")),
+            this.convertToBigInt(this.safeString(settlement, "positionId", "0")),
+            this.convertToBigInt(this.safeString(settlement, "collateralId", "0")),
+            this.convertToBigInt(this.safeString(settlement, "amount", "0")),
+            this.convertToBigInt(this.safeString(expiration, "seconds", "0")),
+            this.convertToBigInt(this.safeString(settlement, "salt", "0"))
+        }));
         return ((string?)((object)(this.extendedStarknetComputePoseidonHashOnElements(new List<object> {this.getExtendedStringToFelt("StarkNet Message"), domainHash, this.convertToBigInt(starkKey), withdrawalHash}))));
     }
 
@@ -3956,7 +3965,15 @@ public partial class extended : Exchange
         var transferTypeHash = this.convertToBigInt(this.extendedStarknetGetSelectorFromName("\"Transfer\"(\"sender_position_id\":\"PositionId\",\"receiver_position_id\":\"PositionId\",\"asset_id\":\"AssetId\",\"amount\":\"u64\",\"expiration\":\"Timestamp\",\"salt\":\"felt\")\"PositionId\"(\"value\":\"u32\")\"AssetId\"(\"value\":\"felt\")\"Timestamp\"(\"seconds\":\"u64\")"));
         System.Numerics.BigInteger domainHash = this.getExtendedDomainHash();
         System.Numerics.BigInteger senderPublicKey = this.convertToBigInt(this.safeString(settlement, "senderPublicKey", "0"));
-        System.Numerics.BigInteger transferHash = this.convertToBigInt(this.extendedStarknetComputePoseidonHashOnElements(new List<object>() {transferTypeHash, this.convertToBigInt(this.safeString(settlement, "senderPositionId", "0")), this.convertToBigInt(this.safeString(settlement, "receiverPositionId", "0")), this.convertToBigInt(this.safeString(settlement, "assetId", "0")), this.convertToBigInt(this.safeString(settlement, "amount", "0")), this.convertToBigInt(this.safeString(settlement, "expirationTimestamp", "0")), this.convertToBigInt(this.safeString(settlement, "nonce", "0"))}));
+        System.Numerics.BigInteger transferHash = this.convertToBigInt(this.extendedStarknetComputePoseidonHashOnElements(new List<object>() {
+            transferTypeHash,
+            this.convertToBigInt(this.safeString(settlement, "senderPositionId", "0")),
+            this.convertToBigInt(this.safeString(settlement, "receiverPositionId", "0")),
+            this.convertToBigInt(this.safeString(settlement, "assetId", "0")),
+            this.convertToBigInt(this.safeString(settlement, "amount", "0")),
+            this.convertToBigInt(this.safeString(settlement, "expirationTimestamp", "0")),
+            this.convertToBigInt(this.safeString(settlement, "nonce", "0"))
+        }));
         return ((string?)((object)(this.extendedStarknetComputePoseidonHashOnElements(new List<object> {this.getExtendedStringToFelt("StarkNet Message"), domainHash, senderPublicKey, transferHash}))));
     }
 
@@ -3982,7 +3999,7 @@ public partial class extended : Exchange
         return ((bool?)((object)(null)));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3991,7 +4008,7 @@ public partial class extended : Exchange
         string? requestBody = null;
         string? accessibility = ((string)(api != null && 1 < api.Count ? api[1] : null));
         string endpoint = ("/" + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         bool queryPost = ((path == "user/deadmanswitch"));
         string? baseApiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "rest");
         if ((baseApiUrl == null))
@@ -4015,7 +4032,7 @@ public partial class extended : Exchange
             }
         }
         string url = (((this.implodeHostname(baseApiUrl) + "/api/") + ((api != null && 0 < api.Count ? api[0] : null))) + endpoint);
-        if (((method == "GET") || (method == "DELETE") || queryPost) && ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0))
+        if (((method == "GET") || (method == "DELETE") || queryPost) && ((new List<object>(query.Keys)).Count > 0))
         {
             url = url + ("?" + this.urlencodeWithArrayRepeat(query));
         }

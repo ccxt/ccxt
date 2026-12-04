@@ -1451,7 +1451,7 @@ public partial class onetrading : ccxt.onetrading
             {
                 for (int i = 0; i < (marketIds?.Count ?? 0); i++)
                 {
-                    object marketId = marketIds[i];
+                    string? marketId = this.safeValue<string>(marketIds, i);
                     bool? marketSubscribed = this.safeBool(subscription, marketId, false);
                     if (marketSubscribed != true)
                     {
@@ -1467,7 +1467,7 @@ public partial class onetrading : ccxt.onetrading
         Dictionary<string, object> added = new Dictionary<string, object>() {};
         for (int i = 0; i < (marketIds?.Count ?? 0); i++)
         {
-            object marketId = marketIds[i];
+            string? marketId = this.safeValue<string>(marketIds, i);
             added[(string)marketId] = true;
         }
         subscription = this.extend(subscription, added);

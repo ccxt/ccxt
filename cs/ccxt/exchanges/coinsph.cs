@@ -449,8 +449,30 @@ public partial class coinsph : Exchange
                     { "maker", this.parseNumber("0.0025") },
                     { "taker", this.parseNumber("0.003") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.003}, new List<object> {500000.0, 0.0027}, new List<object> {1000000.0, 0.0024}, new List<object> {2500000.0, 0.002}, new List<object> {5000000.0, 0.0018}, new List<object> {10000000.0, 0.0015}, new List<object> {100000000.0, 0.0012}, new List<object> {500000000.0, 0.0009}, new List<object> {1000000000.0, 0.0007}, new List<object> {2500000000.0, 0.0005}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.0025}, new List<object> {500000.0, 0.0022}, new List<object> {1000000.0, 0.0018}, new List<object> {2500000.0, 0.0015}, new List<object> {5000000.0, 0.0012}, new List<object> {10000000.0, 0.001}, new List<object> {100000000.0, 0.0008}, new List<object> {500000000.0, 0.0007}, new List<object> {1000000000.0, 0.0006}, new List<object> {2500000000.0, 0.0005}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.003},
+                            new List<object> {500000.0, 0.0027},
+                            new List<object> {1000000.0, 0.0024},
+                            new List<object> {2500000.0, 0.002},
+                            new List<object> {5000000.0, 0.0018},
+                            new List<object> {10000000.0, 0.0015},
+                            new List<object> {100000000.0, 0.0012},
+                            new List<object> {500000000.0, 0.0009},
+                            new List<object> {1000000000.0, 0.0007},
+                            new List<object> {2500000000.0, 0.0005}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.0025},
+                            new List<object> {500000.0, 0.0022},
+                            new List<object> {1000000.0, 0.0018},
+                            new List<object> {2500000.0, 0.0015},
+                            new List<object> {5000000.0, 0.0012},
+                            new List<object> {10000000.0, 0.001},
+                            new List<object> {100000000.0, 0.0008},
+                            new List<object> {500000000.0, 0.0007},
+                            new List<object> {1000000000.0, 0.0006},
+                            new List<object> {2500000000.0, 0.0005}
+                        } },
                     } },
                 } },
             } },
@@ -826,7 +848,7 @@ public partial class coinsph : Exchange
             List<object> byNumberOfSymbols = this.safeList(config, "byNumberOfSymbols", new List<object>() {});
             for (int i = 0; i < byNumberOfSymbols.Count; i++)
             {
-                object entry = byNumberOfSymbols[i];
+                List<object> entry = this.safeList(byNumberOfSymbols, i);
                 Int64? threshold = this.safeInteger(entry, 0);
                 if (!(threshold == null) && symbolsAmount >= threshold.Value)
                 {
@@ -838,7 +860,7 @@ public partial class coinsph : Exchange
             List<object> byLimit = this.safeList(config, "byLimit", new List<object>() {});
             for (int i = 0; i < byLimit.Count; i++)
             {
-                object entry = byLimit[i];
+                List<object> entry = this.safeList(byLimit, i);
                 Int64? threshold = this.safeInteger(entry, 0);
                 if (!(threshold == null) && limit.Value >= threshold.Value)
                 {
@@ -2554,7 +2576,7 @@ public partial class coinsph : Exchange
                 {
                     encodedArrayParams = encodedArrayParams + "&";
                 }
-                object innerArray = (query != null && key != null && query.ContainsKey(key) ? query[key] : null);
+                List<object> innerArray = this.safeList(query, key);
                 remainingQuery = this.omit(remainingQuery, key);
                 string? encodedArrayParam = this.parseArrayParam(innerArray, key);
                 encodedArrayParams = encodedArrayParams + encodedArrayParam;

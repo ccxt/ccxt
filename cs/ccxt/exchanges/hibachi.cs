@@ -1967,7 +1967,7 @@ public partial class hibachi : Exchange
         });
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -1985,7 +1985,7 @@ public partial class hibachi : Exchange
         };
         if ((method == "GET"))
         {
-            object request = this.omit(parameters, this.extractParams(path));
+            Dictionary<string, object> request = this.omit(parameters, this.extractParams(path));
             string query = this.urlencode(request);
             if ((query.Length != 0))
             {
@@ -2634,7 +2634,7 @@ public partial class hibachi : Exchange
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < data.Count; i++)
         {
-            object entry = data[i];
+            IDictionary<string, object> entry = this.safeDict(data, i);
             Int64? timestamp = this.safeIntegerProduct(entry, "fundingTimestamp", 1000);
             rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },

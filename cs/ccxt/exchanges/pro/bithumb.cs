@@ -268,7 +268,7 @@ public partial class bithumb : ccxt.bithumb
         //
         IDictionary<string, object> content = this.safeDict(message, "content");
         bool isGenerationTwo = ((content == null));
-        object tickerMessage = message;
+        IDictionary<string, object> tickerMessage = message;
         if (!isGenerationTwo)
         {
             tickerMessage = this.safeDict(message, "content", new Dictionary<string, object>() {});
@@ -359,7 +359,9 @@ public partial class bithumb : ccxt.bithumb
         }
         string date = this.safeString(ticker, "date", "");
         string time = this.safeString(ticker, "time", "");
-        string kstDatetime = ((((((((((((date == null) ? null : date.Substring(0, Math.Min(4, date.Length))) + "-") + ((date == null) ? null : date.Substring(Math.Min(4, date.Length), Math.Min(6, date.Length) - Math.Min(4, date.Length)))) + "-") + ((date == null) ? null : date.Substring(Math.Min(6, date.Length), Math.Min(8, date.Length) - Math.Min(6, date.Length)))) + "T") + ((time == null) ? null : time.Substring(0, Math.Min(2, time.Length)))) + ":") + ((time == null) ? null : time.Substring(Math.Min(2, time.Length), Math.Min(4, time.Length) - Math.Min(2, time.Length)))) + ":") + ((time == null) ? null : time.Substring(Math.Min(4, time.Length), Math.Min(6, time.Length) - Math.Min(4, time.Length))));
+        string kstDatetime = ((((((((((((date == null) ? null : date.Substring(0, Math.Min(4, date.Length))) + "-") + ((date == null) ? null : date.Substring(Math.Min(4, date.Length), Math.Min(6, date.Length) - Math.Min(4, date.Length)))) + "-")
+            + ((date == null) ? null : date.Substring(Math.Min(6, date.Length), Math.Min(8, date.Length) - Math.Min(6, date.Length)))) + "T") + ((time == null) ? null : time.Substring(0, Math.Min(2, time.Length)))) + ":")
+            + ((time == null) ? null : time.Substring(Math.Min(2, time.Length), Math.Min(4, time.Length) - Math.Min(2, time.Length)))) + ":") + ((time == null) ? null : time.Substring(Math.Min(4, time.Length), Math.Min(6, time.Length) - Math.Min(4, time.Length))));
         // date/time are the exchange's local KST wall-clock, not UTC — shift -9h like parseWsTrade
         Int64? timestamp = null;
         Int64? kstTimestamp = this.parse8601(kstDatetime);
@@ -585,7 +587,7 @@ public partial class bithumb : ccxt.bithumb
             side = "bids";
         }
         List<object> bidAsk = this.parseOrderBookBidAsk(delta, "price", "quantity");
-        object orderbookSide = (orderbook != null && side != null && orderbook.ContainsKey(side) ? orderbook[side] : null);
+        ccxt.pro.IOrderBookSide orderbookSide = this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, side);
         (orderbookSide as IOrderBookSide).storeArray(bidAsk);
     }
 

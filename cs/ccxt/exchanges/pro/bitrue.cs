@@ -596,7 +596,7 @@ public partial class bitrue : ccxt.bitrue
         string channel = (("market_" + wsId) + "_trade_ticker");
         string messageHash = ("trades:" + symbolValue);
         IDictionary<string, object> wsUrls = this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", new Dictionary<string, object>() {});
-        object url = (wsUrls != null && wsUrls.ContainsKey("futurePublic") ? wsUrls["futurePublic"] : null);
+        string? url = this.safeString(wsUrls, "futurePublic");
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "event", "sub" },
             { "params", new Dictionary<string, object>() {
@@ -770,7 +770,7 @@ public partial class bitrue : ccxt.bitrue
         string channel = ((("market_" + wsId) + "_kline_") + interval);
         string messageHash = ((("ohlcv:" + symbol) + ":") + (timeframeVar));
         IDictionary<string, object> wsUrls = this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", new Dictionary<string, object>() {});
-        object url = (wsUrls != null && wsUrls.ContainsKey("futurePublic") ? wsUrls["futurePublic"] : null);
+        string? url = this.safeString(wsUrls, "futurePublic");
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "event", "sub" },
             { "params", new Dictionary<string, object>() {
@@ -932,7 +932,7 @@ public partial class bitrue : ccxt.bitrue
         string channel = (("market_" + wsId) + "_ticker");
         string messageHash = ("ticker:" + symbol);
         IDictionary<string, object> wsUrls = this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", new Dictionary<string, object>() {});
-        object url = (wsUrls != null && wsUrls.ContainsKey("futurePublic") ? wsUrls["futurePublic"] : null);
+        string? url = this.safeString(wsUrls, "futurePublic");
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "event", "sub" },
             { "params", new Dictionary<string, object>() {

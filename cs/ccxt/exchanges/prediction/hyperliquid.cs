@@ -556,7 +556,9 @@ public partial class hyperliquid : PredictionExchange
                 {
                     hm = ((string)(expParts != null && 1 < expParts.Count ? expParts[1] : null));
                 }
-                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : hm.Substring(0, Math.Min(2, hm.Length)))) + ":") + ((hm == null) ? null : hm.Substring(Math.Min(2, hm.Length), Math.Min(4, hm.Length) - Math.Min(2, hm.Length)))) + ":00Z");
+                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-")
+                    + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : hm.Substring(0, Math.Min(2, hm.Length)))) + ":")
+                    + ((hm == null) ? null : hm.Substring(Math.Min(2, hm.Length), Math.Min(4, hm.Length) - Math.Min(2, hm.Length)))) + ":00Z");
                 expiryMs = this.parse8601(isoStr);
                 expiryDatetime = isoStr;
             }
@@ -1143,7 +1145,7 @@ public partial class hyperliquid : PredictionExchange
 })};
         List<object> results = new List<object>(await Task.WhenAll(promises));
         IDictionary<string, object> response = this.safeDict(results, 0);
-        object midsResponse = (results != null && 1 < results.Count ? results[1] : null);
+        IDictionary<string, object> midsResponse = this.safeDict(results, 1);
         List<object> balances = this.safeList(response, "balances", new List<object>() {});
         object allMids = this.infoDict(midsResponse);
         IDictionary<string, object> mids = this.safeDict(allMids, "mids", allMids);
@@ -1632,7 +1634,7 @@ public partial class hyperliquid : PredictionExchange
         List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < statuses.Count; i++)
         {
-            object status = (statuses != null && i < statuses.Count ? statuses[i] : null);
+            IDictionary<string, object> status = this.safeDict(statuses, i);
             string? error = this.safeString(status, "error");
             if ((error != null))
             {
@@ -1736,7 +1738,7 @@ public partial class hyperliquid : PredictionExchange
         Dictionary<string, object> deduped = new Dictionary<string, object>() {};
         for (int i = 0; i < (historicalOrders?.Count ?? 0); i++)
         {
-            object raw = historicalOrders[i];
+            IDictionary<string, object> raw = this.safeDict(historicalOrders, i);
             object entry = this.safeDict(raw, "order");
             if ((entry == null))
             {
@@ -2231,7 +2233,7 @@ public partial class hyperliquid : PredictionExchange
         for (int gi = 0; gi < groupKeys.Count; gi++)
         {
             string? key = ((string)groupKeys[gi]);
-            object groupMarkets = (key != null && groupMap.ContainsKey(key) ? groupMap[key] : null);
+            List<object> groupMarkets = this.safeList(groupMap, key);
             Dictionary<string, object> eventVar = this.parseEvent(new Dictionary<string, object>() {
                 { "parentSymbol", key },
                 { "markets", groupMarkets },
@@ -2257,7 +2259,7 @@ public partial class hyperliquid : PredictionExchange
         IList<object> markets = (IList<object>)(this.safeList(raw, "markets", new List<object>() {}));
         // Extract info from first market
         int marketsLength = (markets?.Count ?? 0);
-        object firstMarket = (marketsLength > 0) ? (markets != null && 0 < markets.Count ? markets[0] : null) : new Dictionary<string, object>() {};
+        IDictionary<string, object> firstMarket = (marketsLength > 0) ? this.safeDict(markets, 0) : new Dictionary<string, object>() {};
         IDictionary<string, object> firstInfo = this.safeDict(firstMarket, "info", new Dictionary<string, object>() {});
         IDictionary<string, object> desc = this.safeDict(firstInfo, "parsedDescription", new Dictionary<string, object>() {});
         string? underlying = this.safeString(desc, "underlying");
@@ -2277,7 +2279,9 @@ public partial class hyperliquid : PredictionExchange
                 {
                     hm = ((string)(parts != null && 1 < parts.Count ? parts[1] : null));
                 }
-                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : hm.Substring(0, Math.Min(2, hm.Length)))) + ":") + ((hm == null) ? null : hm.Substring(Math.Min(2, hm.Length), Math.Min(4, hm.Length) - Math.Min(2, hm.Length)))) + ":00Z");
+                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-")
+                    + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : hm.Substring(0, Math.Min(2, hm.Length)))) + ":")
+                    + ((hm == null) ? null : hm.Substring(Math.Min(2, hm.Length), Math.Min(4, hm.Length) - Math.Min(2, hm.Length)))) + ":00Z");
                 expiryMs = this.parse8601(isoStr);
                 expiryDatetime = isoStr;
             }

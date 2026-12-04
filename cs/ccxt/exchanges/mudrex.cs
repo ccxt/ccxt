@@ -225,7 +225,7 @@ public partial class mudrex : Exchange
         });
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -238,7 +238,7 @@ public partial class mudrex : Exchange
             throw new ExchangeError (((this.id + " unknown API namespace: ") + apiName)) ;
         }
         string url = ((bs + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> requestHeaders = new Dictionary<string, object>() {};
         string? brokerId = this.safeString(this.options, "broker");
         if ((brokerId != null))

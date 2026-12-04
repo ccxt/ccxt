@@ -1715,7 +1715,7 @@ public partial class cryptocom : ccxt.cryptocom
                 {
                     for (int j = 0; j < (messageHashes?.Count ?? 0); j++)
                     {
-                        object unsubHash = messageHashes[j];
+                        string? unsubHash = this.safeValue<string>(messageHashes, j);
                         string? subHash = this.safeString(subMessageHashes, j, "");
                         this.cleanUnsubscription(client, subHash, unsubHash);
                     }

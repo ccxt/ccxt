@@ -450,7 +450,7 @@ public partial class PredictionExchange : BaseExchange
         List<object> keys = new List<object>(((IDictionary<string,object>)this.events).Keys);
         for (int i = 0; i < keys.Count; i++)
         {
-            object eventVar = (this.events != null && keys[i] != null && this.events.ContainsKey((string)keys[i]) ? this.events[(string)keys[i]] : null);
+            IDictionary<string, object> eventVar = this.safeDict(this.events, keys[i]);
             string? identity = this.safeString2(eventVar, "id", "event", keys[i]);
             if (!(((identity != null) && seen.ContainsKey(identity))))
             {
@@ -721,7 +721,7 @@ public partial class PredictionExchange : BaseExchange
         List<object> aliased = new List<object>() {};
         for (int i = 0; i < (marketsList?.Count ?? 0); i++)
         {
-            object row = marketsList[i];
+            IDictionary<string, object> row = this.safeDict(marketsList, i);
             Dictionary<string, object> copy = this.extend(new Dictionary<string, object>() {}, row);
             copy["symbol"] = this.safeString2(row, "market", "symbol");
             aliased.Add(copy);
@@ -840,7 +840,7 @@ public partial class PredictionExchange : BaseExchange
         int marketsLength = markets.Count;
         for (int i = 0; i < marketsLength; i++)
         {
-            object m = (markets != null && i < markets.Count ? markets[i] : null);
+            IDictionary<string, object> m = this.safeDict(markets, i);
             string? marketHandle = this.safeString2(m, "market", "symbol");
             if ((marketHandle != null))
             {
@@ -2106,7 +2106,7 @@ public partial class PredictionExchange : BaseExchange
         Dictionary<string, object> headers = new Dictionary<string, object>() {
             { "Content-Type", "application/json" },
         };
-        object response = await this.fetch(rpcUrl, "POST", headers, this.json(payload));
+        Dictionary<string, object> response = await this.fetchTyped<Dictionary<string, object>>(rpcUrl, "POST", headers, this.json(payload));
         object rpcError = this.safeValue(response, "error");
         if ((rpcError != null))
         {
@@ -2120,6 +2120,11 @@ public partial class PredictionExchange : BaseExchange
     protected async Task<T> ethRpcTyped<T>(string? rpcUrl, string method, IList<object> rpcParams)
     {
         return (T)(await this.ethRpc(rpcUrl, method, rpcParams));
+    }
+
+    protected async Task<T> fetchTyped<T>(object url2, object method2 = null, object headers2 = null, object body2 = null)
+    {
+        return (T)(await this.fetch(url2, method2, headers2, body2));
     }
 
     public async virtual Task<string?> sendEvmTransaction(string? rpcUrl, object chainId, string? fromAddress, string? to, string? value, string? data, string? gasLimit)
@@ -2140,7 +2145,7 @@ public partial class PredictionExchange : BaseExchange
         return ((string?)((object)(await this.ethRpc(rpcUrl, "eth_sendRawTransaction", new List<object>() {signed}))));
     }
 
-    public async virtual Task<object> waitForTransactionReceipt(string? rpcUrl, object txHash, Int64? timeout = null)
+    public async virtual Task<Dictionary<string, object>> waitForTransactionReceipt(string? rpcUrl, object txHash, Int64? timeout = null)
     {
         timeout ??= 60000;
         if ((txHash == null))

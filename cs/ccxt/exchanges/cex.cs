@@ -1576,7 +1576,7 @@ public partial class cex : Exchange
         List<object> orders = new List<object>() {};
         for (int i = 0; i < ids.Count; i++)
         {
-            object id = ids[i];
+            string? id = this.safeValue<string>(ids, i);
             orders.Add(new Dictionary<string, object>() {
                 { "clientOrderId", id },
             });
@@ -2008,7 +2008,7 @@ public partial class cex : Exchange
         };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -2020,12 +2020,12 @@ public partial class cex : Exchange
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
         string url = ((apiUrl + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         if (apiName == "public")
         {
             if ((method == "GET"))
             {
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                if ((new List<object>(query.Keys)).Count > 0)
                 {
                     url = url + ("?" + this.urlencode(query));
                 }

@@ -2763,7 +2763,7 @@ public partial class woo : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < rows.Count; i++)
         {
-            object row = rows[i];
+            IDictionary<string, object> row = this.safeDict(rows, i);
             string? marketId = this.safeString(row, "symbol");
             if ((marketId == null))
             {
@@ -5237,8 +5237,8 @@ public partial class woo : Exchange
     public virtual string? defaultNetworkCodeForCurrency(string code)
     {
         Dictionary<string, object> currencyItem = this.currency(code);
-        object networks = (currencyItem != null && currencyItem.ContainsKey("networks") ? currencyItem["networks"] : null);
-        List<object> networkKeys = new List<object>(((IDictionary<string,object>)networks).Keys);
+        IDictionary<string, object> networks = this.safeDict(currencyItem, "networks");
+        List<object> networkKeys = new List<object>(networks.Keys);
         for (int i = 0; i < networkKeys.Count; i++)
         {
             string? network = ((string)networkKeys[i]);

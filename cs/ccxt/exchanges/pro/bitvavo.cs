@@ -548,7 +548,7 @@ public partial class bitvavo : ccxt.bitvavo
         Dictionary<string, object> marketIdsByInterval = new Dictionary<string, object>() {};
         for (int i = 0; i < (symbolsAndTimeframes?.Count ?? 0); i++)
         {
-            object symbolAndTimeframe = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
+            List<object> symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i);
             Dictionary<string, object> market = this.market(this.safeString(symbolAndTimeframe, 0, ""));
             string? timeframeString = this.safeString(symbolAndTimeframe, 1, "");
             string? interval = this.safeString(this.timeframes, timeframeString, timeframeString);
@@ -633,7 +633,7 @@ public partial class bitvavo : ccxt.bitvavo
         Dictionary<string, object> marketIdsByInterval = new Dictionary<string, object>() {};
         for (int i = 0; i < (symbolsAndTimeframes?.Count ?? 0); i++)
         {
-            object symbolAndTimeframe = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
+            List<object> symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i);
             Dictionary<string, object> market = this.market(this.safeString(symbolAndTimeframe, 0, ""));
             string? timeframeString = this.safeString(symbolAndTimeframe, 1, "");
             string? interval = this.safeString(this.timeframes, timeframeString, timeframeString);

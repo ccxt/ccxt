@@ -416,7 +416,7 @@ public partial class luno : ccxt.luno
         int sideLength = orderSide?.Count ?? 0;
         for (int i = 0; i < sideLength; i++)
         {
-            object order = (orderSide != null && i < orderSide.Count ? orderSide[i] : null);
+            List<object> order = this.safeList(orderSide, i);
             string? entryId = this.safeString(order, 2);
             if ((entryId == orderId))
             {

@@ -2346,7 +2346,15 @@ public partial class derive : Exchange
         IDictionary<string, object> paramsMaxFee = this.safeDict(maxFeeOptionAndParams, 1, new Dictionary<string, object>() {});
         string? amountString = this.numberToString(amount);
         IDictionary<string, object> marketInfo = this.safeDict(market, "info", new Dictionary<string, object>() {});
-        byte[] tradeModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() {"address", "uint", "int", "int", "uint", "uint", "bool"}, new List<object>() {(marketInfo != null && marketInfo.ContainsKey("base_asset_address") ? marketInfo["base_asset_address"] : null), this.convertToBigInt((marketInfo != null && marketInfo.ContainsKey("base_asset_sub_id") ? marketInfo["base_asset_sub_id"] : null)), this.convertToBigInt(this.parseUnits(priceString)), this.convertToBigInt(this.parseUnits(this.amountToPrecision(symbol, amountString))), this.convertToBigInt(this.parseUnits(maxFeeString)), subaccountId, orderSideIsBuy}), keccak, "binary"));
+        byte[] tradeModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() {"address", "uint", "int", "int", "uint", "uint", "bool"}, new List<object>() {
+            (marketInfo != null && marketInfo.ContainsKey("base_asset_address") ? marketInfo["base_asset_address"] : null),
+            this.convertToBigInt((marketInfo != null && marketInfo.ContainsKey("base_asset_sub_id") ? marketInfo["base_asset_sub_id"] : null)),
+            this.convertToBigInt(this.parseUnits(priceString)),
+            this.convertToBigInt(this.parseUnits(this.amountToPrecision(symbol, amountString))),
+            this.convertToBigInt(this.parseUnits(maxFeeString)),
+            subaccountId,
+            orderSideIsBuy
+        }), keccak, "binary"));
         IList<object> deriveWalletAddressparamsDeriveWalletAddressVariable = (IList<object>)this.handleDeriveWalletAddress("createOrder", paramsMaxFee);
         var deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable[0];
         IDictionary<string, object> paramsDeriveWalletAddress = ((IDictionary<string, object>)deriveWalletAddressparamsDeriveWalletAddressVariable[1]);
@@ -2511,7 +2519,15 @@ public partial class derive : Exchange
         string? maxFeeString = this.safeString(paramsDeriveSubaccountId, "max_fee", "0");
         string? amountString = this.numberToString(amount);
         IDictionary<string, object> marketInfo = this.safeDict(market, "info", new Dictionary<string, object>() {});
-        byte[] tradeModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() {"address", "uint", "int", "int", "uint", "uint", "bool"}, new List<object>() {(marketInfo != null && marketInfo.ContainsKey("base_asset_address") ? marketInfo["base_asset_address"] : null), this.convertToBigInt((marketInfo != null && marketInfo.ContainsKey("base_asset_sub_id") ? marketInfo["base_asset_sub_id"] : null)), this.convertToBigInt(this.parseUnits(priceString)), this.convertToBigInt(this.parseUnits(this.amountToPrecision(symbol, amountString))), this.convertToBigInt(this.parseUnits(maxFeeString)), subaccountId, orderSideIsBuy}), keccak, "binary"));
+        byte[] tradeModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() {"address", "uint", "int", "int", "uint", "uint", "bool"}, new List<object>() {
+            (marketInfo != null && marketInfo.ContainsKey("base_asset_address") ? marketInfo["base_asset_address"] : null),
+            this.convertToBigInt((marketInfo != null && marketInfo.ContainsKey("base_asset_sub_id") ? marketInfo["base_asset_sub_id"] : null)),
+            this.convertToBigInt(this.parseUnits(priceString)),
+            this.convertToBigInt(this.parseUnits(this.amountToPrecision(symbol, amountString))),
+            this.convertToBigInt(this.parseUnits(maxFeeString)),
+            subaccountId,
+            orderSideIsBuy
+        }), keccak, "binary"));
         IList<object> deriveWalletAddressparamsDeriveWalletAddressVariable = (IList<object>)this.handleDeriveWalletAddress("editOrder", paramsDeriveSubaccountId);
         var deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable[0];
         IDictionary<string, object> paramsDeriveWalletAddress = ((IDictionary<string, object>)deriveWalletAddressparamsDeriveWalletAddressVariable[1]);

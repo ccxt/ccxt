@@ -3827,7 +3827,7 @@ public partial class grvt : Exchange
         return requestId;
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3835,7 +3835,7 @@ public partial class grvt : Exchange
         Dictionary<string, object> requestHeaders = null;
         string? requestBody = null;
         string requestPath = path;
-        object query = this.omit(parameters, this.extractParams(requestPath));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(requestPath));
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
         if ((apiUrl == null))
@@ -3846,7 +3846,7 @@ public partial class grvt : Exchange
         string queryString = "";
         if ((method == "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 queryString = this.urlencode(query);
                 url = url + ("?" + queryString);
@@ -3860,7 +3860,7 @@ public partial class grvt : Exchange
             };
             // an empty params dict must serialize as an empty json object, not an empty json array,
             // php json_encode would produce [] here which the venue rejects with the same 1003 error
-            if (((new List<object>(((IDictionary<string,object>)parameters).Keys)).Count == 0))
+            if (((new List<object>(parameters.Keys)).Count == 0))
             {
                 requestBody = "{}";
             } else

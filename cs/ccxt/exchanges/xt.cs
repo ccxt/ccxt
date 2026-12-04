@@ -789,8 +789,36 @@ public partial class xt : Exchange
                     { "maker", this.parseNumber("0.002") },
                     { "taker", this.parseNumber("0.002") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "maker", new List<object>() {new List<object> {0.0, 0.002}, new List<object> {5000.0, 0.0018}, new List<object> {10000.0, 0.0016}, new List<object> {20000.0, 0.0014}, new List<object> {50000.0, 0.0012}, new List<object> {150000.0, 0.0010}, new List<object> {300000.0, 0.0008}, new List<object> {600000.0, 0.0007}, new List<object> {1200000.0, 0.0006}, new List<object> {2500000.0, 0.0005}, new List<object> {6000000.0, 0.0004}, new List<object> {15000000.0, 0.0003}, new List<object> {30000000.0, 0.0002}} },
-                        { "taker", new List<object>() {new List<object> {0.0, 0.002}, new List<object> {5000.0, 0.0018}, new List<object> {10000.0, 0.0016}, new List<object> {20000.0, 0.0014}, new List<object> {50000.0, 0.0012}, new List<object> {150000.0, 0.0010}, new List<object> {300000.0, 0.0008}, new List<object> {600000.0, 0.0007}, new List<object> {1200000.0, 0.0006}, new List<object> {2500000.0, 0.0005}, new List<object> {6000000.0, 0.0004}, new List<object> {15000000.0, 0.0003}, new List<object> {30000000.0, 0.0002}} },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.002},
+                            new List<object> {5000.0, 0.0018},
+                            new List<object> {10000.0, 0.0016},
+                            new List<object> {20000.0, 0.0014},
+                            new List<object> {50000.0, 0.0012},
+                            new List<object> {150000.0, 0.0010},
+                            new List<object> {300000.0, 0.0008},
+                            new List<object> {600000.0, 0.0007},
+                            new List<object> {1200000.0, 0.0006},
+                            new List<object> {2500000.0, 0.0005},
+                            new List<object> {6000000.0, 0.0004},
+                            new List<object> {15000000.0, 0.0003},
+                            new List<object> {30000000.0, 0.0002}
+                        } },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.002},
+                            new List<object> {5000.0, 0.0018},
+                            new List<object> {10000.0, 0.0016},
+                            new List<object> {20000.0, 0.0014},
+                            new List<object> {50000.0, 0.0012},
+                            new List<object> {150000.0, 0.0010},
+                            new List<object> {300000.0, 0.0008},
+                            new List<object> {600000.0, 0.0007},
+                            new List<object> {1200000.0, 0.0006},
+                            new List<object> {2500000.0, 0.0005},
+                            new List<object> {6000000.0, 0.0004},
+                            new List<object> {15000000.0, 0.0003},
+                            new List<object> {30000000.0, 0.0002}
+                        } },
                     } },
                 } },
                 { "contract", new Dictionary<string, object>() {
@@ -799,8 +827,32 @@ public partial class xt : Exchange
                     { "maker", this.parseNumber("0.0004") },
                     { "taker", this.parseNumber("0.0006") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "maker", new List<object>() {new List<object> {0.0, 0.0004}, new List<object> {200000.0, 0.00038}, new List<object> {1000000.0, 0.00036}, new List<object> {5000000.0, 0.00034}, new List<object> {10000000.0, 0.00032}, new List<object> {15000000.0, 0.00028}, new List<object> {30000000.0, 0.00024}, new List<object> {50000000.0, 0.0002}, new List<object> {100000000.0, 0.00016}, new List<object> {300000000.0, 0.00012}, new List<object> {500000000.0, 0.00008}} },
-                        { "taker", new List<object>() {new List<object> {0.0, 0.0006}, new List<object> {200000.0, 0.000588}, new List<object> {1000000.0, 0.00057}, new List<object> {5000000.0, 0.00054}, new List<object> {10000000.0, 0.00051}, new List<object> {15000000.0, 0.00048}, new List<object> {30000000.0, 0.00045}, new List<object> {50000000.0, 0.00045}, new List<object> {100000000.0, 0.00036}, new List<object> {300000000.0, 0.00033}, new List<object> {500000000.0, 0.0003}} },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.0004},
+                            new List<object> {200000.0, 0.00038},
+                            new List<object> {1000000.0, 0.00036},
+                            new List<object> {5000000.0, 0.00034},
+                            new List<object> {10000000.0, 0.00032},
+                            new List<object> {15000000.0, 0.00028},
+                            new List<object> {30000000.0, 0.00024},
+                            new List<object> {50000000.0, 0.0002},
+                            new List<object> {100000000.0, 0.00016},
+                            new List<object> {300000000.0, 0.00012},
+                            new List<object> {500000000.0, 0.00008}
+                        } },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.0006},
+                            new List<object> {200000.0, 0.000588},
+                            new List<object> {1000000.0, 0.00057},
+                            new List<object> {5000000.0, 0.00054},
+                            new List<object> {10000000.0, 0.00051},
+                            new List<object> {15000000.0, 0.00048},
+                            new List<object> {30000000.0, 0.00045},
+                            new List<object> {50000000.0, 0.00045},
+                            new List<object> {100000000.0, 0.00036},
+                            new List<object> {300000000.0, 0.00033},
+                            new List<object> {500000000.0, 0.0003}
+                        } },
                     } },
                 } },
             } },
@@ -1414,8 +1466,8 @@ public partial class xt : Exchange
         }
         List<Task<List<ccxt.MarketInterface>>> promisesUnresolved = new List<Task<List<ccxt.MarketInterface>>> {this.FetchSpotMarkets(parameters), this.FetchSwapAndFutureMarkets(parameters)};
         List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promisesUnresolved));
-        object spotMarkets = (promises != null && 0 < promises.Count ? promises[0] : null);
-        object swapAndFutureMarkets = (promises != null && 1 < promises.Count ? promises[1] : null);
+        List<ccxt.MarketInterface> spotMarkets = (promises != null && 0 < promises.Count ? promises[0] : null);
+        List<ccxt.MarketInterface> swapAndFutureMarkets = (promises != null && 1 < promises.Count ? promises[1] : null);
         return ccxt.BaseExchange.ToMarketInterfaceList(this.arrayConcat(spotMarkets, swapAndFutureMarkets));
     }
 
@@ -5798,7 +5850,7 @@ public partial class xt : Exchange
         string? symbol = this.safeSymbol(marketId, market, "_", "swap");
         Int64? timestamp = this.safeInteger(contract, "nextCollectionTime");
         string? collectionInterval = this.safeString(contract, "collectionInternal");
-        object interval = ((collectionInterval != null)) ? ((collectionInterval + "h")) : null;
+        string? interval = ((collectionInterval != null)) ? ((collectionInterval + "h")) : null;
         return new Dictionary<string, object>() {
             { "info", contract },
             { "symbol", symbol },
@@ -6235,7 +6287,7 @@ public partial class xt : Exchange
         Dictionary<string, object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         for (int i = 0; i < positions.Count; i++)
         {
-            object entry = positions[i];
+            IDictionary<string, object> entry = this.safeDict(positions, i);
             string? marketId = this.safeString(entry, "symbol");
             Dictionary<string, object> marketInner = this.safeMarket(marketId, null, null, "contract");
             string? positionSize = this.safeString(entry, "positionSize");
@@ -6329,7 +6381,7 @@ public partial class xt : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < positions.Count; i++)
         {
-            object entry = positions[i];
+            IDictionary<string, object> entry = this.safeDict(positions, i);
             string? marketId = this.safeString(entry, "symbol");
             Dictionary<string, object> marketInner = this.safeMarket(marketId, null, null, "contract");
             Dictionary<string, object> merged = this.mergePositionBreakInfo(entry, breakBySymbolSide);

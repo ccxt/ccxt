@@ -354,7 +354,7 @@ public partial class coincheck : Exchange
         {
             string? code = ((string)codes[i]);
             Dictionary<string, object> currency = this.currency(code);
-            object currencyId = (currency.ContainsKey("id") ? currency["id"] : null);
+            string? currencyId = this.safeString(currency, "id");
             string? free = this.safeString(response, currencyId);
             if ((free != null))
             {

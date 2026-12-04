@@ -442,7 +442,7 @@ public partial class extended : ccxt.extended
         {
             messageHash = messageHash + ("::" + String.Join(",", symbolsNormalized.ToArray()));
         }
-        object positions = await this.watchPrivate<object>(messageHash, new Dictionary<string, object>() {
+        IList<object> positions = await this.watchPrivate<IList<object>>(messageHash, new Dictionary<string, object>() {
             { "symbols", symbolsNormalized },
             { "limit", limit },
         });

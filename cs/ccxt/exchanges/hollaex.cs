@@ -2306,16 +2306,16 @@ public partial class hollaex : Exchange
         return new ccxt.DepositWithdrawFees(this.parseDepositWithdrawFees(coins, codes, "symbol"));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
         if (((method == "GET")) || ((method == "DELETE")))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 requestPath = requestPath + ("?" + this.urlencode(query));
             }
@@ -2343,7 +2343,7 @@ public partial class hollaex : Exchange
             if ((method == "POST"))
             {
                 requestHeaders["Content-type"] = "application/json";
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                if ((new List<object>(query.Keys)).Count > 0)
                 {
                     requestBody = this.json(query);
                     auth = auth + requestBody;

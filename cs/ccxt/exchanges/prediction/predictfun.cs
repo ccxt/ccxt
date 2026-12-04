@@ -747,7 +747,7 @@ public partial class predictfun : PredictionExchange
             int rawMarketsLength = rawMarkets.Count;
             for (int mi = 0; mi < rawMarketsLength; mi++)
             {
-                object rawMarket = (rawMarkets != null && mi < rawMarkets.Count ? rawMarkets[mi] : null);
+                IDictionary<string, object> rawMarket = this.safeDict(rawMarkets, mi);
                 string? marketSlug = this.safeString(rawMarket, "categorySlug");
                 if ((marketSlug != null))
                 {
@@ -775,7 +775,7 @@ public partial class predictfun : PredictionExchange
             if (!(((orphanSlug != null) && (seenSlugs?.ContainsKey(orphanSlug) == true))))
             {
                 seenSlugs[(string)orphanSlug] = true;
-                object markets = (orphanSlug != null && orphanMarkets.ContainsKey(orphanSlug) ? orphanMarkets[orphanSlug] : null);
+                List<object> markets = this.safeList(orphanMarkets, orphanSlug);
                 IDictionary<string, object> first = this.safeDict(markets, 0, new Dictionary<string, object>() {});
                 // the market row's 'status' is the registration enum ('REGISTERED' /
                 // 'DEREGISTERED'), while parseEvent () reads the topic vocabulary ('OPEN' /
@@ -1237,7 +1237,7 @@ public partial class predictfun : PredictionExchange
         int rawOutcomesLength = rawOutcomes.Count;
         for (int oi = 0; oi < rawOutcomesLength; oi++)
         {
-            object rawOutcome = (rawOutcomes != null && oi < rawOutcomes.Count ? rawOutcomes[oi] : null);
+            IDictionary<string, object> rawOutcome = this.safeDict(rawOutcomes, oi);
             // a label can carry a formatted price ("$1,800+"), and it goes into the outcome
             // handle verbatim - strip the same formatting the title gets
             string? rawLabel = this.safeStringUpper(rawOutcome, "name", "");
@@ -1528,7 +1528,7 @@ public partial class predictfun : PredictionExchange
         bool outcomeFound = false;
         for (int i = 0; i < rawOutcomesLength; i++)
         {
-            object candidate = (rawOutcomes != null && i < rawOutcomes.Count ? rawOutcomes[i] : null);
+            IDictionary<string, object> candidate = this.safeDict(rawOutcomes, i);
             Int64? candidateIndexSet = this.safeInteger(candidate, "indexSet");
             if ((candidateIndexSet == indexSet))
             {
@@ -1620,7 +1620,7 @@ public partial class predictfun : PredictionExchange
         int dataLength = data.Count;
         for (int i = 0; i < dataLength; i++)
         {
-            object entry = (data != null && i < data.Count ? data[i] : null);
+            IDictionary<string, object> entry = this.safeDict(data, i);
             IDictionary<string, object> taker = this.safeDict(entry, "taker", new Dictionary<string, object>() {});
             string? takerSigner = this.safeStringLower(taker, "signer");
             if ((takerSigner == wallet))
@@ -1638,7 +1638,7 @@ public partial class predictfun : PredictionExchange
             int makersLength = makers.Count;
             for (int j = 0; j < makersLength; j++)
             {
-                object maker = (makers != null && j < makers.Count ? makers[j] : null);
+                IDictionary<string, object> maker = this.safeDict(makers, j);
                 string? makerSigner = this.safeStringLower(maker, "signer");
                 if ((makerSigner == wallet))
                 {
@@ -1752,7 +1752,7 @@ public partial class predictfun : PredictionExchange
                 };
                 for (int j = 0; j < makersLength; j++)
                 {
-                    object maker = (makers != null && j < makers.Count ? makers[j] : null);
+                    IDictionary<string, object> maker = this.safeDict(makers, j);
                     IDictionary<string, object> makerOutcome = this.safeDict(maker, "outcome", new Dictionary<string, object>() {});
                     Int64? makerIndexSet = this.safeInteger(makerOutcome, "indexSet");
                     if ((makerIndexSet == outcomeIndexSet))
@@ -2174,7 +2174,7 @@ public partial class predictfun : PredictionExchange
         bool isYieldBearing = ((this.safeBool(paramsWarnOnMarketOrderWithoutPrice, "isYieldBearing", marketIsYieldBearing) == true));
         Int64? defaultExpiration = this.safeInteger(this.options, "defaultExpiration", 3600); // 1 hour
         Int64? expirationDelta = defaultExpiration;
-        object expiration = this.safeInteger(paramsWarnOnMarketOrderWithoutPrice, "expiration");
+        Int64? expiration = this.safeInteger(paramsWarnOnMarketOrderWithoutPrice, "expiration");
         if ((expiration == null))
         {
             if (isMarket)
@@ -3031,7 +3031,17 @@ public partial class predictfun : PredictionExchange
     public override string? signEvmTransaction(IDictionary<string, object> tx, string? privateKey)
     {
         string? accessList = this.rlpEncodeList(new List<object>() {});
-        List<object> fields = new List<object> {this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList};
+        List<object> fields = new List<object> {
+            this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))),
+            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))),
+            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))),
+            accessList
+        };
         string payload = ("02" + this.rlpEncodeList(fields));
         string hashHex = ((string)this.hash(this.base16ToBinary(payload), keccak, "hex"));
         Dictionary<string, object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1, null);
@@ -3136,7 +3146,7 @@ public partial class predictfun : PredictionExchange
                 // each receipt is awaited before the next transaction goes out, so the nonce the
                 // second one looks up already counts the first
                 string? approvalHash = await this.sendEvmTransaction(rpcUrl, chainId, owner, ctfToken, "0x0", approvalData, gasLimit);
-                object receipt = await this.waitForTransactionReceipt(rpcUrl, approvalHash);
+                Dictionary<string, object> receipt = await this.waitForTransactionReceipt(rpcUrl, approvalHash);
                 receipts.Add(receipt);
             }
             return receipts;
@@ -3715,7 +3725,7 @@ public partial class predictfun : PredictionExchange
         int handlesLength = handles.Count;
         for (int i = 0; i < handlesLength; i++)
         {
-            object outcomeObj = (cached != null && (handles != null && i < handles.Count ? handles[i] : null) != null && cached.TryGetValue((string)(handles != null && i < handles.Count ? handles[i] : null), out var cachedValue3690_32) ? cachedValue3690_32 : null);
+            IDictionary<string, object> outcomeObj = this.safeDict(cached, (handles != null && i < handles.Count ? handles[i] : null));
             IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
             if ((this.safeString(info, "marketId") == marketId))
             {
@@ -3967,7 +3977,7 @@ public partial class predictfun : PredictionExchange
         int outcomesLength = (outcomes?.Count ?? 0);
         for (int i = 0; i < outcomesLength; i++)
         {
-            object candidate = (outcomes != null && i < outcomes.Count ? outcomes[i] : null);
+            IDictionary<string, object> candidate = this.safeDict(outcomes, i);
             IDictionary<string, object> info = this.safeDict(candidate, "info", new Dictionary<string, object>() {});
             Int64? candidateIndexSet = this.safeInteger(info, "indexSet");
             if ((candidateIndexSet == outcomeIndex))
@@ -3990,7 +4000,7 @@ public partial class predictfun : PredictionExchange
             eventHandle = this.shortenSlug(topicSlug);
         }
         string? rawOutcomeName = this.safeStringUpper(details, "outcomeName");
-        object label = ((rawOutcomeName != null)) ? this.stripPriceFormatting(rawOutcomeName) : null;
+        string? label = ((rawOutcomeName != null)) ? this.stripPriceFormatting(rawOutcomeName) : null;
         return new Dictionary<string, object>() {
             { "outcome", null },
             { "outcomeId", null },
@@ -4289,7 +4299,7 @@ public partial class predictfun : PredictionExchange
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         // the venue authenticates every endpoint, so the key is required up front rather than
         // per access level - a key-less request is answered with a 401 by the API gateway.
@@ -4307,10 +4317,10 @@ public partial class predictfun : PredictionExchange
         IDictionary<string, object> baseUrls = this.urlsApi;
         string baseUrl = this.safeString(baseUrls, apiGroup, ((string)(baseUrls != null && baseUrls.ContainsKey("predictfun") ? baseUrls["predictfun"] : null)));
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         if ((method == "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }

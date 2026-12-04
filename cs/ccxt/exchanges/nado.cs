@@ -1474,7 +1474,7 @@ public partial class nado : Exchange
         List<object> trades = new List<object>() {};
         for (int i = 0; i < matches.Count; i++)
         {
-            object match = matches[i];
+            IDictionary<string, object> match = this.safeDict(matches, i);
             string? submissionIdx = this.safeString(match, "submission_idx");
             IDictionary<string, object> tx = this.safeDict(txsBySubmission, submissionIdx, new Dictionary<string, object>() {});
             trades.Add(this.extend(tx, match));
@@ -1644,7 +1644,7 @@ public partial class nado : Exchange
         List<object> transactions = new List<object>() {};
         for (int i = 0; i < events.Count; i++)
         {
-            object eventVar = events[i];
+            IDictionary<string, object> eventVar = this.safeDict(events, i);
             string? submissionIdx = this.safeString(eventVar, "submission_idx");
             object tx = new Dictionary<string, object>() {};
             for (int j = 0; j < txs.Count; j++)
@@ -1872,7 +1872,7 @@ public partial class nado : Exchange
         List<object> markets = new List<object>() {};
         for (int i = 0; i < symbols.Count; i++)
         {
-            object market = symbols[i];
+            IDictionary<string, object> market = this.safeDict(symbols, i);
             string? id = this.safeString(market, "product_id");
             IDictionary<string, object> pair = this.safeDict(pairsById, id, new Dictionary<string, object>() {});
             IDictionary<string, object> asset = this.safeDict(assetsById, id, new Dictionary<string, object>() {});
@@ -3570,7 +3570,7 @@ public partial class nado : Exchange
         return this.safeValue(config, "cost", 1);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3588,7 +3588,7 @@ public partial class nado : Exchange
             pathSuffix = ("/" + this.implodeParams(path, parameters));
         }
         string url = (baseApiUrl + pathSuffix);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> headersValue = new Dictionary<string, object>() {};
         if ((endpoint == "gateway") || (endpoint == "archive"))
         {
@@ -3596,7 +3596,7 @@ public partial class nado : Exchange
         }
         if ((method == "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = (((baseApiUrl + pathSuffix) + "?") + this.urlencode(query));
             }

@@ -289,8 +289,36 @@ public partial class luno : Exchange
                     { "taker", this.parseNumber("0.006") },
                     { "maker", this.parseNumber("0.004") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.006}, new List<object> {20000.0, 0.005}, new List<object> {200000.0, 0.004}, new List<object> {1000000.0, 0.003}, new List<object> {2000000.0, 0.002}, new List<object> {5000000.0, 0.0015}, new List<object> {10000000.0, 0.001}, new List<object> {20000000.0, 0.0009}, new List<object> {40000000.0, 0.0008}, new List<object> {80000000.0, 0.0007}, new List<object> {120000000.0, 0.0006}, new List<object> {160000000.0, 0.0005}, new List<object> {300000000.0, 0.0005}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.004}, new List<object> {20000.0, 0.003}, new List<object> {200000.0, 0.002}, new List<object> {1000000.0, 0.001}, new List<object> {2000000.0, 0.0008}, new List<object> {5000000.0, 0.0006}, new List<object> {10000000.0, 0.0}, new List<object> {20000000.0, 0.0}, new List<object> {40000000.0, -0.0001}, new List<object> {80000000.0, -0.0001}, new List<object> {120000000.0, -0.0002}, new List<object> {160000000.0, -0.0002}, new List<object> {300000000.0, -0.0002}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.006},
+                            new List<object> {20000.0, 0.005},
+                            new List<object> {200000.0, 0.004},
+                            new List<object> {1000000.0, 0.003},
+                            new List<object> {2000000.0, 0.002},
+                            new List<object> {5000000.0, 0.0015},
+                            new List<object> {10000000.0, 0.001},
+                            new List<object> {20000000.0, 0.0009},
+                            new List<object> {40000000.0, 0.0008},
+                            new List<object> {80000000.0, 0.0007},
+                            new List<object> {120000000.0, 0.0006},
+                            new List<object> {160000000.0, 0.0005},
+                            new List<object> {300000000.0, 0.0005}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.004},
+                            new List<object> {20000.0, 0.003},
+                            new List<object> {200000.0, 0.002},
+                            new List<object> {1000000.0, 0.001},
+                            new List<object> {2000000.0, 0.0008},
+                            new List<object> {5000000.0, 0.0006},
+                            new List<object> {10000000.0, 0.0},
+                            new List<object> {20000000.0, 0.0},
+                            new List<object> {40000000.0, -0.0001},
+                            new List<object> {80000000.0, -0.0001},
+                            new List<object> {120000000.0, -0.0002},
+                            new List<object> {160000000.0, -0.0002},
+                            new List<object> {300000000.0, -0.0002}
+                        } },
                     } },
                 } },
             } },
@@ -1571,7 +1599,7 @@ public partial class luno : Exchange
         Int64? minRowBase = this.safeInteger(parameters, "min_row", -1000); // Maximum number of records supported
         bool limitApplies = ((limit != null)) && (((maxRowBase - minRowBase) > limit));
         Int64? min_row = (limitApplies && ((limit != null)) && maxRowBase.GetValueOrDefault() <= 0) ? (maxRowBase - limit) : minRowBase;
-        object max_row = maxRowBase;
+        Int64? max_row = maxRowBase;
         if (limitApplies && maxRowBase.GetValueOrDefault() > 0 && minRowBase.GetValueOrDefault() > 0)
         {
             max_row = (minRowBase + limit);

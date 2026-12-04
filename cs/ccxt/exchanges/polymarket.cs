@@ -741,7 +741,7 @@ public partial class polymarket : Exchange
         List<object> statistics = this.safeList(responses, 1, new List<object>() {});
         for (int i = 0; i < statistics.Count; i++)
         {
-            object entry = statistics[i];
+            IDictionary<string, object> entry = this.safeDict(statistics, i);
             string? instrumentId = this.safeString(entry, "instrument_id");
             // the 24 hourly kline rows are dropped from the merged payload to keep tickers light, candles are served by fetchOHLCV
             merged[(string)instrumentId] = this.omit(entry, "klines");
@@ -749,7 +749,7 @@ public partial class polymarket : Exchange
         List<object> bbos = this.safeList(responses, 2, new List<object>() {});
         for (int i = 0; i < bbos.Count; i++)
         {
-            object entry = bbos[i];
+            IDictionary<string, object> entry = this.safeDict(bbos, i);
             string? instrumentId = this.safeString(entry, "instrument_id");
             IDictionary<string, object> previous = this.safeDict(merged, instrumentId, new Dictionary<string, object>() {});
             // the tickers endpoint timestamp wins the merge below because most unified fields come from it - bbo rows carry a slightly newer sampling time
@@ -759,7 +759,7 @@ public partial class polymarket : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < tickers.Count; i++)
         {
-            object entry = tickers[i];
+            IDictionary<string, object> entry = this.safeDict(tickers, i);
             string? instrumentId = this.safeString(entry, "instrument_id");
             IDictionary<string, object> previous = this.safeDict(merged, instrumentId, new Dictionary<string, object>() {});
             result.Add(this.extend(previous, entry));
@@ -1338,7 +1338,7 @@ public partial class polymarket : Exchange
         Dictionary<string, object> byCategory = new Dictionary<string, object>() {};
         for (int i = 0; i < schedule.Count; i++)
         {
-            object entry = schedule[i];
+            IDictionary<string, object> entry = this.safeDict(schedule, i);
             string? category = this.safeString(entry, "category");
             byCategory[(string)category] = entry;
         }
@@ -3126,7 +3126,7 @@ public partial class polymarket : Exchange
         return this.safeValue(config, "cost", 1);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3135,7 +3135,7 @@ public partial class polymarket : Exchange
         string baseUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiType, "");
         string? implodedPath = this.implodeParams(path, parameters);
         string url = ((baseUrl + "/") + implodedPath);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> headersResolved = new Dictionary<string, object>() {
             { "Accept", "application/json" },
         };

@@ -342,6 +342,11 @@ public partial class backpack : ccxt.backpack
         return await this.watchMultiple(url, messageHashes, message, messageHashes);
     }
 
+    protected async Task<T> watchPrivateTyped<T>(IList<object> topics, IList<object> messageHashes, IDictionary<string, object>? parameters = null, bool? unwatch = null)
+    {
+        return (T)(await this.watchPrivate(topics, messageHashes, parameters, unwatch));
+    }
+
     public virtual void handleUnsubscriptions(object url, IList<object> messageHashes, IDictionary<string, object> message)
     {
         var client = this.client(url);
@@ -1629,7 +1634,7 @@ public partial class backpack : ccxt.backpack
         {
             await this.fetchSecurities();
         }
-        object response = await this.watchPrivate(new List<object>() {"account.balanceUpdate"}, new List<object>() {"balance"}, this.omit(query, "stock"));
+        IDictionary<string, object> response = await this.watchPrivateTyped<IDictionary<string, object>>(new List<object>() {"account.balanceUpdate"}, new List<object>() {"balance"}, this.omit(query, "stock"));
         IDictionary<string, object> balances = this.safeDict(new Dictionary<string, object>() {
             { "balances", response },
         }, "balances", new Dictionary<string, object>() {});
@@ -1850,7 +1855,7 @@ public partial class backpack : ccxt.backpack
             messageHashes.Add("positions");
             topics.Add("account.positionUpdate");
         }
-        object positions = await this.watchPrivate(topics, messageHashes, parameters);
+        List<object> positions = await this.watchPrivateTyped<List<object>>(topics, messageHashes, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);

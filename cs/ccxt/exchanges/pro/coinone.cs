@@ -451,7 +451,7 @@ public partial class coinone : ccxt.coinone
                 string? key = ((string)keys[i]);
                 if (topic.IndexOf(key, StringComparison.Ordinal) >= 0)
                 {
-                    object method = (key != null && methods.ContainsKey(key) ? methods[key] : null);
+                    Delegate method = this.safeValue<Delegate>(methods, key);
                     DynamicInvoker.InvokeMethod(method, new object[] { client, message});
                     return;
                 }

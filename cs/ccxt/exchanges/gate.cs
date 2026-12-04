@@ -1801,8 +1801,44 @@ public partial class gate : Exchange
                     { "maker", this.parseNumber("0.002") },
                     { "taker", this.parseNumber("0.002") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "maker", new List<object>() {new List<object> {0.0, 0.002}, new List<object> {1.5, 0.00185}, new List<object> {3.0, 0.00175}, new List<object> {6.0, 0.00165}, new List<object> {12.5, 0.00155}, new List<object> {25.0, 0.00145}, new List<object> {75.0, 0.00135}, new List<object> {200.0, 0.00125}, new List<object> {500.0, 0.00115}, new List<object> {1250.0, 0.00105}, new List<object> {2500.0, 0.00095}, new List<object> {3000.0, 0.00085}, new List<object> {6000.0, 0.00075}, new List<object> {11000.0, 0.00065}, new List<object> {20000.0, 0.00055}, new List<object> {40000.0, 0.00055}, new List<object> {75000.0, 0.00055}} },
-                        { "taker", new List<object>() {new List<object> {0.0, 0.002}, new List<object> {1.5, 0.00195}, new List<object> {3.0, 0.00185}, new List<object> {6.0, 0.00175}, new List<object> {12.5, 0.00165}, new List<object> {25.0, 0.00155}, new List<object> {75.0, 0.00145}, new List<object> {200.0, 0.00135}, new List<object> {500.0, 0.00125}, new List<object> {1250.0, 0.00115}, new List<object> {2500.0, 0.00105}, new List<object> {3000.0, 0.00095}, new List<object> {6000.0, 0.00085}, new List<object> {11000.0, 0.00075}, new List<object> {20000.0, 0.00065}, new List<object> {40000.0, 0.00065}, new List<object> {75000.0, 0.00065}} },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.002},
+                            new List<object> {1.5, 0.00185},
+                            new List<object> {3.0, 0.00175},
+                            new List<object> {6.0, 0.00165},
+                            new List<object> {12.5, 0.00155},
+                            new List<object> {25.0, 0.00145},
+                            new List<object> {75.0, 0.00135},
+                            new List<object> {200.0, 0.00125},
+                            new List<object> {500.0, 0.00115},
+                            new List<object> {1250.0, 0.00105},
+                            new List<object> {2500.0, 0.00095},
+                            new List<object> {3000.0, 0.00085},
+                            new List<object> {6000.0, 0.00075},
+                            new List<object> {11000.0, 0.00065},
+                            new List<object> {20000.0, 0.00055},
+                            new List<object> {40000.0, 0.00055},
+                            new List<object> {75000.0, 0.00055}
+                        } },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.002},
+                            new List<object> {1.5, 0.00195},
+                            new List<object> {3.0, 0.00185},
+                            new List<object> {6.0, 0.00175},
+                            new List<object> {12.5, 0.00165},
+                            new List<object> {25.0, 0.00155},
+                            new List<object> {75.0, 0.00145},
+                            new List<object> {200.0, 0.00135},
+                            new List<object> {500.0, 0.00125},
+                            new List<object> {1250.0, 0.00115},
+                            new List<object> {2500.0, 0.00105},
+                            new List<object> {3000.0, 0.00095},
+                            new List<object> {6000.0, 0.00085},
+                            new List<object> {11000.0, 0.00075},
+                            new List<object> {20000.0, 0.00065},
+                            new List<object> {40000.0, 0.00065},
+                            new List<object> {75000.0, 0.00065}
+                        } },
                     } },
                 } },
                 { "swap", new Dictionary<string, object>() {
@@ -1812,8 +1848,44 @@ public partial class gate : Exchange
                     { "maker", this.parseNumber("0.0") },
                     { "taker", this.parseNumber("0.0005") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "maker", new List<object>() {new List<object> {0.0, 0.0000}, new List<object> {1.5, -0.00005}, new List<object> {3.0, -0.00005}, new List<object> {6.0, -0.00005}, new List<object> {12.5, -0.00005}, new List<object> {25.0, -0.00005}, new List<object> {75.0, -0.00005}, new List<object> {200.0, -0.00005}, new List<object> {500.0, -0.00005}, new List<object> {1250.0, -0.00005}, new List<object> {2500.0, -0.00005}, new List<object> {3000.0, -0.00008}, new List<object> {6000.0, -0.01000}, new List<object> {11000.0, -0.01002}, new List<object> {20000.0, -0.01005}, new List<object> {40000.0, -0.02000}, new List<object> {75000.0, -0.02005}} },
-                        { "taker", new List<object>() {new List<object> {0.0, 0.00050}, new List<object> {1.5, 0.00048}, new List<object> {3.0, 0.00046}, new List<object> {6.0, 0.00044}, new List<object> {12.5, 0.00042}, new List<object> {25.0, 0.00040}, new List<object> {75.0, 0.00038}, new List<object> {200.0, 0.00036}, new List<object> {500.0, 0.00034}, new List<object> {1250.0, 0.00032}, new List<object> {2500.0, 0.00030}, new List<object> {3000.0, 0.00030}, new List<object> {6000.0, 0.00030}, new List<object> {11000.0, 0.00030}, new List<object> {20000.0, 0.00030}, new List<object> {40000.0, 0.00030}, new List<object> {75000.0, 0.00030}} },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.0000},
+                            new List<object> {1.5, -0.00005},
+                            new List<object> {3.0, -0.00005},
+                            new List<object> {6.0, -0.00005},
+                            new List<object> {12.5, -0.00005},
+                            new List<object> {25.0, -0.00005},
+                            new List<object> {75.0, -0.00005},
+                            new List<object> {200.0, -0.00005},
+                            new List<object> {500.0, -0.00005},
+                            new List<object> {1250.0, -0.00005},
+                            new List<object> {2500.0, -0.00005},
+                            new List<object> {3000.0, -0.00008},
+                            new List<object> {6000.0, -0.01000},
+                            new List<object> {11000.0, -0.01002},
+                            new List<object> {20000.0, -0.01005},
+                            new List<object> {40000.0, -0.02000},
+                            new List<object> {75000.0, -0.02005}
+                        } },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.00050},
+                            new List<object> {1.5, 0.00048},
+                            new List<object> {3.0, 0.00046},
+                            new List<object> {6.0, 0.00044},
+                            new List<object> {12.5, 0.00042},
+                            new List<object> {25.0, 0.00040},
+                            new List<object> {75.0, 0.00038},
+                            new List<object> {200.0, 0.00036},
+                            new List<object> {500.0, 0.00034},
+                            new List<object> {1250.0, 0.00032},
+                            new List<object> {2500.0, 0.00030},
+                            new List<object> {3000.0, 0.00030},
+                            new List<object> {6000.0, 0.00030},
+                            new List<object> {11000.0, 0.00030},
+                            new List<object> {20000.0, 0.00030},
+                            new List<object> {40000.0, 0.00030},
+                            new List<object> {75000.0, 0.00030}
+                        } },
                     } },
                 } },
             } },
@@ -5845,7 +5917,7 @@ public partial class gate : Exchange
             }
         }
         bool priceIsUndefined = ((price == null));
-        object priceResolved = price;
+        double? priceResolved = price;
         bool zeroPrice = isMarketOrder && ((contract == true));
         if (zeroPrice)
         {
@@ -8174,7 +8246,7 @@ public partial class gate : Exchange
         {
             limit = this.parseToInt(Math.Max(1, Math.Min(requestedLimit.Value, 100)));
         }
-        object offset = this.safeInteger(requestParams, "offset", 0);
+        Int64? offset = this.safeInteger(requestParams, "offset", 0);
         string? contract = this.safeString(requestParams, "contract", "");
         Dictionary<string, object> paramsOmitted = this.omit(requestParams, new List<object>() {"limit", "offset"});
         request["limit"] = limit;

@@ -1464,8 +1464,36 @@ public partial class kucoin : Exchange
                     { "taker", this.parseNumber("0.001") },
                     { "maker", this.parseNumber("0.001") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.001}, new List<object> {50.0, 0.001}, new List<object> {200.0, 0.0009}, new List<object> {500.0, 0.0008}, new List<object> {1000.0, 0.0007}, new List<object> {2000.0, 0.0007}, new List<object> {4000.0, 0.0006}, new List<object> {8000.0, 0.0005}, new List<object> {15000.0, 0.00045}, new List<object> {25000.0, 0.0004}, new List<object> {40000.0, 0.00035}, new List<object> {60000.0, 0.0003}, new List<object> {80000.0, 0.00025}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.001}, new List<object> {50.0, 0.0009}, new List<object> {200.0, 0.0007}, new List<object> {500.0, 0.0005}, new List<object> {1000.0, 0.0003}, new List<object> {2000.0, 0.0}, new List<object> {4000.0, 0.0}, new List<object> {8000.0, 0.0}, new List<object> {15000.0, -0.00005}, new List<object> {25000.0, -0.00005}, new List<object> {40000.0, -0.00005}, new List<object> {60000.0, -0.00005}, new List<object> {80000.0, -0.00005}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.001},
+                            new List<object> {50.0, 0.001},
+                            new List<object> {200.0, 0.0009},
+                            new List<object> {500.0, 0.0008},
+                            new List<object> {1000.0, 0.0007},
+                            new List<object> {2000.0, 0.0007},
+                            new List<object> {4000.0, 0.0006},
+                            new List<object> {8000.0, 0.0005},
+                            new List<object> {15000.0, 0.00045},
+                            new List<object> {25000.0, 0.0004},
+                            new List<object> {40000.0, 0.00035},
+                            new List<object> {60000.0, 0.0003},
+                            new List<object> {80000.0, 0.00025}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.001},
+                            new List<object> {50.0, 0.0009},
+                            new List<object> {200.0, 0.0007},
+                            new List<object> {500.0, 0.0005},
+                            new List<object> {1000.0, 0.0003},
+                            new List<object> {2000.0, 0.0},
+                            new List<object> {4000.0, 0.0},
+                            new List<object> {8000.0, 0.0},
+                            new List<object> {15000.0, -0.00005},
+                            new List<object> {25000.0, -0.00005},
+                            new List<object> {40000.0, -0.00005},
+                            new List<object> {60000.0, -0.00005},
+                            new List<object> {80000.0, -0.00005}
+                        } },
                     } },
                 } },
                 { "spot", new Dictionary<string, object>() {
@@ -1474,8 +1502,36 @@ public partial class kucoin : Exchange
                     { "taker", this.parseNumber("0.001") },
                     { "maker", this.parseNumber("0.001") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.001}, new List<object> {50.0, 0.001}, new List<object> {200.0, 0.0009}, new List<object> {500.0, 0.0008}, new List<object> {1000.0, 0.0007}, new List<object> {2000.0, 0.0007}, new List<object> {4000.0, 0.0006}, new List<object> {8000.0, 0.0005}, new List<object> {15000.0, 0.00045}, new List<object> {25000.0, 0.0004}, new List<object> {40000.0, 0.00035}, new List<object> {60000.0, 0.0003}, new List<object> {80000.0, 0.00025}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.001}, new List<object> {50.0, 0.0009}, new List<object> {200.0, 0.0007}, new List<object> {500.0, 0.0005}, new List<object> {1000.0, 0.0003}, new List<object> {2000.0, 0.0}, new List<object> {4000.0, 0.0}, new List<object> {8000.0, 0.0}, new List<object> {15000.0, -0.00005}, new List<object> {25000.0, -0.00005}, new List<object> {40000.0, -0.00005}, new List<object> {60000.0, -0.00005}, new List<object> {80000.0, -0.00005}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.001},
+                            new List<object> {50.0, 0.001},
+                            new List<object> {200.0, 0.0009},
+                            new List<object> {500.0, 0.0008},
+                            new List<object> {1000.0, 0.0007},
+                            new List<object> {2000.0, 0.0007},
+                            new List<object> {4000.0, 0.0006},
+                            new List<object> {8000.0, 0.0005},
+                            new List<object> {15000.0, 0.00045},
+                            new List<object> {25000.0, 0.0004},
+                            new List<object> {40000.0, 0.00035},
+                            new List<object> {60000.0, 0.0003},
+                            new List<object> {80000.0, 0.00025}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.001},
+                            new List<object> {50.0, 0.0009},
+                            new List<object> {200.0, 0.0007},
+                            new List<object> {500.0, 0.0005},
+                            new List<object> {1000.0, 0.0003},
+                            new List<object> {2000.0, 0.0},
+                            new List<object> {4000.0, 0.0},
+                            new List<object> {8000.0, 0.0},
+                            new List<object> {15000.0, -0.00005},
+                            new List<object> {25000.0, -0.00005},
+                            new List<object> {40000.0, -0.00005},
+                            new List<object> {60000.0, -0.00005},
+                            new List<object> {80000.0, -0.00005}
+                        } },
                     } },
                 } },
                 { "contract", new Dictionary<string, object>() {
@@ -1484,8 +1540,36 @@ public partial class kucoin : Exchange
                     { "taker", this.parseNumber("0.0006") },
                     { "maker", this.parseNumber("0.0002") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.0006}, new List<object> {50.0, 0.0006}, new List<object> {200.0, 0.0006}, new List<object> {500.0, 0.0005}, new List<object> {1000.0, 0.0004}, new List<object> {2000.0, 0.0004}, new List<object> {4000.0, 0.00038}, new List<object> {8000.0, 0.00035}, new List<object> {15000.0, 0.00032}, new List<object> {25000.0, 0.0003}, new List<object> {40000.0, 0.0003}, new List<object> {60000.0, 0.0003}, new List<object> {80000.0, 0.0003}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.02}, new List<object> {50.0, 0.015}, new List<object> {200.0, 0.01}, new List<object> {500.0, 0.01}, new List<object> {1000.0, 0.01}, new List<object> {2000.0, 0.0}, new List<object> {4000.0, 0.0}, new List<object> {8000.0, 0.0}, new List<object> {15000.0, -0.003}, new List<object> {25000.0, -0.006}, new List<object> {40000.0, -0.009}, new List<object> {60000.0, -0.012}, new List<object> {80000.0, -0.015}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.0006},
+                            new List<object> {50.0, 0.0006},
+                            new List<object> {200.0, 0.0006},
+                            new List<object> {500.0, 0.0005},
+                            new List<object> {1000.0, 0.0004},
+                            new List<object> {2000.0, 0.0004},
+                            new List<object> {4000.0, 0.00038},
+                            new List<object> {8000.0, 0.00035},
+                            new List<object> {15000.0, 0.00032},
+                            new List<object> {25000.0, 0.0003},
+                            new List<object> {40000.0, 0.0003},
+                            new List<object> {60000.0, 0.0003},
+                            new List<object> {80000.0, 0.0003}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.02},
+                            new List<object> {50.0, 0.015},
+                            new List<object> {200.0, 0.01},
+                            new List<object> {500.0, 0.01},
+                            new List<object> {1000.0, 0.01},
+                            new List<object> {2000.0, 0.0},
+                            new List<object> {4000.0, 0.0},
+                            new List<object> {8000.0, 0.0},
+                            new List<object> {15000.0, -0.003},
+                            new List<object> {25000.0, -0.006},
+                            new List<object> {40000.0, -0.009},
+                            new List<object> {60000.0, -0.012},
+                            new List<object> {80000.0, -0.015}
+                        } },
                     } },
                 } },
                 { "funding", new Dictionary<string, object>() {
@@ -4094,7 +4178,7 @@ public partial class kucoin : Exchange
         {
             sinceResolved = (now - (limit * duration));
         }
-        object endAt = now;
+        Int64 endAt = now;
         if ((since != null))
         {
             request["from"] = since;

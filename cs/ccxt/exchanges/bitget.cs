@@ -3590,7 +3590,7 @@ public partial class bitget : Exchange
         this.setSandboxMode(enabled);
     }
 
-    public virtual List<object> handleProductTypeAndParams(IDictionary<string, object> market = null, object parameters = null)
+    public virtual (string?, IDictionary<string, object>) handleProductTypeAndParams(IDictionary<string, object> market = null, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? subType = null;
@@ -3650,7 +3650,7 @@ public partial class bitget : Exchange
             throw new ArgumentsRequired ((this.id + " requires a productType param, one of \"USDT-FUTURES\", \"USDC-FUTURES\", \"COIN-FUTURES\", \"SUSDT-FUTURES\", \"SUSDC-FUTURES\", \"SCOIN-FUTURES\" or for uta only \"SPOT\"")) ;
         }
         paramsSubType = this.omit(paramsSubType, new List<object>() {"productType", "category"});
-        return new List<object>() {productType, paramsSubType};
+        return (productType, paramsSubType);
     }
 
     public async virtual Task<(bool?, IDictionary<string, object>)> handleUTAAndParams(object parameters, string methodName, bool? defaultValue = null)
@@ -3963,7 +3963,7 @@ public partial class bitget : Exchange
             settleId = this.safeString(supportMarginCoins, 0);
         }
         string? settle = this.safeCurrencyCode(settleId);
-        object symbol = (bs == null ? null : bs + "/" + quote);
+        string? symbol = (bs == null ? null : bs + "/" + quote);
         string? type = null;
         bool swap = false;
         bool spot = false;
@@ -4275,7 +4275,7 @@ public partial class bitget : Exchange
             settleId = bs;
         }
         string? settle = this.safeCurrencyCode(settleId);
-        object symbol = (bs == null ? null : bs + "/" + quote);
+        string? symbol = (bs == null ? null : bs + "/" + quote);
         string? type = null;
         bool swap = false;
         bool spot = false;
@@ -4572,9 +4572,9 @@ public partial class bitget : Exchange
         (string?, IDictionary<string, object>) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("fetchMarketLeverageTiers", parameters, "isolated");
         marginMode = marginModeparamsMarginModeVariable.Item1;
         paramsMarginMode = marginModeparamsMarginModeVariable.Item2;
-        IList<object> productTypeparamsMarginModeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsMarginMode);
-        productType = (string)productTypeparamsMarginModeVariable[0];
-        paramsMarginMode = (IDictionary<string, object>)productTypeparamsMarginModeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsMarginModeVariable = this.handleProductTypeAndParams(market, paramsMarginMode);
+        productType = productTypeparamsMarginModeVariable.Item1;
+        paramsMarginMode = productTypeparamsMarginModeVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsMarginModeVariable = await this.handleUTAAndParams(paramsMarginMode, "fetchMarketLeverageTiers", false);
         uta = utaparamsMarginModeVariable.Item1;
         paramsMarginMode = utaparamsMarginModeVariable.Item2;
@@ -5389,9 +5389,9 @@ public partial class bitget : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> response = null;
         bool? isStock = ((bool?)(market.ContainsKey("stock") ? market["stock"] : null));
         Dictionary<string, object> paramsStock = this.omit(paramsProductType, "stock");
@@ -5630,9 +5630,9 @@ public partial class bitget : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> response = null;
         bool? isStock = ((bool?)(market.ContainsKey("stock") ? market["stock"] : null));
         Dictionary<string, object> paramsStock = this.omit(paramsProductType, "stock");
@@ -5805,9 +5805,9 @@ public partial class bitget : Exchange
             throw new NotSupported ((this.id + " fetchMarkPrice() is not supported for spot markets")) ;
         } else
         {
-            IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-            string? productType = (string)productTypeparamsProductTypeVariable[0];
-            IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+            (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+            string? productType = productTypeparamsProductTypeVariable.Item1;
+            IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
             request["productType"] = productType;
             response = await this.publicMixGetV2MixMarketSymbolPrice(this.extend(request, paramsProductType));
         }
@@ -5854,9 +5854,9 @@ public partial class bitget : Exchange
         // as "options.defaultSubType" is also set in exchange options, we should consider `params.subType`
         // with higher priority and only default to spot, if `subType` is not set in params
         string? passedSubType = this.safeString(paramsMarketType, "subType");
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsMarketType);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, paramsMarketType);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         (bool?, IDictionary<string, object>) stockparamsStockVariable = this.handleOptionBoolAndParams(paramsProductType, "fetchTickers", "stock", stockDefault);
         bool? stock = stockparamsStockVariable.Item1;
         IDictionary<string, object> paramsStock = (stockparamsStockVariable.Item2);
@@ -6264,9 +6264,9 @@ public partial class bitget : Exchange
         IDictionary<string, object> options = this.safeDict(this.options, "fetchTrades", new Dictionary<string, object>() {});
         Dictionary<string, object> response = null;
         string? productType = null;
-        IList<object> productTypeparamsPaginateVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsPaginate);
-        productType = (string)productTypeparamsPaginateVariable[0];
-        paramsPaginate = (IDictionary<string, object>)productTypeparamsPaginateVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsPaginateVariable = this.handleProductTypeAndParams(market, paramsPaginate);
+        productType = productTypeparamsPaginateVariable.Item1;
+        paramsPaginate = productTypeparamsPaginateVariable.Item2;
         if (isStockSpot)
         {
             if ((since != null))
@@ -6425,9 +6425,9 @@ public partial class bitget : Exchange
         if ((uta == true))
         {
             string? productType = null;
-            IList<object> productTypeparamsUTAVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (string)productTypeparamsUTAVariable[0];
-            paramsUTA = (IDictionary<string, object>)productTypeparamsUTAVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsUTAVariable = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = productTypeparamsUTAVariable.Item1;
+            paramsUTA = productTypeparamsUTAVariable.Item2;
             request["category"] = productType;
             Dictionary<string, object> utaResponse = await this.privateUtaGetV3AccountFeeRate(this.extend(request, paramsUTA));
             //
@@ -6529,9 +6529,9 @@ public partial class bitget : Exchange
             } else if ((marketType == "swap") || (marketType == "future"))
             {
                 string? utaProductType = null;
-                IList<object> utaProductTypeparamsMarginModeVariable = (IList<object>)this.handleProductTypeAndParams(null, paramsMarginMode);
-                utaProductType = (string)utaProductTypeparamsMarginModeVariable[0];
-                paramsMarginMode = (IDictionary<string, object>)utaProductTypeparamsMarginModeVariable[1];
+                (string?, IDictionary<string, object>) utaProductTypeparamsMarginModeVariable = this.handleProductTypeAndParams(null, paramsMarginMode);
+                utaProductType = utaProductTypeparamsMarginModeVariable.Item1;
+                paramsMarginMode = utaProductTypeparamsMarginModeVariable.Item2;
                 request["category"] = utaProductType;
             } else
             {
@@ -6586,9 +6586,9 @@ public partial class bitget : Exchange
         } else if ((marketType == "swap") || (marketType == "future"))
         {
             string? productType = null;
-            IList<object> productTypeparamsMarginModeVariable = (IList<object>)this.handleProductTypeAndParams(null, paramsMarginMode);
-            productType = (string)productTypeparamsMarginModeVariable[0];
-            paramsMarginMode = (IDictionary<string, object>)productTypeparamsMarginModeVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsMarginModeVariable = this.handleProductTypeAndParams(null, paramsMarginMode);
+            productType = productTypeparamsMarginModeVariable.Item1;
+            paramsMarginMode = productTypeparamsMarginModeVariable.Item2;
             paramsMarginMode = this.extend(paramsMarginMode, new Dictionary<string, object>() {
                 { "productType", productType },
             });
@@ -6887,9 +6887,9 @@ public partial class bitget : Exchange
         IList<object> priceTypeparamsPriceVariable = (IList<object>)this.handleParamString(paramsOmitted, "price");
         string? priceType = (string)priceTypeparamsPriceVariable[0];
         IDictionary<string, object> paramsPrice = ((IDictionary<string, object>)priceTypeparamsPriceVariable[1]);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsPrice);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, paramsPrice);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         if (isStockSpot && ((priceType != null)))
         {
             throw new BadRequest ((this.id + " fetchOHLCV() for stock markets supports only market-price candles")) ;
@@ -7041,9 +7041,9 @@ public partial class bitget : Exchange
         } else if ((marketType == "swap") || (marketType == "future"))
         {
             string? productType = null;
-            IList<object> productTypeparamsUTAVariable = (IList<object>)this.handleProductTypeAndParams(null, paramsUTA);
-            productType = (string)productTypeparamsUTAVariable[0];
-            paramsUTA = (IDictionary<string, object>)productTypeparamsUTAVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsUTAVariable = this.handleProductTypeAndParams(null, paramsUTA);
+            productType = productTypeparamsUTAVariable.Item1;
+            paramsUTA = productTypeparamsUTAVariable.Item2;
             request["productType"] = productType;
             response = await this.privateMixGetV2MixAccountAccounts(this.extend(request, paramsUTA));
         } else if (marginMode == "isolated")
@@ -7586,7 +7586,7 @@ public partial class bitget : Exchange
                 object feeObject = null;
                 for (int i = 0; i < feeValues.Count; i++)
                 {
-                    object feeValue = feeValues[i];
+                    IDictionary<string, object> feeValue = this.safeDict(feeValues, i);
                     string? feeValueCoinCode = this.safeString(feeValue, "feeCoinCode");
                     if ((feeValueCoinCode != null))
                     {
@@ -7872,9 +7872,9 @@ public partial class bitget : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string? productType = null;
         IDictionary<string, object> paramsProductType = null;
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        productType = (string)productTypeparamsProductTypeVariable[0];
-        paramsProductType = (IDictionary<string, object>)productTypeparamsProductTypeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        productType = productTypeparamsProductTypeVariable.Item1;
+        paramsProductType = productTypeparamsProductTypeVariable.Item2;
         if (productType == "SPOT")
         {
             string? marginMode = null;
@@ -8139,9 +8139,9 @@ public partial class bitget : Exchange
             request["marginCoin"] = (market.ContainsKey("settleId") ? market["settleId"] : null);
             request["size"] = this.amountToPrecision(symbol, amount);
             string? productType = null;
-            IList<object> productTypeparamsMarketTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsMarketType);
-            productType = (string)productTypeparamsMarketTypeVariable[0];
-            paramsMarketType = (IDictionary<string, object>)productTypeparamsMarketTypeVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsMarketTypeVariable = this.handleProductTypeAndParams(market, paramsMarketType);
+            productType = productTypeparamsMarketTypeVariable.Item1;
+            paramsMarketType = productTypeparamsMarketTypeVariable.Item2;
             request["productType"] = productType;
             if ((clientOrderId != null))
             {
@@ -8510,9 +8510,9 @@ public partial class bitget : Exchange
             request["marginMode"] = marginModeRequest;
             request["marginCoin"] = (market.ContainsKey("settleId") ? market["settleId"] : null);
             string? productType = null;
-            IList<object> productTypeparamsUTAVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (string)productTypeparamsUTAVariable[0];
-            paramsUTA = (IDictionary<string, object>)productTypeparamsUTAVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsUTAVariable = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = productTypeparamsUTAVariable.Item1;
+            paramsUTA = productTypeparamsUTAVariable.Item2;
             request["productType"] = productType;
             response = await this.privateMixPostV2MixOrderBatchPlaceOrder(request);
         } else if (marginMode == "isolated")
@@ -8635,9 +8635,9 @@ public partial class bitget : Exchange
         Dictionary<string, object> response = null;
         string? productType = null;
         bool? uta = false;
-        IList<object> productTypeparamsOmittedVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsOmitted);
-        productType = (string)productTypeparamsOmittedVariable[0];
-        paramsOmitted = (IDictionary<string, object>)productTypeparamsOmittedVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsOmittedVariable = this.handleProductTypeAndParams(market, paramsOmitted);
+        productType = productTypeparamsOmittedVariable.Item1;
+        paramsOmitted = productTypeparamsOmittedVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsOmittedVariable = await this.handleUTAAndParams(paramsOmitted, "editOrder", false);
         uta = utaparamsOmittedVariable.Item1;
         paramsOmitted = utaparamsOmittedVariable.Item2;
@@ -8942,9 +8942,9 @@ public partial class bitget : Exchange
         } else if ((this.safeBool(market, "swap", false) == true) || (this.safeBool(market, "future", false) == true))
         {
             string? productType = null;
-            IList<object> productTypeparamsMarginModeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsMarginMode);
-            productType = (string)productTypeparamsMarginModeVariable[0];
-            paramsMarginMode = (IDictionary<string, object>)productTypeparamsMarginModeVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsMarginModeVariable = this.handleProductTypeAndParams(market, paramsMarginMode);
+            productType = productTypeparamsMarginModeVariable.Item1;
+            paramsMarginMode = productTypeparamsMarginModeVariable.Item2;
             request["productType"] = productType;
             if ((trailing == true))
             {
@@ -9064,8 +9064,8 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> productTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeVariable[0];
+        (string?, IDictionary<string, object>) productTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeVariable.Item1;
         List<object> requestList = new List<object>() {};
         for (int i = 0; i < (ids?.Count ?? 0); i++)
         {
@@ -9178,9 +9178,9 @@ public partial class bitget : Exchange
         } else
         {
             string? productType = null;
-            IList<object> productTypeparamsUTAVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (string)productTypeparamsUTAVariable[0];
-            paramsUTA = (IDictionary<string, object>)productTypeparamsUTAVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsUTAVariable = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = productTypeparamsUTAVariable.Item1;
+            paramsUTA = productTypeparamsUTAVariable.Item2;
             request["productType"] = productType;
             if ((trigger == true))
             {
@@ -9245,9 +9245,9 @@ public partial class bitget : Exchange
         marginMode = marginModeparamsMarginModeVariable.Item1;
         paramsMarginMode = marginModeparamsMarginModeVariable.Item2;
         string? productType = null;
-        IList<object> productTypeparamsMarginModeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsMarginMode);
-        productType = (string)productTypeparamsMarginModeVariable[0];
-        paramsMarginMode = (IDictionary<string, object>)productTypeparamsMarginModeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsMarginModeVariable = this.handleProductTypeAndParams(market, paramsMarginMode);
+        productType = productTypeparamsMarginModeVariable.Item1;
+        paramsMarginMode = productTypeparamsMarginModeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
@@ -9381,9 +9381,9 @@ public partial class bitget : Exchange
         } else if ((this.safeBool(market, "swap", false) == true) || (this.safeBool(market, "future", false) == true))
         {
             request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
-            IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsUTA);
-            string? productType = (string)productTypeparamsProductTypeVariable[0];
-            IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+            (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, paramsUTA);
+            string? productType = productTypeparamsProductTypeVariable.Item1;
+            IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
             request["productType"] = productType;
             response = await this.privateMixGetV2MixOrderDetail(this.extend(request, paramsProductType));
         } else
@@ -9637,9 +9637,9 @@ public partial class bitget : Exchange
             }
         }
         string? productType = null;
-        IList<object> productTypeparamsMarginModeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsMarginMode);
-        productType = (string)productTypeparamsMarginModeVariable[0];
-        paramsMarginMode = (IDictionary<string, object>)productTypeparamsMarginModeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsMarginModeVariable = this.handleProductTypeAndParams(market, paramsMarginMode);
+        productType = productTypeparamsMarginModeVariable.Item1;
+        paramsMarginMode = productTypeparamsMarginModeVariable.Item2;
         paramsMarginMode = this.omit(paramsMarginMode, new List<object>() {"type", "stop", "trigger", "trailing"});
         if ((uta == true))
         {
@@ -10195,9 +10195,9 @@ public partial class bitget : Exchange
         } else
         {
             string? productType = null;
-            IList<object> productTypeparamsUTAVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (string)productTypeparamsUTAVariable[0];
-            paramsUTA = (IDictionary<string, object>)productTypeparamsUTAVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsUTAVariable = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = productTypeparamsUTAVariable.Item1;
+            paramsUTA = productTypeparamsUTAVariable.Item2;
             request["productType"] = productType;
             string? planTypeValue = this.safeString(paramsUTA, "planType");
             bool planTypeDefined = ((planTypeValue != null));
@@ -10430,9 +10430,9 @@ public partial class bitget : Exchange
         }
         string? productType = null;
         IDictionary<string, object> paramsProductType = null;
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        productType = (string)productTypeparamsProductTypeVariable[0];
-        paramsProductType = (IDictionary<string, object>)productTypeparamsProductTypeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        productType = productTypeparamsProductTypeVariable.Item1;
+        paramsProductType = productTypeparamsProductTypeVariable.Item2;
         if (productType == "SPOT")
         {
             string? marginMode = null;
@@ -10686,9 +10686,9 @@ public partial class bitget : Exchange
                 } else
                 {
                     string? utaProductType = null;
-                    IList<object> utaProductTypeparamsOmittedVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsOmitted);
-                    utaProductType = (string)utaProductTypeparamsOmittedVariable[0];
-                    paramsOmitted = utaProductTypeparamsOmittedVariable[1];
+                    (string?, IDictionary<string, object>) utaProductTypeparamsOmittedVariable = this.handleProductTypeAndParams(market, paramsOmitted);
+                    utaProductType = utaProductTypeparamsOmittedVariable.Item1;
+                    paramsOmitted = utaProductTypeparamsOmittedVariable.Item2;
                     request["category"] = utaProductType;
                 }
                 if ((symbol != null))
@@ -10711,9 +10711,9 @@ public partial class bitget : Exchange
                 request["symbol"] = this.safeString(market, "id");
             }
             string? productType = null;
-            IList<object> productTypeparamsOmittedVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsOmitted);
-            productType = (string)productTypeparamsOmittedVariable[0];
-            paramsOmitted = productTypeparamsOmittedVariable[1];
+            (string?, IDictionary<string, object>) productTypeparamsOmittedVariable = this.handleProductTypeAndParams(market, paramsOmitted);
+            productType = productTypeparamsOmittedVariable.Item1;
+            paramsOmitted = productTypeparamsOmittedVariable.Item2;
             request["productType"] = productType;
             response = await this.privateMixGetV2MixAccountBill(this.extend(request, paramsOmitted));
         }
@@ -11172,9 +11172,9 @@ public partial class bitget : Exchange
             } else
             {
                 string? productType = null;
-                IList<object> productTypeparamsUTAVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsUTA);
-                productType = (string)productTypeparamsUTAVariable[0];
-                paramsUTA = (IDictionary<string, object>)productTypeparamsUTAVariable[1];
+                (string?, IDictionary<string, object>) productTypeparamsUTAVariable = this.handleProductTypeAndParams(market, paramsUTA);
+                productType = productTypeparamsUTAVariable.Item1;
+                paramsUTA = productTypeparamsUTAVariable.Item2;
                 request["productType"] = productType;
                 response = await this.privateMixGetV2MixOrderFills(this.extend(request, paramsUTA));
             }
@@ -11346,9 +11346,9 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
@@ -11496,9 +11496,9 @@ public partial class bitget : Exchange
             }
         }
         string? productType = null;
-        IList<object> productTypeparamsPaginateVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsPaginate);
-        productType = (string)productTypeparamsPaginateVariable[0];
-        paramsPaginate = (IDictionary<string, object>)productTypeparamsPaginateVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsPaginateVariable = this.handleProductTypeAndParams(market, paramsPaginate);
+        productType = productTypeparamsPaginateVariable.Item1;
+        paramsPaginate = productTypeparamsPaginateVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         Dictionary<string, object> response = null;
         bool isHistory = false;
@@ -11952,9 +11952,9 @@ public partial class bitget : Exchange
         Dictionary<string, object> response = null;
         List<object> result = new List<object>() {};
         IDictionary<string, object> paramsProductType = null;
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        productType = (string)productTypeparamsProductTypeVariable[0];
-        paramsProductType = (IDictionary<string, object>)productTypeparamsProductTypeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        productType = productTypeparamsProductTypeVariable.Item1;
+        paramsProductType = productTypeparamsProductTypeVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsProductTypeVariable = await this.handleUTAAndParams(paramsProductType, "fetchFundingRateHistory", false);
         uta = utaparamsProductTypeVariable.Item1;
         paramsProductType = utaparamsProductTypeVariable.Item2;
@@ -12063,9 +12063,9 @@ public partial class bitget : Exchange
         }
         string? productType = null;
         IDictionary<string, object> paramsProductType = null;
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        productType = (string)productTypeparamsProductTypeVariable[0];
-        paramsProductType = (IDictionary<string, object>)productTypeparamsProductTypeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        productType = productTypeparamsProductTypeVariable.Item1;
+        paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
@@ -12124,9 +12124,9 @@ public partial class bitget : Exchange
             market = this.market(symbol);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsUTAVariable = await this.handleUTAAndParams(paramsProductType, "fetchFundingRates", false);
         bool? uta = utaparamsUTAVariable.Item1;
         IDictionary<string, object> paramsUTA = utaparamsUTAVariable.Item2;
@@ -12368,9 +12368,9 @@ public partial class bitget : Exchange
         {
             throw new BadSymbol ((this.id + " fetchFundingHistory() supports swap contracts only")) ;
         }
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsPaginate);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, paramsPaginate);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("endTime", request, paramsProductType);
         Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
@@ -12484,9 +12484,9 @@ public partial class bitget : Exchange
         }
         string? holdSide = this.safeString(parameters, "holdSide");
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "marginCoin", (market.ContainsKey("settleId") ? market["settleId"] : null) },
@@ -12607,9 +12607,9 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "marginCoin", (market.ContainsKey("settleId") ? market["settleId"] : null) },
@@ -12699,9 +12699,9 @@ public partial class bitget : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string? productType = null;
         IDictionary<string, object> paramsProductType = null;
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        productType = (string)productTypeparamsProductTypeVariable[0];
-        paramsProductType = (IDictionary<string, object>)productTypeparamsProductTypeVariable[1];
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        productType = productTypeparamsProductTypeVariable.Item1;
+        paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "leverage", this.numberToString(leverage) },
@@ -12767,9 +12767,9 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "marginCoin", (market.ContainsKey("settleId") ? market["settleId"] : null) },
@@ -12826,9 +12826,9 @@ public partial class bitget : Exchange
             market = this.market(symbol);
         }
         Dictionary<string, object> response = new Dictionary<string, object>() {};
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsUTAVariable = await this.handleUTAAndParams(paramsProductType, "setPositionMode", false);
         bool? uta = utaparamsUTAVariable.Item1;
         IDictionary<string, object> paramsUTA = utaparamsUTAVariable.Item2;
@@ -12868,9 +12868,9 @@ public partial class bitget : Exchange
         {
             throw new BadRequest ((this.id + " fetchOpenInterest() supports contract markets only")) ;
         }
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
@@ -14094,9 +14094,9 @@ public partial class bitget : Exchange
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
         Dictionary<string, object> response = null;
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsUTAVariable = await this.handleUTAAndParams(paramsProductType, "closePosition", false);
         bool? uta = utaparamsUTAVariable.Item1;
         IDictionary<string, object> paramsUTA = utaparamsUTAVariable.Item2;
@@ -14142,9 +14142,9 @@ public partial class bitget : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         Dictionary<string, object> response = null;
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(null, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(null, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsUTAVariable = await this.handleUTAAndParams(paramsProductType, "closeAllPositions", false);
         bool? uta = utaparamsUTAVariable.Item1;
         IDictionary<string, object> paramsUTA = utaparamsUTAVariable.Item2;
@@ -14179,9 +14179,9 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "marginCoin", (market.ContainsKey("settleId") ? market["settleId"] : null) },
@@ -14279,9 +14279,9 @@ public partial class bitget : Exchange
         IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("endTime", request, parameters);
         Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
         IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, paramsUntil);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, paramsUntil);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         (bool?, IDictionary<string, object>) utaparamsUTAVariable = await this.handleUTAAndParams(paramsProductType, "fetchPositionsHistory", false);
         bool? uta = utaparamsUTAVariable.Item1;
         IDictionary<string, object> paramsUTA = utaparamsUTAVariable.Item2;
@@ -14624,9 +14624,9 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> productTypeparamsProductTypeVariable = (IList<object>)this.handleProductTypeAndParams(market, parameters);
-        string? productType = (string)productTypeparamsProductTypeVariable[0];
-        IDictionary<string, object> paramsProductType = ((IDictionary<string, object>)productTypeparamsProductTypeVariable[1]);
+        (string?, IDictionary<string, object>) productTypeparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+        string? productType = productTypeparamsProductTypeVariable.Item1;
+        IDictionary<string, object> paramsProductType = productTypeparamsProductTypeVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };

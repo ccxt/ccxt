@@ -74,7 +74,8 @@ public partial class testMainClass : BaseTest
                 // ensure networkCode matches for networksById (however, it only works if one mapping is set)
                 if (!exchange.inArray(networkCode, allowedUnifiedAliases))
                 {
-                    assert(object.Equals((networksById != null && networkId is string gvKey1 && networksById.ContainsKey(gvKey1) ? networksById[gvKey1] : null), networkCode), (((((("exchange.options[\"networksById\"][\"" + (networkId)) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + ((networksById != null && networkId is string gvKey2 && networksById.ContainsKey(gvKey2) ? networksById[gvKey2] : null))) + "\""));
+                    assert(object.Equals((networksById != null && networkId is string gvKey1
+                        && networksById.ContainsKey(gvKey1) ? networksById[gvKey1] : null), networkCode), (((((("exchange.options[\"networksById\"][\"" + (networkId)) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + ((networksById != null && networkId is string gvKey2 && networksById.ContainsKey(gvKey2) ? networksById[gvKey2] : null))) + "\""));
                     // check networkIdToCode conversion back
                     string? networkCodeConverted = exchange.networkIdToCode(networkIdConverted);
                     assert((networkCode == networkCodeConverted), (((((("exchange.networkIdToCode (\"" + (networkId)) + "\")=\"") + networkCodeConverted) + "\" does not match key \"") + networkCode) + "\" of exchange.options[\"networks\"]"));

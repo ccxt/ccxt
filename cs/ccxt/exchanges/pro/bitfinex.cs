@@ -68,7 +68,7 @@ public partial class bitfinex : ccxt.bitfinex
         bool? checksum = this.safeBool(this.options, "checksum", true);
         if ((checksum == true) && ((channel == "book")))
         {
-            object sub = (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash) ? client.subscriptions[messageHash] : null);
+            IDictionary<string, object> sub = this.safeDict(client.subscriptions, messageHash);
             bool? subChecksum = this.safeBool(sub, "checksum", false);
             if (((sub != null)) && subChecksum != true)
             {
@@ -801,11 +801,11 @@ public partial class bitfinex : ccxt.bitfinex
                 List<object> deltas = this.safeList(message, 1, new List<object>() {});
                 for (int i = 0; i < deltas.Count; i++)
                 {
-                    object rawDelta = deltas[i];
+                    List<object> rawDelta = this.safeList(deltas, i);
                     double? delta2 = this.safeNumber(rawDelta, 2);
-                    object size = ((delta2 != null) && (!(delta2 >= 0))) ? (delta2 = -delta2) : delta2;
+                    double? size = ((delta2 != null) && (!(delta2 >= 0))) ? (delta2 = -delta2) : delta2;
                     string side = ((delta2 != null) && (!(delta2 >= 0))) ? "asks" : "bids";
-                    object bookside = (orderbook != null && side != null && orderbook.ContainsKey(side) ? orderbook[side] : null);
+                    ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, side);
                     string? idString = this.safeString(rawDelta, 0);
                     double? price = this.safeFloat(rawDelta, 1);
                     (bookside as IOrderBookSide).storeArray(new List<object>() {price, size, idString});
@@ -823,9 +823,9 @@ public partial class bitfinex : ccxt.bitfinex
                     }
                     double? counter = this.safeNumber(delta, 1);
                     double? price = this.safeNumber(delta, 0);
-                    object size = ((!(deltaAmount >= 0))) ? (deltaAmount = -deltaAmount) : deltaAmount;
+                    double? size = ((!(deltaAmount >= 0))) ? (deltaAmount = -deltaAmount) : deltaAmount;
                     string side = ((!(deltaAmount >= 0))) ? "asks" : "bids";
-                    object bookside = (orderbook != null && side != null && orderbook.ContainsKey(side) ? orderbook[side] : null);
+                    ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, side);
                     (bookside as IOrderBookSide).storeArray(new List<object>() {price, size, counter});
                 }
             }
@@ -842,7 +842,7 @@ public partial class bitfinex : ccxt.bitfinex
                 double? deltas2 = this.safeNumber(deltas, 2);
                 object size = ((deltas2 != null) && (!(deltas2 >= 0))) ? (deltas2 = -deltas2) : deltas2;
                 string side = ((deltas2 != null) && (!(deltas2 >= 0))) ? "asks" : "bids";
-                object bookside = (orderbookItem != null && side != null && orderbookItem.ContainsKey(side) ? orderbookItem[side] : null);
+                ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbookItem, side);
                 // price = 0 means that you have to remove the order from your book
                 object amount = Precise.stringGt(price, "0") ? size : "0";
                 string? idString = this.safeString(deltas, 0);
@@ -854,7 +854,7 @@ public partial class bitfinex : ccxt.bitfinex
                 string? price = this.safeString(deltas, 0);
                 string? size = Precise.stringLt(amount, "0") ? Precise.stringNeg(amount) : amount;
                 string side = Precise.stringLt(amount, "0") ? "asks" : "bids";
-                object bookside = (orderbookItem != null && side != null && orderbookItem.ContainsKey(side) ? orderbookItem[side] : null);
+                ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbookItem, side);
                 (bookside as IOrderBookSide).storeArray(new List<object> {this.parseNumber(price), this.parseNumber(size), this.parseNumber(counter)});
             }
             client.resolve(orderbook, messageHash);
@@ -877,8 +877,8 @@ public partial class bitfinex : ccxt.bitfinex
         }
         int depth = 25; // covers the first 25 bids and asks
         List<object> stringArray = new List<object>() {};
-        object bids = (book != null && book.ContainsKey("bids") ? book["bids"] : null);
-        object asks = (book != null && book.ContainsKey("asks") ? book["asks"] : null);
+        ccxt.pro.IOrderBookSide bids = this.safeValue<ccxt.pro.IOrderBookSide>(book, "bids");
+        ccxt.pro.IOrderBookSide asks = this.safeValue<ccxt.pro.IOrderBookSide>(book, "asks");
         string? prec = this.safeString(subscription, "prec", "P0");
         bool isRaw = (prec == "R0");
         int idToCheck = isRaw ? 2 : 0;
@@ -1110,7 +1110,7 @@ public partial class bitfinex : ccxt.bitfinex
         {
             for (int i = 0; i < (messageHashes?.Count ?? 0); i++)
             {
-                object messageHash = messageHashes[i];
+                string? messageHash = this.safeValue<string>(messageHashes, i);
                 string? subHash = ((string)(subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null));
                 this.cleanUnsubscription(client, subHash, messageHash);
             }

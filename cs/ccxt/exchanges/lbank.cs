@@ -3246,7 +3246,7 @@ public partial class lbank : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            object fee = response[i];
+            IDictionary<string, object> fee = this.safeDict(response, i);
             bool? canWithdraw = this.safeBool(fee, "canWithDraw", false);
             if ((canWithdraw == true))
             {
@@ -3367,12 +3367,12 @@ public partial class lbank : Exchange
         return result;
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "rest");
         if ((apiUrl == null))
         {
@@ -3394,7 +3394,7 @@ public partial class lbank : Exchange
         }
         if (((api != null && 1 < api.Count ? api[1] : null) is "public"))
         {
-            if ((new List<object>(((IDictionary<string,object>)paramsOmitted).Keys)).Count > 0)
+            if ((new List<object>(paramsOmitted.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(this.keysort(paramsOmitted)));
             }

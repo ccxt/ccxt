@@ -2887,7 +2887,7 @@ public partial class bybit : Exchange
                 List<object> optionsCurrencies = this.safeList(fetchMarketsOptions, "options", new List<object>() {"BTC", "ETH", "SOL"});
                 for (int j = 0; j < optionsCurrencies.Count; j++)
                 {
-                    object currency = optionsCurrencies[j];
+                    string? currency = this.safeValue<string>(optionsCurrencies, j);
                     promisesUnresolved.Add(this.FetchOptionMarkets(new Dictionary<string, object>() {
                         { "baseCoin", currency },
                     }));
@@ -2901,7 +2901,7 @@ public partial class bybit : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < (promises?.Count ?? 0); i++)
         {
-            object parsedMarket = promises[i];
+            List<ccxt.MarketInterface> parsedMarket = promises[i];
             result = this.arrayConcat(result, parsedMarket);
         }
         // const spotMarkets = this.safeList (promises, 0, []);

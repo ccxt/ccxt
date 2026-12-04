@@ -7339,7 +7339,7 @@ public partial class bingx : Exchange
         //         "makerCommissionRate": 0.001
         //     }
         //
-        object symbol = ((market != null)) ? (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) : null;
+        string? symbol = ((market != null)) ? this.safeString(market, "symbol") : null;
         return new Dictionary<string, object>() {
             { "info", fee },
             { "symbol", symbol },
@@ -7491,8 +7491,8 @@ public partial class bingx : Exchange
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? type = ((string)(section != null && 0 < section.Count ? section[0] : null));
-        object version = (section != null && 1 < section.Count ? section[1] : null);
-        object access = (section != null && 2 < section.Count ? section[2] : null);
+        string? version = this.safeString(section, 1);
+        string? access = this.safeString(section, 2);
         bool? isSandbox = this.safeBool(this.options, "sandboxMode", false);
         string? url = this.implodeHostname((this.urlsApi != null && type != null && this.urlsApi.ContainsKey(type) ? this.urlsApi[type] : null));
         if ((isSandbox == true) && (url == null))
@@ -7500,8 +7500,8 @@ public partial class bingx : Exchange
             throw new NotSupported ((((this.id + " does not have a testnet/sandbox URL for ") + type) + " endpoints")) ;
         }
         string? pathValue = this.implodeParams(path, parameters);
-        bool versionIsTransfer = ((version is "transfer"));
-        bool versionIsAsset = ((version is "asset"));
+        bool versionIsTransfer = ((version == "transfer"));
+        bool versionIsAsset = ((version == "asset"));
         if (versionIsTransfer || versionIsAsset)
         {
             if (versionIsTransfer)
@@ -7511,13 +7511,13 @@ public partial class bingx : Exchange
             {
                 type = "api/asset";
             }
-            version = (section != null && 2 < section.Count ? section[2] : null);
-            access = (section != null && 3 < section.Count ? section[3] : null);
+            version = this.safeString(section, 2);
+            access = this.safeString(section, 3);
         }
         List<object> flatAccountPaths = new List<object>() {"account/apiPermissions", "account/apiRestrictions"};
         if (!this.inArray(pathValue, flatAccountPaths))
         {
-            if (type == "spot" && (version is "v3"))
+            if (type == "spot" && (version == "v3"))
             {
                 url = (url == null ? null : url + "/api");
             } else
@@ -7531,13 +7531,13 @@ public partial class bingx : Exchange
         Dictionary<string, object> paramsSorted = this.keysort(this.extend(this.omit(parameters, this.extractParams(pathValue)), new Dictionary<string, object>() {
             { "timestamp", this.nonce() },
         }));
-        if ((access is "public"))
+        if ((access == "public"))
         {
             if ((new List<object>(paramsSorted.Keys)).Count > 0)
             {
                 url = (url == null ? null : url + (string)(object)(("?" + this.urlencode(paramsSorted))));
             }
-        } else if ((access is "private"))
+        } else if ((access == "private"))
         {
             this.checkRequiredCredentials();
             bool isJsonContentType = (((type == "subAccount") || (type == "account/transfer")) && ((method == "POST")));

@@ -598,8 +598,32 @@ public partial class cryptocom : Exchange
                     { "maker", this.parseNumber("0.0025") },
                     { "taker", this.parseNumber("0.005") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "maker", new List<object>() {new List<object> {0.0, 0.0025}, new List<object> {10000.0, 0.002}, new List<object> {50000.0, 0.0015}, new List<object> {250000.0, 0.001}, new List<object> {500000.0, 0.0008}, new List<object> {2500000.0, 0.00065}, new List<object> {10000000.0, 0.0}, new List<object> {25000000.0, 0.0}, new List<object> {100000000.0, 0.0}, new List<object> {250000000.0, 0.0}, new List<object> {500000000.0, 0.0}} },
-                        { "taker", new List<object>() {new List<object> {0.0, 0.005}, new List<object> {10000.0, 0.004}, new List<object> {50000.0, 0.0025}, new List<object> {250000.0, 0.002}, new List<object> {500000.0, 0.0018}, new List<object> {2500000.0, 0.001}, new List<object> {10000000.0, 0.0005}, new List<object> {25000000.0, 0.0004}, new List<object> {100000000.0, 0.00035}, new List<object> {250000000.0, 0.00031}, new List<object> {500000000.0, 0.00025}} },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.0025},
+                            new List<object> {10000.0, 0.002},
+                            new List<object> {50000.0, 0.0015},
+                            new List<object> {250000.0, 0.001},
+                            new List<object> {500000.0, 0.0008},
+                            new List<object> {2500000.0, 0.00065},
+                            new List<object> {10000000.0, 0.0},
+                            new List<object> {25000000.0, 0.0},
+                            new List<object> {100000000.0, 0.0},
+                            new List<object> {250000000.0, 0.0},
+                            new List<object> {500000000.0, 0.0}
+                        } },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.005},
+                            new List<object> {10000.0, 0.004},
+                            new List<object> {50000.0, 0.0025},
+                            new List<object> {250000.0, 0.002},
+                            new List<object> {500000.0, 0.0018},
+                            new List<object> {2500000.0, 0.001},
+                            new List<object> {10000000.0, 0.0005},
+                            new List<object> {25000000.0, 0.0004},
+                            new List<object> {100000000.0, 0.00035},
+                            new List<object> {250000000.0, 0.00031},
+                            new List<object> {500000000.0, 0.00025}
+                        } },
                     } },
                 } },
             } },
@@ -4225,7 +4249,7 @@ public partial class cryptocom : Exchange
         };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -4240,10 +4264,10 @@ public partial class cryptocom : Exchange
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
         string url = ((apiUrl + "/") + path);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         if (access == "public")
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }

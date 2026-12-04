@@ -254,8 +254,34 @@ public partial class bit2c : Exchange
                     { "maker", this.parseNumber("0.025") },
                     { "taker", this.parseNumber("0.03") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {0.0, 0.03}, new List<object> {20000.0, 0.0275}, new List<object> {50000.0, 0.025}, new List<object> {75000.0, 0.0225}, new List<object> {100000.0, 0.02}, new List<object> {250000.0, 0.015}, new List<object> {500000.0, 0.0125}, new List<object> {750000.0, 0.01}, new List<object> {1000000.0, 0.008}, new List<object> {2000000.0, 0.006}, new List<object> {3000000.0, 0.004}, new List<object> {4000000.0, 0.002}} },
-                        { "maker", new List<object>() {new List<object> {0.0, 0.025}, new List<object> {20000.0, 0.0225}, new List<object> {50000.0, 0.02}, new List<object> {75000.0, 0.0175}, new List<object> {100000.0, 0.015}, new List<object> {250000.0, 0.01}, new List<object> {500000.0, 0.0075}, new List<object> {750000.0, 0.005}, new List<object> {1000000.0, 0.004}, new List<object> {2000000.0, 0.003}, new List<object> {3000000.0, 0.002}, new List<object> {4000000.0, 0.001}} },
+                        { "taker", new List<object>() {
+                            new List<object> {0.0, 0.03},
+                            new List<object> {20000.0, 0.0275},
+                            new List<object> {50000.0, 0.025},
+                            new List<object> {75000.0, 0.0225},
+                            new List<object> {100000.0, 0.02},
+                            new List<object> {250000.0, 0.015},
+                            new List<object> {500000.0, 0.0125},
+                            new List<object> {750000.0, 0.01},
+                            new List<object> {1000000.0, 0.008},
+                            new List<object> {2000000.0, 0.006},
+                            new List<object> {3000000.0, 0.004},
+                            new List<object> {4000000.0, 0.002}
+                        } },
+                        { "maker", new List<object>() {
+                            new List<object> {0.0, 0.025},
+                            new List<object> {20000.0, 0.0225},
+                            new List<object> {50000.0, 0.02},
+                            new List<object> {75000.0, 0.0175},
+                            new List<object> {100000.0, 0.015},
+                            new List<object> {250000.0, 0.01},
+                            new List<object> {500000.0, 0.0075},
+                            new List<object> {750000.0, 0.005},
+                            new List<object> {1000000.0, 0.004},
+                            new List<object> {2000000.0, 0.003},
+                            new List<object> {3000000.0, 0.002},
+                            new List<object> {4000000.0, 0.001}
+                        } },
                     } },
                 } },
             } },
@@ -458,7 +484,7 @@ public partial class bit2c : Exchange
         List<object> asks = new List<object>() {};
         for (int i = 0; i < rawBids.Count; i++)
         {
-            object bidRow = rawBids[i];
+            List<object> bidRow = this.safeList(rawBids, i);
             string? bidAmount = this.safeString(bidRow, 1);
             if (Precise.stringGt(bidAmount, "0"))
             {
@@ -467,7 +493,7 @@ public partial class bit2c : Exchange
         }
         for (int i = 0; i < rawAsks.Count; i++)
         {
-            object askRow = rawAsks[i];
+            List<object> askRow = this.safeList(rawAsks, i);
             string? askAmount = this.safeString(askRow, 1);
             if (Precise.stringGt(askAmount, "0"))
             {
@@ -817,7 +843,7 @@ public partial class bit2c : Exchange
         //          "initialAmount": 2.00000000
         //      }
         //
-        object orderUnified = null;
+        IDictionary<string, object> orderUnified = null;
         bool isNewOrder = false;
         IDictionary<string, object> newOrder = this.safeDict(order, "NewOrder");
         if ((newOrder != null))

@@ -326,7 +326,7 @@ public partial class limitless : PredictionExchange
             Dictionary<string, object> seen = new Dictionary<string, object>() {};
             for (int i = 0; i < (queries?.Count ?? 0); i++)
             {
-                object q = queries[i];
+                string? q = this.safeValue<string>(queries, i);
                 Dictionary<string, object> response = await this.limitlessPublicGetMarketsSearch(this.extend(new Dictionary<string, object>() {
                     { "query", q },
                     { "limit", limit },
@@ -721,7 +721,7 @@ public partial class limitless : PredictionExchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < (rawRows?.Count ?? 0); i++)
         {
-            object raw = (rawRows != null && i < rawRows.Count ? rawRows[i] : null);
+            IDictionary<string, object> raw = this.safeDict(rawRows, i);
             string? rowType = this.safeString(raw, "marketType");
             List<object> nestedMarkets = this.safeList(raw, "markets");
             if ((rowType == "group") && ((nestedMarkets != null)))
@@ -989,7 +989,7 @@ public partial class limitless : PredictionExchange
         double totalVolume = 0;
         for (int i = 0; i < rawMarkets.Count; i++)
         {
-            object rawMarket = rawMarkets[i];
+            IDictionary<string, object> rawMarket = this.safeDict(rawMarkets, i);
             // an already-parsed ccxt market row carries the unified 'market' handle + outcomes
             // with 'symbol' kept as a legacy fallback — don't run it through parseMarket again
             string? marketSymbol = this.safeString2(rawMarket, "market", "symbol");
@@ -1054,7 +1054,7 @@ public partial class limitless : PredictionExchange
     { "slug", slug },
 })};
         List<object> responses = new List<object>(await Task.WhenAll(promises));
-        object response = (responses != null && 0 < responses.Count ? responses[0] : null);
+        IDictionary<string, object> response = this.safeDict(responses, 0);
         //
         //     {
         //         "id": "36814",
@@ -2605,7 +2605,17 @@ public partial class limitless : PredictionExchange
     {
         // builds and signs an EIP-1559 (type 0x02) transaction, returning the signed raw tx hex
         string? accessList = this.rlpEncodeList(new List<object>() {});
-        List<object> fields = new List<object> {this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList};
+        List<object> fields = new List<object> {
+            this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))),
+            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))),
+            this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))),
+            accessList
+        };
         string payload = ("02" + this.rlpEncodeList(fields));
         string hashHex = ((string)this.hash(this.base16ToBinary(payload), keccak, "hex"));
         Dictionary<string, object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1, null);
@@ -3359,7 +3369,7 @@ public partial class limitless : PredictionExchange
                 {
                     throw new ExchangeError ((this.id + " fetchEvents() missing queries")) ;
                 }
-                object q = (queries != null && i < queries.Count ? queries[i] : null);
+                string? q = this.safeString(queries, i);
                 Dictionary<string, object> response = await this.limitlessPublicGetMarketsSearch(this.extend(new Dictionary<string, object>() {
                     { "query", q },
                     { "limit", limit },
@@ -3602,7 +3612,7 @@ public partial class limitless : PredictionExchange
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3610,7 +3620,7 @@ public partial class limitless : PredictionExchange
         string? apiGroup = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? baseUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiGroup, this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "limitless", ""));
         object url = ("/" + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string querystring = this.urlencodeWithArrayRepeat(query);
         if ((method == "GET") && (querystring != ""))
         {

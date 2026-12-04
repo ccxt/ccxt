@@ -4105,7 +4105,7 @@ public partial class poloniex : Exchange
         //     }
         //
         // if it's being parsed from "withdraw()" method, get the original response
-        object transactionValue = transaction;
+        IDictionary<string, object> transactionValue = transaction;
         if ((transaction != null && transaction.ContainsKey("withdrawNetworkEntry")))
         {
             transactionValue = this.safeDict(transaction, "response", new Dictionary<string, object>() {});

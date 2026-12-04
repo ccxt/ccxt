@@ -748,7 +748,7 @@ public partial class kraken : Exchange
             {
                 isSynthetic = true;
             }
-            object market = (id != null && markets.ContainsKey(id) ? markets[id] : null);
+            IDictionary<string, object> market = this.safeDict(markets, id);
             string? baseIdRaw = this.safeString(market, "base");
             string? quoteIdRaw = this.safeString(market, "quote");
             string? baseId = this.safeCurrencyCode(baseIdRaw);
@@ -2909,7 +2909,7 @@ public partial class kraken : Exchange
         for (int i = 0; i < orderIds.Count; i++)
         {
             string? id = ((string)orderIds[i]);
-            object item = (id != null && result.ContainsKey(id) ? result[id] : null);
+            IDictionary<string, object> item = this.safeDict(result, id);
             ccxt.Order order = this.parseOrder(this.extend(new Dictionary<string, object>() {
     { "id", id },
 }, item));
@@ -3235,7 +3235,7 @@ public partial class kraken : Exchange
         for (int i = 0; i < orderIds.Count; i++)
         {
             string? id = ((string)orderIds[i]);
-            object item = (id != null && open.ContainsKey(id) ? open[id] : null);
+            IDictionary<string, object> item = this.safeDict(open, id);
             orders.Add(this.extend(new Dictionary<string, object>() {
                 { "id", id },
             }, item));
@@ -3336,7 +3336,7 @@ public partial class kraken : Exchange
         for (int i = 0; i < orderIds.Count; i++)
         {
             string? id = ((string)orderIds[i]);
-            object item = (id != null && closed.ContainsKey(id) ? closed[id] : null);
+            IDictionary<string, object> item = this.safeDict(closed, id);
             orders.Add(this.extend(new Dictionary<string, object>() {
                 { "id", id },
             }, item));
@@ -3870,7 +3870,7 @@ public partial class kraken : Exchange
         parameters ??= new Dictionary<string, object>();
         List<object> tagAndParams = this.handleParamString(parameters, "tag");
         string? tagWithdrawTag = ((string)(tagAndParams != null && 0 < tagAndParams.Count ? tagAndParams[0] : null));
-        object paramsWithdrawTag = (tagAndParams != null && 1 < tagAndParams.Count ? tagAndParams[1] : null);
+        IDictionary<string, object> paramsWithdrawTag = this.safeDict(tagAndParams, 1);
         if ((paramsWithdrawTag is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("key")))
         {
             await this.loadMarkets();

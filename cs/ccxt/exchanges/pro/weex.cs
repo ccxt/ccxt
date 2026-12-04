@@ -245,7 +245,7 @@ public partial class weex : ccxt.weex
             messageHashes.Add(messageHash);
             channels.Add(channelName);
         }
-        object newTicker = await this.subscribePublic<object>(messageHashes, channels, isContract, parameters);
+        Dictionary<string, object> newTicker = await this.subscribePublic<Dictionary<string, object>>(messageHashes, channels, isContract, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -584,7 +584,7 @@ public partial class weex : ccxt.weex
         List<object> sorted = this.sortBy(newTrades, "timestamp");
         for (int j = 0; j < (sorted?.Count ?? 0); j++)
         {
-            object sortedTrade = sorted[j];
+            IDictionary<string, object> sortedTrade = this.safeDict(sorted, j);
             tradesArray.append(sortedTrade);
         }
         this.trades[(string)symbol] = tradesArray;
@@ -1126,7 +1126,7 @@ public partial class weex : ccxt.weex
             messageHashes.Add(messageHash);
             channels.Add(channelName);
         }
-        object newTicker = await this.subscribePublic<object>(messageHashes, channels, false, parameters);
+        Dictionary<string, object> newTicker = await this.subscribePublic<Dictionary<string, object>>(messageHashes, channels, false, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1401,7 +1401,7 @@ public partial class weex : ccxt.weex
         }
         for (int j = 0; j < symbolKeys.Count; j++)
         {
-            object symbol = symbolKeys[j];
+            string? symbol = this.safeValue<string>(symbolKeys, j);
             string symbolMessageHash = ((messageHash + "::") + (symbol));
             client.resolve(trades, symbolMessageHash);
         }
@@ -1640,7 +1640,7 @@ public partial class weex : ccxt.weex
         }
         for (int i = 0; i < symbolKeys.Count; i++)
         {
-            object symbol = symbolKeys[i];
+            string? symbol = this.safeValue<string>(symbolKeys, i);
             string symbolMessageHash = ((messageHash + "::") + (symbol));
             client.resolve(orders, symbolMessageHash);
         }
@@ -2017,7 +2017,7 @@ public partial class weex : ccxt.weex
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future("fetchPositionsSnapshot"));
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
-        object newPositions = await this.subscribePrivate<object>(messageHash, subscriptionHash, channel, true, parameters);
+        IList<object> newPositions = await this.subscribePrivate<IList<object>>(messageHash, subscriptionHash, channel, true, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);

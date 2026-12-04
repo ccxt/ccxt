@@ -135,7 +135,7 @@ public partial class derive : ccxt.derive
         if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
         {
             Int64? defaultLimit = this.safeInteger(this.options, "watchOrderBookLimit", 1000);
-            object subscription = ((topic == null)) ? null : (client.subscriptions != null && topic != null && client.subscriptions.ContainsKey(topic) ? client.subscriptions[topic] : null);
+            IDictionary<string, object> subscription = ((topic == null)) ? null : this.safeDict(client.subscriptions, topic);
             Int64? limit = this.safeInteger(subscription, "limit", defaultLimit);
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
         }
@@ -1055,7 +1055,7 @@ public partial class derive : ccxt.derive
             { "params", paramsDeriveSubaccountId },
         };
         Dictionary<string, object> message = this.extend(request, paramsDeriveSubaccountId);
-        object newPositions = await this.watchPrivate<object>(messageHash, message, subscription);
+        List<object> newPositions = await this.watchPrivate<List<object>>(messageHash, message, subscription);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);

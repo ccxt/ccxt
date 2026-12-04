@@ -725,7 +725,7 @@ public partial class alpaca : ccxt.alpaca
         throw new ExchangeError (errorMessage) ;
     }
 
-    public virtual object handleConnected(WebSocketClient client, object message)
+    public virtual IDictionary<string, object> handleConnected(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //    {
@@ -740,7 +740,7 @@ public partial class alpaca : ccxt.alpaca
     {
         for (int i = 0; i < (message?.Count ?? 0); i++)
         {
-            object data = (message != null && i < message.Count ? message[i] : null);
+            IDictionary<string, object> data = this.safeDict(message, i);
             string? T = this.safeString(data, "T");
             string? msg = this.safeString(data, "msg");
             if (T == "subscription")
@@ -798,7 +798,7 @@ public partial class alpaca : ccxt.alpaca
         this.handleCryptoMessage(client, message);
     }
 
-    public virtual void handleAuthenticate(WebSocketClient client, object message)
+    public virtual void handleAuthenticate(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // crypto
@@ -837,7 +837,7 @@ public partial class alpaca : ccxt.alpaca
         throw new AuthenticationError ((this.id + " failed to authenticate.")) ;
     }
 
-    public virtual object handleSubscription(WebSocketClient client, object message)
+    public virtual IDictionary<string, object> handleSubscription(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // crypto

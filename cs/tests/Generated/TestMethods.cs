@@ -1921,7 +1921,8 @@ public partial class testMainClass
                 // top-level wrapper.
                 this.assertNewAndStoredOutputInner(exchange, skipKeys, newValue, storedValue, strictTypeCheck, key);
             }
-        } else if (((storedOutput != null)) && ((newOutput != null)) && (((storedOutput is IList<object>) || (storedOutput is not null && storedOutput.GetType().IsGenericType && storedOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && storedOutput is System.Collections.IList hxLen87229) && ((((newOutput is IList<object>) || (newOutput is not null && newOutput.GetType().IsGenericType && newOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && newOutput is System.Collections.IList hxLen87263)))
+        } else if (((storedOutput != null)) && ((newOutput != null)) && (((storedOutput is IList<object>) || (storedOutput is not null && storedOutput.GetType().IsGenericType && storedOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && storedOutput is System.Collections.IList hxLen87229)
+            && ((((newOutput is IList<object>) || (newOutput is not null && newOutput.GetType().IsGenericType && newOutput.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && newOutput is System.Collections.IList hxLen87263)))
         {
             int storedArrayLength = hxLen87229.Count;
             int newArrayLength = hxLen87263.Count;
@@ -3138,7 +3139,38 @@ public partial class testMainClass
         //  -----------------------------------------------------------------------------
         //  --- Init of brokerId tests functions-----------------------------------------
         //  -----------------------------------------------------------------------------
-        List<Task> promises = new List<Task> {this.testBinance(), this.testOkx(), this.testCryptocom(), this.testBybit(), this.testKucoin(), this.testKucoinfutures(), this.testBitget(), this.testMexc(), this.testHtx(), this.testWoo(), this.testBingx(), this.testPhemex(), this.testBlofin(), this.testHyperliquid(), this.testCoinbaseinternational(), this.testCoinbaseAdvanced(), this.testWoofiPro(), this.testXT(), this.testParadex(), this.testHashkey(), this.testCryptomus(), this.testDerive(), this.testModeTrade(), this.testBackpack(), this.testToobit(), this.testWeex(), this.testFoxbit(), this.testBithumb(), this.testExtended(), this.testBit2me()};
+        List<Task> promises = new List<Task> {
+            this.testBinance(),
+            this.testOkx(),
+            this.testCryptocom(),
+            this.testBybit(),
+            this.testKucoin(),
+            this.testKucoinfutures(),
+            this.testBitget(),
+            this.testMexc(),
+            this.testHtx(),
+            this.testWoo(),
+            this.testBingx(),
+            this.testPhemex(),
+            this.testBlofin(),
+            this.testHyperliquid(),
+            this.testCoinbaseinternational(),
+            this.testCoinbaseAdvanced(),
+            this.testWoofiPro(),
+            this.testXT(),
+            this.testParadex(),
+            this.testHashkey(),
+            this.testCryptomus(),
+            this.testDerive(),
+            this.testModeTrade(),
+            this.testBackpack(),
+            this.testToobit(),
+            this.testWeex(),
+            this.testFoxbit(),
+            this.testBithumb(),
+            this.testExtended(),
+            this.testBit2me()
+        };
         await Task.WhenAll(promises);
         string successMessage = (("[" + (this.lang)) + "][TEST_SUCCESS] brokerId tests passed.");
         dump(("[INFO]" + successMessage));

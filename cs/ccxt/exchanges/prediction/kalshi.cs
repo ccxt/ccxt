@@ -421,7 +421,7 @@ public partial class kalshi : PredictionExchange
                 string? eventTitle = this.safeString(raw, "title", eventTicker);
                 for (int j = 0; j < (parsed?.Count ?? 0); j++)
                 {
-                    object m = parsed[j];
+                    IDictionary<string, object> m = this.safeDict(parsed, j);
                     flatMarkets.Add(m);
                     if ((eventTitle != null) && eventTitle != "")
                     {
@@ -1742,7 +1742,7 @@ public partial class kalshi : PredictionExchange
         string? outcomeKey = ticker;
         if ((sideLeg == "no") && ((ticker != null)))
         {
-            outcomeKey = (ticker + "-NO");
+            outcomeKey = (ticker == null ? null : ticker + "-NO");
         }
         IDictionary<string, object> mkt = this.safeOutcome(outcomeKey, market);
         Int64? ts = this.parse8601(this.safeString(fill, "created_time"));
@@ -2238,7 +2238,7 @@ public partial class kalshi : PredictionExchange
         string? outcomeKey = ticker;
         if ((sideLeg == "no") && ((ticker != null)))
         {
-            outcomeKey = (ticker + "-NO");
+            outcomeKey = (ticker == null ? null : ticker + "-NO");
         }
         IDictionary<string, object> mkt = this.safeOutcome(outcomeKey, market);
         string? status = this.parseOrderStatus(this.safeString(order, "status"));
@@ -3114,7 +3114,7 @@ public partial class kalshi : PredictionExchange
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3125,12 +3125,12 @@ public partial class kalshi : PredictionExchange
         string? baseUrlDefault = this.safeString(baseUrls, "kalshi", "");
         string? baseUrl = this.safeString(baseUrls, apiGroup, baseUrlDefault);
         string? implodedPath = this.implodeParams(path, parameters);
-        object url = (baseUrl == null ? null : baseUrl + "/" + implodedPath);
-        object query = this.omit(parameters, this.extractParams(path));
+        string? url = (baseUrl == null ? null : baseUrl + "/" + implodedPath);
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string querystring = this.urlencode(query);
         if ((method == "GET") && (querystring != ""))
         {
-            url = ((object)(url == null ? null : url + ("?" + querystring)));
+            url = (url == null ? null : url + ("?" + querystring));
         }
         Dictionary<string, object> existingHeaders = new Dictionary<string, object>() {};
         Dictionary<string, object> headersValue = this.extend(new Dictionary<string, object>() {

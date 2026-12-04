@@ -566,7 +566,7 @@ public partial class sxbet : PredictionExchange
             int evMarketsLength = evMarkets.Count;
             for (int j = 0; j < evMarketsLength; j++)
             {
-                object m = (evMarkets != null && j < evMarkets.Count ? evMarkets[j] : null);
+                IDictionary<string, object> m = this.safeDict(evMarkets, j);
                 string? marketKey = this.safeString(m, "market", "");
                 this.markets[(string)marketKey] = m;
             }
@@ -1862,7 +1862,7 @@ public partial class sxbet : PredictionExchange
         int rawPositionsLength = rawPositions.Count;
         for (int i = 0; i < rawPositionsLength; i++)
         {
-            object raw = (rawPositions != null && i < rawPositions.Count ? rawPositions[i] : null);
+            IDictionary<string, object> raw = this.safeDict(rawPositions, i);
             string? marketHash = this.safeString(raw, "marketHash", "");
             if (outcomesLength > 0)
             {
@@ -2859,12 +2859,12 @@ public partial class sxbet : PredictionExchange
             } },
             { "id", requestId },
         };
-        var future = this.watch(url, messageHash, subscribeMsg, channel);
+        var future = this.watch<Dictionary<string, object>>(url, messageHash, subscribeMsg, channel);
         if (hydrated)
         {
             client.resolve(this.safeDict(this.safeDict(this.options, "wsTickers", new Dictionary<string, object>() {}), sym), messageHash);
         }
-        object tickerResult = await future;
+        Dictionary<string, object> tickerResult = await future;
         return ccxt.BaseExchange.ToTicker(tickerResult);
     }
 
@@ -2995,7 +2995,7 @@ public partial class sxbet : PredictionExchange
         int rowsLength = rows?.Count ?? 0;
         for (int i = 0; i < rowsLength; i++)
         {
-            object rawRow = (rows != null && i < rows.Count ? rows[i] : null);
+            IDictionary<string, object> rawRow = this.safeDict(rows, i);
             IDictionary<string, object> row = this.safeDict(rawRow, "trade", rawRow);
             Dictionary<string, object> trade = this.parseSxbetV3PublicTrade(row);
             string? sym = this.safeString(trade, "outcome");
@@ -3057,7 +3057,7 @@ public partial class sxbet : PredictionExchange
         int rowsLength = rows?.Count ?? 0;
         for (int i = 0; i < rowsLength; i++)
         {
-            object rawRow = (rows != null && i < rows.Count ? rows[i] : null);
+            IDictionary<string, object> rawRow = this.safeDict(rows, i);
             IDictionary<string, object> row = this.safeDict(rawRow, "fill", rawRow);
             Dictionary<string, object> trade = this.parseSxbetV3Fill(row);
             string? sym = this.safeString(trade, "outcome");
@@ -3116,7 +3116,7 @@ public partial class sxbet : PredictionExchange
         int rowsLength = rows?.Count ?? 0;
         for (int i = 0; i < rowsLength; i++)
         {
-            object rawRow = (rows != null && i < rows.Count ? rows[i] : null);
+            IDictionary<string, object> rawRow = this.safeDict(rows, i);
             IDictionary<string, object> row = this.safeDict(rawRow, "order", rawRow);
             Dictionary<string, object> order = this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, row));
             if ((this.orders == null))

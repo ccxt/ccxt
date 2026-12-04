@@ -1219,7 +1219,7 @@ public partial class paradex : ccxt.paradex
         }
         string channel = "markets_summary";
         List<object> messageHashes = new List<object>() {};
-        object newTicker = null;
+        Dictionary<string, object> newTicker = null;
         if (symbolsLength > 0)
         {
             for (int i = 0; i < symbolsLength; i++)
@@ -1254,7 +1254,7 @@ public partial class paradex : ccxt.paradex
                 { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
                 { "messageHashes", new List<object>() {channel} },
             };
-            newTicker = await this.watch(url, channel, this.deepExtend(request, parameters), channel, subscription);
+            newTicker = await this.watch<Dictionary<string, object>>(url, channel, this.deepExtend(request, parameters), channel, subscription);
         }
         if (this.newUpdates)
         {
@@ -1316,7 +1316,7 @@ public partial class paradex : ccxt.paradex
         List<object> subMessageHashes = new List<object>() {};
         for (int i = 0; i < symbolsLength; i++)
         {
-            object symbol = (symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null);
+            string? symbol = this.safeString(symbolsNormalized, i);
             Dictionary<string, object> market = this.market(symbol);
             string? marketId = this.safeString(market, "id", "");
             marketIds.Add(marketId);
@@ -1394,7 +1394,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters merged into the request
      * @returns {object} the first [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure} updated
      */
-    public async virtual Task<object> subscribeMarketsSummary(IList<object> symbols, IList<object> messageHashes, IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, object>> subscribeMarketsSummary(IList<object> symbols, IList<object> messageHashes, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? url = this.getWsUrl();
@@ -1411,7 +1411,7 @@ public partial class paradex : ccxt.paradex
         if ((client.subscriptions != null && client.subscriptions.ContainsKey(channel)))
         {
             // the all-markets subscription carries these markets already
-            return await this.watchMultiple(url, messageHashes, null, new List<object>() {channel});
+            return await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, null, new List<object>() {channel});
         }
         // one subscription with a market filter: a subscription per market is a request per market, and
         // the all-markets one is thousands of frames a second, mostly options, decoded to be dropped
@@ -1435,7 +1435,7 @@ public partial class paradex : ccxt.paradex
         int missingLength = (missing?.Count ?? 0);
         if ((missingLength == 0))
         {
-            return await this.watchMultiple(url, messageHashes, null, subscribeHashes);
+            return await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, null, subscribeHashes);
         }
         Dictionary<string, object> request = null;
         if ((client.subscriptions != null && client.subscriptions.ContainsKey(scopedHash)))
@@ -1466,7 +1466,7 @@ public partial class paradex : ccxt.paradex
             { "id", this.safeInteger(request, "id") },
             { "messageHashes", missingHashes },
         };
-        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), subscribeHashes, subscription);
+        return await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.deepExtend(request, parameters), subscribeHashes, subscription);
     }
 
     /**
@@ -1538,7 +1538,7 @@ public partial class paradex : ccxt.paradex
             channels.Add("bbo.ALL");
             messageHashes.Add("bidask");
         }
-        object newBidAsk = await this.subscribeChannels<object>(url, messageHashes, channels, parameters);
+        Dictionary<string, object> newBidAsk = await this.subscribeChannels<Dictionary<string, object>>(url, messageHashes, channels, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1919,7 +1919,7 @@ public partial class paradex : ccxt.paradex
         IList<object> cached = this.filterBySymbolSinceLimit(cache, symbol, null, null, true);
         for (int i = 0; i < (cached?.Count ?? 0); i++)
         {
-            object previous = cached[i];
+            IDictionary<string, object> previous = this.safeDict(cached, i);
             string? previousSide = this.safeString(previous, "side");
             string? previousContracts = this.safeString(previous, "contracts");
             bool isOpposite = ((side != null)) && ((previousSide != null)) && ((previousSide != side));

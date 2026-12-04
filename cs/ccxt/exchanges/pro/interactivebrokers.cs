@@ -702,7 +702,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             // subscription hash, which is a None dict key in python, so it cannot be assumed a string
             if (((key != null)) && key.StartsWith((("smh::" + marketId) + "::")))
             {
-                object candidate = (client.subscriptions != null && key != null && client.subscriptions.ContainsKey(key) ? client.subscriptions[key] : null);
+                IDictionary<string, object> candidate = this.safeDict(client.subscriptions, key);
                 Int64? duration = this.safeInteger(candidate, "duration");
                 if (((subscription == null)) || ((duration == barLength)))
                 {
@@ -750,7 +750,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         // the live candles built from smd before the history arrived are kept only when they are newer than the history
         for (int i = 0; i < (stored?.Count ?? 0); i++)
         {
-            object candle = (stored != null && i < stored.Count ? stored[i] : null);
+            List<object> candle = this.safeList(stored, i);
             Int64? candleTimestamp = this.safeInteger(candle, 0, 0);
             if (((lastHistoryTimestamp == null)) || ((candleTimestamp != null && (lastHistoryTimestamp == null || candleTimestamp > lastHistoryTimestamp))))
             {
@@ -872,7 +872,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             int length = (stored?.Count ?? 0);
             if (length > 0)
             {
-                object candle = (stored != null && (length - 1) < stored.Count ? stored[(length - 1)] : null);
+                List<object> candle = this.safeList(stored, (length - 1));
                 Int64? lastTimestamp = this.safeInteger(candle, 0, 0);
                 if ((lastTimestamp != null && (candleTimestamp == null || lastTimestamp > candleTimestamp)))
                 {
@@ -929,7 +929,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         var client = this.client(url);
         string messageHash = ("orderbook::" + unifiedSymbol);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
-        var future = client.reusableFuture(messageHash);
+        var future = client.reusableFuture<ccxt.pro.IOrderBook>(messageHash);
         string? bookMarketId = this.safeString(market, "id", "");
         string request = ((("sbd+" + (accountId)) + "+") + bookMarketId);
         if ((bookExchange != null))
@@ -941,7 +941,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             { "symbol", unifiedSymbol },
             { "accountId", accountId },
         });
-        object orderbook = await future;
+        ccxt.pro.IOrderBook orderbook = await future;
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -1009,7 +1009,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         List<object> data = this.safeList(message, "data", new List<object>() {});
         for (int i = 0; i < data.Count; i++)
         {
-            object entry = data[i];
+            IDictionary<string, object> entry = this.safeDict(data, i);
             string? rowNumber = this.safeString(entry, "row");
             if ((rowNumber == null))
             {
@@ -1037,7 +1037,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         List<object> rowIds = new List<object>(ladder.Keys);
         for (int i = 0; i < rowIds.Count; i++)
         {
-            object row = (ladder != null && rowIds[i] != null && ladder.ContainsKey((string)rowIds[i]) ? ladder[(string)rowIds[i]] : null);
+            IDictionary<string, object> row = this.safeDict(ladder, rowIds[i]);
             string? rawPrice = this.safeString(row, "price");
             if ((rawPrice == null))
             {
@@ -1143,7 +1143,10 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             bool? warnIfWithoutSymbol = this.safeBool(watchOrdersOptions, "warnIfWithoutSymbol", true);
             if ((warnIfWithoutSymbol == true))
             {
-                throw new ExchangeError ((this.id + " watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options[\"watchOrders\"][\"warnIfWithoutSymbol\"] = false")) ;
+                throw new ExchangeError ((this.id
+                    + (" watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can "
+                        + "not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set "
+                        + "exchange.options[\"watchOrders\"][\"warnIfWithoutSymbol\"] = false"))) ;
             }
             unifiedSymbol = this.symbol(symbol);
             messageHash = ((messageHash + "::") + unifiedSymbol);
@@ -1259,9 +1262,9 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         Dictionary<string, object> symbols = new Dictionary<string, object>() {};
         for (int i = 0; i < args.Count; i++)
         {
-            object rawOrder = args[i];
+            IDictionary<string, object> rawOrder = this.safeDict(args, i);
             string? orderId = this.safeString(rawOrder, "orderId");
-            object merged = rawOrder;
+            IDictionary<string, object> merged = rawOrder;
             if ((orderId != null))
             {
                 IDictionary<string, object> previous = this.safeDict(rawOrders, orderId, new Dictionary<string, object>() {});
@@ -1415,7 +1418,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         Dictionary<string, object> symbols = new Dictionary<string, object>() {};
         for (int i = 0; i < args.Count; i++)
         {
-            object rawTrade = (args != null && i < args.Count ? args[i] : null);
+            IDictionary<string, object> rawTrade = this.safeDict(args, i);
             ccxt.Trade trade = this.parseTrade(this.safeDict(args, i, new Dictionary<string, object>() {}));
             Int64? tradeTimestamp = trade.timestamp;
             if (((threshold != null)) && ((tradeTimestamp != null)) && (tradeTimestamp.Value < threshold.Value))
@@ -1488,12 +1491,12 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             }
         }
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
-        var future = client.reusableFuture(messageHash);
+        var future = client.reusableFuture<IDictionary<string, object>>(messageHash);
         string emptyArgs = "{}"; // a separate literal, the php transpiler turns '+{}' into '+array()'
         await this.ibkrSubscribe(client, subscribeHash, ((("sld+" + (accountId)) + "+") + emptyArgs), new Dictionary<string, object>() {
             { "accountId", accountId },
         });
-        object balance = await future;
+        IDictionary<string, object> balance = await future;
         return ccxt.BaseExchange.ToBalances(balance);
     }
 
@@ -1537,7 +1540,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         Int64? timestamp = null;
         for (int i = 0; i < result.Count; i++)
         {
-            object entry = result[i];
+            IDictionary<string, object> entry = this.safeDict(result, i);
             timestamp = this.safeTimestamp(entry, "timestamp", timestamp);
             string? cash = this.safeString(entry, "cashbalance");
             if ((cash == null))

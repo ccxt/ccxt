@@ -200,7 +200,7 @@ public partial class grvt : ccxt.grvt
             { "stream", channel },
             { "selectors", rawHashes },
         };
-        object ticker = await this.subscribeMultiple<object>(messageHashes, this.extend(paramsInterval, request), rawHashes);
+        Dictionary<string, object> ticker = await this.subscribeMultiple<Dictionary<string, object>>(messageHashes, this.extend(paramsInterval, request), rawHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -878,7 +878,7 @@ public partial class grvt : ccxt.grvt
             { "stream", "v1.position" },
             { "selectors", rawHashes },
         };
-        object newPositions = await this.subscribeMultiple<object>(messageHashes, this.extend(request, parameters), rawHashes, false);
+        List<object> newPositions = await this.subscribeMultiple<List<object>>(messageHashes, this.extend(request, parameters), rawHashes, false);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);

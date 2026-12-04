@@ -221,7 +221,7 @@ public partial class poloniex : ccxt.poloniex
      * @param {object} [params] extra parameters specific to the poloniex api
      * @returns {object} data from the websocket stream
      */
-    public async virtual Task<object> tradeRequest(string name, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<object>> tradeRequest(string name, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? url = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "private", "");
@@ -231,7 +231,7 @@ public partial class poloniex : ccxt.poloniex
             { "event", name },
             { "params", parameters },
         };
-        return await this.watch(url, messageHash, subscribe, messageHash);
+        return await this.watch<List<object>>(url, messageHash, subscribe, messageHash);
     }
 
     /**
@@ -320,7 +320,7 @@ public partial class poloniex : ccxt.poloniex
                 request["price"] = this.priceToPrecision(symbol, price);
             }
         }
-        object orders = await this.tradeRequest("createOrder", this.extend(request, paramsOmitted));
+        List<object> orders = await this.tradeRequest("createOrder", this.extend(request, paramsOmitted));
         IDictionary<string, object> order = this.safeDict(orders, 0);
         return ccxt.BaseExchange.ToOrder(order);
     }
@@ -525,7 +525,7 @@ public partial class poloniex : ccxt.poloniex
         }
         string name = "ticker";
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        object newTickers = await this.subscribe<object>(name, name, false, symbolsNormalized, parameters);
+        Dictionary<string, object> newTickers = await this.subscribe<Dictionary<string, object>>(name, name, false, symbolsNormalized, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(newTickers);
