@@ -15,6 +15,7 @@
 * [fetchBalance](#fetchbalance)
 * [fetchOpenOrders](#fetchopenorders)
 * [fetchClosedOrders](#fetchclosedorders)
+* [fetchCanceledOrders](#fetchcanceledorders)
 * [createOrder](#createorder)
 * [createOrders](#createorders)
 * [cancelOrder](#cancelorder)
@@ -245,6 +246,31 @@ Fetch all currently closed orders.
 
 ```javascript
 foxbit.fetchClosedOrders (symbol, since?, limit?, params?)
+```
+
+
+<a name="fetchCanceledOrders" id="fetchcanceledorders"></a>
+
+### fetchCanceledOrders{docsify-ignore}
+fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+
+**Kind**: instance method of [<code>foxbit</code>](#foxbit)  
+**Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**: https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | unified market symbol of the market orders were made in |
+| since | <code>int</code> | No | the earliest time in ms to fetch orders for, with limit the latest orders after it are returned |
+| limit | <code>int</code> | No | the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.state | <code>string</code> | No | 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them |
+| params.page | <code>int</code> | No | the page to fetch, only with params.state, since a page of each state is not a page of both |
+
+
+```javascript
+foxbit.fetchCanceledOrders (symbol?, since?, limit?, params?)
 ```
 
 
@@ -496,9 +522,9 @@ Fetch all transactions (deposits and withdrawals) made from an account.
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | code | <code>string</code> | No | unified currency code |
-| since | <code>int</code> | No | the earliest time in ms to fetch withdrawals for |
-| limit | <code>int</code> | No | the maximum number of withdrawal structures to retrieve |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| since | <code>int</code> | No | the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned |
+| limit | <code>int</code> | No | the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page |
 
 
 ```javascript
