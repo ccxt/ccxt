@@ -530,9 +530,6 @@ func DetypeForComparison(value any) any {
 	if ob, isOb := value.(ccxt.OrderBook); isOb {
 		return ccxt.OrderBookToMap(ob)
 	}
-	if ob, isOb := value.(ccxt.OrderBookInterface); isOb {
-		return ob.ToMap()
-	}
 	if ob3, isOb3 := value.(ccxt.OrderBookL3); isOb3 {
 		return ccxt.OrderBookL3ToMap(ob3)
 	}
