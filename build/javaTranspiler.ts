@@ -1588,7 +1588,6 @@ class NewTranspiler {
         content = nativeJavaNumberDivModNeg(content);
         // Object locals holding only Long boxes retype to Long, then the typed arithmetic/compare passes re-run
         content = nativeJavaLongBoxLocals(content, (c: string) => nativeJavaNumberDivModNeg(nativeJavaIntegralMultiplySubtract(nativeJavaSumLongLocals(nativeJavaNumericLocalsRetype(nativeJavaPrimitiveArithmetic(nativeJavaParamCompare(nativeJavaNonNullCompare(nativeJavaOrderedComparisons(nativeJavaTypedArithmetic(c))))))))));
-        content = nativeJavaH143J05SumNumberLocals(content);
         content = nativeJavaStringReplaceAll(content);
         return this.createGeneratedHeader().join('\n') + '\n' + javaImports + content;
     }
@@ -2224,7 +2223,7 @@ class NewTranspiler {
         javaSource = typeCoreReturns(javaSource, withVenueAsyncReturns(typedReturnTable(prediction ? 'prediction' : ws ? 'ws' : 'rest'), tsPath))
         const nativePasses = [
             nativeJavaMapLocalsRetype, nativeJavaCoreArgIdentities, nativeJavaNumberParamCompare, nativeJavaWsOrderBookContainers, nativeJavaBoxLocalsCoreArgs, nativeJavaNumberProvenCompare,
-            nativeJavaMapLocalOps, nativeJavaRemainingCoreArgs, nativeJavaInlineDivModNeg, nativeJavaInlineCompare, nativeJavaContainerOps,
+            nativeJavaMapLocalOps, nativeJavaRemainingCoreArgs, nativeJavaInlineDivModNeg, nativeJavaInlineCompare, nativeJavaContainerOps, nativeJavaH143J05SumNumberLocals,
         ];
         for (const pass of nativePasses) { javaSource = pass(javaSource) }
         if (ws) { javaSource = nativeJavaWsHandlerDispatch(javaSource) }
