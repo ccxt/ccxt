@@ -1427,7 +1427,8 @@ impl Exchange {
 /// `internals.headers`, then the per-request (`sign()`) headers, later layers
 /// winning, as TS `fetch` does with `this.extend (this.headers, headers)`.
 /// Names are matched case-insensitively because reqwest's `header()` appends,
-/// so a name present in two layers would otherwise go out twice.
+/// so a name present in two layers would otherwise go out twice. Numbers and
+/// booleans in `exchange.headers` are sent as text, as TS does.
 fn request_headers(
     exchange_headers: &Value,
     internal_headers: &HashMap<String, String>,
@@ -1436,7 +1437,8 @@ fn request_headers(
     let exchange_headers = match exchange_headers {
         Value::Dict(m) => m.iter()
             .filter_map(|(k, v)| match v {
-                Value::Str(s) => Some((k.clone(), s.to_string())),
+                Value::Str(_) | Value::Int(_) | Value::Float(_) | Value::Bool(_) =>
+                    Some((k.clone(), crate::runtime::stringify_param(v))),
                 _ => None,
             })
             .collect(),
@@ -1776,9 +1778,13 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         method:  &str,
         headers: HashMap<String, String>,
         body:    Option<String>,
-    ) -> impl ::std::future::Future<Output = Result<Value>> + Send { async move {
-        timings_add(1, 0, 0);
+    ) -> impl ::std::future::Future<Output = Result<Value>> + Send {
+        // Merged outside the async block so the future holds one header map, as it
+        // did before: a larger future overflows the default test stack in
+        // ccxt-base's dynamic dispatch tests, which reach this through `call_dynamic`.
         let headers = request_headers(&self.headers, &self.internals.headers, headers);
+        async move {
+        timings_add(1, 0, 0);
         self.last_request_url     = Value::Str(url.to_string().into());
         self.last_request_headers = Value::Map(headers.iter()
             .map(|(k, v)| (k.clone(), Value::Str(v.clone().into())))
@@ -3283,6 +3289,17 @@ mod request_headers_tests {
         assert_eq!(header_values(&head, "X-Shared"), ["signed"], "{head}");
         assert_eq!(crate::get_value(&recorded, &Value::Str("x-simulated-trading".into())), Value::Str("1".into()));
         assert_eq!(crate::get_value(&recorded, &Value::Str("X-Shared".into())), Value::Str("signed".into()));
+    }
+
+    #[tokio::test]
+    async fn scalar_exchange_headers_are_sent_as_text() {
+        let headers = Value::Map([
+            ("X-Number".to_string(), Value::Int(7)),
+            ("X-Flag".to_string(), Value::Bool(true)),
+        ].into_iter().collect());
+        let (head, _) = send(headers, &[]).await;
+        assert_eq!(header_values(&head, "X-Number"), ["7"], "{head}");
+        assert_eq!(header_values(&head, "X-Flag"), ["true"], "{head}");
     }
 
     #[tokio::test]
