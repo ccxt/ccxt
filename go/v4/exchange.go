@@ -526,7 +526,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 
 		var currencies any = nil
 		hasFetchCurrencies := this.Has["fetchCurrencies"]
-		if has, isBool := derefScalar(hasFetchCurrencies).(bool); isBool && has {
+		if has, isBool := hasFetchCurrencies.(bool); isBool && has {
 			// a nil currencies map stays untyped nil: SetMarkets reads it as "not fetched"
 			if fetchedCurrencies := (<-this.DerivedExchange.FetchCurrenciesAsync(params)).Value; fetchedCurrencies != nil {
 				currencies = fetchedCurrencies
@@ -797,7 +797,7 @@ func (this *BaseExchange) ValueIsDefined(v any) bool {
 	return true
 }
 
-func (this *BaseExchange) ConvertToSafeDictionary(data any) any {
+func (this *BaseExchange) ConvertToSafeDictionary(data map[string]any) map[string]any {
 	return data
 }
 
@@ -1009,7 +1009,7 @@ func currencyValueIsPlain(v any) bool {
 }
 
 func plainCurrencyRow(v any) map[string]any {
-	row, ok := derefScalar(v).(map[string]any)
+	row, ok := v.(map[string]any)
 	if !ok || row == nil {
 		return nil
 	}
@@ -2719,12 +2719,9 @@ func (this *BaseExchange) Delay(timeout any, method any, args ...any) {
 // 62 symbol-based methods that hang off *Exchange. Only regular WS venues (whose core embeds Exchange)
 // use it; prediction venues embed BaseExchange and never call it.
 // synchronous: it returns a nil channel (nothing to await, Spawn resolves nil); failures panic into Spawn
-func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash any, symbol any, optionalArgs ...any) <-chan AsyncResult[bool] {
-	// generated callers pass typed pointer locals (*string symbol, *int64 limit); the
-	// `.(string)` assertions below need the plain values, and a panic here would be
-	// swallowed by Spawn and leave the watch future unresolved
+func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash string, symbol any, optionalArgs ...any) <-chan AsyncResult[bool] {
+	// generated callers pass *string symbol (and *int64 limit); unwrap symbol before map lookup
 	symbol = derefScalar(symbol)
-	messageHash = derefScalar(messageHash)
 	limit := GetArg(optionalArgs, 0, nil)
 	params := GetArg(optionalArgs, 1, map[string]any{})
 	maxRetries := this.HandleOption("watchOrderBook", "snapshotMaxRetries", 3)

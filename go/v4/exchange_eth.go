@@ -332,14 +332,12 @@ func (this *BaseExchange) EthEncodeStructuredData(domain2 any, messageTypes2 any
 
 	val, ok := messageData["nonce"]
 	if ok {
-		// messageData["nonce"] = uint64(val.(int64))
-		messageData["nonce"] = (*math.HexOrDecimal256)(big.NewInt(derefScalar(val).(int64)))
+		messageData["nonce"] = (*math.HexOrDecimal256)(big.NewInt(val.(int64)))
 	}
 
 	val, ok = messageData["time"]
 	if ok {
-		// messageData["time"] = uint64(val.(int64))
-		messageData["time"] = (*math.HexOrDecimal256)(big.NewInt(derefScalar(val).(int64)))
+		messageData["time"] = (*math.HexOrDecimal256)(big.NewInt(val.(int64)))
 	}
 
 	domainTyped := apitypes.TypedDataDomain{
@@ -359,8 +357,8 @@ func (this *BaseExchange) EthEncodeStructuredData(domain2 any, messageTypes2 any
 		for i, type_ := range types {
 			typeMap := type_.(map[string]any)
 			messageTypesTyped[key][i] = apitypes.Type{
-				Name: derefScalar(typeMap["name"]).(string),
-				Type: derefScalar(typeMap["type"]).(string),
+				Name: typeMap["name"].(string),
+				Type: typeMap["type"].(string),
 			}
 		}
 	}
@@ -795,10 +793,14 @@ type LighterSigner = *client.TxClient
 
 // it's necessary to load lighter library in python
 // we create client with the given api credential in this function
-func (this *BaseExchange) LoadLighterLibraryAsync(path any, chainId any, privateKey any, apiKeyIndex any, accountIndex any, createClient bool) <-chan AsyncResult[LighterSigner] {
+func (this *BaseExchange) LoadLighterLibraryAsync(path *string, chainId any, privateKey any, apiKeyIndex int64, accountIndex int64, createClient bool) <-chan AsyncResult[LighterSigner] {
 	ch := make(chan AsyncResult[LighterSigner])
 	go func() {
-		ch <- AsyncResult[LighterSigner]{Value: this.loadLighterLibraryHelper(derefScalar(path).(string), uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)), createClient)}
+		pathStr := ""
+		if path != nil {
+			pathStr = *path
+		}
+		ch <- AsyncResult[LighterSigner]{Value: this.loadLighterLibraryHelper(pathStr, uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(apiKeyIndex), accountIndex, createClient)}
 	}()
 	return ch
 }
@@ -811,8 +813,8 @@ func (this *BaseExchange) loadLighterLibraryHelper(path string, chainId uint32, 
 	return nil
 }
 
-func (this *BaseExchange) LighterCreateClient(signer any, chainId any, privateKey any, apiKeyIndex any, accountIndex any) LighterSigner {
-	return this.lighterCreateClient(signer, uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)))
+func (this *BaseExchange) LighterCreateClient(signer any, chainId any, privateKey string, apiKeyIndex any, accountIndex any) LighterSigner {
+	return this.lighterCreateClient(signer, uint32(SafeInt(chainId)), privateKey, uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)))
 }
 
 func (this *BaseExchange) lighterCreateClient(signer any, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64) LighterSigner {
@@ -1282,12 +1284,9 @@ func (this *BaseExchange) lighterSignApproveIntegrator(signer *client.TxClient, 
 	return res
 }
 
-func (this *BaseExchange) LighterGenerateApiKey(signer any) []any {
+func (this *BaseExchange) LighterGenerateApiKey(signer any) []string {
 	privateKey, publicKey, _ := client.GenerateAPIKey()
-	res := make([]any, 0)
-	res = append(res, privateKey)
-	res = append(res, publicKey)
-	return res
+	return []string{privateKey, publicKey}
 }
 
 func (this *BaseExchange) LighterSignChangePubkey(signer any, request any) []any {
@@ -1295,7 +1294,7 @@ func (this *BaseExchange) LighterSignChangePubkey(signer any, request any) []any
 }
 
 func (this *BaseExchange) lighterSignChangePubkey(signer *client.TxClient, request map[string]any) []any {
-	decPubkey, err := hexutil.Decode(derefScalar(request["pubkey"]).(string))
+	decPubkey, err := hexutil.Decode(request["pubkey"].(string))
 	if err != nil {
 		panic(err)
 	}
@@ -1532,8 +1531,8 @@ func normalizeTypedMessage(types map[string][]apitypes.Type, primaryType string,
 }
 
 func normalizeStruct(types map[string][]apitypes.Type, typeName string, value any) (apitypes.TypedDataMessage, error) {
-	obj, ok := derefScalar(value).(map[string]any)
-	if !ok {
+	obj, ok := value.(map[string]any)
+	if !ok || obj == nil {
 		return nil, fmt.Errorf("value for %s must be object", typeName)
 	}
 	fields, ok := types[typeName]

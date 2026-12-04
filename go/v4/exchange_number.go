@@ -228,6 +228,22 @@ func roundToDecimalPlaces(num float64, decimalPlaces int) float64 {
 	return math.Round(num*shift) / shift
 }
 
+func parsePrecisionFloat(x any) float64 {
+	switch v := derefScalar(x).(type) {
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case float64:
+		return v
+	case string:
+		if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+			return parsed
+		}
+	}
+	return math.NaN()
+}
+
 func (this *BaseExchange) DecimalToPrecision(value any, roundingMode int64, numPrecisionDigits any, args ...int) string {
 	countingMode := DECIMAL_PLACES
 	if len(args) > 0 {
@@ -237,20 +253,7 @@ func (this *BaseExchange) DecimalToPrecision(value any, roundingMode int64, numP
 	if len(args) > 1 {
 		paddingMode = args[1]
 	}
-	digits := math.NaN()
-	switch v := derefScalar(numPrecisionDigits).(type) {
-	case int:
-		digits = float64(v)
-	case int64:
-		digits = float64(v)
-	case float64:
-		digits = v
-	case string:
-		if parsed, err := strconv.ParseFloat(v, 64); err == nil {
-			digits = parsed
-		}
-	}
-	return this._decimalToPrecision(value, roundingMode, digits, countingMode, paddingMode)
+	return this._decimalToPrecision(value, roundingMode, parsePrecisionFloat(numPrecisionDigits), countingMode, paddingMode)
 }
 
 func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrecisionDigits float64, countMode int, paddingMode int) string {
@@ -261,19 +264,7 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrec
 
 	var parsedX float64
 	if numPrecisionDigits < 0 || countMode == TICK_SIZE {
-		parsedX = math.NaN()
-		switch v := derefScalar(x).(type) {
-		case int:
-			parsedX = float64(v)
-		case int64:
-			parsedX = float64(v)
-		case float64:
-			parsedX = v
-		case string:
-			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
-				parsedX = parsed
-			}
-		}
+		parsedX = parsePrecisionFloat(x)
 	}
 
 	if numPrecisionDigits < 0 {

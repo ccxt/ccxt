@@ -165,28 +165,25 @@ func (this *BaseExchange) SetApiKey(apiKey string) {
 }
 
 func (this *BaseExchange) SetAccounts(accounts any) {
-	this.Accounts, _ = derefScalar(accounts).([]any) // a non-list (or absent) value leaves no accounts
+	this.Accounts, _ = accounts.([]any) // a non-list (or absent) value leaves no accounts
 }
 
-func (this *BaseExchange) SetOptions(options any) {
-	options = derefScalar(options) // generated callers may pass typed pointers; a typed nil is an absent value
-	this.Options = options.(map[string]any)
+func (this *BaseExchange) SetOptions(options map[string]any) {
+	this.Options = options
 }
 
-func (this *BaseExchange) SetWssProxy(wssProxy any) {
-	wssProxy = derefScalar(wssProxy) // generated callers may pass typed pointers; a typed nil is an absent value
+func (this *BaseExchange) SetWssProxy(wssProxy *string) {
 	if wssProxy == nil {
 		return
 	}
-	this.WssProxy = wssProxy.(string)
+	this.WssProxy = *wssProxy
 }
 
-func (this *BaseExchange) SetWsProxy(wsProxy any) {
-	wsProxy = derefScalar(wsProxy) // generated callers may pass typed pointers; a typed nil is an absent value
+func (this *BaseExchange) SetWsProxy(wsProxy *string) {
 	if wsProxy == nil {
 		return
 	}
-	this.WsProxy = wsProxy.(string)
+	this.WsProxy = *wsProxy
 }
 
 func (this *BaseExchange) SetFetchResponse(fetchResponse any) {

@@ -25,7 +25,7 @@ func (this *BaseExchange) ImplodeParams(path any, parameter any) string {
 		panic(ArgumentsRequired(fmt.Sprintf("implodeParams() expects a string path, got %T", path)))
 	}
 
-	paramValue := reflect.ValueOf(derefScalar(parameter))
+	paramValue := reflect.ValueOf(parameter)
 	if paramValue.Kind() != reflect.Map {
 		return pathStr
 	}
@@ -109,8 +109,10 @@ func FloorDiv(value int64, divisor int64) int64 {
 	return quotient
 }
 
-func (this *BaseExchange) RoundTimeframe(timeframe string, timestamp any, direction ...int) any {
-	timestamp = derefScalar(timestamp)
+func (this *BaseExchange) RoundTimeframe(timeframe string, timestamp *int64, direction ...int) any {
+	if timestamp == nil {
+		return nil
+	}
 	// Default direction is ROUND_DOWN
 	roundDirection := ROUND_DOWN
 	if len(direction) > 0 {
@@ -119,24 +121,10 @@ func (this *BaseExchange) RoundTimeframe(timeframe string, timestamp any, direct
 
 	// Convert timeframe to milliseconds
 	ms := ParseTimeframe(timeframe) * 1000
-
-	// Convert timestamp to int64
-	var ts int64
-	switch t := timestamp.(type) {
-	case int64:
-		ts = t
-	case int:
-		ts = int64(t)
-	case float64:
-		ts = int64(t)
-	case time.Time:
-		ts = t.UnixNano() / int64(time.Millisecond)
-	default:
-		return nil
-	}
 	if ms == 0 {
 		return nil
 	}
+	ts := *timestamp
 	amount, err := strconv.Atoi(timeframe[:len(timeframe)-1])
 	unit := timeframe[len(timeframe)-1:]
 	if (unit == "w" || unit == "M" || unit == "y") && amount >= 1 && err == nil {
@@ -181,11 +169,11 @@ func (this *BaseExchange) RoundTimeframe(timeframe string, timestamp any, direct
 	return roundedTs
 }
 
-func (this *BaseExchange) CreateOHLCVObject(symbol any, timeframe any, data any) any {
+func (this *BaseExchange) CreateOHLCVObject(symbol any, timeframe any, data []any) map[string]any {
 	res := map[string]any{}
 	inner := map[string]any{}
 	if tf, ok := derefScalar(timeframe).(string); ok {
-		inner[tf] = derefScalar(data)
+		inner[tf] = data
 	}
 	if sym, ok := derefScalar(symbol).(string); ok {
 		res[sym] = inner

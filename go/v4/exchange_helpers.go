@@ -91,46 +91,10 @@ func GetArg(v []any, index int, def any) any {
 		return def
 	}
 
-	// Generated wrappers bind their optional arguments straight from the typed option
-	// struct field (e.g. `var since *int64 = opts.Since`), so what arrives here is a
-	// POINTER, not the plain value. A typed nil pointer boxed in `any` is not `== nil`,
-	// so the check above cannot see it — unwrap explicitly and reproduce untyped-nil
-	// semantics: nil pointer -> def, non-nil pointer -> the dereferenced value.
+	// Unwrap typed pointers and collapse typed-nil containers ([]any, []string, map[string]any) to nil.
 	if val = derefScalar(val); val == nil {
 		return def
 	}
-
-	if res, ok := val.([]any); ok { // this is not working well with safeList(x, 'key', []) but works for fetchTrade(s, options any...)
-		// if len(res) == 0 {
-		// 	return def
-		// }
-		if res == nil {
-			return def
-		}
-	}
-
-	// Generated wrappers bind `symbols` as a typed `[]string`, and a nil `[]string` boxed
-	// into `any` is not `== nil`, so the check at the top of this function cannot see it.
-	// Unwrap it to an untyped nil so that a caller passing nil means "argument absent",
-	// matching `undefined` in the TypeScript source these bodies are ported from.
-	// Only nil is collapsed, never a non-nil empty slice: the empty-vs-absent decision
-	// belongs to MarketSymbols/allowEmpty, which must still panic with ArgumentsRequired
-	// for `allowEmpty: false` callers rather than silently substituting the default.
-	if res, ok := val.([]string); ok {
-		if res == nil {
-			return def
-		}
-	}
-	// a nil map box is an absent optional argument, like a nil slice
-	if res, ok := val.(map[string]any); ok && res == nil {
-		return def
-	}
-
-	// do we need this??
-	// if IsNil(val) { // check  https://blog.devtrovert.com/p/go-secret-interface-nil-is-not-nil
-	// 	return def
-	// }
-
 	return val
 }
 
@@ -144,20 +108,8 @@ func goArgValue(args []any, index int) (any, bool) {
 	if val == nil {
 		return nil, false
 	}
-	// GetArg's derefScalar step: a generated wrapper boxes the typed option field
-	// (`opts.Since *int64`), a nil pointer means "argument absent"
 	val = derefScalar(val)
 	if val == nil {
-		return nil, false
-	}
-	// GetArg also reads a nil []any / []string box as absent (dynamic calls pass one)
-	if res, isList := val.([]any); isList && res == nil {
-		return nil, false
-	}
-	if res, isStrings := val.([]string); isStrings && res == nil {
-		return nil, false
-	}
-	if res, isMap := val.(map[string]any); isMap && res == nil {
 		return nil, false
 	}
 	return val, true
@@ -237,23 +189,18 @@ func GetArgStringPtr(args []any, index int, def *string) *string {
 	if len(args) <= index {
 		return def
 	}
-	val := args[index]
-	if (val == nil) || goArgIsEmptyList(val) {
-		return def
-	}
-	if res, isPtr := val.(*string); isPtr {
+	if res, isPtr := args[index].(*string); isPtr {
 		if res == nil {
 			return def
 		}
 		return res
 	}
-	// A typed nil pointer is an omitted argument.
-	if val = derefScalar(val); val == nil {
+	val, ok := goArgValue(args, index)
+	if !ok || goArgIsEmptyList(val) {
 		return def
-	} else {
-		if res, isStr := val.(string); isStr {
-			return &res
-		}
+	}
+	if res, isStr := val.(string); isStr {
+		return &res
 	}
 	goArgPanic("GetArgStringPtr", index, args[index])
 	return def
@@ -264,45 +211,40 @@ func GetArgInt64Ptr(args []any, index int, def *int64) *int64 {
 	if len(args) <= index {
 		return def
 	}
-	val := args[index]
-	if (val == nil) || goArgIsEmptyList(val) {
-		return def
-	}
-	if res, isPtr := val.(*int64); isPtr {
+	if res, isPtr := args[index].(*int64); isPtr {
 		if res == nil {
 			return def
 		}
 		return res
 	}
-	// A typed nil pointer is an omitted argument.
-	if val = derefScalar(val); val == nil {
+	val, ok := goArgValue(args, index)
+	if !ok || goArgIsEmptyList(val) {
 		return def
-	} else {
-		switch res := val.(type) {
-		case int64:
-			return &res
-		case int:
-			num := int64(res)
-			return &num
-		case int32:
-			num := int64(res)
-			return &num
-		case uint:
-			num := int64(res)
-			return &num
-		case uint32:
-			num := int64(res)
-			return &num
-		case uint64:
-			num := int64(res)
-			return &num
-		case float64:
-			num := int64(res)
-			return &num
-		case float32:
-			num := int64(res)
-			return &num
-		}
+	}
+	switch res := val.(type) {
+	case int64:
+		return &res
+	case int:
+		num := int64(res)
+		return &num
+	case int32:
+		num := int64(res)
+		return &num
+	case uint:
+		num := int64(res)
+		return &num
+	case uint32:
+		num := int64(res)
+		return &num
+	case uint64:
+		num := int64(res)
+		return &num
+	case float64:
+		num := int64(res)
+		return &num
+	case float32:
+		num := int64(res)
+		return &num
 	}
 	goArgPanic("GetArgInt64Ptr", index, args[index])
 	return def
@@ -313,45 +255,40 @@ func GetArgFloat64Ptr(args []any, index int, def *float64) *float64 {
 	if len(args) <= index {
 		return def
 	}
-	val := args[index]
-	if (val == nil) || goArgIsEmptyList(val) {
-		return def
-	}
-	if res, isPtr := val.(*float64); isPtr {
+	if res, isPtr := args[index].(*float64); isPtr {
 		if res == nil {
 			return def
 		}
 		return res
 	}
-	// A typed nil pointer is an omitted argument.
-	if val = derefScalar(val); val == nil {
+	val, ok := goArgValue(args, index)
+	if !ok || goArgIsEmptyList(val) {
 		return def
-	} else {
-		switch res := val.(type) {
-		case float64:
-			return &res
-		case float32:
-			num := float64(res)
-			return &num
-		case int64:
-			num := float64(res)
-			return &num
-		case int:
-			num := float64(res)
-			return &num
-		case int32:
-			num := float64(res)
-			return &num
-		case uint:
-			num := float64(res)
-			return &num
-		case uint32:
-			num := float64(res)
-			return &num
-		case uint64:
-			num := float64(res)
-			return &num
-		}
+	}
+	switch res := val.(type) {
+	case float64:
+		return &res
+	case float32:
+		num := float64(res)
+		return &num
+	case int64:
+		num := float64(res)
+		return &num
+	case int:
+		num := float64(res)
+		return &num
+	case int32:
+		num := float64(res)
+		return &num
+	case uint:
+		num := float64(res)
+		return &num
+	case uint32:
+		num := float64(res)
+		return &num
+	case uint64:
+		num := float64(res)
+		return &num
 	}
 	goArgPanic("GetArgFloat64Ptr", index, args[index])
 	return def

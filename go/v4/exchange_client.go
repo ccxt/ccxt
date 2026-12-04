@@ -26,8 +26,8 @@ import (
 
 type ClientInterface interface {
 	Resolve(data any, subHash any) any
-	Future(messageHash any) <-chan AsyncResult[any]
-	ReusableFuture(messageHash any) *Future
+	Future(messageHash string) <-chan AsyncResult[any]
+	ReusableFuture(messageHash string) *Future
 	Reject(err any, messageHash ...any)
 	SendAsync(message any) <-chan AsyncResult[bool]
 	Reset(err any)
@@ -125,21 +125,20 @@ func (this *Client) Resolve(data any, subHash any) any {
 	return data
 }
 
-func (this *Client) Future(messageHash any) <-chan AsyncResult[any] {
+func (this *Client) Future(messageHash string) <-chan AsyncResult[any] {
 	future := this.NewFuture(messageHash)
 	return future.Await()
 }
 
-func (this *Client) ReusableFuture(messageHash any) *Future {
+func (this *Client) ReusableFuture(messageHash string) *Future {
 	future := this.NewFuture(messageHash)
 	return future
 }
 
-func (this *Client) NewFuture(messageHash any) *Future {
-	hash, _ := derefScalar(messageHash).(string)
+func (this *Client) NewFuture(messageHash string) *Future {
 	// a retained rejection fails this consumer fast and is drained once inside the
 	// owner, so the spent future never reaches the map
-	return this.storeCall(storeNewFuture, hash, nil).value.(*Future)
+	return this.storeCall(storeNewFuture, messageHash, nil).value.(*Future)
 }
 
 // Reject rejects specific future or all
