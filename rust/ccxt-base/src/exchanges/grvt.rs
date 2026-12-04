@@ -82,6 +82,8 @@ impl crate::exchange::DerivedExchange for Grvt {
         //
         let mut marketId: Option<String> = self.safe_string_k_opt(ticker.clone(), "instrument", &[]);
         let mut timestamp: Option<i64> = self.safe_integer_product_k(ticker.clone(), "event_time", Value::Float(0.000001), &[]).as_i64();
+        let mut baseVolume: Option<String> = crate::precise::Precise::stringAdd(&self.safe_string_k(ticker.clone(), "buy_volume_24h_b", &[]), &self.safe_string_k(ticker.clone(), "sell_volume_24h_b", &[])).as_str().map(str::to_owned);
+        let mut quoteVolume: Option<String> = crate::precise::Precise::stringAdd(&self.safe_string_k(ticker.clone(), "buy_volume_24h_q", &[]), &self.safe_string_k(ticker.clone(), "sell_volume_24h_q", &[])).as_str().map(str::to_owned);
         return self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), ticker.clone());
@@ -98,8 +100,8 @@ impl crate::exchange::DerivedExchange for Grvt {
         m.insert("askVolume".to_string(), self.safe_string_k(ticker.clone(), "best_ask_size", &[]));
         m.insert("change".to_string(), Value::Null);
         m.insert("percentage".to_string(), Value::Null);
-        m.insert("baseVolume".to_string(), self.safe_string_k(ticker.clone(), "buy_volume_24h_b", &[]));
-        m.insert("quoteVolume".to_string(), self.safe_string_k(ticker.clone(), "buy_volume_24h_q", &[]));
+        m.insert("baseVolume".to_string(), baseVolume.map(Value::from).unwrap_or(Value::Null));
+        m.insert("quoteVolume".to_string(), quoteVolume.map(Value::from).unwrap_or(Value::Null));
         m.insert("markPrice".to_string(), self.safe_string_k(ticker.clone(), "mark_price", &[]));
         m.insert("indexPrice".to_string(), self.safe_string_k(ticker, "index_price", &[]));
         m.insert("vwap".to_string(), Value::Null);

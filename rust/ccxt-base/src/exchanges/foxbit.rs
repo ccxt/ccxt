@@ -95,6 +95,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
 }
     fn parse_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
         let mut trade: Value = trade.into();
+        let mut tradeMarket: crate::types::Market = self.safe_market(self.safe_string_k(trade.clone(), "market_symbol", &[]), market, &[]);
         let mut timestamp: Option<i64> = self.parse_date(self.safe_string_k(trade.clone(), "created_at", &[]), &[]).as_i64();
         let mut price: Option<String> = self.safe_string_k_opt(trade.clone(), "price", &[]);
         let mut amount: Option<String> = self.safe_string_k_opt(trade.clone(), "volume", &[self.safe_string_k(trade.clone(), "quantity", &[])]);
@@ -103,7 +104,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
         let mut cost: Option<String> = crate::precise::Precise::stringMul(&price, &amount).as_str().map(str::to_owned);
         let mut fee: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("currency".to_string(), self.safe_symbol(self.safe_string_k(trade.clone(), "fee_currency_symbol", &[]), None, &[]));
+                m.insert("currency".to_string(), self.safe_currency_code(self.safe_string_k(trade.clone(), "fee_currency_symbol", &[]), None).map(Value::from).unwrap_or(Value::Null));
                 m.insert("cost".to_string(), self.safe_number_k(trade.clone(), "fee", &[]));
                 m.insert("rate".to_string(), Value::Null);
             m
@@ -111,20 +112,20 @@ impl crate::exchange::DerivedExchange for Foxbit {
         return self.safe_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(trade.clone(), "id", &[]));
-        m.insert("info".to_string(), trade);
+        m.insert("info".to_string(), trade.clone());
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
-        m.insert("order".to_string(), Value::Null);
+        m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&tradeMarket, "symbol"));
+        m.insert("order".to_string(), self.safe_string_k(trade.clone(), "order_id", &[]));
         m.insert("type".to_string(), Value::Null);
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takerOrMaker".to_string(), Value::Null);
+        m.insert("takerOrMaker".to_string(), self.safe_string_lower_k(trade, "role", &[]));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
         m.insert("cost".to_string(), cost.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), Value::Map(fee));
     m
-}), market);
+}), Some(&tradeMarket));
 
     Value::Null
 }
@@ -147,12 +148,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
         if (remaining.is_some()) && (filled.is_some()) {
             amount = crate::precise::Precise::stringAdd(&remaining, &filled).as_str().map(str::to_owned);
         }
-        let mut cost: Option<String> = self.safe_string_k_opt(order.clone(), "funds_received", &[]);
-        if (cost.is_none()) || (cost.as_deref() == Some("")) {
-            let mut priceAverage: Option<String> = self.safe_string_k_opt(order.clone(), "price_avg", &[]);
-            let mut priceToCalculate: Option<String> = self.safe_string_k_opt(order.clone(), "price", &[priceAverage.map(Value::from).unwrap_or(Value::Null)]);
-            cost = crate::precise::Precise::stringMul(&priceToCalculate, &amount).as_str().map(str::to_owned);
-        }
+        let mut cost: Option<String> = crate::precise::Precise::stringMul(&self.safe_string_k(order.clone(), "price_avg", &[]), &filled).as_str().map(str::to_owned);
         let mut side: Option<String> = self.safe_string_lower_k_opt(order.clone(), "side", &[]);
         let mut feeCurrency: Option<String> = self.safe_string_upper_k_opt(&marketResolved, "quoteId", &[]);
         if (side.as_deref() == Some("buy")) {
@@ -168,7 +164,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
         m.insert("lastTradeTimestamp".to_string(), Value::Null);
         m.insert("status".to_string(), self.parse_order_status((self.safe_string_k(order.clone(), "state", &[])).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), self.safe_string_k(&marketResolved, "symbol", &[]));
-        m.insert("type".to_string(), self.safe_string_k(order.clone(), "type", &[]));
+        m.insert("type".to_string(), self.safe_string_lower_k(order.clone(), "type", &[]));
         m.insert("timeInForce".to_string(), self.safe_string_k(order.clone(), "time_in_force", &[]));
         m.insert("postOnly".to_string(), self.safe_bool_k(order.clone(), "post_only", &[]));
         m.insert("reduceOnly".to_string(), Value::Null);
@@ -470,13 +466,9 @@ impl crate::exchange::DerivedExchange for Foxbit {
 }
     fn parse_transaction(&self, transaction: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Value {
         let mut transaction: Value = transaction.into();
-        let mut cryptoDetails: crate::value::Dict = self.safe_dict_k(transaction.clone(), "details_crypto", &[]).into_dict();
+        let mut cryptoDetails: crate::value::Dict = self.safe_dict_k(transaction.clone(), "details_crypto", &[transaction.clone()]).into_dict();
         let mut address: Option<String> = self.safe_string2_opt(&cryptoDetails, Value::Str("receiving_address".into()), Value::Str("destination_address".into()), &[]);
-        let mut sn: Option<String> = self.safe_string_k_opt(transaction.clone(), "sn", &[]);
-        let mut type_var: String = "withdrawal".to_string();
-        if (sn.is_some()) && (sn.as_deref().unwrap_or_default().starts_with("D")) {
-            type_var = "deposit".to_string();
-        }
+        let mut tag: Option<String> = self.safe_string_k_opt(&cryptoDetails, "destination_tag", &[]);
         let mut fee: String = self.safe_string_k(transaction.clone(), "fee", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
         let mut amount: Option<String> = self.safe_string_k_opt(transaction.clone(), "amount", &[]);
         let mut currencySymbol: Option<String> = self.safe_string_k_opt(transaction.clone(), "currency_symbol", &[]);
@@ -501,18 +493,18 @@ impl crate::exchange::DerivedExchange for Foxbit {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), transaction.clone());
-        m.insert("id".to_string(), self.safe_string_k(transaction.clone(), "sn", &[]));
+        m.insert("id".to_string(), self.safe_string_k(transaction, "sn", &[]));
         m.insert("txid".to_string(), self.safe_string_k(&cryptoDetails, "transaction_id", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(&[self.safe_string_k(transaction.clone(), "network_code", &[]), currencyCode.clone().map(Value::from).unwrap_or(Value::Null)])));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(&[self.safe_string_k(&cryptoDetails, "network_code", &[]), currencyCode.clone().map(Value::from).unwrap_or(Value::Null)])));
         m.insert("address".to_string(), address.clone().map(Value::from).unwrap_or(Value::Null));
         m.insert("addressTo".to_string(), address.clone().map(Value::from).unwrap_or(Value::Null));
         m.insert("addressFrom".to_string(), Value::Null);
-        m.insert("tag".to_string(), self.safe_string_k(transaction.clone(), "destination_tag", &[]));
-        m.insert("tagTo".to_string(), self.safe_string_k(transaction, "destination_tag", &[]));
+        m.insert("tag".to_string(), tag.clone().map(Value::from).unwrap_or(Value::Null));
+        m.insert("tagTo".to_string(), tag.clone().map(Value::from).unwrap_or(Value::Null));
         m.insert("tagFrom".to_string(), Value::Null);
-        m.insert("type".to_string(), Value::from(type_var));
+        m.insert("type".to_string(), Value::Null);
         m.insert("amount".to_string(), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("currency".to_string(), currencyCode.clone().map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
@@ -1847,6 +1839,19 @@ impl Foxbit {
         }).await?))
     }
 
+/*
+ * @method
+ * @name foxbit#fetchCanceledOrders
+ * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+ * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+ * @param {string} [symbol] unified market symbol of the market orders were made in
+ * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+ * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+ * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+ * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+ */
     pub async fn fetch_canceled_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
         let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
         let mut __it = __args.into_iter();
@@ -1860,7 +1865,26 @@ impl Foxbit {
     let mut m = indexmap::IndexMap::new();
     m
 }));
-        return self.fetch_orders_by_status(Some("CANCELED"), symbol.as_str(), since.as_i64(), limit.as_i64(), &[params]).await;
+        let mut state: Option<String> = self.safe_string_k_opt(params.clone(), "state", &[]);
+        if (state.is_some()) {
+            if (state.as_deref() != Some("CANCELED")) && (state.as_deref() != Some("PARTIALLY_CANCELED")) {
+                panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED")));
+            }
+            return self.fetch_orders_by_status(state.as_deref(), symbol.as_str(), since.as_i64(), limit.as_i64(), &[self.omit(params.clone(), Value::Str("state".into()), &[])]).await;
+        }
+        if (self.safe_value_k(params.clone(), "page", &[]) != Value::Null) {
+            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both")));
+        }
+        let mut canceled: crate::value::List = self.fetch_orders_by_status(Some("CANCELED"), symbol.as_str(), since.as_i64(), limit.as_i64(), &[params.clone()]).await.into_list();
+        let mut partiallyCanceled: crate::value::List = self.fetch_orders_by_status(Some("PARTIALLY_CANCELED"), symbol.as_str(), since.as_i64(), limit.as_i64(), &[params]).await.into_list();
+        let mut orders: Value = self.sort_by(self.array_concat(&canceled, &partiallyCanceled), Value::Str("timestamp".into()), &[]);
+        let mut pageLimit: Option<i64> = limit.as_i64();
+        if (pageLimit.is_none()) {
+            pageLimit = Some(10);
+        }  else if pageLimit > Some(100) {
+            pageLimit = Some(100);
+        }
+        return self.filter_by_since_limit(orders, since.as_i64(), pageLimit, &[Value::Str("timestamp".into()), Value::Bool(true)]);
         Value::Null
         }).await?))
     }
@@ -2301,8 +2325,7 @@ impl Foxbit {
         //         "instant_amount_executed": "290.0",
         //         "created_at": "2021-02-15T22:06:32.999Z",
         //         "trades_count": "2",
-        //         "remark": "A remarkable note for the order.",
-        //         "funds_received": "290.0"
+        //         "remark": "A remarkable note for the order."
         //         }
         //     ]
         // }
@@ -2485,7 +2508,11 @@ impl Foxbit {
         //     ]
         // }
         let mut data: crate::value::List = self.safe_list_k(&response, "data", &[Value::from(vec![])]).into_list();
-        return self.parse_transactions(&data, currency.as_ref(), &[since, limit]);
+        return self.parse_transactions(&data, currency.as_ref(), &[since, limit, Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("type".to_string(), Value::Str("deposit".into()));
+    m
+})]);
         Value::Null
         }).await?))
     }
@@ -2568,7 +2595,11 @@ impl Foxbit {
         //     ]
         // }
         let mut data: crate::value::List = self.safe_list_k(&response, "data", &[Value::from(vec![])]).into_list();
-        return self.parse_transactions(&data, currency.as_ref(), &[since, limit]);
+        return self.parse_transactions(&data, currency.as_ref(), &[since, limit, Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("type".to_string(), Value::Str("withdrawal".into()));
+    m
+})]);
         Value::Null
         }).await?))
     }
@@ -2580,9 +2611,9 @@ impl Foxbit {
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
  * @param {string} [code] unified currency code
- * @param {int} [since] the earliest time in ms to fetch withdrawals for
- * @param {int} [limit] the maximum number of withdrawal structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+ * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+ * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
     pub async fn fetch_transactions(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Transaction>> {
@@ -2598,11 +2629,20 @@ impl Foxbit {
     let mut m = indexmap::IndexMap::new();
     m
 }));
+        if (self.safe_value_k(params.clone(), "page", &[]) != Value::Null) {
+            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals")));
+        }
         let mut withdrawals: Vec<crate::types::Transaction> = (match self.fetch_withdrawals(code.as_str(), since.as_i64(), limit.as_i64(), params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut deposits: Vec<crate::types::Transaction> = (match self.fetch_deposits(code.as_str(), since.as_i64(), limit.as_i64(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut allTransactions: crate::value::List = self.array_concat(crate::types::IntoRaw::into_raw(withdrawals), crate::types::IntoRaw::into_raw(deposits)).into_list();
         let mut result: crate::value::List = self.sort_by(Value::Arr(allTransactions), Value::Str("timestamp".into()), &[]).into_list();
-        return Value::Arr(result);
+        let mut pageLimit: Option<i64> = limit.as_i64();
+        if (pageLimit.is_none()) {
+            pageLimit = Some(10);
+        }  else if pageLimit > Some(100) {
+            pageLimit = Some(100);
+        }
+        return self.filter_by_since_limit(&result, since.as_i64(), pageLimit, &[Value::Str("timestamp".into()), Value::Bool(true)]);
         Value::Null
         }).await?))
     }
@@ -2626,28 +2666,24 @@ impl Foxbit {
     m
 }));
         let mut response: crate::value::Dict = self.status_public_get_status(&[params]).await.into_dict();
-        // {
-        //     "data": {
-        //       "id": 1,
-        //       "attributes": {
-        //         "status": "NORMAL",
-        //         "createdAt": "2023-05-17T18:37:05.934Z",
-        //         "updatedAt": "2024-04-17T02:33:50.945Z",
-        //         "publishedAt": "2023-05-17T18:37:07.653Z",
-        //         "locale": "pt-BR"
-        //       }
-        //     },
-        //     "meta": {
+        //
+        //     {
+        //         "data": {
+        //             "id": 14,
+        //             "documentId": "cmzs3dj03nnturhys0xfch9w",
+        //             "alert": null,
+        //             "status": "NORMAL",
+        //             "updatedAt": "2026-10-31T18:46:16.100Z",
+        //             "locale": "pt-BR"
+        //         },
+        //         "meta": {}
         //     }
-        // }
+        //
         let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
             let mut m = indexmap::IndexMap::new();
             m
         })]).into_dict();
-        let mut attributes: crate::value::Dict = self.safe_dict_k(&data, "attributes", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
+        let mut attributes: crate::value::Dict = self.safe_dict_k(&data, "attributes", &[Value::from(&data)]).into_dict();
         let mut statusRaw: Option<String> = self.safe_string_k_opt(&attributes, "status", &[]);
         let mut statusMap: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2811,7 +2847,12 @@ impl Foxbit {
         }
         let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
         let mut response: crate::value::Dict = self.v3_private_post_withdrawals(&[__ws_arg_16]).await.into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, &response, None);
+        let __ws_arg_17 = <Self as crate::exchange::DerivedExchange>::parse_transaction(self, &response, Some(&currency));
+        return self.extend(__ws_arg_17, &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("type".to_string(), Value::Str("withdrawal".into()));
+    m
+})]);
         Value::Null
         }).await?))
     }
@@ -2861,8 +2902,8 @@ impl Foxbit {
         }
         let mut currency: crate::types::Currency = self.currency(code);
         request.insert("symbol".into(), crate::value::KeyRead::key_read(&&currency, "id"));
-        let __ws_arg_17 = self.extend(Value::Map(request), &[params]);
-        let mut response: crate::value::Dict = self.v3_private_get_accounts_symbol_transactions(&[__ws_arg_17]).await.into_dict();
+        let __ws_arg_18 = self.extend(Value::Map(request), &[params]);
+        let mut response: crate::value::Dict = self.v3_private_get_accounts_symbol_transactions(&[__ws_arg_18]).await.into_dict();
         let mut data: crate::value::List = self.safe_list_k(&response, "data", &[Value::from(vec![])]).into_list();
         return self.parse_ledger(&data, Some(&currency), &[since, limit]);
         Value::Null
@@ -2892,7 +2933,7 @@ impl Foxbit {
         let mut status: Value = status.into();
         let mut statuses: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("PARTIALLY_CANCELED".to_string(), Value::Str("open".into()));
+                m.insert("PARTIALLY_CANCELED".to_string(), Value::Str("canceled".into()));
                 m.insert("ACTIVE".to_string(), Value::Str("open".into()));
                 m.insert("PARTIALLY_FILLED".to_string(), Value::Str("open".into()));
                 m.insert("FILLED".to_string(), Value::Str("closed".into()));
@@ -2912,11 +2953,16 @@ impl Foxbit {
                 m.insert("SUBMITTING".to_string(), Value::Str("pending".into()));
                 m.insert("SUBMITTED".to_string(), Value::Str("pending".into()));
                 m.insert("REJECTED".to_string(), Value::Str("failed".into()));
+                m.insert("AWAITING_TRAVEL_RULE".to_string(), Value::Str("pending".into()));
+                m.insert("AWAITING_TRAVEL_RULE_REVIEW".to_string(), Value::Str("pending".into()));
                 m.insert("CANCELLED".to_string(), Value::Str("canceled".into()));
                 m.insert("ACCEPTED".to_string(), Value::Str("ok".into()));
                 m.insert("WARNING".to_string(), Value::Str("pending".into()));
                 m.insert("UNBLOCKED".to_string(), Value::Str("pending".into()));
                 m.insert("BLOCKED".to_string(), Value::Str("pending".into()));
+                m.insert("MANUAL_CHARGEBACK_INITIATED".to_string(), Value::Str("pending".into()));
+                m.insert("CHARGEDBACK".to_string(), Value::Str("failed".into()));
+                m.insert("AWAITING_CONFIRMATION".to_string(), Value::Str("pending".into()));
                 m.insert("PROCESSING".to_string(), Value::Str("pending".into()));
                 m.insert("CANCELED".to_string(), Value::Str("canceled".into()));
                 m.insert("FAILED".to_string(), Value::Str("failed".into()));
