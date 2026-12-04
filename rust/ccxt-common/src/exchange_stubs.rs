@@ -1401,24 +1401,24 @@ impl Exchange {
     pub fn on_close(&self, _args: &[Value]) -> Value {
         Value::Null
     }
-    /// CRC-32 checksum — used by a few WS order-book reconcilers
-    /// (bitget, bitfinex, independentreserve). Stub returns 0; will be
-    /// replaced with the real algorithm when those order books need it.
-    /// `crc32(str, signed)`: TypeScript declares `number`, and the runtime always yields an integer.
-    pub fn crc32(&self, args: &[Value]) -> i64 {
-        let payload = args.get(0).cloned().unwrap_or(Value::Str(String::new().into()));
-        let signed = args.get(1).cloned().unwrap_or(Value::Bool(false));
-        crate::runtime::crc32(payload, signed).as_i64().unwrap_or_default()
+    /// `crc32(str, signed)` — IEEE CRC-32; `signed = true` reinterprets the u32 as signed i32.
+    pub fn crc32(&self, s: &str, signed: bool) -> i64 {
+        let mut crc: u32 = 0xFFFF_FFFF;
+        for &b in s.as_bytes() {
+            crc ^= b as u32;
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+        }
+        crc = !crc;
+        if signed { crc as i32 as i64 } else { crc as i64 }
     }
-    /// `decode_proto_msg(message)` — exchange-specific protobuf decoder
-    /// (mexc). `message` is the binary frame carried as a byte array; decode
-    /// it into mexc's `PushDataV3ApiWrapper` shape (matching protobufjs
-    /// `.toJSON()`) so the ported handlers consume it unchanged.
+    /// `decode_proto_msg(message)` — exchange-specific protobuf decoder for mexc binary frames.
     pub fn decode_proto_msg(&self, args: &[Value]) -> Value {
         match args.get(0) {
             Some(v) if is_byte_array(v) => {
                 let bytes = crate::exchange::value_to_bytes(v);
-                crate::runtime::decode_mexc_push_data(&bytes)
+                decode_mexc_proto(&bytes)
             }
             Some(v) => v.clone(),
             None => Value::Null,
@@ -4064,6 +4064,182 @@ mod packb_tests {
         let m16: Value = Value::from(serde_json::from_str::<serde_json::Value>(&format!("{{{}}}", (0..65536).map(|i| format!("\"{}\":0", i)).collect::<Vec<_>>().join(","))).unwrap());
         assert_eq!(&one(m16)[..10], "df00010000");
     }
+}
+
+/// Minimal protobuf wire-format reader for mexc's `PushDataV3ApiWrapper` frames.
+struct PbReader<'a> {
+    buf: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> PbReader<'a> {
+    fn new(buf: &'a [u8]) -> Self {
+        Self { buf, pos: 0 }
+    }
+    fn eof(&self) -> bool {
+        self.pos >= self.buf.len()
+    }
+    fn read_varint(&mut self) -> u64 {
+        let mut result: u64 = 0;
+        let mut shift = 0u32;
+        while self.pos < self.buf.len() && shift < 64 {
+            let b = self.buf[self.pos];
+            self.pos += 1;
+            result |= ((b & 0x7f) as u64) << shift;
+            if b & 0x80 == 0 {
+                break;
+            }
+            shift += 7;
+        }
+        result
+    }
+    fn read_tag(&mut self) -> (u64, u8) {
+        let t = self.read_varint();
+        (t >> 3, (t & 7) as u8)
+    }
+    fn read_bytes(&mut self) -> &'a [u8] {
+        let len = self.read_varint() as usize;
+        let end = self.pos.saturating_add(len).min(self.buf.len());
+        let s = &self.buf[self.pos..end];
+        self.pos = end;
+        s
+    }
+    fn skip(&mut self, wire: u8) {
+        match wire {
+            0 => { self.read_varint(); }
+            1 => self.pos = self.pos.saturating_add(8).min(self.buf.len()),
+            2 => {
+                let len = self.read_varint() as usize;
+                self.pos = self.pos.saturating_add(len).min(self.buf.len());
+            }
+            5 => self.pos = self.pos.saturating_add(4).min(self.buf.len()),
+            _ => self.pos = self.buf.len(),
+        }
+    }
+}
+
+fn pb_string(b: &[u8]) -> Value {
+    Value::Str(String::from_utf8_lossy(b).into_owned().into())
+}
+
+fn pb_decode_depth_item(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("price".to_string(), pb_string(r.read_bytes())); }
+            (2, 2) => { m.insert("quantity".to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn pb_decode_depths(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut asks: Vec<Value> = Vec::new();
+    let mut bids: Vec<Value> = Vec::new();
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => asks.push(pb_decode_depth_item(r.read_bytes())),
+            (2, 2) => bids.push(pb_decode_depth_item(r.read_bytes())),
+            (3, 2) => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
+            (4, 2) => { m.insert("fromVersion".to_string(), pb_string(r.read_bytes())); }
+            (5, 2) => { m.insert("toVersion".to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    m.insert("asks".to_string(), Value::from(asks));
+    m.insert("bids".to_string(), Value::from(bids));
+    Value::Map(m)
+}
+
+fn pb_decode_book_ticker(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    let fields = ["bidPrice", "bidQuantity", "askPrice", "askQuantity"];
+    while !r.eof() {
+        match r.read_tag() {
+            (n @ 1..=4, 2) => { m.insert(fields[(n - 1) as usize].to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn pb_decode_deal_item(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("price".to_string(), pb_string(r.read_bytes())); }
+            (2, 2) => { m.insert("quantity".to_string(), pb_string(r.read_bytes())); }
+            (3, 0) => { m.insert("tradeType".to_string(), Value::Int(r.read_varint() as i64)); }
+            (4, 0) => { m.insert("time".to_string(), Value::Int(r.read_varint() as i64)); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn pb_decode_deals(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut deals: Vec<Value> = Vec::new();
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => deals.push(pb_decode_deal_item(r.read_bytes())),
+            (2, 2) => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    m.insert("deals".to_string(), Value::from(deals));
+    Value::Map(m)
+}
+
+fn pb_decode_spot_kline(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("interval".to_string(), pb_string(r.read_bytes())); }
+            (2, 0) => { m.insert("windowStart".to_string(), Value::Int(r.read_varint() as i64)); }
+            (3, 2) => { m.insert("openingPrice".to_string(), pb_string(r.read_bytes())); }
+            (4, 2) => { m.insert("closingPrice".to_string(), pb_string(r.read_bytes())); }
+            (5, 2) => { m.insert("highestPrice".to_string(), pb_string(r.read_bytes())); }
+            (6, 2) => { m.insert("lowestPrice".to_string(), pb_string(r.read_bytes())); }
+            (7, 2) => { m.insert("volume".to_string(), pb_string(r.read_bytes())); }
+            (8, 2) => { m.insert("amount".to_string(), pb_string(r.read_bytes())); }
+            (9, 0) => { m.insert("windowEnd".to_string(), Value::Int(r.read_varint() as i64)); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn decode_mexc_proto(bytes: &[u8]) -> Value {
+    let mut r = PbReader::new(bytes);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("channel".to_string(), pb_string(r.read_bytes())); }
+            (3, 2) => { m.insert("symbol".to_string(), pb_string(r.read_bytes())); }
+            (4, 2) => { m.insert("symbolId".to_string(), pb_string(r.read_bytes())); }
+            (5, 0) => { m.insert("createTime".to_string(), Value::Int(r.read_varint() as i64)); }
+            (6, 0) => { m.insert("sendTime".to_string(), Value::Int(r.read_varint() as i64)); }
+            (302, 2) => { m.insert("publicIncreaseDepths".to_string(), pb_decode_depths(r.read_bytes())); }
+            (303, 2) => { m.insert("publicLimitDepths".to_string(), pb_decode_depths(r.read_bytes())); }
+            (313, 2) => { m.insert("publicAggreDepths".to_string(), pb_decode_depths(r.read_bytes())); }
+            (301, 2) => { m.insert("publicDeals".to_string(), pb_decode_deals(r.read_bytes())); }
+            (314, 2) => { m.insert("publicAggreDeals".to_string(), pb_decode_deals(r.read_bytes())); }
+            (305, 2) => { m.insert("publicBookTicker".to_string(), pb_decode_book_ticker(r.read_bytes())); }
+            (315, 2) => { m.insert("publicAggreBookTicker".to_string(), pb_decode_book_ticker(r.read_bytes())); }
+            (308, 2) => { m.insert("publicSpotKline".to_string(), pb_decode_spot_kline(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
 }
 
 #[cfg(test)]

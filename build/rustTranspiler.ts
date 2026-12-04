@@ -10502,7 +10502,7 @@ export class RustTranspilerBuilder {
         let i = 0;
         let out = '';
         // Include known bare-fn calls that take Value args by value too. Also handle `<local>.method(` (e.g. `exchange.method(`) which shows up in transpiled tests. `[a-z]\w*(?:Helper(?:T...
-        const pattern = /(?:\bself\.[a-zA-Z_][a-zA-Z0-9_]*|\bexchange\d*\.[a-zA-Z_][a-zA-Z0-9_]*|\brsa|\beddsa|\becdsa|\bjwt|\btotp|\bhelper[A-Z][a-zA-Z0-9_]*|\bprecise[A-Z][a-zA-Z0-9_]*|\btest[A-Z][a-zA-Z0-9_]*|\b[a-z][a-zA-Z0-9_]*(?:Helper(?:Test)?|Test)|\bassert[A-Z][a-zA-Z0-9_]*|\b(?:equals|deepEqual|assert|dump|callMethod|callMethodSync|callExchangeMethodDynamically|callExchangeMethodDynamicallySync|getExchangeProp|setExchangeProp|setFetchResponse|setFetchResponseByUrl|initExchange|close|jsonStringify|jsonParse|exceptionMessage|convertAscii|isNullValue|ioFileExists|ioFileRead|ioDirRead|setupWsMockTransport|getWsSentMessages|injectWsMessage|wsClientHasPendingFutures|markWsTestCompleted|isWsTestCompleted|rejectPendingWsFutures|preloadWsMessages|wsHasQueuedMessages))\(/;
+        const pattern = /(?:\bself\.[a-zA-Z_][a-zA-Z0-9_]*|\bexchange\d*\.[a-zA-Z_][a-zA-Z0-9_]*|\bhelper[A-Z][a-zA-Z0-9_]*|\bprecise[A-Z][a-zA-Z0-9_]*|\btest[A-Z][a-zA-Z0-9_]*|\b[a-z][a-zA-Z0-9_]*(?:Helper(?:Test)?|Test)|\bassert[A-Z][a-zA-Z0-9_]*|\b(?:equals|deepEqual|assert|dump|callMethod|callMethodSync|callExchangeMethodDynamically|callExchangeMethodDynamicallySync|getExchangeProp|setExchangeProp|setFetchResponse|setFetchResponseByUrl|initExchange|close|jsonStringify|jsonParse|exceptionMessage|convertAscii|isNullValue|ioFileExists|ioFileRead|ioDirRead|setupWsMockTransport|getWsSentMessages|injectWsMessage|wsClientHasPendingFutures|markWsTestCompleted|isWsTestCompleted|rejectPendingWsFutures|preloadWsMessages|wsHasQueuedMessages))\(/;
         while (i < content.length) {
             const rest = content.slice(i);
             const m = rest.match(pattern);
@@ -12335,6 +12335,10 @@ impl std::ops::DerefMut for ${coreName} {
                             'fn equals(a: Value, b: Value) -> Value {', '    if let (Value::Dict(am), Value::Dict(bm)) = (&a, &b) {', '        for (k, av) in am.iter() {',
                             '            if bm.get(k) != Some(av) { return Value::Bool(false); }', '        }', '    }', '    Value::Bool(true)', '}',
                         ].join('\n'),
+                    );
+                    content = content.replace(
+                        /\bpub fn testCryptography\(\)\s*\{/,
+                        'pub fn testCryptography() {\n    let exchange = crate::tests_support::make_exchange(Value::Null);',
                     );
                 }
                 // `test.setMarketsFromExchange` passes Exchange *instances* around as values (`setMarketsFromExchange(otherExchange)`, `getProperty(otherExchange, …)`) and relies on try/catch — n...
