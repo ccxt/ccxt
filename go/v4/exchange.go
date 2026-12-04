@@ -213,6 +213,8 @@ type BaseExchange struct {
 	Balance         map[string]any
 	Positions       WsArrayCache            // one cache object, nil until a handler creates it
 	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount
+	// legacy (pre-prefix) futures symbol -> current unified symbol
+	FuturesOldSymbolsMap map[string]any
 	// the ws client registry, a plain map keyed by url
 	Clients    map[string]any
 	newUpdates bool

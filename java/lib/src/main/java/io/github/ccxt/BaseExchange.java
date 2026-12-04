@@ -529,6 +529,8 @@ public class BaseExchange {
     public boolean newUpdates;
     public Object positions;
     public Map<String, Object> positionsByType = new ConcurrentHashMap<>();
+    // legacy (pre-prefix) futures symbol -> current unified symbol
+    public Object futuresOldSymbolsMap = new ConcurrentHashMap<String, Object>();
 
     // properties that had { get; set; } in C#
     // public Object wssProxy = null;
@@ -10511,6 +10513,13 @@ public Map<String, Object> describe()
                 }
             }
             return (Map<String, Object>) (Helpers.GetValue(marketsList, 0));
+        } else if (((Map<?, ?>)this.futuresOldSymbolsMap).containsKey(symbol))
+        {
+            Object newSymbol = Helpers.GetValue(this.futuresOldSymbolsMap, symbol);
+            if (markets.containsKey(newSymbol))
+            {
+                return (Map<String, Object>) ((markets == null || newSymbol == null ? null : markets.get(newSymbol)));
+            }
         } else if ((((String)symbol).endsWith("-C")) || (((String)symbol).endsWith("-P")) || (((String)symbol).startsWith("C-")) || (((String)symbol).startsWith("P-")))
         {
             return (Map<String, Object>) (this.createExpiredOptionMarket(symbol));

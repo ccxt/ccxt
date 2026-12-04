@@ -2655,6 +2655,7 @@ impl Exchange {
         put("myTrades", &Value::from(&self.myTrades));
         put("positions", &Value::from(&self.positions));
         put("positionsByType", &Value::from(&self.positionsByType));
+        put("futuresOldSymbolsMap", &self.futuresOldSymbolsMap);
         put("tickers", &self.tickers);
         put("bidsasks", &self.bidsasks);
         put("ohlcvs", &Value::from(&self.ohlcvs));
