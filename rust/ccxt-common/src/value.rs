@@ -2168,13 +2168,14 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
     }
 }
 
-pub(crate) fn book_limit(book: &mut Value) {
-    if book_kind(book).is_none() { return; }
+pub(crate) fn book_limit(book: &mut Value) -> Value {
+    if book_kind(book).is_none() { return book.clone(); }
     if let Value::Dict(arc) = book {
         let m = Arc::make_mut(arc);
         if let Some(side) = m.get_mut("bids") { side_limit(side); }
         if let Some(side) = m.get_mut("asks") { side_limit(side); }
     }
+    book.clone()
 }
 
 pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {

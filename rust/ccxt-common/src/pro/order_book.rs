@@ -160,10 +160,7 @@ pub struct Book(Value);
 impl Book {
     pub fn from_value(v: Value) -> Book { Book(v) }
     /// `book.limit()`: trim both sides to the book depth; the result is the same shared book.
-    pub fn limit(&mut self) -> Book {
-        crate::value::book_limit(&mut self.0);
-        self.clone()
-    }
+    pub fn limit(&mut self) -> Book { Book(crate::value::book_limit(&mut self.0)) }
     /// `book.reset(snapshot)`: reseed sides and meta from the snapshot.
     pub fn reset(&mut self, snapshot: Value) { crate::value::book_reset(&mut self.0, snapshot) }
     /// `book['bids'|'asks'|'nonce'|..]`: the shared-store read.
