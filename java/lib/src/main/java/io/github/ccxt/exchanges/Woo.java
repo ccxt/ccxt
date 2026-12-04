@@ -1488,7 +1488,7 @@ public class Woo extends WooApi
     {
 
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        Object tokenResponsePromise = this.v1PublicGetToken(parameters);
+        CompletableFuture<?> tokenResponsePromise = this.v1PublicGetToken(parameters);
         //
         //    {
         //      "rows": [
@@ -1534,7 +1534,7 @@ public class Woo extends WooApi
         // }
         //
         // only make one request for currencies...
-        Object tokenNetworkResponsePromise = this.v1PublicGetTokenNetwork(parameters);
+        CompletableFuture<?> tokenNetworkResponsePromise = this.v1PublicGetTokenNetwork(parameters);
         //
         // {
         //     "rows": [
@@ -1563,7 +1563,7 @@ public class Woo extends WooApi
         //     "success": true
         // }
         //
-        var tokenResponsetokenNetworkResponseVariable = (CompletableFuture.allOf(((CompletableFuture<?>) tokenResponsePromise), ((CompletableFuture<?>) tokenNetworkResponsePromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) tokenResponsePromise).join(), ((CompletableFuture<?>) tokenNetworkResponsePromise).join())))).join();
+        var tokenResponsetokenNetworkResponseVariable = (CompletableFuture.allOf(tokenResponsePromise, tokenNetworkResponsePromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(tokenResponsePromise.join(), tokenNetworkResponsePromise.join())))).join();
         var tokenResponse = ((List<Object>) tokenResponsetokenNetworkResponseVariable).get(0);
         var tokenNetworkResponse = ((List<Object>) tokenResponsetokenNetworkResponseVariable).get(1);
         List<Object> tokenRows = this.safeList(tokenResponse, "rows", new ArrayList<Object>(Arrays.asList()));
@@ -2064,7 +2064,7 @@ public class Woo extends WooApi
         String clientOrderIdUnified = this.safeString2(parameters, "clOrdID", "clientOrderId");
         String clientOrderIdExchangeSpecific = this.safeString(parameters, "client_order_id", clientOrderIdUnified);
         Boolean isByClientOrder = !java.util.Objects.equals(clientOrderIdExchangeSpecific, null);
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")), null);
         if (!java.util.Objects.equals(triggerPrice, null))
         {
             request.put("triggerPrice", this.priceToPrecision(symbol, triggerPrice));
@@ -2299,7 +2299,7 @@ public class Woo extends WooApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        Object triggerAfter = 0;
+        Number triggerAfter = 0;
         if ((!java.util.Objects.equals(timeout, null)) && ((timeout != null && timeout > 0)))
         {
             triggerAfter = ((((timeout != null && timeout > 900000)))) ? 900000 : timeout;
@@ -2951,12 +2951,12 @@ public class Woo extends WooApi
         // same as fetchTicker, with multiple rows
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String marketId = this.safeString(row, "symbol");
             if (java.util.Objects.equals(marketId, null))
             {
@@ -3214,7 +3214,7 @@ public class Woo extends WooApi
     private Object fetchAccountsCore(Map<String, Object> parameters)
     {
 
-        Object mainAccountPromise = this.v3PrivateGetAccountInfo(parameters);
+        CompletableFuture<?> mainAccountPromise = this.v3PrivateGetAccountInfo(parameters);
         //
         //     {
         //         "success": true,
@@ -3244,7 +3244,7 @@ public class Woo extends WooApi
         //         "timestamp": 1752062807915
         //     }
         //
-        Object subAccountPromise = this.v3PrivateGetAccountSubAccountsAll(parameters);
+        CompletableFuture<?> subAccountPromise = this.v3PrivateGetAccountSubAccountsAll(parameters);
         //
         //     {
         //         "success": true,
@@ -3260,7 +3260,7 @@ public class Woo extends WooApi
         //         "timestamp": 1721295317627
         //     }
         //
-        var mainAccountResponsesubAccountResponseVariable = (CompletableFuture.allOf(((CompletableFuture<?>) mainAccountPromise), ((CompletableFuture<?>) subAccountPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) mainAccountPromise).join(), ((CompletableFuture<?>) subAccountPromise).join())))).join();
+        var mainAccountResponsesubAccountResponseVariable = (CompletableFuture.allOf(mainAccountPromise, subAccountPromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(mainAccountPromise.join(), subAccountPromise.join())))).join();
         var mainAccountResponse = ((List<Object>) mainAccountResponsesubAccountResponseVariable).get(0);
         var subAccountResponse = ((List<Object>) mainAccountResponsesubAccountResponseVariable).get(1);
         Map<String, Object> mainData = this.safeDict(mainAccountResponse, "data", new HashMap<String, Object>() {{}});
@@ -4655,11 +4655,11 @@ public class Woo extends WooApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String marketId = this.safeString(entry, "symbol");
             Long timestamp = this.safeInteger(entry, "fundingRateTimestamp");
             rates.add(new HashMap<String, Object>() {{
@@ -5486,10 +5486,10 @@ public class Woo extends WooApi
         //     }
         //
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        List<Object> data = this.safeList(response, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "rows", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String id = this.safeString(entry, "token");
             String code = this.safeCurrencyCode(id, null);
             if (!java.util.Objects.equals(code, null))

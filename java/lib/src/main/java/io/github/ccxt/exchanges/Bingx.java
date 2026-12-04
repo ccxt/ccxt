@@ -1672,7 +1672,7 @@ public class Bingx extends BingxApi
                     put( "max", null );
                 }});
         mapLiteral4.put("cost", new HashMap<String, Object>() {{
-                    put( "min", Bingx.this.safeNumberN(market, new ArrayList<Object>(Arrays.asList("minNotional", "tradeMinUSDT", "minTradeValue")), (Object) null) );
+                    put( "min", Bingx.this.safeNumberN(market, new ArrayList<Object>(Arrays.asList("minNotional", "tradeMinUSDT", "minTradeValue")), null) );
                     put( "max", Bingx.this.safeNumber(market, "maxNotional", null) );
                 }});
         mapLiteral2.put("limits", mapLiteral4);
@@ -4122,7 +4122,7 @@ public class Bingx extends BingxApi
                         slRequest.put("price", this.parseToNumeric(this.priceToPrecision(symbol, slPrice)));
                     }
                     String slQuantity = this.safeString(stopLossDict, "quantity", stringifiedAmount);
-                    Object slQuantityRequest = this.parseToNumeric(slQuantity);
+                    Number slQuantityRequest = this.parseToNumeric(slQuantity);
                     if (!Boolean.TRUE.equals(this.safeBool(market, "inverse", false)))
                     {
                         slQuantityRequest = this.parseToNumeric(this.amountToPrecision(symbol, slQuantity));
@@ -4147,7 +4147,7 @@ public class Bingx extends BingxApi
                         tpRequest.put("price", this.parseToNumeric(this.priceToPrecision(symbol, tpPrice)));
                     }
                     String tkQuantity = this.safeString(takeProfitDict, "quantity", stringifiedAmount);
-                    Object tkQuantityRequest = this.parseToNumeric(tkQuantity);
+                    Number tkQuantityRequest = this.parseToNumeric(tkQuantity);
                     if (!Boolean.TRUE.equals(this.safeBool(market, "inverse", false)))
                     {
                         tkQuantityRequest = this.parseToNumeric(this.amountToPrecision(symbol, tkQuantity));

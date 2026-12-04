@@ -1191,7 +1191,7 @@ public class Phemex extends PhemexApi
     private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        Object v2ProductsPromise = this.v2GetPublicProducts(parameters);
+        CompletableFuture<?> v2ProductsPromise = this.v2GetPublicProducts(parameters);
         //
         //     {
         //         "code":0,
@@ -1341,8 +1341,8 @@ public class Phemex extends PhemexApi
         //         }
         //     }
         //
-        Object v1ProductsPromise = this.v1GetExchangePublicProducts(parameters);
-        var v2Productsv1ProductsVariable = (CompletableFuture.allOf(((CompletableFuture<?>) v2ProductsPromise), ((CompletableFuture<?>) v1ProductsPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) v2ProductsPromise).join(), ((CompletableFuture<?>) v1ProductsPromise).join())))).join();
+        CompletableFuture<?> v1ProductsPromise = this.v1GetExchangePublicProducts(parameters);
+        var v2Productsv1ProductsVariable = (CompletableFuture.allOf(v2ProductsPromise, v1ProductsPromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(v2ProductsPromise.join(), v1ProductsPromise.join())))).join();
         var v2Products = ((List<Object>) v2Productsv1ProductsVariable).get(0);
         var v1Products = ((List<Object>) v2Productsv1ProductsVariable).get(1);
         List<Object> v1ProductsData = this.safeList(v1Products, "data", new ArrayList<Object>(Arrays.asList()));
@@ -5059,11 +5059,11 @@ public class Phemex extends PhemexApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             Long timestamp = this.safeInteger(entry, "createTime");
             String execFee = this.safeString2(entry, "execFeeEv", "execFeeRv");
             String currencyCode = this.safeCurrencyCode(this.safeString(entry, "currency"), null);
@@ -5569,16 +5569,16 @@ public class Phemex extends PhemexApi
         return tiers;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String requestPath = ("/" + this.implodeParams(path, parameters));
         String url = requestPath;
         String queryString = "";
         if ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "PUT")) || (java.util.Objects.equals(url, "/positions/assign")))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 queryString = this.urlencodeWithArrayRepeat(query);
                 url = (url + ("?" + queryString));
@@ -6038,11 +6038,11 @@ public class Phemex extends PhemexApi
         //    }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rates = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rates = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rates.size(); i++)
         {
-            Object item = (rates == null || i < 0 || i >= rates.size() ? null : rates.get(i));
+            Map<String, Object> item = (rates == null || i < 0 || i >= rates.size() ? null : rates.get(i));
             Long timestamp = this.safeInteger(item, "fundingTime");
             HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
             mapLiteral13.put("info", item);

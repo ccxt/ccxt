@@ -5403,11 +5403,11 @@ public class Weex extends WeexApi
         this.options.put("sandboxMode", enable);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String endpoint = (String) this.implodeParams(path, parameters);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Boolean isBatch = (path.indexOf("batch") >= 0);
         if (!Boolean.TRUE.equals(isBatch) && ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE"))))
         {

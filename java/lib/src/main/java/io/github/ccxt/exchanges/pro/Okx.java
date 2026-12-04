@@ -521,7 +521,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
             put( "args", topics );
         }};
         String url = this.getUrl(channel, "public");
-        Object fundingRate = (this.watchMultiple(url, messageHashes, request, messageHashes, null)).join();
+        Map<String, Object> fundingRate = (this.<Map<String, Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates)
         {
             String fundingSymbol = this.safeString(fundingRate, "symbol");
@@ -942,7 +942,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
             put( "op", "subscribe" );
             put( "args", args );
         }};
-        Object newTickers = (this.watchMultiple(url, messageHashes, request, messageHashes, null)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -1112,7 +1112,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
 }})) );
         }};
         String url = this.getUrl(channel, "public");
-        Object newLiquidations = (this.watchMultiple(url, messageHashes, request, messageHashes, null)).join();
+        List<Object> newLiquidations = (this.<List<Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates)
         {
             return newLiquidations;
@@ -1222,7 +1222,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
 }})) );
         }};
         String url = this.getUrl(channel, "private");
-        Object newLiquidations = (this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsOmitted), messageHashes, null)).join();
+        List<Object> newLiquidations = (this.<List<Object>>watchMultiple(url, messageHashes, this.deepExtend(request, paramsOmitted), messageHashes, null)).join();
         if (this.newUpdates)
         {
             return newLiquidations;
@@ -1267,7 +1267,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         //        }]
         //    }
         //
-        List<Object> rawLiquidations = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawLiquidations = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < rawLiquidations.size(); i++)
         {
             Map<String, Object> rawLiquidation = (Map<String, Object>) (rawLiquidations == null || i < 0 || i >= rawLiquidations.size() ? null : rawLiquidations.get(i));
@@ -1979,7 +1979,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>() {{}});
         String channel = this.safeString(arg, "channel");
         String action = this.safeString(message, "action");
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         String marketId = this.safeString(arg, "instId");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
@@ -1997,7 +1997,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         {
             for (var i = 0; i < data.size(); i++)
             {
-                Object update = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+                Map<String, Object> update = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
                 // reset the existing orderbook instead of replacing it: a consumer
                 // holds a reference to the old object and would never see updates
                 // after a re-subscription snapshot
@@ -2051,7 +2051,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
                 io.github.ccxt.ws.WsOrderBook bboBook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
                 for (var i = 0; i < data.size(); i++)
                 {
-                    Object update = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+                    Map<String, Object> update = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
                     Long timestamp = this.safeInteger(update, "ts");
                     Map<String, Object> snapshot = this.parseOrderBook(update, symbol, timestamp, "bids", "asks", 0, 1, 2);
                     bboBook.reset(snapshot);
@@ -2500,7 +2500,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         Map<String, Object> market = this.safeMarket(marketId, null, "-", null);
         String symbol = this.safeString(market, "symbol");
         String channel = this.safeString(arg, "channel", "");
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         if (java.util.Objects.equals(this.positions, null))
         {
             this.positions = new ArrayCache.ArrayCacheBySymbolBySide();
@@ -2767,7 +2767,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         //
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>() {{}});
         String channel = this.safeString(arg, "channel");
-        List<Object> rawOrders = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawOrders = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         List<Map<String, Object>> filteredOrders = new ArrayList<Map<String, Object>>();
         // filter orders with no last trade id
         for (var i = 0; i < rawOrders.size(); i++)

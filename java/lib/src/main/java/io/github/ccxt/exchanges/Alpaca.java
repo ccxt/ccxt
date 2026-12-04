@@ -2220,7 +2220,7 @@ public class Alpaca extends AlpacaApi
         Map<String, Object> currency = this.currency(code);
         String tagSuffix = this.safeString(parameters, "tag", "");
         String taggedAddress = ((address + ":") + tagSuffix);
-        Object addressValue = (((!java.util.Objects.equals(tagSuffix, "")))) ? taggedAddress : address;
+        String addressValue = (((!java.util.Objects.equals(tagSuffix, "")))) ? taggedAddress : address;
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "asset", currency.get("id") );
             put( "address", addressValue );

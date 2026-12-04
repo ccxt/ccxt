@@ -619,12 +619,12 @@ public class Bitso extends BitsoApi
         //             },
         //         ]
         //     }
-        List<Object> markets = this.safeList(response, "payload", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(response, "payload", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> currencies = this.cachedCurrenciesForLoad();
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String id = this.safeString(market, "book");
             List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("_"))));
             String baseId = this.safeString(parts, 0, "");
@@ -1316,11 +1316,11 @@ public class Bitso extends BitsoApi
         //    }
         //
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>() {{}});
-        List<Object> fees = this.safeList(payload, "fees", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> fees = this.safeList(payload, "fees", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < fees.size(); i++)
         {
-            Object fee = (fees == null || i < 0 || i >= fees.size() ? null : fees.get(i));
+            Map<String, Object> fee = (fees == null || i < 0 || i >= fees.size() ? null : fees.get(i));
             String marketId = this.safeString(fee, "book");
             String symbol = this.safeSymbol(marketId, null, "_", null);
             result.put(symbol, new HashMap<String, Object>() {{
@@ -1969,10 +1969,10 @@ public class Bitso extends BitsoApi
         //
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>() {{}});
-        List<Object> depositFees = this.safeList(payload, "deposit_fees", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> depositFees = this.safeList(payload, "deposit_fees", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < depositFees.size(); i++)
         {
-            Object depositFee = (depositFees == null || i < 0 || i >= depositFees.size() ? null : depositFees.get(i));
+            Map<String, Object> depositFee = (depositFees == null || i < 0 || i >= depositFees.size() ? null : depositFees.get(i));
             String currencyId = this.safeString(depositFee, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             if ((!java.util.Objects.equals(codes, null)) && !this.inArray(code, codes))
@@ -2130,11 +2130,11 @@ public class Bitso extends BitsoApi
         //    }
         //
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        List<Object> depositResponse = this.safeList(response, "deposit_fees", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> depositResponse = this.safeList(response, "deposit_fees", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> withdrawalResponse = this.safeDict(response, "withdrawal_fees", new HashMap<String, Object>() {{}});
         for (var i = 0; i < depositResponse.size(); i++)
         {
-            Object entry = (depositResponse == null || i < 0 || i >= depositResponse.size() ? null : depositResponse.get(i));
+            Map<String, Object> entry = (depositResponse == null || i < 0 || i >= depositResponse.size() ? null : depositResponse.get(i));
             String currencyId = this.safeString(entry, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             if ((java.util.Objects.equals(codes, null)) || ((!java.util.Objects.equals(code, null)) && this.inArray(code, codes)))
@@ -2372,15 +2372,15 @@ public class Bitso extends BitsoApi
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String endpoint = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") || java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 endpoint = (endpoint + ("?" + this.urlencode(query)));
             }
@@ -2400,7 +2400,7 @@ public class Bitso extends BitsoApi
             String request = ((nonce + java.util.Objects.requireNonNullElse(method, "GET")) + endpoint);
             if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") && !java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE"))
             {
-                if (((Map<String, Object>)query).size() > 0)
+                if (query.size() > 0)
                 {
                     String jsonBody = this.json(query);
                     requestBody = jsonBody;

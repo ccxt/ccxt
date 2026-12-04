@@ -729,11 +729,11 @@ public class Delta extends DeltaApi
         String id = this.safeString(rawCurrency, "symbol");
         Long numericId = this.safeInteger(rawCurrency, "id");
         String code = this.safeCurrencyCode(id, null);
-        List<Object> chains = this.safeList(rawCurrency, "networks", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(rawCurrency, "networks", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String networkId = this.safeString(chain, "network");
             String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))
@@ -1026,11 +1026,11 @@ public class Delta extends DeltaApi
         //         "success":true
         //     }
         //
-        List<Object> markets = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String type = this.safeString(market, "contract_type");
             if ((java.util.Objects.equals(type, "options_combos")) || (java.util.Objects.equals(type, "binary_call_options")) || (java.util.Objects.equals(type, "binary_put_options")))
             {
@@ -2265,7 +2265,7 @@ public class Delta extends DeltaApi
         }
         String marketId = this.safeString(order, "product_id");
         Map<String, Object> marketsByNumericId = this.safeDict(this.options, "marketsByNumericId", new HashMap<String, Object>() {{}});
-        Object marketValue = this.safeDict(marketsByNumericId, marketId, market);
+        Map<String, Object> marketValue = this.safeDict(marketsByNumericId, marketId, market);
         String symbol = null;
         if (java.util.Objects.equals(marketValue, null))
         {
@@ -2323,7 +2323,7 @@ public class Delta extends DeltaApi
         mapLiteral6.put("status", status);
         mapLiteral6.put("fee", fee);
         mapLiteral6.put("trades", null);
-        return this.safeOrder(mapLiteral6, ((Map<String, Object>) (switch ((Object) (marketValue)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v1 -> (Map<String, Object>) hx4J40v1; case Object hx4J40v1 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v1.getClass().getName()); })));
+        return this.safeOrder(mapLiteral6, marketValue);
     }
 
     /**
@@ -4690,7 +4690,7 @@ public class Delta extends DeltaApi
         }};
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
@@ -4700,7 +4700,7 @@ public class Delta extends DeltaApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = (apiUrl + requestPath);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String requestBody = null;
         Map<String, Object> requestHeaders = null;
         if (java.util.Objects.equals(apiName, "public"))

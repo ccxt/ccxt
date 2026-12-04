@@ -1758,7 +1758,7 @@ public class Extended extends ExtendedApi
         Long until = this.safeInteger(parameters, "until", this.milliseconds());
         Long endTime = this.safeInteger(parameters, "endTime", until);
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("endTime", "until")));
-        Object sinceResolved = since;
+        Long sinceResolved = since;
         if ((!java.util.Objects.equals(endTime, null)) && (java.util.Objects.equals(since, null)))
         {
             sinceResolved = (endTime - (((limitResolved * ((long) this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1h")))) * 1000L)));
@@ -1783,7 +1783,7 @@ public class Extended extends ExtendedApi
         //     }
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        return this.parseOpenInterestsHistory(data, market, ((Long) (switch ((Object) (sinceResolved)) { case null -> (Long) null; case Long hx4J40v0 -> hx4J40v0; case Number hx4J40v0 -> Long.valueOf(hx4J40v0.longValue()); case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a number, got " + hx4J40v0.getClass().getName()); })), limitResolved);
+        return this.parseOpenInterestsHistory(data, market, sinceResolved, limitResolved);
 
     }
 
@@ -3655,7 +3655,7 @@ public class Extended extends ExtendedApi
         //         "status": "OK"
         //     }
         //
-        Object orderId = (((java.util.Objects.equals(clientOrderId, null)))) ? id : null;
+        String orderId = (((java.util.Objects.equals(clientOrderId, null)))) ? id : null;
         HashMap<String, Object> mapLiteral16 = new HashMap<String, Object>();
         mapLiteral16.put("info", response);
         mapLiteral16.put("id", orderId);
@@ -4271,13 +4271,13 @@ public class Extended extends ExtendedApi
         return null;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String accessibility = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
         String endpoint = ("/" + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Boolean queryPost = (java.util.Objects.equals(path, "user/deadmanswitch"));
         String baseApiUrl = this.safeString(this.urls.get("api"), "rest");
         if (java.util.Objects.equals(baseApiUrl, null))
@@ -4301,7 +4301,7 @@ public class Extended extends ExtendedApi
             }
         }
         String url = (((this.implodeHostname(baseApiUrl) + "/api/") + (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0))) + endpoint);
-        if ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") || java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE") || Boolean.TRUE.equals(queryPost)) && (((Map<String, Object>)query).size() > 0))
+        if ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") || java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE") || Boolean.TRUE.equals(queryPost)) && (query.size() > 0))
         {
             url = (url + ("?" + this.urlencodeWithArrayRepeat(query)));
         }

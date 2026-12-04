@@ -1915,10 +1915,10 @@ public class Whitebit extends WhitebitApi
             {
                 List<Object> response = (this.v4PrivatePostOrders(this.extend(request, paramsOmitted))).join();
                 // Search for order in active orders response (array format)
-                List<Object> orders = this.toArray(response);
+                List<Map<String, Object>> orders = this.toArray(response);
                 for (var i = 0; i < orders.size(); i++)
                 {
-                    Object order = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
+                    Map<String, Object> order = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
                     String orderId = this.safeString(order, "orderId", "");
                     if (java.util.Objects.equals(orderId, id))
                     {
@@ -1949,10 +1949,10 @@ public class Whitebit extends WhitebitApi
                 {
                     String marketId = (marketIds == null || i < 0 || i >= marketIds.size() ? null : marketIds.get(i));
                     Map<String, Object> marketNew = this.safeMarket(marketId, null, "_", null);
-                    List<Object> marketOrders = this.safeList(response, marketId, new ArrayList<Object>(Arrays.asList()));
+                    List<Map<String, Object>> marketOrders = this.safeList(response, marketId, new ArrayList<Object>(Arrays.asList()));
                     for (var j = 0; j < marketOrders.size(); j++)
                     {
-                        Object order = (marketOrders == null || j < 0 || j >= marketOrders.size() ? null : marketOrders.get(j));
+                        Map<String, Object> order = (marketOrders == null || j < 0 || j >= marketOrders.size() ? null : marketOrders.get(j));
                         String orderId = this.safeString(order, "id", "");
                         if (java.util.Objects.equals(orderId, id))
                         {
@@ -2671,7 +2671,7 @@ public class Whitebit extends WhitebitApi
         String marketType = this.safeString(market, "type");
         Boolean isLimitOrder = java.util.Objects.equals(type, "limit");
         Boolean isMarketOrder = java.util.Objects.equals(type, "market");
-        Double triggerPrice = this.safeNumberN(paramsOmitted, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "activation_price")), (Object) null);
+        Double triggerPrice = this.safeNumberN(paramsOmitted, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "activation_price")), null);
         Boolean isStopOrder = (!java.util.Objects.equals(triggerPrice, null));
         String timeInForce = this.safeStringUpper(paramsOmitted, "timeInForce");
         if ((!java.util.Objects.equals(timeInForce, null)) && (!java.util.Objects.equals(timeInForce, "GTC")) && (!java.util.Objects.equals(timeInForce, "IOC")) && (!java.util.Objects.equals(timeInForce, "PO")))
@@ -2800,7 +2800,7 @@ public class Whitebit extends WhitebitApi
             request.put("orderId", id);
         }
         // Handle amount vs total parameter based on order type and side
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "activationPrice")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "activationPrice")), null);
         Boolean isStopOrder = (!java.util.Objects.equals(triggerPrice, null));
         // Handle activation price for stop orders
         if (Boolean.TRUE.equals(isStopOrder))
@@ -5299,9 +5299,9 @@ public class Whitebit extends WhitebitApi
         return (long) ((this.milliseconds() - this.safeInteger(this.options, "timeDifference", 0)));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String version = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String accessibility = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
         Map<String, Object> publicHeaders = new HashMap<String, Object>() {{}};
@@ -5315,7 +5315,7 @@ public class Whitebit extends WhitebitApi
         String url = (apiUrl + pathWithParams);
         if (java.util.Objects.equals(accessibility, "public"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }
@@ -5329,7 +5329,7 @@ public class Whitebit extends WhitebitApi
             String nonce = String.valueOf(this.incrementingNonce());
             byte[] secret = this.encode(this.secret);
             String request = (((("/" + "api") + "/") + version) + pathWithParams);
-            Pair<Boolean, Map<String, Object>> nonceWindowrequestParamsVariable = this.handleOptionBoolAndParams((Map<String, Object>) (parameters), "sign", "nonceWindow", false);
+            Pair<Boolean, Map<String, Object>> nonceWindowrequestParamsVariable = this.handleOptionBoolAndParams(parameters, "sign", "nonceWindow", false);
             Boolean nonceWindow = nonceWindowrequestParamsVariable.first();
             Map<String, Object> requestParams = nonceWindowrequestParamsVariable.second();
             privateBody = this.json(this.extend(new HashMap<String, Object>() {{

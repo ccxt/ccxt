@@ -2010,7 +2010,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             maxDecimals = 8;
         }
-        Object subtractedValue = (maxDecimals - this.precisionFromString(this.safeString(market.get("precision"), "amount")));
+        Long subtractedValue = (maxDecimals - this.precisionFromString(this.safeString(market.get("precision"), "amount")));
         return this.decimalToPrecision(result, ROUND, subtractedValue, DECIMAL_PLACES, this.paddingMode);
     }
 
@@ -3439,7 +3439,7 @@ public class Hyperliquid extends HyperliquidApi
             put( "type", "" );
             put( "cancels", new ArrayList<Object>(Arrays.asList()) );
         }};
-        Object baseId = this.parseToNumeric(market.get("baseId"));
+        Number baseId = this.parseToNumeric(market.get("baseId"));
         if (!java.util.Objects.equals(clientOrderIds, null))
         {
             cancelAction.put("type", "cancelByCloid");
@@ -3455,7 +3455,7 @@ public class Hyperliquid extends HyperliquidApi
             cancelAction.put("type", "cancel");
             for (var i = 0; i < ids.size(); i++)
             {
-                Object o = this.parseToNumeric(this.safeString(ids, i));
+                Number o = this.parseToNumeric(this.safeString(ids, i));
                 cancelReq.add(new HashMap<String, Object>() {{
                     put( "a", baseId );
                     put( "o", o );
@@ -5604,7 +5604,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> market = this.market(symbol);
         Long asset = this.parseToInt(market.get("baseId"));
         Long szAbs = this.parseToInt(Precise.stringMul(this.amountToPrecision(symbol, amount), "1000000"));
-        Object sz = (((java.util.Objects.equals(type, "reduce")))) ? ((Object) (szAbs == null ? null : -szAbs)) : szAbs;
+        Long sz = (((java.util.Objects.equals(type, "reduce")))) ? (szAbs == null ? null : Long.valueOf(-szAbs)) : szAbs;
         Long nonce = this.incrementingNonce();
         Map<String, Object> updateAction = new HashMap<String, Object>() {{
             put( "type", "updateIsolatedMargin" );
@@ -6757,8 +6757,8 @@ public class Hyperliquid extends HyperliquidApi
         //         }
         //     }
         //
-        Object response = (this.privatePostExchange(this.extend(request, parameters))).join();
-        return (Map<String, Object>) response;
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        return response;
 
     }
 
@@ -6852,8 +6852,8 @@ public class Hyperliquid extends HyperliquidApi
         //         }
         //     }
         //
-        Object response = (this.privatePostExchange(this.extend(request, paramsVault))).join();
-        return (Map<String, Object>) response;
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, paramsVault))).join();
+        return response;
 
     }
 
@@ -7143,8 +7143,8 @@ public class Hyperliquid extends HyperliquidApi
         //         }
         //     }
         //
-        Object response = (this.privatePostExchange(this.extend(request, parameters))).join();
-        return (Map<String, Object>) response;
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        return response;
 
     }
 

@@ -535,11 +535,11 @@ public class Binance extends BinanceApi
         {
             Map<String, Object> parsedEvent = this.parseEvent(this.extend(new HashMap<String, Object>() {{}}, (rawTopics == null || i < 0 || i >= rawTopics.size() ? null : rawTopics.get(i))));
             result.add(parsedEvent);
-            List<Object> parsedMarkets = this.safeList(parsedEvent, "markets", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> parsedMarkets = this.safeList(parsedEvent, "markets", new ArrayList<Object>(Arrays.asList()));
             Integer parsedMarketsLength = parsedMarkets.size();
             for (var mi = 0; (parsedMarketsLength != null && mi < parsedMarketsLength); mi++)
             {
-                Object m = (parsedMarkets == null || mi < 0 || mi >= parsedMarkets.size() ? null : parsedMarkets.get(mi));
+                Map<String, Object> m = (parsedMarkets == null || mi < 0 || mi >= parsedMarkets.size() ? null : parsedMarkets.get(mi));
                 // prediction market rows are keyed by the unified 'market' handle
                 String handle = this.safeString(m, "market");
                 if (!java.util.Objects.equals(handle, null))
@@ -2294,7 +2294,7 @@ public class Binance extends BinanceApi
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> baseUrls = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
@@ -2304,7 +2304,7 @@ public class Binance extends BinanceApi
             baseUrl = this.safeString(baseUrls, "sapi", "");
         }
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         this.checkRequiredCredentials(true);
         Map<String, Object> extendedParams = this.extend(new HashMap<String, Object>() {{
             put( "timestamp", Binance.this.nonce() );

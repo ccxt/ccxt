@@ -442,10 +442,10 @@ public class Indodax extends IndodaxApi
         //     ]
         //
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        List<Object> rawMarkets = this.toArray(response);
+        List<Map<String, Object>> rawMarkets = this.toArray(response);
         for (var i = 0; i < rawMarkets.size(); i++)
         {
-            Object market = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            Map<String, Object> market = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
             String id = this.safeString(market, "id");
             String baseId = this.safeString(market, "traded_currency");
             String quoteId = this.safeString(market, "base_currency");
@@ -1651,7 +1651,7 @@ public class Indodax extends IndodaxApi
             h2kMap0.put("addressFrom", null);
             h2kMap0.put("address", this.safeString(transaction, "withdraw_address"));
             h2kMap0.put("addressTo", null);
-            h2kMap0.put("amount", this.safeNumberN(transaction, new ArrayList<Object>(Arrays.asList("amount", "withdraw_amount", "deposit_amount")), (Object) null));
+            h2kMap0.put("amount", this.safeNumberN(transaction, new ArrayList<Object>(Arrays.asList("amount", "withdraw_amount", "deposit_amount")), null));
             h2kMap0.put("type", (((java.util.Objects.equals(depositId, null)))) ? "withdraw" : "deposit");
             h2kMap0.put("currency", this.safeCurrencyCode(null, currency));
             h2kMap0.put("status", this.parseTransactionStatus(status));

@@ -1021,7 +1021,7 @@ public class Bullish extends BullishApi
         String expiryDatetime = null;
         Double contractSize = null;
         String optionType = null;
-        Object strike = null;
+        Number strike = null;
         Boolean margin = false;
         if (java.util.Objects.equals(type, "spot"))
         {
@@ -1693,7 +1693,7 @@ public class Bullish extends BullishApi
         Map<String, Object> requestUntil = requestUntilparamsUntilVariable.first();
         Map<String, Object> paramsUntil = requestUntilparamsUntilVariable.second();
         Long untilParam = this.safeInteger(requestUntil, "createdAtDatetime[lte]");
-        Object until = null;
+        Number until = null;
         if (!java.util.Objects.equals(untilParam, null))
         {
             until = untilParam;
@@ -1803,10 +1803,10 @@ public class Bullish extends BullishApi
         //     ]
         //
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
-        List<Object> result = this.toArray(response);
+        List<Map<String, Object>> result = this.toArray(response);
         for (var i = 0; i < result.size(); i++)
         {
-            Object entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
+            Map<String, Object> entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
             String datetime = this.safeString(entry, "updatedAtDatetime");
             HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
             mapLiteral3.put("info", entry);
@@ -1942,7 +1942,7 @@ public class Bullish extends BullishApi
     public Map<String, Object> handleSinceAndUntil(Long since, Map<String, Object> parameters, String sinceKey, String untilKey)
     {
         Long untilParam = this.safeInteger(parameters, "until");
-        Object until = null;
+        Long until = null;
         if (!java.util.Objects.equals(untilParam, null))
         {
             until = untilParam;
@@ -3613,12 +3613,12 @@ public class Bullish extends BullishApi
         }}, market);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        Object request = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> request = this.omit(parameters, this.extractParams(path));
         String endpoint = ("/" + this.implodeParams(path, parameters));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))

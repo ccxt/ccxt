@@ -367,10 +367,10 @@ public class Limitless extends LimitlessApi
                 mapLiteral1.put("query", q);
                 mapLiteral1.put("limit", limit);
                 Map<String, Object> response = (this.limitlessPublicGetMarketsSearch(this.extend(mapLiteral1, searchRest))).join();
-                List<Object> found = this.safeList(response, "markets", new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> found = this.safeList(response, "markets", new ArrayList<Object>(Arrays.asList()));
                 for (var j = 0; j < found.size(); j++)
                 {
-                    Object raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
+                    Map<String, Object> raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
                     String slug = this.safeString(raw, "slug");
                     if ((!java.util.Objects.equals(slug, null) && !java.util.Objects.equals(slug, "")) && !(seen.containsKey(slug)))
                     {
@@ -1026,12 +1026,12 @@ public class Limitless extends LimitlessApi
         Boolean hasEndDate = (!java.util.Objects.equals(endDate, null)) && (!java.util.Objects.equals(endDate, ""));
         Long endTimestamp = ((Boolean.TRUE.equals(hasEndDate))) ? this.parse8601(endDate) : null;
         List<Object> markets = new ArrayList<Object>(Arrays.asList());
-        List<Object> rawMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
         // aggregate 24h volume across the markets so sort by volume works
-        Object totalVolume = 0;
+        Number totalVolume = 0;
         for (var i = 0; i < rawMarkets.size(); i++)
         {
-            Object rawMarket = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            Map<String, Object> rawMarket = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
             // an already-parsed ccxt market row carries the unified 'market' handle + outcomes
             // with 'symbol' kept as a legacy fallback — don't run it through parseMarket again
             String marketSymbol = this.safeString2(rawMarket, "market", "symbol");
@@ -1043,7 +1043,7 @@ public class Limitless extends LimitlessApi
             {
                 markets.add(this.parseMarket(rawMarket));
             }
-            Object marketInfo = this.safeDict(rawMarket, "info", rawMarket);
+            Map<String, Object> marketInfo = (Map<String, Object>) this.safeDict(rawMarket, "info", rawMarket);
             // use volumeFormatted (human units) — the raw `volume` is 1e-6 fixed-point, which would
             // make the event volume 1,000,000x too big and useless for cross-venue ranking
             totalVolume = this.sum(totalVolume, this.safeNumber(marketInfo, "volumeFormatted", 0));
@@ -1387,7 +1387,7 @@ public class Limitless extends LimitlessApi
         // resolve the uncached outcomes first, then group by parent market to fetch each
         // market and book only once
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
-        Map<String, Object> outcomesBySlug = new HashMap<String, Object>() {{}};
+        Map<String, List<Map<String, Object>>> outcomesBySlug = new HashMap<String, List<Map<String, Object>>>();
         List<String> slugs = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < outcomes.size(); i++)
         {
@@ -1401,12 +1401,12 @@ public class Limitless extends LimitlessApi
             {
                 if (!java.util.Objects.equals(slug, null))
                 {
-                    outcomesBySlug.put(slug, new ArrayList<Object>(Arrays.asList()));
+                    outcomesBySlug.put(slug, new ArrayList<Map<String, Object>>());
                 }
                 slugs.add(slug);
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            List<Object> grouped = this.safeList(outcomesBySlug, slug, new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> grouped = (slug != null && outcomesBySlug.get(slug) != null ? outcomesBySlug.get(slug) : new ArrayList<Map<String, Object>>());
             grouped.add(outcomeObj);
             if (!java.util.Objects.equals(slug, null))
             {
@@ -1435,10 +1435,10 @@ public class Limitless extends LimitlessApi
                 put( "market", detail );
                 put( "book", book );
             }};
-            List<Object> grouped = this.safeList(outcomesBySlug, slug, new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> grouped = (slug != null && outcomesBySlug.get(slug) != null ? outcomesBySlug.get(slug) : new ArrayList<Map<String, Object>>());
             for (var j = 0; j < grouped.size(); j++)
             {
-                Map<String, Object> ticker = this.parsePredictionTicker(tickerInput, ((Map<String, Object>) (switch ((Object) ((grouped == null || j < 0 || j >= grouped.size() ? null : grouped.get(j)))) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v3 -> (Map<String, Object>) hx4J40v3; case Object hx4J40v3 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v3.getClass().getName()); })));
+                Map<String, Object> ticker = this.parsePredictionTicker(tickerInput, (grouped == null || j < 0 || j >= grouped.size() ? null : grouped.get(j)));
                 String symbolKey = this.safeString(ticker, "outcome");
                 if (!java.util.Objects.equals(symbolKey, null))
                 {
@@ -1503,11 +1503,11 @@ public class Limitless extends LimitlessApi
         //         "totalRows": 13
         //     }
         //
-        List<Object> rows = this.safeList(response, "events", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(response, "events", new ArrayList<Object>(Arrays.asList()));
         List<Object> filtered = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String rowTokenId = this.safeString(row, "tokenId");
             if ((!java.util.Objects.equals(tokenId, null)) && (!java.util.Objects.equals(rowTokenId, null)) && (!java.util.Objects.equals(rowTokenId, tokenId)))
             {
@@ -2570,7 +2570,7 @@ public class Limitless extends LimitlessApi
                     throw new InvalidOrder((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument")) ;
                 } else
                 {
-                    Object quoteAmount = this.parseToNumeric(Precise.stringMul(amountString, priceString));
+                    Number quoteAmount = this.parseToNumeric(Precise.stringMul(amountString, priceString));
                     Object costRequest = quoteAmount;
                     if (!java.util.Objects.equals(cost, null))
                     {
@@ -3525,10 +3525,10 @@ public class Limitless extends LimitlessApi
                 mapLiteral10.put("query", q);
                 mapLiteral10.put("limit", limit);
                 Map<String, Object> response = (this.limitlessPublicGetMarketsSearch(this.extend(mapLiteral10, rest))).join();
-                List<Object> found = this.safeList(response, "markets", new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> found = this.safeList(response, "markets", new ArrayList<Object>(Arrays.asList()));
                 for (var j = 0; j < found.size(); j++)
                 {
-                    Object raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
+                    Map<String, Object> raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
                     String rawSlug = this.safeString(raw, "slug");
                     if ((!java.util.Objects.equals(rawSlug, null) && !java.util.Objects.equals(rawSlug, "")) && !(seen.containsKey(rawSlug)))
                     {
@@ -3775,12 +3775,12 @@ public class Limitless extends LimitlessApi
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String baseUrl = this.safeString(this.urls.get("api"), apiGroup, this.safeString(this.urls.get("api"), "limitless", ""));
         String url = ("/" + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String querystring = this.urlencodeWithArrayRepeat(query);
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") && (!java.util.Objects.equals(querystring, "")))
         {

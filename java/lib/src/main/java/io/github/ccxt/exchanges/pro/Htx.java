@@ -2077,7 +2077,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             {
                 marginMode = defaultMarginMode;
             }
-            Object cache = this.safeValue(this.positionsByType, marginMode);
+            io.github.ccxt.ws.ArrayCache cache = this.safeValue(this.positionsByType, marginMode);
             if (java.util.Objects.equals(cache, null))
             {
                 cache = new ArrayCache.ArrayCacheBySymbolBySide();
@@ -2090,7 +2090,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             {
                 isolatedPositions.add(position);
             }
-            ((io.github.ccxt.ws.ArrayCache) cache).append(position);
+            cache.append(position);
         }
         Integer crossLength = crossPositions.size();
         if ((crossLength != null && crossLength > 0))

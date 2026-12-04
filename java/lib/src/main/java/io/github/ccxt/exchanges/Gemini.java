@@ -1396,9 +1396,9 @@ public class Gemini extends GeminiApi
     {
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-        Object tickerPromiseA = this.fetchTickerV1(symbol, parameters);
-        Object tickerPromiseB = this.fetchTickerV2(symbol, parameters);
-        var tickerAtickerBVariable = (CompletableFuture.allOf(((CompletableFuture<?>) tickerPromiseA), ((CompletableFuture<?>) tickerPromiseB)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) tickerPromiseA).join(), ((CompletableFuture<?>) tickerPromiseB).join())))).join();
+        CompletableFuture<?> tickerPromiseA = this.fetchTickerV1(symbol, parameters);
+        CompletableFuture<?> tickerPromiseB = this.fetchTickerV2(symbol, parameters);
+        var tickerAtickerBVariable = (CompletableFuture.allOf(tickerPromiseA, tickerPromiseB).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(tickerPromiseA.join(), tickerPromiseB.join())))).join();
         var tickerA = ((List<Object>) tickerAtickerBVariable).get(0);
         var tickerB = ((List<Object>) tickerAtickerBVariable).get(1);
         return this.deepExtend(tickerA, new HashMap<String, Object>() {{
@@ -2609,11 +2609,11 @@ public class Gemini extends GeminiApi
 
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String url = ("/" + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Map<String, Object> headersSigned = null;
         if (java.util.Objects.equals(apiName, "private"))
         {

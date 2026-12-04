@@ -1545,7 +1545,7 @@ public class P2b extends P2bApi
         }}, marketResolved);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String baseApiUrl = this.safeString(this.urls.get("api"), apiName);
@@ -1555,10 +1555,10 @@ public class P2b extends P2bApi
         }
         String baseUrl = baseApiUrl;
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            if (((Map<String, Object>)paramsOmitted).size() > 0)
+            if (paramsOmitted.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(paramsOmitted)));
             }

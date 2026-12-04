@@ -404,10 +404,10 @@ public class Bitbns extends BitbnsApi
         //     ]
         //
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        List<Object> rawMarkets = this.toArray(response);
+        List<Map<String, Object>> rawMarkets = this.toArray(response);
         for (var i = 0; i < rawMarkets.size(); i++)
         {
-            Object market = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            Map<String, Object> market = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
             String id = this.safeString(market, "id");
             String baseId = this.safeString(market, "base");
             String quoteId = this.safeString(market, "quote");

@@ -185,7 +185,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols")) ;
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        List<Object> markets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> markets = new ArrayList<Map<String, Object>>();
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < symbolsNormalized.size(); i++)
         {
@@ -229,7 +229,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             throw new ArgumentsRequired((this.id + " unWatchTradesForSymbols() requires a non-empty array of symbols")) ;
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        List<Object> markets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> markets = new ArrayList<Map<String, Object>>();
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < symbolsNormalized.size(); i++)
         {
@@ -319,7 +319,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols")) ;
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        List<Object> markets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> markets = new ArrayList<Map<String, Object>>();
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < symbolsNormalized.size(); i++)
         {
@@ -363,7 +363,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             throw new ArgumentsRequired((this.id + " unWatchOrderBookForSymbols() requires a non-empty array of symbols")) ;
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        List<Object> markets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> markets = new ArrayList<Map<String, Object>>();
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < symbolsNormalized.size(); i++)
         {
@@ -437,9 +437,9 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]")) ;
         }
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-        List<Object> markets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> markets = new ArrayList<Map<String, Object>>();
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
-        List<Object> subscriptionParams = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> subscriptionParams = new ArrayList<Map<String, Object>>();
         for (var i = 0; (symbolsLength != null && i < symbolsLength); i++)
         {
             List<Object> symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i, null);
@@ -512,9 +512,9 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             throw new ArgumentsRequired((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]")) ;
         }
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-        List<Object> markets = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> markets = new ArrayList<Map<String, Object>>();
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
-        List<Object> subscriptionParams = new ArrayList<Object>(Arrays.asList());
+        List<Map<String, Object>> subscriptionParams = new ArrayList<Map<String, Object>>();
         for (var i = 0; (symbolsLength != null && i < symbolsLength); i++)
         {
             List<Object> symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i, null);
@@ -1559,12 +1559,12 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         }};
     }
 
-    public CompletableFuture<Object> watchPublicMultiple(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
+    public CompletableFuture<Object> watchPublicMultiple(String streamType, List<Map<String, Object>> markets, List<?> messageHashes, List<Map<String, Object>> subscriptionParams, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(streamType, markets, messageHashes, subscriptionParams, parameters));
     }
 
-    private Object watchPublicMultipleCore(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
+    private Object watchPublicMultipleCore(String streamType, List<Map<String, Object>> markets, List<?> messageHashes, List<Map<String, Object>> subscriptionParams, Map<String, Object> parameters)
     {
 
         String url = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "subscriptions");
@@ -1575,10 +1575,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             boolean clientSubscription = (this.safeValue(client.subscriptions, messageHash)) != null;
             if (!clientSubscription)
             {
-                Map<String, Object> market = (Map<String, Object>) (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+                Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
                 Long id = this.requestId();
-                Object requestParams = (((java.util.Objects.equals(subscriptionParams, null)))) ? parameters : (subscriptionParams == null || i < 0 || i >= ((List<?>)subscriptionParams).size() ? null : ((List<?>)subscriptionParams).get(i));
-                Map<String, Object> request = this.createPublicSubscriptionRequest("subscribe", streamType, market, id, ((Map<String, Object>) (switch ((Object) (requestParams)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v2 -> (Map<String, Object>) hx4J40v2; case Object hx4J40v2 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v2.getClass().getName()); })));
+                Map<String, Object> requestParams = (((java.util.Objects.equals(subscriptionParams, null)))) ? parameters : (subscriptionParams == null || i < 0 || i >= subscriptionParams.size() ? null : subscriptionParams.get(i));
+                Map<String, Object> request = this.createPublicSubscriptionRequest("subscribe", streamType, market, id, requestParams);
                 String subscribeHash = ("subscribe:" + this.json(request.get("stream")));
                 boolean streamSubscription = (this.safeValue(client.subscriptions, subscribeHash)) != null;
                 if (!streamSubscription)
@@ -1623,12 +1623,12 @@ public class Nado extends io.github.ccxt.exchanges.Nado
 
     }
 
-    public CompletableFuture<Object> unWatchPublicMultiple(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
+    public CompletableFuture<Object> unWatchPublicMultiple(String streamType, List<Map<String, Object>> markets, List<?> messageHashes, List<Map<String, Object>> subscriptionParams, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.unWatchPublicMultipleCore(streamType, markets, messageHashes, subscriptionParams, parameters));
     }
 
-    private Object unWatchPublicMultipleCore(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
+    private Object unWatchPublicMultipleCore(String streamType, List<Map<String, Object>> markets, List<?> messageHashes, List<Map<String, Object>> subscriptionParams, Map<String, Object> parameters)
     {
 
         String url = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "subscriptions");
@@ -1638,8 +1638,8 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             String messageHash = this.safeString(messageHashes, i, "");
             Long id = this.requestId();
             String unsubscribeHash = ("unsubscribe:" + messageHash);
-            Object requestParams = (((java.util.Objects.equals(subscriptionParams, null)))) ? parameters : (subscriptionParams == null || i < 0 || i >= ((List<?>)subscriptionParams).size() ? null : ((List<?>)subscriptionParams).get(i));
-            Map<String, Object> request = this.createPublicSubscriptionRequest("unsubscribe", streamType, ((Map<String, Object>) (switch ((Object) ((markets == null || i < 0 || i >= markets.size() ? null : markets.get(i)))) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v1 -> (Map<String, Object>) hx4J40v1; case Object hx4J40v1 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v1.getClass().getName()); })), id, ((Map<String, Object>) (switch ((Object) (requestParams)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+            Map<String, Object> requestParams = (((java.util.Objects.equals(subscriptionParams, null)))) ? parameters : (subscriptionParams == null || i < 0 || i >= subscriptionParams.size() ? null : subscriptionParams.get(i));
+            Map<String, Object> request = this.createPublicSubscriptionRequest("unsubscribe", streamType, (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i)), id, requestParams);
             Map<String, Object> subscription = new HashMap<String, Object>() {{
                 put( "id", id );
                 put( "messageHash", messageHash );

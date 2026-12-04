@@ -960,7 +960,7 @@ public class Polymarket extends PolymarketApi
     public List<Object> parseEventToMarkets(Map<String, Object> eventVar)
     {
         String eventSlug = this.safeString(eventVar, "slug", this.safeString(eventVar, "id"));
-        List<Object> rawMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         //
         // {
@@ -1050,7 +1050,7 @@ public class Polymarket extends PolymarketApi
         //
         for (var mi = 0; mi < rawMarkets.size(); mi++)
         {
-            Object market = (rawMarkets == null || mi < 0 || mi >= rawMarkets.size() ? null : rawMarkets.get(mi));
+            Map<String, Object> market = (rawMarkets == null || mi < 0 || mi >= rawMarkets.size() ? null : rawMarkets.get(mi));
             String conditionId = this.safeString(market, "conditionId");
             String marketId = this.safeString(market, "id");
             String marketSlug = this.safeString(market, "slug", conditionId);
@@ -1467,7 +1467,7 @@ public class Polymarket extends PolymarketApi
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
-        Map<String, Object> outcomesByTokenId = new HashMap<String, Object>() {{}};
+        Map<String, Map<String, Object>> outcomesByTokenId = new HashMap<String, Map<String, Object>>();
         List<String> tokenIds = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < outcomes.size(); i++)
         {
@@ -1500,18 +1500,18 @@ public class Polymarket extends PolymarketApi
             List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)));
             List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
             Object midpoints = (responses == null || 1 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(1));
-            List<Object> books = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> books = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
             Map<String,Object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, new ArrayList<Object>(Arrays.asList())), "token_id");
             Integer booksLength = books.size();
             for (var i = 0; (booksLength != null && i < booksLength); i++)
             {
-                Object book = (books == null || i < 0 || i >= books.size() ? null : books.get(i));
+                Map<String, Object> book = (books == null || i < 0 || i >= books.size() ? null : books.get(i));
                 String tokenId = this.safeString(book, "asset_id");
                 if ((java.util.Objects.equals(tokenId, null)) || !(outcomesByTokenId.containsKey(tokenId)))
                 {
                     continue;
                 }
-                Object outcomeObj = (outcomesByTokenId == null || tokenId == null ? null : outcomesByTokenId.get(tokenId));
+                Map<String, Object> outcomeObj = (outcomesByTokenId == null || tokenId == null ? null : outcomesByTokenId.get(tokenId));
                 String mid = this.safeString(midpoints, tokenId);
                 Map<String, Object> tickerInput = new HashMap<String, Object>();
                 tickerInput.put("midpoint", new HashMap<String, Object>() {{
@@ -1519,7 +1519,7 @@ public class Polymarket extends PolymarketApi
                     }});
                 tickerInput.put("book", book);
                 tickerInput.put("lastTrade", this.safeDict(lastTradesByTokenId, tokenId, new HashMap<String, Object>() {{}}));
-                Map<String, Object> ticker = this.parsePredictionTicker(tickerInput, ((Map<String, Object>) (switch ((Object) (outcomeObj)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+                Map<String, Object> ticker = this.parsePredictionTicker(tickerInput, outcomeObj);
                 String symbolKey = this.safeString(ticker, "outcome", tokenId);
                 result.put(symbolKey, ticker);
             }
@@ -2374,7 +2374,7 @@ public class Polymarket extends PolymarketApi
         Double size = this.safeNumber(position, "size", null);
         Double entryPrice = this.safeNumber(position, "avgPrice", null);
         Double curPrice = this.safeNumber(position, "currentPrice", null);
-        Object notional = null;
+        Double notional = null;
         if ((!java.util.Objects.equals(size, null)) && (!java.util.Objects.equals(curPrice, null)))
         {
             notional = ((size == null || curPrice == null) ? null : (((double) size) * ((double) curPrice)));

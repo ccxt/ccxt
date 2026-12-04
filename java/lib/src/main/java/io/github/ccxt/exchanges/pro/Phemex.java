@@ -646,7 +646,7 @@ public class Phemex extends io.github.ccxt.exchanges.Phemex
             put( "params", new ArrayList<Object>(Arrays.asList()) );
         }};
         Map<String,Object> request = this.deepExtend(subscribe, parameters);
-        Object ticker = (this.watchMultiple(url, messageHashes, request, messageHashes, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1518,7 +1518,7 @@ public class Phemex extends io.github.ccxt.exchanges.Phemex
             }
         } else
         {
-            List<Object> updates = this.safeList(message, "orders_p", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> updates = this.safeList(message, "orders_p", new ArrayList<Object>(Arrays.asList()));
             Integer updatesLength = updates.size();
             if (java.util.Objects.equals(updatesLength, 0))
             {
@@ -1526,14 +1526,14 @@ public class Phemex extends io.github.ccxt.exchanges.Phemex
             }
             for (var i = 0; (updatesLength != null && i < updatesLength); i++)
             {
-                Object update = (updates == null || i < 0 || i >= updates.size() ? null : updates.get(i));
+                Map<String, Object> update = (updates == null || i < 0 || i >= updates.size() ? null : updates.get(i));
                 String action = this.safeString(update, "action");
                 if ((!java.util.Objects.equals(action, null)) && (!java.util.Objects.equals(action, "Cancel")))
                 {
                     // order + trade info together
                     trades.add(update);
                 }
-                Order parsedOrder = this.parseWSSwapOrder((Map<String, Object>) (update), null);
+                Order parsedOrder = this.parseWSSwapOrder(update, null);
                 parsedOrders.add(parsedOrder);
             }
         }

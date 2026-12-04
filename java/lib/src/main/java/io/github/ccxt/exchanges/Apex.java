@@ -1452,10 +1452,10 @@ public class Apex extends ApexApi
         //
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> resultList = this.safeList(data, "historyFunds", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> resultList = this.safeList(data, "historyFunds", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < resultList.size(); i++)
         {
-            Object entry = (resultList == null || i < 0 || i >= resultList.size() ? null : resultList.get(i));
+            Map<String, Object> entry = (resultList == null || i < 0 || i >= resultList.size() ? null : resultList.get(i));
             Long timestamp = this.safeInteger(entry, "fundingTimestamp");
             String marketId = this.safeString(entry, "symbol");
             rates.add(new HashMap<String, Object>() {{
@@ -1929,7 +1929,7 @@ public class Apex extends ApexApi
         {
             String formattedUint32 = "4294967295";
             String zkSignAccountId = Precise.stringMod(accountId, formattedUint32);
-            Object expireTime = (timestampSeconds + ((3600L * 24L) * 28L));
+            Long expireTime = (timestampSeconds + ((3600L * 24L) * 28L));
             Map<String, Object> orderToSign = new HashMap<String, Object>() {{
                 put( "zkAccountId", zkSignAccountId );
                 put( "receiverAddress", ethAddress );

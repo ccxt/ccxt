@@ -642,11 +642,11 @@ public class Predictfun extends PredictfunApi
         {
             Map<String, Object> parsedEvent = this.parseEvent(this.extend(new HashMap<String, Object>() {{}}, (rawTopics == null || i < 0 || i >= rawTopics.size() ? null : rawTopics.get(i))));
             result.add(parsedEvent);
-            List<Object> parsedMarkets = this.safeList(parsedEvent, "markets", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> parsedMarkets = this.safeList(parsedEvent, "markets", new ArrayList<Object>(Arrays.asList()));
             Integer parsedMarketsLength = parsedMarkets.size();
             for (var mi = 0; (parsedMarketsLength != null && mi < parsedMarketsLength); mi++)
             {
-                Object m = (parsedMarkets == null || mi < 0 || mi >= parsedMarkets.size() ? null : parsedMarkets.get(mi));
+                Map<String, Object> m = (parsedMarkets == null || mi < 0 || mi >= parsedMarkets.size() ? null : parsedMarkets.get(mi));
                 // prediction market rows are keyed by the unified 'market' handle
                 String handle = this.safeString(m, "market");
                 if (!java.util.Objects.equals(handle, null))
@@ -794,11 +794,11 @@ public class Predictfun extends PredictfunApi
             // a term can match a market whose category row is not in the response - those rows are
             // the other half of the payload and would otherwise be dropped, so bucket them by the
             // categorySlug they carry
-            List<Object> rawMarkets = this.safeList(data, "markets", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> rawMarkets = this.safeList(data, "markets", new ArrayList<Object>(Arrays.asList()));
             Integer rawMarketsLength = rawMarkets.size();
             for (var mi = 0; (rawMarketsLength != null && mi < rawMarketsLength); mi++)
             {
-                Object rawMarket = (rawMarkets == null || mi < 0 || mi >= rawMarkets.size() ? null : rawMarkets.get(mi));
+                Map<String, Object> rawMarket = (rawMarkets == null || mi < 0 || mi >= rawMarkets.size() ? null : rawMarkets.get(mi));
                 String marketSlug = this.safeString(rawMarket, "categorySlug");
                 if (!java.util.Objects.equals(marketSlug, null))
                 {
@@ -1285,13 +1285,13 @@ public class Predictfun extends PredictfunApi
             put( "amount", 0.01 );
             put( "price", pricePrecision );
         }};
-        List<Object> rawOutcomes = this.safeList(rawMarket, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawOutcomes = this.safeList(rawMarket, "outcomes", new ArrayList<Object>(Arrays.asList()));
         List<Object> outcomes = new ArrayList<Object>(Arrays.asList());
         String resolvedOutcomeRaw = null;
         Integer rawOutcomesLength = rawOutcomes.size();
         for (var oi = 0; (rawOutcomesLength != null && oi < rawOutcomesLength); oi++)
         {
-            Object rawOutcome = (rawOutcomes == null || oi < 0 || oi >= rawOutcomes.size() ? null : rawOutcomes.get(oi));
+            Map<String, Object> rawOutcome = (rawOutcomes == null || oi < 0 || oi >= rawOutcomes.size() ? null : rawOutcomes.get(oi));
             // a label can carry a formatted price ("$1,800+"), and it goes into the outcome
             // handle verbatim - strip the same formatting the title gets
             String rawLabel = this.safeStringUpper(rawOutcome, "name", "");
@@ -1590,13 +1590,13 @@ public class Predictfun extends PredictfunApi
         //
         Map<String, Object> info = this.safeDict(market, "info", new HashMap<String, Object>() {{}});
         Long indexSet = this.safeInteger(info, "indexSet");
-        List<Object> rawOutcomes = this.safeList(ticker, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawOutcomes = this.safeList(ticker, "outcomes", new ArrayList<Object>(Arrays.asList()));
         Integer rawOutcomesLength = rawOutcomes.size();
-        Object rawOutcome = new HashMap<String, Object>() {{}};
+        Map<String, Object> rawOutcome = new HashMap<String, Object>() {{}};
         Boolean outcomeFound = false;
         for (var i = 0; (rawOutcomesLength != null && i < rawOutcomesLength); i++)
         {
-            Object candidate = (rawOutcomes == null || i < 0 || i >= rawOutcomes.size() ? null : rawOutcomes.get(i));
+            Map<String, Object> candidate = (rawOutcomes == null || i < 0 || i >= rawOutcomes.size() ? null : rawOutcomes.get(i));
             Long candidateIndexSet = this.safeInteger(candidate, "indexSet");
             if (java.util.Objects.equals(candidateIndexSet, indexSet))
             {
@@ -1684,7 +1684,7 @@ public class Predictfun extends PredictfunApi
         // since is applied client side by parsePredictionTrades
         Map<String, Object> response = (this.predictfunGetV1OrdersMatches(this.extend(request, query))).join();
         // the venue answers with the shape documented in fetchTrades below
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         String wallet = signerAddress.toLowerCase();
         // a settlement names one taker and several makers, and the wallet may sit on either side,
         // so the legs it signed are the ones to report - a self trade legitimately yields two rows
@@ -1692,7 +1692,7 @@ public class Predictfun extends PredictfunApi
         Integer dataLength = data.size();
         for (var i = 0; (dataLength != null && i < dataLength); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             Map<String, Object> taker = this.safeDict(entry, "taker", new HashMap<String, Object>() {{}});
             String takerSigner = this.safeStringLower(taker, "signer");
             if (java.util.Objects.equals(takerSigner, wallet))
@@ -1706,11 +1706,11 @@ public class Predictfun extends PredictfunApi
                     put( "partyToParse", takerParty );
                 }}));
             }
-            List<Object> makers = this.safeList(entry, "makers", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> makers = this.safeList(entry, "makers", new ArrayList<Object>(Arrays.asList()));
             Integer makersLength = makers.size();
             for (var j = 0; (makersLength != null && j < makersLength); j++)
             {
-                Object maker = (makers == null || j < 0 || j >= makers.size() ? null : makers.get(j));
+                Map<String, Object> maker = (makers == null || j < 0 || j >= makers.size() ? null : makers.get(j));
                 String makerSigner = this.safeStringLower(maker, "signer");
                 if (java.util.Objects.equals(makerSigner, wallet))
                 {
@@ -1805,7 +1805,7 @@ public class Predictfun extends PredictfunApi
             Map<String, Object> takerOutcome = this.safeDict(taker, "outcome", new HashMap<String, Object>() {{}});
             Long takerIndexSet = this.safeInteger(takerOutcome, "indexSet");
             Long outcomeIndexSet = this.safeInteger(info, "indexSet");
-            Object partyToParse = this.safeDict(entry, "taker", new HashMap<String, Object>() {{}});
+            Map<String, Object> partyToParse = this.safeDict(entry, "taker", new HashMap<String, Object>() {{}});
             if (java.util.Objects.equals(takerIndexSet, outcomeIndexSet))
             {
                 // a public print carries no takerOrMaker: the unified fetchTrades contract allows
@@ -1822,7 +1822,7 @@ public class Predictfun extends PredictfunApi
                 flattenTrades.add(this.extend(entry, mapLiteral5));
             } else
             {
-                List<Object> makers = this.safeList(entry, "makers", new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> makers = this.safeList(entry, "makers", new ArrayList<Object>(Arrays.asList()));
                 Integer makersLength = makers.size();
                 Map<String, Object> makerParty = new HashMap<String, Object>() {{
                     put( "role", "maker" );
@@ -1830,7 +1830,7 @@ public class Predictfun extends PredictfunApi
                 }};
                 for (var j = 0; (makersLength != null && j < makersLength); j++)
                 {
-                    Object maker = (makers == null || j < 0 || j >= makers.size() ? null : makers.get(j));
+                    Map<String, Object> maker = (makers == null || j < 0 || j >= makers.size() ? null : makers.get(j));
                     Map<String, Object> makerOutcome = this.safeDict(maker, "outcome", new HashMap<String, Object>() {{}});
                     Long makerIndexSet = this.safeInteger(makerOutcome, "indexSet");
                     if (java.util.Objects.equals(makerIndexSet, outcomeIndexSet))
@@ -4494,7 +4494,7 @@ public class Predictfun extends PredictfunApi
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         // the venue authenticates every endpoint, so the key is required up front rather than
         // per access level - a key-less request is answered with a 401 by the API gateway.
@@ -4509,10 +4509,10 @@ public class Predictfun extends PredictfunApi
         Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
         String baseUrl = this.safeString(baseUrls, apiGroup, ((String)baseUrls.get("predictfun")));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }

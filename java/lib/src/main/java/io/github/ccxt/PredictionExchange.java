@@ -753,11 +753,11 @@ public Map<String, Object> describe()
         // prediction market rows carry only the unified `market` handle — `symbol` is
         // deprecated there. the base indexer keys this.markets/this.symbols by 'symbol',
         // so alias the handle onto a shallow copy per row; the caller's rows stay symbol-free
-        List<Object> marketsList = this.toArray(markets);
+        List<Map<String, Object>> marketsList = this.toArray(markets);
         List<Object> aliased = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < marketsList.size(); i++)
         {
-            Object row = (marketsList == null || i < 0 || i >= marketsList.size() ? null : marketsList.get(i));
+            Map<String, Object> row = (marketsList == null || i < 0 || i >= marketsList.size() ? null : marketsList.get(i));
             Map<String, Object> copy = this.extend(new HashMap<String, Object>() {{}}, row);
             copy.put("symbol", PredictionExchange.this.safeString2(row, "market", "symbol"));
             aliased.add(copy);
@@ -872,11 +872,11 @@ public Map<String, Object> describe()
         {
             this.markets = this.createSafeDictionary();
         }
-        List<Object> markets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
         Integer marketsLength = markets.size();
         for (var i = 0; (marketsLength != null && i < marketsLength); i++)
         {
-            Object m = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> m = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String marketHandle = this.safeString2(m, "market", "symbol");
             if (!java.util.Objects.equals(marketHandle, null))
             {

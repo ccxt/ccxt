@@ -2874,7 +2874,7 @@ public class Poloniex extends PoloniexApi
             return this.parseOrder(this.safeDict(raw, "data", new HashMap<String, Object>() {{}}), null);
         }
         String clientOrderId = this.safeString(parameters, "clientOrderId");
-        Object idValue = (((!java.util.Objects.equals(clientOrderId, null)))) ? clientOrderId : id;
+        String idValue = (((!java.util.Objects.equals(clientOrderId, null)))) ? clientOrderId : id;
         request.put("id", idValue);
         Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", null);
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("clientOrderId", "trigger", "stop")));

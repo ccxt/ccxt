@@ -293,7 +293,7 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit
             put( "id", Deribit.this.requestId() );
         }};
         Map<String,Object> request = this.deepExtend(message, paramsOmitted);
-        Object newTickers = (this.watchMultiple(url, channels, request, channels, request)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchMultiple(url, channels, request, channels, request)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -387,7 +387,7 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit
             put( "id", Deribit.this.requestId() );
         }};
         Map<String,Object> request = this.deepExtend(message, parameters);
-        Object newTickers = (this.watchMultiple(url, channels, request, channels, request)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchMultiple(url, channels, request, channels, request)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};

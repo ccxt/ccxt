@@ -611,11 +611,11 @@ public class Sxbet extends SxbetApi
         {
             String fixtureId = (order == null || i < 0 || i >= order.size() ? null : order.get(i));
             Map<String, Object> eventVar = this.parseEvent(fixtureId, (grouped == null || fixtureId == null ? null : grouped.get(fixtureId)));
-            List<Object> evMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> evMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
             Integer evMarketsLength = evMarkets.size();
             for (var j = 0; (evMarketsLength != null && j < evMarketsLength); j++)
             {
-                Object m = (evMarkets == null || j < 0 || j >= evMarkets.size() ? null : evMarkets.get(j));
+                Map<String, Object> m = (evMarkets == null || j < 0 || j >= evMarkets.size() ? null : evMarkets.get(j));
                 String marketKey = this.safeString(m, "market", "");
                 ((Map<Object, Object>) (Map<?, ?>) this.markets).put(marketKey, m);
             }
@@ -2001,7 +2001,7 @@ public class Sxbet extends SxbetApi
         Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("status")));
         Map<String, Object> response = (this.sxbetPrivateGetPositionsV3(this.extend(request, rest))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rawPositions = this.safeList(data, "positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawPositions = this.safeList(data, "positions", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         Integer rawPositionsLength = rawPositions.size();
         for (var i = 0; (rawPositionsLength != null && i < rawPositionsLength); i++)

@@ -237,7 +237,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
             put( "method", "SUBSCRIBE" );
             put( "params", subscriptionArgs );
         }};
-        Object newTicker = (this.watchMultiple(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes, null)).join();
+        Map<String, Object> newTicker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -428,7 +428,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
             put( "method", "SUBSCRIBE" );
             put( "params", subscriptionArgs );
         }};
-        Object newTicker = (this.watchMultiple(url, messageHashes, this.extend(request, paramsOmitted), messageHashes, null)).join();
+        Map<String, Object> newTicker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, paramsOmitted), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -649,7 +649,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
             put( "method", "SUBSCRIBE" );
             put( "params", subscriptionArgs );
         }};
-        Object newTicker = (this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, null)).join();
+        Map<String, Object> newTicker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1921,11 +1921,11 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         Map<String, Object> balance = this.safeDict(this.balance, accountType, new HashMap<String, Object>() {{}});
         balance.put("info", message);
         Map<String, Object> messageValue = (Map<String, Object>) this.safeDict(message, "a", message);
-        List<Object> B = this.safeList(messageValue, "B", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> B = this.safeList(messageValue, "B", new ArrayList<Object>(Arrays.asList()));
         String wallet = this.safeString(this.options, "wallet", "wb");
         for (var i = 0; i < B.size(); i++)
         {
-            Object entry = (B == null || i < 0 || i >= B.size() ? null : B.get(i));
+            Map<String, Object> entry = (B == null || i < 0 || i >= B.size() ? null : B.get(i));
             String currencyId = this.safeString(entry, "a");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();

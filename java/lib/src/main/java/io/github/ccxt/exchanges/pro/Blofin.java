@@ -499,7 +499,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
             }});
         }
         Map<String, Object> request = this.getSubscriptionRequest(args);
-        Object ticker = (this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};
@@ -811,7 +811,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         if (!java.util.Objects.equals(symbol, null))
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            return (this.watchOrdersForSymbols(((List<String>) (switch ((Object) (new ArrayList<Object>(Arrays.asList(this.symbol(symbol))))) { case null -> (List<String>) null; case List<?> hx4J40v0 -> (List<String>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a list of strings, got " + hx4J40v0.getClass().getName()); })), since, limit, parameters)).join();
+            return (this.watchOrdersForSymbols(new ArrayList<String>(Arrays.asList(this.symbol(symbol))), since, limit, parameters)).join();
         }
         return (this.watchOrdersForSymbols(new ArrayList<String>(Arrays.asList()), since, limit, parameters)).join();
 

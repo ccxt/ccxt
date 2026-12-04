@@ -1017,11 +1017,11 @@ public class Digifinex extends DigifinexApi
         //         "code":0
         //     }
         //
-        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String id = this.safeString(market, "market");
             if (java.util.Objects.equals(id, null))
             {
@@ -4518,11 +4518,11 @@ public class Digifinex extends DigifinexApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> result = this.safeList(data, "funding_rates", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> result = this.safeList(data, "funding_rates", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < result.size(); i++)
         {
-            Object entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
+            Map<String, Object> entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
             String marketId = this.safeString(data, "instrument_id");
             String symbolInner = this.safeSymbol(marketId, null, null, null);
             Long timestamp = this.safeInteger(entry, "time");

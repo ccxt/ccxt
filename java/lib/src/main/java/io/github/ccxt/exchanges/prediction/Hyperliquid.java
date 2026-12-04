@@ -1704,7 +1704,7 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> response = (this.privatePostExchange(request)).join();
         Map<String, Object> innerResponse = this.safeDict(response, "response", null);
         Map<String, Object> data = this.safeDict(innerResponse, "data", null);
-        List<Object> statuses = this.safeList(data, "statuses", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> statuses = this.safeList(data, "statuses", new ArrayList<Object>(Arrays.asList()));
         String outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
         Object requestIds = ids;
         if (!java.util.Objects.equals(clientOrderIds, null))
@@ -1714,7 +1714,7 @@ public class Hyperliquid extends HyperliquidApi
         List<Object> orders = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < statuses.size(); i++)
         {
-            Object status = (statuses == null || i < 0 || i >= statuses.size() ? null : statuses.get(i));
+            Map<String, Object> status = (statuses == null || i < 0 || i >= statuses.size() ? null : statuses.get(i));
             String error = this.safeString(status, "error");
             if (!java.util.Objects.equals(error, null))
             {
@@ -2265,7 +2265,7 @@ public class Hyperliquid extends HyperliquidApi
         // outcome cache (hyperliquid re-assigns outcome ids over time; a fresh fetch could
         // disagree with a previously warmed cache within the same session)
         Object marketsDict = (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-        List<Object> marketValues = this.toArray(marketsDict);
+        List<Map<String, Object>> marketValues = this.toArray(marketsDict);
         // Group markets by parentSymbol
         Map<String, Object> groupMap = new HashMap<String, Object>() {{}};
         if (java.util.Objects.equals(queries, null))
@@ -2281,7 +2281,7 @@ public class Hyperliquid extends HyperliquidApi
         Integer lowerQueriesLength = lowerQueries.size();
         for (var i = 0; i < marketValues.size(); i++)
         {
-            Object mkt = (marketValues == null || i < 0 || i >= marketValues.size() ? null : marketValues.get(i));
+            Map<String, Object> mkt = (marketValues == null || i < 0 || i >= marketValues.size() ? null : marketValues.get(i));
             if (!Boolean.TRUE.equals(this.safeBool(mkt, "prediction", false)))
             {
                 continue;

@@ -1558,10 +1558,10 @@ public class Mexc extends MexcApi
         String id = this.safeString(rawCurrency, "coin");
         String code = this.safeCurrencyCode(id, null);
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        List<Object> chains = this.safeList(rawCurrency, "networkList", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(rawCurrency, "networkList", new ArrayList<Object>(Arrays.asList()));
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String networkId = this.safeString2(chain, "netWork", "network");
             String network = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(network, null))
@@ -1627,9 +1627,9 @@ public class Mexc extends MexcApi
         {
             (this.loadTimeDifference(new HashMap<String, Object>() {{}})).join();
         }
-        Object spotMarketPromise = this.fetchSpotMarkets(parameters);
-        Object swapMarketPromise = this.fetchSwapMarkets(parameters);
-        var spotMarketswapMarketVariable = (CompletableFuture.allOf(((CompletableFuture<?>) spotMarketPromise), ((CompletableFuture<?>) swapMarketPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) spotMarketPromise).join(), ((CompletableFuture<?>) swapMarketPromise).join())))).join();
+        CompletableFuture<?> spotMarketPromise = this.fetchSpotMarkets(parameters);
+        CompletableFuture<?> swapMarketPromise = this.fetchSwapMarkets(parameters);
+        var spotMarketswapMarketVariable = (CompletableFuture.allOf(spotMarketPromise, swapMarketPromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(spotMarketPromise.join(), swapMarketPromise.join())))).join();
         var spotMarket = ((List<Object>) spotMarketswapMarketVariable).get(0);
         var swapMarket = ((List<Object>) spotMarketswapMarketVariable).get(1);
         return this.arrayConcat(spotMarket, swapMarket);
@@ -1696,11 +1696,11 @@ public class Mexc extends MexcApi
         // Notes:
         // - 'quoteAssetPrecision' & 'baseAssetPrecision' are not currency's real blockchain precision (to view currency's actual individual precision, refer to fetchCurrencies() method).
         //
-        List<Object> data = this.safeList(response, "symbols", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "symbols", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String id = this.safeString(market, "symbol");
             String baseId = this.safeString(market, "baseAsset");
             String quoteId = this.safeString(market, "quoteAsset");
@@ -1842,11 +1842,11 @@ public class Mexc extends MexcApi
         //         ]
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String id = this.safeString(market, "symbol");
             String baseId = this.safeString(market, "baseCoin");
             String quoteId = this.safeString(market, "quoteCoin");
@@ -4585,11 +4585,11 @@ public class Mexc extends MexcApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Map<String, Object> response = (this.fetchAccountHelper(marketType, query)).join();
-        List<Object> data = this.safeList(response, "balances", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "balances", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object account = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> account = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String currencyId = this.safeString2(account, "asset", "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             result.add(new HashMap<String, Object>() {{
@@ -5150,13 +5150,13 @@ public class Mexc extends MexcApi
         request.put("positionId", positionId);
         request.put("amount", amount);
         request.put("type", addOrReduce);
-        Object response = (this.contractPrivatePostPositionChangeMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPrivatePostPositionChangeMargin(this.extend(request, parameters))).join();
         //
         //     {
         //         "success": true,
         //         "code": 0
         //     }
-        return (Map<String, Object>) response;
+        return response;
 
     }
 
@@ -5324,11 +5324,11 @@ public class Mexc extends MexcApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> resultList = this.safeList(data, "resultList", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> resultList = this.safeList(data, "resultList", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < resultList.size(); i++)
         {
-            Object entry = (resultList == null || i < 0 || i >= resultList.size() ? null : resultList.get(i));
+            Map<String, Object> entry = (resultList == null || i < 0 || i >= resultList.size() ? null : resultList.get(i));
             Long timestamp = this.safeInteger(entry, "settleTime");
             HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
             mapLiteral9.put("info", entry);
@@ -5576,11 +5576,11 @@ public class Mexc extends MexcApi
         //    }
         //
         Map<String, Object> data = this.safeDict(response, "data", null);
-        List<Object> result = this.safeList(data, "resultList", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> result = this.safeList(data, "resultList", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < result.size(); i++)
         {
-            Object entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
+            Map<String, Object> entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
             String marketId = this.safeString(entry, "symbol");
             String symbolInner = this.safeSymbol(marketId, null, null, null);
             Long timestamp = this.safeInteger(entry, "settleTime");

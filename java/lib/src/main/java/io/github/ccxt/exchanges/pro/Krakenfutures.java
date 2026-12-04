@@ -1162,7 +1162,7 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
         // no longer open on the venue - it filled or was cancelled while we were
         // disconnected. the snapshot does not say which, so mark it canceled
         // instead of leaving it open in the cache forever
-        List<Object> cachedSymbols = ((List<Object>) switch ((Object)(((io.github.ccxt.ws.ArrayCache)cachedOrders).hashmap)) { case Map<?, ?> j39v1 -> { synchronized (j39v1) { yield new ArrayList<Object>(j39v1.keySet()); } } case null, default -> new ArrayList<Object>(); });
+        List<Object> cachedSymbols = (cachedOrders == null ? new ArrayList<Object>() : new ArrayList<Object>(((io.github.ccxt.ws.ArrayCache)cachedOrders).hashmap.keySet()));
         for (var i = 0; i < cachedSymbols.size(); i++)
         {
             String cachedSymbol = (String) (cachedSymbols == null || i < 0 || i >= cachedSymbols.size() ? null : cachedSymbols.get(i));

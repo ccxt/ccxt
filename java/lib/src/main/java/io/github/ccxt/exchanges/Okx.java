@@ -3246,12 +3246,12 @@ public class Okx extends OkxApi
         String method = methodparamsMethodVariable.first();
         Map<String, Object> paramsMethod = methodparamsMethodVariable.second();
         Integer defaultLimit = (((java.util.Objects.equals(method, "publicGetMarketBooksFull")))) ? 5000 : 100;
-        Object requestedLimit = (((java.util.Objects.equals(limit, null)))) ? defaultLimit : limit;
+        Number requestedLimit = (((java.util.Objects.equals(limit, null)))) ? defaultLimit : limit;
         // the rpi book hard-errors with 51000 "Parameter sz error." above 400,
         // including the 5000 that publicGetMarketBooksFull defaults to
         Boolean isFullBook = (java.util.Objects.equals(method, "publicGetMarketBooksFull"));
         Boolean largeLimit = ((java.util.Objects.equals(limit, null)) && Boolean.TRUE.equals(isFullBook)) || ((!java.util.Objects.equals(limit, null)) && ((limit > 400)));
-        Object limitResolved = (((Boolean.TRUE.equals(rpi) && Boolean.TRUE.equals(largeLimit)))) ? 400 : requestedLimit;
+        Number limitResolved = (((Boolean.TRUE.equals(rpi) && Boolean.TRUE.equals(largeLimit)))) ? 400 : requestedLimit;
         request.put("sz", limitResolved); // max 400
         Map<String, Object> response = null;
         if (Boolean.TRUE.equals(rpi))
@@ -5908,10 +5908,10 @@ public class Okx extends OkxApi
         Double stopLossPrice = this.safeNumber2(order, "slTriggerPx", "slOrdPx", null);
         Double takeProfitPrice = this.safeNumber2(order, "tpTriggerPx", "tpOrdPx", null);
         // regular orders carry attached sl/tp inside attachAlgoOrds
-        List<Object> attachAlgoOrds = this.safeList(order, "attachAlgoOrds", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> attachAlgoOrds = this.safeList(order, "attachAlgoOrds", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < attachAlgoOrds.size(); i++)
         {
-            Object attached = (attachAlgoOrds == null || i < 0 || i >= attachAlgoOrds.size() ? null : attachAlgoOrds.get(i));
+            Map<String, Object> attached = (attachAlgoOrds == null || i < 0 || i >= attachAlgoOrds.size() ? null : attachAlgoOrds.get(i));
             if (java.util.Objects.equals(stopLossPrice, null))
             {
                 stopLossPrice = this.safeNumber(attached, "slTriggerPx", null);
@@ -5943,7 +5943,7 @@ public class Okx extends OkxApi
         mapLiteral10.put("price", price);
         mapLiteral10.put("stopLossPrice", stopLossPrice);
         mapLiteral10.put("takeProfitPrice", takeProfitPrice);
-        mapLiteral10.put("triggerPrice", this.safeNumberN(order, new ArrayList<Object>(Arrays.asList("triggerPx", "moveTriggerPx")), (Object) null));
+        mapLiteral10.put("triggerPrice", this.safeNumberN(order, new ArrayList<Object>(Arrays.asList("triggerPx", "moveTriggerPx")), null));
         mapLiteral10.put("average", average);
         mapLiteral10.put("cost", cost);
         mapLiteral10.put("amount", amount);
@@ -7748,7 +7748,7 @@ public class Okx extends OkxApi
         String status = this.parseTransactionStatus(this.safeString(transaction, "state"));
         String txid = this.safeString(transaction, "txId");
         Long timestamp = this.safeInteger(transaction, "ts");
-        Object feeCost = null;
+        Number feeCost = null;
         if (java.util.Objects.equals(type, "deposit"))
         {
             feeCost = 0;
@@ -9031,11 +9031,11 @@ public class Okx extends OkxApi
         //        "type": "8"
         //    }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             Long timestamp = this.safeInteger(entry, "ts");
             String instId = this.safeString(entry, "instId");
             Map<String, Object> marketInner = this.safeMarket(instId, null, null, null);
@@ -10440,7 +10440,7 @@ public class Okx extends OkxApi
             // okx periods are 5m, 1H, 2D, 1W, 1M, 3M and so on, optionally with a utc suffix that only moves the opening time
             String unitPeriod = ((period.endsWith("utc"))) ? (period == null ? null : ((String)period).substring(0, Math.max(((String)period).length() - 3, 0))) : period;
             String unit = (unitPeriod == null ? null : ((String)unitPeriod).substring(Math.max(((String)unitPeriod).length() - 1, 0)));
-            Object windowDuration = null;
+            Long windowDuration = null;
             if (java.util.Objects.equals(unit, "M"))
             {
                 // calendar months last 28 to 31 days: the window spans limit of the longest months, but no more than 100 of the shortest,
@@ -11773,10 +11773,10 @@ public class Okx extends OkxApi
         //     }
         //
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String id = this.safeString(entry, "ccy");
             String code = this.safeCurrencyCode(id, null);
             if (!java.util.Objects.equals(code, null))

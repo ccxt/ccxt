@@ -748,10 +748,10 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
         String code = this.safeCurrencyCode(id, null);
         Map<String, Object> details = this.safeDict(rawCurrency, "details", new HashMap<String, Object>() {{}});
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        List<Object> supportedNetworks = this.safeList(rawCurrency, "supported_networks", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> supportedNetworks = this.safeList(rawCurrency, "supported_networks", new ArrayList<Object>(Arrays.asList()));
         for (var j = 0; j < supportedNetworks.size(); j++)
         {
-            Object network = (supportedNetworks == null || j < 0 || j >= supportedNetworks.size() ? null : supportedNetworks.get(j));
+            Map<String, Object> network = (supportedNetworks == null || j < 0 || j >= supportedNetworks.size() ? null : supportedNetworks.get(j));
             String networkId = this.safeString(network, "id");
             String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))
@@ -867,10 +867,10 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
         //     ]
         //
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        List<Object> rawMarkets = this.toArray(response);
+        List<Map<String, Object>> rawMarkets = this.toArray(response);
         for (var i = 0; i < rawMarkets.size(); i++)
         {
-            Object market = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            Map<String, Object> market = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
             String id = this.safeString(market, "id");
             List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("-"))));
             String baseId = (String) (parts == null || 0 >= parts.size() ? null : parts.get(0));
@@ -2016,7 +2016,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
         {
             request.put("client_oid", clientOrderId);
         }
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), null);
         if (!java.util.Objects.equals(triggerPrice, null))
         {
             request.put("stop_price", this.priceToPrecision(symbol, triggerPrice));
@@ -2740,16 +2740,16 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
 
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String request = ("/" + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 request = (request + ("?" + this.urlencode(query)));
             }
@@ -2767,7 +2767,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
             String payload = "";
             if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
             {
-                if (((Map<String, Object>)query).size() > 0)
+                if (query.size() > 0)
                 {
                     payload = this.json(query);
                     requestBody = payload;

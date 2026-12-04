@@ -909,11 +909,11 @@ public class Bitrue extends BitrueApi
         String id = this.safeString(rawCurrency, "coin");
         String name = this.safeString(rawCurrency, "coinFulName");
         String code = this.safeCurrencyCode(id, null);
-        List<Object> networkDetails = this.safeList(rawCurrency, "chainDetail", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> networkDetails = this.safeList(rawCurrency, "chainDetail", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < networkDetails.size(); j++)
         {
-            Object entry = (networkDetails == null || j < 0 || j >= networkDetails.size() ? null : networkDetails.get(j));
+            Map<String, Object> entry = (networkDetails == null || j < 0 || j >= networkDetails.size() ? null : networkDetails.get(j));
             String networkId = this.safeString(entry, "chain");
             String network = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(network, null))
@@ -2887,7 +2887,7 @@ public class Bitrue extends BitrueApi
         Long limitResolved = null;
         if (!java.util.Objects.equals(limit, null))
         {
-            limitResolved = ((((limit > 1000)))) ? 1000L : limit;
+            limitResolved = ((((limit > 1000)))) ? 1000 : limit;
             request.put("limit", limitResolved);
         }
         if (Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
@@ -3508,7 +3508,7 @@ public class Bitrue extends BitrueApi
         Long limitResolved = null;
         if (!java.util.Objects.equals(limit, null))
         {
-            limitResolved = ((((limit > 200)))) ? 200L : limit;
+            limitResolved = ((((limit > 200)))) ? 200 : limit;
             request.put("limit", limitResolved);
         }
         Long until = this.safeInteger(parameters, "until");
@@ -3710,7 +3710,7 @@ public class Bitrue extends BitrueApi
 
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String requestBody = null;
         Map<String, Object> requestHeaders = null;
@@ -3728,7 +3728,7 @@ public class Bitrue extends BitrueApi
         {
             url = ((((apiUrl + "/") + version) + "/") + endpointPath);
         }
-        Object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(access, "private"))
         {
             this.checkRequiredCredentials(true);
@@ -3769,7 +3769,7 @@ public class Bitrue extends BitrueApi
                 String signMessage = ((timestamp + java.util.Objects.requireNonNullElse(method, "GET")) + (((((signPrefix + "/") + version) + "/") + path)));
                 if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
                 {
-                    if (((Map<String, Object>)paramsOmitted).size() > 0)
+                    if (paramsOmitted.size() > 0)
                     {
                         signMessage = (signMessage + ("?" + this.urlencode(paramsOmitted)));
                     }
@@ -3802,7 +3802,7 @@ public class Bitrue extends BitrueApi
             }
         } else
         {
-            if (((Map<String, Object>)paramsOmitted).size() > 0)
+            if (paramsOmitted.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(paramsOmitted)));
             }
@@ -3905,10 +3905,10 @@ public class Bitrue extends BitrueApi
         } else if ((config.containsKey("byLimit")) && (!java.util.Objects.equals(paramsLimit, null)))
         {
             Long limit = this.safeInteger(parameters, "limit");
-            List<Object> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
+            List<List<Object>> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < byLimit.size(); i++)
             {
-                Object entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
+                List<Object> entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
                 Long threshold = this.safeInteger(entry, 0);
                 if (!java.util.Objects.equals(limit, null) && !java.util.Objects.equals(threshold, null) && (limit == null || (threshold != null && limit <= threshold)))
                 {

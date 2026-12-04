@@ -4298,10 +4298,10 @@ public class Hashkey extends HashkeyApi
         //     ]
         //
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
-        List<Object> rows = this.toArray(response);
+        List<Map<String, Object>> rows = this.toArray(response);
         for (var i = 0; i < rows.size(); i++)
         {
-            Object entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             Long timestamp = this.safeInteger(entry, "settleTime");
             rates.add(new HashMap<String, Object>() {{
                 put( "info", entry );

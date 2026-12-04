@@ -1332,7 +1332,7 @@ public class Deepcoin extends io.github.ccxt.exchanges.Deepcoin
             messageHashes.add(messageHash);
         }
         String url = ((this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "private", "") + "?listenKey=") + listenKey);
-        Object positions = (this.watchMultiple(url, messageHashes, parameters, new ArrayList<Object>(Arrays.asList("private")), null)).join();
+        List<Object> positions = (this.<List<Object>>watchMultiple(url, messageHashes, parameters, new ArrayList<Object>(Arrays.asList("private")), null)).join();
         if (this.newUpdates)
         {
             return positions;

@@ -446,12 +446,12 @@ public class Independentreserve extends IndependentreserveApi
     private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        Object baseCurrenciesPromise = this.publicGetGetValidPrimaryCurrencyCodes(parameters);
+        CompletableFuture<?> baseCurrenciesPromise = this.publicGetGetValidPrimaryCurrencyCodes(parameters);
         //     ['Xbt', 'Eth', 'Usdt', ...]
-        Object quoteCurrenciesPromise = this.publicGetGetValidSecondaryCurrencyCodes(parameters);
+        CompletableFuture<?> quoteCurrenciesPromise = this.publicGetGetValidSecondaryCurrencyCodes(parameters);
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
-        Object limitsPromise = this.publicGetGetOrderMinimumVolumes(parameters);
-        List<Object> responses = (CompletableFuture.allOf(((CompletableFuture<?>) baseCurrenciesPromise), ((CompletableFuture<?>) quoteCurrenciesPromise), ((CompletableFuture<?>) limitsPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) baseCurrenciesPromise).join(), ((CompletableFuture<?>) quoteCurrenciesPromise).join(), ((CompletableFuture<?>) limitsPromise).join())))).join();
+        CompletableFuture<?> limitsPromise = this.publicGetGetOrderMinimumVolumes(parameters);
+        List<Object> responses = (CompletableFuture.allOf(baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(baseCurrenciesPromise.join(), quoteCurrenciesPromise.join(), limitsPromise.join())))).join();
         Map<String, Object> limits = this.safeDict(responses, 2, null);
         //
         //     {
@@ -1119,10 +1119,10 @@ public class Independentreserve extends IndependentreserveApi
         //     ]
         //
         Map<String, Map<String, Object>> fees = new HashMap<String, Map<String, Object>>();
-        List<Object> rows = this.toArray(response);
+        List<Map<String, Object>> rows = this.toArray(response);
         for (var i = 0; i < rows.size(); i++)
         {
-            Object fee = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> fee = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String currencyId = this.safeString(fee, "CurrencyCode");
             String code = this.safeCurrencyCode(currencyId, null);
             Double tradingFee = this.safeNumber(fee, "Fee", null);

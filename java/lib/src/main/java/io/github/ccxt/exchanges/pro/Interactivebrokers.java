@@ -216,7 +216,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
     private Object ibkrKeepAliveSessionCore(Client client)
     {
 
-        Object current = this.safeValue(this.clients, client.url);
+        Client current = this.safeValue(this.clients, client.url);
         if ((current != client))
         {
             return null;  // the connection was closed or replaced
@@ -501,7 +501,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             }}, query);
             (this.ibkrSubscribe(client, (String) ((messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i))), (String) (request), subscription)).join();
         }
-        Object ticker = (this.watchMultiple(url, messageHashes, null, null, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, null, null, null)).join();
         return ticker;
 
     }
@@ -682,11 +682,11 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         Pair<String, Map<String, Object>> marketDataRequestqueryVariable = this.ibkrMarketDataRequest(this.safeString(market, "id", ""), parameters);
         var marketDataRequest = ((List<Object>) marketDataRequestqueryVariable).get(0);
         Map<String, Object> query = marketDataRequestqueryVariable.second();
-        (this.ibkrSubscribe(client, messageHash, (String) (marketDataRequest), (switch (0) { default -> { HashMap<String, Object> j39v2 = new HashMap<String, Object>();
-            j39v2.put("conid", market.get("id"));
-            j39v2.put("symbol", unifiedSymbol);
-            j39v2.put("timeframe", java.util.Objects.requireNonNullElse(timeframe, "1m"));
-            yield j39v2; } }))).join();
+        HashMap<String, Object> j39v1 = new HashMap<String, Object>();
+        j39v1.put("conid", market.get("id"));
+        j39v1.put("symbol", unifiedSymbol);
+        j39v1.put("timeframe", java.util.Objects.requireNonNullElse(timeframe, "1m"));
+        (this.ibkrSubscribe(client, messageHash, (String) (marketDataRequest), j39v1)).join();
         // the history, it seeds the candles
         String historyHash = ((("smh::" + historyMarketId) + "::") + java.util.Objects.requireNonNullElse(timeframe, "1m"));
         if (!(client.subscriptions.containsKey(historyHash)))
@@ -715,12 +715,12 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             historyRequest.put("source", this.safeString(options, "source", "trades"));
             // keysort: the dict key order is not preserved in every language (java HashMap), the raw frame must be identical
             String request = ((("smh+" + historyMarketId) + "+") + this.json(this.keysort(this.extend(historyRequest, query))));
-            HashMap<String, Object> j39v1 = new HashMap<String, Object>();
-            j39v1.put("conid", market.get("id"));
-            j39v1.put("symbol", unifiedSymbol);
-            j39v1.put("timeframe", java.util.Objects.requireNonNullElse(timeframe, "1m"));
-            j39v1.put("duration", duration);
-            (this.ibkrSubscribe(client, historyHash, request, j39v1)).join();
+            HashMap<String, Object> j39v2 = new HashMap<String, Object>();
+            j39v2.put("conid", market.get("id"));
+            j39v2.put("symbol", unifiedSymbol);
+            j39v2.put("timeframe", java.util.Objects.requireNonNullElse(timeframe, "1m"));
+            j39v2.put("duration", duration);
+            (this.ibkrSubscribe(client, historyHash, request, j39v2)).join();
         }
         Object ohlcv = future.getFuture().join();
         Long resultLimit = limit;
@@ -963,7 +963,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         }
         Double price = this.parseNumber(lastString);
         String sizeString = this.ibkrParseValue(this.safeString(delta, "7059"));
-        Object size = 0;
+        Number size = 0;
         if (!java.util.Objects.equals(sizeString, null))
         {
             size = this.parseNumber(sizeString);
@@ -1125,10 +1125,10 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         // the ladder state, indexed by row, the 'r' prefix keeps the keys strings (php turns numeric string keys into
         // integer keys, which are renumbered when the dict is copied)
         Map<String, Object> ladder = this.safeDict(subscription, "ladder", new HashMap<String, Object>() {{}});
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String rowNumber = this.safeString(entry, "row");
             if (java.util.Objects.equals(rowNumber, null))
             {
@@ -1370,7 +1370,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         //         ]
         //     }
         //
-        List<Object> args = this.safeList(message, "args", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> args = this.safeList(message, "args", new ArrayList<Object>(Arrays.asList()));
         Integer argsLength = args.size();
         if (java.util.Objects.equals(argsLength, 0))
         {
@@ -1389,9 +1389,9 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         Map<String, Object> symbols = new HashMap<String, Object>() {{}};
         for (var i = 0; i < args.size(); i++)
         {
-            Object rawOrder = (args == null || i < 0 || i >= args.size() ? null : args.get(i));
+            Map<String, Object> rawOrder = (args == null || i < 0 || i >= args.size() ? null : args.get(i));
             String orderId = this.safeString(rawOrder, "orderId");
-            Object merged = rawOrder;
+            Map<String, Object> merged = rawOrder;
             if (!java.util.Objects.equals(orderId, null))
             {
                 Map<String, Object> previous = this.safeDict(rawOrders, orderId, new HashMap<String, Object>() {{}});
@@ -1686,12 +1686,12 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         //         "topic": "sld+U1234567"
         //     }
         //
-        List<Object> result = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> result = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
         Boolean changed = false;
         Long timestamp = null;
         for (var i = 0; i < result.size(); i++)
         {
-            Object entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
+            Map<String, Object> entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
             timestamp = this.safeTimestamp(entry, "timestamp", timestamp);
             String cash = this.safeString(entry, "cashbalance");
             if (java.util.Objects.equals(cash, null))

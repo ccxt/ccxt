@@ -1053,7 +1053,7 @@ public class Upbit extends UpbitApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Object tickers = new ArrayList<Object>(Arrays.asList());
+        List<Object> tickers = new ArrayList<Object>(Arrays.asList());
         if (java.util.Objects.equals(symbolsNormalized, null))
         {
             // ticker/all returns every market of the requested quote currencies with a single request

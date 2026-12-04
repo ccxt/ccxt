@@ -1066,13 +1066,13 @@ public class Modetrade extends ModetradeApi
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
     {
         String currencyId = this.safeString(rawCurrency, "token");
-        List<Object> networks = this.safeList(rawCurrency, "chain_details", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> networks = this.safeList(rawCurrency, "chain_details", new ArrayList<Object>(Arrays.asList()));
         String code = this.safeCurrencyCode(currencyId, null);
         String minPrecision = null;
         Map<String, Object> resultingNetworks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < networks.size(); j++)
         {
-            Object network = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
+            Map<String, Object> network = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
             // TODO: transform chain id to human readable name
             String networkId = this.safeString(network, "chain_id", "");
             String precision = this.parsePrecision(this.safeString(network, "decimals"));
@@ -1497,11 +1497,11 @@ public class Modetrade extends ModetradeApi
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> result = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> result = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < result.size(); i++)
         {
-            Object entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
+            Map<String, Object> entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
             String marketId = this.safeString(entry, "symbol");
             Long timestamp = this.safeInteger(entry, "funding_rate_timestamp");
             rates.add(new HashMap<String, Object>() {{
@@ -1652,12 +1652,12 @@ public class Modetrade extends ModetradeApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String marketId = this.safeString(row, "symbol", "");
             if ((java.util.Objects.equals(this.markets_by_id, null)) || !(((Map<?, ?>)this.markets_by_id).containsKey(marketId)))
             {
@@ -1760,12 +1760,12 @@ public class Modetrade extends ModetradeApi
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> response = (this.v1PublicGetPublicFutures(parameters)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String marketId = this.safeString(row, "symbol", "");
             if ((java.util.Objects.equals(this.markets_by_id, null)) || !(((Map<?, ?>)this.markets_by_id).containsKey(marketId)))
             {
@@ -2950,7 +2950,7 @@ public class Modetrade extends ModetradeApi
         //     }
         // }
         //
-        Object orders = this.safeDict(response, "data", response);
+        Map<String, Object> orders = this.safeDict(response, "data", response);
         return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, orders), market);
 
     }
@@ -3061,7 +3061,7 @@ public class Modetrade extends ModetradeApi
         //         }
         //     }
         //
-        Object data = this.safeDict(response, "data", response);
+        Map<String, Object> data = this.safeDict(response, "data", response);
         List<Object> orders = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>() {{}});
 

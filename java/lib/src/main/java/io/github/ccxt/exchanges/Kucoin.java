@@ -2498,10 +2498,10 @@ public class Kucoin extends KucoinApi
         //    }
         //
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String id = this.safeString(market, "symbol");
             Long expiry = this.safeInteger(market, "expireDate");
             Boolean future = java.util.Objects.equals(this.safeString(market, "nextFundingRateTime"), null);
@@ -9406,10 +9406,10 @@ public class Kucoin extends KucoinApi
                 type = "deposit";
             }
         }
-        Object createdAtMs = (((java.util.Objects.equals(createdAt, null)))) ? null : (createdAt * 1000L);
-        Object updatedAtMs = (((java.util.Objects.equals(updatedAt, null)))) ? null : (updatedAt * 1000L);
-        Object timestamp = ((Boolean.TRUE.equals(isV1))) ? createdAtMs : createdAt;
-        Object updated = ((Boolean.TRUE.equals(isV1))) ? updatedAtMs : updatedAt;
+        Long createdAtMs = (((java.util.Objects.equals(createdAt, null)))) ? null : (createdAt * 1000L);
+        Long updatedAtMs = (((java.util.Objects.equals(updatedAt, null)))) ? null : (updatedAt * 1000L);
+        Long timestamp = ((Boolean.TRUE.equals(isV1))) ? createdAtMs : createdAt;
+        Long updated = ((Boolean.TRUE.equals(isV1))) ? updatedAtMs : updatedAt;
         Boolean intern = this.safeBool(transaction, "isInner", null);
         String tag = this.safeString(transaction, "memo");
         String chainId = this.safeString(transaction, "chain");
@@ -10041,7 +10041,7 @@ public class Kucoin extends KucoinApi
         } else if (Boolean.TRUE.equals(cross))
         {
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-            List<Object> accounts = this.safeList(data, "accounts", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> accounts = this.safeList(data, "accounts", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < accounts.size(); i++)
             {
                 Map<String, Object> balance = (Map<String, Object>) (accounts == null || i < 0 || i >= accounts.size() ? null : accounts.get(i));
@@ -12093,12 +12093,12 @@ public class Kucoin extends KucoinApi
      * @param {boolean} [params.uta] set to true for the unified trading account (uta)
      * @returns {object} response from the exchange
      */
-    public CompletableFuture<Object> setContractLeverage(Object leverage, String symbol, Map<String, Object> parameters)
+    public CompletableFuture<Object> setContractLeverage(Long leverage, String symbol, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.setContractLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setContractLeverageCore(Object leverage, String symbol, Map<String, Object> parameters)
+    private Object setContractLeverageCore(Long leverage, String symbol, Map<String, Object> parameters)
     {
 
         if (java.util.Objects.equals(symbol, null))
@@ -12294,11 +12294,11 @@ public class Kucoin extends KucoinApi
         //         ]
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String marketId = this.safeString(entry, "symbol");
             // kucoin returns funding index symbols (e.g. .ETHUSDTMFPI8H) alongside tradeable contracts
             Boolean isFundingIndex = (!java.util.Objects.equals(marketId, null)) && (marketId.startsWith("."));
@@ -13139,13 +13139,13 @@ public class Kucoin extends KucoinApi
         mapLiteral24.put("initialMarginPercentage", this.parseNumber(initialMarginPercentage));
         mapLiteral24.put("maintenanceMargin", this.safeNumber2(position, "posMaint", "maintenanceMargin", null));
         mapLiteral24.put("maintenanceMarginPercentage", this.safeNumber2(position, "maintMarginReq", "mmr", null));
-        mapLiteral24.put("entryPrice", this.safeNumberN(position, new ArrayList<Object>(Arrays.asList("avgEntryPrice", "openPrice", "entryPrice")), (Object) null));
+        mapLiteral24.put("entryPrice", this.safeNumberN(position, new ArrayList<Object>(Arrays.asList("avgEntryPrice", "openPrice", "entryPrice")), null));
         mapLiteral24.put("notional", this.parseNumber(notional));
         mapLiteral24.put("leverage", this.safeNumber2(position, "realLeverage", "leverage", null));
         mapLiteral24.put("unrealizedPnl", this.parseNumber(unrealisedPnl));
         mapLiteral24.put("contracts", this.parseNumber(Precise.stringAbs(size)));
         mapLiteral24.put("contractSize", this.safeNumber(marketResolved, "contractSize", null));
-        mapLiteral24.put("realizedPnl", this.safeNumberN(position, new ArrayList<Object>(Arrays.asList("realisedPnl", "pnl", "realizedPnL")), (Object) null));
+        mapLiteral24.put("realizedPnl", this.safeNumberN(position, new ArrayList<Object>(Arrays.asList("realisedPnl", "pnl", "realizedPnL")), null));
         mapLiteral24.put("marginRatio", null);
         mapLiteral24.put("liquidationPrice", this.safeNumber(position, "liquidationPrice", null));
         mapLiteral24.put("markPrice", this.safeNumber(position, "markPrice", null));

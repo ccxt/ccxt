@@ -1196,7 +1196,7 @@ public class Bitflyer extends BitflyerApi
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", this.marketIds(symbols));
-        Object response = (this.privateGetGetpositions(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetGetpositions(this.extend(request, parameters))).join();
         //
         //     [
         //         {

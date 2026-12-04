@@ -1361,20 +1361,20 @@ public class Xt extends XtApi
         //
         List<Object> chainsData = this.safeList(chainsResponse, "result", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> currenciesResult = this.safeDict(currenciesResponse, "result", new HashMap<String, Object>() {{}});
-        List<Object> currenciesData = this.safeList(currenciesResult, "currencies", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> currenciesData = this.safeList(currenciesResult, "currencies", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> chainsDataIndexed = this.indexBy(chainsData, "currency");
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < currenciesData.size(); i++)
         {
-            Object entry = (currenciesData == null || i < 0 || i >= currenciesData.size() ? null : currenciesData.get(i));
+            Map<String, Object> entry = (currenciesData == null || i < 0 || i >= currenciesData.size() ? null : currenciesData.get(i));
             String currencyId = this.safeString(entry, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> networkEntry = this.safeDict(chainsDataIndexed, currencyId, new HashMap<String, Object>() {{}});
-            List<Object> rawNetworks = this.safeList(networkEntry, "supportChains", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> rawNetworks = this.safeList(networkEntry, "supportChains", new ArrayList<Object>(Arrays.asList()));
             Map<String, Object> networks = new HashMap<String, Object>() {{}};
             for (var j = 0; j < rawNetworks.size(); j++)
             {
-                Object rawNetwork = (rawNetworks == null || j < 0 || j >= rawNetworks.size() ? null : rawNetworks.get(j));
+                Map<String, Object> rawNetwork = (rawNetworks == null || j < 0 || j >= rawNetworks.size() ? null : rawNetworks.get(j));
                 String networkId = this.safeString(rawNetwork, "chain");
                 String networkCode = this.networkIdToCode(networkId, code);
                 if (!java.util.Objects.equals(networkCode, null))
@@ -5961,11 +5961,11 @@ public class Xt extends XtApi
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> items = this.safeList(result, "items", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> items = this.safeList(result, "items", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < items.size(); i++)
         {
-            Object entry = (items == null || i < 0 || i >= items.size() ? null : items.get(i));
+            Map<String, Object> entry = (items == null || i < 0 || i >= items.size() ? null : items.get(i));
             String marketId = this.safeString(entry, "symbol");
             String symbolInner = this.safeSymbol(marketId, market, null, null);
             Long timestamp = this.safeInteger(entry, "createdTime");
@@ -6536,7 +6536,7 @@ public class Xt extends XtApi
         //         ]
         //     }
         //
-        List<Object> positions = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> positions = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
         List<Object> breakList = this.safeList(breakResponse, "result", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         for (var i = 0; i < positions.size(); i++)
@@ -6635,7 +6635,7 @@ public class Xt extends XtApi
         //         ]
         //     }
         //
-        List<Object> positions = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> positions = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
         List<Object> breakList = this.safeList(breakResponse, "result", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         List<Object> result = new ArrayList<Object>(Arrays.asList());

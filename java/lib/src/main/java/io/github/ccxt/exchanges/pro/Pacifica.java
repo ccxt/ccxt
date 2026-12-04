@@ -170,7 +170,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
         {
             throw new NotSupported((this.id + " createOrderWs() do not support set position tpsl type of order. Check provided arguments correctly!")) ;
         }
-        Object response = (this.watch(url, requestId, wsRequest, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, wsRequest, requestId, null)).join();
         //
         // market order
         // {
@@ -273,7 +273,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
         }
         Map<String, Object> wsRequest = this.wrapAsPostAction(batchOperationType, request);
         String requestId = this.safeString(wsRequest, "id");
-        Object response = (this.watch(url, requestId, wsRequest, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, wsRequest, requestId, null)).join();
         // {
         //   "code": 200,
         //   "data": {
@@ -360,7 +360,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
         }
         Map<String, Object> wsRequest = this.wrapAsPostAction(batchOperationType, request);
         String requestId = this.safeString(wsRequest, "id");
-        Object response = (this.watch(url, requestId, wsRequest, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, wsRequest, requestId, null)).join();
         //
         // {
         //   "code": 200,
@@ -464,7 +464,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
         }
         Map<String, Object> wsRequest = this.wrapAsPostAction(operationType, request);
         String requestId = this.safeString(wsRequest, "id");
-        Object response = (this.watch(url, requestId, wsRequest, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, wsRequest, requestId, null)).join();
         //
         //  {
         //   "code": 200,
@@ -547,7 +547,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
         }
         Map<String, Object> wsRequest = this.wrapAsPostAction(operationType, request);
         String requestId = this.safeString(wsRequest, "id");
-        Object response = (this.watch(url, requestId, wsRequest, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, wsRequest, requestId, null)).join();
         //  {
         //   "code": 200,
         //   "data": {
@@ -801,7 +801,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
                 put( "source", "prices" );
             }} );
         }};
-        Object tickers = (this.watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        Map<String, Object> tickers = (this.<Map<String, Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
         if (this.newUpdates)
         {
             return this.filterByArrayTickers(tickers, "symbol", symbolsNormalized);

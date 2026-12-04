@@ -3209,7 +3209,7 @@ public class Ndax extends NdaxApi
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String bodySigned = null;
@@ -3220,7 +3220,7 @@ public class Ndax extends NdaxApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = ((apiUrl + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(apiName, "public"))
         {
             if (java.util.Objects.equals(path, "Authenticate"))
@@ -3243,7 +3243,7 @@ public class Ndax extends NdaxApi
                     query = this.omit(query, "pending2faToken");
                 }
             }
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }
@@ -3300,7 +3300,7 @@ public class Ndax extends NdaxApi
                 bodySigned = this.json(query);
             } else
             {
-                if (((Map<String, Object>)query).size() > 0)
+                if (query.size() > 0)
                 {
                     url = (url + ("?" + this.urlencode(query)));
                 }

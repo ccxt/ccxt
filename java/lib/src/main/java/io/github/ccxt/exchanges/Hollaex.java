@@ -1697,7 +1697,7 @@ public class Hollaex extends HollaexApi
         request.put("side", side);
         request.put("size", this.amountToPrecision(symbol, amount));
         request.put("type", type);
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop")), null);
         Map<String, Object> meta = this.safeDict(parameters, "meta", new HashMap<String, Object>() {{}});
         Boolean exchangeSpecificParam = this.safeBool(meta, "post_only", false);
         Boolean isMarketOrder = java.util.Objects.equals(type, "market");
@@ -2511,13 +2511,13 @@ public class Hollaex extends HollaexApi
 
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
         if ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE")))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 requestPath = (requestPath + ("?" + this.urlencode(query)));
             }
@@ -2545,7 +2545,7 @@ public class Hollaex extends HollaexApi
             if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST"))
             {
                 requestHeaders.put("Content-type", "application/json");
-                if (((Map<String, Object>)query).size() > 0)
+                if (query.size() > 0)
                 {
                     requestBody = this.json(query);
                     auth = (auth + requestBody);

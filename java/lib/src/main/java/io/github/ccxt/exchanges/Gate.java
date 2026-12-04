@@ -2208,9 +2208,9 @@ public class Gate extends GateApi
     private List<Object> fetchSpotMarketsCore(Map<String, Object> parameters)
     {
 
-        Object marginPromise = this.publicMarginGetCurrencyPairs(parameters);
-        Object spotMarketsPromise = this.publicSpotGetCurrencyPairs(parameters);
-        var marginResponsespotMarketsResponseVariable = (CompletableFuture.allOf(((CompletableFuture<?>) marginPromise), ((CompletableFuture<?>) spotMarketsPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) marginPromise).join(), ((CompletableFuture<?>) spotMarketsPromise).join())))).join();
+        CompletableFuture<?> marginPromise = this.publicMarginGetCurrencyPairs(parameters);
+        CompletableFuture<?> spotMarketsPromise = this.publicSpotGetCurrencyPairs(parameters);
+        var marginResponsespotMarketsResponseVariable = (CompletableFuture.allOf(marginPromise, spotMarketsPromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(marginPromise.join(), spotMarketsPromise.join())))).join();
         var marginResponse = ((List<Object>) marginResponsespotMarketsResponseVariable).get(0);
         var spotMarketsResponse = ((List<Object>) marginResponsespotMarketsResponseVariable).get(1);
         Map<String,Object> marginMarkets = this.indexBy(marginResponse, "id");
@@ -3033,11 +3033,11 @@ public class Gate extends GateApi
         {
             type = "leveraged";
         }
-        List<Object> chains = this.safeList(rawCurrency, "chains", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(rawCurrency, "chains", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String networkId = this.safeString(chain, "name");
             String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))
@@ -3341,13 +3341,13 @@ public class Gate extends GateApi
             put( "currency", currency.get("id") );
         }};
         Map<String, Object> response = (this.privateWalletGetDepositAddress(this.extend(request, parameters))).join();
-        List<Object> addresses = this.safeList(response, "multichain_addresses", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> addresses = this.safeList(response, "multichain_addresses", new ArrayList<Object>(Arrays.asList()));
         String currencyId = this.safeString(response, "currency");
         String codeValue = this.safeCurrencyCode(currencyId, null);
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < addresses.size(); i++)
         {
-            Object entry = (addresses == null || i < 0 || i >= addresses.size() ? null : addresses.get(i));
+            Map<String, Object> entry = (addresses == null || i < 0 || i >= addresses.size() ? null : addresses.get(i));
             //
             //    {
             //        "chain": "ETH",
@@ -3951,8 +3951,8 @@ public class Gate extends GateApi
         {
             // gateeu returns an empty book for a spot limit above 100
             Long maxSpotLimit = this.parseToInt(this.handleOption("fetchOrderBook", "maxSpotLimit", 1000));
-            Object maxLimit = ((Boolean.TRUE.equals((this.safeBool(market, "spot", false))))) ? maxSpotLimit : 300;
-            ((Map<String, Object>)request).put("limit", (limit == null || maxLimit == null ? null : (((Number) limit).doubleValue() < ((Number) maxLimit).doubleValue() ? (Object) (limit) : (Object) (maxLimit))));
+            Long maxLimit = ((Boolean.TRUE.equals((this.safeBool(market, "spot", false))))) ? maxSpotLimit : 300;
+            ((Map<String, Object>)request).put("limit", Math.min(limit, maxLimit));
         }
         ((Map<String, Object>)request).put("with_id", true);
         Map<String, Object> response = null;
@@ -4383,7 +4383,7 @@ public class Gate extends GateApi
         }
         Boolean isolated = java.util.Objects.equals(marginMode, "margin") && java.util.Objects.equals(type, "spot");
         Map<String, Object> infoBox = new HashMap<String, Object>() {{}};
-        Object data = new ArrayList<Object>(Arrays.asList());
+        List<Object> data = new ArrayList<Object>(Arrays.asList());
         if (Boolean.TRUE.equals(isUnifiedAccount))
         {
             infoBox.put("dict", (this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount))).join());
@@ -4635,7 +4635,7 @@ public class Gate extends GateApi
         }
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", (((!java.util.Objects.equals(dictInfo, null)))) ? dictInfo : data);
-        for (var i = 0; i < ((List<?>)data).size(); i++)
+        for (var i = 0; i < data.size(); i++)
         {
             Map<String, Object> entry = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(data, i, null));
             if (Boolean.TRUE.equals(isolated))
@@ -6108,7 +6108,7 @@ public class Gate extends GateApi
         {
             priceResolved = 0;
         }
-        Object contractAmount = 0;
+        Number contractAmount = 0;
         String signedAmount = null;
         Boolean useGateFuturesDecimalSize = false;
         if (java.util.Objects.equals(contract, true))
@@ -6124,7 +6124,7 @@ public class Gate extends GateApi
                 }
             }
         }
-        Object amountResolved = (((java.util.Objects.equals(contract, true)))) ? contractAmount : amount;
+        Number amountResolved = (((java.util.Objects.equals(contract, true)))) ? contractAmount : amount;
         Object sizeRequest = amountResolved;
         if (Boolean.TRUE.equals(useGateFuturesDecimalSize))
         {
@@ -6288,7 +6288,7 @@ public class Gate extends GateApi
                 }};
                 if (java.util.Objects.equals(trigger, null))
                 {
-                    Object rule = null;
+                    Integer rule = null;
                     String triggerOrderPrice = null;
                     if (Boolean.TRUE.equals(isStopLossOrder))
                     {

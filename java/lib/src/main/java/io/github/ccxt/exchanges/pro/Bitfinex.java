@@ -889,7 +889,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
                 {
                     Object rawDelta = (deltas == null || i < 0 || i >= deltas.size() ? null : deltas.get(i));
                     Double delta2 = this.safeNumber(rawDelta, 2, null);
-                    Object size = (((!java.util.Objects.equals(delta2, null) && (delta2 == null || !(delta2 >= 0))))) ? ((Object) (delta2 == null ? null : -delta2)) : delta2;
+                    Double size = (((!java.util.Objects.equals(delta2, null) && (delta2 == null || !(delta2 >= 0))))) ? Double.valueOf(-delta2) : delta2;
                     String side = (((!java.util.Objects.equals(delta2, null) && (delta2 == null || !(delta2 >= 0))))) ? "asks" : "bids";
                     io.github.ccxt.ws.OrderBookSide bookside = (io.github.ccxt.ws.OrderBookSide) (orderbook == null || side == null || !orderbook.containsKey(side) ? null : orderbook.get(side));
                     String idString = this.safeString(rawDelta, 0);
@@ -909,7 +909,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
                     }
                     Double counter = this.safeNumber(delta, 1, null);
                     Double price = this.safeNumber(delta, 0, null);
-                    Object size = ((((deltaAmount == null || !(deltaAmount >= 0))))) ? ((Object) (deltaAmount == null ? null : -deltaAmount)) : deltaAmount;
+                    Double size = ((((deltaAmount == null || !(deltaAmount >= 0))))) ? Double.valueOf(-deltaAmount) : deltaAmount;
                     String side = ((((deltaAmount == null || !(deltaAmount >= 0))))) ? "asks" : "bids";
                     io.github.ccxt.ws.OrderBookSide bookside = (io.github.ccxt.ws.OrderBookSide) (orderbook == null || side == null || !orderbook.containsKey(side) ? null : orderbook.get(side));
                     bookside.storeArray(new ArrayList<Object>(Arrays.asList(price, size, counter)));
@@ -926,7 +926,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
             {
                 String price = this.safeString(deltas, 1);
                 Double deltas2 = this.safeNumber(deltas, 2, null);
-                Object size = (((!java.util.Objects.equals(deltas2, null) && (deltas2 == null || !(deltas2 >= 0))))) ? ((Object) (deltas2 == null ? null : -deltas2)) : deltas2;
+                Object size = (((!java.util.Objects.equals(deltas2, null) && (deltas2 == null || !(deltas2 >= 0))))) ? Double.valueOf(-deltas2) : deltas2;
                 String side = (((!java.util.Objects.equals(deltas2, null) && (deltas2 == null || !(deltas2 >= 0))))) ? "asks" : "bids";
                 io.github.ccxt.ws.OrderBookSide bookside = (io.github.ccxt.ws.OrderBookSide) (orderbookItem == null || side == null || !orderbookItem.containsKey(side) ? null : orderbookItem.get(side));
                 // price = 0 means that you have to remove the order from your book
@@ -996,7 +996,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
                 Double aski1 = this.safeNumber(ask, 1, null);
                 if (!java.util.Objects.equals(aski1, null))
                 {
-                    String askAmount = this.numberToString((-aski1));
+                    String askAmount = this.numberToString(Double.valueOf(-aski1));
                     if (!java.util.Objects.equals(askAmount, null))
                     {
                         stringArray.add(askAmount);

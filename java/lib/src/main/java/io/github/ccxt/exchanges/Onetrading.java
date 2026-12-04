@@ -1647,7 +1647,7 @@ public class Onetrading extends OnetradingApi
         {
             priceIsRequired = true;
         }
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "trigger_price", "stopPrice")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "trigger_price", "stopPrice")), null);
         if (!java.util.Objects.equals(triggerPrice, null))
         {
             if (java.util.Objects.equals(uppercaseType, "MARKET"))
@@ -2202,7 +2202,7 @@ public class Onetrading extends OnetradingApi
 
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
@@ -2211,10 +2211,10 @@ public class Onetrading extends OnetradingApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = ((((apiUrl + "/") + this.version) + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(apiName, "public"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }
@@ -2231,7 +2231,7 @@ public class Onetrading extends OnetradingApi
                 headersSigned.put("Content-Type", "application/json");
             } else
             {
-                if (((Map<String, Object>)query).size() > 0)
+                if (query.size() > 0)
                 {
                     url = (url + ("?" + this.urlencode(query)));
                 }

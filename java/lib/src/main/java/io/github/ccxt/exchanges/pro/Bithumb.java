@@ -230,7 +230,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         {
             message = this.extend(message, paramsOmitted);
         }
-        Object newTicker = (this.watchMultiple(url, messageHashes, message, messageHashes, null)).join();
+        Map<String, Object> newTicker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, message, messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -931,7 +931,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         List<Object> request = this.buildGen2SubscriptionRequest(messageHash, new HashMap<String, Object>() {{
             put( "type", messageHash );
         }});
-        Object balance = (this.watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> balance = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
         return balance;
 
     }

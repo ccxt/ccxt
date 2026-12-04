@@ -502,7 +502,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
             put( "method", "SUBSCRIPTION" );
             put( "params", topics );
         }};
-        Object ticker = (this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};

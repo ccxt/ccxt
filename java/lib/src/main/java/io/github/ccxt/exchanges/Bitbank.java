@@ -688,11 +688,11 @@ public class Bitbank extends BitbankApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> pairs = this.safeList(data, "pairs", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> pairs = this.safeList(data, "pairs", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < pairs.size(); i++)
         {
-            Object pair = (pairs == null || i < 0 || i >= pairs.size() ? null : pairs.get(i));
+            Map<String, Object> pair = (pairs == null || i < 0 || i >= pairs.size() ? null : pairs.get(i));
             String marketId = this.safeString(pair, "name");
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             String symbol = this.safeString(market, "symbol", "");
@@ -745,7 +745,7 @@ public class Bitbank extends BitbankApi
     {
 
         // it doesn't have any defaults, might return 200, might 2000 (i.e. https://public.bitbank.cc/btc_jpy/candlestick/4hour/2020)
-        Long windowLimit = (((java.util.Objects.equals(limit, null)))) ? 1000L : limit;
+        Long windowLimit = (((java.util.Objects.equals(limit, null)))) ? 1000 : limit;
         Long limitResolved = (((java.util.Objects.equals(since, null)))) ? windowLimit : limit;
         int duration = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
         Long windowMs = ((((long) duration) * 1000L) * 1000L);

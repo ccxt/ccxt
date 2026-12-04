@@ -2868,11 +2868,11 @@ public class Bybit extends BybitApi
         String currencyId = this.safeString(currency, "coin");
         String code = this.safeCurrencyCode(currencyId, null);
         String name = this.safeString(currency, "name");
-        List<Object> chains = this.safeList(currency, "chains", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(currency, "chains", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String networkId = this.safeString(chain, "chain");
             String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))
@@ -3066,11 +3066,11 @@ public class Bybit extends BybitApi
         //     }
         //
         Map<String, Object> responseResult = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> markets = this.safeList(responseResult, "list", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(responseResult, "list", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String id = this.safeString(market, "symbol");
             String baseId = this.safeString(market, "baseCoin");
             String quoteId = this.safeString(market, "quoteCoin");
@@ -4359,10 +4359,10 @@ public class Bybit extends BybitApi
         //
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> result = this.safeDict(response, "result", null);
-        List<Object> resultList = this.safeList(result, "list", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> resultList = this.safeList(result, "list", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < resultList.size(); i++)
         {
-            Object entry = (resultList == null || i < 0 || i >= resultList.size() ? null : resultList.get(i));
+            Map<String, Object> entry = (resultList == null || i < 0 || i >= resultList.size() ? null : resultList.get(i));
             Long timestamp = this.safeInteger(entry, "fundingRateTimestamp");
             rates.add(new HashMap<String, Object>() {{
                 put( "info", entry );
@@ -8339,9 +8339,9 @@ public class Bybit extends BybitApi
         {
             direction = "out";
         }
-        Object before = null;
-        Object after = null;
-        Object amount = null;
+        Number before = null;
+        Number after = null;
+        Number amount = null;
         if (!java.util.Objects.equals(afterString, null) && !java.util.Objects.equals(amountString, null))
         {
             String difference = null;
@@ -11805,10 +11805,10 @@ public class Bybit extends BybitApi
         //
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> coins = this.safeList(data, "coins", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> coins = this.safeList(data, "coins", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < coins.size(); i++)
         {
-            Object entry = (coins == null || i < 0 || i >= coins.size() ? null : coins.get(i));
+            Map<String, Object> entry = (coins == null || i < 0 || i >= coins.size() ? null : coins.get(i));
             String id = this.safeString(entry, "coin");
             Boolean disableFrom = this.safeBool(entry, "disableFrom", false);
             Boolean disableTo = this.safeBool(entry, "disableTo", false);

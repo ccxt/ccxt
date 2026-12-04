@@ -772,11 +772,11 @@ public class Backpack extends BackpackApi
         String symbol = this.safeString(rawCurrency, "symbol", "");
         Boolean stock = symbol.endsWith(".US") || symbol.endsWith(".HK");
         String code = this.safeCurrencyCode(currencyId, null);
-        List<Object> networks = this.safeList(rawCurrency, "tokens", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> networks = this.safeList(rawCurrency, "tokens", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> parsedNetworks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < networks.size(); j++)
         {
-            Object network = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
+            Map<String, Object> network = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
             String networkId = this.safeString(network, "blockchain");
             String networkIdLowerCase = this.safeStringLower(network, "blockchain");
             String networkCode = this.networkIdToCode(networkIdLowerCase, code);
@@ -906,7 +906,7 @@ public class Backpack extends BackpackApi
             marketQuery.put("marketType", marketTypes);
         }
         List<Object> response = (this.publicGetApiV1Markets(marketQuery)).join();
-        Object securities = new ArrayList<Object>(Arrays.asList());
+        List<Object> securities = new ArrayList<Object>(Arrays.asList());
         if (includeRfq)
         {
             securities = (this.fetchSecurities(new HashMap<String, Object>() {{}})).join();
@@ -943,9 +943,9 @@ public class Backpack extends BackpackApi
         }
         if (includeRfq)
         {
-            for (var i = 0; i < ((List<?>)securities).size(); i++)
+            for (var i = 0; i < securities.size(); i++)
             {
-                Object security = (securities == null || i < 0 || i >= ((List<?>)securities).size() ? null : ((List<?>)securities).get(i));
+                Object security = (securities == null || i < 0 || i >= securities.size() ? null : securities.get(i));
                 String assetId = this.safeString(security, "asset");
                 if (java.util.Objects.equals(assetId, null))
                 {
@@ -1280,12 +1280,12 @@ public class Backpack extends BackpackApi
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} security metadata, not account holdings or proof of equity ownership
      */
-    public CompletableFuture<Object> fetchSecurities(Map<String, Object> parameters)
+    public CompletableFuture<List<Object>> fetchSecurities(Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.fetchSecuritiesCore(parameters));
     }
 
-    private Object fetchSecuritiesCore(Map<String, Object> parameters)
+    private List<Object> fetchSecuritiesCore(Map<String, Object> parameters)
     {
 
         List<Object> response = (this.publicGetApiV1Securities(parameters)).join();
@@ -1829,7 +1829,7 @@ public class Backpack extends BackpackApi
             }});
         }
         Map<String, Object> request = this.stockDataRequest("fetchTickers", requestParams, null);
-        Object response = (this.publicGetApiV1Tickers(request)).join();
+        List<Object> response = (this.publicGetApiV1Tickers(request)).join();
         Object tickers = this.parseTickers(response, null, new HashMap<String, Object>() {{}});
         Map<String,Object> responseById = this.indexBy(response, "symbol");
         List<Object> externalResponse = new ArrayList<Object>(Arrays.asList());
@@ -2000,7 +2000,7 @@ public class Backpack extends BackpackApi
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
         }};
-        Object requestLimit = null;
+        Number requestLimit = null;
         if (!java.util.Objects.equals(limit, null))
         {
             List<Object> supportedLimits = new ArrayList<Object>(Arrays.asList(5, 10, 20, 50, 100, 500));
@@ -2311,10 +2311,10 @@ public class Backpack extends BackpackApi
         //     ]
         //
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
-        List<Object> rawRates = this.toArray(response);
+        List<Map<String, Object>> rawRates = this.toArray(response);
         for (var i = 0; i < rawRates.size(); i++)
         {
-            Object rate = (rawRates == null || i < 0 || i >= rawRates.size() ? null : rawRates.get(i));
+            Map<String, Object> rate = (rawRates == null || i < 0 || i >= rawRates.size() ? null : rawRates.get(i));
             String datetime = this.safeString(rate, "intervalEndTimestamp");
             Long timestamp = this.parse8601(datetime);
             rates.add(new HashMap<String, Object>() {{
@@ -2681,7 +2681,7 @@ public class Backpack extends BackpackApi
         Map<String, Object> response = (this.privateGetApiV1Capital(query)).join();
         if (Boolean.TRUE.equals(stock))
         {
-            Object securities = this.safeList(this.options, "securities", null);
+            List<Object> securities = this.safeList(this.options, "securities", null);
             if (java.util.Objects.equals(securities, null))
             {
                 securities = (this.fetchSecurities(new HashMap<String, Object>() {{}})).join();

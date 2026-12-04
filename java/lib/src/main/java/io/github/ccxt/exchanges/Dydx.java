@@ -950,7 +950,7 @@ public class Dydx extends DydxApi
         {
             // the indexer returns the newest candles in the range, so the range ends where the limit does
             Long duration = (((long) this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"))) * 1000L);
-            Long count = (((!java.util.Objects.equals(limit, null)))) ? Math.min(limit, 1000) : 1000L;
+            Long count = (((!java.util.Objects.equals(limit, null)))) ? Math.min(limit, 1000) : 1000;
             request.put("toISO", this.iso8601(this.sum(since, (duration * count))));
         }
         Map<String, Object> response = (this.indexerGetCandlesPerpetualMarketsMarket(this.extend(request, paramsOmitted))).join();
@@ -1036,10 +1036,10 @@ public class Dydx extends DydxApi
         // }
         //
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
-        List<Object> rows = this.safeList(response, "historicalFunding", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(response, "historicalFunding", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < rows.size(); i++)
         {
-            Object entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> entry = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             Long timestamp = this.parse8601(this.safeString(entry, "effectiveAt"));
             String marketId = this.safeString(entry, "ticker");
             rates.add(new HashMap<String, Object>() {{
@@ -2915,11 +2915,11 @@ public class Dydx extends DydxApi
         //     ]
         // }
         //
-        List<Object> rows = this.safeList(response, "subaccounts", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(response, "subaccounts", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object account = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> account = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String accountId = this.safeString(account, "subaccountNumber");
             result.add(new HashMap<String, Object>() {{
                 put( "id", accountId );
@@ -3069,7 +3069,7 @@ public class Dydx extends DydxApi
         throw new ArgumentsRequired((this.id + " getWalletAddress() requires a wallet address. Set `walletAddress` or `dydxAccount` in exchange options.")) ;
     }
 
-    public Map<String, Object> sign(String path, List<String> section, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> section, String method, Map<String, Object> parameters)
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
@@ -3080,7 +3080,7 @@ public class Dydx extends DydxApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = ((apiUrl + "/") + pathWithParams);
-        Object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         Map<String,Object> paramsSorted = this.keysort(paramsOmitted);
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {

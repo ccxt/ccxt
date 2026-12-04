@@ -1189,10 +1189,10 @@ public class Hibachi extends HibachiApi
         // { "orders": [ { nonce: '1754349993908', orderId: '589642085255349248' } ] }
         //
         List<Object> ret = new ArrayList<Object>(Arrays.asList());
-        List<Object> responseOrders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> responseOrders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < responseOrders.size(); i++)
         {
-            Object responseOrder = (responseOrders == null || i < 0 || i >= responseOrders.size() ? null : responseOrders.get(i));
+            Map<String, Object> responseOrder = (responseOrders == null || i < 0 || i >= responseOrders.size() ? null : responseOrders.get(i));
             ret.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", responseOrder );
                 put( "id", Hibachi.this.safeString(responseOrder, "orderId") );
@@ -1318,10 +1318,10 @@ public class Hibachi extends HibachiApi
         // { "orders": [ { "orderId": "589636801329628160" } ] }
         //
         List<Object> ret = new ArrayList<Object>(Arrays.asList());
-        List<Object> responseOrders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> responseOrders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < responseOrders.size(); i++)
         {
-            Object responseOrder = (responseOrders == null || i < 0 || i >= responseOrders.size() ? null : responseOrders.get(i));
+            Map<String, Object> responseOrder = (responseOrders == null || i < 0 || i >= responseOrders.size() ? null : responseOrders.get(i));
             ret.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", responseOrder );
                 put( "id", Hibachi.this.safeString(responseOrder, "orderId") );
@@ -1412,10 +1412,10 @@ public class Hibachi extends HibachiApi
         // { "orders": [ { "orderId": "589636801329628160" } ] }
         //
         List<Object> ret = new ArrayList<Object>(Arrays.asList());
-        List<Object> responseOrders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> responseOrders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < responseOrders.size(); i++)
         {
-            Object responseOrder = (responseOrders == null || i < 0 || i >= responseOrders.size() ? null : responseOrders.get(i));
+            Map<String, Object> responseOrder = (responseOrders == null || i < 0 || i >= responseOrders.size() ? null : responseOrders.get(i));
             ret.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", responseOrder );
                 put( "id", Hibachi.this.safeString(responseOrder, "orderId") );
@@ -2140,7 +2140,7 @@ public class Hibachi extends HibachiApi
         }});
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String endpoint = ("/" + this.implodeParams(path, parameters));
@@ -2155,7 +2155,7 @@ public class Hibachi extends HibachiApi
         }};
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            Object request = this.omit(parameters, this.extractParams(path));
+            Map<String, Object> request = this.omit(parameters, this.extractParams(path));
             String query = this.urlencode(request);
             if ((query.length() != 0))
             {
@@ -2876,11 +2876,11 @@ public class Hibachi extends HibachiApi
         //     ]
         // }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             Long timestamp = this.safeIntegerProduct(entry, "fundingTimestamp", 1000);
             rates.add(new HashMap<String, Object>() {{
                 put( "info", entry );

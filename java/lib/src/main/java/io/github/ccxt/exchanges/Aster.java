@@ -1264,7 +1264,7 @@ public class Aster extends AsterApi
         Map<String, Object> sapiResult = this.safeDict(results, 0, new HashMap<String, Object>() {{}});
         List<Object> sapiRows = this.safeList(sapiResult, "symbols", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> fapiResult = this.safeDict(results, 1, new HashMap<String, Object>() {{}});
-        List<Object> fapiRows = this.safeList(fapiResult, "symbols", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> fapiRows = this.safeList(fapiResult, "symbols", new ArrayList<Object>(Arrays.asList()));
         //
         // example:
         //
@@ -1362,7 +1362,7 @@ public class Aster extends AsterApi
         List<Object> fapiRowsFiltered = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < fapiRows.size(); i++)
         {
-            Object market = (fapiRows == null || i < 0 || i >= fapiRows.size() ? null : fapiRows.get(i));
+            Map<String, Object> market = (fapiRows == null || i < 0 || i >= fapiRows.size() ? null : fapiRows.get(i));
             // tmp skip some markets with base = undefined
             if (!java.util.Objects.equals(this.safeString(market, "baseAsset"), null))
             {
@@ -4602,7 +4602,7 @@ public class Aster extends AsterApi
         //         }
         //     ]
         //
-        List<Object> rawPositions = this.toArray(response);
+        List<Map<String, Object>> rawPositions = this.toArray(response);
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rawPositions.size(); i++)
         {
@@ -4666,7 +4666,7 @@ public class Aster extends AsterApi
 
     public List<Object> parseAccountPositions(Map<String, Object> account, Object filterClosed)
     {
-        List<Object> positions = this.safeList(account, "positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> positions = this.safeList(account, "positions", new ArrayList<Object>(Arrays.asList()));
         List<Object> assets = this.safeList(account, "assets", new ArrayList<Object>(Arrays.asList()));
         Map<String, Map<String, Object>> balances = new HashMap<String, Map<String, Object>>();
         for (var i = 0; i < assets.size(); i++)
@@ -4687,7 +4687,7 @@ public class Aster extends AsterApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < positions.size(); i++)
         {
-            Object position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
+            Map<String, Object> position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
             String marketId = this.safeString(position, "symbol");
             Map<String, Object> market = this.safeMarket(marketId, null, null, "contract");
             String code = null;
@@ -4859,7 +4859,7 @@ public class Aster extends AsterApi
                 liquidationPriceStringRaw = Precise.stringDiv(leftSide, rightSide);
             }
             Integer pricePrecision = this.precisionFromString(this.safeString(marketResolved.get("precision"), "price"));
-            Object pricePrecisionPlusOne = (((long) pricePrecision) + 1L);
+            Long pricePrecisionPlusOne = (((long) pricePrecision) + 1L);
             // round half up
             String pricePrecisionPlusOneString = this.numberToString(pricePrecisionPlusOne);
             String rounderString = ("5e-" + pricePrecisionPlusOneString);

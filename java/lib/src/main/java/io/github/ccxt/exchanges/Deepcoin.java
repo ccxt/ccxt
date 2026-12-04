@@ -1585,7 +1585,7 @@ public class Deepcoin extends DeepcoinApi
         Map<String, Object> paramsOmitted = (((!java.util.Objects.equals(network, null)))) ? this.omit(parameters, "network") : parameters;
         List<DepositAddress> addressess = (this.fetchDepositAddresses(new ArrayList<String>(Arrays.asList(code)), paramsOmitted)).join();
         Integer length = addressess.size();
-        Object index = 0;
+        Integer index = 0;
         if ((!java.util.Objects.equals(network, null)) && ((length != null && length > 1)))
         {
             // the last entry on the requested network wins

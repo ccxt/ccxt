@@ -156,7 +156,7 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex
             put( "assets", assets );
         }};
         Map<String, Object> request = this.extend(subscribe, parameters);
-        Object ticker = (this.watchMultiple(url, messageHashes, request, messageHashes, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -294,10 +294,10 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex
 
     public void handleTicker(Client client, Map<String, Object> message)
     {
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object t = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> t = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String s = this.safeString(t, "s");
             if (java.util.Objects.equals(s, null))
             {

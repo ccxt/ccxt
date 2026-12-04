@@ -1322,10 +1322,10 @@ public class Deribit extends DeribitApi
         }
         for (var i = 0; i < instrumentsResponses.size(); i++)
         {
-            List<Object> instrumentsResult = this.safeList((instrumentsResponses == null || i < 0 || i >= instrumentsResponses.size() ? null : instrumentsResponses.get(i)), "result", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> instrumentsResult = this.safeList((instrumentsResponses == null || i < 0 || i >= instrumentsResponses.size() ? null : instrumentsResponses.get(i)), "result", new ArrayList<Object>(Arrays.asList()));
             for (var k = 0; k < instrumentsResult.size(); k++)
             {
-                Object market = (instrumentsResult == null || k < 0 || k >= instrumentsResult.size() ? null : instrumentsResult.get(k));
+                Map<String, Object> market = (instrumentsResult == null || k < 0 || k >= instrumentsResult.size() ? null : instrumentsResult.get(k));
                 String kind = this.safeString(market, "kind");
                 Boolean isSpot = (java.util.Objects.equals(kind, "spot"));
                 String id = this.safeString(market, "instrument_name");
@@ -2291,13 +2291,13 @@ public class Deribit extends DeribitApi
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> fees = this.safeList(result, "fees", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> fees = this.safeList(result, "fees", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> perpetualFee = new HashMap<String, Object>() {{}};
         Map<String, Object> futureFee = new HashMap<String, Object>() {{}};
         Map<String, Object> optionFee = new HashMap<String, Object>() {{}};
         for (var i = 0; i < fees.size(); i++)
         {
-            Object feeEntry = (fees == null || i < 0 || i >= fees.size() ? null : fees.get(i));
+            Map<String, Object> feeEntry = (fees == null || i < 0 || i >= fees.size() ? null : fees.get(i));
             String instrumentType = this.safeString(feeEntry, "instrument_type");
             if (java.util.Objects.equals(instrumentType, "future"))
             {

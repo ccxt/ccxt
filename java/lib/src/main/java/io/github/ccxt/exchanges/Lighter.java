@@ -2163,8 +2163,8 @@ public class Lighter extends LighterApi
         Long until = this.safeInteger(parameters, "until");
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("until")));
         Long now = this.milliseconds();
-        Object startTs = null;
-        Object endTs = null;
+        Long startTs = null;
+        Number endTs = null;
         if (!java.util.Objects.equals(since, null))
         {
             startTs = since;
@@ -4174,7 +4174,7 @@ public class Lighter extends LighterApi
         Object signer = (this.loadAccount(this.safeInteger(this.options, "chainId"), (String) (this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex)), strApiKeyIndex, strAccountIndex, paramsAccountIndex)).join();
         Long nonce = (this.fetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex)).join();
         Integer timeInForce = 2; // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
-        Object cancelTime = 0;
+        Number cancelTime = 0;
         if (Boolean.TRUE.equals(isScheduled))
         {
             timeInForce = 1;

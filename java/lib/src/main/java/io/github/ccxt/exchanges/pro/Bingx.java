@@ -2180,7 +2180,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         //     }
         //
         Map<String, Object> a = this.safeDict(message, "a", new HashMap<String, Object>() {{}});
-        List<Object> data = this.safeList(a, "B", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(a, "B", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = (Long) this.safeInteger2(message, "T", "E");
         String spotUrl = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "spot");
         Boolean isSpot = (!java.util.Objects.equals(spotUrl, null)) && ((((String)client.url).indexOf(((String)spotUrl)) == 0));
@@ -2199,7 +2199,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         typeBalance.put("datetime", this.iso8601(timestamp));
         for (var i = 0; i < data.size(); i++)
         {
-            Object balance = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> balance = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String currencyId = this.safeString(balance, "a");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();

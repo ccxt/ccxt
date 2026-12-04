@@ -290,9 +290,9 @@ public class Btcbox extends BtcboxApi
     private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        Object promise1 = this.publicGetTickers(new HashMap<String, Object>() {{}});
-        Object promise2 = this.fetchWebEndpoint("fetchMarkets", this::webApiGetAjaxCoinCoinInfo, true, null, null);
-        var response1response2Variable = (CompletableFuture.allOf(((CompletableFuture<?>) promise1), ((CompletableFuture<?>) promise2)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) promise1).join(), ((CompletableFuture<?>) promise2).join())))).join();
+        CompletableFuture<?> promise1 = this.publicGetTickers(new HashMap<String, Object>() {{}});
+        CompletableFuture<?> promise2 = this.fetchWebEndpoint("fetchMarkets", this::webApiGetAjaxCoinCoinInfo, true, null, null);
+        var response1response2Variable = (CompletableFuture.allOf(promise1, promise2).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(promise1.join(), promise2.join())))).join();
         var response1 = ((List<Object>) response1response2Variable).get(0);
         var response2 = ((List<Object>) response1response2Variable).get(1);
         //

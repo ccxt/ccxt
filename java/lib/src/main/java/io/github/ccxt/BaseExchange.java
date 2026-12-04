@@ -5601,7 +5601,7 @@ public Map<String, Object> describe()
         this.ohlcvs = this.createSafeDictionary(true);
         this.myTrades = null;
         this.positions = null;
-        this.positionsByType = new HashMap<String, Object>() {{}};
+        this.positionsByType = new java.util.concurrent.ConcurrentHashMap<String, io.github.ccxt.ws.ArrayCache>();
     }
 
     public Object beforeClose()
@@ -6177,15 +6177,6 @@ public Map<String, Object> describe()
         this.options.put("enableDemoTrading", enable);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
-    {
-        return new HashMap<String, Object>() {{
-            put( "url", null );
-            put( "method", null );
-            put( "headers", null );
-            put( "body", null );
-        }};
-    }
 
     public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters)
     {
@@ -6734,6 +6725,7 @@ public Map<String, Object> describe()
         }
         return Long.parseLong(stringVersion);
     }
+
 
     public Boolean isEmptyString(Object value)
     {
@@ -7422,7 +7414,7 @@ public Map<String, Object> describe()
             for (var i = 0; i < values.size(); i++)
             {
                 Map<String, Object> market = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
-                Object defaultCurrencyPrecision = ((((this.precisionMode == DECIMAL_PLACES)))) ? 8 : this.parseNumber("1e-8");
+                Double defaultCurrencyPrecision = ((((this.precisionMode == DECIMAL_PLACES)))) ? 8 : this.parseNumber("1e-8");
                 Map<String, Object> marketPrecision = this.safeDict(market, "precision", new HashMap<String, Object>() {{}});
                 if (((Map<?, ?>)market).containsKey("base"))
                 {
@@ -7455,11 +7447,11 @@ public Map<String, Object> describe()
             for (var i = 0; i < codes.size(); i++)
             {
                 String code = (codes == null || i < 0 || i >= codes.size() ? null : codes.get(i));
-                List<Object> groupedCurrenciesCode = this.safeList(groupedCurrencies, code, new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> groupedCurrenciesCode = this.safeList(groupedCurrencies, code, new ArrayList<Object>(Arrays.asList()));
                 Object highestPrecisionCurrency = this.safeValue(groupedCurrenciesCode, 0);
                 for (var j = 1; j < (groupedCurrenciesCode == null ? 0 : ((List<?>)groupedCurrenciesCode).size()); j++)
                 {
-                    Object currentCurrency = (groupedCurrenciesCode == null || j < 0 || j >= groupedCurrenciesCode.size() ? null : groupedCurrenciesCode.get(j));
+                    Map<String, Object> currentCurrency = (groupedCurrenciesCode == null || j < 0 || j >= groupedCurrenciesCode.size() ? null : groupedCurrenciesCode.get(j));
                     Double currentPrecision = this.safeNumber(currentCurrency, "precision", null);
                     Double highestPrecision = this.safeNumber(highestPrecisionCurrency, "precision", null);
                     if ((java.util.Objects.equals(currentPrecision, null)) || (java.util.Objects.equals(highestPrecision, null)))
@@ -8179,6 +8171,7 @@ public Map<String, Object> describe()
         return result;
     }
 
+
     public Object addKeyInArrayItems(Map<String, Object> obj, String keyName)
     {
         List<Object> result = new ArrayList<Object>(Arrays.asList());
@@ -8268,10 +8261,10 @@ public Map<String, Object> describe()
         //     ]
         //
         Map<String, Map<String, Object>> reduced = new HashMap<String, Map<String, Object>>();
-        List<Object> feesList = this.toArray(fees);
+        List<Map<String, Object>> feesList = this.toArray(fees);
         for (var i = 0; i < feesList.size(); i++)
         {
-            Object fee = (feesList == null || i < 0 || i >= feesList.size() ? null : feesList.get(i));
+            Map<String, Object> fee = (feesList == null || i < 0 || i >= feesList.size() ? null : feesList.get(i));
             String code = this.safeString(fee, "currency");
             String feeCurrencyCode = (((!java.util.Objects.equals(code, null)))) ? code : String.valueOf(i);
             if (!java.util.Objects.equals(feeCurrencyCode, null))
@@ -8287,7 +8280,7 @@ public Map<String, Object> describe()
                     reduced.put(feeCurrencyCode, new HashMap<String, Object>() {{}});
                 }
                 String rateKey = (((java.util.Objects.equals(rate, null)))) ? "" : rate;
-                if ((switch ((Object)((reduced == null || feeCurrencyCode == null ? null : reduced.get(feeCurrencyCode)))) { case List<?> j39v4 -> ((Object)(rateKey)) != null && j39v4.contains(rateKey); case Map<?, ?> j39v3 -> ((Object)(rateKey)) instanceof String && j39v3.containsKey(rateKey); case null, default -> false; }))
+                if ((reduced != null && feeCurrencyCode != null && reduced.get(feeCurrencyCode) != null && rateKey != null && reduced.get(feeCurrencyCode).containsKey(rateKey)))
                 {
                     String previousCost = this.safeString((reduced.get(feeCurrencyCode) == null || rateKey == null ? null : reduced.get(feeCurrencyCode).get(rateKey)), "cost");
                     Map<String, Object> summedRateFee = new HashMap<String, Object>();
@@ -10225,11 +10218,11 @@ public Map<String, Object> describe()
             String upperId = currencyId.toUpperCase();
             code = this.commonCurrencyCode(upperId);
         }
-        HashMap<String, Object> j39v5 = new HashMap<String, Object>();
-        j39v5.put("id", currencyId);
-        j39v5.put("code", code);
-        j39v5.put("precision", null);
-        return (Map<String, Object>) (this.safeCurrencyStructure(j39v5));
+        HashMap<String, Object> j39v3 = new HashMap<String, Object>();
+        j39v3.put("id", currencyId);
+        j39v3.put("code", code);
+        j39v3.put("precision", null);
+        return (Map<String, Object>) (this.safeCurrencyStructure(j39v3));
     }
 
     public Map<String, Object> safeMarket(String marketId, Map<String, Object> market, String delimiter, String marketType)
@@ -10238,7 +10231,7 @@ public Map<String, Object> describe()
         {
             if ((!java.util.Objects.equals(this.markets_by_id, null)) && (((Map<?, ?>)this.markets_by_id).containsKey(marketId)))
             {
-                List<Object> markets = this.safeList(this.markets_by_id, marketId, new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> markets = this.safeList(this.markets_by_id, marketId, new ArrayList<Object>(Arrays.asList()));
                 Integer numMarkets = (markets == null ? 0 : ((List<?>)markets).size());
                 if (java.util.Objects.equals(numMarkets, 1))
                 {
@@ -10252,7 +10245,7 @@ public Map<String, Object> describe()
                     String marketTypeResolved = (((java.util.Objects.equals(marketType, null)))) ? this.safeString(market, "type", "") : marketType;
                     for (var i = 0; i < (markets == null ? 0 : ((List<?>)markets).size()); i++)
                     {
-                        Object currentMarket = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+                        Map<String, Object> currentMarket = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
                         if (Boolean.TRUE.equals(this.safeBool(currentMarket, marketTypeResolved, false)))
                         {
                             return (Map<String, Object>) (currentMarket);
@@ -12239,7 +12232,7 @@ public Map<String, Object> describe()
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
-    public Object getMarketFromSymbols(Object symbols)
+    public Map<String, Object> getMarketFromSymbols(Object symbols)
     {
         /**
          * @param {string[]|undefined} symbols list of unified symbols (first element selects the market)
@@ -12898,16 +12891,16 @@ public Map<String, Object> describe()
         {
             symbol = this.safeString(market, "symbol");
         }
-        HashMap<String, Object> j39v6 = new HashMap<String, Object>();
-        j39v6.put("symbol", symbol);
-        j39v6.put("baseVolume", this.safeNumber(interest, "baseVolume", null));
-        j39v6.put("quoteVolume", this.safeNumber(interest, "quoteVolume", null));
-        j39v6.put("openInterestAmount", this.safeNumber(interest, "openInterestAmount", null));
-        j39v6.put("openInterestValue", this.safeNumber(interest, "openInterestValue", null));
-        j39v6.put("timestamp", this.safeInteger(interest, "timestamp"));
-        j39v6.put("datetime", this.safeString(interest, "datetime"));
-        j39v6.put("info", this.safeValue(interest, "info"));
-        return (Map<String, Object>) (this.extend(interest, j39v6));
+        HashMap<String, Object> j39v4 = new HashMap<String, Object>();
+        j39v4.put("symbol", symbol);
+        j39v4.put("baseVolume", this.safeNumber(interest, "baseVolume", null));
+        j39v4.put("quoteVolume", this.safeNumber(interest, "quoteVolume", null));
+        j39v4.put("openInterestAmount", this.safeNumber(interest, "openInterestAmount", null));
+        j39v4.put("openInterestValue", this.safeNumber(interest, "openInterestValue", null));
+        j39v4.put("timestamp", this.safeInteger(interest, "timestamp"));
+        j39v4.put("datetime", this.safeString(interest, "datetime"));
+        j39v4.put("info", this.safeValue(interest, "info"));
+        return (Map<String, Object>) (this.extend(interest, j39v4));
     }
 
     public Map<String, Object> parseLiquidation(Object liquidation, Map<String, Object> market)
@@ -13343,10 +13336,10 @@ public Map<String, Object> describe()
         Integer symbolsLength = (symbols == null ? 0 : ((List<?>)symbols).size());
         if (java.util.Objects.equals(topic, "ohlcv"))
         {
-            List<Object> symbolsAndTimeframes = this.safeList(subscription, "symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList()));
+            List<List<Object>> symbolsAndTimeframes = this.safeList(subscription, "symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < symbolsAndTimeframes.size(); i++)
             {
-                Object symbolAndTimeFrame = (symbolsAndTimeframes == null || i < 0 || i >= symbolsAndTimeframes.size() ? null : symbolsAndTimeframes.get(i));
+                List<Object> symbolAndTimeFrame = (symbolsAndTimeframes == null || i < 0 || i >= symbolsAndTimeframes.size() ? null : symbolsAndTimeframes.get(i));
                 String symbol = this.safeString(symbolAndTimeFrame, 0);
                 String timeframe = this.safeString(symbolAndTimeFrame, 1);
                 if (java.util.Objects.equals(symbol, null))

@@ -2129,7 +2129,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         request.put("instrument_name", market.get("id"));
         request.put("amount", this.parseNumber(this.getOrderAmount(market, amount)));
         request.put("type", type);
-        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price", "trigger_price")), (Object) null);
+        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price", "trigger_price")), null);
         if (!java.util.Objects.equals(triggerPrice, null))
         {
             request.put("type", (((java.util.Objects.equals(type, "limit")))) ? "stop_limit" : "stop_market");
@@ -2227,7 +2227,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         {
             request.put("price", this.parseNumber(this.priceToPrecision(symbol, price)));
         }
-        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), (Object) null);
+        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), null);
         if (!java.util.Objects.equals(triggerPrice, null))
         {
             request.put("trigger_price", triggerPrice);

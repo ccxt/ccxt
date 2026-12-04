@@ -256,7 +256,7 @@ public class Mudrex extends MudrexApi
         }});
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> apiUrls = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
@@ -266,7 +266,7 @@ public class Mudrex extends MudrexApi
             throw new ExchangeError(((this.id + " unknown API namespace: ") + apiName)) ;
         }
         String url = ((base + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Map<String, Object> requestHeaders = new HashMap<String, Object>() {{}};
         String brokerId = this.safeString(this.options, "broker");
         if (!java.util.Objects.equals(brokerId, null))
@@ -1674,7 +1674,7 @@ public class Mudrex extends MudrexApi
         List<Object> allRows = new ArrayList<Object>(Arrays.asList());
         long transactionsCount = 0;
         long calls = 0;
-        Object offset = 0;
+        Number offset = 0;
         Boolean paging = true;
         while (paging)
         {
@@ -1685,11 +1685,11 @@ public class Mudrex extends MudrexApi
                 request.put("offset", offset);
             }
             Map<String, Object> response = (this.privateGetFuturesFeeHistory(this.extend(request, paramsPaginationCalls))).join();
-            List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
             Object dataLength = data.size();
             for (var i = 0; i < data.size(); i++)
             {
-                Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+                Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
                 allRows.add(entry);
                 if (java.util.Objects.equals(this.safeString(entry, "fee_type"), "TRANSACTION"))
                 {
@@ -1889,7 +1889,7 @@ public class Mudrex extends MudrexApi
         {
             response = (this.privatePostWalletFuturesTransfer(this.extend(body, parameters))).join();
         }
-        Object data = this.safeDict(response, "data", response);
+        Map<String, Object> data = this.safeDict(response, "data", response);
         {
             HashMap<String, Object> h2kMap4 = new HashMap<String, Object>();
             h2kMap4.put("info", response);

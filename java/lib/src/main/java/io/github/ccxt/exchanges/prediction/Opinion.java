@@ -574,11 +574,11 @@ public class Opinion extends OpinionApi
             Map<String, Object> eventVar = this.parseEvent(this.extend(new HashMap<String, Object>() {{}}, (rawEvents == null || i < 0 || i >= rawEvents.size() ? null : rawEvents.get(i))));
             parsedEvents.add(eventVar);
             // register the parsed markets so populateOutcomes can index their outcomes
-            List<Object> eventMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> eventMarkets = this.safeList(eventVar, "markets", new ArrayList<Object>(Arrays.asList()));
             Integer eventMarketsLength = eventMarkets.size();
             for (var mi = 0; (eventMarketsLength != null && mi < eventMarketsLength); mi++)
             {
-                Object m = (eventMarkets == null || mi < 0 || mi >= eventMarkets.size() ? null : eventMarkets.get(mi));
+                Map<String, Object> m = (eventMarkets == null || mi < 0 || mi >= eventMarkets.size() ? null : eventMarkets.get(mi));
                 String marketKey = this.safeString(m, "market");
                 if (!java.util.Objects.equals(marketKey, null))
                 {
@@ -1089,12 +1089,12 @@ public class Opinion extends OpinionApi
         }
         Map<String, Object> response = (this.opinionPublicGetQuoteToken(new HashMap<String, Object>() {{}})).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> list = this.safeList(result, "list", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> list = this.safeList(result, "list", new ArrayList<Object>(Arrays.asList()));
         Integer listLength = list.size();
         Map<String, Object> quoteTokens = new HashMap<String, Object>() {{}};
         for (var i = 0; (listLength != null && i < listLength); i++)
         {
-            Object entry = (list == null || i < 0 || i >= list.size() ? null : list.get(i));
+            Map<String, Object> entry = (list == null || i < 0 || i >= list.size() ? null : list.get(i));
             String address = this.safeStringLower(entry, "quoteTokenAddress");
             if (!java.util.Objects.equals(address, null))
             {
@@ -1673,12 +1673,12 @@ public class Opinion extends OpinionApi
      * @param {int} marketId the numeric market id
      * @returns {object} the parsed market
      */
-    public CompletableFuture<Object> loadTradeMarket(Object marketId)
+    public CompletableFuture<Object> loadTradeMarket(Long marketId)
     {
         return BaseExchange.supplyAsync(() -> this.loadTradeMarketCore(marketId));
     }
 
-    private Object loadTradeMarketCore(Object marketId)
+    private Object loadTradeMarketCore(Long marketId)
     {
 
         String cacheKey = "tradeMarketsById";
@@ -2721,14 +2721,14 @@ public class Opinion extends OpinionApi
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String access = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
         Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
         String baseUrl = this.safeString(baseUrls, apiGroup, ((String)baseUrls.get("opinion")));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Map<String, Object> existingHeaders = new HashMap<String, Object>() {{}};
         Map<String, Object> headersExtended = this.extend(new HashMap<String, Object>() {{
             put( "Accept", "application/json" );
@@ -2768,7 +2768,7 @@ public class Opinion extends OpinionApi
         String bodyValue = null;
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }

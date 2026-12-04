@@ -1858,12 +1858,12 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>() {{}});
         String instType = this.safeString(arg, "instType", "");
         String action = this.safeString(message, "action");
-        if (!(((Map<?, ?>)this.positionsByType).containsKey(instType)) || (java.util.Objects.equals(action, "snapshot")))
+        if (!(this.positionsByType.containsKey(instType)) || (java.util.Objects.equals(action, "snapshot")))
         {
             this.positionsByType.put(instType, new ArrayCache.ArrayCacheBySymbolBySide());
         }
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (instType == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(instType));
-        List<Object> rawPositions = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (instType == null || this.positionsByType == null ? null : this.positionsByType.get(instType));
+        List<Map<String, Object>> rawPositions = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rawPositions.size(); i++)
         {
@@ -2255,7 +2255,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         {
             marketType = "contract";
         }
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> first = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
         String category = this.safeStringLower(first, "category", instType);
         Boolean isLinearSwap = (java.util.Objects.equals(category, "usdt-futures"));
@@ -2826,7 +2826,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
             this.myTrades = new ArrayCache(((Number)limit).intValue());
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) this.myTrades;
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         Integer length = data.size();
         String messageHash = "myTrades";
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>() {{}});
@@ -3043,10 +3043,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         //
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>() {{}});
         String instType = this.safeStringLower(arg, "instType");
-        List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object rawBalance = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> rawBalance = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             if (java.util.Objects.equals(instType, "uta"))
             {
                 List<Object> coins = this.safeList(rawBalance, "coin", new ArrayList<Object>(Arrays.asList()));

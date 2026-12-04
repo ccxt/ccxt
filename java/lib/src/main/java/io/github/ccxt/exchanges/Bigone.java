@@ -613,11 +613,11 @@ public class Bigone extends BigoneApi
         String code = this.safeCurrencyCode(id, null);
         String name = this.safeString(rawCurrency, "name");
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        List<Object> chains = this.safeList(rawCurrency, "binding_gateways", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(rawCurrency, "binding_gateways", new ArrayList<Object>(Arrays.asList()));
         String currencyMaxPrecision = this.parsePrecision(this.safeString2(rawCurrency, "withdrawal_scale", "scale"));
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String networkId = this.safeString(chain, "gateway_name");
             String networkCode = this.networkIdToCode(networkId, code);
             Boolean deposit = this.safeBool(chain, "is_deposit_enabled", null);
@@ -714,7 +714,7 @@ public class Bigone extends BigoneApi
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicGetAssetPairs(parameters), this.contractPublicGetSymbols(parameters)));
         List<Object> promisesResult = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
         Map<String, Object> response = this.safeDict(promisesResult, 0, null);
-        List<Object> contractMarkets = this.safeList(promisesResult, 1, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> contractMarkets = this.safeList(promisesResult, 1, new ArrayList<Object>(Arrays.asList()));
         //
         //     {
         //         "code":0,
@@ -767,11 +767,11 @@ public class Bigone extends BigoneApi
         //        ...
         //    ]
         //
-        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             Map<String, Object> baseAsset = this.safeDict(market, "base_asset", new HashMap<String, Object>() {{}});
             Map<String, Object> quoteAsset = this.safeDict(market, "quote_asset", new HashMap<String, Object>() {{}});
             String baseId = this.safeString(baseAsset, "symbol");
@@ -835,7 +835,7 @@ public class Bigone extends BigoneApi
         }
         for (var i = 0; i < contractMarkets.size(); i++)
         {
-            Object market = (contractMarkets == null || i < 0 || i >= contractMarkets.size() ? null : contractMarkets.get(i));
+            Map<String, Object> market = (contractMarkets == null || i < 0 || i >= contractMarkets.size() ? null : contractMarkets.get(i));
             String baseId = this.safeString(market, "baseCurrency");
             String quoteId = this.safeString(market, "quoteCurrency");
             String settleId = this.safeString(market, "settleCurrency");
@@ -1886,8 +1886,8 @@ public class Bigone extends BigoneApi
                     {
                         String amountString = this.numberToString(amount);
                         String priceString = this.numberToString(price);
-                        Object quoteAmount = this.parseToNumeric(Precise.stringMul(amountString, priceString));
-                        Object costRequest = (((!java.util.Objects.equals(cost, null)))) ? cost : quoteAmount;
+                        Number quoteAmount = this.parseToNumeric(Precise.stringMul(amountString, priceString));
+                        Number costRequest = (((!java.util.Objects.equals(cost, null)))) ? cost : quoteAmount;
                         request.put("amount", this.costToPrecision(symbol, costRequest));
                     }
                 } else
@@ -2278,14 +2278,14 @@ public class Bigone extends BigoneApi
     {
         Long exchangeMillisecondsCorrection = this.safeInteger(this.options, "exchangeMillisecondsCorrection", 0);
         Long exchangeTimeCorrection = (exchangeMillisecondsCorrection * 1000000L);
-        return ((Long) (switch ((Object) (this.sum((this.microseconds() * 1000L), exchangeTimeCorrection))) { case null -> (Long) null; case Long hx4J40v1 -> hx4J40v1; case Number hx4J40v1 -> Long.valueOf(hx4J40v1.longValue()); case Object hx4J40v1 -> throw new ClassCastException("ccxt: expected a number, got " + hx4J40v1.getClass().getName()); }));
+        return this.sum((this.microseconds() * 1000L), exchangeTimeCorrection);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String bodySigned = null;
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
         {
@@ -2296,7 +2296,7 @@ public class Bigone extends BigoneApi
         Map<String, Object> headersValue = new HashMap<String, Object>() {{}};
         if (java.util.Objects.equals(apiName, "public") || java.util.Objects.equals(apiName, "webExchange") || java.util.Objects.equals(apiName, "contractPublic"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }
@@ -2313,7 +2313,7 @@ public class Bigone extends BigoneApi
             headersValue.put("Authorization", ("Bearer " + token));
             if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
             {
-                if (((Map<String, Object>)query).size() > 0)
+                if (query.size() > 0)
                 {
                     url = (url + ("?" + this.urlencode(query)));
                 }

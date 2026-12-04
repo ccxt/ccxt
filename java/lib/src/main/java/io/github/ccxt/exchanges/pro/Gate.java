@@ -877,7 +877,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
             Long cacheLength = 0L;
             if (!java.util.Objects.equals(storedOrderBook, null))
             {
-                Integer storedCacheLength = (switch ((Object)(((List<Object>)(storedOrderBook == null ? null : storedOrderBook.get("cache"))))) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; });
+                Integer storedCacheLength = (storedOrderBook == null || storedOrderBook.cache == null ? 0 : storedOrderBook.cache.size());
                 cacheLength = this.parseToInt(storedCacheLength);
             }
             Long snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 10));
@@ -2049,7 +2049,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
 
     public void setPositionsCache(Client client, String type, List<String> symbols)
     {
-        if (((Map<?, ?>)this.positionsByType).containsKey(type))
+        if (this.positionsByType.containsKey(type))
         {
             return;
         }
@@ -2080,7 +2080,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         mapLiteral1.put("type", type);
         List<Position> positions = (this.fetchPositions((List<String>) null, mapLiteral1)).join();
         this.positionsByType.put(type, new ArrayCache.ArrayCacheBySymbolBySide());
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(type));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
         for (var i = 0; i < positions.size(); i++)
         {
             Position position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
@@ -2135,7 +2135,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         //
         String type = this.getMarketTypeByUrl((String) (client.url));
         List<Object> data = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(type));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {

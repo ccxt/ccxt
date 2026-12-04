@@ -1553,10 +1553,10 @@ public class Bitfinex extends BitfinexApi
             put( "nonce", null );
         }};
         Integer priceIndex = (((java.util.Objects.equals(this.safeString(fullRequest, "precision"), "R0")))) ? 1 : 0;
-        List<Object> orders = this.toArray(orderbook);
+        List<List<Object>> orders = this.toArray(orderbook);
         for (var i = 0; i < orders.size(); i++)
         {
-            Object order = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
+            List<Object> order = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
             Double price = this.safeNumber(order, priceIndex, null);
             String signedAmount = this.safeString(order, 2);
             String amount = Precise.stringAbs(signedAmount);
@@ -3763,11 +3763,11 @@ public class Bitfinex extends BitfinexApi
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String request = ("/" + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(apiName, "v1"))
         {
             request = ("v1" + request);
@@ -3785,7 +3785,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> requestHeaders = null;
         if (java.util.Objects.equals(apiName, "public"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }

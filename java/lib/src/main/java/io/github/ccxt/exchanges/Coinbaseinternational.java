@@ -1058,11 +1058,11 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         Double precision = this.parseNumber(this.parsePrecision(decimals));
         Double networkFee = this.safeNumber(currency, "network_fee", null);
         Double withdrawalFee = this.safeNumber(currency, "withdrawal_fee", null);
-        List<Object> rawNetworks = this.safeList(currency, "coinbase_networks", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawNetworks = this.safeList(currency, "coinbase_networks", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var i = 0; i < rawNetworks.size(); i++)
         {
-            Object rawNetwork = (rawNetworks == null || i < 0 || i >= rawNetworks.size() ? null : rawNetworks.get(i));
+            Map<String, Object> rawNetwork = (rawNetworks == null || i < 0 || i >= rawNetworks.size() ? null : rawNetworks.get(i));
             String networkId = this.safeString(rawNetwork, "resource_name");
             String network = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(network, null))
@@ -2646,7 +2646,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price", "trigger_price")), (Object) null);
+        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price", "trigger_price")), null);
         if (java.util.Objects.equals(side, null))
         {
             throw new ArgumentsRequired((this.id + " createOrder() requires a side argument")) ;
@@ -3146,7 +3146,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         {
             request.put("price", this.priceToPrecision(symbol, price));
         }
-        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), (Object) null);
+        Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), null);
         if (!java.util.Objects.equals(triggerPrice, null))
         {
             request.put("trigger_price", this.numberToString(triggerPrice));

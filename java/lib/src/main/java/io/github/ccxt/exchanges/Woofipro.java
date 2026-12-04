@@ -1076,7 +1076,7 @@ public class Woofipro extends WoofiproApi
     {
 
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        Object tokenPromise = this.v1PublicGetPublicToken(parameters);
+        CompletableFuture<?> tokenPromise = this.v1PublicGetPublicToken(parameters);
         //
         // {
         //     "success": true,
@@ -1099,8 +1099,8 @@ public class Woofipro extends WoofiproApi
         //     }
         // }
         //
-        Object chainPromise = this.v1PublicGetPublicChainInfo(parameters);
-        var tokenResponsechainResponseVariable = (CompletableFuture.allOf(((CompletableFuture<?>) tokenPromise), ((CompletableFuture<?>) chainPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) tokenPromise).join(), ((CompletableFuture<?>) chainPromise).join())))).join();
+        CompletableFuture<?> chainPromise = this.v1PublicGetPublicChainInfo(parameters);
+        var tokenResponsechainResponseVariable = (CompletableFuture.allOf(tokenPromise, chainPromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(tokenPromise.join(), chainPromise.join())))).join();
         var tokenResponse = ((List<Object>) tokenResponsechainResponseVariable).get(0);
         var chainResponse = ((List<Object>) tokenResponsechainResponseVariable).get(1);
         Map<String, Object> tokenData = this.safeDict(tokenResponse, "data", new HashMap<String, Object>() {{}});
@@ -1130,13 +1130,13 @@ public class Woofipro extends WoofiproApi
     {
         Map<String, Object> token = this.safeDict(rawCurrency, "_token", new HashMap<String, Object>() {{}});
         String currencyId = this.safeString(token, "token");
-        List<Object> networks = this.safeList(token, "chain_details", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> networks = this.safeList(token, "chain_details", new ArrayList<Object>(Arrays.asList()));
         String code = this.safeCurrencyCode(currencyId, null);
         Map<String, Object> indexedChains = this.safeDict(rawCurrency, "_indexedChains", new HashMap<String, Object>() {{}});
         Map<String, Object> resultingNetworks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < networks.size(); j++)
         {
-            Object networkEntry = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
+            Map<String, Object> networkEntry = (networks == null || j < 0 || j >= networks.size() ? null : networks.get(j));
             String networkId = this.safeString(networkEntry, "chain_id");
             Map<String, Object> networkRow = this.safeDict(indexedChains, networkId, null);
             String networkName = this.safeString(networkRow, "name", networkId);
@@ -1645,12 +1645,12 @@ public class Woofipro extends WoofiproApi
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String marketId = this.safeString(row, "symbol", "");
             if ((java.util.Objects.equals(this.markets_by_id, null)) || !(((Map<?, ?>)this.markets_by_id).containsKey(marketId)))
             {
@@ -1781,12 +1781,12 @@ public class Woofipro extends WoofiproApi
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rows.size(); i++)
         {
-            Object row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            Map<String, Object> row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
             String marketId = this.safeString(row, "symbol", "");
             if ((java.util.Objects.equals(this.markets_by_id, null)) || !(((Map<?, ?>)this.markets_by_id).containsKey(marketId)))
             {
@@ -1869,11 +1869,11 @@ public class Woofipro extends WoofiproApi
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> result = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> result = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < result.size(); i++)
         {
-            Object entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
+            Map<String, Object> entry = (result == null || i < 0 || i >= result.size() ? null : result.get(i));
             String marketId = this.safeString(entry, "symbol");
             Long timestamp = this.safeInteger(entry, "funding_rate_timestamp");
             rates.add(new HashMap<String, Object>() {{

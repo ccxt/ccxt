@@ -2416,7 +2416,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         Map<String, Object> subscription = new HashMap<String, Object>() {{
             put( "id", request.get("id") );
         }};
-        Object newFundingRates = (this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), messageHashes, subscription)).join();
+        Map<String, Object> newFundingRates = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.deepExtend(request, parameters), messageHashes, subscription)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -2697,8 +2697,8 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         Object start = 63;
         for (var i = 0; i < 63; i++)
         {
-            Object next = (((long) i) + 1L);
-            if (!java.util.Objects.equals((raw == null ? null : raw.substring((int) Math.min(Math.min(i, raw.length()), Math.min(((Number)next).intValue(), raw.length())), (int) Math.min(((Number)next).intValue(), raw.length()))), "0"))
+            Long next = (((long) i) + 1L);
+            if (!java.util.Objects.equals((raw == null ? null : raw.substring((int) Math.min(Math.min(i, raw.length()), Math.min(next, raw.length())), (int) Math.min(next, raw.length()))), "0"))
             {
                 start = i;
                 break;

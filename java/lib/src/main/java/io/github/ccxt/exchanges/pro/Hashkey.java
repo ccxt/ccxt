@@ -785,7 +785,7 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey
             }
         }
         String url = this.getPrivateUrl(listenKey);
-        Object positions = (this.watchMultiple(url, messageHashes, null, messageHashes, null)).join();
+        List<Object> positions = (this.<List<Object>>watchMultiple(url, messageHashes, null, messageHashes, null)).join();
         if (this.newUpdates)
         {
             return positions;

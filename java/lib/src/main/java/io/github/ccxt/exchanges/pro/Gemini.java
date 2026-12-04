@@ -488,7 +488,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini
     public void handleOrderBook(Client client, Map<String, Object> message)
     {
         Boolean isInitial = (message.containsKey("auction_events")) && (message.containsKey("trades")) && (message.containsKey("changes"));
-        List<Object> changes = this.safeList(message, "changes", new ArrayList<Object>(Arrays.asList()));
+        List<List<Object>> changes = this.safeList(message, "changes", new ArrayList<Object>(Arrays.asList()));
         String marketId = this.safeStringLower(message, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
@@ -505,7 +505,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini
             List<Object> asksSnapshot = new ArrayList<Object>(Arrays.asList());
             for (var i = 0; i < changes.size(); i++)
             {
-                Object delta = (changes == null || i < 0 || i >= changes.size() ? null : changes.get(i));
+                List<Object> delta = (changes == null || i < 0 || i >= changes.size() ? null : changes.get(i));
                 List<Object> bidAsk = new ArrayList<Object>(Arrays.asList(this.safeNumber(delta, 1, null), this.safeNumber(delta, 2, null)));
                 if (java.util.Objects.equals(this.safeString(delta, 0), "buy"))
                 {
@@ -525,7 +525,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini
         }
         for (var i = 0; i < changes.size(); i++)
         {
-            Object delta = (changes == null || i < 0 || i >= changes.size() ? null : changes.get(i));
+            List<Object> delta = (changes == null || i < 0 || i >= changes.size() ? null : changes.get(i));
             Double price = this.safeNumber(delta, 1, null);
             Double size = this.safeNumber(delta, 2, null);
             if (java.util.Objects.equals(this.safeString(delta, 0), "buy"))

@@ -705,15 +705,15 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         //         ]
         //     }
         //
-        List<Object> events = this.safeList(message, "events", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> events = this.safeList(message, "events", new ArrayList<Object>(Arrays.asList()));
         String timeframe = "5m";
         for (var i = 0; i < events.size(); i++)
         {
-            Object eventVar = (events == null || i < 0 || i >= events.size() ? null : events.get(i));
-            List<Object> candles = this.safeList(eventVar, "candles", new ArrayList<Object>(Arrays.asList()));
+            Map<String, Object> eventVar = (events == null || i < 0 || i >= events.size() ? null : events.get(i));
+            List<Map<String, Object>> candles = this.safeList(eventVar, "candles", new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < candles.size(); j++)
             {
-                Object candle = (candles == null || j < 0 || j >= candles.size() ? null : candles.get(j));
+                Map<String, Object> candle = (candles == null || j < 0 || j >= candles.size() ? null : candles.get(j));
                 String marketId = this.safeString(candle, "product_id");
                 Map<String, Object> market = this.safeMarket(marketId, null, null, null);
                 String symbol = (String) market.get("symbol");

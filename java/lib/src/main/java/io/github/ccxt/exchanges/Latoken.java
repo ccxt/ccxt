@@ -780,11 +780,11 @@ public class Latoken extends LatokenApi
         String code = this.safeCurrencyCode(tag, null);
         String currencyType = this.safeString(currency, "type");
         Boolean isCrypto = (java.util.Objects.equals(currencyType, "CURRENCY_TYPE_CRYPTO") || java.util.Objects.equals(currencyType, "CURRENCY_TYPE_IEO"));
-        List<Object> bindings = this.safeList(currency, "bindings", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> bindings = this.safeList(currency, "bindings", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var i = 0; i < bindings.size(); i++)
         {
-            Object binding = (bindings == null || i < 0 || i >= bindings.size() ? null : bindings.get(i));
+            Map<String, Object> binding = (bindings == null || i < 0 || i >= bindings.size() ? null : bindings.get(i));
             String networkId = this.safeString(binding, "providerName");
             String networkCode = this.networkIdToCode(networkId, code);
             // the venue lists one provider twice on a currency (MBS, SOL_TOKEN), and both
@@ -979,13 +979,13 @@ public class Latoken extends LatokenApi
         // observed live on 2026-08-17 with bestAskQuantity -0.1791852 served
         // for over half an hour - such a level is a deleted level their
         // aggregation failed to drop, so it is removed here
-        List<Object> rawAsks = this.safeList(response, "ask", new ArrayList<Object>(Arrays.asList()));
-        List<Object> rawBids = this.safeList(response, "bid", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawAsks = this.safeList(response, "ask", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawBids = this.safeList(response, "bid", new ArrayList<Object>(Arrays.asList()));
         List<Object> asks = new ArrayList<Object>(Arrays.asList());
         List<Object> bids = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rawAsks.size(); i++)
         {
-            Object askEntry = (rawAsks == null || i < 0 || i >= rawAsks.size() ? null : rawAsks.get(i));
+            Map<String, Object> askEntry = (rawAsks == null || i < 0 || i >= rawAsks.size() ? null : rawAsks.get(i));
             String askQuantity = this.safeString(askEntry, "quantity");
             if (Precise.stringGt(askQuantity, "0"))
             {
@@ -994,7 +994,7 @@ public class Latoken extends LatokenApi
         }
         for (var i = 0; i < rawBids.size(); i++)
         {
-            Object bidEntry = (rawBids == null || i < 0 || i >= rawBids.size() ? null : rawBids.get(i));
+            Map<String, Object> bidEntry = (rawBids == null || i < 0 || i >= rawBids.size() ? null : rawBids.get(i));
             String bidQuantity = this.safeString(bidEntry, "quantity");
             if (Precise.stringGt(bidQuantity, "0"))
             {
@@ -2381,14 +2381,14 @@ public class Latoken extends LatokenApi
         return this.safeString(statuses, status, status);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String request = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
         String requestString = request;
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String urlencodedQuery = this.urlencode(query);
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {

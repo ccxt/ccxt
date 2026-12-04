@@ -916,11 +916,11 @@ public class Coinbase extends CoinbaseApi
     {
 
         Map<String, Object> response = (this.v3PrivateGetBrokeragePortfolios(parameters)).join();
-        List<Object> portfolios = this.safeList(response, "portfolios", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> portfolios = this.safeList(response, "portfolios", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < portfolios.size(); i++)
         {
-            Object portfolio = (portfolios == null || i < 0 || i >= portfolios.size() ? null : portfolios.get(i));
+            Map<String, Object> portfolio = (portfolios == null || i < 0 || i >= portfolios.size() ? null : portfolios.get(i));
             result.add(new HashMap<String, Object>() {{
                 put( "id", Coinbase.this.safeString(portfolio, "uuid") );
                 put( "type", Coinbase.this.safeString(portfolio, "type") );
@@ -2602,7 +2602,7 @@ public class Coinbase extends CoinbaseApi
         {
             request.put("product_ids", this.marketIds(symbolsNormalized));
         }
-        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchTickers", ((Map<String, Object>) (switch ((Object) (this.getMarketFromSymbols(symbolsNormalized))) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v1 -> (Map<String, Object>) hx4J40v1; case Object hx4J40v1 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v1.getClass().getName()); })), parameters, "default");
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchTickers", this.getMarketFromSymbols(symbolsNormalized), parameters, "default");
         String marketType = marketTypeparamsMarketTypeVariable.first();
         Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
         if (!java.util.Objects.equals(marketType, null) && !java.util.Objects.equals(marketType, "default"))
@@ -3070,7 +3070,7 @@ public class Coinbase extends CoinbaseApi
             if (java.util.Objects.equals(this.safeString(paramsMarketType, "cursor"), null))
             {
                 List<Object> accounts = this.safeList(response, "accounts", new ArrayList<Object>(Arrays.asList()));
-                Object page = response;
+                Map<String, Object> page = response;
                 String cursor = this.safeString(page, "cursor");
                 while (Boolean.TRUE.equals(this.safeBool(page, "has_next", false)) && (!java.util.Objects.equals(cursor, null)) && (!java.util.Objects.equals(cursor, "")))
                 {
@@ -3737,7 +3737,7 @@ public class Coinbase extends CoinbaseApi
             }}))).join();
         }
         Map<String, Object> paramsMarketBuy = null;
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), null);
         Double stopLossPrice = this.safeNumber(parameters, "stopLossPrice", null);
         Double takeProfitPrice = this.safeNumber(parameters, "takeProfitPrice", null);
         Boolean isStop = !java.util.Objects.equals(triggerPrice, null);
@@ -6194,17 +6194,17 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> portfolioInfo = this.safeDict(breakdown, "portfolio", new HashMap<String, Object>() {{}});
         String portfolioName = this.safeString(portfolioInfo, "name", "Unknown");
         String portfolioUuid = this.safeString(portfolioInfo, "uuid", "");
-        List<Object> spotPositions = this.safeList(breakdown, "spot_positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> spotPositions = this.safeList(breakdown, "spot_positions", new ArrayList<Object>(Arrays.asList()));
         List<Object> parsedPositions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < spotPositions.size(); i++)
         {
-            Object position = (spotPositions == null || i < 0 || i >= spotPositions.size() ? null : spotPositions.get(i));
+            Map<String, Object> position = (spotPositions == null || i < 0 || i >= spotPositions.size() ? null : spotPositions.get(i));
             String currencyCode = this.safeString(position, "asset", "Unknown");
             String availableBalanceStr = this.safeString(position, "available_to_trade_fiat", "0");
             Double availableBalance = this.parseNumber(availableBalanceStr);
             String totalBalanceFiatStr = this.safeString(position, "total_balance_fiat", "0");
             Double totalBalanceFiat = this.parseNumber(totalBalanceFiatStr);
-            Object holdAmount = 0;
+            Number holdAmount = 0;
             if ((!java.util.Objects.equals(totalBalanceFiat, null)) && (!java.util.Objects.equals(availableBalance, null)) && ((totalBalanceFiat != null && (availableBalance == null || totalBalanceFiat > availableBalance))))
             {
                 holdAmount = (totalBalanceFiat - availableBalance);
@@ -6254,7 +6254,7 @@ public class Coinbase extends CoinbaseApi
         return (this.secret.length() == 88) || Boolean.TRUE.equals(this.safeBool(this.options, "v2CloudAPiKey", false)) || ((String)this.secret).endsWith("=");
     }
 
-    public String createAuthToken(Object seconds, String url, String method, Object useEddsa)
+    public String createAuthToken(Long seconds, String url, String method, Object useEddsa)
     {
         // v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
         // v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
@@ -6289,7 +6289,7 @@ public class Coinbase extends CoinbaseApi
         request.put("aud", new ArrayList<Object>(Arrays.asList(aud)));
         request.put("iss", iss);
         request.put("nbf", seconds);
-        request.put("exp", ((Object) (switch ((Object) (seconds)) { case null -> (Object) null; case Long hx4J40v0 -> (Object) (hx4J40v0 + 120L); case Integer hx4J40v0 -> (Object) (hx4J40v0.longValue() + 120L); case Double hx4J40v0 -> (Object) (hx4J40v0 + ((double) 120L)); case String hx4J40v0 -> (Object) (hx4J40v0 + "120"); default -> (Object) null; })));
+        request.put("exp", (seconds + 120L));
         request.put("sub", this.apiKey);
         request.put("iat", seconds);
         if (!java.util.Objects.equals(uri, null))

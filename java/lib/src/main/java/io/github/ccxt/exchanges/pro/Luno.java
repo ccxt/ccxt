@@ -382,10 +382,10 @@ public class Luno extends io.github.ccxt.exchanges.Luno
         io.github.ccxt.ws.OrderBookSide bidsOrderSide = (io.github.ccxt.ws.OrderBookSide) (orderbook == null ? null : orderbook.get("bids"));
         // trade updates are applied first, matching the ordering of the
         // reference luno streaming client
-        List<Object> tradeUpdates = this.safeList(message, "trade_updates", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> tradeUpdates = this.safeList(message, "trade_updates", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < tradeUpdates.size(); i++)
         {
-            Object tradeUpdate = (tradeUpdates == null || i < 0 || i >= tradeUpdates.size() ? null : tradeUpdates.get(i));
+            Map<String, Object> tradeUpdate = (tradeUpdates == null || i < 0 || i >= tradeUpdates.size() ? null : tradeUpdates.get(i));
             String makerOrderId = this.safeString(tradeUpdate, "maker_order_id");
             String tradedAmount = this.safeString(tradeUpdate, "base");
             if ((!java.util.Objects.equals(makerOrderId, null)) && (!java.util.Objects.equals(tradedAmount, null)))

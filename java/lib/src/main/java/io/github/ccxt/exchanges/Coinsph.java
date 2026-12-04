@@ -797,11 +797,11 @@ public class Coinsph extends CoinsphApi
         String id = this.safeString(rawCurrency, "coin");
         String code = this.safeCurrencyCode(id, null);
         Boolean isFiat = this.safeBool(rawCurrency, "isLegalMoney", false);
-        List<Object> networkList = this.safeList(rawCurrency, "networkList", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> networkList = this.safeList(rawCurrency, "networkList", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < networkList.size(); j++)
         {
-            Object networkItem = (networkList == null || j < 0 || j >= networkList.size() ? null : networkList.get(j));
+            Map<String, Object> networkItem = (networkList == null || j < 0 || j >= networkList.size() ? null : networkList.get(j));
             String network = this.safeString(networkItem, "network");
             String networkCode = this.networkIdToCode(network, code);
             if (!java.util.Objects.equals(networkCode, null))
@@ -860,10 +860,10 @@ public class Coinsph extends CoinsphApi
         {
             List<Object> symbols = this.safeList(parameters, "symbols", new ArrayList<Object>(Arrays.asList()));
             Integer symbolsAmount = symbols.size();
-            List<Object> byNumberOfSymbols = this.safeList(config, "byNumberOfSymbols", new ArrayList<Object>(Arrays.asList()));
+            List<List<Object>> byNumberOfSymbols = this.safeList(config, "byNumberOfSymbols", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < byNumberOfSymbols.size(); i++)
             {
-                Object entry = (byNumberOfSymbols == null || i < 0 || i >= byNumberOfSymbols.size() ? null : byNumberOfSymbols.get(i));
+                List<Object> entry = (byNumberOfSymbols == null || i < 0 || i >= byNumberOfSymbols.size() ? null : byNumberOfSymbols.get(i));
                 Long threshold = this.safeInteger(entry, 0);
                 if (!java.util.Objects.equals(threshold, null) && (threshold == null || (symbolsAmount != null && symbolsAmount >= threshold)))
                 {
@@ -872,10 +872,10 @@ public class Coinsph extends CoinsphApi
             }
         } else if ((config.containsKey("byLimit")) && (!java.util.Objects.equals(limit, null)))
         {
-            List<Object> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
+            List<List<Object>> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < byLimit.size(); i++)
             {
-                Object entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
+                List<Object> entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
                 Long threshold = this.safeInteger(entry, 0);
                 if (!java.util.Objects.equals(threshold, null) && (threshold == null || (limit != null && limit >= threshold)))
                 {
@@ -1013,11 +1013,11 @@ public class Coinsph extends CoinsphApi
         //         ]
         //     }
         //
-        List<Object> markets = this.safeList(response, "symbols", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(response, "symbols", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String id = this.safeString(market, "symbol");
             String baseId = this.safeString(market, "baseAsset");
             String quoteId = this.safeString(market, "quoteAsset");

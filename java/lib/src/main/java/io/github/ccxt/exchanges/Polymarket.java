@@ -531,12 +531,12 @@ public class Polymarket extends PolymarketApi
 
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicGetInfoInstruments(parameters), this.publicGetInfoAssets(parameters)));
         List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
-        List<Object> instruments = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
-        List<Object> assets = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> instruments = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> assets = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < instruments.size(); i++)
         {
-            Object instrument = (instruments == null || i < 0 || i >= instruments.size() ? null : instruments.get(i));
+            Map<String, Object> instrument = (instruments == null || i < 0 || i >= instruments.size() ? null : instruments.get(i));
             String baseId = this.safeString(instrument, "base_asset");
             if (java.util.Objects.equals(baseId, null))
             {
@@ -581,7 +581,7 @@ public class Polymarket extends PolymarketApi
 }}));
         for (var i = 0; i < assets.size(); i++)
         {
-            Object asset = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
+            Map<String, Object> asset = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
             String currencyId = this.safeString(asset, "asset");
             if (java.util.Objects.equals(currencyId, null))
             {
@@ -820,28 +820,28 @@ public class Polymarket extends PolymarketApi
         //     ]
         //
         Map<String, Object> merged = new HashMap<String, Object>() {{}};
-        List<Object> statistics = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> statistics = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < statistics.size(); i++)
         {
-            Object entry = (statistics == null || i < 0 || i >= statistics.size() ? null : statistics.get(i));
+            Map<String, Object> entry = (statistics == null || i < 0 || i >= statistics.size() ? null : statistics.get(i));
             String instrumentId = this.safeString(entry, "instrument_id");
             // the 24 hourly kline rows are dropped from the merged payload to keep tickers light, candles are served by fetchOHLCV
             merged.put((String)instrumentId, this.omit(entry, "klines"));
         }
-        List<Object> bbos = this.safeList(responses, 2, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> bbos = this.safeList(responses, 2, new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < bbos.size(); i++)
         {
-            Object entry = (bbos == null || i < 0 || i >= bbos.size() ? null : bbos.get(i));
+            Map<String, Object> entry = (bbos == null || i < 0 || i >= bbos.size() ? null : bbos.get(i));
             String instrumentId = this.safeString(entry, "instrument_id");
             Map<String, Object> previous = this.safeDict(merged, instrumentId, new HashMap<String, Object>() {{}});
             // the tickers endpoint timestamp wins the merge below because most unified fields come from it - bbo rows carry a slightly newer sampling time
             merged.put((String)instrumentId, this.extend(previous, entry));
         }
-        List<Object> tickers = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> tickers = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < tickers.size(); i++)
         {
-            Object entry = (tickers == null || i < 0 || i >= tickers.size() ? null : tickers.get(i));
+            Map<String, Object> entry = (tickers == null || i < 0 || i >= tickers.size() ? null : tickers.get(i));
             String instrumentId = this.safeString(entry, "instrument_id");
             Map<String, Object> previous = this.safeDict(merged, instrumentId, new HashMap<String, Object>() {{}});
             result.add(this.extend(previous, entry));
@@ -1339,11 +1339,11 @@ public class Polymarket extends PolymarketApi
         //         "more": false
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             Long timestamp = this.safeInteger(entry, "timestamp");
             rates.add(new HashMap<String, Object>() {{
                 put( "info", entry );
@@ -1476,11 +1476,11 @@ public class Polymarket extends PolymarketApi
         //         ]
         //     }
         //
-        List<Object> schedule = this.safeList(response, "fee_schedule", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> schedule = this.safeList(response, "fee_schedule", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> byCategory = new HashMap<String, Object>() {{}};
         for (var i = 0; i < schedule.size(); i++)
         {
-            Object entry = (schedule == null || i < 0 || i >= schedule.size() ? null : schedule.get(i));
+            Map<String, Object> entry = (schedule == null || i < 0 || i >= schedule.size() ? null : schedule.get(i));
             String category = this.safeString(entry, "category");
             byCategory.put((String)category, entry);
         }
@@ -1913,7 +1913,7 @@ public class Polymarket extends PolymarketApi
     {
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-        Object deadline = 0;
+        Number deadline = 0;
         if ((!java.util.Objects.equals(timeout, null)) && ((timeout != null && timeout > 0)))
         {
             deadline = this.sum(this.milliseconds(), timeout);
@@ -2578,11 +2578,11 @@ public class Polymarket extends PolymarketApi
         //         "more": false
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String marketId = this.safeString(entry, "instrument_id");
             Long timestamp = this.safeInteger(entry, "timestamp");
             HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
@@ -3450,13 +3450,13 @@ public class Polymarket extends PolymarketApi
         return this.safeValue(config, "cost", 1);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiType = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String baseUrl = this.safeString(this.urls.get("api"), apiType, "");
         String implodedPath = (String) this.implodeParams(path, parameters);
         String url = ((baseUrl + "/") + implodedPath);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Map<String, Object> headersResolved = new HashMap<String, Object>() {{
             put( "Accept", "application/json" );
         }};

@@ -1081,7 +1081,7 @@ public class Tokocrypto extends TokocryptoApi
         //         },
         //         "timestamp":1692262634599
         //     }
-        Object data = this.safeDict(response, "data", response);
+        Map<String, Object> data = this.safeDict(response, "data", response);
         Long timestamp = (Long) this.safeInteger2(response, "T", "timestamp");
         Map<String, Object> orderbook = this.parseOrderBook(data, symbol, timestamp, "bids", "asks", 0, 1, 2);
         orderbook.put("nonce", this.safeInteger(data, "lastUpdateId"));
@@ -3255,7 +3255,7 @@ public class Tokocrypto extends TokocryptoApi
     public Object calculateRateLimiterCost(List<String> api, String method, String path, Object parameters, Map<String, Object> config)
     {
         Map<String, Object> paramsDict = this.extend(new HashMap<String, Object>() {{}}, parameters);
-        List<Object> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
+        List<List<Object>> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
         if ((paramsDict.containsKey("noCoin")) && !(paramsDict.containsKey("coin")))
         {
             return this.safeInteger(config, "noCoin");
@@ -3270,7 +3270,7 @@ public class Tokocrypto extends TokocryptoApi
             Long limit = this.safeInteger(paramsDict, "limit");
             for (var i = 0; i < byLimit.size(); i++)
             {
-                Object entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
+                List<Object> entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
                 Long entryLimit = this.safeInteger(entry, 0);
                 if ((!java.util.Objects.equals(limit, null)) && (!java.util.Objects.equals(entryLimit, null)) && ((limit == null || (entryLimit != null && limit <= entryLimit))))
                 {

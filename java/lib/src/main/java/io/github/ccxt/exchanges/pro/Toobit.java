@@ -628,7 +628,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
             put( "topic", "realtimes" );
             put( "event", "sub" );
         }};
-        Object ticker = (this.watchMultiple((this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "common", "") + "/quote/ws/v1"), messageHashes, this.extend(request, parameters), messageHashes, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple((this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "common", "") + "/quote/ws/v1"), messageHashes, this.extend(request, parameters), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1003,7 +1003,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
         // ]
         //
         String channel = this.safeString(message, "e");
-        List<Object> data = this.safeList(message, "B", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(message, "B", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(message, "E");
         String type = "spot";
         if (java.util.Objects.equals(channel, "outboundContractAccountInfo"))
@@ -1020,7 +1020,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
         typeBalance.put("datetime", this.iso8601(timestamp));
         for (var i = 0; i < data.size(); i++)
         {
-            Object balance = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> balance = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String currencyId = this.safeString(balance, "a");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -1351,7 +1351,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
         String url = this.getUserStreamUrl();
         Client client = this.client(url);
         this.setPositionsCache(client, type, symbolsNormalized);
-        Object cache = this.safeValue(this.positionsByType, type);
+        io.github.ccxt.ws.ArrayCache cache = this.safeValue(this.positionsByType, type);
         if (java.util.Objects.equals(cache, null))
         {
             List<Object> snapshot = client.future((type + ":fetchPositionsSnapshot")).<List<Object>>join();
@@ -1368,7 +1368,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
 
     public void setPositionsCache(Client client, String type, List<String> symbols)
     {
-        if (((Map<?, ?>)this.positionsByType).containsKey(type))
+        if (this.positionsByType.containsKey(type))
         {
             return;
         }
@@ -1399,7 +1399,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
         parameters.put("type", type);
         List<Position> positions = (this.fetchPositions((List<String>) null, parameters)).join();
         this.positionsByType.put(type, new ArrayCache.ArrayCacheBySymbolBySide());
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(type));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
         for (var i = 0; i < positions.size(); i++)
         {
             Position position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
@@ -1443,11 +1443,11 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
         // ]
         //
         String accountType = "swap";
-        if (!(((Map<?, ?>)this.positionsByType).containsKey(accountType)))
+        if (!(this.positionsByType.containsKey(accountType)))
         {
             this.positionsByType.put(accountType, new ArrayCache.ArrayCacheBySymbolBySide());
         }
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (accountType == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(accountType));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (accountType == null || this.positionsByType == null ? null : this.positionsByType.get(accountType));
         // handleMessage's fallback dispatches one item at a time
         Map<String, Object> position = this.parseWsPosition(message, null);
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList(position));

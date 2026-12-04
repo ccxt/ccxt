@@ -1703,7 +1703,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
         String eventVar = this.safeString(data, "e", "");
-        Object parsed = null;
+        Map<String, Object> parsed = null;
         if (((((String)eventVar).indexOf("rfq") == 0)) || ((((String)eventVar).indexOf("quote") == 0)))
         {
             parsed = this.parseWsRfqOrder(data, market);

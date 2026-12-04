@@ -374,10 +374,10 @@ public class Myriad extends MyriadApi
                 put( "state", state );
                 put( "limit", limit );
             }}, rest))).join();
-            List<Object> found = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> found = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < found.size(); j++)
             {
-                Object raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
+                Map<String, Object> raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
                 String networkId = this.safeString(raw, "networkId", "");
                 String marketId = this.safeString(raw, "id", "");
                 String key = ((networkId + ":") + marketId);
@@ -605,10 +605,10 @@ public class Myriad extends MyriadApi
                 put( "keyword", q );
                 put( "limit", limit );
             }}, rest))).join();
-            List<Object> found = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> found = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < found.size(); j++)
             {
-                Object raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
+                Map<String, Object> raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
                 String questionId = this.safeString(raw, "id");
                 if ((!java.util.Objects.equals(questionId, null)) && !(seen.containsKey(questionId)))
                 {
@@ -656,7 +656,7 @@ public class Myriad extends MyriadApi
                 request.put("state", state);
             }
             Map<String, Object> response = (this.myriadPublicGetQuestions(this.extend(request, rest))).join();
-            List<Object> rawQuestions = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> rawQuestions = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
             Integer rawQuestionsLength = rawQuestions.size();
             if (java.util.Objects.equals(rawQuestionsLength, 0))
             {
@@ -664,7 +664,7 @@ public class Myriad extends MyriadApi
             }
             for (var i = 0; (rawQuestionsLength != null && i < rawQuestionsLength); i++)
             {
-                Object rawQuestion = (rawQuestions == null || i < 0 || i >= rawQuestions.size() ? null : rawQuestions.get(i));
+                Map<String, Object> rawQuestion = (rawQuestions == null || i < 0 || i >= rawQuestions.size() ? null : rawQuestions.get(i));
                 String questionId = this.safeString(rawQuestion, "id");
                 if ((!java.util.Objects.equals(questionId, null)) && (seen.containsKey(questionId)))
                 {
@@ -1873,7 +1873,7 @@ public class Myriad extends MyriadApi
         //         }
         //     }
         //
-        List<Object> rows = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rows = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         Integer rowsLength = rows.size();
         for (var i = 0; (rowsLength != null && i < rowsLength); i++)
@@ -3002,8 +3002,8 @@ public class Myriad extends MyriadApi
         Double price = null;
         Double change = null;
         // priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE percentage from it
-        Object previousClose = null;
-        Object percentage = null;
+        Double previousClose = null;
+        Double percentage = null;
         for (var i = 0; i < outcomes.size(); i++)
         {
             Map<String, Object> o = this.safeDict(outcomes, i, null);
@@ -3326,12 +3326,12 @@ public class Myriad extends MyriadApi
         //         }
         //     }
         //
-        List<Object> outcomes = this.safeList(response, "outcomes", new ArrayList<Object>(Arrays.asList()));
-        Object selectedOutcome = null;
+        List<Map<String, Object>> outcomes = this.safeList(response, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        Map<String, Object> selectedOutcome = null;
         Boolean outcomeSelected = false;
         for (var i = 0; i < outcomes.size(); i++)
         {
-            Object oc = (outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i));
+            Map<String, Object> oc = (outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i));
             String currentId = this.safeString(oc, "id", this.safeString(oc, "outcomeId"));
             String currentTitle = this.safeString(oc, "title", this.safeString(oc, "label"));
             if ((!java.util.Objects.equals(outcomeId, null)) && (java.util.Objects.equals(currentId, outcomeId)))
@@ -3442,7 +3442,7 @@ public class Myriad extends MyriadApi
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         // resolve the uncached outcomes first, then group by parent market to fetch each market only once
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
-        Map<String, Object> outcomesByMarket = new HashMap<String, Object>() {{}};
+        Map<String, List<Map<String, Object>>> outcomesByMarket = new HashMap<String, List<Map<String, Object>>>();
         List<Object> marketKeys = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < outcomes.size(); i++)
         {
@@ -3453,11 +3453,11 @@ public class Myriad extends MyriadApi
             String key = ((networkId + ":") + marketId);
             if (!(outcomesByMarket.containsKey(key)))
             {
-                outcomesByMarket.put(key, new ArrayList<Object>(Arrays.asList()));
+                outcomesByMarket.put(key, new ArrayList<Map<String, Object>>());
                 marketKeys.add(key);
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            List<Object> grouped = (List<Object>) ((outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key)));
+            List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
             grouped.add(outcomeObj);
             outcomesByMarket.put(key, grouped);
         }
@@ -3465,7 +3465,7 @@ public class Myriad extends MyriadApi
         for (var i = 0; i < marketKeys.size(); i++)
         {
             Object key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
-            List<Object> grouped = (List<Object>)((outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key)));
+            List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
             Map<String, Object> firstOutcome = this.safeDict(grouped, 0, null);
             Map<String, Object> info = this.safeDict(firstOutcome, "info", new HashMap<String, Object>() {{}});
             promises.add(this.myriadPublicGetMarketsId(this.extend(new HashMap<String, Object>() {{
@@ -3478,11 +3478,11 @@ public class Myriad extends MyriadApi
         {
             Object key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
             Map<String, Object> response = this.safeDict(responses, i, new HashMap<String, Object>() {{}});
-            List<Object> grouped = (List<Object>)((outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key)));
+            List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
             for (var j = 0; j < grouped.size(); j++)
             {
-                Object outcomeObj = (grouped == null || j < 0 || j >= grouped.size() ? null : grouped.get(j));
-                Map<String, Object> ticker = this.parsePredictionTicker(response, ((Map<String, Object>) (switch ((Object) (outcomeObj)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })));
+                Map<String, Object> outcomeObj = (grouped == null || j < 0 || j >= grouped.size() ? null : grouped.get(j));
+                Map<String, Object> ticker = this.parsePredictionTicker(response, outcomeObj);
                 String symbolKey = this.safeString(ticker, "outcome");
                 if (!java.util.Objects.equals(symbolKey, null))
                 {
@@ -4238,11 +4238,11 @@ public class Myriad extends MyriadApi
             {
                 myLegs.add(trade);
             }
-            List<Object> makers = this.safeList(data, "makers", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> makers = this.safeList(data, "makers", new ArrayList<Object>(Arrays.asList()));
             Integer makersLength = makers.size();
             for (var i = 0; (makersLength != null && i < makersLength); i++)
             {
-                Object maker = (makers == null || i < 0 || i >= makers.size() ? null : makers.get(i));
+                Map<String, Object> maker = (makers == null || i < 0 || i >= makers.size() ? null : makers.get(i));
                 String makerTrader = this.safeStringLower(maker, "trader");
                 if (java.util.Objects.equals(makerTrader, myWallet))
                 {
@@ -4412,12 +4412,12 @@ public class Myriad extends MyriadApi
         String networkId = this.safeString(data, "networkId");
         String marketId = this.safeString(data, "marketId");
         Long ts = this.safeInteger(data, "ts");
-        List<Object> outcomes = this.safeList(data, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> outcomes = this.safeList(data, "outcomes", new ArrayList<Object>(Arrays.asList()));
         Integer outcomesLength = outcomes.size();
         Map<String, Object> cachedTickers = this.safeDict(this.options, "wsTickers", new HashMap<String, Object>() {{}});
         for (var i = 0; (outcomesLength != null && i < outcomesLength); i++)
         {
-            Object oc = (outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i));
+            Map<String, Object> oc = (outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i));
             String outcomeId = this.safeString(oc, "outcome");
             String sym = this.marketOutcomeToSymbol(networkId, marketId, outcomeId);
             if (java.util.Objects.equals(sym, null))
@@ -4729,13 +4729,13 @@ public class Myriad extends MyriadApi
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
         String baseUrl = this.safeString(baseUrls, apiGroup, baseUrls.get("myriad"));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
             String querystring = this.urlencode(query);
@@ -4754,7 +4754,7 @@ public class Myriad extends MyriadApi
         String bodyValue = null;
         if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 bodyValue = this.json(query);
             }

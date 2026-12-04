@@ -1326,8 +1326,8 @@ public class Bitvavo extends BitvavoApi
             // https://github.com/ccxt/ccxt/issues/9227
             int duration = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
             request.put("start", since);
-            Long sinceLimit = (((java.util.Objects.equals(limit, null)))) ? 1440L : Math.min(limit, 1440);
-            request.put("end", this.sum(since, ((sinceLimit * duration) * 1000L)));
+            Long sinceLimit = (((java.util.Objects.equals(limit, null)))) ? 1440 : Math.min(limit, 1440);
+            request.put("end", this.sum(since, ((sinceLimit * ((long) duration)) * 1000L)));
         }
         if (!java.util.Objects.equals(limit, null))
         {
@@ -3192,12 +3192,12 @@ public class Bitvavo extends BitvavoApi
 
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String url = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
         Boolean getOrDelete = (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE"));
         if (Boolean.TRUE.equals(getOrDelete))

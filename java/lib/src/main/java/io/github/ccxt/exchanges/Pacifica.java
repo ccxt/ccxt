@@ -2216,11 +2216,11 @@ public class Pacifica extends PacificaApi
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> results = this.safeList(data, "results", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> results = this.safeList(data, "results", new ArrayList<Object>(Arrays.asList()));
         List<Object> ordersToReturn = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < results.size(); i++)
         {
-            Object order = (results == null || i < 0 || i >= results.size() ? null : results.get(i));
+            Map<String, Object> order = (results == null || i < 0 || i >= results.size() ? null : results.get(i));
             String error = this.safeString(order, "error");
             Boolean success = this.safeBool(order, "success", false);
             String status = null;
@@ -2294,11 +2294,11 @@ public class Pacifica extends PacificaApi
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> results = this.safeList(data, "results", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> results = this.safeList(data, "results", new ArrayList<Object>(Arrays.asList()));
         List<Object> ordersToReturn = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < results.size(); i++)
         {
-            Object order = (results == null || i < 0 || i >= results.size() ? null : results.get(i));
+            Map<String, Object> order = (results == null || i < 0 || i >= results.size() ? null : results.get(i));
             String error = this.safeString(order, "error");
             Boolean success = this.safeBool(order, "success", false);
             String status = null;
@@ -4564,7 +4564,7 @@ public class Pacifica extends PacificaApi
         return null;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String requestBody = null;
         Boolean isTestnet = this.isSandboxModeEnabled;
@@ -4581,11 +4581,11 @@ public class Pacifica extends PacificaApi
         }
         String host = (String) this.implodeHostname(baseApiUrl);
         String url = ((((host + "/api/") + this.version) + "/") + this.implodeParams(path, parameters));
-        Object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         Map<String, Object> headersValue = new HashMap<String, Object>() {{
             put( "Content-Type", "application/json" );
         }};
-        if ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) && (((Map<String, Object>)paramsOmitted).size() > 0))
+        if ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) && (paramsOmitted.size() > 0))
         {
             url = (url + ("?" + this.urlencode(paramsOmitted)));
             headersValue.put("Accept", "*/*");

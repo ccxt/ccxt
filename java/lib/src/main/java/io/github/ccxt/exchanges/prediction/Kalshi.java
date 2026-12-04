@@ -449,7 +449,7 @@ public class Kalshi extends KalshiApi
                 request.put("cursor", cursor);
             }
             Map<String, Object> response = (this.kalshiPublicGetMarkets(this.extend(request, rest))).join();
-            List<Object> rawMarkets = this.safeList(response, "markets", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> rawMarkets = this.safeList(response, "markets", new ArrayList<Object>(Arrays.asList()));
             Integer rawMarketsLength = rawMarkets.size();
             for (var i = 0; i < rawMarkets.size(); i++)
             {
@@ -1283,7 +1283,7 @@ public class Kalshi extends KalshiApi
         j39v1.put("change", null);
         j39v1.put("percentage", null);
         j39v1.put("average", average);
-        j39v1.put("baseVolume", this.safeNumberN(raw, new ArrayList<Object>(Arrays.asList("volume_24h_fp", "volume_24h", "volume")), (Object) null));
+        j39v1.put("baseVolume", this.safeNumberN(raw, new ArrayList<Object>(Arrays.asList("volume_24h_fp", "volume_24h", "volume")), null));
         j39v1.put("quoteVolume", null);
         j39v1.put("info", raw);
         return (Map<String, Object>) (this.safePredictionTicker(j39v1, market));
@@ -1313,7 +1313,7 @@ public class Kalshi extends KalshiApi
         // batch-resolve the uncached outcomes (one markets request per 100 tickers)
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
         // group requested outcomes by their market ticker, yes and no outcomes share one market
-        Map<String, Object> outcomesByTicker = new HashMap<String, Object>() {{}};
+        Map<String, List<Object>> outcomesByTicker = new HashMap<String, List<Object>>();
         List<String> tickers = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < outcomes.size(); i++)
         {
@@ -1361,8 +1361,8 @@ public class Kalshi extends KalshiApi
                 {
                     continue;
                 }
-                Object grouped = (outcomesByTicker == null || marketTicker == null ? null : outcomesByTicker.get(marketTicker));
-                for (var j = 0; j < (switch ((Object)(grouped)) { case null -> 0; case List<?> j39v2 -> j39v2.size(); case String j39v3 -> j39v3.length(); case Object j39v4 -> j39v4.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v4) : 0; }); j++)
+                List<Object> grouped = (outcomesByTicker == null || marketTicker == null ? null : outcomesByTicker.get(marketTicker));
+                for (var j = 0; j < (grouped == null ? 0 : grouped.size()); j++)
                 {
                     Map<String, Object> ticker = this.parsePredictionTicker(raw, this.safeDict(grouped, j, null));
                     String symbolKey = this.safeString(ticker, "outcome");
@@ -1433,7 +1433,7 @@ public class Kalshi extends KalshiApi
             for (var ai = 0; ai < rawYes.size(); ai++)
             {
                 Double yesPrice = this.safeNumber((rawYes == null || ai < 0 || ai >= rawYes.size() ? null : rawYes.get(ai)), 0, null);
-                Object price = (((!java.util.Objects.equals(yesPrice, null)))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(yesPrice))) : null;
+                Double price = (((!java.util.Objects.equals(yesPrice, null)))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(yesPrice))) : null;
                 asks.add(new ArrayList<Object>(Arrays.asList(price, this.safeNumber((rawYes == null || ai < 0 || ai >= rawYes.size() ? null : rawYes.get(ai)), 1, null))));
             }
         } else
@@ -1447,7 +1447,7 @@ public class Kalshi extends KalshiApi
             for (var ai = 0; ai < rawNo.size(); ai++)
             {
                 Double noPrice = this.safeNumber((rawNo == null || ai < 0 || ai >= rawNo.size() ? null : rawNo.get(ai)), 0, null);
-                Object price = (((!java.util.Objects.equals(noPrice, null)))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(noPrice))) : null;
+                Double price = (((!java.util.Objects.equals(noPrice, null)))) ? this.parseNumber(Precise.stringSub("1", this.numberToString(noPrice))) : null;
                 asks.add(new ArrayList<Object>(Arrays.asList(price, this.safeNumber((rawNo == null || ai < 0 || ai >= rawNo.size() ? null : rawNo.get(ai)), 1, null))));
             }
         }
@@ -1579,11 +1579,11 @@ public class Kalshi extends KalshiApi
         //         "ticker": "KXGDPSHAREMANU-29"
         //     }
         //
-        List<Object> candles = this.safeList(response, "candlesticks", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> candles = this.safeList(response, "candlesticks", new ArrayList<Object>(Arrays.asList()));
         List<Object> usableCandles = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < candles.size(); i++)
         {
-            Object candle = (candles == null || i < 0 || i >= candles.size() ? null : candles.get(i));
+            Map<String, Object> candle = (candles == null || i < 0 || i >= candles.size() ? null : candles.get(i));
             Map<String, Object> priceObj = this.safeDict(candle, "price", new HashMap<String, Object>() {{}});
             Double openPrice = this.safeNumber(priceObj, "open_dollars", null);
             Double previousPrice = this.safeNumber(priceObj, "previous_dollars", null);
@@ -1684,11 +1684,11 @@ public class Kalshi extends KalshiApi
             request.put("limit", Math.min(limit, 1000));
         }
         Map<String, Object> response = (this.kalshiPublicGetMarketsTrades(this.extend(request, parameters))).join();
-        List<Object> trades = this.safeList(response, "trades", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> trades = this.safeList(response, "trades", new ArrayList<Object>(Arrays.asList()));
         List<Object> filteredTrades = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < trades.size(); i++)
         {
-            Object trade = (trades == null || i < 0 || i >= trades.size() ? null : trades.get(i));
+            Map<String, Object> trade = (trades == null || i < 0 || i >= trades.size() ? null : trades.get(i));
             String tradeTicker = this.safeString2(trade, "ticker", "market_ticker");
             if (java.util.Objects.equals(tradeTicker, null) || java.util.Objects.equals(tradeTicker, ticker))
             {
@@ -1738,7 +1738,7 @@ public class Kalshi extends KalshiApi
                 side = (((java.util.Objects.equals(rawSide, "yes")))) ? "buy" : "sell";
             }
         }
-        Object cost = null;
+        Double cost = null;
         if ((!java.util.Objects.equals(price, null)) && (!java.util.Objects.equals(amount, null)))
         {
             cost = ((price == null || amount == null) ? null : (((double) price) * ((double) amount)));
@@ -1872,7 +1872,7 @@ public class Kalshi extends KalshiApi
         }
         Double price = this.safeNumber(fill, dollarsKey, centsPrice);
         Double amount = this.safeNumber2(fill, "count_fp", "count", null);
-        Object cost = null;
+        Double cost = null;
         if ((!java.util.Objects.equals(price, null)) && (!java.util.Objects.equals(amount, null)))
         {
             cost = ((price == null || amount == null) ? null : (((double) price) * ((double) amount)));
@@ -3059,7 +3059,7 @@ public class Kalshi extends KalshiApi
         Long pageLimit = this.parseToInt(this.safeInteger(this.options, "defaultFetchEventsLimit", 200));
         Long maxPages = this.safeInteger(this.options, "maxEventPagesPerSeries", 20);
         Boolean hasLimit = (!java.util.Objects.equals(limit, null));
-        Object limitOrZero = ((Boolean.TRUE.equals(hasLimit))) ? limit : 0;
+        Long limitOrZero = ((Boolean.TRUE.equals(hasLimit))) ? limit : 0;
         Long limitValue = this.parseToInt(limitOrZero);
         for (var si = 0; (seriesTickersLength != null && si < seriesTickersLength); si++)
         {
@@ -3215,13 +3215,13 @@ public class Kalshi extends KalshiApi
         //         "sub_title": "During Trump's term",
         //         "title": "Will Trump balance the budget?"
         // }
-        List<Object> rawMarkets = this.safeList(rawEvent, "markets", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawMarkets = this.safeList(rawEvent, "markets", new ArrayList<Object>(Arrays.asList()));
         List<Object> marketsList = new ArrayList<Object>(Arrays.asList());
         // aggregate volume/liquidity from the markets and derive the creation time so sort works;
         // kalshi event payloads carry no status/end_date_iso/resolved of their own, so active,
         // resolved and the resolution deadline are aggregated from the child markets too
-        Object totalVolume = 0;
-        Object totalLiquidity = 0;
+        Number totalVolume = 0;
+        Number totalLiquidity = 0;
         // seeded from the first market, which the loop re-reads, so the min/max stays the same
         Map<String, Object> firstMarket = this.safeDict(rawMarkets, 0, new HashMap<String, Object>() {{}});
         Long earliestCreated = this.parse8601(this.safeString(firstMarket, "open_time"));
@@ -3230,7 +3230,7 @@ public class Kalshi extends KalshiApi
         Long latestClose = this.parse8601(this.safeString(firstMarket, "close_time"));
         for (var i = 0; i < rawMarkets.size(); i++)
         {
-            Object rawMarket = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            Map<String, Object> rawMarket = (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
             MarketInterface parsed = this.parseMarket(rawMarket);
             marketsList.add(parsed);
             totalVolume = this.sum(totalVolume, this.safeNumber2(rawMarket, "volume_fp", "volume", 0));
@@ -3322,7 +3322,7 @@ public class Kalshi extends KalshiApi
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiGroup = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String access = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
@@ -3331,7 +3331,7 @@ public class Kalshi extends KalshiApi
         String baseUrl = this.safeString(baseUrls, apiGroup, baseUrlDefault);
         String implodedPath = (String) this.implodeParams(path, parameters);
         String url = ((baseUrl + "/") + implodedPath);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String querystring = this.urlencode(query);
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") && (!java.util.Objects.equals(querystring, "")))
         {

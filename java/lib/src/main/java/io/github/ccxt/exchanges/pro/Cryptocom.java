@@ -730,7 +730,7 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom
             }} );
             put( "nonce", id );
         }};
-        Object ticker = (this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -910,7 +910,7 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom
             }} );
             put( "nonce", id );
         }};
-        Object newTickers = (this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, null)).join();
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> tickers = new HashMap<String, Object>() {{}};

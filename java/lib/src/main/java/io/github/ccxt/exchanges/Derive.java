@@ -991,10 +991,10 @@ public class Derive extends DeriveApi
         {
             (this.loadTimeDifference(new HashMap<String, Object>() {{}})).join();
         }
-        Object spotMarketsPromise = this.fetchSpotMarkets(parameters);
-        Object swapMarketsPromise = this.fetchSwapMarkets(parameters);
-        Object optionMarketsPromise = this.fetchOptionMarkets(parameters);
-        var spotMarketsswapMarketsoptionMarketsVariable = (CompletableFuture.allOf(((CompletableFuture<?>) spotMarketsPromise), ((CompletableFuture<?>) swapMarketsPromise), ((CompletableFuture<?>) optionMarketsPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) spotMarketsPromise).join(), ((CompletableFuture<?>) swapMarketsPromise).join(), ((CompletableFuture<?>) optionMarketsPromise).join())))).join();
+        CompletableFuture<?> spotMarketsPromise = this.fetchSpotMarkets(parameters);
+        CompletableFuture<?> swapMarketsPromise = this.fetchSwapMarkets(parameters);
+        CompletableFuture<?> optionMarketsPromise = this.fetchOptionMarkets(parameters);
+        var spotMarketsswapMarketsoptionMarketsVariable = (CompletableFuture.allOf(spotMarketsPromise, swapMarketsPromise, optionMarketsPromise).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(spotMarketsPromise.join(), swapMarketsPromise.join(), optionMarketsPromise.join())))).join();
         var spotMarkets = ((List<Object>) spotMarketsswapMarketsoptionMarketsVariable).get(0);
         var swapMarkets = ((List<Object>) spotMarketsswapMarketsoptionMarketsVariable).get(1);
         var optionMarkets = ((List<Object>) spotMarketsswapMarketsoptionMarketsVariable).get(2);
@@ -1993,11 +1993,11 @@ public class Derive extends DeriveApi
 
     public List<Object> parseTrades(Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters)
     {
-        List<Object> tradesArray = this.toArray(trades);
+        List<Map<String, Object>> tradesArray = this.toArray(trades);
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < tradesArray.size(); i++)
         {
-            Object rawTrade = (tradesArray == null || i < 0 || i >= tradesArray.size() ? null : tradesArray.get(i));
+            Map<String, Object> rawTrade = (tradesArray == null || i < 0 || i >= tradesArray.size() ? null : tradesArray.get(i));
             Boolean isFetchTrades = (java.util.Objects.equals(this.safeString(rawTrade, "order_id"), null));
             String liquidityRole = this.safeString(rawTrade, "liquidity_role");
             if (Boolean.TRUE.equals(isFetchTrades) && (java.util.Objects.equals(liquidityRole, "maker")))
@@ -2257,11 +2257,11 @@ public class Derive extends DeriveApi
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> data = this.safeList(result, "funding_rate_history", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(result, "funding_rate_history", new ArrayList<Object>(Arrays.asList()));
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             Long timestamp = this.safeInteger(entry, "timestamp");
             rates.add(new HashMap<String, Object>() {{
                 put( "info", entry );

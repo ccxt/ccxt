@@ -1092,11 +1092,11 @@ public class Hitbtc extends HitbtcApi
     {
         String currencyId = this.safeString(currency, "_coin_id");
         String code = this.safeCurrencyCode(currencyId, null);
-        List<Object> rawNetworks = this.safeList(currency, "networks", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawNetworks = this.safeList(currency, "networks", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < rawNetworks.size(); j++)
         {
-            Object rawNetwork = (rawNetworks == null || j < 0 || j >= rawNetworks.size() ? null : rawNetworks.get(j));
+            Map<String, Object> rawNetwork = (rawNetworks == null || j < 0 || j >= rawNetworks.size() ? null : rawNetworks.get(j));
             String networkId = this.safeString2(rawNetwork, "protocol", "network");
             String rawNetworkCode = this.networkIdToCode(networkId, code);
             String networkCodeUpper = (((!java.util.Objects.equals(rawNetworkCode, null)))) ? ((String)rawNetworkCode).toUpperCase() : null;
@@ -2974,7 +2974,7 @@ public class Hitbtc extends HitbtcApi
         Boolean isLimit = (java.util.Objects.equals(type, "limit"));
         Boolean reduceOnly = this.safeBool(parameters, "reduceOnly", null);
         String timeInForce = this.safeString(parameters, "timeInForce");
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), null);
         Boolean isPostOnly = this.isPostOnly(java.util.Objects.equals(type, "market"), false, parameters);
         String resolvedMarketType = this.safeString(market, "type");
         String marketSymbol = this.safeString(market, "symbol");
@@ -3581,10 +3581,10 @@ public class Hitbtc extends HitbtcApi
         {
             String marketId = (contracts == null || i < 0 || i >= contracts.size() ? null : contracts.get(i));
             Map<String, Object> marketInner = this.safeMarket(marketId, null, null, null);
-            List<Object> fundingRateData = this.safeList(response, marketId, new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> fundingRateData = this.safeList(response, marketId, new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < fundingRateData.size(); j++)
             {
-                Object entry = (fundingRateData == null || j < 0 || j >= fundingRateData.size() ? null : fundingRateData.get(j));
+                Map<String, Object> entry = (fundingRateData == null || j < 0 || j >= fundingRateData.size() ? null : fundingRateData.get(j));
                 String symbolInner = this.safeSymbol(marketInner.get("symbol"), null, null, null);
                 Double fundingRate = this.safeNumber(entry, "funding_rate", null);
                 String datetime = this.safeString(entry, "timestamp");
@@ -4640,10 +4640,10 @@ public class Hitbtc extends HitbtcApi
         return null;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String implodedPath = (String) this.implodeParams(path, parameters);
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))

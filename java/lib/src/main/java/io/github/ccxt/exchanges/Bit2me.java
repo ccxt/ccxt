@@ -2159,17 +2159,17 @@ public class Bit2me extends Bit2meApi
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         String url = ("/" + this.implodeParams(path, parameters));
         Boolean isGetOrDelete = (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE"));
         if (Boolean.TRUE.equals(isGetOrDelete))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }
@@ -2185,7 +2185,7 @@ public class Bit2me extends Bit2meApi
             {
                 // always send a json body, some http clients label an empty body as octet-stream and the gateway rejects it
                 // an empty query is spelled out, php encodes an empty array as [] and would sign and post that instead of {}
-                if (((Map<String, Object>)query).size() > 0)
+                if (query.size() > 0)
                 {
                     requestBody = this.json(query);
                 } else

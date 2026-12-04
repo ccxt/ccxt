@@ -220,7 +220,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp
         String messageHash = ("orderbook:" + symbol);
         if (java.util.Objects.equals(nonce, null))
         {
-            Long cacheLength = this.parseToInt((switch ((Object)(((List<Object>)(storedOrderBook == null ? null : storedOrderBook.get("cache"))))) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; }));
+            Long cacheLength = this.parseToInt((storedOrderBook == null || storedOrderBook.cache == null ? 0 : storedOrderBook.cache.size()));
             // the rest API is very delayed
             // usually it takes at least 4-5 deltas to resolve
             Long snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 6));
@@ -1031,10 +1031,10 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp
      */
     public Object pruneCachedBySymbols(Object newCache, Object cache, List<Object> symbols)
     {
-        List<Object> entries = this.toArray(cache);
+        List<Map<String, Object>> entries = this.toArray(cache);
         for (var i = 0; i < entries.size(); i++)
         {
-            Object entry = (entries == null || i < 0 || i >= entries.size() ? null : entries.get(i));
+            Map<String, Object> entry = (entries == null || i < 0 || i >= entries.size() ? null : entries.get(i));
             String entrySymbol = this.safeString(entry, "symbol");
             if (!this.inArray(entrySymbol, symbols))
             {

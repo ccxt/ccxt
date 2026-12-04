@@ -150,10 +150,10 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit
         //     "id": null
         // }
         //
-        List<Object> parameters = this.safeList(message, "params", new ArrayList<Object>(Arrays.asList()));
+        List<List<Object>> parameters = this.safeList(message, "params", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < parameters.size(); i++)
         {
-            Object data = (parameters == null || i < 0 || i >= parameters.size() ? null : parameters.get(i));
+            List<Object> data = (parameters == null || i < 0 || i >= parameters.size() ? null : parameters.get(i));
             String marketId = this.safeString(data, 7);
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             String symbol = this.safeString(market, "symbol", "");

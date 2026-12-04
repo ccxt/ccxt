@@ -259,7 +259,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             Map<String, Object> streamLimits = this.safeDict(this.options, "streamLimits", null);
             Long streamLimit = this.safeInteger(streamLimits, type, 50);
             Long streamIndex = (Long) (previousStreamIndex + 1L);
-            Object normalizedIndex = (((double) streamIndex) % ((double) streamLimit));
+            Double normalizedIndex = (((double) streamIndex) % ((double) streamLimit));
             this.options.put("streamIndex", streamIndex);
             stream = this.numberToString(normalizedIndex);
             if (!java.util.Objects.equals(subscriptionHash, null))
@@ -1139,7 +1139,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Map<String, Object> subscription = new HashMap<String, Object>() {{
             put( "method", "handleFetchOrderBook");
         }};
-        Object snapshot = (this.watch(url, messageHash, message, messageHash, subscription)).join();
+        Map<String, Object> snapshot = (this.<Map<String, Object>>watch(url, messageHash, message, messageHash, subscription)).join();
         Map<String, Object> symbolEntry = new HashMap<String, Object>() {{
             put( "symbol", market.get("symbol") );
         }};
@@ -2180,7 +2180,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             put( "id", requestId );
         }};
         Map<String, Object> paramsOmitted = this.omit(paramsTimezone, "callerMethodName");
-        Object res = (this.watchMultiple(url, messageHashes, this.extend(request, paramsOmitted), subscribeHashes, subscribe)).join();
+        List<Object> res = (this.<List<Object>>watchMultiple(url, messageHashes, this.extend(request, paramsOmitted), subscribeHashes, subscribe)).join();
         var symboltimeframecandlesVariable = res;
         var symbol = ((List<Object>) symboltimeframecandlesVariable).get(0);
         var timeframe = ((List<Object>) symboltimeframecandlesVariable).get(1);
@@ -2461,7 +2461,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             put( "method", method );
             put( "params", Binance.this.signParams(Binance.this.extend(payload, paramsMethod)) );
         }};
-        Object ticker = (this.watch(url, messageHash, message, messageHash, subscription)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watch(url, messageHash, message, messageHash, subscription)).join();
         return ticker;
 
     }
@@ -6284,7 +6284,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         this.setPositionsCache(client, type, symbolsNormalized, isPortfolioMargin);
         boolean fetchPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
         boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(type));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(cache, null)))
         {
             List<Object> snapshot = client.future((type + ":fetchPositionsSnapshot")).<List<Object>>join();
@@ -6306,7 +6306,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             return;
         }
         boolean fetchPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "fetchPositionsSnapshot", false));
-        if (((Map<?, ?>)this.positionsByType).containsKey(type))
+        if (this.positionsByType.containsKey(type))
         {
             // a fresh client has no snapshot future yet, which means the
             // connection was re-established after a disconnect: positions
@@ -6315,7 +6315,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             String messageHash = (type + ":fetchPositionsSnapshot");
             if ((fetchPositionsSnapshot) && (!(client.futures.containsKey(messageHash))))
             {
-                ((Map<String,Object>)this.positionsByType).remove((String)type);
+                this.positionsByType.remove((String)type);
             } else
             {
                 return;
@@ -6353,13 +6353,13 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        Object currentClient = this.safeValue(this.clients, client.url);
+        Client currentClient = this.safeValue(this.clients, client.url);
         if ((currentClient != client))
         {
             return null;
         }
         this.positionsByType.put(type, new ArrayCache.ArrayCacheBySymbolBySide());
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(type));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
         for (var i = 0; i < positions.size(); i++)
         {
             Position position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
@@ -6414,11 +6414,11 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Map<String, Object> subscriptions = client.subscriptions;
         List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
         String accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
-        if (!(((Map<?, ?>)this.positionsByType).containsKey(accountType)))
+        if (!(this.positionsByType.containsKey(accountType)))
         {
             this.positionsByType.put(accountType, new ArrayCache.ArrayCacheBySymbolBySide());
         }
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (accountType == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(accountType));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (accountType == null || this.positionsByType == null ? null : this.positionsByType.get(accountType));
         Map<String, Object> data = this.safeDict(message, "a", new HashMap<String, Object>() {{}});
         List<Object> rawPositions = this.safeList(data, "P", new ArrayList<Object>(Arrays.asList()));
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
@@ -7049,11 +7049,11 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         this.balance.put(accountType, this.safeBalance(balance));
         client.resolve((this.balance == null ? null : ((Map<?, ?>)this.balance).get(accountType)), (accountType + ":balance"));
         // --- positions ---
-        if (!(((Map<?, ?>)this.positionsByType).containsKey(accountType)))
+        if (!(this.positionsByType.containsKey(accountType)))
         {
             this.positionsByType.put(accountType, new ArrayCache.ArrayCacheBySymbolBySide());
         }
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (accountType == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(accountType));
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (accountType == null || this.positionsByType == null ? null : this.positionsByType.get(accountType));
         List<Object> P = this.safeList(message, "P", new ArrayList<Object>(Arrays.asList()));
         List<Object> newPositions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < P.size(); i++)

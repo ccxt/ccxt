@@ -786,7 +786,7 @@ public class Foxbit extends FoxbitApi
         //         "taker": "0.005"
         //     }
         // ]
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < data.size(); i++)
         {
@@ -2425,7 +2425,7 @@ public class Foxbit extends FoxbitApi
             if (((amount == null || 0 > amount)))
             {
                 direction = "out";
-                realAmount = (-amount);
+                realAmount = Double.valueOf(-amount);
             }
         }
         {
@@ -2449,7 +2449,7 @@ public class Foxbit extends FoxbitApi
         }
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String version = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String urlPath = (String) (api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1));
@@ -2465,7 +2465,7 @@ public class Foxbit extends FoxbitApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = (apiUrl + fullPath);
-        Object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         Long timestamp = this.milliseconds();
         String query = "";
         String signatureQuery = "";

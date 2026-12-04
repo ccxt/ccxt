@@ -2699,7 +2699,7 @@ public class Htx extends HtxApi
         //         "ts":1640736207263
         //     }
         //
-        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Integer numMarkets = markets.size();
         if (((numMarkets == null || numMarkets < 1)))
         {
@@ -2708,7 +2708,7 @@ public class Htx extends HtxApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String marketType = null;
             String baseId = null;
             String quoteId = null;
@@ -4187,7 +4187,7 @@ public class Htx extends HtxApi
             if (java.util.Objects.equals(priceType, null))
             {
                 int duration = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
-                Object calcualtedEnd = null;
+                Long calcualtedEnd = null;
                 if (java.util.Objects.equals(since, null))
                 {
                     Long now = this.seconds();
@@ -4523,11 +4523,11 @@ public class Htx extends HtxApi
             chainIdsByNames.put(code, new HashMap<String, Object>() {{}});
             this.options.put("networkChainIdsByNames", chainIdsByNames);
         }
-        List<Object> chains = this.safeList(rawCurrency, "chains", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(rawCurrency, "chains", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chainEntry = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chainEntry = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String uniqueChainId = this.safeString(chainEntry, "chain"); // i.e. usdterc20, trc20usdt ...
             String title = this.safeString2(chainEntry, "baseChain", "displayName"); // baseChain and baseChainProtocol are together existent or inexistent in entries, but baseChain is preferred. when they are both inexistent, then we use generic displayName
             if (!java.util.Objects.equals(code, null) && !java.util.Objects.equals(title, null))
@@ -6821,7 +6821,7 @@ public class Htx extends HtxApi
             }
             request.put("direction", side);
         }
-        Double triggerPrice = this.safeNumberN(query, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "trigger_price")), (Object) null);
+        Double triggerPrice = this.safeNumberN(query, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "trigger_price")), null);
         Double stopLossTriggerPrice = this.safeNumber2(query, "stopLossPrice", "sl_trigger_price", null);
         Double takeProfitTriggerPrice = this.safeNumber2(query, "takeProfitPrice", "tp_trigger_price", null);
         String trailingPercent = this.safeString2(query, "trailingPercent", "callback_rate");
@@ -6999,7 +6999,7 @@ public class Htx extends HtxApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "trigger_price")), (Object) null);
+        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "trigger_price")), null);
         Double stopLossTriggerPrice = this.safeNumber2(parameters, "stopLossPrice", "sl_trigger_price", null);
         Double takeProfitTriggerPrice = this.safeNumber2(parameters, "takeProfitPrice", "tp_trigger_price", null);
         Double trailingPercent = this.safeNumber(parameters, "trailingPercent", null);
@@ -7857,11 +7857,11 @@ public class Htx extends HtxApi
             }
         }
         List<Object> failed = (List<Object>) this.safeList2(orders, "errors", "failed", new ArrayList<Object>(Arrays.asList()));
-        List<Object> data = this.safeList(orders, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(orders, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object order = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> order = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             result.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", order );
                 put( "id", Htx.this.safeString(order, "order_id") );
@@ -9032,10 +9032,10 @@ public class Htx extends HtxApi
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         if (Boolean.TRUE.equals(this.safeBool(market, "linear", false)))
         {
-            List<Object> linearRates = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> linearRates = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < linearRates.size(); i++)
             {
-                Object entry = (linearRates == null || i < 0 || i >= linearRates.size() ? null : linearRates.get(i));
+                Map<String, Object> entry = (linearRates == null || i < 0 || i >= linearRates.size() ? null : linearRates.get(i));
                 String marketId = this.safeString(entry, "contract_code");
                 String symbolInner = this.safeSymbol(marketId, market, null, null);
                 Long timestamp = this.safeInteger(entry, "funding_time");
@@ -10198,14 +10198,14 @@ public class Htx extends HtxApi
             account = this.safeDict(data, 0, null);
         }
         Object omitted = this.omit(account, new ArrayList<Object>(Arrays.asList("positions")));
-        List<Object> positions = this.safeList(account, "positions", new ArrayList<Object>(Arrays.asList()));
-        Object position = null;
+        List<Map<String, Object>> positions = this.safeList(account, "positions", new ArrayList<Object>(Arrays.asList()));
+        Map<String, Object> position = null;
         if (Boolean.TRUE.equals((this.safeBool(market, "future", false))) && Boolean.TRUE.equals((this.safeBool(market, "inverse", false))))
         {
             String marketId = this.safeString(market, "id");
             for (var i = 0; i < positions.size(); i++)
             {
-                Object entry = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
+                Map<String, Object> entry = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
                 if (java.util.Objects.equals(this.safeString(entry, "contract_code"), marketId))
                 {
                     position = entry;
@@ -10442,10 +10442,10 @@ public class Htx extends HtxApi
         {
             Map<String, Object> item = this.safeDict(brackets, i, null);
             String leverage = this.safeString(item, "lever_rate");
-            List<Object> ladders = this.safeList(item, "ladders", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> ladders = this.safeList(item, "ladders", new ArrayList<Object>(Arrays.asList()));
             for (var k = 0; k < ladders.size(); k++)
             {
-                Object bracket = (ladders == null || k < 0 || k >= ladders.size() ? null : ladders.get(k));
+                Map<String, Object> bracket = (ladders == null || k < 0 || k >= ladders.size() ? null : ladders.get(k));
                 String adjustFactor = this.safeString(bracket, "adjust_factor");
                 tiers.add(new HashMap<String, Object>() {{
                     put( "tier", Htx.this.safeInteger(bracket, "ladder") );

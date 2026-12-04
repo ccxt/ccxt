@@ -562,7 +562,7 @@ public class Zebpay extends ZebpayApi
         String code = this.safeCurrencyCode(currencyId, null);
         String name = this.safeString(rawCurrency, "name");
         Double precision = this.parseNumber(this.parsePrecision(this.safeString(rawCurrency, "precision")));
-        List<Object> chains = this.safeList(rawCurrency, "chains", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(rawCurrency, "chains", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         String minWithdrawFeeString = null;
         String minWithdrawString = null;
@@ -571,7 +571,7 @@ public class Zebpay extends ZebpayApi
         Boolean withdraw = false;
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String networkId = this.safeString(chain, "chainId");
             String networkCode = this.networkIdToCode(networkId, code);
             Boolean depositAllowed = this.safeBool(chain, "isDepositEnabled", false);
@@ -2092,10 +2092,10 @@ public class Zebpay extends ZebpayApi
         //
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> markets = this.safeList(data, "symbols", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(data, "symbols", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String id = this.safeString(market, "symbol");
             String baseId = this.safeString(market, "baseAsset");
             String quoteId = this.safeString(market, "quoteAsset");
@@ -2184,10 +2184,10 @@ public class Zebpay extends ZebpayApi
         //
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> markets = this.safeList(data, "symbols", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> markets = this.safeList(data, "symbols", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < markets.size(); i++)
         {
-            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
             String id = this.safeString(market, "symbol");
             String baseId = this.safeString(market, "baseAsset");
             String quoteId = this.safeString(market, "quoteAsset");
@@ -2420,11 +2420,11 @@ public class Zebpay extends ZebpayApi
         }};
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String bodySigned = null;
         Map<String, Object> headersSigned = null;
-        Object paramsOmitted = this.omit(parameters, "defaultType");
+        Map<String, Object> paramsOmitted = this.omit(parameters, "defaultType");
         Boolean isV1 = path.indexOf("v1/") > -1;
         String marketType = "spot";
         if (Boolean.TRUE.equals(isV1))
@@ -2440,20 +2440,20 @@ public class Zebpay extends ZebpayApi
         String suffix = "";
         String timestamp = String.valueOf(this.milliseconds());
         String signature = "";
-        Object query = this.omit(paramsOmitted, this.extractParams(path));
+        Map<String, Object> query = this.omit(paramsOmitted, this.extractParams(path));
         String access = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         if (java.util.Objects.equals(access, "public"))
         {
             if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET") || java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE"))
             {
-                if ((((Map<String, Object>)query).size() != 0))
+                if ((query.size() != 0))
                 {
                     suffix = ("?" + this.urlencode(query));
                 }
             } else
             {
                 String priceType = this.safeString(paramsOmitted, "priceType");
-                Object paramsBody = this.omit(paramsOmitted, "priceType");
+                Map<String, Object> paramsBody = this.omit(paramsOmitted, "priceType");
                 if (!java.util.Objects.equals(priceType, null))
                 {
                     HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();

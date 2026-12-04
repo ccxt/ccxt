@@ -307,7 +307,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
             put( "id", requestId );
             put( "method", "subscribe" );
         }};
-        Object ticker = (this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscription)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscription)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -1150,7 +1150,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         }
         // the cache and the snapshot are tracked per subaccount, so subaccounts holding the same instrument and side do not overwrite each other
         String subaccountIdKey = this.numberToString(subaccountId);
-        if (!(((Map<?, ?>)this.positionsByType).containsKey(subaccountIdKey)))
+        if (!(this.positionsByType.containsKey(subaccountIdKey)))
         {
             this.positionsByType.put(subaccountIdKey, new ArrayCache.ArrayCacheBySymbolBySide());
         }
@@ -1162,11 +1162,11 @@ public class Derive extends io.github.ccxt.exchanges.Derive
             }};
             Map<String, Object> snapshotParams = this.extend(snapshotRequest, paramsDeriveSubaccountId);
             List<Position> positionsSnapshot = (this.fetchPositions((List<String>) null, snapshotParams)).join();
-            Object cache = this.safeValue(this.positionsByType, subaccountIdKey);
+            io.github.ccxt.ws.ArrayCache cache = this.safeValue(this.positionsByType, subaccountIdKey);
             for (var i = 0; i < positionsSnapshot.size(); i++)
             {
                 Map<String, Object> snapshotPosition = this.safeDict(positionsSnapshot, i, null);
-                ((io.github.ccxt.ws.ArrayCache) cache).append(snapshotPosition);
+                cache.append(snapshotPosition);
             }
             loadedSnapshots.put(subaccountIdKey, true);
             this.options.put("loadedPositionsSnapshots", loadedSnapshots);
@@ -1203,7 +1203,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         Boolean isShort = Precise.stringLt(newSize, "0");
         String side = ((Boolean.TRUE.equals(isShort))) ? "short" : "long";
         String contracts = Precise.stringAbs(newSize);
-        Object cache = this.safeValue(this.positionsByType, subaccountIdKey);
+        io.github.ccxt.ws.ArrayCache cache = this.safeValue(this.positionsByType, subaccountIdKey);
         Map<String, Object> symbolPositions = this.safeDict(((io.github.ccxt.ws.ArrayCache)cache).hashmap, symbol, new HashMap<String, Object>() {{}});
         // a fill through zero flattens the opposite side first
         String oppositeSide = ((Boolean.TRUE.equals(isShort))) ? "long" : "short";
@@ -1215,7 +1215,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
             {
                 ((Map<String, Object>)opposite).put("contracts", this.parseNumber("0"));
                 ((Map<String, Object>)opposite).put("lastUpdateTimestamp", this.milliseconds());
-                ((io.github.ccxt.ws.ArrayCache) cache).append(opposite);
+                cache.append(opposite);
             }
         }
         Map<String, Object> position = (Map<String, Object>) this.safeDict(symbolPositions, side, null);
@@ -1235,7 +1235,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         ((Map<String, Object>)position).put("side", side);
         ((Map<String, Object>)position).put("lastUpdateTimestamp", this.milliseconds());
         ((Map<String, Object>)position).put("info", entry);
-        ((io.github.ccxt.ws.ArrayCache) cache).append(position);
+        cache.append(position);
         return position;
     }
 
@@ -1276,7 +1276,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
             if (((String)name).indexOf("-") >= 0)
             {
                 // position deltas carry instrument names and do not belong into the balance structure
-                if (((Map<?, ?>)this.positionsByType).containsKey(subaccountIdKey))
+                if (this.positionsByType.containsKey(subaccountIdKey))
                 {
                     Map<String, Object> position = this.handlePositionDelta(subaccountIdKey, entry);
                     positionUpdates.add(position);

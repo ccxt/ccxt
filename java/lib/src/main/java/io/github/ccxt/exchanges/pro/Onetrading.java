@@ -280,7 +280,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
         //         "time": "2022-06-23T16:41:00.004162Z"
         //     }
         //
-        List<Object> tickers = this.safeList(message, "ticker_updates", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> tickers = this.safeList(message, "ticker_updates", new ArrayList<Object>(Arrays.asList()));
         String datetime = this.safeString(message, "time");
         for (var i = 0; i < tickers.size(); i++)
         {
@@ -420,7 +420,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
         String symbolValue = this.safeString(market, "symbol", "");
         String messageHash = ("book:" + symbolValue);
         String subscriptionHash = "ORDER_BOOK";
-        Object depth = 0;
+        Number depth = 0;
         if (!java.util.Objects.equals(limit, null))
         {
             depth = limit;

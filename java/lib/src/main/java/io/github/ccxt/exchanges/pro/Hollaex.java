@@ -303,7 +303,7 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex
         // }
         //
         String channel = this.safeString(message, "topic");
-        List<Object> rawTrades = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawTrades = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         // usually the first message is an empty array
         // when the user does not have any trades yet
         Integer dataLength = rawTrades.size();
@@ -320,7 +320,7 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex
         Map<String, Object> marketIds = new HashMap<String, Object>() {{}};
         for (var i = 0; i < rawTrades.size(); i++)
         {
-            Object trade = (rawTrades == null || i < 0 || i >= rawTrades.size() ? null : rawTrades.get(i));
+            Map<String, Object> trade = (rawTrades == null || i < 0 || i >= rawTrades.size() ? null : rawTrades.get(i));
             Map<String, Object> parsed = (Map<String, Object>) this.parseTrade(trade, null);
             stored.append(parsed);
             String symbol = this.safeString(trade, "symbol");

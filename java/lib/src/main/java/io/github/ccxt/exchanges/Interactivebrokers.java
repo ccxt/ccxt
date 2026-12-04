@@ -1642,8 +1642,8 @@ public class Interactivebrokers extends InteractivebrokersApi
         //     }
         //
         Map<String, Object> ledger = (Map<String, Object>) this.safeDict(response, "ledger", response);
-        List<Object> positions = this.safeList(response, "positions", new ArrayList<Object>(Arrays.asList()));
-        List<Object> orders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> positions = this.safeList(response, "positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> orders = this.safeList(response, "orders", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{
             put( "info", response );
         }};
@@ -1671,14 +1671,14 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<Object> positionAssetClasses = this.safeList(balanceOptions, "positionAssetClasses", new ArrayList<Object>(Arrays.asList("CRYPTO")));
         for (var i = 0; i < positions.size(); i++)
         {
-            Object position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
+            Map<String, Object> position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
             // portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
             String assetClass = this.safeString2(position, "secType", "assetClass");
             if (!this.inArray(assetClass, positionAssetClasses))
             {
                 continue;
             }
-            String code = this.ibkrBalanceCode((Map<String, Object>) (position));
+            String code = this.ibkrBalanceCode(position);
             if ((java.util.Objects.equals(code, null)) || (result.containsKey(code)))
             {
                 continue;
@@ -1691,7 +1691,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         Map<String, Object> used = new HashMap<String, Object>() {{}};
         for (var i = 0; i < orders.size(); i++)
         {
-            Object order = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
+            Map<String, Object> order = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
             String status = this.parseOrderStatus(this.safeString2(order, "status", "order_status"));
             if (!java.util.Objects.equals(status, "open"))
             {
@@ -1987,10 +1987,10 @@ public class Interactivebrokers extends InteractivebrokersApi
         //
         for (var i = 0; i < responses.size(); i++)
         {
-            List<Object> secdefs = this.safeList((responses == null || i < 0 || i >= responses.size() ? null : responses.get(i)), "secdef", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> secdefs = this.safeList((responses == null || i < 0 || i >= responses.size() ? null : responses.get(i)), "secdef", new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < secdefs.size(); j++)
             {
-                Object secdef = (secdefs == null || j < 0 || j >= secdefs.size() ? null : secdefs.get(j));
+                Map<String, Object> secdef = (secdefs == null || j < 0 || j >= secdefs.size() ? null : secdefs.get(j));
                 String conid = this.safeString(secdef, "conid", "");
                 Map<String, Object> entry = this.safeDict(plainEntries, conid, null);
                 entries.add(this.extend(entry, secdef));
@@ -2066,10 +2066,10 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<String> neededSecTypes = new ArrayList<String>(Arrays.asList("CRYPTO")); // CFD, OPT - they should already be fetched in other calls
         for (var i = 0; i < results.size(); i++)
         {
-            List<Object> result = this.safeList(results, i, new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> result = this.safeList(results, i, new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < result.size(); j++)
             {
-                Object entry = (result == null || j < 0 || j >= result.size() ? null : result.get(j));
+                Map<String, Object> entry = (result == null || j < 0 || j >= result.size() ? null : result.get(j));
                 List<Object> sections = this.safeList(entry, "sections", new ArrayList<Object>(Arrays.asList()));
                 for (var k = 0; k < sections.size(); k++)
                 {
@@ -2139,10 +2139,10 @@ public class Interactivebrokers extends InteractivebrokersApi
             //         "scan_data_column_name": "Volume"
             //     }
             //
-            List<Object> contracts = this.safeList(response, "contracts", new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> contracts = this.safeList(response, "contracts", new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < contracts.size(); j++)
             {
-                Object contract = (contracts == null || j < 0 || j >= contracts.size() ? null : contracts.get(j));
+                Map<String, Object> contract = (contracts == null || j < 0 || j >= contracts.size() ? null : contracts.get(j));
                 String listingExchange = this.safeString(contract, "listing_exchange");
                 String symbol = this.safeString(contract, "symbol");
                 if ((!java.util.Objects.equals(symbol, null)) && (java.util.Objects.equals(listingExchange, "COINDERIV")) && !this.inArray(symbol, result))
@@ -2216,10 +2216,10 @@ public class Interactivebrokers extends InteractivebrokersApi
         Map<String, Object> entries = new HashMap<String, Object>() {{}};
         for (var i = 0; i < symbols.size(); i++)
         {
-            List<Object> contracts = this.safeList(response, (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i)), new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> contracts = this.safeList(response, (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i)), new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < contracts.size(); j++)
             {
-                Object contract = (contracts == null || j < 0 || j >= contracts.size() ? null : contracts.get(j));
+                Map<String, Object> contract = (contracts == null || j < 0 || j >= contracts.size() ? null : contracts.get(j));
                 String conid = this.safeString(contract, "conid");
                 if (!java.util.Objects.equals(conid, null))
                 {
@@ -2291,10 +2291,10 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
         for (var i = 0; i < responses.size(); i++)
         {
-            List<Object> cfds = this.safeList(responses, i, new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> cfds = this.safeList(responses, i, new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < cfds.size(); j++)
             {
-                Object cfd = (cfds == null || j < 0 || j >= cfds.size() ? null : cfds.get(j));
+                Map<String, Object> cfd = (cfds == null || j < 0 || j >= cfds.size() ? null : cfds.get(j));
                 String conid = this.safeString(cfd, "conid");
                 entries.put(conid, cfd);
             }
@@ -2637,10 +2637,10 @@ public class Interactivebrokers extends InteractivebrokersApi
         //
         for (var i = 0; i < contractResults.size(); i++)
         {
-            List<Object> contracts = this.safeList(contractResults, i, new ArrayList<Object>(Arrays.asList()));
+            List<Map<String, Object>> contracts = this.safeList(contractResults, i, new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < contracts.size(); j++)
             {
-                Object contract = (contracts == null || j < 0 || j >= contracts.size() ? null : contracts.get(j));
+                Map<String, Object> contract = (contracts == null || j < 0 || j >= contracts.size() ? null : contracts.get(j));
                 String conid = this.safeString(contract, "conid");
                 if (!java.util.Objects.equals(conid, null))
                 {
@@ -3390,7 +3390,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             put( "conids", String.join(",", (List<String>)conids) );
             put( "fields", fields );
         }};
-        Object response = new ArrayList<Object>(Arrays.asList());
+        List<Object> response = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; ((retries != null && i <= retries)); i++)
         {
             response = (this.webapiGetV1ApiIserverMarketdataSnapshot(this.extend(request, parameters))).join();
@@ -3407,12 +3407,12 @@ public class Interactivebrokers extends InteractivebrokersApi
 
     }
 
-    public Boolean ibkrSnapshotReady(Object response, Object fieldIds)
+    public Boolean ibkrSnapshotReady(List<Object> response, Object fieldIds)
     {
         Integer numFields = ((List<?>)fieldIds).size();
         if ((response instanceof List))
         {
-            Integer numItems = ((List<?>)response).size();
+            Integer numItems = response.size();
             if (java.util.Objects.equals(numItems, 0))
             {
                 return false;
@@ -3422,7 +3422,7 @@ public class Interactivebrokers extends InteractivebrokersApi
                 Boolean found = false;
                 for (var j = 0; (numFields != null && j < numFields); j++)
                 {
-                    if (!java.util.Objects.equals(this.safeString((response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i)), (fieldIds == null || j < 0 || j >= ((List<?>)fieldIds).size() ? null : ((List<?>)fieldIds).get(j))), null))
+                    if (!java.util.Objects.equals(this.safeString((response == null || i < 0 || i >= response.size() ? null : response.get(i)), (fieldIds == null || j < 0 || j >= ((List<?>)fieldIds).size() ? null : ((List<?>)fieldIds).get(j))), null))
                     {
                         found = true;
                         break;

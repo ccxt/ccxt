@@ -721,7 +721,7 @@ public class Bitteam extends BitteamApi
         Map<String, Object> responseResult = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
         List<Object> currencies = this.safeList(responseResult, "currencies", new ArrayList<Object>(Arrays.asList()));
         // using another endpoint to fetch statuses of deposits and withdrawals
-        Object statusesResponse = (this.publicGetTradeApiCmcAssets(new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> statusesResponse = (this.publicGetTradeApiCmcAssets(new HashMap<String, Object>() {{}})).join();
         //
         //     {
         //         "ZNX": {
@@ -2703,10 +2703,10 @@ public class Bitteam extends BitteamApi
         return this.safeString(statuses, ((String)status), status);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
-        Object request = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> request = this.omit(parameters, this.extractParams(path));
         String endpoint = ("/" + this.implodeParams(path, parameters));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))

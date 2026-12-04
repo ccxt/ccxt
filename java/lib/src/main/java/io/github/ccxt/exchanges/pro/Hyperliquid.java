@@ -123,7 +123,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         Map<String, Object> wrapped = this.wrapAsPostAction(ordersRequest);
         Map<String, Object> request = this.safeDict(wrapped, "request", new HashMap<String, Object>() {{}});
         String requestId = this.safeString(wrapped, "requestId");
-        Object response = (this.watch(url, requestId, request, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, request, requestId, null)).join();
         Map<String, Object> responseOjb = this.safeDict(response, "response", new HashMap<String, Object>() {{}});
         Map<String, Object> data = this.safeDict(responseOjb, "data", new HashMap<String, Object>() {{}});
         List<Object> statuses = this.safeList(data, "statuses", new ArrayList<Object>(Arrays.asList()));
@@ -219,7 +219,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         Map<String, Object> wrapped = this.wrapAsPostAction(postRequest);
         Map<String, Object> request = this.safeDict(wrapped, "request", new HashMap<String, Object>() {{}});
         String requestId = this.safeString(wrapped, "requestId");
-        Object response = (this.watch(url, requestId, request, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, request, requestId, null)).join();
         // response is the same as in this.editOrder
         Map<String, Object> responseObject = this.safeDict(response, "response", new HashMap<String, Object>() {{}});
         Map<String, Object> dataObject = this.safeDict(responseObject, "data", new HashMap<String, Object>() {{}});
@@ -260,7 +260,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         Map<String, Object> wrapped = this.wrapAsPostAction(request);
         Map<String, Object> wsRequest = this.safeDict(wrapped, "request", new HashMap<String, Object>() {{}});
         String requestId = this.safeString(wrapped, "requestId");
-        Object response = (this.watch(url, requestId, wsRequest, requestId, null)).join();
+        Map<String, Object> response = (this.<Map<String, Object>>watch(url, requestId, wsRequest, requestId, null)).join();
         Map<String, Object> responseObj = this.safeDict(response, "response", new HashMap<String, Object>() {{}});
         Map<String, Object> data = this.safeDict(responseObj, "data", new HashMap<String, Object>() {{}});
         List<Object> statuses = this.safeList(data, "statuses", new ArrayList<Object>(Arrays.asList()));
@@ -486,7 +486,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }};
         Map<String, Object> message = this.extend(request, parameters);
         (this.waitForPendingUnsubscribe(url, messageHash)).join();
-        Object ticker = (this.watch(url, messageHash, message, messageHash, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join();
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
@@ -745,7 +745,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }};
         // unWatchTickers always registers the bare 'unsubscribe:tickers' hash, dex-scoped or not
         (this.waitForPendingUnsubscribe(url, "tickers")).join();
-        Object tickers = (this.watch(url, messageHash, this.extend(request, paramsOmitted), messageHash, null)).join();
+        Map<String, Object> tickers = (this.<Map<String, Object>>watch(url, messageHash, this.extend(request, paramsOmitted), messageHash, null)).join();
         if (this.newUpdates)
         {
             return this.filterByArrayTickers(tickers, "symbol", symbolsNormalized);
@@ -1147,11 +1147,11 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
             this.myLiquidations = new ArrayCache(((Number)limit).intValue());
         }
         String user = this.safeStringLower(entry, "user");
-        List<Object> fills = this.safeList(entry, "fills", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> fills = this.safeList(entry, "fills", new ArrayList<Object>(Arrays.asList()));
         List<Object> newLiquidations = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < fills.size(); i++)
         {
-            Object fill = (fills == null || i < 0 || i >= fills.size() ? null : fills.get(i));
+            Map<String, Object> fill = (fills == null || i < 0 || i >= fills.size() ? null : fills.get(i));
             Map<String, Object> liquidation = this.safeDict(fill, "liquidation", new HashMap<String, Object>() {{}});
             // liquidator fills carry the liquidated counterparty here
             if (java.util.Objects.equals(this.safeStringLower(liquidation, "liquidatedUser"), user))

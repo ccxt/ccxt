@@ -1573,7 +1573,7 @@ public class Bithumb extends BithumbApi
             }
             // the v1 candles endpoints only page backwards: `to` is the exclusive end of the range,
             // and it must be a "yyyy-MM-dd HH:mm:ss" string in Korea Standard Time (UTC+9)
-            Object to = null;
+            Long to = null;
             if (!java.util.Objects.equals(until, null))
             {
                 to = this.sum(until, 1000); // `to` is exclusive with second precision, keep the candle that opens at `until`
@@ -1589,7 +1589,7 @@ public class Bithumb extends BithumbApi
             }
             if (!java.util.Objects.equals(to, null))
             {
-                Object toKst = ((Object) (switch ((Object) (to)) { case null -> (Object) null; case Long hx4J40v1 -> (Object) (hx4J40v1 + 32400000L); case Integer hx4J40v1 -> (Object) (hx4J40v1.longValue() + 32400000L); case Double hx4J40v1 -> (Object) (hx4J40v1 + ((double) 32400000L)); case String hx4J40v1 -> (Object) (hx4J40v1 + "32400000"); default -> (Object) null; }));
+                Object toKst = (to == null ? null : to + 32400000L);
                 request.put("to", this.ymdhms(toKst, " "));
             }
             if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d"))

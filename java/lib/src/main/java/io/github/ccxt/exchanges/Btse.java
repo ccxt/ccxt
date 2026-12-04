@@ -1400,13 +1400,13 @@ public class Btse extends BtseApi
             String symbol = this.safeString(market, "symbol", "");
             if (java.util.Objects.equals(symbolsNormalized, null) || this.inArray(symbol, symbolsNormalized))
             {
-                List<Object> levels = this.safeList(entry, "riskLimits", new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> levels = this.safeList(entry, "riskLimits", new ArrayList<Object>(Arrays.asList()));
                 List<Object> tiers = new ArrayList<Object>(Arrays.asList());
                 // each tier's floor is the previous tier's cap (0 for the first)
                 Double minNotional = null;
                 for (var j = 0; j < levels.size(); j++)
                 {
-                    Object level = (levels == null || j < 0 || j >= levels.size() ? null : levels.get(j));
+                    Map<String, Object> level = (levels == null || j < 0 || j >= levels.size() ? null : levels.get(j));
                     Double maxNotional = this.safeNumber(level, "value", null);
                     // the endpoint only reports the notional ladder, the
                     // per-tier leverage and margin rates are not available
@@ -1647,11 +1647,11 @@ public class Btse extends BtseApi
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> response = (this.publicGetPublicApiMarketV1Ticker24hr(parameters)).join();
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> rows = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object row = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> row = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             // spot rows do not carry an open interest
             if (!java.util.Objects.equals(this.safeString(row, "openInterest"), null))
             {
@@ -1733,11 +1733,11 @@ public class Btse extends BtseApi
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> response = (this.publicGetPublicApiMarketV1Ticker24hr(parameters)).join();
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> rows = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object row = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> row = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             // spot rows do not carry a funding rate
             if (!java.util.Objects.equals(this.safeString(row, "fundingRate"), null))
             {
@@ -3835,11 +3835,11 @@ public class Btse extends BtseApi
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Object response = (this.privateGetFuturesApiV3TradePositions(parameters)).join();
+        List<Object> response = (this.privateGetFuturesApiV3TradePositions(parameters)).join();
         //
         // the response is a bare array of position rows
         //
-        Object rows = this.safeList(response, "data", ((Object)response));
+        List<Object> rows = (List<Object>) this.safeList(response, "data", ((Object)response));
         return this.parsePositions(rows, symbolsNormalized, new HashMap<String, Object>() {{}});
 
     }
@@ -4448,7 +4448,7 @@ public class Btse extends BtseApi
         return null;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String requestBody = null;
@@ -4459,7 +4459,7 @@ public class Btse extends BtseApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = ((apiUrl + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         // the futures v3 trading api reads DELETE params from a signed json
         // body like its POST and PUT counterparts, while the spot v4 and the
         // legacy apis keep DELETE params in the query string, verified live
@@ -4468,7 +4468,7 @@ public class Btse extends BtseApi
         String queryString = "";
         if (((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE"))) && !Boolean.TRUE.equals(isBodyDelete))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 queryString = this.urlencode(query);
                 url = (url + ("?" + queryString));

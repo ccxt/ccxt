@@ -4457,7 +4457,7 @@ public class Binance extends BinanceApi
                 }
             } else if ((!java.util.Objects.equals(this.markets_by_id, null)) && (((Map<?, ?>)this.markets_by_id).containsKey(symbol)))
             {
-                List<Object> markets = this.safeList(this.markets_by_id, symbol, new ArrayList<Object>(Arrays.asList()));
+                List<Map<String, Object>> markets = this.safeList(this.markets_by_id, symbol, new ArrayList<Object>(Arrays.asList()));
                 // begin diff
                 if (Boolean.TRUE.equals(isDerivative))
                 {
@@ -4469,7 +4469,7 @@ public class Binance extends BinanceApi
                 // end diff
                 for (var i = 0; i < markets.size(); i++)
                 {
-                    Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+                    Map<String, Object> market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
                     if (Boolean.TRUE.equals(this.safeBool(market, defaultType, false)))
                     {
                         return (Map<String, Object>) (market);
@@ -4933,14 +4933,14 @@ public class Binance extends BinanceApi
         String name = this.safeString(entry, "name");
         String code = this.safeCurrencyCode(id, null);
         Boolean isFiat = this.safeBool(entry, "isLegalMoney", null);
-        List<Object> networkList = this.safeList(entry, "networkList", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> networkList = this.safeList(entry, "networkList", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> fees = new HashMap<String, Object>() {{}};
         Double fee = null;
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
         Boolean isETF = false;
         for (var j = 0; j < networkList.size(); j++)
         {
-            Object networkItem = (networkList == null || j < 0 || j >= networkList.size() ? null : networkList.get(j));
+            Map<String, Object> networkItem = (networkList == null || j < 0 || j >= networkList.size() ? null : networkList.get(j));
             String network = this.safeString(networkItem, "network");
             String networkCode = this.networkIdToCode(network, code);
             isETF = (java.util.Objects.equals(network, "ETF")); // ETF currencies (e.g. BTCUP, ETHDOWN) have only 1 "network" entry and are deterministic to set
@@ -5535,7 +5535,7 @@ public class Binance extends BinanceApi
             unifiedType = "option";
             active = null;
         }
-        Object parsedStrike = null;
+        Number parsedStrike = null;
         if (!java.util.Objects.equals(strike, null))
         {
             parsedStrike = this.parseToNumeric(strike);
@@ -14059,7 +14059,7 @@ public class Binance extends BinanceApi
 
     public List<Object> parseAccountPositions(Map<String, Object> account, Object filterClosed)
     {
-        List<Object> positions = this.safeList(account, "positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> positions = this.safeList(account, "positions", new ArrayList<Object>(Arrays.asList()));
         List<Object> assets = this.safeList(account, "assets", new ArrayList<Object>(Arrays.asList()));
         Map<String, Map<String, Object>> balances = new HashMap<String, Map<String, Object>>();
         for (var i = 0; i < assets.size(); i++)
@@ -14080,7 +14080,7 @@ public class Binance extends BinanceApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < positions.size(); i++)
         {
-            Object position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
+            Map<String, Object> position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
             String marketId = this.safeString(position, "symbol");
             Map<String, Object> market = this.safeMarket(marketId, null, null, "contract");
             String marginCode = this.safeString(market, "base", "");
@@ -14233,11 +14233,11 @@ public class Binance extends BinanceApi
         }
         Double contracts = this.parseNumber(contractsStringAbs);
         Map<String, Object> leverageBrackets = this.safeDict(this.options, "leverageBrackets", new HashMap<String, Object>() {{}});
-        List<Object> leverageBracket = this.safeList(leverageBrackets, symbol, new ArrayList<Object>(Arrays.asList()));
+        List<List<Object>> leverageBracket = this.safeList(leverageBrackets, symbol, new ArrayList<Object>(Arrays.asList()));
         String maintenanceMarginPercentageString = null;
         for (var i = 0; i < leverageBracket.size(); i++)
         {
-            Object bracket = (leverageBracket == null || i < 0 || i >= leverageBracket.size() ? null : leverageBracket.get(i));
+            List<Object> bracket = (leverageBracket == null || i < 0 || i >= leverageBracket.size() ? null : leverageBracket.get(i));
             if (Precise.stringLt(notionalStringAbs, this.safeString(bracket, 0)))
             {
                 break;
@@ -14480,13 +14480,13 @@ public class Binance extends BinanceApi
         String symbol = this.safeString(marketResolved, "symbol");
         String isolatedMarginString = this.safeString(position, "isolatedMargin");
         Map<String, Object> leverageBrackets = this.safeDict(this.options, "leverageBrackets", new HashMap<String, Object>() {{}});
-        List<Object> leverageBracket = this.safeList(leverageBrackets, symbol, new ArrayList<Object>(Arrays.asList()));
+        List<List<Object>> leverageBracket = this.safeList(leverageBrackets, symbol, new ArrayList<Object>(Arrays.asList()));
         String notionalString = this.safeString2(position, "notional", "notionalValue");
         String notionalStringAbs = Precise.stringAbs(notionalString);
         String maintenanceMarginPercentageString = null;
         for (var i = 0; i < leverageBracket.size(); i++)
         {
-            Object bracket = (leverageBracket == null || i < 0 || i >= leverageBracket.size() ? null : leverageBracket.get(i));
+            List<Object> bracket = (leverageBracket == null || i < 0 || i >= leverageBracket.size() ? null : leverageBracket.get(i));
             if (Precise.stringLt(notionalStringAbs, this.safeString(bracket, 0)))
             {
                 break;
@@ -14859,11 +14859,11 @@ public class Binance extends BinanceApi
         //
         String marketId = this.safeString(info, "symbol");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, "contract");
-        List<Object> brackets = this.safeList(info, "brackets", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> brackets = this.safeList(info, "brackets", new ArrayList<Object>(Arrays.asList()));
         List<Object> tiers = new ArrayList<Object>(Arrays.asList());
         for (var j = 0; j < brackets.size(); j++)
         {
-            Object bracket = (brackets == null || j < 0 || j >= brackets.size() ? null : brackets.get(j));
+            Map<String, Object> bracket = (brackets == null || j < 0 || j >= brackets.size() ? null : brackets.get(j));
             tiers.add(new HashMap<String, Object>() {{
                 put( "tier", Binance.this.safeNumber(bracket, "bracket", null) );
                 put( "symbol", Binance.this.safeSymbol(marketId, marketResolved, null, null) );
@@ -15379,7 +15379,7 @@ public class Binance extends BinanceApi
         {
             throw new NullResponse((this.id + " method() returned empty response")) ;
         }
-        List<Object> positions = this.toArray(response);
+        List<Map<String, Object>> positions = this.toArray(response);
         for (var i = 0; i < positions.size(); i++)
         {
             Map<String, Object> rawPosition = (Map<String, Object>) (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
@@ -16740,10 +16740,10 @@ public class Binance extends BinanceApi
         {
             Long limit = this.safeInteger(parameters, "limit");
             // every 'byLimit' entry in describe() is a non-empty array literal, so the [] default is unreachable
-            List<Object> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
+            List<List<Object>> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>(Arrays.asList()));
             for (var i = 0; i < byLimit.size(); i++)
             {
-                Object entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
+                List<Object> entry = (byLimit == null || i < 0 || i >= byLimit.size() ? null : byLimit.get(i));
                 Long entryLimit = this.safeInteger(entry, 0, 0);
                 if (!java.util.Objects.equals(limit, null) && (limit == null || (entryLimit != null && limit <= entryLimit)))
                 {
@@ -18757,10 +18757,10 @@ public class Binance extends BinanceApi
         //     ]
         //
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        List<Object> assets = this.toArray(response);
+        List<Map<String, Object>> assets = this.toArray(response);
         for (var i = 0; i < assets.size(); i++)
         {
-            Object entry = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
+            Map<String, Object> entry = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
             String id = this.safeString(entry, "asset");
             String code = this.safeCurrencyCode(id, null);
             if (!java.util.Objects.equals(code, null))

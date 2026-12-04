@@ -724,11 +724,11 @@ public class Lbank extends LbankApi
         //         "ts": 1691560288484
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String marketId = this.safeString(market, "symbol");
             List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)marketId).split(java.util.regex.Pattern.quote("_"))));
             String baseId = (String) (parts == null || 0 >= parts.size() ? null : parts.get(0));
@@ -834,11 +834,11 @@ public class Lbank extends LbankApi
         //         "success": true
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String marketId = this.safeString(market, "symbol");
             String baseId = this.safeString(market, "baseCurrency");
             String settleId = this.safeString(market, "clearCurrency");
@@ -3649,9 +3649,9 @@ public class Lbank extends LbankApi
         return result;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        Object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         String apiUrl = this.safeString(this.urls.get("api"), "rest");
         if (java.util.Objects.equals(apiUrl, null))
         {
@@ -3673,7 +3673,7 @@ public class Lbank extends LbankApi
         }
         if (java.util.Objects.equals((api == null || 1 >= ((List<?>)api).size() ? null : ((List<?>)api).get(1)), "public"))
         {
-            if (((Map<String, Object>)paramsOmitted).size() > 0)
+            if (paramsOmitted.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(this.keysort(paramsOmitted))));
             }

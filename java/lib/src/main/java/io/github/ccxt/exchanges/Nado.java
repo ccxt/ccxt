@@ -1602,13 +1602,13 @@ public class Nado extends NadoApi
         //         ]
         //     }
         //
-        List<Object> matches = this.safeList(response, "matches", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> matches = this.safeList(response, "matches", new ArrayList<Object>(Arrays.asList()));
         List<Object> txs = this.safeList(response, "txs", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> txsBySubmission = this.indexBy(txs, "submission_idx");
         List<Object> trades = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < matches.size(); i++)
         {
-            Object match = (matches == null || i < 0 || i >= matches.size() ? null : matches.get(i));
+            Map<String, Object> match = (matches == null || i < 0 || i >= matches.size() ? null : matches.get(i));
             String submissionIdx = this.safeString(match, "submission_idx");
             Map<String, Object> tx = this.safeDict(txsBySubmission, submissionIdx, new HashMap<String, Object>() {{}});
             trades.add(this.extend(tx, match));
@@ -1797,12 +1797,12 @@ public class Nado extends NadoApi
         //         ]
         //     }
         //
-        List<Object> events = this.safeList(response, "events", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> events = this.safeList(response, "events", new ArrayList<Object>(Arrays.asList()));
         List<Object> txs = this.safeList(response, "txs", new ArrayList<Object>(Arrays.asList()));
         List<Object> transactions = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < events.size(); i++)
         {
-            Object eventVar = (events == null || i < 0 || i >= events.size() ? null : events.get(i));
+            Map<String, Object> eventVar = (events == null || i < 0 || i >= events.size() ? null : events.get(i));
             String submissionIdx = this.safeString(eventVar, "submission_idx");
             Object tx = new HashMap<String, Object>() {{}};
             for (var j = 0; j < txs.size(); j++)
@@ -1883,12 +1883,12 @@ public class Nado extends NadoApi
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> positions = this.safeList(data, "perp_balances", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> positions = this.safeList(data, "perp_balances", new ArrayList<Object>(Arrays.asList()));
         List<Object> products = this.safeList(data, "perp_products", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < positions.size(); i++)
         {
-            Object position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
+            Map<String, Object> position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
             Map<String, Object> balance = this.safeDict(position, "balance", new HashMap<String, Object>() {{}});
             String amount = this.safeString(balance, "amount");
             if ((java.util.Objects.equals(amount, null)) || Precise.stringEquals(amount, "0"))
@@ -2004,19 +2004,19 @@ public class Nado extends NadoApi
     private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        Object symbolsRequest = this.gatewayPublicGetSymbols(parameters);
-        Object pairsRequest = this.gatewayV2PublicGetPairs(parameters);
-        Object assetsRequest = this.gatewayV2PublicGetAssets(parameters);
-        List<Object> responses = (CompletableFuture.allOf(((CompletableFuture<?>) symbolsRequest), ((CompletableFuture<?>) pairsRequest), ((CompletableFuture<?>) assetsRequest)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) symbolsRequest).join(), ((CompletableFuture<?>) pairsRequest).join(), ((CompletableFuture<?>) assetsRequest).join())))).join();
-        List<Object> symbols = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
-        List<Object> pairs = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
-        List<Object> assets = this.safeList(responses, 2, new ArrayList<Object>(Arrays.asList()));
+        CompletableFuture<?> symbolsRequest = this.gatewayPublicGetSymbols(parameters);
+        CompletableFuture<?> pairsRequest = this.gatewayV2PublicGetPairs(parameters);
+        CompletableFuture<?> assetsRequest = this.gatewayV2PublicGetAssets(parameters);
+        List<Object> responses = (CompletableFuture.allOf(symbolsRequest, pairsRequest, assetsRequest).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(symbolsRequest.join(), pairsRequest.join(), assetsRequest.join())))).join();
+        List<Map<String, Object>> symbols = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> pairs = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> assets = this.safeList(responses, 2, new ArrayList<Object>(Arrays.asList()));
         // product_id is a JSON number: JS object keys are always strings but a Python
         // dict keeps int keys, so indexBy would never match the safeString lookups below
         Map<String, Object> pairsById = new HashMap<String, Object>() {{}};
         for (var i = 0; i < pairs.size(); i++)
         {
-            Object rawPair = (pairs == null || i < 0 || i >= pairs.size() ? null : pairs.get(i));
+            Map<String, Object> rawPair = (pairs == null || i < 0 || i >= pairs.size() ? null : pairs.get(i));
             String pairProductId = this.safeString(rawPair, "product_id");
             if (!java.util.Objects.equals(pairProductId, null))
             {
@@ -2026,7 +2026,7 @@ public class Nado extends NadoApi
         Map<String, Object> assetsById = new HashMap<String, Object>() {{}};
         for (var i = 0; i < assets.size(); i++)
         {
-            Object rawAsset = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
+            Map<String, Object> rawAsset = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
             String assetProductId = this.safeString(rawAsset, "product_id");
             if (!java.util.Objects.equals(assetProductId, null))
             {
@@ -2036,7 +2036,7 @@ public class Nado extends NadoApi
         Map<String, Object> assetsByCode = new HashMap<String, Object>() {{}};
         for (var i = 0; i < assets.size(); i++)
         {
-            Object rawAsset = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
+            Map<String, Object> rawAsset = (assets == null || i < 0 || i >= assets.size() ? null : assets.get(i));
             String assetSymbol = this.safeString(rawAsset, "symbol");
             String assetCode = this.safeCurrencyCode((String) (this.removeMarketSuffix(assetSymbol)), null);
             if (java.util.Objects.equals(assetCode, null))
@@ -2062,7 +2062,7 @@ public class Nado extends NadoApi
         List<Object> markets = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < symbols.size(); i++)
         {
-            Object market = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
+            Map<String, Object> market = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
             String id = this.safeString(market, "product_id");
             Map<String, Object> pair = this.safeDict(pairsById, id, new HashMap<String, Object>() {{}});
             Map<String, Object> asset = this.safeDict(assetsById, id, new HashMap<String, Object>() {{}});
@@ -3829,7 +3829,7 @@ public class Nado extends NadoApi
         return this.safeValue(config, "cost", 1);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String requestBody = null;
         String endpoint = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
@@ -3844,7 +3844,7 @@ public class Nado extends NadoApi
             pathSuffix = ("/" + this.implodeParams(path, parameters));
         }
         String url = (baseApiUrl + pathSuffix);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         Map<String, Object> headersValue = new HashMap<String, Object>() {{}};
         if ((java.util.Objects.equals(endpoint, "gateway")) || (java.util.Objects.equals(endpoint, "archive")))
         {
@@ -3852,7 +3852,7 @@ public class Nado extends NadoApi
         }
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (((baseApiUrl + pathSuffix) + "?") + this.urlencode(query));
             }

@@ -2782,7 +2782,7 @@ public class Grvt extends GrvtApi
     public Map<String, Object> eipMessageForOrder(Map<String, Object> order, String structureType)
     {
         Integer priceMultiplier = 1000000000;
-        List<Object> orderLegs = this.safeList(order, "legs", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> orderLegs = this.safeList(order, "legs", new ArrayList<Object>(Arrays.asList()));
         List<Object> legs = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < orderLegs.size(); i++)
         {
@@ -2798,9 +2798,9 @@ public class Grvt extends GrvtApi
             }
             List<Object> sizeParts = new ArrayList<Object>(Arrays.asList(((String)size).split(java.util.regex.Pattern.quote("."))));
             String sizeDec = this.safeString(sizeParts, 1, "");
-            Object sizeDecLength = (((long) sizeDec.length()) + 0L); // php tr
+            Long sizeDecLength = (((long) sizeDec.length()) + 0L); // php tr
             Long sizeDigits = this.parseToInt((size == null ? null : ((String)size).replaceFirst(java.util.regex.Pattern.quote("."), "")));
-            Double sizeDenominator = Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(java.util.Objects.toString(sizeDecLength, null)));
+            Double sizeDenominator = Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(String.valueOf(sizeDecLength)));
             Double sizeInteger = (((double) (((double) sizeDigits) * ((double) sizeMultiplier))) / ((double) sizeDenominator));
             Map<String, Object> legOrder = new HashMap<String, Object>() {{
                 put( "assetID", Grvt.this.safeString(market.get("info"), "instrument_hash") );
@@ -2813,9 +2813,9 @@ public class Grvt extends GrvtApi
                 String price = limitPrice;
                 List<Object> limitParts = new ArrayList<Object>(Arrays.asList(((String)price).split(java.util.regex.Pattern.quote("."))));
                 String limitDec = this.safeString(limitParts, 1, "");
-                Object limitDecLength = (((long) limitDec.length()) + 0L); // php tr
+                Long limitDecLength = (((long) limitDec.length()) + 0L); // php tr
                 Long priceDigits = this.parseToInt((price == null ? null : ((String)price).replaceFirst(java.util.regex.Pattern.quote("."), "")));
-                Double priceDenominator = Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(java.util.Objects.toString(limitDecLength, null)));
+                Double priceDenominator = Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(String.valueOf(limitDecLength)));
                 Double priceInteger = (((double) (priceDigits * ((long) priceMultiplier))) / ((double) priceDenominator));
                 legOrder.put("limitPrice", this.parseToInt(priceInteger));
             } else
@@ -4050,12 +4050,12 @@ public class Grvt extends GrvtApi
         return requestId;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
         Object requestPath = path;
-        Object query = this.omit(parameters, this.extractParams(requestPath));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(requestPath));
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         String apiUrl = this.safeString(this.urls.get("api"), apiName);
         if (java.util.Objects.equals(apiUrl, null))
@@ -4066,7 +4066,7 @@ public class Grvt extends GrvtApi
         String queryString = "";
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 queryString = this.urlencode(query);
                 url = (url + ("?" + queryString));
@@ -4080,7 +4080,7 @@ public class Grvt extends GrvtApi
             }};
             // an empty params dict must serialize as an empty json object, not an empty json array,
             // php json_encode would produce [] here which the venue rejects with the same 1003 error
-            if ((((Map<String, Object>)parameters).size() == 0))
+            if ((parameters.size() == 0))
             {
                 requestBody = "{}";
             } else

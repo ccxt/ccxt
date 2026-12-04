@@ -567,11 +567,11 @@ public class Krakenfutures extends KrakenfuturesApi
         //        "serverTime": "2018-07-19T11:32:39.433Z"
         //    }
         //
-        List<Object> instruments = this.safeList(response, "instruments", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> instruments = this.safeList(response, "instruments", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < instruments.size(); i++)
         {
-            Object market = (instruments == null || i < 0 || i >= instruments.size() ? null : instruments.get(i));
+            Map<String, Object> market = (instruments == null || i < 0 || i >= instruments.size() ? null : instruments.get(i));
             String id = this.safeString(market, "symbol");
             String marketType = this.safeString(market, "type");
             String type = null;
@@ -1020,11 +1020,11 @@ public class Krakenfutures extends KrakenfuturesApi
             //
             volumes = (Map<String, Object>) this.safeDict(volumesResponse, "volumesByFeeSchedule", new HashMap<String, Object>() {{}});
         }
-        List<Object> feeSchedules = this.safeList(response, "feeSchedules", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> feeSchedules = this.safeList(response, "feeSchedules", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> schedulesByUid = new HashMap<String, Object>() {{}};
         for (var i = 0; i < feeSchedules.size(); i++)
         {
-            Object schedule = (feeSchedules == null || i < 0 || i >= feeSchedules.size() ? null : feeSchedules.get(i));
+            Map<String, Object> schedule = (feeSchedules == null || i < 0 || i >= feeSchedules.size() ? null : feeSchedules.get(i));
             String uid = this.safeString(schedule, "uid");
             if (!java.util.Objects.equals(uid, null))
             {
@@ -2748,7 +2748,7 @@ public class Krakenfutures extends KrakenfuturesApi
             mapLiteral6.put("trades", null);
             return this.safeOrder(mapLiteral6, null);
         }
-        List<Object> orderEvents = this.safeList(order, "orderEvents", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> orderEvents = this.safeList(order, "orderEvents", new ArrayList<Object>(Arrays.asList()));
         String errorStatus = this.safeString(order, "status");
         Integer orderEventsLength = orderEvents.size();
         if ((order.containsKey("orderEvents")) && (!java.util.Objects.equals(errorStatus, null)) && (java.util.Objects.equals(orderEventsLength, 0)))
@@ -2770,7 +2770,7 @@ public class Krakenfutures extends KrakenfuturesApi
             List<Object> executions = new ArrayList<Object>(Arrays.asList());
             for (var i = 0; i < orderEvents.size(); i++)
             {
-                Object item = (orderEvents == null || i < 0 || i >= orderEvents.size() ? null : orderEvents.get(i));
+                Map<String, Object> item = (orderEvents == null || i < 0 || i >= orderEvents.size() ? null : orderEvents.get(i));
                 if (java.util.Objects.equals(this.safeString(item, "type"), "EXECUTION"))
                 {
                     executions.add(item);
@@ -3079,13 +3079,13 @@ public class Krakenfutures extends KrakenfuturesApi
         //        ]
         //    }
         //
-        List<Object> logs = this.safeList(response, "logs", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> logs = this.safeList(response, "logs", new ArrayList<Object>(Arrays.asList()));
         // each execution emits two rows: a cash leg(asset is a currency) and
         // a position-size leg(asset equals the contract id) - keep the cash legs only
         List<Object> rows = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < logs.size(); i++)
         {
-            Object row = (logs == null || i < 0 || i >= logs.size() ? null : logs.get(i));
+            Map<String, Object> row = (logs == null || i < 0 || i >= logs.size() ? null : logs.get(i));
             String asset = this.safeString(row, "asset");
             String contract = this.safeString(row, "contract");
             if ((!java.util.Objects.equals(asset, null)) && (!java.util.Objects.equals(asset, contract)))
@@ -4500,27 +4500,27 @@ public class Krakenfutures extends KrakenfuturesApi
         throw new ExchangeError(feedback) ;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> apiVersions = this.safeDict(this.options.get("versions"), apiName, new HashMap<String, Object>() {{}});
         Map<String, Object> methodVersions = this.safeDict(apiVersions, java.util.Objects.requireNonNullElse(method, "GET"), new HashMap<String, Object>() {{}});
         String defaultVersion = this.safeString(methodVersions, path, this.version);
         String version = this.safeString(parameters, "version", defaultVersion);
-        Object paramsOmitted = this.omit(parameters, "version");
+        Map<String, Object> paramsOmitted = this.omit(parameters, "version");
         Map<String, Object> apiAccess = this.safeDict(this.options.get("access"), apiName, new HashMap<String, Object>() {{}});
         Map<String, Object> methodAccess = this.safeDict(apiAccess, java.util.Objects.requireNonNullElse(method, "GET"), new HashMap<String, Object>() {{}});
         String access = this.safeString(methodAccess, path, "public");
         String endpoint = ((version + "/") + this.implodeParams(path, paramsOmitted));
-        Object paramsOmitted2 = this.omit(paramsOmitted, this.extractParams(path));
+        Map<String, Object> paramsOmitted2 = this.omit(paramsOmitted, this.extractParams(path));
         String query = endpoint;
         String postData = "";
         if (java.util.Objects.equals(path, "batchorder"))
         {
             postData = ("json=" + this.json(paramsOmitted2));
-        } else if (((Map<String, Object>)paramsOmitted2).size() > 0)
+        } else if (paramsOmitted2.size() > 0)
         {
-            if (((Map<?, ?>)paramsOmitted2).containsKey("orderIds"))
+            if (paramsOmitted2.containsKey("orderIds"))
             {
                 postData = this.urlencodeWithArrayRepeat(paramsOmitted2);
             } else

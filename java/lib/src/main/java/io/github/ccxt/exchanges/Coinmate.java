@@ -529,11 +529,11 @@ public class Coinmate extends CoinmateApi
         //         ]
         //     }
         //
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String id = this.safeString(market, "name");
             String baseId = this.safeString(market, "firstCurrency");
             String quoteId = this.safeString(market, "secondCurrency");

@@ -4850,7 +4850,7 @@ public class Bitget extends BitgetApi
             {
                 minNotional = minimumNotional;
             }
-            Double maxNotional = this.safeNumberN(item, new ArrayList<Object>(Arrays.asList("endUnit", "maxBorrowableAmount", "baseMaxBorrowableAmount", "maxTierValue")), (Object) null);
+            Double maxNotional = this.safeNumberN(item, new ArrayList<Object>(Arrays.asList("endUnit", "maxBorrowableAmount", "baseMaxBorrowableAmount", "maxTierValue")), null);
             String marginCurrency = this.safeString2(item, "coin", "baseCoin");
             String base = this.safeString(market, "base");
             String currencyId = (((!java.util.Objects.equals(marginCurrency, null)))) ? marginCurrency : base;
@@ -4861,7 +4861,7 @@ public class Bitget extends BitgetApi
             mapLiteral8.put("currency", this.safeCurrencyCode(currencyId, null));
             mapLiteral8.put("minNotional", minNotional);
             mapLiteral8.put("maxNotional", maxNotional);
-            mapLiteral8.put("maintenanceMarginRate", this.safeNumberN(item, new ArrayList<Object>(Arrays.asList("keepMarginRate", "maintainMarginRate", "mmr")), (Object) null));
+            mapLiteral8.put("maintenanceMarginRate", this.safeNumberN(item, new ArrayList<Object>(Arrays.asList("keepMarginRate", "maintainMarginRate", "mmr")), null));
             mapLiteral8.put("maxLeverage", this.safeNumber(item, "leverage", null));
             mapLiteral8.put("info", item);
             tiers.add(mapLiteral8);
@@ -7873,8 +7873,8 @@ public class Bitget extends BitgetApi
         mapLiteral14.put("postOnly", postOnly);
         mapLiteral14.put("reduceOnly", reduceOnly);
         mapLiteral14.put("triggerPrice", this.safeNumber(order, "triggerPrice", null));
-        mapLiteral14.put("takeProfitPrice", this.safeNumberN(order, new ArrayList<Object>(Arrays.asList("presetStopSurplusPrice", "stopSurplusTriggerPrice", "takeProfit")), (Object) null));
-        mapLiteral14.put("stopLossPrice", this.safeNumberN(order, new ArrayList<Object>(Arrays.asList("presetStopLossPrice", "stopLossTriggerPrice", "stopLoss")), (Object) null));
+        mapLiteral14.put("takeProfitPrice", this.safeNumberN(order, new ArrayList<Object>(Arrays.asList("presetStopSurplusPrice", "stopSurplusTriggerPrice", "takeProfit")), null));
+        mapLiteral14.put("stopLossPrice", this.safeNumberN(order, new ArrayList<Object>(Arrays.asList("presetStopLossPrice", "stopLossTriggerPrice", "stopLoss")), null));
         mapLiteral14.put("status", this.parseOrderStatus(rawStatus));
         mapLiteral14.put("fee", fee);
         mapLiteral14.put("trades", null);
@@ -12200,7 +12200,7 @@ public class Bitget extends BitgetApi
         mapLiteral22.put("liquidationPrice", liquidationPrice);
         mapLiteral22.put("entryPrice", this.parseNumber(entryPrice));
         mapLiteral22.put("unrealizedPnl", this.parseNumber(unrealizedPnl));
-        mapLiteral22.put("realizedPnl", this.safeNumberN(position, new ArrayList<Object>(Arrays.asList("pnl", "curRealisedPnl", "cumRealisedPnl")), (Object) null));
+        mapLiteral22.put("realizedPnl", this.safeNumberN(position, new ArrayList<Object>(Arrays.asList("pnl", "curRealisedPnl", "cumRealisedPnl")), null));
         mapLiteral22.put("percentage", this.parseNumber(percentage));
         mapLiteral22.put("contracts", contracts);
         mapLiteral22.put("contractSize", contractSizeNumber);
@@ -15070,10 +15070,10 @@ public class Bitget extends BitgetApi
         //     }
         //
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String id = this.safeString(entry, "coin");
             String code = this.safeCurrencyCode(id, null);
             if (!java.util.Objects.equals(code, null))

@@ -797,12 +797,12 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
-        List<Object> deleted = this.safeList(data, "ordersDeleted", new ArrayList<Object>(Arrays.asList()));
-        List<Object> notDeleted = this.safeList(data, "ordersNotDeletedReasons", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> deleted = this.safeList(data, "ordersDeleted", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> notDeleted = this.safeList(data, "ordersNotDeletedReasons", new ArrayList<Object>(Arrays.asList()));
         List<Object> orders = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < deleted.size(); i++)
         {
-            Object entry = (deleted == null || i < 0 || i >= deleted.size() ? null : deleted.get(i));
+            Map<String, Object> entry = (deleted == null || i < 0 || i >= deleted.size() ? null : deleted.get(i));
             orders.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", entry );
                 put( "id", Bit2me.this.safeString(entry, "id") );
@@ -811,7 +811,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me
         }
         for (var i = 0; i < notDeleted.size(); i++)
         {
-            Object entry = (notDeleted == null || i < 0 || i >= notDeleted.size() ? null : notDeleted.get(i));
+            Map<String, Object> entry = (notDeleted == null || i < 0 || i >= notDeleted.size() ? null : notDeleted.get(i));
             orders.add(this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", entry );
                 put( "id", Bit2me.this.safeString(entry, "id") );

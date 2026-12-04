@@ -395,7 +395,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             put( "rooms", new ArrayList<Object>(Arrays.asList("tickers")) );
         }};
         Map<String,Object> request = this.deepExtend(message, parameters);
-        Object ticker = (this.watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> ticker = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
         String tickerSymbol = this.safeString(ticker, "symbol");
         if (!java.util.Objects.equals(symbolsNormalized, null) && !this.inArray(tickerSymbol, symbolsNormalized))
         {

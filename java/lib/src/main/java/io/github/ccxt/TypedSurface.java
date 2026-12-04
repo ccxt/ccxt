@@ -299,13 +299,15 @@ public interface TypedSurface {
     }
     @SuppressWarnings("unchecked")
     default CompletableFuture<Map<String, MarketInterface>> loadMarketsAsync(boolean reload) {
-        return this.loadMarkets(reload, new HashMap<String, Object>()).thenApply(res -> {
-            LinkedHashMap<String, MarketInterface> result = new LinkedHashMap<>();
-            for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {
-                result.put(entry.getKey(), new MarketInterface(entry.getValue()));
-            }
-            return result;
-        });
+        return this.loadMarkets(reload, new HashMap<String, Object>()).thenApply(TypedSurface::wrapMarkets);
+    }
+    @SuppressWarnings("unchecked")
+    private static Map<String, MarketInterface> wrapMarkets(Object res) {
+        LinkedHashMap<String, MarketInterface> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {
+            result.put(entry.getKey(), new MarketInterface(entry.getValue()));
+        }
+        return result;
     }
 
     @SuppressWarnings("unchecked")

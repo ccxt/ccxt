@@ -489,13 +489,13 @@ public class Bit2c extends Bit2cApi
         // feed filters these rows out, so a non-positive amount is a dead order
         // their full snapshot failed to purge - it is removed here, which also
         // uncrosses the book. rows are positional price and amount pairs
-        List<Object> rawBids = this.safeList(orderbook, "bids", new ArrayList<Object>(Arrays.asList()));
-        List<Object> rawAsks = this.safeList(orderbook, "asks", new ArrayList<Object>(Arrays.asList()));
+        List<List<Object>> rawBids = this.safeList(orderbook, "bids", new ArrayList<Object>(Arrays.asList()));
+        List<List<Object>> rawAsks = this.safeList(orderbook, "asks", new ArrayList<Object>(Arrays.asList()));
         List<Object> bids = new ArrayList<Object>(Arrays.asList());
         List<Object> asks = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rawBids.size(); i++)
         {
-            Object bidRow = (rawBids == null || i < 0 || i >= rawBids.size() ? null : rawBids.get(i));
+            List<Object> bidRow = (rawBids == null || i < 0 || i >= rawBids.size() ? null : rawBids.get(i));
             String bidAmount = this.safeString(bidRow, 1);
             if (Precise.stringGt(bidAmount, "0"))
             {
@@ -504,7 +504,7 @@ public class Bit2c extends Bit2cApi
         }
         for (var i = 0; i < rawAsks.size(); i++)
         {
-            Object askRow = (rawAsks == null || i < 0 || i >= rawAsks.size() ? null : rawAsks.get(i));
+            List<Object> askRow = (rawAsks == null || i < 0 || i >= rawAsks.size() ? null : rawAsks.get(i));
             String askAmount = this.safeString(askRow, 1);
             if (Precise.stringGt(askAmount, "0"))
             {

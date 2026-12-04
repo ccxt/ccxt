@@ -921,10 +921,10 @@ public class Cryptocom extends CryptocomApi
         String id = this.safeString(currency, "_coin_id");
         String code = this.safeCurrencyCode(id, null);
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        List<Object> chains = this.safeList(currency, "network_list", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> chains = this.safeList(currency, "network_list", new ArrayList<Object>(Arrays.asList()));
         for (var j = 0; j < chains.size(); j++)
         {
-            Object chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
+            Map<String, Object> chain = (chains == null || j < 0 || j >= chains.size() ? null : chains.get(j));
             String networkId = this.safeString(chain, "network_id");
             String network = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(network, null))
@@ -1073,11 +1073,11 @@ public class Cryptocom extends CryptocomApi
         //     }
         //
         Map<String, Object> resultResponse = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> data = this.safeList(resultResponse, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(resultResponse, "data", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> market = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             String inst_type = this.safeString(market, "inst_type");
             Boolean spot = java.util.Objects.equals(inst_type, "CCY_PAIR");
             Boolean swap = java.util.Objects.equals(inst_type, "PERPETUAL_SWAP");
@@ -4001,12 +4001,12 @@ public class Cryptocom extends CryptocomApi
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        List<Object> data = this.safeList(result, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> data = this.safeList(result, "data", new ArrayList<Object>(Arrays.asList()));
         String marketId = this.safeString(result, "instrument_name");
         List<Object> rates = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Object entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            Map<String, Object> entry = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
             Long timestamp = this.safeInteger(entry, "t");
             rates.add(new HashMap<String, Object>() {{
                 put( "info", entry );
@@ -4470,7 +4470,7 @@ public class Cryptocom extends CryptocomApi
         }};
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         Map<String, Object> requestHeaders = null;
         String requestBody = null;
@@ -4482,10 +4482,10 @@ public class Cryptocom extends CryptocomApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = ((apiUrl + "/") + path);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(access, "public"))
         {
-            if (((Map<String, Object>)query).size() > 0)
+            if (query.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(query)));
             }

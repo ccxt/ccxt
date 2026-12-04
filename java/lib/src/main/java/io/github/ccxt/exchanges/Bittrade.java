@@ -1612,13 +1612,13 @@ public class Bittrade extends BittradeApi
     public Balances parseBalance(Map<String, Object> response)
     {
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        List<Object> balances = this.safeList(data, "list", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> balances = this.safeList(data, "list", new ArrayList<Object>(Arrays.asList()));
         Map<String, Object> result = new HashMap<String, Object>() {{
             put( "info", response );
         }};
         for (var i = 0; i < balances.size(); i++)
         {
-            Object balance = (balances == null || i < 0 || i >= balances.size() ? null : balances.get(i));
+            Map<String, Object> balance = (balances == null || i < 0 || i >= balances.size() ? null : balances.get(i));
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = (Map<String, Object>) this.safeDict(result, code, this.account());
@@ -2675,7 +2675,7 @@ public class Bittrade extends BittradeApi
 
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
         String apiName = (String) (api == null || 0 >= ((List<?>)api).size() ? null : ((List<?>)api).get(0));
         Map<String, Object> requestHeaders = null;
@@ -2692,7 +2692,7 @@ public class Bittrade extends BittradeApi
             url = (url + "v2");
         }
         url = (url + ("/" + this.implodeParams(path, parameters)));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
         if (java.util.Objects.equals(apiName, "private") || java.util.Objects.equals(apiName, "v2Private"))
         {
             this.checkRequiredCredentials(true);
@@ -2731,7 +2731,7 @@ public class Bittrade extends BittradeApi
             }
         } else
         {
-            if (((Map<String, Object>)parameters).size() > 0)
+            if (parameters.size() > 0)
             {
                 url = (url + ("?" + this.urlencode(parameters)));
             }
