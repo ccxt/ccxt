@@ -4780,15 +4780,6 @@ export function installH145G05 (goTranspiler: any): void {
                             return true;
                         }
                     }
-                    let cur = n;
-                    while ((cur?.parent?.kind === SyntaxKind.AsExpression) || (cur?.parent?.kind === SyntaxKind.ParenthesizedExpression)) { cur = cur.parent; }
-                    const cp = cur?.parent;
-                    if ((cp?.kind === SyntaxKind.BinaryExpression) && (cp.operatorToken?.kind === SyntaxKind.EqualsToken)
-                        && (cp.right === cur) && h145g05IsIdent(cp.left) && h145g05ExprIsSlice(go, cp.left, planCache)
-                        && h144g05GuardedNonNil(go, n, name, planCache)) {
-                        sawSliceRead = true;
-                        return true;
-                    }
                     return false;
                 });
                 if (okSlice && sawSliceRead) {
@@ -4936,33 +4927,6 @@ export function installH145G05 (goTranspiler: any): void {
                             futureDecls.add(declaration);
                             const futureType = h145g05IsWsOrPredSource(declaration) ? '*ccxt.Future' : '*Future';
                             return recordPlan(go, declaration, { 'kind': 'mapFuture', 'goType': futureType, 'containerText': cText, key, 'rebinds': futureRebinds });
-                        }
-                    }
-                }
-            }
-            if (h145g05IsWsOrPredSource(declaration) && !go.goTypeNameIsShadowed?.(scope, 'ArrayCache') && h145g05IsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache)) {
-                const key = h145g05KeySpec(go, kNode, planCache);
-                if (key !== undefined) {
-                    let sawNew = false;
-                    const okCache = uses.every((n: any) => {
-                        const p = n.parent;
-                        if (go.goIsNilComparisonOperand(n, p)) { return true; }
-                        if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
-                            && h144g05IsNewArrayCacheExpr(p.right)) { sawNew = true; return true; }
-                        if ((p?.kind === SyntaxKind.BinaryExpression) && (p.right === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
-                            && (p.left?.kind === SyntaxKind.ElementAccessExpression)) { return true; }
-                        if ((p?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression === n) && (p.name?.text === 'append')
-                            && (p.parent?.kind === SyntaxKind.CallExpression) && (p.parent.expression === p)) { return true; }
-                        if ((p?.kind === SyntaxKind.CallExpression) && (p.arguments?.includes(n)) && (p.expression?.kind === SyntaxKind.PropertyAccessExpression)
-                            && (p.expression.name?.text === 'resolve')) { return true; }
-                        return false;
-                    });
-                    if (okCache && sawNew) {
-                        const cText = go.printNode(cNode, 0).trim();
-                        if (!cText.includes('\n')) {
-                            arrayCacheDecls.add(declaration);
-                            const cacheType = h145g05IsWsOrPredSource(declaration) ? '*ccxt.ArrayCache' : '*ArrayCache';
-                            return recordPlan(go, declaration, { 'kind': 'mapArrayCache', 'goType': cacheType, 'containerText': cText, key });
                         }
                     }
                 }

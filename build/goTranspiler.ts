@@ -23101,7 +23101,7 @@ function h144g06TypedRValueNilLocals (content: string): string {
 
 // ---- H145-G05: Go post-goChan3 SafeDict / SafeList / SafeValue / Omit local typing ----
 function h145g05TypedGoChanLocals (content: string): string {
-    if (content.startsWith ('package base\n') || !/var \w+ any = this\.(?:SafeDict|SafeList|SafeValue|Omit)\(/.test (content)) { return content; }
+    if (content.startsWith ('package base\n') || !/var \w+ any = this\.(?:SafeDict|SafeList|SafeValue|Omit|ParseJson)\(/.test (content)) { return content; }
     const masked = goMaskGoCode (content);
     const table = goChan3Table ();
     const stubs = goChan3ReceiverStubs ();
@@ -23219,7 +23219,7 @@ function h145g05TypedGoChanLocals (content: string): string {
     };
 
     const edits: Edit[] = [];
-    const declRe = /\n(\t+)var (\w+) any = this\.(SafeDict|SafeList|SafeValue|Omit)\(([^\n]+)\)(?=\n)/g;
+    const declRe = /\n(\t+)var (\w+) any = this\.(SafeDict|SafeList|SafeValue|Omit|ParseJson)\(([^\n]+)\)(?=\n)/g;
     for (let m = declRe.exec (masked); m !== null; m = declRe.exec (masked)) {
         const [ ind, name, fnKind ] = [ m[1], m[2], m[3] ];
         const rawDecl = content.substring (m.index, m.index + m[0].length);
@@ -23233,7 +23233,7 @@ function h145g05TypedGoChanLocals (content: string): string {
         const recv = goChan3EnclosingReceiver (masked, m.index + 1);
         if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
         if (new RegExp ('&' + name + '\\b').test (fn)) { continue; }
-        if ((fnKind !== 'Omit') && new RegExp ('(?<![\\w.])' + name + '\\.\\(').test (fn)) { continue; }
+        if ((fnKind !== 'Omit') && (fnKind !== 'ParseJson') && new RegExp ('(?<![\\w.])' + name + '\\.\\(').test (fn)) { continue; }
 
         const declSpan: [ number, number ] = [ m.index - fs0, m.index - fs0 + m[0].length ];
         const writeRe = new RegExp ('\\n(\\t+)' + name + ' = ([^\\n]+)(?=\\n)', 'g');
@@ -23516,6 +23516,31 @@ function h145g05TypedGoChanLocals (content: string): string {
                     'end': m.index + m[0].length,
                     'text': '\n' + ind + 'var ' + name + ' map[string]any\n' + ind + 'if ' + mv + ', ok := ' + arg0 + '.(map[string]any); ok {\n' + ind + '\t' + name + ' = this.OmitDict(' + mv + ', ' + restArgs + ')\n' + ind + '}',
                 }, ...subEdits);
+            }
+            continue;
+        }
+
+        // 7. Post-pass ParseJson whose sole use is `if nameList, isArr := name.([]any); isArr { dst = nameList }`
+        if ((fnKind === 'ParseJson') && (writes.length === 0)) {
+            const arrIfRe = new RegExp ('\\n(\\t+)if ' + name + 'List, isArr := ' + name + '\\.\\(\\[\\]any\\); isArr \\{\\n\\1\\t(\\w+) = ' + name + 'List\\n\\1\\}(?=\\n)', 'g');
+            const hits = [ ...fn.matchAll (arrIfRe) ];
+            if (hits.length === 1) {
+                const h = hits[0];
+                const skips: Array<[ number, number ]> = [ declSpan, [ h.index!, h.index! + h[0].length ] ];
+                const spans = skips.sort ((a, b) => a[0] - b[0]);
+                let rest = '';
+                let cursor = 0;
+                for (const [ s, e ] of spans) {
+                    if (s > cursor) { rest += fn.substring (cursor, s); }
+                    cursor = Math.max (cursor, e);
+                }
+                rest += fn.substring (cursor);
+                if (!new RegExp ('(?<![\\w.])' + name + '\\b').test (rest) && (containerType (fn, rawFn, recv, h[2])?.type === 'slice')) {
+                    edits.push (
+                        { 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' []any\n' + ind + name + ', _ = this.ParseJson(' + rawArgs + ').([]any)' },
+                        { 'start': fs0 + h.index!, 'end': fs0 + h.index! + h[0].length, 'text': '\n' + h[1] + 'if ' + name + ' != nil {\n' + h[1] + '\t' + h[2] + ' = ' + name + '\n' + h[1] + '}' },
+                    );
+                }
             }
         }
     }
