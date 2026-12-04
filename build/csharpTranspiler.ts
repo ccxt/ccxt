@@ -9647,13 +9647,13 @@ function h141C05AfterTuple (content: string, path: string): string {
                                         if (sm !== null) {
                                             const sHits = h141C05MentionsIn (lines, sm[2], allHits[0] + 1, bodyEnd);
                                             if (sHits.length === 1) {
-                                                const tr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\(' + sm[2] + '\\);$').exec (lines[sHits[0]]);
+                                                const tr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((' + sm[2] + '|this\\.filterBySinceLimit\\(' + sm[2] + ', .+\\))\\);$').exec (lines[sHits[0]]);
                                                 if (tr !== null) {
                                                     lines[j] = `${pad}List<ccxt.Transaction> ${v} = ${awaitExpr};`;
                                                     lines[j + 1] = `${fm2[1]}List<ccxt.Transaction> ${v2} = ${fm2[3]};`;
                                                     lines[hits[0]] = `${cm[1]}List<ccxt.Transaction> ${cm[2]} = ${cm[3]};`;
                                                     lines[allHits[0]] = `${sm[1]}List<ccxt.Transaction> ${sm[2]} = ${sm[3]};`;
-                                                    lines[sHits[0]] = `${tr[1]}return ${sm[2]};`;
+                                                    lines[sHits[0]] = `${tr[1]}return ${tr[2]};`;
                                                     continue;
                                                 }
                                             }

@@ -919,7 +919,7 @@ export default class foxbit extends Exchange {
             }
             return await this.fetchOrdersByStatus (state, symbol, since, limit, this.omit (params, 'state'));
         }
-        if (this.safeValue (params, 'page') !== undefined) {
+        if (this.safeString (params, 'page') !== undefined) {
             throw new BadRequest (this.id + ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both');
         }
         const canceled = await this.fetchOrdersByStatus ('CANCELED', symbol, since, limit, params);
@@ -1497,7 +1497,7 @@ export default class foxbit extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     override async fetchTransactions (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
-        if (this.safeValue (params, 'page') !== undefined) {
+        if (this.safeString (params, 'page') !== undefined) {
             throw new BadRequest (this.id + ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals');
         }
         const withdrawals = await this.fetchWithdrawals (code, since, limit, params);
