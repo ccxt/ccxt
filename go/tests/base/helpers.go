@@ -149,7 +149,7 @@ func Encode(data any) string {
 	return ccxt.Encode(data)
 }
 
-func Hash(request2 any, hash func() string, digest2 any) any {
+func Hash(request2 any, hash func() string, digest2 string) any {
 	return ccxt.Hash(request2, hash, digest2)
 }
 
@@ -179,7 +179,7 @@ func Ecdsa(request2 any, secret2 any, algorithm2 func() string, digest func() st
 
 // These shims keep the concrete return type of the underlying primitive so that
 // transpiled `call == literal` comparisons are typed, not interface-boxed.
-func Rsa(request2 any, secret2 any, algorithm2 func() string) string {
+func Rsa(request2 string, secret2 any, algorithm2 func() string) string {
 	return ccxt.Rsa(request2, secret2, algorithm2)
 }
 

@@ -67,17 +67,16 @@ func stringToBase64(pt any) string {
 	return base64.StdEncoding.EncodeToString([]byte(plainText))
 }
 
-func (e *BaseExchange) base64ToBinary(pt any) []byte {
+func (e *BaseExchange) base64ToBinary(pt string) []byte {
 	return base64ToBinary(pt)
 }
 
-func (e *BaseExchange) Base64ToBinary(pt any) []byte {
+func (e *BaseExchange) Base64ToBinary(pt string) []byte {
 	return base64ToBinary(pt)
 }
 
-func base64ToBinary(pt any) []byte {
-	plainText := derefScalar(pt).(string)
-	bytes, err := base64.StdEncoding.DecodeString(plainText)
+func base64ToBinary(pt string) []byte {
+	bytes, err := base64.StdEncoding.DecodeString(pt)
 	if err != nil {
 		return nil
 	}
@@ -146,10 +145,9 @@ func (e *BaseExchange) base58ToBinary(input string) ([]byte, error) {
 }
 
 // An error can be returned, but that would not conform to the unified interface.
-func (e *BaseExchange) Base58ToBinary(pt any) []byte {
-	plainText := derefScalar(pt).(string)
+func (e *BaseExchange) Base58ToBinary(pt string) []byte {
 	// base58.Decode() only Bitcoin Aplhabet
-	b, err := e.base58ToBinary(plainText)
+	b, err := e.base58ToBinary(pt)
 	if err != nil {
 		// panic(fmt.Errorf("Base58ToBinary: %w", err)) // should panic?
 		return nil

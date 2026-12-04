@@ -40,7 +40,7 @@ type ClientInterface interface {
 	SubscriptionDict(key any) map[string]any
 	SubscriptionSet(key any, value any)
 	SubscriptionDel(key any)
-	SubscriptionLoadOrStore(key any, value any) (any, bool)
+	SubscriptionLoadOrStore(key string, value any) (any, bool)
 	SubscriptionKeys() []string
 	SubscriptionValues() []any
 	SubscriptionsSnapshot() map[string]any
@@ -96,10 +96,10 @@ type Client struct {
 	MaxPingPongMisses     any                                       // int or counter type
 	PingInterval          any                                       // time.Duration recommended
 	ConnectionEstablished any                                       // signal or state variable
-	Gunzip                any                                       // gzip decompressor (e.g. io.Reader)
-	Inflate               any                                       // zlib inflater or similar
+	Gunzip                bool
+	Inflate               bool
 	URL                   string                                    // URL string
-	IsConnected           any                                       // bool or state variable
+	IsConnected           bool
 	OnConnectedCallback   func(client ClientInterface, message any) // callback function signature - adjust as needed
 	OnMessageCallback     func(client any, message any)             // example callback with message
 	OnErrorCallback       func(client ClientInterface, err any)     // error callback
@@ -227,15 +227,18 @@ func NewClient(url string, onMessageCallback func(client any, err any), onErrorC
 		}
 	}
 
+	isConnected, _ := finalConfig["IsConnected"].(bool)
+	gunzip, _ := finalConfig["gunzip"].(bool)
+	inflate, _ := finalConfig["inflate"].(bool)
 	// Create the client with all properties from TypeScript constructor
 	c := &Client{
 		Url:                   url,
 		Futures:               finalConfig["Futures"].(map[string]*Future),
 		subscriptions:         newSubscriptionMap(),
-		Verbose:               derefScalar(finalConfig["Verbose"]).(bool),
+		Verbose:               finalConfig["Verbose"].(bool),
 		KeepAlive:             30000,
 		MaxPingPongMisses:     finalConfig["MaxPingPongMisses"],
-		IsConnected:           finalConfig["IsConnected"],
+		IsConnected:           isConnected,
 		OnConnectedCallback:   onConnectedCallback,
 		OnMessageCallback:     onMessageCallback,
 		OnErrorCallback:       onErrorCallback,
@@ -245,13 +248,13 @@ func NewClient(url string, onMessageCallback func(client any, err any), onErrorC
 		PingInterval:          finalConfig["PingInterval"],
 		Ping:                  finalConfig["Ping"],
 		ConnectionEstablished: finalConfig["ConnectionEstablished"],
-		Gunzip:                finalConfig["gunzip"],
-		Inflate:               finalConfig["inflate"],
+		Gunzip:                gunzip,
+		Inflate:               inflate,
 		Throttle:              finalConfig["Throttle"],
 		ReadLoopClosed:        make(chan struct{}),
 		Connected:             NewFuture(),
 		Disconnected:          NewFuture(),
-		DecompressBinary:      derefScalar(finalConfig["DecompressBinary"]).(bool),
+		DecompressBinary:      finalConfig["DecompressBinary"].(bool),
 	}
 	c.store = newClientStore(c)
 	c.connState = newConnOwner()
@@ -289,7 +292,7 @@ func (this *Client) Log(args ...any) {
 }
 
 func (this *Client) OnConnectionTimeout() {
-	if !derefScalar(this.IsConnected).(bool) {
+	if !this.IsConnected {
 		err := RequestTimeout("Connection to " + this.Url + " failed due to a connection timeout")
 		this.OnError(err)
 		// the conn owner drops the handle; a client without one is a no-op
@@ -449,11 +452,11 @@ func (this *Client) OnMessage(messageEvent any) {
 		messageStr = str
 	} else if bytes, ok := message.([]byte); ok {
 		// Handle binary data
-		if this.Gunzip != nil && derefScalar(this.Gunzip).(bool) {
+		if this.Gunzip {
 			// Would need to implement gzip decompression
 			gunzipOut, _ := gunzipData(bytes)
 			messageStr = string(gunzipOut)
-		} else if this.Inflate != nil && derefScalar(this.Inflate).(bool) {
+		} else if this.Inflate {
 			// Would need to implement zlib inflation
 			messageStr = string(bytes)
 		} else {
@@ -672,12 +675,8 @@ func (this *Client) SubscriptionDel(key any) {
 }
 
 // SubscriptionLoadOrStore registers a subscription, reporting whether it was already there.
-func (this *Client) SubscriptionLoadOrStore(key any, value any) (any, bool) {
-	keyStr, ok := derefScalar(key).(string)
-	if !ok {
-		panic("provided key is not a string")
-	}
-	reply := this.subsTable().call(subsLoadOrStore, keyStr, value)
+func (this *Client) SubscriptionLoadOrStore(key string, value any) (any, bool) {
+	reply := this.subsTable().call(subsLoadOrStore, key, value)
 	return reply.value, reply.ok
 }
 
@@ -784,9 +783,8 @@ func (this *Client) FutureKeys() []string {
 }
 
 // AwaitExistingFuture is the pending consumer channel for a hash, nil when none.
-func (this *Client) AwaitExistingFuture(messageHash any) <-chan AsyncResult[any] {
-	hash, _ := derefScalar(messageHash).(string)
-	reply := this.storeCall(storePeek, hash, nil)
+func (this *Client) AwaitExistingFuture(messageHash string) <-chan AsyncResult[any] {
+	reply := this.storeCall(storePeek, messageHash, nil)
 	if !reply.ok {
 		return nil
 	}

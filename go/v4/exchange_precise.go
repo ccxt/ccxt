@@ -246,7 +246,7 @@ func StringMul(string1, string2 any) *string {
 	if string1 == nil || string2 == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Mul(NewPrecise(derefScalar(string2).(string))).String()
+	res := NewPrecise(string1.(string)).Mul(NewPrecise(string2.(string))).String()
 	return &res
 }
 
@@ -255,11 +255,11 @@ func StringDiv(string1, string2 any, precision ...int) *string {
 	if string1 == nil || string2 == nil {
 		return nil
 	}
-	string2Precise := NewPrecise(derefScalar(string2).(string))
+	string2Precise := NewPrecise(string2.(string))
 	if string2Precise.integer.Cmp(big.NewInt(0)) == 0 {
 		return nil
 	}
-	stringDiv := NewPrecise(derefScalar(string1).(string)).Div(string2Precise, precision...)
+	stringDiv := NewPrecise(string1.(string)).Div(string2Precise, precision...)
 	res := stringDiv.String()
 	return &res
 }
@@ -269,7 +269,7 @@ func StringSub(string1, string2 any) *string {
 	if string1 == nil || string2 == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Sub(NewPrecise(derefScalar(string2).(string))).String()
+	res := NewPrecise(string1.(string)).Sub(NewPrecise(string2.(string))).String()
 	return &res
 }
 
@@ -282,7 +282,7 @@ func StringAdd(string1, string2 any) *string {
 	if string1 == nil || string2 == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Add(NewPrecise(derefScalar(string2).(string))).String()
+	res := NewPrecise(string1.(string)).Add(NewPrecise(string2.(string))).String()
 	return &res
 }
 
@@ -291,7 +291,7 @@ func StringOr(string1, string2 any) *string {
 	if string1 == nil || string2 == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Or(NewPrecise(derefScalar(string2).(string))).String()
+	res := NewPrecise(string1.(string)).Or(NewPrecise(string2.(string))).String()
 	return &res
 }
 
@@ -300,7 +300,7 @@ func StringGt(a, b any) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Gt(NewPrecise(derefScalar(b).(string)))
+	return NewPrecise(a.(string)).Gt(NewPrecise(b.(string)))
 }
 
 func StringEq(a, b any) bool {
@@ -308,7 +308,7 @@ func StringEq(a, b any) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Equals(NewPrecise(derefScalar(b).(string)))
+	return NewPrecise(a.(string)).Equals(NewPrecise(b.(string)))
 }
 
 func StringMax(a, b any) *string {
@@ -316,7 +316,7 @@ func StringMax(a, b any) *string {
 	if a == nil || b == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Max(NewPrecise(derefScalar(b).(string))).String()
+	res := NewPrecise(a.(string)).Max(NewPrecise(b.(string))).String()
 	return &res
 }
 
@@ -325,7 +325,7 @@ func StringEquals(a, b any) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Equals(NewPrecise(derefScalar(b).(string)))
+	return NewPrecise(a.(string)).Equals(NewPrecise(b.(string)))
 }
 
 func StringMin(string1, string2 any) *string {
@@ -333,7 +333,7 @@ func StringMin(string1, string2 any) *string {
 	if string1 == nil || string2 == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Min(NewPrecise(derefScalar(string2).(string))).String()
+	res := NewPrecise(string1.(string)).Min(NewPrecise(string2.(string))).String()
 	return &res
 }
 
@@ -342,7 +342,7 @@ func StringLt(a, b any) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Lt(NewPrecise(derefScalar(b).(string)))
+	return NewPrecise(a.(string)).Lt(NewPrecise(b.(string)))
 }
 
 func StringAbs(a any) *string {
@@ -350,7 +350,7 @@ func StringAbs(a any) *string {
 	if a == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Abs().String()
+	res := NewPrecise(a.(string)).Abs().String()
 	return &res
 }
 
@@ -359,7 +359,7 @@ func StringNeg(a any) *string {
 	if a == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Neg().String()
+	res := NewPrecise(a.(string)).Neg().String()
 	return &res
 }
 
@@ -368,7 +368,7 @@ func StringLe(a, b any) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Le(NewPrecise(derefScalar(b).(string)))
+	return NewPrecise(a.(string)).Le(NewPrecise(b.(string)))
 }
 
 func StringGe(a, b any) bool {
@@ -376,7 +376,7 @@ func StringGe(a, b any) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Ge(NewPrecise(derefScalar(b).(string)))
+	return NewPrecise(a.(string)).Ge(NewPrecise(b.(string)))
 }
 
 func StringMod(a, b any) *string {
@@ -384,7 +384,7 @@ func StringMod(a, b any) *string {
 	if a == nil || b == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Mod(NewPrecise(derefScalar(b).(string))).String()
+	res := NewPrecise(a.(string)).Mod(NewPrecise(b.(string))).String()
 	return &res
 }
 
@@ -411,65 +411,65 @@ func (p *PreciseStruct) ToString() string {
 // wrappers
 
 func (e *PreciseStruct) StringMul(string1, string2 any) *string {
-	return StringMul(derefScalar(string1), derefScalar(string2))
+	return StringMul(string1, string2)
 }
 
 func (e *PreciseStruct) StringDiv(string1, string2 any, precision ...int) *string {
-	return StringDiv(derefScalar(string1), derefScalar(string2), precision...)
+	return StringDiv(string1, string2, precision...)
 }
 
 func (e *PreciseStruct) StringSub(string1, string2 any) *string {
-	return StringSub(derefScalar(string1), derefScalar(string2))
+	return StringSub(string1, string2)
 }
 
 func (e *PreciseStruct) StringAdd(string1, string2 any) *string {
-	return StringAdd(derefScalar(string1), derefScalar(string2))
+	return StringAdd(string1, string2)
 }
 
 func (e *PreciseStruct) StringOr(string1, string2 any) *string {
-	return StringOr(derefScalar(string1), derefScalar(string2))
+	return StringOr(string1, string2)
 }
 
 func (e *PreciseStruct) StringGt(a, b any) bool {
-	return StringGt(derefScalar(a), derefScalar(b))
+	return StringGt(a, b)
 }
 
 func (e *PreciseStruct) StringEq(a, b any) bool {
-	return StringEq(derefScalar(a), derefScalar(b))
+	return StringEq(a, b)
 }
 
 func (e *PreciseStruct) StringMax(a, b any) *string {
-	return StringMax(derefScalar(a), derefScalar(b))
+	return StringMax(a, b)
 }
 
 func (e *PreciseStruct) StringEquals(a, b any) bool {
-	return StringEquals(derefScalar(a), derefScalar(b))
+	return StringEquals(a, b)
 }
 
 func (e *PreciseStruct) StringMin(string1, string2 any) *string {
-	return StringMin(derefScalar(string1), derefScalar(string2))
+	return StringMin(string1, string2)
 }
 
 func (e *PreciseStruct) StringLt(a, b any) bool {
-	return StringLt(derefScalar(a), derefScalar(b))
+	return StringLt(a, b)
 }
 
 func (e *PreciseStruct) StringAbs(a any) *string {
-	return StringAbs(derefScalar(a))
+	return StringAbs(a)
 }
 
 func (e *PreciseStruct) StringNeg(a any) *string {
-	return StringNeg(derefScalar(a))
+	return StringNeg(a)
 }
 
 func (e *PreciseStruct) StringLe(a, b any) bool {
-	return StringLe(derefScalar(a), derefScalar(b))
+	return StringLe(a, b)
 }
 
 func (e *PreciseStruct) StringGe(a, b any) bool {
-	return StringGe(derefScalar(a), derefScalar(b))
+	return StringGe(a, b)
 }
 
 func (e *PreciseStruct) StringMod(a, b any) *string {
-	return StringMod(derefScalar(a), derefScalar(b))
+	return StringMod(a, b)
 }

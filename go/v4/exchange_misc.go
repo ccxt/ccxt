@@ -60,9 +60,7 @@ func (this *BaseExchange) ImplodeHostname(url any) string {
 	})
 }
 
-func ParseTimeframe(timeframe2 any) int64 {
-	timeframe := derefScalar(timeframe2).(string)
-
+func ParseTimeframe(timeframe string) int64 {
 	if len(timeframe) < 2 {
 		return 0
 	}
@@ -111,15 +109,12 @@ func FloorDiv(value int64, divisor int64) int64 {
 	return quotient
 }
 
-func (this *BaseExchange) RoundTimeframe(timeframe any, timestamp any, direction ...any) any {
-	timeframe = derefScalar(timeframe)
+func (this *BaseExchange) RoundTimeframe(timeframe string, timestamp any, direction ...int) any {
 	timestamp = derefScalar(timestamp)
 	// Default direction is ROUND_DOWN
 	roundDirection := ROUND_DOWN
 	if len(direction) > 0 {
-		if dir, ok := derefScalar(direction[0]).(int); ok {
-			roundDirection = dir
-		}
+		roundDirection = direction[0]
 	}
 
 	// Convert timeframe to milliseconds
@@ -142,9 +137,8 @@ func (this *BaseExchange) RoundTimeframe(timeframe any, timestamp any, direction
 	if ms == 0 {
 		return nil
 	}
-	frame := timeframe.(string)
-	amount, err := strconv.Atoi(frame[:len(frame)-1])
-	unit := frame[len(frame)-1:]
+	amount, err := strconv.Atoi(timeframe[:len(timeframe)-1])
+	unit := timeframe[len(timeframe)-1:]
 	if (unit == "w" || unit == "M" || unit == "y") && amount >= 1 && err == nil {
 		date := time.UnixMilli(ts).UTC()
 		var rounded time.Time

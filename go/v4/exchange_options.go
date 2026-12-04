@@ -73,7 +73,7 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.Hostname = SafeString(extendedProperties, "hostname", "").(string)
 	this.Urls = SafeValue(extendedProperties, "urls", map[string]any{}).(map[string]any)
 
-	this.Options = derefScalar(this.GetDefaultOptions()).(map[string]any)
+	this.Options = this.GetDefaultOptions().(map[string]any)
 	extendedOptions := SafeValue(extendedProperties, "options", map[string]any{}).(map[string]any)
 	for k, v := range extendedOptions {
 		this.Options[k] = v
@@ -111,7 +111,7 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.PaddingMode = int(SafeInteger(extendedProperties, "paddingMode", this.PaddingMode).(int64))
 	this.CommonCurrencies = SafeValue(extendedProperties, "commonCurrencies", map[string]any{}).(map[string]any)
 	subVal := SafeValue(extendedProperties, "substituteCommonCurrencyCodes", true)
-	this.SubstituteCommonCurrencyCodes = subVal != nil && derefScalar(subVal).(bool)
+	this.SubstituteCommonCurrencyCodes = subVal != nil && subVal.(bool)
 	this.NetworkAliases = map[string]any{"ETH": "ERC20", "TRX": "TRC20", "BSC": "BEP20", "BSC20": "BEP20", "CRONOS": "CRC20", "ARB": "ARBITRUM", "ARBONE": "ARBITRUM", "ARBNOVA": "ARBITRUM_NOVA"}
 	this.Name = SafeString(extendedProperties, "name", "").(string)
 	this.HttpsProxy = SafeString(extendedProperties, "httpsProxy", nil)

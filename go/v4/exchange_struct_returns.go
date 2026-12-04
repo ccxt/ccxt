@@ -1044,7 +1044,17 @@ func OrderBookL3ToMap(ob OrderBookL3) map[string]any {
 		}
 		list := make([]any, len(rows))
 		for i, row := range rows {
-			list[i] = []any{derefScalar(row.Price), derefScalar(row.Amount), derefScalar(row.OrderId)}
+			entry := []any{nil, nil, nil}
+			if row.Price != nil {
+				entry[0] = *row.Price
+			}
+			if row.Amount != nil {
+				entry[1] = *row.Amount
+			}
+			if row.OrderId != nil {
+				entry[2] = *row.OrderId
+			}
+			list[i] = entry
 		}
 		m[side] = list
 	}
@@ -1073,7 +1083,11 @@ func BalanceToMap(v Balance) map[string]any {
 func floatPtrMapToAny(in map[string]*float64) map[string]any {
 	out := make(map[string]any, len(in))
 	for k, v := range in {
-		out[k] = derefScalar(v)
+		if v != nil {
+			out[k] = *v
+		} else {
+			out[k] = nil
+		}
 	}
 	return out
 }
@@ -1088,11 +1102,17 @@ func BalancesFromMap(data any) Balances {
 func BalancesToMap(b Balances) map[string]any {
 	m := map[string]any{
 		"info":      derefScalar(b.Info),
-		"timestamp": derefScalar(b.Timestamp),
-		"datetime":  derefScalar(b.Datetime),
+		"timestamp": nil,
+		"datetime":  nil,
 		"free":      floatPtrMapToAny(b.Free),
 		"used":      floatPtrMapToAny(b.Used),
 		"total":     floatPtrMapToAny(b.Total),
+	}
+	if b.Timestamp != nil {
+		m["timestamp"] = *b.Timestamp
+	}
+	if b.Datetime != nil {
+		m["datetime"] = *b.Datetime
 	}
 	if b.Debt != nil {
 		m["debt"] = floatPtrMapToAny(b.Debt)

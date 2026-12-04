@@ -258,7 +258,7 @@ func (this *WSClient) SetPingInterval() {
 
 func (this *WSClient) OnPingInterval() {
 	if this.KeepAlive > 0 {
-		if derefScalar(this.IsConnected).(bool) == true {
+		if this.IsConnected {
 			now := time.Now().UnixNano() / int64(time.Millisecond)
 			lastPong := this.GetLastPong()
 			if lastPong == nil {

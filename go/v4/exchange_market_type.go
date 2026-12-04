@@ -21,7 +21,7 @@ func (this *BaseExchange) HandleMarketTypeAndParams(methodName any, optionalArgs
 		return defaultValue, params
 	}
 	methodOptions := this.SafeDict(this.Options, methodName)
-	if derefScalar(methodOptions) != nil {
+	if methodOptions != nil {
 		// SafeDict answers a dictionary or nil, so the TS string branch cannot fire here
 		if typeFromMethod := this.SafeString2(methodOptions, "defaultType", "type"); typeFromMethod != nil {
 			return typeFromMethod, params
@@ -96,7 +96,7 @@ func (this *BaseExchange) optionAndParamsMap(params any, methodName any, optionN
 	paramsMap, _ := derefScalar(params).(map[string]any)
 	defaultOptionName := "default" + this.Capitalize(optionName)
 	if value := this.SafeValue2(paramsMap, optionName, defaultOptionName); value != nil {
-		return derefScalar(value), this.OmitDict(paramsMap, []any{optionName, defaultOptionName})
+		return value, this.OmitDict(paramsMap, []any{optionName, defaultOptionName})
 	}
 	callerMethodName := this.SafeString(paramsMap, "callerMethodName", methodName)
 	paramsCallerMethodName := paramsMap
@@ -104,20 +104,20 @@ func (this *BaseExchange) optionAndParamsMap(params any, methodName any, optionN
 		paramsCallerMethodName = this.OmitDict(paramsMap, "callerMethodName")
 	}
 	value := this.SafeValue2(this.SafeValue(this.Options, callerMethodName), optionName, defaultOptionName)
-	if derefScalar(value) == nil {
+	if value == nil {
 		value = this.SafeValue2(this.Options, optionName, defaultOptionName)
 	}
-	if derefScalar(value) == nil {
+	if value == nil {
 		value = defaultValue
 	}
-	return derefScalar(value), paramsCallerMethodName
+	return value, paramsCallerMethodName
 }
 
 // optionAndParams keeps params as given (a list request body passes through the Nullable twins).
 func (this *BaseExchange) optionAndParams(params any, methodName any, optionName any, defaultValue any) (any, any) {
 	defaultOptionName := "default" + this.Capitalize(optionName)
 	if value := this.SafeValue2(params, optionName, defaultOptionName); value != nil {
-		return derefScalar(value), this.Omit(params, []any{optionName, defaultOptionName})
+		return value, this.Omit(params, []any{optionName, defaultOptionName})
 	}
 	callerMethodName := this.SafeString(params, "callerMethodName", methodName)
 	paramsCallerMethodName := params
@@ -125,13 +125,13 @@ func (this *BaseExchange) optionAndParams(params any, methodName any, optionName
 		paramsCallerMethodName = this.Omit(params, "callerMethodName")
 	}
 	value := this.SafeValue2(this.SafeValue(this.Options, callerMethodName), optionName, defaultOptionName)
-	if derefScalar(value) == nil {
+	if value == nil {
 		value = this.SafeValue2(this.Options, optionName, defaultOptionName)
 	}
-	if derefScalar(value) == nil {
+	if value == nil {
 		value = defaultValue
 	}
-	return derefScalar(value), paramsCallerMethodName
+	return value, paramsCallerMethodName
 }
 
 // HandleOptionAndParams2 is HandleOptionAndParams over two option names.
@@ -259,8 +259,8 @@ func (this *BaseExchange) MarketIds(optionalArgs ...any) []string {
 	}
 	result := make([]string, 0, len(symbols))
 	for _, symbol := range symbols {
-		if id, isStr := derefScalar(this.MarketId(&symbol)).(string); isStr {
-			result = append(result, id)
+		if id := this.MarketId(&symbol); id != nil {
+			result = append(result, *id)
 		}
 	}
 	return result
@@ -275,8 +275,8 @@ func (this *BaseExchange) CurrencyIds(optionalArgs ...any) []string {
 	}
 	result := make([]string, 0, len(codes))
 	for _, code := range codes {
-		if id, isStr := derefScalar(this.CurrencyId(&code)).(string); isStr {
-			result = append(result, id)
+		if id := this.CurrencyId(&code); id != nil {
+			result = append(result, *id)
 		}
 	}
 	return result

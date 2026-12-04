@@ -12,7 +12,7 @@ import (
 
 // Utility functions for safe extraction from maps
 func SafeFloatTyped(m any, key any) *float64 {
-	res := derefScalar(SafeFloat(m, key, math.NaN()))
+	res := SafeFloat(m, key, math.NaN())
 
 	if resFloat, ok := res.(float64); ok {
 		if math.IsNaN(resFloat) {
@@ -24,7 +24,7 @@ func SafeFloatTyped(m any, key any) *float64 {
 }
 
 func SafeStringTyped(m any, key any) *string {
-	res := derefScalar(SafeString(m, key, nil))
+	res := SafeString(m, key, nil)
 	if resStr, ok := res.(string); ok {
 		return &resStr
 	}
@@ -32,7 +32,7 @@ func SafeStringTyped(m any, key any) *string {
 }
 
 func SafeInt64Typed(m any, key any) *int64 {
-	res := derefScalar(SafeInteger(m, key, nil))
+	res := SafeInteger(m, key, nil)
 	if resInt, ok := res.(int64); ok {
 		return &resInt
 	}
@@ -40,7 +40,7 @@ func SafeInt64Typed(m any, key any) *int64 {
 }
 
 func SafeBoolTyped(m any, key any) *bool {
-	res := derefScalar(SafeBool(m, key, nil))
+	res := SafeBool(m, key, nil)
 	if resBool, ok := res.(bool); ok {
 		return &resBool
 	}
@@ -52,7 +52,7 @@ func SafeBoolTyped(m any, key any) *bool {
 func SafeList2Typed(m any, key1 any, key2 any, optionalArgs ...any) []any {
 	defaultValue := GetArg(optionalArgs, 0, nil)
 	isArr := func(v any) bool {
-		switch derefScalar(v).(type) {
+		switch v.(type) {
 		case []any, [][]any, IOrderBookSide, []map[string]any, ListCache, []string, []bool, []int, []int8, []int16, []int32, []int64, []float32, []float64, []uint, []uint8, []uint16, []uint32, []uint64:
 			return true
 		}
@@ -210,11 +210,9 @@ func NewMarketInterface(data map[string]any) MarketInterface {
 
 	// Handle marginModes if present
 	var marginModes *MarketMarginModes
-	if v, ok := m["marginModes"]; ok && derefScalar(v) != nil {
-		if marginModesMap, ok := v.(map[string]any); ok {
-			marginModesValue := NewMarketMarginModes(marginModesMap)
-			marginModes = &marginModesValue
-		}
+	if marginModesMap, ok := m["marginModes"].(map[string]any); ok && marginModesMap != nil {
+		marginModesValue := NewMarketMarginModes(marginModesMap)
+		marginModes = &marginModesValue
 	}
 
 	tiers, _ := m["tiers"].(map[string]any)
@@ -712,11 +710,9 @@ type Transaction struct {
 func NewTransaction(transaction2 any) Transaction {
 	transaction := transaction2.(map[string]any)
 	var fee *Fee
-	if v, ok := transaction["fee"]; ok && derefScalar(v) != nil {
-		if feeMap, ok := v.(map[string]any); ok {
-			feeValue := NewFee(feeMap)
-			fee = &feeValue
-		}
+	if feeMap, ok := transaction["fee"].(map[string]any); ok && feeMap != nil {
+		feeValue := NewFee(feeMap)
+		fee = &feeValue
 	}
 	return Transaction{
 		Id:          SafeStringTyped(transaction, "id"),
@@ -2809,18 +2805,14 @@ func NewDepositWithdrawFeeNetworkEntry(data any) DepositWithdrawFeeNetworkEntry 
 		return DepositWithdrawFeeNetworkEntry{}
 	}
 	var deposit *DepositWithdrawFeeNetwork
-	if v, ok := m["deposit"]; ok && derefScalar(v) != nil {
-		if depositMap, ok := v.(map[string]any); ok {
-			depositValue := NewDepositWithdrawFeeNetwork(depositMap)
-			deposit = &depositValue
-		}
+	if depositMap, ok := m["deposit"].(map[string]any); ok && depositMap != nil {
+		depositValue := NewDepositWithdrawFeeNetwork(depositMap)
+		deposit = &depositValue
 	}
 	var withdraw *DepositWithdrawFeeNetwork
-	if v, ok := m["withdraw"]; ok && derefScalar(v) != nil {
-		if withdrawMap, ok := v.(map[string]any); ok {
-			withdrawValue := NewDepositWithdrawFeeNetwork(withdrawMap)
-			withdraw = &withdrawValue
-		}
+	if withdrawMap, ok := m["withdraw"].(map[string]any); ok && withdrawMap != nil {
+		withdrawValue := NewDepositWithdrawFeeNetwork(withdrawMap)
+		withdraw = &withdrawValue
 	}
 	return DepositWithdrawFeeNetworkEntry{
 		Deposit:  deposit,
@@ -2850,26 +2842,20 @@ func NewDepositWithdrawFee(data any) DepositWithdrawFee {
 		info = m
 	}
 	var withdraw *DepositWithdrawFeeNetwork
-	if v, ok := m["withdraw"]; ok && derefScalar(v) != nil {
-		if withdrawMap, ok := v.(map[string]any); ok {
-			withdrawValue := NewDepositWithdrawFeeNetwork(withdrawMap)
-			withdraw = &withdrawValue
-		}
+	if withdrawMap, ok := m["withdraw"].(map[string]any); ok && withdrawMap != nil {
+		withdrawValue := NewDepositWithdrawFeeNetwork(withdrawMap)
+		withdraw = &withdrawValue
 	}
 	var deposit *DepositWithdrawFeeNetwork
-	if v, ok := m["deposit"]; ok && derefScalar(v) != nil {
-		if depositMap, ok := v.(map[string]any); ok {
-			depositValue := NewDepositWithdrawFeeNetwork(depositMap)
-			deposit = &depositValue
-		}
+	if depositMap, ok := m["deposit"].(map[string]any); ok && depositMap != nil {
+		depositValue := NewDepositWithdrawFeeNetwork(depositMap)
+		deposit = &depositValue
 	}
 	networks := make(map[string]DepositWithdrawFeeNetworkEntry)
-	if v, ok := m["networks"]; ok && derefScalar(v) != nil {
-		if networksMap, ok := v.(map[string]any); ok {
-			for key, value := range networksMap {
-				if networkMap, ok := value.(map[string]any); ok {
-					networks[key] = NewDepositWithdrawFeeNetworkEntry(networkMap)
-				}
+	if networksMap, ok := m["networks"].(map[string]any); ok && networksMap != nil {
+		for key, value := range networksMap {
+			if networkMap, ok := value.(map[string]any); ok {
+				networks[key] = NewDepositWithdrawFeeNetworkEntry(networkMap)
 			}
 		}
 	}
