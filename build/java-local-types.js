@@ -23931,17 +23931,34 @@ function h145j06ForwardLocalType (printer, decl, scope, typed, visiting, depth) 
             if (isThisCall (init) && h144j06IsBaseThisCall (printer, init)) {
                 const name = String (init.expression.name.text);
                 if (H145J06_BASE_STRING_CALLS.has (name) || H143J06_BASE_LONG_CALLS.has (name) || H143J06_BASE_DOUBLE_CALLS.has (name)
-                    || H143J06_BASE_BOOL_CALLS.has (name) || name === 'omitZero') {
+                    || H143J06_BASE_BOOL_CALLS.has (name) || name === 'omitZero' || name === 'sum') {
                     const t = h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1);
                     return t !== undefined && t !== 'NULL' ? h143j06BoxType (t) : undefined;
+                }
+            }
+            if (ts.isElementAccessExpression (init) && init.argumentExpression?.kind === ts.SyntaxKind.NumericLiteral
+                && (init.argumentExpression.text === '0' || init.argumentExpression.text === '1')
+                && ts.isIdentifier (unwrapParens (init.expression))) {
+                const holderIdent = unwrapParens (init.expression);
+                let holderDecl;
+                try { holderDecl = printer.getChecker ().getSymbolAtLocation (holderIdent)?.valueDeclaration?.resolve (); } catch (e) { holderDecl = undefined; }
+                if (holderDecl !== undefined && ts.isVariableDeclaration (holderDecl) && holderDecl.initializer !== undefined
+                    && (holderDecl.parent?.flags & ts.NodeFlags.Const) !== 0) {
+                    const pTypes = pairCallTypes (printer, holderDecl.initializer);
+                    const idx = Number (init.argumentExpression.text);
+                    if (pTypes !== undefined && pTypes[idx] !== undefined) { return h143j06NormalizeType (pTypes[idx]); }
                 }
             }
             if (ts.isCallExpression (init) && ts.isPropertyAccessExpression (init.expression)
                 && H145J06_STRING_METHODS.has (String (init.expression.name.text))) {
                 if (h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
             }
-            if (ts.isBinaryExpression (init) && init.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-                if (h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
+            if (ts.isBinaryExpression (init)) {
+                const bop = init.operatorToken.kind;
+                if (bop === ts.SyntaxKind.PlusToken || bop === ts.SyntaxKind.MinusToken || bop === ts.SyntaxKind.AsteriskToken) {
+                    const t = h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1);
+                    if (t === 'String' || t === 'long' || t === 'Long' || t === 'double' || t === 'Double') { return h143j06BoxType (t); }
+                }
             }
             return undefined;
         }
@@ -24187,9 +24204,13 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
         if (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken) {
             let printed;
             try { printed = String (printer.printNode (node, 0)); } catch (e) { return undefined; }
-            if (printed.includes ('switch (') || printed.includes ('((Object)') || printed.includes ('Helpers.')) { return undefined; }
             const l = h145j06ExprJavaType (printer, node.left, scope, typed, visiting, depth + 1);
             const r = h145j06ExprJavaType (printer, node.right, scope, typed, visiting, depth + 1);
+            const isIntOrLong = (x) => x === 'int' || x === 'Integer' || x === 'long' || x === 'Long';
+            const forwardLongArith = (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken)
+                && isIntOrLong (l) && isIntOrLong (r)
+                && (l === 'long' || l === 'Long' || r === 'long' || r === 'Long');
+            if (printed.includes ('switch (') || printed.includes ('((Object)') || (printed.includes ('Helpers.') && !forwardLongArith)) { return undefined; }
             if (op === ts.SyntaxKind.PlusToken && l === 'String' && r === 'String') { return 'String'; }
             const isNum = (x) => x === 'int' || x === 'Integer' || x === 'long' || x === 'Long' || x === 'double' || x === 'Double';
             if (isNum (l) && isNum (r)) {
@@ -24210,10 +24231,16 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
         try {
             const p = String (printer.printNode (node, 0)).trim ();
             if (/^\(\(?(?:java\.util\.)?List<String>\)/.test (p)) { return JAVA_STRING_LIST_TYPE; }
+            const inner = String (printer.printNode (node.expression, 0)).trim ();
+            if (p === inner) { return h145j06ExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1); }
         } catch (e) { /* fall through */ }
         return undefined;
     }
     if (ts.isElementAccessExpression (node)) {
+        try {
+            const p = String (printer.printNode (node, 0));
+            if (p.includes ('(List<?>)') || p.includes ('((List<?>)')) { return undefined; }
+        } catch (e) { return undefined; }
         const lt = h145j06ExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1);
         if (lt === JAVA_STRING_LIST_TYPE) { return 'String'; }
         if (lt === 'java.util.List<java.util.List<Object>>') { return JAVA_LIST_LOCAL_TYPE; }
