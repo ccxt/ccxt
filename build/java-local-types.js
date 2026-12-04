@@ -22079,7 +22079,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         if (isThisCall (node)) {
             const name = String (node.expression.name.text);
             if (h144j06IsBaseThisCall (printer, node)) {
-                if (H143J06_BASE_STRING_CALLS.has (name) || name === 'currencyToPrecision') { return 'String'; }
+                if (H143J06_BASE_STRING_CALLS.has (name)) { return 'String'; }
                 if (H143J06_BASE_LONG_CALLS.has (name)) { return 'Long'; }
                 if (H143J06_BASE_INT_CALLS.has (name)) { return 'int'; }
                 if (H143J06_BASE_DOUBLE_CALLS.has (name)) { return 'Double'; }
