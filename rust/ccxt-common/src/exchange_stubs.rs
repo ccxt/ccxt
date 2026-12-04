@@ -880,9 +880,9 @@ impl Exchange {
         }
     }
 
-    /// `safe_bool` without the box (Value key): same lookup rule as `safe_bool_k_opt`.
+    /// `safe_bool` without the box: same lookup rule as `safe_bool_k_opt`.
     #[inline]
-    pub fn safe_bool_opt(&self, obj: impl crate::value::KeyRead, key: Value, _optional_args: &[Value]) -> Option<bool> {
+    pub fn safe_bool_opt(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, _optional_args: &[Value]) -> Option<bool> {
         match self.safe_value(obj, key, &[]) {
             Value::Bool(b) => Some(b),
             _ => None,
@@ -2679,11 +2679,11 @@ impl Exchange {
         put("certified", &self.certified);
         put("pro", &self.pro);
         put("hostname", &self.hostname);
-        put("apiKey", &self.apiKey);
-        put("secret", &self.secret);
+        put("apiKey", &Value::from(&self.apiKey));
+        put("secret", &Value::from(&self.secret));
         put("password", &self.password);
         put("uid", &self.uid);
-        put("walletAddress", &self.walletAddress);
+        put("walletAddress", &Value::from(&self.walletAddress));
         put("privateKey", &self.privateKey);
         put("twofa", &self.twofa);
         put("token", &self.token);
@@ -3270,9 +3270,9 @@ impl Exchange {
     }
 
     /// `encode(s)` — UTF-8 encode string to bytes (as Value::Array of ints).
-    pub fn encode(&self, s: impl std::borrow::Borrow<Value>) -> crate::value::Bytes {
-        match s.borrow() {
-            Value::Str(s) => crate::value::Bytes::of(s.as_bytes()),
+    pub fn encode(&self, s: impl crate::value::ScalarArg) -> crate::value::Bytes {
+        match s.scalar() {
+            ScalarRef::Str(s) => crate::value::Bytes::of(s.as_bytes()),
             _ => crate::value::Bytes::default(),
         }
     }
@@ -3432,8 +3432,8 @@ impl Exchange {
         Value::Array(s.chars().map(|c| Value::Str(c.to_string().into())).collect())
     }
 
-    pub fn string_to_base64(&self, s: Value, _optional_args: &[Value]) -> String {
-        self.binary_to_base64(s, &[])
+    pub fn string_to_base64(&self, s: impl crate::value::ScalarArg, _optional_args: &[Value]) -> String {
+        self.binary_to_base64(Value::from(s.scalar()), &[])
     }
 
     /// `extract_params(path)` — pulls `{name}` placeholders from a URL

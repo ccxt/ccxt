@@ -777,8 +777,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 )));
             }
             // A buy spends the quote to acquire the base; a sell is the reverse.
-            let spends = if side == "buy" { quote.clone() } else { base_code.clone() };
-            let produces = if side == "buy" { base_code } else { quote };
+            let (spends, produces) = if side == "buy" { (quote, base_code) } else { (base_code, quote) };
             if index > 0 && spends != carried {
                 // Hop N+1 must spend exactly what hop N produced, or the plan
                 // strands the proceeds of one order and funds the next from a
@@ -842,10 +841,10 @@ impl<V: RouterVenue> OrderRouter<V> {
                 step.insert("hopIndex".into(), Value::Float(hop_index as f64));
                 step.insert("legIndex".into(), Value::Float(leg_index as f64));
                 step.insert("exchangeId".into(), Value::Str(self.string_at(leg, "exchangeId", "").into()));
-                step.insert("symbol".into(), Value::Str(symbol.clone().into()));
+                step.insert("symbol".into(), Value::from(symbol.as_str()));
                 step.insert("side".into(), Value::Str(side.clone().into()));
                 step.insert("base".into(), Value::Str(base_code.clone().into()));
-                step.insert("quote".into(), Value::Str(quote.clone().into()));
+                step.insert("quote".into(), Value::from(quote.as_str()));
                 step.insert("amount".into(), Value::Float(amount));
                 step.insert("expectedPrice".into(), Value::Float(expected_price));
                 step.insert("effectivePrice".into(), Value::Float(effective_price));
@@ -2804,7 +2803,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         result.insert("hopIndex".into(), Value::Float(self.number_at(step, "hopIndex", 0.0)));
         result.insert("legIndex".into(), Value::Float(self.number_at(step, "legIndex", 0.0)));
         result.insert("exchangeId".into(), Value::Str(exchange_id.clone().into()));
-        result.insert("symbol".into(), Value::Str(symbol.clone().into()));
+        result.insert("symbol".into(), Value::from(symbol.as_str()));
         result.insert("side".into(), Value::Str(side.clone().into()));
         result.insert("status".into(), Value::Str("failed".into()));
         result.insert("requestedAmount".into(), Value::Float(self.number_at(step, "amount", 0.0)));

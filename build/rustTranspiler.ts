@@ -8176,6 +8176,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h144r02EliminateBlobs,
     h144r03BorrowedVenueParams,
     h144r03DropConcreteParamCopies,
+    h144r05ReduceClones,
     splitLongRustLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
@@ -13611,6 +13612,7 @@ function rustPassesSelfTest(): string[] {
     for (const p of h143r05SelfTest()) problems.push(`h143r05: ${p}`);
     for (const p of h144r03SelfTest()) problems.push(`h144r03: ${p}`);
     for (const p of h144r04SelfTest()) problems.push(`h144r04: ${p}`);
+    for (const p of h144r05SelfTest()) problems.push(`h144r05: ${p}`);
     return problems;
 }
 if (isMainEntry(import.meta.url) && process.argv.includes('--self-test')) {
@@ -16792,5 +16794,650 @@ function h144r04SelfTest(): string[] {
     ok(ifOut.includes('let res: Option<crate::value::Dict> = (if cond { None } else { Some(d) });'), 'if-expr typed as Option<Dict>');
     const nullMix = hdr + '    fn f(&self) {\n        let mut x: Value = Value::Null;\n        x = Value::Int(1);\n        x = Value::Str("a".into());\n    }\n';
     ok(h144r04TypeConcreteLocals(nullMix) === nullMix, 'mixed Value::Null kept untyped');
+    return problems;
+}
+// ---- H144-R05: Rust credential & scalar/string clone elimination ----
+function h144r05TypedCredentialFields(content: string): string {
+    if (!/\bself\.(?:apiKey|secret|walletAddress)\b/.test(content)) return content;
+    const credPat = 'apiKey|secret|walletAddress';
+    // Direct assignments from Value::Str or safe_string_k
+    content = content
+        .replace(new RegExp(`\\bself\\.(${credPat}) = Value::Str\\("([^"\\\\]*)"\\.into\\(\\)\\);`, 'g'), 'self.$1 = Some("$2".to_string());')
+        .replace(new RegExp(`\\{ let __t = self\\.safe_string_k\\(([^,;]+), ("[^"\\\\]*"), &\\[Value::Str\\("([^"\\\\]*)"\\.into\\(\\)\\)\\]\\); self\\.(${credPat}) = __t; \\}`, 'g'), 'self.$4 = self.safe_string_k_opt($1, $2, &[&"$3"]);')
+        .replace(new RegExp(`!\\(self\\.is_empty_string\\(&self\\.(${credPat})\\)\\.as_bool\\(\\) == Some\\(true\\)\\)`, 'g'), 'self.$1.as_deref().map_or(false, |__s| !__s.is_empty())')
+        .replace(new RegExp(`\\bself\\.is_empty_string\\(&self\\.(${credPat})\\)\\.as_bool\\(\\) == Some\\(true\\)`, 'g'), 'self.$1.as_deref().map_or(true, str::is_empty)')
+        .replace(new RegExp(`\\bself\\.is_empty_string\\(&self\\.(${credPat})\\)`, 'g'), 'Value::Bool(self.$1.as_deref().map_or(true, str::is_empty))')
+        .replace(new RegExp(`\\bself\\.value_is_defined\\(&self\\.(${credPat})\\)`, 'g'), 'self.$1.is_some()')
+        .replace(new RegExp(`\\bself\\.string_to_base64\\(self\\.(${credPat})\\.clone\\(\\), &\\[\\]\\)`, 'g'), 'self.string_to_base64(&self.$1, &[])');
+    const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    const edits: Array<[number, number, string]> = [];
+    const re = new RegExp(`(?<![A-Za-z0-9_.])self\\.(${credPat})\\b`, 'g');
+    for (const m of code.matchAll(re)) {
+        const pos = m.index as number, full = m[0], end = pos + full.length;
+        const pre = code.slice(Math.max(0, pos - 20), pos);
+        const after = code.slice(end, end + 30);
+        if (pre.endsWith('&')) continue;
+        if (/^\s*=(?!=)/.test(after)) continue;
+        if (after.startsWith('.clone()')) {
+            edits.push([pos, end + 8, `Value::from(&${full})`]);
+        } else if (after.startsWith('.as_str()')) {
+            edits.push([pos, end + 9, `${full}.as_deref()`]);
+        } else if (/^ == Value::Null(?![\w:(])/.test(after)) {
+            edits.push([pos, end + ' == Value::Null'.length, `${full}.is_none()`]);
+        } else if (/^ != Value::Null(?![\w:(])/.test(after)) {
+            edits.push([pos, end + ' != Value::Null'.length, `${full}.is_some()`]);
+        } else if (pre.endsWith('Value::Null == ')) {
+            edits.push([pos - 'Value::Null == '.length, end, `${full}.is_none()`]);
+        } else if (pre.endsWith('Value::Null != ')) {
+            edits.push([pos - 'Value::Null != '.length, end, `${full}.is_some()`]);
+        } else if (after.startsWith('.len()')) {
+            edits.push([pos, end + 6, `${full}.as_deref().map_or(0, |__s| __s.chars().count())`]);
+        } else if (h143r06InFormatArg(code, pos) && /^\s*[,)]/.test(after)) {
+            edits.push([pos, end, `${full}.as_deref().unwrap_or("null")`]);
+        }
+    }
+    return h143r06ApplyDisjoint(content, edits);
+}
+function h144r05MarketStringClones(content: string): string {
+    if (!content.includes('.clone()')) return content;
+    const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    const fnStarts = rustFnStarts(code);
+    const fnBounds = (pos: number): [number, number, number] | undefined => {
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) return undefined;
+        const fs = fnStarts[lo - 1], open = code.indexOf('{', fs);
+        if (open < 0 || open >= pos) return undefined;
+        const close = balancedCloseIndex(code, open + 1);
+        return close > pos ? [fs, open, close] : undefined;
+    };
+    const isMarket = (b: [number, number, number], pos: number, mkt: string): boolean => {
+        const ty = h143r06DeclType(code, b[0], b[1], pos, mkt);
+        return ty === 'crate::types::Market' || ty === '&crate::types::Market';
+    };
+    const edits: Array<[number, number, string]> = [];
+    // 1. Value::from((market).symbol|base|quote.clone()) -> Value::from((market).field.as_str())
+    for (const m of code.matchAll(/Value::from\(\(([A-Za-z_]\w*)\)\.(symbol|base|quote)\.clone\(\)\)/g)) {
+        const pos = m.index as number, mkt = m[1], fld = m[2];
+        const b = fnBounds(pos);
+        if (b === undefined || !isMarket(b, pos, mkt)) continue;
+        edits.push([pos, pos + m[0].length, `Value::from((${mkt}).${fld}.as_str())`]);
+    }
+    // 2. Immutable `let x: String = (market).symbol|base|quote.clone();` -> `let x: &str = &(market).field;`
+    for (const m of code.matchAll(/^([ \t]*)let ([A-Za-z_]\w*): String = \(([A-Za-z_]\w*)\)\.(symbol|base|quote)\.clone\(\);$/gm)) {
+        const pos = m.index as number, ind = m[1], name = m[2], mkt = m[3], fld = m[4], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined || !isMarket(b, pos, mkt)) continue;
+        const rest = code.slice(stmtEnd, b[2]);
+        if (new RegExp(`\\blet (?:mut )?${name}\\b`).test(rest)) continue;
+        if (new RegExp(`(?<![\\w.])${mkt}\\s*=(?!=)|&mut\\s+${mkt}\\b|\\bdrop\\(\\s*${mkt}\\s*\\)`).test(rest)) continue;
+        const useRe = new RegExp(`(?<![\\w.:$])${name}(?![\\w$])`, 'g');
+        const local: Array<[number, number, string]> = [];
+        let ok = true, used = false;
+        for (const u of rest.matchAll(useRe)) {
+            used = true;
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 40), idx), after = rest.slice(idx + name.length);
+            if (pre.endsWith('&')) {
+                if (/(?:\.(?:lookup|has|at|forget)\(|CacheStore::(?:put|at|has|lookup|forget)\([^\n;]*,\s*)&$/.test(pre) && /^[,)]/.test(after)) continue;
+                ok = false; break;
+            }
+            if (after.startsWith('.as_str()')) { local.push([abs, abs + name.length + 9, name]); }
+            else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
+            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (/^\s*[=!]=\s*"/.test(after)) continue;
+            else { ok = false; break; }
+        }
+        if (ok && used) {
+            edits.push([pos, stmtEnd, `${ind}let ${name}: &str = &(${mkt}).${fld};`], ...local);
+        }
+    }
+    // 3. `let x: String = (if (<cond>) { (market).quote.clone() } else { (market).base.clone() });`
+    for (const m of code.matchAll(/^([ \t]*)let ([A-Za-z_]\w*): String = \(if ([^\n]+) \{ \(([A-Za-z_]\w*)\)\.(quote|base)\.clone\(\) \} else \{ \(\4\)\.(base|quote)\.clone\(\) \}\);$/gm)) {
+        const pos = m.index as number, ind = m[1], name = m[2], mkt = m[4], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined || !isMarket(b, pos, mkt)) continue;
+        const rest = code.slice(stmtEnd, b[2]);
+        if (new RegExp(`\\blet (?:mut )?${name}\\b`).test(rest)) continue;
+        if (new RegExp(`(?<![\\w.])${mkt}\\s*=(?!=)|&mut\\s+${mkt}\\b`).test(rest)) continue;
+        const useRe = new RegExp(`(?<![\\w.:$])${name}(?![\\w$])`, 'g');
+        const local: Array<[number, number, string]> = [];
+        let ok = true, used = false;
+        for (const u of rest.matchAll(useRe)) {
+            used = true;
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 64), idx), after = rest.slice(idx + name.length);
+            if (pre.endsWith('&')) {
+                if (/\bself\.safe_string_k_opt\([^\n;]*&\[[^\n\]]*&$/.test(pre) && /^[,\]]/.test(after)) continue;
+                ok = false; break;
+            }
+            if (after.startsWith('.as_str()')) { local.push([abs, abs + name.length + 9, name]); }
+            else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
+            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else { ok = false; break; }
+        }
+        if (ok && used) {
+            const rawLine = content.slice(pos, stmtEnd);
+            const rep = rawLine.replace(': String = ', ': &str = ').replace(/\.clone\(\)/g, '.as_str()');
+            edits.push([pos, stmtEnd, rep], ...local);
+        }
+    }
+    return h143r06ApplyDisjoint(content, edits);
+}
+function h144r05AsyncOptionalScalarArgs(content: string): string {
+    if (!content.includes('call_typed(async move {') || !content.includes('get_arg(optional_args,')) return content;
+    const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    const fnStarts = rustFnStarts(code);
+    const edits: Array<[number, number, string]> = [];
+    const scalarArgHead = /\bself\.(?:safe_(?:string(?:_opt)?|value|integer|bool_opt)\([^,()]+,\s*|parse_to_(?:int|numeric)\(|parse_timeframe\(|parse8601\(|iso8601\(|number_to_string\(|parse_number\()&?$/;
+    for (let fi = 0; fi < fnStarts.length; fi++) {
+        const fnStart = fnStarts[fi];
+        const open = code.indexOf('{', fnStart);
+        if (open < 0) continue;
+        const close = balancedCloseIndex(code, open + 1);
+        const sig = code.slice(fnStart, open);
+        if (!sig.includes('async fn ')) continue;
+        const headSlice = code.slice(open + 1, close);
+        const callIdx = headSlice.indexOf('call_typed(async move {');
+        if (callIdx < 0) continue;
+        const prologue = code.slice(open + 1, open + 1 + callIdx);
+        const argsM = /let __args: Vec<Value> = vec!\[([^\n]*)\];/.exec(prologue);
+        if (argsM === null) continue;
+        const argsElems = splitRustArgs(content.slice(open + 1 + (argsM.index as number) + 'let __args: Vec<Value> = vec!['.length, open + 1 + (argsM.index as number) + 'let __args: Vec<Value> = vec!['.length + argsM[1].length)).map(s => s.trim());
+        const req = (prologue.match(/__it\.next\(\)\.unwrap_or_default\(\)/g) ?? []).length;
+        const bodyStart = open + 1 + callIdx + 'call_typed(async move {'.length;
+        const bodyEnd = balancedCloseIndex(code, bodyStart);
+        if (bodyEnd <= bodyStart || bodyEnd >= close) continue;
+        const body = code.slice(bodyStart, bodyEnd);
+        const rawBody = content.slice(bodyStart, bodyEnd);
+        // Match `let [mut] (limit|timeframe|symbol) = get_arg(optional_args, K, <default>);`
+        const bindRe = /^([ \t]*)let (mut )?(limit|timeframe|symbol) = get_arg\(optional_args, (\d+), (Value::Null|Value::Int\(\d+\)|Value::Str\("[^"\\]*"\.into\(\)\))\);$/gm;
+        for (const bm of rawBody.matchAll(bindRe)) {
+            const ind = bm[1], v = bm[3], k = Number(bm[4]), defExpr = bm[5];
+            const declOff = bm.index as number, declEnd = declOff + bm[0].length;
+            const afterDecl = body.slice(declEnd);
+            const rawAfter = rawBody.slice(declEnd);
+            if (!new RegExp(`(?<![\\w.])${v}\\.clone\\(\\)`).test(afterDecl)) continue;
+            if (new RegExp(`\\b(?:let (?:mut )?|Some\\()${v}\\b|(?<!\\|)\\|(?:[^|\\n]*, *)?(?:mut )?${v}\\b[^|\\n]*\\|(?!\\|)`).test(afterDecl)) continue;
+            let mode: 'opt_i64' | 'i64' | 'opt_str' | 'str' | undefined;
+            let rebind = '';
+            if (v === 'limit' && new RegExp(`\\b${v}: Option<i64>[,)]`).test(sig) && argsElems[req + k] === `Value::from(${v})`) {
+                if (defExpr === 'Value::Null') { mode = 'opt_i64'; rebind = `${ind}let ${v}: Option<i64> = ${v};`; }
+                else if (/^Value::Int\((\d+)\)$/.test(defExpr)) { mode = 'i64'; rebind = `${ind}let ${v}: i64 = ${v}.unwrap_or(${defExpr.slice(11, -1)});`; }
+            } else if ((v === 'timeframe' || v === 'symbol') && new RegExp(`\\b${v}: Option<&str>[,)]`).test(sig) && argsElems[req + k] === `${v}.map(Value::from).unwrap_or_default()`) {
+                if (defExpr === 'Value::Null') { mode = 'opt_str'; rebind = `${ind}let ${v}: Option<&str> = ${v};`; }
+                else if (/^Value::Str\(("[^"\\]*")\.into\(\)\)$/.test(defExpr)) {
+                    const lit = /^Value::Str\(("[^"\\]*")\.into\(\)\)$/.exec(defExpr)![1];
+                    mode = 'str'; rebind = `${ind}let ${v}: &str = ${v}.unwrap_or(${lit});`;
+                }
+            }
+            if (mode === undefined) continue;
+            const useRe = new RegExp(`(?<![\\w.:$])${v}(?![\\w$])`, 'g');
+            const local: Array<[number, number, string]> = [];
+            let ok = true;
+            for (const u of afterDecl.matchAll(useRe)) {
+                const idx = u.index as number, abs = bodyStart + declEnd + idx;
+                const pre = afterDecl.slice(Math.max(0, idx - 60), idx);
+                const after = afterDecl.slice(idx + v.length);
+                const rawAfterU = rawAfter.slice(idx + v.length);
+                if (/&mut\s*$/.test(pre) || (/^\s*(?:=(?!=)|\+=|-=)/.test(after) && !/[!<>=&|]\s*$/.test(pre))) { ok = false; break; }
+                let r: RegExpExecArray | null;
+                if (mode === 'opt_i64' || mode === 'i64') {
+                    const isOpt = mode === 'opt_i64';
+                    if (pre.endsWith('&')) {
+                        if (scalarArgHead.test(pre) && /^[,\])]/.test(after)) continue;
+                        if (/^[,\])]/.test(after)) { local.push([abs, abs + v.length, `Value::from(${v})`]); }
+                        else { ok = false; break; }
+                    } else if (/^\.clone\(\)(?=[,);\].}])/.test(after)) {
+                        local.push([abs, abs + v.length + 8, `Value::from(${v})`]);
+                    } else if (after.startsWith('.as_i64()')) {
+                        local.push([abs, abs + v.length + 9, isOpt ? v : `Some(${v})`]);
+                    } else if (after.startsWith('.as_f64().unwrap_or(f64::NAN)')) {
+                        local.push([abs, abs + v.length + 29, isOpt ? `${v}.map_or(f64::NAN, |__n| __n as f64)` : `(${v} as f64)`]);
+                    } else if (after.startsWith('.as_f64()')) {
+                        local.push([abs, abs + v.length + 9, isOpt ? `${v}.map(|__n| __n as f64)` : `Some(${v} as f64)`]);
+                    } else if ((r = /^ ([=!])= Value::Null(?![\w:(])/.exec(after)) !== null) {
+                        local.push([abs, abs + v.length + r[0].length, isOpt ? `${v}.${r[1] === '=' ? 'is_none' : 'is_some'}()` : (r[1] === '=' ? 'false' : 'true')]);
+                    } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
+                        local.push([abs, abs + v.length, `Value::from(${v})`]);
+                    } else { ok = false; break; }
+                } else if (mode === 'str') {
+                    if (pre.endsWith('&')) {
+                        if (scalarArgHead.test(pre) && /^[,\])]/.test(after)) continue;
+                        if (/^[,\])]/.test(after)) { local.push([abs, abs + v.length, `Value::from(${v})`]); }
+                        else { ok = false; break; }
+                    } else if (/^\.clone\(\)(?=[,);\].}])/.test(after)) {
+                        if (scalarArgHead.test(pre)) local.push([abs, abs + v.length + 8, v]);
+                        else local.push([abs, abs + v.length + 8, `Value::from(${v})`]);
+                    } else if (rawAfterU.startsWith('.as_str().unwrap_or("")')) {
+                        local.push([abs, abs + v.length + 23, v]);
+                    } else if (after.startsWith('.as_str().unwrap_or_default()')) {
+                        local.push([abs, abs + v.length + 29, v]);
+                    } else if (after.startsWith('.as_str().map(str::to_owned)')) {
+                        local.push([abs, abs + v.length + 28, `Some(${v}.to_string())`]);
+                    } else if ((r = /^\.as_str\(\) ([=!]=) Some\(("(?:[^"\\\n]|\\.)*")\)/.exec(rawAfterU)) !== null) {
+                        local.push([abs, abs + v.length + r[0].length, `${v} ${r[1]} ${r[2]}`]);
+                    } else if (after.startsWith('.as_str()')) {
+                        local.push([abs, abs + v.length + 9, `Some(${v})`]);
+                    } else if (after.startsWith('.to_string()')) {
+                        continue;
+                    } else if ((r = /^ ([=!])= Value::Null(?![\w:(])/.exec(after)) !== null) {
+                        local.push([abs, abs + v.length + r[0].length, r[1] === '=' ? 'false' : 'true']);
+                    } else if (h143r06InFormatArg(afterDecl, idx) && /^\s*[,)]/.test(after)) {
+                        continue;
+                    } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
+                        local.push([abs, abs + v.length, `Value::from(${v})`]);
+                    } else { ok = false; break; }
+                } else {
+                    if (pre.endsWith('&')) {
+                        if (scalarArgHead.test(pre) && /^[,\])]/.test(after)) continue;
+                        if (/^[,\])]/.test(after)) { local.push([abs, abs + v.length, `Value::from(${v})`]); }
+                        else { ok = false; break; }
+                    } else if (/^\.clone\(\)(?=[,);\].}])/.test(after)) {
+                        local.push([abs, abs + v.length + 8, `Value::from(${v})`]);
+                    } else if (rawAfterU.startsWith('.as_str().unwrap_or("")')) {
+                        local.push([abs, abs + v.length + 23, `${v}.unwrap_or("")`]);
+                    } else if (after.startsWith('.as_str().unwrap_or_default()')) {
+                        local.push([abs, abs + v.length + 29, `${v}.unwrap_or_default()`]);
+                    } else if (after.startsWith('.as_str().map(str::to_owned)')) {
+                        local.push([abs, abs + v.length + 28, `${v}.map(str::to_owned)`]);
+                    } else if (after.startsWith('.as_str()')) {
+                        local.push([abs, abs + v.length + 9, v]);
+                    } else if (after.startsWith('.to_string()')) {
+                        local.push([abs, abs + v.length + 12, `${v}.unwrap_or("null").to_string()`]);
+                    } else if ((r = /^ ([=!])= Value::Null(?![\w:(])/.exec(after)) !== null) {
+                        local.push([abs, abs + v.length + r[0].length, `${v}.${r[1] === '=' ? 'is_none' : 'is_some'}()`]);
+                    } else if (h143r06InFormatArg(afterDecl, idx) && /^\s*[,)]/.test(after)) {
+                        local.push([abs, abs + v.length, `${v}.unwrap_or("null")`]);
+                    } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
+                        local.push([abs, abs + v.length, `Value::from(${v})`]);
+                    } else { ok = false; break; }
+                }
+            }
+            if (!ok) continue;
+            edits.push([bodyStart + declOff, bodyStart + declEnd, rebind], ...local);
+        }
+    }
+    return h143r06ApplyDisjoint(content, edits);
+}
+function h144r05EnclosingBlockOpen(code: string, pos: number, fnOpen: number): number {
+    let depth = 0;
+    for (let i = pos - 1; i >= fnOpen; i--) {
+        const c = code[i];
+        if (c === '}') depth++;
+        else if (c === '{') {
+            if (depth === 0) return i;
+            depth--;
+        }
+    }
+    return fnOpen;
+}
+function h144r05ScalarLocalClones(content: string): string {
+    if (!content.includes('.clone()')) return content;
+    // 1. Redundant .clone().as_deref() -> .as_deref()
+    content = content.replace(/\b([A-Za-z_]\w*)\.clone\(\)\.as_deref\(\)/g, '$1.as_deref()');
+    // 2. Borrow needle in self.in_array(X.clone(), ...) for target scalar/string locals
+    content = content.replace(/\bself\.in_array\((type_var|symbol|limit|timeframe|quote|base)\.clone\(\),/g, 'self.in_array(&$1,');
+    // 3. `let mut finalLimit: Value = limit.clone();` -> `Option<i64>` when only set by get_limit and read via .as_i64()
+    content = content.replace(
+        /^([ \t]*)let mut finalLimit: Value = limit\.clone\(\);\n([ \t]*)if self\.newUpdates\.as_bool\(\) == Some\(true\) \{\n([ \t]*)finalLimit = Value::from\(([^\n;]+\.get_limit\([^\n;]+\))\);\n([ \t]*)\}\n([ \t]*)return Value::Arr\(self\.(filter_by_(?:symbol_)?since_limit)\(([^\n;]+), finalLimit\.as_i64\(\),/gm,
+        '$1let mut finalLimit: Option<i64> = limit.as_i64();\n$2if self.newUpdates.as_bool() == Some(true) {\n$3finalLimit = $4;\n$5}\n$6return Value::Arr(self.$7($8, finalLimit,');
+    const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    const fnStarts = rustFnStarts(code);
+    const fnBounds = (pos: number): [number, number, number] | undefined => {
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) return undefined;
+        const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
+        if (fnOpen < 0 || fnOpen >= pos) return undefined;
+        const fnClose = balancedCloseIndex(code, fnOpen + 1);
+        return fnClose > pos ? [fnStart, fnOpen, fnClose] : undefined;
+    };
+    const edits: Array<[number, number, string]> = [];
+    // 4. `load_balance_snapshot` / `load_positions_snapshot`: type `mut type_var: Value` -> `type_var: Option<&str>`
+    for (const fm of content.matchAll(/^([ \t]*)pub async fn (load_(?:balance|positions)_snapshot)\(&mut self, ([^,\n]+), ([^,\n]+), mut type_var: Value(, [^\n)]*)?\) \{/gm)) {
+        const fnPos = fm.index as number, fnName = fm[2], p0 = fm[3], p1 = fm[4], tailParams = fm[5] ?? '';
+        const open = fnPos + fm[0].length - 1;
+        const close = balancedCloseIndex(code, open + 1);
+        if (close <= open) continue;
+        // Match the single call_dynamic arm regardless of whether borrowWsHandlerParams already narrowed args 0/1
+        const armRe = new RegExp(`"${fnName}" => \\{ self\\.${fnName}\\([^\n]+args\\.get\\(2\\)\\.cloned\\(\\)\\.unwrap_or\\(crate::Value::Null\\)`);
+        const armM = armRe.exec(content);
+        if (armM === null) continue;
+        const directCalls = [...code.matchAll(new RegExp(`\\.${fnName}\\(`, 'g'))];
+        if (directCalls.length !== 1) continue;
+        const body = code.slice(open + 1, close);
+        if (!/(?<![\w.])type_var\.clone\(\)/.test(body)) continue;
+        if (/\blet (?:mut )?type_var\b/.test(body)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of body.matchAll(/(?<![\w.:$])type_var(?![\w$])/g)) {
+            const idx = u.index as number, abs = open + 1 + idx;
+            const pre = body.slice(Math.max(0, idx - 64), idx), after = body.slice(idx + 8);
+            if (/&mut\s*$/.test(pre) || (/^\s*=(?!=)/.test(after) && !/[!<>=&|]\s*$/.test(pre))) { ok = false; break; }
+            if (pre.endsWith('&')) {
+                if (/(?:\bself\.safe_\w+\([^\n;]*|\.(?:lookup|has|at|forget)\(|CacheStore::(?:put|at|has|lookup|forget)\([^\n;]*,\s*)&$/.test(pre) && /^[,\])]/.test(after)) continue;
+                if (/^[,\])]/.test(after)) { local.push([abs, abs + 8, 'Value::from(type_var)']); }
+                else { ok = false; break; }
+            } else if (after.startsWith('.clone()')) {
+                local.push([abs, abs + 16, 'Value::from(type_var)']);
+            } else if (after.startsWith('.to_string().as_str()')) {
+                local.push([abs, abs + 29, 'type_var.unwrap_or("null")']);
+            } else if (after.startsWith('.to_string()')) {
+                local.push([abs, abs + 20, 'type_var.unwrap_or("null").to_string()']);
+            } else if (after.startsWith('.as_str()')) {
+                local.push([abs, abs + 17, 'type_var']);
+            } else if (h143r06InFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
+                local.push([abs, abs + 8, 'type_var.unwrap_or("null")']);
+            } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
+                local.push([abs, abs + 8, 'Value::from(type_var)']);
+            } else { ok = false; break; }
+        }
+        if (!ok) continue;
+        const clonePart = 'args.get(2).cloned().unwrap_or(crate::Value::Null)';
+        const cloneAt = (armM.index as number) + armM[0].length - clonePart.length;
+        edits.push([cloneAt, cloneAt + clonePart.length, 'args.get(2).and_then(crate::Value::as_str)']);
+        edits.push([fnPos, open + 1, `${fm[1]}pub async fn ${fnName}(&mut self, ${p0}, ${p1}, type_var: Option<&str>${tailParams}) {`]);
+        edits.push(...local);
+    }
+    // 5. `result.insert(symbol.clone(), Value::Map({ ... }));` -> hoist map so last-use `symbol` moves
+    for (const m of code.matchAll(/^([ \t]*)([A-Za-z_]\w*)\.insert\(symbol\.clone\(\), Value::Map\(\{/gm)) {
+        const pos = m.index as number, ind = m[1], mapVar = m[2];
+        const mapOpen = pos + m[0].length - 1;
+        const mapClose = balancedCloseIndex(code, mapOpen + 1);
+        if (mapClose < 0 || !content.slice(mapClose + 1, mapClose + 4).startsWith('));')) continue;
+        const stmtEnd = mapClose + 4;
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) continue;
+        const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
+        if (fnOpen < 0 || fnOpen >= pos) continue;
+        const fnClose = balancedCloseIndex(code, fnOpen + 1);
+        const ty = h143r06DeclType(code, fnStart, fnOpen, pos, 'symbol');
+        if (ty !== 'String') continue;
+        // Ensure symbol is declared in the innermost block containing pos and never referenced after stmtEnd in that block
+        let blkOpen = code.lastIndexOf('{', pos);
+        const declAt = code.slice(fnOpen, pos).lastIndexOf('let symbol: String =');
+        if (declAt < 0) continue;
+        const absDecl = fnOpen + declAt;
+        while (blkOpen > absDecl) { blkOpen = code.lastIndexOf('{', blkOpen - 1); }
+        const blkClose = blkOpen >= fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
+        if (/(?<![\w.])symbol\b/.test(code.slice(stmtEnd, blkClose))) continue;
+        const valExpr = content.slice(pos + ind.length + mapVar.length + '.insert(symbol.clone(), '.length, mapClose + 2);
+        edits.push([pos, stmtEnd, `${ind}{ let __v = ${valExpr}; ${mapVar}.insert(symbol, __v); }`]);
+    }
+    // 6. `let (settle|quoteId|baseId): String = (quote|base).clone();` -> `&str` borrow
+    for (const m of code.matchAll(/^([ \t]*)let (settle|quoteId|baseId): String = (quote|base)\.clone\(\);$/gm)) {
+        const pos = m.index as number, ind = m[1], dst = m[2], src = m[3], stmtEnd = pos + m[0].length;
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) continue;
+        const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
+        if (fnOpen < 0 || fnOpen >= pos) continue;
+        const fnClose = balancedCloseIndex(code, fnOpen + 1);
+        const srcTy = h143r06DeclType(code, fnStart, fnOpen, pos, src);
+        if (srcTy !== 'String') continue;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (new RegExp(`\\blet (?:mut )?(?:${dst}|${src})\\b|(?<![\\w.])(?:${dst}|${src})\\s*=(?!=)|&mut\\s+(?:${dst}|${src})\\b`).test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true, lastDst = -1;
+        for (const u of rest.matchAll(new RegExp(`(?<![\\w.:$])${dst}(?![\\w$])`, 'g'))) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            lastDst = Math.max(lastDst, idx);
+            const pre = rest.slice(Math.max(0, idx - 24), idx), after = rest.slice(idx + dst.length);
+            if (pre.endsWith('&')) { ok = false; break; }
+            if (after.startsWith('.as_str()')) local.push([abs, abs + dst.length + 9, dst]);
+            else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
+            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else { ok = false; break; }
+        }
+        if (!ok || lastDst < 0) continue;
+        // Ensure `src` isn't moved before `lastDst`; rewrite `Value::from(src)` -> `Value::from(src.as_str())`
+        const beforeLast = rest.slice(0, lastDst);
+        for (const u of beforeLast.matchAll(new RegExp(`(?<![\\w.:$])${src}(?![\\w$])`, 'g'))) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = beforeLast.slice(Math.max(0, idx - 24), idx), after = rest.slice(idx + src.length);
+            if (pre.endsWith('Value::from(') && after.startsWith(')')) {
+                local.push([abs, abs + src.length, `${src}.as_str()`]);
+            } else if (after.startsWith('.as_str()') || pre.endsWith('&') || h143r06InFormatArg(rest, idx)) {
+                continue;
+            } else { ok = false; break; }
+        }
+        if (ok) edits.push([pos, stmtEnd, `${ind}let ${dst}: &str = ${src}.as_str();`], ...local);
+    }
+    // 7. `let symbol: Value = KeyRead::key_read(&&market, "symbol")` or `safe_string_k(&market, "symbol", &[""] )` -> `&str`
+    for (const m of content.matchAll(/^([ \t]*)let symbol: Value = (?:crate::value::KeyRead::key_read\(&&([A-Za-z_]\w*), "symbol"\)|self\.safe_string_k\(&([A-Za-z_]\w*), "symbol", &\[Value::Str\(""\.into\(\)\)\]\));$/gm)) {
+        const pos = m.index as number, ind = m[1], mkt = m[2] ?? m[3], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        const mktTy = h143r06DeclType(code, fnStart, fnOpen, pos, mkt);
+        if (mktTy !== 'crate::types::Market' && mktTy !== '&crate::types::Market') continue;
+        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
+        const blkClose = blkOpen >= fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
+        const rest = code.slice(stmtEnd, blkClose);
+        const rawRest = content.slice(stmtEnd, blkClose);
+        if (/\blet (?:mut )?symbol\b|(?<![\w.])symbol\s*=(?!=)|&mut\s+symbol\b/.test(rest)) continue;
+        if (new RegExp(`(?<![\\w.])${mkt}\\s*=(?!=)|&mut\\s+${mkt}\\b`).test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true, hasClone = false;
+        for (const u of rest.matchAll(/(?<![\w.:$])symbol(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 64), idx), after = rest.slice(idx + 6);
+            const rawAfter = rawRest.slice(idx + 6);
+            if (pre.endsWith('&')) {
+                if (/\bself\.safe_(?:dict_or_o|string|value|integer|number|bool)\w*\([^\n;]*,\s*&$/.test(pre) && /^[,)]/.test(after)) continue;
+                ok = false; break;
+            }
+            if (after.startsWith('.clone()')) { hasClone = true; local.push([abs, abs + 14, 'Value::from(symbol)']); }
+            else if (after.startsWith('.to_string()')) continue;
+            else if (after.startsWith('.as_str().unwrap_or_default()')) local.push([abs, abs + 35, 'symbol']);
+            else if (rawAfter.startsWith('.as_str().unwrap_or("null")')) local.push([abs, abs + 33, 'symbol']);
+            else if (after.startsWith('.as_str()')) local.push([abs, abs + 15, 'Some(symbol)']);
+            else if (/^ == Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'false']);
+            else if (/^ != Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'true']);
+            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) local.push([abs, abs + 6, 'Value::from(symbol)']);
+            else { ok = false; break; }
+        }
+        if (ok && hasClone) edits.push([pos, stmtEnd, `${ind}let symbol: &str = &(${mkt}).symbol;`], ...local);
+    }
+    // 8. `let symbol: Value = self.get_stock_unified_symbol(...).map(Value::from).unwrap_or(Value::Null);` -> `Option<String>`
+    for (const m of content.matchAll(/^([ \t]*)let symbol: Value = (self\.get_stock_unified_symbol\([^\n;]+\))\.map\(Value::from\)\.unwrap_or\(Value::Null\);$/gm)) {
+        const pos = m.index as number, ind = m[1], rhs = m[2], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [, , fnClose] = b;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (/\blet (?:mut )?symbol\b|(?<![\w.])symbol\s*=(?!=)|&mut\s+symbol\b/.test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true, hasClone = false;
+        for (const u of rest.matchAll(/(?<![\w.:$])symbol(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 40), idx), after = rest.slice(idx + 6);
+            if (pre.endsWith('&')) { ok = false; break; }
+            if (after.startsWith('.clone()')) { hasClone = true; local.push([abs, abs + 14, 'Value::from(&symbol)']); }
+            else if (after.startsWith('.to_string()')) local.push([abs, abs + 18, 'symbol.as_deref().unwrap_or("null").to_string()']);
+            else if (after.startsWith('.as_str().unwrap_or_default()')) local.push([abs, abs + 35, 'symbol.as_deref().unwrap_or_default()']);
+            else if (after.startsWith('.as_str()')) local.push([abs, abs + 15, 'symbol.as_deref()']);
+            else if (/^ == Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'symbol.is_none()']);
+            else if (/^ != Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'symbol.is_some()']);
+            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) local.push([abs, abs + 6, 'symbol.as_deref().unwrap_or("null")']);
+            else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) local.push([abs, abs + 6, 'Value::from(&symbol)']);
+            else { ok = false; break; }
+        }
+        if (ok && hasClone) edits.push([pos, stmtEnd, `${ind}let symbol: Option<String> = ${rhs};`], ...local);
+    }
+    // 9. `let [mut] dst: Option<String> = type_var.clone();` -> `Option<&str>` when `type_var` is `Option<String>` and only read
+    for (const m of content.matchAll(/^([ \t]*)let (mut )?(urlType|typeResolved): Option<String> = type_var\.clone\(\);(.*)$/gm)) {
+        const pos = m.index as number, ind = m[1], mutKw = m[2] ?? '', dst = m[3], tail = m[4], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        if (h143r06DeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
+        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
+        const blkClose = blkOpen >= fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
+        const rest = code.slice(stmtEnd, blkClose);
+        const rawRest = content.slice(stmtEnd, blkClose);
+        if (new RegExp(`\\blet (?:mut )?${dst}\\b|&mut\\s+${dst}\\b`).test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true, lastDst = -1;
+        for (const u of rest.matchAll(new RegExp(`(?<![\\w.:$])${dst}(?![\\w$])`, 'g'))) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            lastDst = Math.max(lastDst, idx);
+            const pre = rest.slice(Math.max(0, idx - 24), idx), after = rest.slice(idx + dst.length);
+            const rawAfter = rawRest.slice(idx + dst.length);
+            if (pre.endsWith('&')) { ok = false; break; }
+            const assignLit = /^ = Some\(("[^"\\]*")\.to_string\(\)\);/.exec(rawAfter);
+            if (assignLit !== null) {
+                local.push([abs + dst.length, abs + dst.length + assignLit[0].length, ` = Some(${assignLit[1]});`]);
+            } else if (/^ = None;/.test(after)) {
+                continue;
+            } else if (after.startsWith('.as_deref()')) {
+                local.push([abs, abs + dst.length + 11, dst]);
+            } else if (after.startsWith('.is_some()') || after.startsWith('.is_none()')) {
+                continue;
+            } else { ok = false; break; }
+        }
+        if (!ok || lastDst < 0) continue;
+        // Verify `type_var` is not mutated or moved before `lastDst`
+        const beforeLast = rest.slice(0, lastDst);
+        for (const u of beforeLast.matchAll(/(?<![\w.:$])type_var(?![\w$])/g)) {
+            const idx = u.index as number;
+            const pre = beforeLast.slice(Math.max(0, idx - 24), idx), after = rest.slice(idx + 8);
+            if (/&mut\s*$/.test(pre) || /^\s*=(?!=)/.test(after)) { ok = false; break; }
+            if (after.startsWith('.as_deref()') || after.startsWith('.is_some()') || after.startsWith('.is_none()') || after.startsWith('.clone()') || pre.endsWith('&')) continue;
+            ok = false; break;
+        }
+        if (ok) edits.push([pos, stmtEnd, `${ind}let ${mutKw}${dst}: Option<&str> = type_var.as_deref();${tail}`], ...local);
+    }
+    // 10. `let feesType: Option<String> = (if (type_var.is_none()) { Some("".to_string()) } else { type_var.clone() });` -> `&str`
+    for (const m of content.matchAll(/^([ \t]*)let feesType: Option<String> = \(if \(type_var\.is_none\(\)\) \{ Some\(""\.to_string\(\)\) \} else \{ type_var\.clone\(\) \}\);$/gm)) {
+        const pos = m.index as number, ind = m[1], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        if (h143r06DeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (/\blet (?:mut )?feesType\b|(?<![\w.])feesType\s*=(?!=)|&mut\s+feesType\b/.test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true, lastUse = -1;
+        for (const u of rest.matchAll(/(?<![\w.:$])feesType(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            lastUse = Math.max(lastUse, idx);
+            const after = rest.slice(idx + 8);
+            if (after.startsWith('.map(Value::from).unwrap_or(Value::Null)')) {
+                local.push([abs, abs + 48, 'Value::from(feesType)']);
+            } else { ok = false; break; }
+        }
+        if (!ok || lastUse < 0) continue;
+        if (/(?<![\w.])type_var\b/.test(rest.slice(0, lastUse))) continue;
+        edits.push([pos, stmtEnd, `${ind}let feesType: &str = type_var.as_deref().unwrap_or("");`], ...local);
+    }
+    // 11. Borrow `type_var` & `wsUrlType` as `&str` when copied across option/contract branches and only read via == / .as_str()
+    for (const m of content.matchAll(/^([ \t]*)let mut type_var: String = (self\.safe_string_k\(&[A-Za-z_]\w*, "type", &\[Value::Str\(""\.into\(\)\)\]\)\.as_str\(\)\.unwrap_or\(""\)\.to_string\(\));\n\1let mut wsUrlType: String = type_var\.clone\(\);\n\1if \(([A-Za-z_]\w*)\)\.option \{\n([ \t]*)type_var = "option"\.to_string\(\);\n\4wsUrlType = "optionMarket"\.to_string\(\);([^\n]*)\n\1\}  else if \(\3\)\.contract \{\n\4type_var = \(if \(\(\3\)\.linear == Some\(true\)\) \{ "linear"\.to_string\(\) \} else \{ "inverse"\.to_string\(\) \}\);\n\4wsUrlType = type_var\.clone\(\);\n\1\}$/gm)) {
+        const pos = m.index as number, ind = m[1], rhs = m[2], mkt = m[3], ind2 = m[4], comment = m[5], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [, , fnClose] = b;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (/\blet (?:mut )?(?:type_var|wsUrlType|__type_var_owned)\b/.test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of rest.matchAll(/(?<![\w.:$])type_var(?![\w$])/g)) {
+            const idx = u.index as number, pre = rest.slice(Math.max(0, idx - 16), idx), after = rest.slice(idx + 8);
+            if (pre.endsWith('&') || /^\s*=(?!=)/.test(after)) { ok = false; break; }
+            if (/^ == "/.test(after)) continue;
+            ok = false; break;
+        }
+        for (const u of rest.matchAll(/(?<![\w.:$])wsUrlType(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 16), idx), after = rest.slice(idx + 9);
+            if (pre.endsWith('&') || /^\s*=(?!=)/.test(after)) { ok = false; break; }
+            if (after.startsWith('.as_str()')) local.push([abs, abs + 18, 'wsUrlType']);
+            else { ok = false; break; }
+        }
+        if (!ok) continue;
+        const rep = `${ind}let __type_var_owned: String = ${rhs};\n${ind}let mut type_var: &str = __type_var_owned.as_str();\n${ind}let mut wsUrlType: &str = type_var;\n${ind}if (${mkt}).option {\n${ind2}type_var = "option";\n${ind2}wsUrlType = "optionMarket";${comment}\n${ind}}  else if (${mkt}).contract {\n${ind2}type_var = if (${mkt}).linear == Some(true) { "linear" } else { "inverse" };\n${ind2}wsUrlType = type_var;\n${ind}}`;
+        edits.push([pos, stmtEnd, rep], ...local);
+    }
+    // 12. Non-call_typed `let limit = get_arg(optional_args, K, Value::Null);` -> `Option<i64>` when only read as scalar/Value
+    for (const m of content.matchAll(/^([ \t]*)let limit = get_arg\(optional_args, (\d+), Value::Null\);$/gm)) {
+        const pos = m.index as number, ind = m[1], k = m[2], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        const sig = code.slice(fnStart, fnOpen);
+        if (!/\boptional_args: &\[&?Value\]/.test(sig)) continue;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (!/(?<![\w.])limit\.clone\(\)/.test(rest)) continue;
+        if (/\blet (?:mut )?limit\b|(?<![\w.])limit\s*=(?!=)|&mut\s+limit\b/.test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of rest.matchAll(/(?<![\w.:$])limit(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 32), idx), after = rest.slice(idx + 5);
+            if (pre.endsWith('&')) { ok = false; break; }
+            if (after.startsWith('.clone()')) local.push([abs, abs + 13, 'Value::from(limit)']);
+            else if (after.startsWith('.as_i64()')) local.push([abs, abs + 14, 'limit']);
+            else if (after.startsWith('.as_f64()')) local.push([abs, abs + 14, 'limit.map(|__n| __n as f64)']);
+            else if (/^ == Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 20, 'limit.is_none()']);
+            else if (/^ != Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 20, 'limit.is_some()']);
+            else { ok = false; break; }
+        }
+        if (ok) edits.push([pos, stmtEnd, `${ind}let limit: Option<i64> = optional_args.get(${k}).and_then(|__v| __v.as_i64());`], ...local);
+    }
+    // 13. Required `symbol: &str` / `type_var: &str` in `call_typed(async move { ... })`: keep `&str` instead of boxing via `__it.next()`
+    for (const m of content.matchAll(/^([ \t]*)let (symbol|type_var) = __it\.next\(\)\.unwrap_or_default\(\);$/gm)) {
+        const pos = m.index as number, ind = m[1], v = m[2], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        const sig = code.slice(fnStart, fnOpen);
+        if (!new RegExp(`\\b${v}: &str[,)]`).test(sig)) continue;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (!new RegExp(`(?<![\\w.])${v}\\.clone\\(\\)`).test(rest)) continue;
+        if (new RegExp(`\\blet (?:mut )?${v}\\b|(?<![\\w.])${v}\\s*=(?!=)|&mut\\s+${v}\\b`).test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of rest.matchAll(new RegExp(`(?<![\\w.:$])${v}(?![\\w$])`, 'g'))) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 64), idx), after = rest.slice(idx + v.length);
+            if (pre.endsWith('&')) {
+                if (/\bRecordRows::row_dict\([^\n;]*,\s*&$/.test(pre) && /^[,)]/.test(after)) continue;
+                ok = false; break;
+            }
+            if (after.startsWith('.clone()')) local.push([abs, abs + v.length + 8, `Value::from(${v})`]);
+            else if (after.startsWith('.as_str().unwrap_or_default()')) local.push([abs, abs + v.length + 29, v]);
+            else if (after.startsWith('.as_str()')) local.push([abs, abs + v.length + 9, `Some(${v})`]);
+            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else { ok = false; break; }
+        }
+        if (ok) edits.push([pos, stmtEnd, `${ind}let _ = __it.next();`], ...local);
+    }
+    return h143r06ApplyDisjoint(content, edits);
+}
+function h144r05ReduceClones(content: string): string {
+    content = h144r05TypedCredentialFields(content);
+    content = h144r05MarketStringClones(content);
+    content = h144r05AsyncOptionalScalarArgs(content);
+    content = h144r05ScalarLocalClones(content);
+    return content;
+}
+function h144r05SelfTest(): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
+    const credSrc = 'fn sign(&self) -> Value {\n    if (self.apiKey != Value::Null) && (self.secret.as_str() != Some("")) {\n        let s = format!("{}{}", self.apiKey, self.secret);\n        m.insert("k".to_string(), self.apiKey.clone());\n        return self.string_to_base64(self.secret.clone(), &[]);\n    }\n}\n';
+    const credOut = h144r05TypedCredentialFields(credSrc);
+    ok(credOut.includes('self.apiKey.is_some()') && credOut.includes('self.secret.as_deref() != Some("")') && credOut.includes('Value::from(&self.apiKey)') && credOut.includes('self.string_to_base64(&self.secret, &[])') && !credOut.includes('.clone()'), 'typedCredentialFields: rewrites reads and clones');
+    const mktSrc = 'fn f(&self, market: crate::types::Market) {\n    let symbolValue: String = (market).symbol.clone();\n    let x = Value::from((market).base.clone());\n    let y = Value::from(symbolValue.as_str());\n}\n';
+    const mktOut = h144r05MarketStringClones(mktSrc);
+    ok(mktOut.includes('let symbolValue: &str = &(market).symbol;') && mktOut.includes('Value::from((market).base.as_str())') && mktOut.includes('Value::from(symbolValue)') && !mktOut.includes('.clone()'), 'marketStringClones: borrows market fields');
+    const optSrc = '    pub async fn fetch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>) -> Value {\n        let __args: Vec<Value> = vec![Value::from(symbol), timeframe.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit)];\n        let mut __it = __args.into_iter();\n        let symbol = __it.next().unwrap_or_default();\n        crate::runtime::call_typed(async move {\n        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));\n        let limit = get_arg(optional_args, 2, Value::Null);\n        if (limit != Value::Null) { m.insert("l".into(), limit.clone()); }\n        m.insert("tf".into(), timeframe.clone());\n        }).await\n    }\n';
+    const optOut = h144r05AsyncOptionalScalarArgs(optSrc);
+    ok(optOut.includes('let timeframe: &str = timeframe.unwrap_or("1m");') && optOut.includes('let limit: Option<i64> = limit;') && !optOut.includes('.clone()'), 'asyncOptionalScalarArgs: unboxes limit and timeframe');
+    const locSrc = 'fn f(&self, type_var: Option<String>) {\n    let mut urlType: Option<String> = type_var.clone();\n    urlType = Some("papi".to_string());\n    let _ = self.get_private_ws_url(urlType.as_deref());\n}\n';
+    const locOut = h144r05ScalarLocalClones(locSrc);
+    ok(locOut.includes('let mut urlType: Option<&str> = type_var.as_deref();') && locOut.includes('urlType = Some("papi");') && !locOut.includes('.clone()'), 'scalarLocalClones: borrows urlType');
     return problems;
 }
