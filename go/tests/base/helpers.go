@@ -3,8 +3,6 @@ package base
 import (
 	"fmt"
 	"reflect"
-
-	ccxt "github.com/ccxt/ccxt/go/v4"
 )
 
 const (
@@ -47,52 +45,6 @@ func Assert(condition bool, message2 ...any) {
 		panic(errorMessage)
 	}
 }
-
-func UnWrapType(value any) any {
-	// converts from wrapped types to basic types
-	// like OrderBook, Ticker, Trade, etc to map[string]any or []any
-	// also if value is a string, it panics with that string (error message)
-	if value == nil {
-		return nil
-	}
-	switch v := value.(type) {
-	case ccxt.OrderBookInterface:
-		return v.ToMap()
-	case ccxt.ArrayCacheByTimestamp:
-		return v.ToArray()
-	case ccxt.ArrayCache:
-		return v.ToArray()
-	case string:
-		panic(v)
-	default:
-		return value
-	}
-}
-
-func ToOrderBook(ob any) map[string]any {
-	if ob == nil {
-		return nil
-	}
-	switch ob := ob.(type) {
-	case ccxt.OrderBookInterface:
-		return ob.ToMap()
-	case string:
-		panic(ob)
-	}
-	return nil
-}
-
-// func IsEqual(a, b any) bool {
-// 	return ccxt.IsEqual(a, b)
-// }
-
-// func GetValue(obj any, key any) any {
-// 	return ccxt.GetValue(obj, key)
-// }
-
-// func ParseFloat(num any) any {
-// 	return ccxt.ParseFloat(num)
-// }
 
 func Equals(a any, b any) bool {
 	// Check if 'a' is a slice
@@ -142,55 +94,3 @@ func Equals(a any, b any) bool {
 	// Fallback comparison using reflect.DeepEqual for other types
 	return reflect.DeepEqual(a, b)
 }
-
-// CRYPTO HELPERS
-
-func Encode(data any) string {
-	return ccxt.Encode(data)
-}
-
-func Hash(request2 any, hash func() string, digest2 any) any {
-	return ccxt.Hash(request2, hash, digest2)
-}
-
-func Hmac(request2 any, secret2 any, algorithm2 func() string, digest string) any {
-	return ccxt.Hmac(request2, secret2, algorithm2, digest)
-}
-
-func sha256() string {
-	return "sha256"
-}
-
-func md5() string {
-	return "md5"
-}
-
-func sha1() string {
-	return "sha1"
-}
-
-func secp256k1() string {
-	return "secp256k1"
-}
-
-func Ecdsa(request2 any, secret2 any, algorithm2 func() string, digest func() string) any {
-	return ccxt.Ecdsa(request2, secret2, algorithm2, digest)
-}
-
-// These shims keep the concrete return type of the underlying primitive so that
-// transpiled `call == literal` comparisons are typed, not interface-boxed.
-func Rsa(request2 any, secret2 any, algorithm2 func() string) string {
-	return ccxt.Rsa(request2, secret2, algorithm2)
-}
-
-func Jwt(request2 any, secret2 any, algorithm2 func() string, encode bool) string {
-	return ccxt.Jwt(request2, secret2, algorithm2, encode)
-}
-
-func Crc32(request2 any, signed2 bool) int64 {
-	return ccxt.Crc32(request2.(string), signed2)
-}
-
-// func Join(interfaceArray any, separator string) string {
-// 	return ccxt.Join(interfaceArray, separator)
-// }

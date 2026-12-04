@@ -63,11 +63,11 @@ func testWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.I
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				var rValueBox any = nil
-				if !ccxt.StructAbsent(r.Value) {
-					rValueBox = ccxt.StructBox(r.Value, ccxt.OHLCVForSymbolsMapToMap)
+				if ccxt.StructAbsent(r.Value) {
+					response = nil
+				} else {
+					response = ccxt.StructBox(r.Value, ccxt.OHLCVForSymbolsMapToMap)
 				}
-				response = (UnWrapType(rValueBox))
 				if IsEqual(response, nil) {
 					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}

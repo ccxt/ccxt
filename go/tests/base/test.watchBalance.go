@@ -46,11 +46,11 @@ func testWatchBalanceBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				var rValueBox any = nil
-				if !ccxt.StructAbsent(r.Value) {
-					rValueBox = ccxt.StructBox(r.Value, ccxt.BalancesToMap)
+				if ccxt.StructAbsent(r.Value) {
+					response = nil
+				} else {
+					response = ccxt.StructBox(r.Value, ccxt.BalancesToMap)
 				}
-				response = (UnWrapType(rValueBox))
 				return nil
 			}()
 

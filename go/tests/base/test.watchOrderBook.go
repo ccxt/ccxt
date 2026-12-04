@@ -52,7 +52,11 @@ func testWatchOrderBookBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				response = (UnWrapType(r.Value))
+				if r.Value == nil {
+					response = nil
+				} else {
+					response = r.Value.ToMap()
+				}
 				return nil
 			}()
 
