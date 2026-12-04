@@ -24244,3 +24244,535 @@ export function installH145C04OmitAndContainerLocals (transpiler) {
         return printed;
     };
 }
+// ---- H145-C05: concrete typing for indexed-element locals & remaining await locals ----
+const H145C05_SAFE_READERS = new Set ([
+    'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringLowerN',
+    'safeStringUpper', 'safeStringUpper2', 'safeStringUpperN', 'safeInteger', 'safeInteger2', 'safeIntegerN',
+    'safeIntegerProduct', 'safeIntegerProduct2', 'safeNumber', 'safeNumber2', 'safeNumberN',
+    'safeFloat', 'safeFloat2', 'safeBool', 'safeBool2', 'safeBoolN', 'safeDict', 'safeDict2', 'safeDictN',
+    'safeList', 'safeList2', 'safeListN', 'safeTimestamp', 'safeTimestamp2', 'safeTimestampN',
+    'safeValue', 'safeValue2', 'safeValueN', 'safeStringList',
+]);
+const H145C05_INDEXED_SKIP = {
+    'ts/src/bigone.ts': new Set ([ 'orderId' ]),
+    'ts/src/hyperliquid.ts': new Set ([ 'status' ]),
+    'ts/src/pro/gate.ts': new Set ([ 'bidAsk' ]),
+    'ts/src/pro/mexc.ts': new Set ([ 'bidask' ]),
+    'ts/src/pro/whitebit.ts': new Set ([ 'subscription' ]),
+};
+const H145C05_INDEXED_STRING_EXPLICIT = {
+    'ts/src/backpack.ts': new Set ([ 'marketSymbol' ]),
+    'ts/src/binance.ts': new Set ([ 'currentClientOrderIdKey' ]),
+    'ts/src/bithumb.ts': new Set ([ 'quote' ]),
+    'ts/src/bitvavo.ts': new Set ([ 'networkId' ]),
+    'ts/src/bybit.ts': new Set ([ 'currency' ]),
+    'ts/src/cex.ts': new Set ([ 'id' ]),
+    'ts/src/pacifica.ts': new Set ([ 'cloid' ]),
+    'ts/src/phemex.ts': new Set ([ 'side' ]),
+    'ts/src/prediction/limitless.ts': new Set ([ 'q' ]),
+    'ts/src/pro/binance.ts': new Set ([ 'symbol', 'unsubHash' ]),
+    'ts/src/pro/bitfinex.ts': new Set ([ 'messageHash' ]),
+    'ts/src/pro/bybit.ts': new Set ([ 'unsubHash' ]),
+    'ts/src/pro/coinbase.ts': new Set ([ 'messageHash' ]),
+    'ts/src/pro/cryptocom.ts': new Set ([ 'unsubHash' ]),
+    'ts/src/pro/gate.ts': new Set ([ 'unsubHash' ]),
+    'ts/src/pro/htx.ts': new Set ([ 'unsubHash' ]),
+    'ts/src/pro/kucoin.ts': new Set ([ 'symbol' ]),
+    'ts/src/pro/onetrading.ts': new Set ([ 'marketId' ]),
+    'ts/src/pro/weex.ts': new Set ([ 'symbol' ]),
+    'ts/src/pro/xt.ts': new Set ([ 'unsubHash' ]),
+};
+const H145C05_INDEXED_DICT_EXPLICIT = {
+    'ts/src/base/Exchange.ts': new Set ([ 'currentCurrency', 'tradeFee', 'fee', 'currentMarket', 'market', 'dictionary', 'info', 'entry' ]),
+    'ts/src/base/PredictionExchange.ts': new Set ([ 'row' ]),
+    'ts/src/binance.ts': new Set ([ 'market' ]),
+    'ts/src/digifinex.ts': new Set ([ 'item' ]),
+    'ts/src/interactivebrokers.ts': new Set ([ 'pairsResponse' ]),
+    'ts/src/nado.ts': new Set ([ 'byType' ]),
+    'ts/src/woofipro.ts': new Set ([ 'token' ]),
+    'ts/src/prediction/kalshi.ts': new Set ([ 'm' ]),
+    'ts/src/prediction/myriad.ts': new Set ([ 'raw', 'outcomeObj' ]),
+    'ts/src/prediction/polymarket.ts': new Set ([ 'rawEvent', 'rawItem' ]),
+    'ts/src/pro/bingx.ts': new Set ([ 'candle' ]),
+    'ts/src/pro/hitbtc.ts': new Set ([ 'order' ]),
+    'ts/src/pro/krakenfutures.ts': new Set ([ 'rawPosition' ]),
+    'ts/src/pro/weex.ts': new Set ([ 'sortedTrade' ]),
+};
+const H145C05_INDEXED_LIST_EXPLICIT = {
+    'ts/src/bitfinex.ts': new Set ([ 'fr' ]),
+};
+const H145C05_DIRECT_RETURNS = {
+    'ts/src/backpack.ts': { 'acceptRfqQuote': 'Task<Dictionary<string, object>>' },
+    'ts/src/base/PredictionExchange.ts': { 'waitForTransactionReceipt': 'Task<Dictionary<string, object>>' },
+    'ts/src/prediction/opinion.ts': {
+        'parseOpinionMarket': 'Dictionary<string, object>',
+        'loadTradeMarket': 'Task<IDictionary<string, object>>',
+    },
+    'ts/src/pro/nado.ts': { 'watchExecuteRequest': 'Task<Dictionary<string, object>>' },
+    'ts/src/pro/poloniex.ts': { 'tradeRequest': 'Task<List<object>>' },
+};
+const H145C05_DIRECT_RETURN_WATCH_BODY = {
+    'ts/src/pro/nado.ts': { 'watchExecuteRequest': 'Dictionary<string, object>' },
+    'ts/src/pro/poloniex.ts': { 'tradeRequest': 'List<object>' },
+};
+const H145C05_TYPED_COMPANIONS = {
+    'ts/src/base/Exchange.ts': new Set ([ 'request' ]),
+    'ts/src/interactivebrokers.ts': new Set ([ 'marketsEndpointCall' ]),
+    'ts/src/pro/gate.ts': new Set ([ 'requestPrivate' ]),
+    'ts/src/pro/binance.ts': new Set ([ 'watchMultiTickerHelper' ]),
+    'ts/src/pro/backpack.ts': new Set ([ 'watchPrivate' ]),
+    'ts/src/pro/coinbaseexchange.ts': new Set ([ 'subscribeMultiple' ]),
+    'ts/src/pro/okx.ts': new Set ([ 'subscribeMultiple' ]),
+    'ts/src/pro/kraken.ts': new Set ([ 'watchMultiHelper' ]),
+    'ts/src/pro/kucoin.ts': new Set ([ 'subscribePublicMultipleUta', 'watchMultiHelper' ]),
+    'ts/src/pro/lighter.ts': new Set ([ 'subscribePublicMultiple' ]),
+};
+const H145C05_FUTURE_LOCALS = {
+    'ts/src/prediction/sxbet.ts': {
+        'watchTicker': { futureVar: 'future', resultVar: 'tickerResult', callee: 'watch', type: 'Dictionary<string, object>' },
+    },
+    'ts/src/pro/interactivebrokers.ts': {
+        'watchOrderBook': { futureVar: 'future', resultVar: 'orderbook', callee: 'reusableFuture', type: 'ccxt.pro.IOrderBook' },
+        'watchBalance': { futureVar: 'future', resultVar: 'balance', callee: 'reusableFuture', type: 'IDictionary<string, object>' },
+    },
+};
+const H145C05_AWAIT_LOCALS = {
+    'ts/src/aster.ts': {
+        'fetchFundingRate': { 'response': { callee: 'fapiPublicGetV3PremiumIndex', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/backpack.ts': {
+        'createConvertTrade': { 'accepted': { callee: 'acceptRfqQuote', kind: 'direct', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/bigone.ts': {
+        'fetchCurrencies': { 'data': { callee: 'fetchWebEndpoint', kind: 'webEndpoint', target: 'fetchWebEndpointDict', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/bitstamp.ts': {
+        'fetchDepositAddress': { 'response': { callee: 'request', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/bitvavo.ts': {
+        'fetchTicker': { 'response': { callee: 'publicGetTicker24h', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchTickers': { 'response': { callee: 'publicGetTicker24h', kind: 'callAsync', type: 'List<object>' } },
+    },
+    'ts/src/gemini.ts': {
+        'fetchCurrenciesFromWeb': { 'data': { callee: 'fetchWebEndpoint', kind: 'webEndpoint', target: 'fetchWebEndpointDict', type: 'Dictionary<string, object>' } },
+        'fetchMarketsFromWeb': { 'data': { callee: 'fetchWebEndpoint', kind: 'webEndpoint', target: 'fetchWebEndpointString', type: 'string?' } },
+    },
+    'ts/src/interactivebrokers.ts': {
+        'fetchCoinbaseDerivativesSymbols': { 'response': { callee: 'marketsEndpointCall', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'fetchFuturesAndSwapMarkets': { 'response': { callee: 'marketsEndpointCall', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/base/PredictionExchange.ts': {
+        'ethRpc': { 'response': { callee: 'fetch', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/prediction/myriad.ts': {
+        'ethRpc': { 'response': { callee: 'fetch', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/prediction/opinion.ts': {
+        'fetchMyTrades': { 'tradeMarket': { callee: 'loadTradeMarket', kind: 'direct', type: 'IDictionary<string, object>' } },
+    },
+    'ts/src/prediction/predictfun.ts': {
+        'approve': { 'receipt': { callee: 'waitForTransactionReceipt', kind: 'direct', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/apex.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchTopics', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'watchTopics', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/backpack.ts': {
+        'watchBalance': { 'response': { callee: 'watchPrivate', kind: 'inject', suffix: 'Typed', type: 'IDictionary<string, object>' } },
+        'watchPositions': { 'positions': { callee: 'watchPrivate', kind: 'inject', suffix: 'Typed', type: 'List<object>' } },
+    },
+    'ts/src/pro/binance.ts': {
+        'watchMarkPrices': { 'newTickers': { callee: 'watchMultiTickerHelper', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'watchTickers': {
+            'stockResult': { callee: 'watchStockMarketStream', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' },
+            'newTickers': { callee: 'watchMultiTickerHelper', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' },
+        },
+        'watchBidsAsks': {
+            'stockResult': { callee: 'watchStockMarketStream', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' },
+            'result': { callee: 'watchMultiTickerHelper', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' },
+        },
+    },
+    'ts/src/pro/bitget.ts': {
+        'watchTickers': { 'tickers': { callee: 'watchPublicMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'tickers': { callee: 'watchPublicMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/blofin.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultipleWrapper', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'watchMultipleWrapper', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/bybit.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchTopics', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchTopics', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'watchTopics', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/coinbase.ts': {
+        'watchTickers': { 'ticker': { callee: 'subscribeMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/coinbaseexchange.ts': {
+        'watchTickers': { 'ticker': { callee: 'subscribeMultiple', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/coinbaseinternational.ts': {
+        'watchPositions': { 'positions': { callee: 'subscribe', kind: 'inject', suffix: '', type: 'IList<object>' } },
+        'watchTickers': { 'ticker': { callee: 'subscribe', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'ticker': { callee: 'subscribe', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/derive.ts': {
+        'watchPositions': { 'newPositions': { callee: 'watchPrivate', kind: 'inject', suffix: '', type: 'List<object>' } },
+    },
+    'ts/src/pro/extended.ts': {
+        'watchPositions': { 'positions': { callee: 'watchPrivate', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/gate.ts': {
+        'createOrderWs': { 'rawOrder': { callee: 'requestPrivate', kind: 'inject', suffix: 'Typed', type: 'IDictionary<string, object>' } },
+        'createOrdersWs': { 'rawOrders': { callee: 'requestPrivate', kind: 'inject', suffix: 'Typed', type: 'IList<object>' } },
+        'cancelAllOrdersWs': { 'rawOrders': { callee: 'requestPrivate', kind: 'inject', suffix: 'Typed', type: 'IList<object>' } },
+        'cancelOrderWs': { 'res': { callee: 'requestPrivate', kind: 'inject', suffix: 'Typed', type: 'IDictionary<string, object>' } },
+        'editOrderWs': { 'rawOrder': { callee: 'requestPrivate', kind: 'inject', suffix: 'Typed', type: 'IDictionary<string, object>' } },
+        'fetchOrderWs': { 'rawOrder': { callee: 'requestPrivate', kind: 'inject', suffix: 'Typed', type: 'IDictionary<string, object>' } },
+        'fetchOrdersByStatusWs': { 'rawOrders': { callee: 'requestPrivate', kind: 'inject', suffix: 'Typed', type: 'IList<object>' } },
+        'subscribeWatchTickersAndBidsAsks': { 'tickerOrBidAsk': { callee: 'subscribePublicMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'positions': { callee: 'subscribePrivate', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/grvt.ts': {
+        'watchTickers': { 'ticker': { callee: 'subscribeMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'subscribeMultiple', kind: 'inject', suffix: '', type: 'List<object>' } },
+    },
+    'ts/src/pro/htx.ts': {
+        'watchPositions': { 'newPositions': { callee: 'subscribePrivate', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/kraken.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiHelper', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiHelper', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/krakenfutures.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiHelper', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiHelper', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'subscribePrivate', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/kucoin.ts': {
+        'watchUtaTickers': { 'tickers': { callee: 'subscribePublicMultipleUta', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiHelper', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'subscribePrivateUta', kind: 'inject', suffix: 'Typed', type: 'IList<object>' } },
+    },
+    'ts/src/pro/lighter.ts': {
+        'watchTickers': { 'newTicker': { callee: 'subscribePublicMultiple', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/nado.ts': {
+        'watchPositions': { 'positions': { callee: 'watchPrivate', kind: 'inject', suffix: '', type: 'IList<object>' } },
+        'createOrderWs': { 'response': { callee: 'watchExecuteRequest', kind: 'direct', type: 'Dictionary<string, object>' } },
+        'editOrderWs': { 'response': { callee: 'watchExecuteRequest', kind: 'direct', type: 'Dictionary<string, object>' } },
+        'cancelOrdersWs': { 'response': { callee: 'watchExecuteRequest', kind: 'direct', type: 'Dictionary<string, object>' } },
+        'cancelAllOrdersWs': { 'response': { callee: 'watchExecuteRequest', kind: 'direct', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/okx.ts': {
+        'watchTickers': { 'newTickers': { callee: 'subscribeMultiple', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'watchMarkPrices': { 'newTickers': { callee: 'subscribeMultiple', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/paradex.ts': {
+        'watchBidsAsks': { 'newBidAsk': { callee: 'subscribeChannels', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/poloniex.ts': {
+        'createOrderWs': { 'orders': { callee: 'tradeRequest', kind: 'direct', type: 'List<object>' } },
+        'watchTickers': { 'newTickers': { callee: 'subscribe', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/upbit.ts': {
+        'watchTickers': { 'newTickers': { callee: 'watchPublicMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/weex.ts': {
+        'watchTickers': { 'newTicker': { callee: 'subscribePublic', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'newTicker': { callee: 'subscribePublic', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'subscribePrivate', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/woo.ts': {
+        'watchBidsAsks': { 'bidsasks': { callee: 'watchPublic', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/xt.ts': {
+        'watchTickers': { 'tickers': { callee: 'subscribe', kind: 'inject', suffix: '', type: 'IDictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'subscribe', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+};
+function h145C05NormalizeFile (node) {
+    const raw = h144C06FileRel (node);
+    return h144C06IsBaseExchangeFile (raw) ? 'ts/src/base/Exchange.ts' : raw;
+}
+function h145C05TableLookup (file, table) {
+    if (Object.prototype.hasOwnProperty.call (table, file)) { return table[file]; }
+    const key = h143c04MatchKey (file, table);
+    return (key !== undefined) ? table[key] : undefined;
+}
+function h145C05AwaitSpec (decl) {
+    if (decl?.kind !== ts.SyntaxKind.VariableDeclaration || decl.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    if (decl.initializer?.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; }
+    const call = decl.initializer.expression;
+    if (call?.kind !== ts.SyntaxKind.CallExpression || call.expression?.kind !== ts.SyntaxKind.PropertyAccessExpression
+            || call.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
+    const entry = h145C05TableLookup (h145C05NormalizeFile (decl), H145C05_AWAIT_LOCALS);
+    if (entry === undefined) { return undefined; }
+    const fn = enclosingFunction (decl);
+    const mname = (fn?.kind === ts.SyntaxKind.MethodDeclaration) ? fn.name?.text : undefined;
+    if (mname === undefined || !Object.prototype.hasOwnProperty.call (entry, mname)) { return undefined; }
+    const varMap = entry[mname];
+    const vname = decl.name.text;
+    if (!Object.prototype.hasOwnProperty.call (varMap, vname)) { return undefined; }
+    const spec = varMap[vname];
+    return (call.expression.name?.text === spec.callee) ? spec : undefined;
+}
+function h145C05FutureSpec (decl) {
+    if (decl?.kind !== ts.SyntaxKind.VariableDeclaration || decl.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    const entry = h145C05TableLookup (h145C05NormalizeFile (decl), H145C05_FUTURE_LOCALS);
+    if (entry === undefined) { return undefined; }
+    const fn = enclosingFunction (decl);
+    const mname = (fn?.kind === ts.SyntaxKind.MethodDeclaration) ? fn.name?.text : undefined;
+    if (mname === undefined || !Object.prototype.hasOwnProperty.call (entry, mname)) { return undefined; }
+    return entry[mname];
+}
+function h145C05ResolvedType (csharp, ident) {
+    if (ident?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    const decl = resolveReference (csharp, ident);
+    if (decl === undefined) { return undefined; }
+    const spec = h145C05AwaitSpec (decl);
+    if (spec !== undefined) { return spec.type; }
+    const fspec = h145C05FutureSpec (decl);
+    if (fspec !== undefined && decl.name?.text === fspec.resultVar && decl.initializer?.kind === ts.SyntaxKind.AwaitExpression) {
+        return fspec.type;
+    }
+    return undefined;
+}
+function h145C05IsSafeStringListReceiver (csharp, recvIdent) {
+    if (recvIdent?.kind !== ts.SyntaxKind.Identifier) { return false; }
+    const rdecl = resolveReference (csharp, recvIdent);
+    if (rdecl?.kind !== ts.SyntaxKind.VariableDeclaration) { return false; }
+    const rinit = stripParens (rdecl.initializer);
+    if (h144C06IsThisCall (rinit, 'safeStringList')) { return true; }
+    if (rinit?.kind === ts.SyntaxKind.CallExpression && rinit.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && rinit.expression.expression?.kind === ts.SyntaxKind.Identifier && rinit.expression.expression.text === 'Object'
+            && rinit.expression.name?.text === 'keys') { return true; }
+    if (rinit?.kind === ts.SyntaxKind.ArrayLiteralExpression && rinit.elements.length > 0
+            && rinit.elements.every ((e) => stripParens (e)?.kind === ts.SyntaxKind.StringLiteral)) { return true; }
+    return false;
+}
+const H145C05_BASE_GENERIC_METHODS = new Set ([ 'filterBySinceLimit', 'filterByValueSinceLimit', 'removeRepeatedElementsFromArray' ]);
+function h145C05ClassifyIndexedElement (csharp, scope, decl, init) {
+    const file = h145C05NormalizeFile (decl);
+    const vname = decl.name.text;
+    if (file === 'ts/src/base/Exchange.ts' && H145C05_BASE_GENERIC_METHODS.has (scope?.name?.text)) { return undefined; }
+    const skipSet = h145C05TableLookup (file, H145C05_INDEXED_SKIP);
+    if (skipSet !== undefined && skipSet.has (vname)) { return undefined; }
+    if (file.endsWith ('ts/src/bybit.ts') && scope?.name?.text === 'fetchMarkets' && vname === 'parsedMarket') {
+        return { kind: 'native', type: 'List<ccxt.MarketInterface>' };
+    }
+    if (file === 'ts/src/base/Exchange.ts' && scope?.name?.text === 'cleanCache' && vname === 'client') {
+        return { kind: 'safe', type: 'WebSocketClient', call: 'this.safeValue<WebSocketClient>' };
+    }
+    const strSet = h145C05TableLookup (file, H145C05_INDEXED_STRING_EXPLICIT);
+    if ((strSet !== undefined && strSet.has (vname)) || h145C05IsSafeStringListReceiver (csharp, stripParens (init.expression))) {
+        return { kind: 'safe', type: 'string?', call: 'this.safeValue<string>' };
+    }
+    const listSet = h145C05TableLookup (file, H145C05_INDEXED_LIST_EXPLICIT);
+    if (listSet !== undefined && listSet.has (vname)) {
+        return { kind: 'safe', type: 'List<object>', call: 'this.safeList' };
+    }
+    const dictSet = h145C05TableLookup (file, H145C05_INDEXED_DICT_EXPLICIT);
+    if (dictSet !== undefined && dictSet.has (vname)) {
+        return { kind: 'safe', type: 'IDictionary<string, object>', call: 'this.safeDict' };
+    }
+    const uses = h144C06ScopeUses (csharp, scope, decl);
+    if (uses.length === 0) { return undefined; }
+    let hasStringKeySafe = false;
+    let hasNumericKeySafe = false;
+    for (const u of uses) {
+        const p = u.parent;
+        if (p?.kind === ts.SyntaxKind.TypeOfExpression) { return undefined; }
+        if (p?.kind === ts.SyntaxKind.CallExpression && p.arguments?.[0] === u) {
+            const c = p.expression;
+            if (c?.kind === ts.SyntaxKind.PropertyAccessExpression && c.expression?.kind === ts.SyntaxKind.Identifier
+                    && c.expression.text === 'Array' && c.name?.text === 'isArray') { return undefined; }
+            if (c?.kind === ts.SyntaxKind.PropertyAccessExpression && c.expression?.kind === ts.SyntaxKind.ThisKeyword
+                    && H145C05_SAFE_READERS.has (c.name?.text)) {
+                const k = stripParens (p.arguments?.[1]);
+                if (k?.kind === ts.SyntaxKind.NumericLiteral || (k?.kind === ts.SyntaxKind.Identifier && k.text === 'priceIndex')) {
+                    hasNumericKeySafe = true;
+                } else if (k?.kind === ts.SyntaxKind.StringLiteral) {
+                    hasStringKeySafe = true;
+                }
+            }
+        }
+        if (p?.kind === ts.SyntaxKind.BinaryExpression
+                && (p.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || p.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)) {
+            const other = stripParens ((p.left === u) ? p.right : p.left);
+            if (other?.kind === ts.SyntaxKind.TrueKeyword || other?.kind === ts.SyntaxKind.FalseKeyword) { return undefined; }
+        }
+    }
+    if (hasNumericKeySafe && !hasStringKeySafe) {
+        return { kind: 'safe', type: 'List<object>', call: 'this.safeList' };
+    }
+    if (hasStringKeySafe && !hasNumericKeySafe) {
+        return { kind: 'safe', type: 'IDictionary<string, object>', call: 'this.safeDict' };
+    }
+    return undefined;
+}
+export function installH145C05IndexedAndAwaitLocals (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || typeof csharp.printVariableDeclarationList !== 'function' || csharp._h145C05Patched) { return; }
+    csharp._h145C05Patched = true;
+    if (typeof csharp.csharpExpressionTypeResolver === 'function') {
+        const upstreamExpr = csharp.csharpExpressionTypeResolver.bind (csharp);
+        csharp.csharpExpressionTypeResolver = (node) => {
+            const t = h145C05ResolvedType (csharp, node);
+            if (t !== undefined) { return t; }
+            return upstreamExpr (node);
+        };
+    }
+    if (typeof csharp.csharpDeclaredLocalDictType === 'function') {
+        const upstreamDict = csharp.csharpDeclaredLocalDictType.bind (csharp);
+        csharp.csharpDeclaredLocalDictType = (node) => {
+            const t = h145C05ResolvedType (csharp, node);
+            if (t === 'Dictionary<string, object>' || t === 'IDictionary<string, object>') { return t; }
+            return upstreamDict (node);
+        };
+    }
+    const upstreamFnType = csharp.printFunctionType.bind (csharp);
+    csharp.printFunctionType = (node) => {
+        if (node?.kind === ts.SyntaxKind.MethodDeclaration) {
+            const entry = h145C05TableLookup (h145C05NormalizeFile (node), H145C05_DIRECT_RETURNS);
+            const mname = node.name?.text;
+            if (entry !== undefined && mname !== undefined && Object.prototype.hasOwnProperty.call (entry, mname)) {
+                return entry[mname];
+            }
+        }
+        return upstreamFnType (node);
+    };
+    const upstreamMethod = csharp.printMethodDeclaration.bind (csharp);
+    csharp.printMethodDeclaration = (node, identation) => {
+        const printed = upstreamMethod (node, identation);
+        if (node?.kind !== ts.SyntaxKind.MethodDeclaration || typeof printed !== 'string') { return printed; }
+        const file = h145C05NormalizeFile (node);
+        const mname = node.name?.text;
+        if (file === 'ts/src/base/Exchange.ts' && mname === 'fetchWebEndpoint' && !printed.includes (' fetchWebEndpointDict<T>(')) {
+            const sig = /^([ \t]*)public async virtual Task<object> fetchWebEndpoint\(([^\n)]*)\)\s*$/m.exec (printed);
+            if (sig !== null) {
+                const lead = sig[1];
+                return printed
+                    + '\n\n' + lead + 'protected async Task<Dictionary<string, object>> fetchWebEndpointDict<T>(string method, WebApiEndpoint<T> endpointMethod, object returnAsJson, string? startRegex = null, string? endRegex = null)\n' + lead + '{\n' + lead + '    return (Dictionary<string, object>)(await this.fetchWebEndpoint(method, endpointMethod, returnAsJson, startRegex, endRegex));\n' + lead + '}'
+                    + '\n\n' + lead + 'protected async Task<string?> fetchWebEndpointString<T>(string method, WebApiEndpoint<T> endpointMethod, object returnAsJson, string? startRegex = null, string? endRegex = null)\n' + lead + '{\n' + lead + '    return (string?)(await this.fetchWebEndpoint(method, endpointMethod, returnAsJson, startRegex, endRegex));\n' + lead + '}';
+            }
+        }
+        if (file.endsWith ('ts/src/base/PredictionExchange.ts') && mname === 'ethRpc' && !printed.includes (' fetchTyped<T>(')) {
+            const sig = /^([ \t]*)public async virtual Task<object> ethRpc\(([^\n)]*)\)\s*$/m.exec (printed);
+            if (sig !== null) {
+                const lead = sig[1];
+                return printed + '\n\n' + lead + 'protected async Task<T> fetchTyped<T>(object url2, object method2 = null, object headers2 = null, object body2 = null)\n' + lead + '{\n' + lead + '    return (T)(await this.fetch(url2, method2, headers2, body2));\n' + lead + '}';
+            }
+        }
+        const compSet = h145C05TableLookup (file, H145C05_TYPED_COMPANIONS);
+        if (compSet !== undefined && mname !== undefined && compSet.has (mname) && !printed.includes (' ' + mname + 'Typed<T>(')) {
+            const re = new RegExp ('^([ \\t]*)public async virtual Task<object> ' + mname + '\\(([^\\n)]*)\\)\\s*$', 'm');
+            const sig = re.exec (printed);
+            if (sig !== null) {
+                const lead = sig[1];
+                let paramList = sig[2];
+                if (file.endsWith ('ts/src/pro/okx.ts') && mname === 'subscribeMultiple') {
+                    paramList = paramList.replace ('object channel', 'string? channel');
+                }
+                const argNames = h105c01ParamNames (paramList);
+                if (!argNames.some ((a) => a === undefined)) {
+                    return printed + '\n\n' + lead + 'protected async Task<T> ' + mname + 'Typed<T>(' + paramList + ')\n' + lead + '{\n' + lead + '    return (T)(await this.' + mname + '(' + argNames.join (', ') + '));\n' + lead + '}';
+                }
+            }
+        }
+        return printed;
+    };
+    const upstreamCall = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        if (node?.parent?.kind === ts.SyntaxKind.AwaitExpression && node.parent.parent?.kind === ts.SyntaxKind.VariableDeclaration) {
+            const spec = h145C05AwaitSpec (node.parent.parent);
+            if (spec !== undefined) {
+                if (spec.kind === 'callAsync' && node.arguments?.length === 1) {
+                    const arg = csharp.printNode (node.arguments[0], identation).trim ();
+                    return 'this.callAsync<' + spec.type + '>("' + spec.callee + '", ' + arg + ')';
+                }
+                if (spec.kind === 'webEndpoint') {
+                    return upstreamCall (node, identation).replace (/^(\s*this\.)fetchWebEndpoint\(([^,]+),\s*"([A-Za-z_]\w*)"/, '$1' + spec.target + '($2, this.$3');
+                }
+                if (spec.kind === 'inject') {
+                    return h105c01InjectTypeArg (upstreamCall (node, identation), spec.type, spec.suffix);
+                }
+            }
+        }
+        if (node?.parent?.kind === ts.SyntaxKind.AwaitExpression && node.parent.parent?.kind === ts.SyntaxKind.ReturnStatement
+                && node.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && node.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+                && node.expression.name?.text === 'watch') {
+            const entry = h145C05TableLookup (h145C05NormalizeFile (node), H145C05_DIRECT_RETURN_WATCH_BODY);
+            const fn = enclosingFunction (node);
+            const mname = (fn?.kind === ts.SyntaxKind.MethodDeclaration) ? fn.name?.text : undefined;
+            if (entry !== undefined && mname !== undefined && Object.prototype.hasOwnProperty.call (entry, mname)) {
+                return h105c01InjectTypeArg (upstreamCall (node, identation), entry[mname], '');
+            }
+        }
+        if (node?.parent?.kind === ts.SyntaxKind.VariableDeclaration && node.expression?.kind === ts.SyntaxKind.PropertyAccessExpression) {
+            const fspec = h145C05FutureSpec (node.parent);
+            if (fspec !== undefined && node.parent.name?.text === fspec.futureVar && node.expression.name?.text === fspec.callee) {
+                return h105c01InjectTypeArg (upstreamCall (node, identation), fspec.type, '');
+            }
+        }
+        return upstreamCall (node, identation);
+    };
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const declarations = node?.declarations;
+        if (declarations?.length === 1) {
+            const decl = declarations[0];
+            const spec = h145C05AwaitSpec (decl);
+            if (spec !== undefined) {
+                const iden = csharp.getIden (identation);
+                const out = iden + spec.type + ' ' + decl.name.text + ' = ' + csharp.printNode (decl.initializer, identation).trim ();
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+            const fspec = h145C05FutureSpec (decl);
+            if (fspec !== undefined && decl.name?.text === fspec.resultVar && decl.initializer?.kind === ts.SyntaxKind.AwaitExpression) {
+                const iden = csharp.getIden (identation);
+                const out = iden + fspec.type + ' ' + decl.name.text + ' = ' + csharp.printNode (decl.initializer, identation).trim ();
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+            if (decl?.name?.kind === ts.SyntaxKind.Identifier && decl.name.text === 'market'
+                    && h145C05NormalizeFile (decl).endsWith ('ts/src/prediction/opinion.ts')
+                    && enclosingFunction (decl)?.name?.text === 'loadTradeMarket'
+                    && h144C06IsThisCall (decl.initializer, 'parseOpinionMarket')) {
+                const iden = csharp.getIden (identation);
+                const out = iden + 'Dictionary<string, object> market = ' + csharp.printNode (decl.initializer, identation).trim ();
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+        }
+        const printed = upstreamDecl (node, identation);
+        const decl = (declarations?.length === 1) ? declarations[0] : undefined;
+        if (typeof printed !== 'string' || decl === undefined || decl.name?.kind !== ts.SyntaxKind.Identifier || printed.indexOf ('\n') !== -1 || h141C02IsTestFile (csharp, decl)) {
+            return printed;
+        }
+        const m = /^(\s*)object\s+([A-Za-z_]\w*)\s*=\s*(.+)$/.exec (printed);
+        if (m === null) { return printed; }
+        const [ , indent, varName, rhs ] = m;
+        const init = stripParens (decl.initializer);
+        const isNadoByType = varName === 'byType' && h145C05NormalizeFile (decl).endsWith ('ts/src/nado.ts');
+        if (init?.kind !== ts.SyntaxKind.ElementAccessExpression || (rhs.indexOf ('?') !== -1 && !isNadoByType)) {
+            return printed;
+        }
+        const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
+        if (scope === undefined) { return printed; }
+        const elemSpec = h145C05ClassifyIndexedElement (csharp, scope, decl, init);
+        if (elemSpec === undefined) { return printed; }
+        if (elemSpec.kind === 'native') {
+            const out = `${indent}${elemSpec.type} ${varName} = ${rhs}`;
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        }
+        const semi = rhs.endsWith (';') ? ';' : '';
+        const recvText = csharp.printNode (init.expression, 0).trim ();
+        const keyText = csharp.printNode (init.argumentExpression, 0).trim ();
+        const out = `${indent}${elemSpec.type} ${varName} = ${elemSpec.call}(${recvText}, ${keyText})${semi}`;
+        recordDeclaredLocalLine (csharp, node, out);
+        return out;
+    };
+}
