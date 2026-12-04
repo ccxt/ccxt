@@ -20955,7 +20955,16 @@ function h144C06ClassifyHandleOption (csharp, scope, decl, init) {
     }
     const uses = h144C06ScopeUses (csharp, scope, decl);
     if (uses.length === 0) { return undefined; }
-    if (uses.some (h144C06IsStringKeyedSafeUse) && uses.every ((u) => h144C06IsStringKeyedSafeUse (u) || h144C06IsNullCheck (u))) {
+    const isDictSafeUse = (u) => {
+        if (h144C06IsStringKeyedSafeUse (u)) { return true; }
+        const p = u.parent;
+        if (p?.kind === ts.SyntaxKind.CallExpression && p.arguments?.[0] === u && h144C06IsThisCall (p, 'safeDict')) {
+            const k = stripParens (p.arguments?.[1]);
+            return k !== undefined && k.kind !== ts.SyntaxKind.NumericLiteral;
+        }
+        return false;
+    };
+    if (uses.some (isDictSafeUse) && uses.every ((u) => isDictSafeUse (u) || h144C06IsNullCheck (u))) {
         return { type: 'IDictionary<string, object>', call: 'this.handleOptionDict' };
     }
     const isParseToIntUse = (u) => u.parent?.kind === ts.SyntaxKind.CallExpression && u.parent.arguments?.[0] === u && h144C06IsThisCall (u.parent, 'parseToInt');
@@ -20967,7 +20976,14 @@ function h144C06ClassifyHandleOption (csharp, scope, decl, init) {
         while (n.parent?.kind === ts.SyntaxKind.ParenthesizedExpression) { n = n.parent; }
         const p = n.parent;
         if (p?.kind === ts.SyntaxKind.IfStatement && p.expression === n) { return true; }
-        if (p?.kind === ts.SyntaxKind.BinaryExpression && (p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || p.operatorToken.kind === ts.SyntaxKind.BarBarToken)) { return true; }
+        if (p?.kind === ts.SyntaxKind.BinaryExpression) {
+            const op = p.operatorToken.kind;
+            if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken) { return true; }
+            if (op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken) {
+                const other = stripParens ((p.left === n) ? p.right : p.left);
+                if (other?.kind === ts.SyntaxKind.TrueKeyword || other?.kind === ts.SyntaxKind.FalseKeyword) { return true; }
+            }
+        }
         if (p?.kind === ts.SyntaxKind.PrefixUnaryExpression && p.operatorToken.kind === ts.SyntaxKind.ExclamationToken) { return true; }
         return false;
     };
@@ -20976,9 +20992,12 @@ function h144C06ClassifyHandleOption (csharp, scope, decl, init) {
     }
     return undefined;
 }
+function h144C06IsBaseExchangeFile (file) {
+    return /(^|\/)ts\/src\/base\/Exchange(?:\.nooverloads\.[^/]+)?\.ts$/.test (file);
+}
 function h144C06IsPresenceSafeValue (csharp, scope, decl) {
     const file = h144C06FileRel (decl);
-    if (!/(^|\/)ts\/src\/(?:prediction\/[a-z0-9_]+|base\/Exchange)\.ts$/.test (file)) { return false; }
+    if (!/(^|\/)ts\/src\/prediction\/[a-z0-9_]+\.ts$/.test (file) && !h144C06IsBaseExchangeFile (file)) { return false; }
     const list = decl.parent;
     if (list?.kind !== ts.SyntaxKind.VariableDeclarationList || (list.flags & ts.NodeFlags.Const) === 0 || decl.type !== undefined) { return false; }
     const uses = h144C06ScopeUses (csharp, scope, decl);
@@ -21017,7 +21036,7 @@ function h144C06ClassifySafeValue (csharp, scope, decl, init) {
         return { type: 'LighterSigner.Signer', call: 'this.safeValue<LighterSigner.Signer>' };
     }
     // base Exchange.ts postOnly boolean option and currencyToPrecision numeric precision
-    if (file.endsWith ('/ts/src/base/Exchange.ts')) {
+    if (h144C06IsBaseExchangeFile (file)) {
         if (name === 'postOnly' && scope?.name?.text === 'safeOrder') { return { type: 'bool?', call: 'this.safeBool' }; }
         if (name === 'precision' && scope?.name?.text === 'currencyToPrecision') { return { type: 'double?', call: 'this.safeNumber', reassignCall: 'this.safeNumber' }; }
         if (name === 'fee' && scope?.name?.text === 'safeOrder') { return { type: 'IDictionary<string, object>', call: 'this.safeDict' }; }

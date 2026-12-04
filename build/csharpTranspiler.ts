@@ -2524,18 +2524,8 @@ class NewTranspiler {
                 const nativeConversion = isTyped ? csharpNativeCoreConversion (wrapper, expr, content, methodSlice!) : (csharpHelperIsIdentity (wrapper, calledType) ? expr.trim () : '');
                 const pad = lines[j].substring (0, lines[j].length - lines[j].trimStart ().length);
                 const trailing = lines[lastLine].substring (semi + 1);
-                if (lastLine > j && (nativeConversion === '' || nativeConversion === expr.trim () || nativeConversion.endsWith (`(${expr})`))) {
-                    // preserve multi-line return formatting instead of flattening struct returns onto one line
-                    if (nativeConversion !== expr.trim ()) {
-                        const openPrefix = (nativeConversion === '') ? wrapper : nativeConversion.slice (0, nativeConversion.length - expr.length - 2);
-                        const retAt = lines[j].indexOf ('return ') + 7;
-                        lines[lastLine] = lines[lastLine].substring (0, semi) + ')' + lines[lastLine].substring (semi);
-                        lines[j] = lines[j].substring (0, retAt) + `${openPrefix}(` + lines[j].substring (retAt);
-                    }
-                } else {
-                    lines[j] = `${pad}return ${(nativeConversion !== '') ? nativeConversion : `${wrapper}(${expr})`};${trailing}`;
-                    for (let k = j + 1; k <= lastLine; k++) { lines[k] = null as any; }
-                }
+                lines[j] = `${pad}return ${(nativeConversion !== '') ? nativeConversion : `${wrapper}(${expr})`};${trailing}`;
+                for (let k = j + 1; k <= lastLine; k++) { lines[k] = null as any; }
                 tailOk[j] = true;
                 j = lastLine;
             }
@@ -4758,7 +4748,7 @@ class NewTranspiler {
         // the copies retyped above are declarations the native helper pass could not see yet
         content = rewriteCSharpDynamicEndpoints (csharpLiteralApiDispatch (nativeDeclaredHelperCalls (retypeOrderBookCacheLocals (content)), csharpRetApiTable (this.currentVenue, this.isPrediction)), false);
         if (ws || this.isPrediction) { content = nativeWsCacheCalls (content); }
-        content = h141C04TypedCorePass (content);
+        content = h144C06RestoreMultilineReturns (h141C04TypedCorePass (content));
         this.currentVenue = '';
         content = this.createGeneratedHeader().join('\n') + '\n' + content;
         return csharpImports + content;
@@ -11151,4 +11141,31 @@ function h142C05AfterTuple (content: string, path: string): string {
         }
     }
     return lines.join ('\n');
+}
+// ---- H144-C06: restore multi-line layout on struct/dict returns flattened by collectReturnStatement ----
+function h144C06RestoreMultilineReturns (content: string): string {
+    if (!content.includes ('new Dictionary<string, object>() {   ')) { return content; }
+    return content.split ('\n').map ((line) => {
+        if (line.length <= 400 || !line.trimStart ().startsWith ('return ') || !line.includes ('new Dictionary<string, object>() {   ')) {
+            return line;
+        }
+        let out = '';
+        let inStr = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inStr) {
+                out += ch;
+                if (ch === '\\' && i + 1 < line.length) { out += line[++i]; continue; }
+                if (ch === '"') { inStr = false; }
+                continue;
+            }
+            if (ch === '"') { inStr = true; out += ch; continue; }
+            if (ch === ' ' && out.length > 0 && (out[out.length - 1] === '{' || out[out.length - 1] === ',') && line.startsWith ('        ', i + 1)) {
+                out += '\n';
+                continue;
+            }
+            out += ch;
+        }
+        return out;
+    }).join ('\n');
 }
