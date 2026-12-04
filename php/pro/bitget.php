@@ -2173,8 +2173,8 @@ class bitget extends \ccxt\async\bitget {
         $isSpot = !(is_array($order) && array_key_exists('posMode' ?? '', $order));
         $isMargin = (is_array($order) && array_key_exists('loanType' ?? '', $order));
         $category = $this->safe_string_lower($order, 'category');
-        if ($category === 'spot') {
-            $isSpot = true;
+        if ($category !== null) {
+            $isSpot = ($category === 'spot') || ($category === 'margin');
         }
         if ($category === 'margin') {
             $isMargin = true;
@@ -2254,6 +2254,12 @@ class bitget extends \ccxt\async\bitget {
             }
         }
         $remaining = Precise::string_sub($totalAmount, $totalFilled);
+        $timeInForce = $this->safe_string_upper_2($order, 'force', 'timeInForce');
+        $postOnly = null;
+        if ($timeInForce === 'POST_ONLY') {
+            $postOnly = true;
+            $timeInForce = 'PO';
+        }
         return $this->safe_order(array(
             'info' => $order,
             'symbol' => $symbol,
@@ -2263,8 +2269,8 @@ class bitget extends \ccxt\async\bitget {
             'datetime' => $this->iso8601($timestamp),
             'lastTradeTimestamp' => $this->safe_integer_2($order, 'uTime', 'updatedTime'),
             'type' => $type,
-            'timeInForce' => $this->safe_string_upper_2($order, 'force', 'timeInForce'),
-            'postOnly' => null,
+            'timeInForce' => $timeInForce,
+            'postOnly' => $postOnly,
             'side' => $side,
             'price' => $price,
             'triggerPrice' => $triggerPrice,
