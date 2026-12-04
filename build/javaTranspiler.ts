@@ -80,6 +80,8 @@ import { installJavaH143J05Locals, nativeJavaH143J05SumNumberLocals } from './ja
 import { installJavaH143J06ParenAndNullLocals } from './java-local-types.js';
 // ---- H144-J03: Java blob elimination typing hooks
 import { installJavaH144J03BlobTyping } from './java-local-types.js';
+// ---- H144-J04: parenthesized await & indexed-element Java locals
+import { installJavaH144J04ParenAwaitAndIndexLocals } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1091,6 +1093,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH143J05Locals,
     installJavaH143J06ParenAndNullLocals,
     installJavaH144J03BlobTyping,
+    installJavaH144J04ParenAwaitAndIndexLocals,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
