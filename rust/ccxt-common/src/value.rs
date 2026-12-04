@@ -2139,13 +2139,14 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
     }
 }
 
-pub(crate) fn book_limit(book: &mut Value) {
-    if book_kind(book).is_none() { return; }
+pub(crate) fn book_limit(book: &mut Value) -> Value {
+    if book_kind(book).is_none() { return book.clone(); }
     if let Value::Dict(arc) = book {
         let m = Arc::make_mut(arc);
         if let Some(side) = m.get_mut("bids") { side_limit(side); }
         if let Some(side) = m.get_mut("asks") { side_limit(side); }
     }
+    book.clone()
 }
 
 pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
@@ -2175,19 +2176,6 @@ pub(crate) fn book_set_meta(target: &mut Value, k: &str, v: Value) {
     if let Value::Dict(m) = target {
         Arc::make_mut(m).insert(k.to_string(), v);
     }
-}
-
-// ─── Value method API exposed to the transpiled tests ─────────────────────
-
-impl Value {
-    /// `book.limit()` — trim both sides to `_depth`. Returns a clone
-    /// of `self` so transpiled `return book.limit();` lines still
-    /// match the `-> Value` signature.
-    pub fn limit(&mut self) -> Value {
-        book_limit(self);
-        self.clone()
-    }
-
 }
 
 #[cfg(test)]
