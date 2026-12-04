@@ -75,6 +75,8 @@ import { installJavaStringReturns, installJavaH131J03TestTypes } from './java-lo
 import { installJavaPredictionMapLocals } from './java-local-types.js';
 import { installJavaListParamSlots } from './java-local-types.js';
 import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J04TestTyping, installJavaH140J01TestTypes, installJavaH140J02TestDispatch } from './java-local-types.js';
+// ---- H143-J06: paren-expr and null-init concrete Java locals
+import { installJavaH143J06ParenAndNullLocals } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1080,6 +1082,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH131J04TestTyping,
     installJavaH140J01TestTypes,
     installJavaH140J02TestDispatch,
+    installJavaH143J06ParenAndNullLocals,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
