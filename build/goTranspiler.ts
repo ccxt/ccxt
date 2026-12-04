@@ -12553,7 +12553,8 @@ func (this *${className}) Init(userConfig map[string]any) {
             const splitParts = content.split(separator);
             splitParts.shift();
             const body = this.regexAll (this.normalizeSectionSeparators (splitParts.join('\n' + separator + '\n'), separator), regexes);
-            return /\bstrconv\./.test (body) ? ('import "strconv"\n\n' + body) : body;
+            const stdImports = [ /\bfmt\./.test (body) ? 'import "fmt"' : '', /\bstrconv\./.test (body) ? 'import "strconv"' : '' ].filter (Boolean);
+            return stdImports.length ? (stdImports.join ('\n') + '\n\n' + body) : body;
         });
     }
 
@@ -12601,7 +12602,6 @@ func (this *${className}) Init(userConfig map[string]any) {
         this.transpileWsCacheTestFileToGo ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/cache/cache.go`, 'ws cache test', force,
             '// ----------------------------------------------------------------------------', [
                 [/assert/g, 'Assert'],
-                [/GetValue\(cacheSymbolSide4/g, 'GetValue(cacheSymbolSide4.ToArray()' ],
                 [/\bvar outsideLimit int = (\d+)/g, 'var outsideLimit int64 = $1'],
                 [/\.GetLimit\(([^,\n]+), outsideLimit\)/g, '.GetLimit($1, &outsideLimit)'],
                 [/^([ \t]*)([^\n]*\.GetLimit\([^,\n]+, )(\d+)(\)[^\n]*)$/gm, (_m: string, ind: string, pre: string, n: string, post: string) => {
@@ -12803,7 +12803,7 @@ func (this *${className}) Init(userConfig map[string]any) {
             contentIndentend = this.regexAll (contentIndentend, regexes);
             const namespace = 'package base';
             let imports = 'import "github.com/ccxt/ccxt/go/v4"';
-            const fmtImport = contentIndentend.indexOf('fmt.Println') > -1 ? 'import "fmt"' : '';
+            const fmtImport = (contentIndentend.indexOf('fmt.Println') > -1 && !/^import "fmt"$/m.test (contentIndentend)) ? 'import "fmt"' : '';
             imports = [imports, fmtImport].filter(x => x).join('\n');
             const fileHeaders = [
                 namespace,
@@ -15328,7 +15328,7 @@ function goTypedGvMapFunc (lines: string[], masked: string[], start: number, end
             const m = form.exec (masked[k]);
             if (m === null) { return undefined; }
             const rhs = m[3].trim ();
-            let ok = (rhs === 'nil');
+            let ok = (rhs === 'nil') || /^ccxt\.StructResultMap\(/.test (rhs);
             if (!ok && /^\w+$/.test (rhs) && (seen.indexOf (rhs) < 0)) {
                 const other = rowLocal (rhs, seen.concat ([ name ]));
                 ok = (other !== undefined) && (other < k);
@@ -22090,7 +22090,7 @@ function h141g06TypedTestMapLocals (content: string): string {
             const [ ind, name, r, fnName ] = [ m[1], m[2], m[3], m[4] ];
             const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
             const fn = masked.substring (fs0, fe0);
-            if (!new RegExp ('\\bObjectKeys\\(' + name + '\\)').test (fn)) { continue; }
+            if (!new RegExp ('\\b(?:ObjectKeys\\(' + name + '\\)|GetValue\\(' + name + ',)').test (fn)) { continue; }
             const offset = m.index - fs0;
             const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
             if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
@@ -22114,5 +22114,5 @@ function h141g06TypedTestMapLocals (content: string): string {
             edits.push ({ 'start': declStart, 'end': declEnd, 'text': 'var ' + name + ' map[string]any = nil' });
         }
     }
-    return edits.length ? goChan3Splice (content, edits) : content;
+    return edits.length ? goTypedGvMapReads (goChan3Splice (content, edits)) : content;
 }
