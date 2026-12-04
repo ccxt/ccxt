@@ -24936,7 +24936,7 @@ function h145g06StrengthenMethodReturns (content: string): string {
             if (!/^\tvar fee any = nil$/m.test (body)) { continue; }
             body = body.replace (/^\tvar fee any = nil$/m, '\tvar fee map[string]any = nil');
         } else if ((recv === 'Htx') && (meth === 'GetUrlByMarketType')) {
-            if (!/^\tvar hostnameURL any = nil$/m.test (body) || !/^\tvar url any = nil$/m.test (body) || /\burlStr\b/.test (body)) { continue; }
+            if (!/^\tvar hostnameURL (?:any|\*string) = nil$/m.test (body) || !/^\tvar url any = nil$/m.test (body) || /\burlStr\b/.test (body)) { continue; }
             body = body
                 .replace (/^\tvar hostnameURL any = nil$/m, '\tvar hostnameURL *string = nil')
                 .replace (/^\tvar url any = nil$/m, '\tvar url *string = nil')
