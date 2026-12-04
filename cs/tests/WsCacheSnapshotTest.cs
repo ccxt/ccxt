@@ -42,7 +42,7 @@ public partial class BaseTest
             for (var round = 0; round < 20000 && !writer.IsCompleted; round++)
             {
                 exchange.filterBySinceLimit<object>(live, 1000, null, "timestamp", false);
-                exchange.filterBySymbolSinceLimit<object>(live, "BTC/USDT", 1000, null, "timestamp", false);
+                exchange.filterBySymbolSinceLimit<object>(live, "BTC/USDT", 1000, null, false);
                 var filtered = (IList<object>)exchange.filterByArray(live, "symbol", null, false);
                 var rows = live.ToArray();
                 for (var j = 0; j < rows.Length; j++)
