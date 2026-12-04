@@ -2960,6 +2960,12 @@ export default class binance extends Exchange {
                 }
             } else if ((symbol.indexOf ('-C') > -1) || (symbol.indexOf ('-P') > -1)) { // both exchange-id and unified symbols are supported this way regardless of the defaultType
                 return this.createExpiredOptionMarket (symbol);
+            } else {
+                // temporary support for old future formats
+                const futureSymbol = this.futureSymbolByLegacySymbol (symbol);
+                if (futureSymbol !== undefined) {
+                    return this.markets[futureSymbol];
+                }
             }
         }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
@@ -3822,7 +3828,13 @@ export default class binance extends Exchange {
             if (swap) {
                 symbol = base + '/' + quote + ':' + settle;
             } else if (future) {
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
+                let deliveryPrefix = '';
+                if ((contractType === 'CURRENT_QUARTER') || (contractType === 'NEXT_QUARTER') || (contractType === 'CURRENT_QUARTER_DELIVERING') || (contractType === 'NEXT_QUARTER_DELIVERING')) {
+                    deliveryPrefix = 'Q';
+                } else if (contractType === 'CURRENT_MONTH' || contractType === 'NEXT_MONTH') {
+                    deliveryPrefix = 'M';
+                }
+                symbol = base + '/' + quote + ':' + settle + '-' + deliveryPrefix + this.yymmdd (expiry);
             } else if (option) {
                 strike = this.numberToString (this.parseToNumeric (this.safeString (market, 'strikePrice')));
                 symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + '-' + strike + '-' + this.safeString (optionParts, 3);

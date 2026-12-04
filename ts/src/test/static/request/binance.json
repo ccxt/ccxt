@@ -4226,6 +4226,24 @@
         ],
         "fetchTicker": [
             {
+                "description": "old format",
+                "method": "fetchTicker",
+                "url": "https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT_270326",
+                "input": [
+                    "BTC/USDT:USDT-Q270326"
+                ],
+                "output": null
+            },
+            {
+                "description": "old format",
+                "method": "fetchTicker",
+                "url": "https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT_270326",
+                "input": [
+                    "BTC/USDT:USDT-270326"
+                ],
+                "output": null
+            },
+            {
                 "description": "Swap ticker",
                 "method": "fetchTicker",
                 "url": "https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT",
