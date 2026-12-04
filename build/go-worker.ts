@@ -609,7 +609,8 @@ function h144g05IsIntSumArg (go: any, expr: any, depth = 0): boolean {
         && (u.argumentExpression.text === 'v') && h144g05IsIdent(u.expression)) {
         const d = go.goSymbolValueDecl(u.expression);
         const init = h144g05Unwrap(d?.initializer);
-        if (h144g05IsThisCall(init) && (String(init.expression.name?.text ?? '') === 'ecdsa')) { return true; }
+        if ((h144g05IsThisCall(init) && (String(init.expression.name?.text ?? '') === 'ecdsa'))
+            || ((init?.kind === SyntaxKind.CallExpression) && h144g05IsIdent(init.expression) && (init.expression.text === 'ecdsa'))) { return true; }
     }
     if (h144g05IsIdent(u)) {
         const d = go.goSymbolValueDecl(u);
@@ -919,6 +920,12 @@ function h144g05NodeIsJsonOrigin (go: any, node: any, planCache: WeakMap<any, an
     if ((u.kind === SyntaxKind.ElementAccessExpression) && (u.argumentExpression?.kind === SyntaxKind.StringLiteral)
         && (u.argumentExpression.text === 'info') && h144g05ExprIsProvenMap(go, u.expression, planCache)) {
         return true;
+    }
+    if (h144g05IsThisCall(u)) {
+        const m = String(u.expression.name?.text ?? '');
+        if (((m === 'safeDict') || (m === 'safeDict2') || (m === 'safeDictN') || (m === 'safeList') || (m === 'safeList2') || (m === 'safeListN') || (m === 'safeValue') || (m === 'indexBy') || (m === 'toArray') || (m === 'infoDict') || (m === 'infoList')) && (u.arguments?.length >= 1)) {
+            return h144g05NodeIsJsonOrigin(go, u.arguments[0], planCache, depth + 1);
+        }
     }
     if (!h144g05IsIdent(u)) { return false; }
     const symDecl = go.goSymbolValueDecl(u);
@@ -1318,8 +1325,7 @@ function h144g05FormatExtRead (go: any, spec: any, varName: string, ind: string,
         const nextVar = h144g05FreshName(`${varName}Next`, avoid, varName);
         const noDefSpec = { ...spec, 'defKind': 'none', 'defText': '' };
         return [
-            `${ind}var ${nextVar} ${spec.goType}`,
-            h144g05FormatExtRead(go, noDefSpec, nextVar, ind, false, scope),
+            h144g05FormatExtRead(go, noDefSpec, nextVar, ind, true, scope),
             `${ind}if ${nextVar} != nil {`,
             `${inner}${varName} = ${nextVar}`,
             `${ind}}`,
@@ -1327,7 +1333,13 @@ function h144g05FormatExtRead (go: any, spec: any, varName: string, ind: string,
     }
     const lines: string[] = [];
     const castType = spec.goType;
-    if (declare) { lines.push(`${ind}var ${varName} ${castType}`); }
+    if (declare) {
+        lines.push(`${ind}var ${varName} ${castType}`);
+    } else {
+        const uncondOverwrite = (((spec.kind === 'safeDictMap') || (spec.kind === 'safeListMap')) && (spec.key.kind !== 'ptr'))
+            || (((spec.kind === 'safeDictSlice') || (spec.kind === 'safeListSlice')) && (spec.idx.kind === 'bounded'));
+        if (!uncondOverwrite) { lines.push(`${ind}${varName} = nil`); }
+    }
     if (spec.kind === 'safeDictNestedList0') {
         const tmp = h144g05FreshName('listVal', avoid, varName);
         if (spec.key.kind === 'ptr') {
@@ -1517,7 +1529,9 @@ export function installH144G05 (goTranspiler: any): void {
             if (uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n) || !h144g05SumUseIsSafe(go, n, n.parent))) {
                 return undefined;
             }
-            const allInt = init.arguments.every((a: any) => h144g05IsIntSumArg(go, a));
+            const intConsumer = uses.some((n: any) => (n.parent?.kind === SyntaxKind.CallExpression)
+                && h144g05IsThisCall(n.parent) && (n.parent.expression.name?.text === 'intToBase16'));
+            const allInt = intConsumer || init.arguments.every((a: any) => h144g05IsIntSumArg(go, a));
             const goType = allInt ? '*int64' : '*float64';
             const twin = allInt ? 'SumInt64' : 'SumFloat64';
             if (go.goTypeNameIsShadowed(scope, goType)) { return undefined; }
@@ -2163,6 +2177,58 @@ export function installH144G05 (goTranspiler: any): void {
                 }
             }
         }
-        return prev.call(this, node, identation);
+        const printed = prev.call(this, node, identation);
+        // Lower `this.handleDeltas(side, this.safeList(m, 'k', []))` when our typing turned `m` into a JSON-origin map[string]any.
+        if ((typeof printed === 'string') && printed.includes('this.SafeListSlice(')) {
+            const call = h144g05Unwrap(expr);
+            if (h144g05IsThisCall(call) && (call.expression.name?.text === 'handleDeltas') && (call.arguments?.length === 2)) {
+                const arg = h144g05Unwrap(call.arguments[1]);
+                if (h144g05IsThisCall(arg) && (arg.expression.name?.text === 'safeList') && (arg.arguments?.length === 3)
+                    && h144g05IsEmptyArrLit(arg.arguments[2])
+                    && (arg.arguments[1]?.kind === SyntaxKind.StringLiteral) && /^[A-Za-z0-9_.:-]+$/.test(arg.arguments[1].text)) {
+                    const recv = h144g05Unwrap(arg.arguments[0]);
+                    if (h144g05IsIdent(recv) && (h144g05IdentType(this, recv, planCache) === H144G05_MAP_TYPE)) {
+                        const rDecl = this.goSymbolValueDecl(recv);
+                        const scope = this.goEnclosingFunction(node);
+                        let jsonMapOk = h144g05NodeIsJsonOrigin(this, recv, planCache);
+                        if (!jsonMapOk && (rDecl?.kind === SyntaxKind.VariableDeclaration) && (scope !== undefined)) {
+                            const rInit = h144g05Unwrap(rDecl.initializer);
+                            const isJsonDictExpr = (e: any): boolean => {
+                                const u = h144g05Unwrap(e);
+                                if (h144g05IsEmptyObjLit(u) || h144g05NodeIsJsonOrigin(this, u, planCache)) { return true; }
+                                return h144g05IsThisCall(u) && ((u.expression.name?.text === 'safeDict') || (u.expression.name?.text === 'safeDict2') || (u.expression.name?.text === 'safeDictN'))
+                                    && (u.arguments?.length >= 1) && h144g05NodeIsJsonOrigin(this, u.arguments[0], planCache);
+                            };
+                            if (isJsonDictExpr(rInit)) {
+                                jsonMapOk = this.goScopeIdents(scope, recv.text).every((id: any) => {
+                                    if (id === rDecl.name) { return true; }
+                                    const p = id.parent;
+                                    if ((p?.kind === SyntaxKind.ElementAccessExpression) && (p.expression === id) && this.isGoElementAccessAssignmentTarget(p)) { return false; }
+                                    if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === id) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)) {
+                                        return isJsonDictExpr(p.right);
+                                    }
+                                    return true;
+                                });
+                            }
+                        }
+                        if (jsonMapOk) {
+                            const recvText = this.printNode(recv, 0).trim();
+                            const keyLit = JSON.stringify(arg.arguments[1].text);
+                            const wrap = `this.SafeListSlice(${recvText}, ${keyLit}, []any{})`;
+                            const at = printed.indexOf(wrap);
+                            if ((at >= 0) && (printed.indexOf(wrap, at + 1) < 0)) {
+                                const dName = h144g05FreshName(`deltas${this.getLineBasedSuffix(node)}`, scope ? scope.getText() : '', recvText);
+                                const ind = this.getIden(identation);
+                                const inner = this.getIden(identation + 1);
+                                const lineStart = printed.lastIndexOf('\n', at) + 1;
+                                const hoist = `${ind}var ${dName} []any\n${ind}${dName}, _ = ${recvText}[${keyLit}].([]any)\n${ind}if ${dName} == nil {\n${inner}${dName} = []any{}\n${ind}}\n`;
+                                return printed.substring(0, lineStart) + hoist + printed.substring(lineStart, at) + dName + printed.substring(at + wrap.length);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return printed;
     });
 }

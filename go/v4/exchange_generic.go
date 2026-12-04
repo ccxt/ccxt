@@ -447,6 +447,37 @@ func (this *BaseExchange) Sum(args ...any) any {
 	return res
 }
 
+func (this *BaseExchange) sumValues(a, b any) any {
+	a = derefScalar(a)
+	b = derefScalar(b)
+	if a == nil || b == nil {
+		return nil
+	}
+	if ai, ok := a.(int); ok {
+		if bi, ok := b.(int); ok {
+			return ai + bi
+		}
+	}
+	if ai, ok := a.(int64); ok {
+		if bi, ok := b.(int64); ok {
+			return ai + bi
+		}
+	}
+	af, errA := ToSafeFloat(a)
+	if errA != nil {
+		return nil
+	}
+	bf := math.NaN()
+	if f, err := ToSafeFloat(b); err == nil {
+		bf = f
+	}
+	res := af + bf
+	if res == math.Trunc(res) {
+		return int64(res)
+	}
+	return res
+}
+
 // SumInt64 is Sum narrowed to an integer result pointer (nil on nil/non-integral).
 func (this *BaseExchange) SumInt64(args ...any) *int64 {
 	switch v := this.Sum(args...).(type) {
@@ -477,35 +508,4 @@ func (this *BaseExchange) SumFloat64(args ...any) *float64 {
 		return &fv
 	}
 	return nil
-}
-
-func (this *BaseExchange) sumValues(a, b any) any {
-	a = derefScalar(a)
-	b = derefScalar(b)
-	if a == nil || b == nil {
-		return nil
-	}
-	if ai, ok := a.(int); ok {
-		if bi, ok := b.(int); ok {
-			return ai + bi
-		}
-	}
-	if ai, ok := a.(int64); ok {
-		if bi, ok := b.(int64); ok {
-			return ai + bi
-		}
-	}
-	af, errA := ToSafeFloat(a)
-	if errA != nil {
-		return nil
-	}
-	bf := math.NaN()
-	if f, err := ToSafeFloat(b); err == nil {
-		bf = f
-	}
-	res := af + bf
-	if res == math.Trunc(res) {
-		return int64(res)
-	}
-	return res
 }
