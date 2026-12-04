@@ -49,7 +49,7 @@ public final class Crypto {
     private static String toString(Object o) { return String.valueOf(o); }
     private static byte[] toUtf8(Object o) { return toString(o).getBytes(StandardCharsets.UTF_8); }
 
-    public static String binaryToHex(byte[] data) {
+    static String binaryToHex(byte[] data) {
         return java.util.HexFormat.of().formatHex(data);
     }
 
@@ -746,7 +746,7 @@ public final class Crypto {
     }
 
 
-    public static String ethGetAddressFromPrivateKey(Object privateKey) {
+    static String ethGetAddressFromPrivateKey(Object privateKey) {
         BigInteger priv = toPrivateKeyBigInt(privateKey);
 
         // Returns 40 hex chars, no 0x, lower-case
@@ -793,7 +793,7 @@ public final class Crypto {
     }
 
     // Optional: if you want checksummed output (EIP-55)
-    public static String ethGetChecksumAddressFromPrivateKey(Object privateKey) {
+    static String ethGetChecksumAddressFromPrivateKey(Object privateKey) {
         BigInteger priv = toPrivateKeyBigInt(privateKey);
         String lower = secp256k1EthAddress(priv);
         // EIP-55: uppercase hex digit i when nibble i of keccak256(lowercase address) >= 8

@@ -24,7 +24,7 @@ public class JsonHelper {
 
     // Doubles and floats print as JavaScript JSON.stringify prints them when the value
     // is whole (10.0 -> 10, 1e21 -> 1e+21) or not finite (null); fractions keep Jackson's form.
-    public static com.fasterxml.jackson.databind.module.SimpleModule jsNumberModule() {
+    static com.fasterxml.jackson.databind.module.SimpleModule jsNumberModule() {
         com.fasterxml.jackson.databind.module.SimpleModule m =
                 new com.fasterxml.jackson.databind.module.SimpleModule("JsWholeNumbers");
         com.fasterxml.jackson.databind.JsonSerializer<Number> ser =

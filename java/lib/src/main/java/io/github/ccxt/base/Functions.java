@@ -162,10 +162,6 @@ public final class Functions {
         return out;
     }
 
-    public static Object omit(Map<String, Object> a, String key) {
-        return omitMap(a, Collections.singletonList(key));
-    }
-
     // Map input: a fresh map without the keys (a String or a List of keys); null map or keys -> null
     public static Map<String, Object> omitMap(Map<String, Object> a, Object k) {
         if (a == null || k == null) return null;

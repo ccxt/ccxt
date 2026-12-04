@@ -175,7 +175,7 @@ public class WsClient {
     }
 
 
-    public static String getFormattedDate() {
+    private static String getFormattedDate() {
         DateTimeFormatter formatter =
                 DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
@@ -459,7 +459,7 @@ public class WsClient {
         }
     }
 
-    void onOpen() {
+    private void onOpen() {
         if (this.verbose) {
             System.out.println(getFormattedDate() + "WsClient connected: " + this.url);
         }
@@ -789,7 +789,7 @@ public class WsClient {
     // Note: Netty handles WebSocket frame aggregation before our handler sees frames,
     // so multi-frame deflate messages are already reassembled at this point.
 
-    static String decompressGzip(byte[] data) {
+    private static String decompressGzip(byte[] data) {
         try (ByteArrayInputStream bais = new ByteArrayInputStream(data);
              GZIPInputStream gis = new GZIPInputStream(bais)) {
             return new String(gis.readAllBytes(), StandardCharsets.UTF_8);
@@ -798,7 +798,7 @@ public class WsClient {
         }
     }
 
-    static String decompressDeflate(byte[] data) {
+    private static String decompressDeflate(byte[] data) {
         Inflater inflater = new Inflater(true); // raw deflate (no header)
         try {
             inflater.setInput(data);
@@ -817,11 +817,11 @@ public class WsClient {
         }
     }
 
-    static boolean looksLikeGzip(byte[] data) {
+    private static boolean looksLikeGzip(byte[] data) {
         return data.length >= 2 && (data[0] & 0xFF) == 0x1f && (data[1] & 0xFF) == 0x8b;
     }
 
-    static boolean looksLikeRawDeflate(byte[] data) {
+    private static boolean looksLikeRawDeflate(byte[] data) {
         if (data.length < 1) return false;
         int btype = (data[0] >> 1) & 0b11;
         return btype == 0b01 || btype == 0b10;
@@ -843,7 +843,7 @@ public class WsClient {
             this.wsClient = wsClient;
         }
 
-        ChannelFuture handshakeFuture() {
+        private ChannelFuture handshakeFuture() {
             return handshakePromise;
         }
 
