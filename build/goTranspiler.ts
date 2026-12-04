@@ -9928,9 +9928,9 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h145g01TypedChanRecvLocals (content) : content;
     content = path.endsWith ('.go') ? h145g02TypedRValuePass (content) : content;
     content = path.endsWith ('.go') ? h145g04TypedChanAndTupleLocals (content) : content;
-    content = path.endsWith ('.go') ? h145g02WrapLongLines (content) : content;
     content = path.endsWith ('.go') ? h145g05TypedGoChanLocals (content) : content;
     content = path.endsWith ('.go') ? h145g06TypedGoLocals (path, content) : content;
+    content = path.endsWith ('.go') ? h145g02WrapLongLines (content) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
