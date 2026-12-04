@@ -88,6 +88,8 @@ import { installJavaH144J05SafeAndContainerLocals } from './java-local-types.js'
 import { installJavaH144J06NullZeroAndTernaryLocals } from './java-local-types.js';
 // ---- H145-J02: Java remaining blob typing hooks
 import { installJavaH145J02BlobTyping } from './java-local-types.js';
+// ---- H145-J03: Java untyped ternary & guarded-index concrete locals
+import { installJavaH145J03TernaryAndGuardedIndexLocals } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1106,6 +1108,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH144J05SafeAndContainerLocals,
     installJavaH144J06NullZeroAndTernaryLocals,
     installJavaH145J02BlobTyping,
+    installJavaH145J03TernaryAndGuardedIndexLocals,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
