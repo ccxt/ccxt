@@ -763,6 +763,22 @@ public partial class BaseExchange
             }
             return defaultValue;
         }
+        if (obj is DepositAddress depositAddress)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "currency" && !string.IsNullOrEmpty(depositAddress.currency)) return depositAddress.currency;
+                if (k == "network" && !string.IsNullOrEmpty(depositAddress.network)) return depositAddress.network;
+                if (k == "address" && !string.IsNullOrEmpty(depositAddress.address)) return depositAddress.address;
+                if (k == "tag" && !string.IsNullOrEmpty(depositAddress.tag)) return depositAddress.tag;
+                if (k == "note" && !string.IsNullOrEmpty(depositAddress.note)) return depositAddress.note;
+                if (k == "info" && depositAddress.info != null) return depositAddress.info;
+            }
+            return defaultValue;
+        }
 
         return defaultValue;
     }

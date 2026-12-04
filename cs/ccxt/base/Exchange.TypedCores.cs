@@ -39,38 +39,9 @@ public partial class BaseExchange
         return value is Balances ? (Balances)value : new Balances(value);
     }
 
-    public static Conversion ToConversion(object value)
-    {
-        return value is Conversion ? (Conversion)value : new Conversion(value);
-    }
-
     public static DepositAddress ToDepositAddress(object value)
     {
         return value is DepositAddress ? (DepositAddress)value : new DepositAddress(value);
-    }
-
-    public static List<DepositAddress> ToDepositAddressList(object values)
-    {
-        if (values == null)
-        {
-            return null;
-        }
-        if (values is List<DepositAddress>)
-        {
-            return (List<DepositAddress>)values;
-        }
-        var rows = (IList<object>)values;
-        var result = new List<DepositAddress>(rows.Count);
-        foreach (var row in rows)
-        {
-            result.Add(row is DepositAddress ? (DepositAddress)row : new DepositAddress(row));
-        }
-        return result;
-    }
-
-    public static DepositWithdrawFees ToDepositWithdrawFees(object value)
-    {
-        return value is DepositWithdrawFees ? (DepositWithdrawFees)value : new DepositWithdrawFees(value);
     }
 
     public static List<FundingHistory> ToFundingHistoryList(object values)
@@ -164,11 +135,6 @@ public partial class BaseExchange
         return result;
     }
 
-    public static LongShortRatio ToLongShortRatio(object value)
-    {
-        return value is LongShortRatio ? (LongShortRatio)value : new LongShortRatio(value);
-    }
-
     public static List<MarketInterface> ToMarketInterfaceList(object values)
     {
         if (values == null)
@@ -260,11 +226,6 @@ public partial class BaseExchange
         return result;
     }
 
-    public static PredictionOrder ToPredictionOrder(object value)
-    {
-        return value is PredictionOrder ? (PredictionOrder)value : new PredictionOrder(value);
-    }
-
     public static List<PredictionOrder> ToPredictionOrderList(object values)
     {
         if (values == null)
@@ -280,25 +241,6 @@ public partial class BaseExchange
         foreach (var row in rows)
         {
             result.Add(row is PredictionOrder ? (PredictionOrder)row : new PredictionOrder(row));
-        }
-        return result;
-    }
-
-    public static List<PredictionTrade> ToPredictionTradeList(object values)
-    {
-        if (values == null)
-        {
-            return null;
-        }
-        if (values is List<PredictionTrade>)
-        {
-            return (List<PredictionTrade>)values;
-        }
-        var rows = (IList<object>)values;
-        var result = new List<PredictionTrade>(rows.Count);
-        foreach (var row in rows)
-        {
-            result.Add(row is PredictionTrade ? (PredictionTrade)row : new PredictionTrade(row));
         }
         return result;
     }

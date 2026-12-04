@@ -859,6 +859,9 @@ Object.assign (CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION, {
     'unsubscribeRequest': 'Dictionary<string, object>',
     'parseSxbetTickersByHash': 'Dictionary<string, object>',
     'parseSxbetV3Position': 'Dictionary<string, object>',
+    'parseTradeTx': 'Dictionary<string, object>',
+    'parseSxbetV3Fill': 'Dictionary<string, object>',
+    'parseSxbetV3PublicTrade': 'Dictionary<string, object>',
 });
 // single-declaration venue helpers whose every return is a dict/list literal, a typed local or a tabled call (safeOutcome), so the by-declaration proof retypes them and their obje...
 Object.assign (CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION, {
