@@ -218,7 +218,7 @@ public partial class BaseExchange
         var proxy = this.getWsProxy(result);
         return this.clients.GetOrAdd(url, (url) =>
         {
-            object ws = this.safeValue(this.options, "ws", new Dictionary<string, object>() { });
+            IDictionary<string, object> ws = this.safeDict(this.options, "ws", new Dictionary<string, object>() { });
             var wsOptions = this.safeValue(ws, "options", new Dictionary<string, object>() { });
             wsOptions = this.deepExtend(this.streaming, wsOptions);
             var keepAliveValue = this.safeInteger(wsOptions, "keepAlive", 30000) ?? 30000;
@@ -382,8 +382,8 @@ public partial class Exchange
             (client).reject(new ExchangeError(this.id + " loadOrderBook() orderbook is not initiated"), messageHash);
             return;
         }
-        object maxRetries = this.handleOption("watchOrderBook", "snapshotMaxRetries", 3);
-        Int64 maxTries = Convert.ToInt64(maxRetries);
+        Int64? maxRetries = this.handleOptionInteger("watchOrderBook", "snapshotMaxRetries", 3);
+        Int64 maxTries = maxRetries ?? 3;
         int tries = 0;
         Exception error = null;
         try

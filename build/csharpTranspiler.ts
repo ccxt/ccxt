@@ -37,7 +37,7 @@ const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path) : content); }
+function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path)) : content); }
 // on windows the URL pathname keeps a leading '/' before the drive letter
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
 // the index where the bracket group opened at `from` closes, walking by `step` (-1 walks back from a closer); characters in `quotes` start a literal skipped up to its matching quo...
@@ -11141,4 +11141,31 @@ function h142C05AfterTuple (content: string, path: string): string {
         }
     }
     return lines.join ('\n');
+}
+// ---- H144-C06: restore multi-line layout on struct/dict returns flattened by collectReturnStatement ----
+function h144C06RestoreMultilineReturns (content: string): string {
+    if (!content.includes ('new Dictionary<string, object>() {   ')) { return content; }
+    return content.split ('\n').map ((line) => {
+        if (line.length <= 400 || !line.trimStart ().startsWith ('return ') || !line.includes ('new Dictionary<string, object>() {   ')) {
+            return line;
+        }
+        let out = '';
+        let inStr = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inStr) {
+                out += ch;
+                if (ch === '\\' && i + 1 < line.length) { out += line[++i]; continue; }
+                if (ch === '"') { inStr = false; }
+                continue;
+            }
+            if (ch === '"') { inStr = true; out += ch; continue; }
+            if (ch === ' ' && out.length > 0 && (out[out.length - 1] === '{' || out[out.length - 1] === ',') && line.startsWith ('        ', i + 1)) {
+                out += '\n';
+                continue;
+            }
+            out += ch;
+        }
+        return out;
+    }).join ('\n');
 }
