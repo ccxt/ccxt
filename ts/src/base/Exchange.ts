@@ -7815,30 +7815,40 @@ export class BaseExchange {
                     return market;
                 }
             }
-            // temporary support for old futures
-            if (symbol.indexOf ('-') >= 0) {
-                const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ' ];
-                for (let i = 0; i < futureTypes.length; i++) {
-                    const typeString = '-' + futureTypes[i];
-                    // if requested symbol is correct format (i.e. A/B:C-Wxxxxxx) then skip
-                    if (symbol.indexOf (typeString) < 0) {
-                        continue;
-                    }
-                    // replace  A/B:C-xxxxxx  into  A/B:C-Wxxxxxx
-                    const replaceWhat = '-';
-                    const replaceWith = '-' + typeString;
-                    const symbolToCheck = symbol.replace (replaceWhat, replaceWith);
-                    // check if A/B:C-Wxxxxxx exist
-                    if (symbolToCheck in markets) {
-                        return markets[symbolToCheck];
-                    }
-                }
-            }
             return marketsList[0];
         } else if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-'))) {
             return this.createExpiredOptionMarket (symbol);
-        }
+        } else {
+            // temporary support for old future formats
+            const possibleFutureMarket = this.futureMarketBySymbol (symbol);
+            if (possibleFutureMarket !== undefined) {
+                return possibleFutureMarket as MarketInterface;
+            }
+        } 
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
+    }
+
+    futureMarketBySymbol (symbol: string): any {
+        if (this.markets === undefined) {
+            throw new ExchangeError (this.id + ' markets not loaded');
+        }
+        if (symbol.indexOf ('-2') >= 0) {
+            // temporary support for old future format (eg. -260101)
+            const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
+            for (let j = 0; j < futureTypes.length; j++) {
+                const typeString = '-' + futureTypes[j] + '2'; // eg. -W20260101
+                // only continue if requested symbol does not have that format
+                if (symbol.indexOf (typeString) < 0) {
+                    // replace X/Y:Z-2.....  into X/Y:Z-W2.....
+                    const symbolToCheck = symbol.replace ('-2', typeString);
+                    // check if X/Y:Z-W2..... exists
+                    if (symbolToCheck in this.markets) {
+                        return this.markets[symbolToCheck];
+                    }
+                }
+            }
+        }
+        return undefined;
     }
 
     createExpiredOptionMarket (symbol: string): MarketInterface {

@@ -2960,6 +2960,12 @@ export default class binance extends Exchange {
                 }
             } else if ((symbol.indexOf ('-C') > -1) || (symbol.indexOf ('-P') > -1)) { // both exchange-id and unified symbols are supported this way regardless of the defaultType
                 return this.createExpiredOptionMarket (symbol);
+            } else {
+                // temporary support for old future formats
+                const possibleFutureMarket = this.futureMarketBySymbol (symbol);
+                if (possibleFutureMarket !== undefined) {
+                    return possibleFutureMarket as MarketInterface;
+                }
             }
         }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
