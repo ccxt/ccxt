@@ -2,7 +2,7 @@
 // safeXxx, JSON round-trip) without needing any transpiled exchanges.
 
 use ccxt::value::{
-    Value, safe_string, safe_number, safe_integer, deep_extend,
+    Value, safe_string, safe_number, safe_integer,
 };
 
 use ccxt::precise::Precise;
@@ -135,7 +135,7 @@ fn test_deep_extend() -> Result<(), String> {
     inner_b.insert("added".to_string(), Value::Int(99));    // merges into y
     b.insert("y".to_string(), Value::Map(inner_b));
 
-    let out = deep_extend(Value::Map(a), Value::Map(b));
+    let out = ccxt::exchange::Exchange::new(None).deep_extend(Value::Map(a), &[Value::Map(b)]);
     let out_map = out.as_map().ok_or("deep_extend should be map")?;
     assert_true!(out_map.get("x") == Some(&Value::Int(2)), "deep_extend override");
     let y = out_map.get("y").and_then(Value::as_map).ok_or("y should be map")?;

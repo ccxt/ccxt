@@ -634,7 +634,7 @@ impl From<Option<&crate::types::Currency>> for Value {
     fn from(c: Option<&crate::types::Currency>) -> Self { c.map(|c| &c.raw).cloned().unwrap_or_default() }
 }
 
-/// Extra operands of `extend` / `deep_extend`: a `Value` slice, or a dict local lent by reference.
+/// Extra operands of map merge methods: a `Value` slice, or a dict local lent by reference.
 pub trait MergeOperands {
     fn for_each_map(self, f: impl FnMut(&HashMap<String, Value>));
     fn for_each_operand(self, f: impl FnMut(Value));
@@ -794,23 +794,6 @@ pub fn safe_integer(obj: &Value, key: &str, default: Option<i64>) -> Option<i64>
         Value::Float(f) => Some(f as i64),
         Value::Str(s)   => s.parse::<i64>().ok().or(default),
         _               => default,
-    }
-}
-
-/// Recursively merges `src` into `dst`.
-/// For map/map overlaps the source fields win (deep extend).
-pub fn deep_extend(dst: Value, src: Value) -> Value {
-    match (dst, src) {
-        (Value::Dict(mut d), Value::Dict(s)) => {
-            let dm = Arc::make_mut(&mut d);
-            let sm = Arc::try_unwrap(s).unwrap_or_else(|arc| (*arc).clone());
-            for (k, v) in sm {
-                let entry = dm.shift_remove(&k).unwrap_or(Value::Null);
-                dm.insert(k, deep_extend(entry, v));
-            }
-            Value::Dict(d)
-        }
-        (_, src) => src,
     }
 }
 

@@ -2067,9 +2067,22 @@ impl Exchange {
     }
 
     pub fn deep_extend(&self, a: impl Into<Value>, optional_args: impl crate::value::MergeOperands) -> Value {
-        let mut current: Value = a.into();
+        fn merge(dst: Value, src: Value) -> Value {
+            match (dst, src) {
+                (Value::Dict(mut d), Value::Dict(s)) => {
+                    let dm = Arc::make_mut(&mut d);
+                    for (k, v) in Arc::unwrap_or_clone(s) {
+                        let entry = dm.shift_remove(&k).unwrap_or(Value::Null);
+                        dm.insert(k, merge(entry, v));
+                    }
+                    Value::Dict(d)
+                }
+                (_, src) => src,
+            }
+        }
+        let mut current = a.into();
         optional_args.for_each_operand(|extra| {
-            current = crate::value::deep_extend(std::mem::take(&mut current), extra);
+            current = merge(std::mem::take(&mut current), extra);
         });
         current
     }
