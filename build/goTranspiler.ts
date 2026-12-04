@@ -23119,6 +23119,7 @@ function h145g06StrengthenedMethods (): Record<string, Record<string, string>> {
         'Hyperliquid': { 'ActionHash': '[]byte', 'OutcomeEncoding': 'int64' },
         'Opinion': { 'OpinionOutcomeByMarketIdSide': 'map[string]any' },
         'Upbit': { 'CalcOrderPrice': '*string' },
+        'Nado': { 'CreateOrderAppendix': '*string' },
         'Hibachi': { 'OrderMessage': '[]byte' },
         'Predictfun': { 'OutcomeForToken': 'map[string]any' },
         'Limitless': { 'GetOutcomeBySlugAndLabel': 'map[string]any' },
@@ -23187,6 +23188,7 @@ function h145g06CallReturnTypes (): Record<string, string> {
         'OutcomeForToken': 'map[string]any',
         'GetOutcomeBySlugAndLabel': 'map[string]any',
         'OrderMessage': '[]byte',
+        'CreateOrderAppendix': '*string',
     };
 }
 
@@ -23262,6 +23264,9 @@ function h145g06StrengthenMethodReturns (content: string): string {
         } else if ((recv === 'Binance') && (meth === 'GetStockUnifiedSymbol')) {
             if (!/^\treturn \*stockSymbol \+ "\/" \+ quote$/m.test (body) || /\bres\b/.test (body)) { continue; }
             body = body.replace (/^(\t)return (\*stockSymbol \+ "\/" \+ quote)$/m, '$1res := $2\n$1return &res');
+        } else if ((recv === 'Nado') && (meth === 'CreateOrderAppendix')) {
+            if (!/^\tvar appendix any = "1"(?: \/\/[^\n]*)?$/m.test (body) || /\bappendixStr\b/.test (body)) { continue; }
+            body = body.replace (/^(\t)var appendix any = "1"([^\n]*)$/m, '$1appendixStr := "1"$2\n$1var appendix *string = &appendixStr');
         }
         const newHeader = lines[fn.open].replace (/\) any \{$/, ') ' + retType + ' {');
         const bodyLines = body.split ('\n');
@@ -23486,8 +23491,8 @@ function h145g06TypedGoLocals (path: string, content: string): string {
                     return undefined;
                 }
                 if (targetType === '*string') {
-                    if (/^(?:Precise\.String\w+|this\.SafeString\w*|this\.FromE[pnvr]|this\.FixCommaNumber|this\.GetExtendedStarkAmount|this\.GetExtendedDomainHash|this\.GetUrlByMarketType|this\.CalcOrderPrice)\(/.test (em)) { return 'exact'; }
-                    if (/^"(?:[^"\\]|\\.)*"$/.test (er) || /^this\.CreateOrderAppendix\(/.test (em)) { return 'wrap-string'; }
+                    if (/^(?:Precise\.String\w+|this\.SafeString\w*|this\.FromE[pnvr]|this\.FixCommaNumber|this\.GetExtendedStarkAmount|this\.GetExtendedDomainHash|this\.GetUrlByMarketType|this\.CalcOrderPrice|this\.CreateOrderAppendix)\(/.test (em)) { return 'exact'; }
+                    if (/^"(?:[^"\\]|\\.)*"$/.test (er)) { return 'wrap-string'; }
                     return undefined;
                 }
                 if (targetType === 'string') {
