@@ -1469,6 +1469,7 @@ export function installH144G05 (goTranspiler: any): void {
     const futureDecls = new WeakSet<any>();
     const arrayCacheDecls = new WeakSet<any>();
     const orderbookSideDecls = new WeakSet<any>();
+    const printedMapDecls = new WeakSet<any>();
     const methodLookupPlans = new WeakMap<any, any>();
     let suppressGetGoLocalType = false;
 
@@ -2070,6 +2071,9 @@ export function installH144G05 (goTranspiler: any): void {
             suppressGetGoLocalType = false;
         }
         if ((typeof printed !== 'string') || !printed.startsWith(`${ind}var ${v} any =`)) {
+            if ((typeof printed === 'string') && printed.startsWith(`${ind}var ${v} map[string]any`)) {
+                printedMapDecls.add(declaration);
+            }
             return printed;
         }
         const plan = planForDecl(this, declaration);
@@ -2187,8 +2191,8 @@ export function installH144G05 (goTranspiler: any): void {
                     && h144g05IsEmptyArrLit(arg.arguments[2])
                     && (arg.arguments[1]?.kind === SyntaxKind.StringLiteral) && /^[A-Za-z0-9_.:-]+$/.test(arg.arguments[1].text)) {
                     const recv = h144g05Unwrap(arg.arguments[0]);
-                    if (h144g05IsIdent(recv) && (h144g05IdentType(this, recv, planCache) === H144G05_MAP_TYPE)) {
-                        const rDecl = this.goSymbolValueDecl(recv);
+                    const rDecl = h144g05IsIdent(recv) ? this.goSymbolValueDecl(recv) : undefined;
+                    if (h144g05IsIdent(recv) && ((h144g05IdentType(this, recv, planCache) === H144G05_MAP_TYPE) || ((rDecl !== undefined) && printedMapDecls.has(rDecl)))) {
                         const scope = this.goEnclosingFunction(node);
                         let jsonMapOk = h144g05NodeIsJsonOrigin(this, recv, planCache);
                         if (!jsonMapOk && (rDecl?.kind === SyntaxKind.VariableDeclaration) && (scope !== undefined)) {
