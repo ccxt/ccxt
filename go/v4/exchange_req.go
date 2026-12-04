@@ -125,7 +125,6 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 
 		}
 
-
 		// check content type for multipart/form-data, used in lighter
 		for k, v := range headersStrMap {
 			lk := strings.ToLower(k)

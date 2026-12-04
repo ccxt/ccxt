@@ -90,16 +90,16 @@ type Client struct {
 	ConnectionTimeout     any   // e.g. *time.Timer or context.CancelFunc
 	Verbose               bool  // default false
 	DecompressBinary      bool
-	IsMock                bool                                      // static ws tests: transport is stubbed, sends are recorded
-	MockSentMessages      []any                                     // frames recorded in mock mode; read via MockSent
-	mockSentMu            sync.Mutex                                // guards MockSentMessages: each send records on its own goroutine
-	ConnectionTimer       any                                       // e.g. *time.Timer or custom timer
-	MaxPingPongMisses     any                                       // int or counter type
-	PingInterval          any                                       // time.Duration recommended
-	ConnectionEstablished any                                       // signal or state variable
+	IsMock                bool       // static ws tests: transport is stubbed, sends are recorded
+	MockSentMessages      []any      // frames recorded in mock mode; read via MockSent
+	mockSentMu            sync.Mutex // guards MockSentMessages: each send records on its own goroutine
+	ConnectionTimer       any        // e.g. *time.Timer or custom timer
+	MaxPingPongMisses     any        // int or counter type
+	PingInterval          any        // time.Duration recommended
+	ConnectionEstablished any        // signal or state variable
 	Gunzip                bool
 	Inflate               bool
-	URL                   string                                    // URL string
+	URL                   string // URL string
 	IsConnected           bool
 	OnConnectedCallback   func(client ClientInterface, message any) // callback function signature - adjust as needed
 	OnMessageCallback     func(client any, message any)             // example callback with message
