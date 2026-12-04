@@ -178,6 +178,35 @@ public partial class BaseExchange
         return results;
     }
 
+    public List<T> filterBySymbolsSinceLimit<T>(IList<T> array, IList<object> symbols = null, Int64? since = null, Int64? limit = null, bool? tail = null) where T : struct
+    {
+        tail ??= false;
+        IList<T> snapshot = (array is ccxt.pro.SlimConcurrentList<T> live) ? live.ToArray() : array;
+        List<T> result = this.filterByArrayPositions(snapshot, "symbol", symbols);
+        return this.filterBySinceLimit(result, since, limit, "timestamp", tail);
+    }
+
+    public List<T> filterBySymbol<T>(IList<T> objects, string? symbol = null) where T : struct
+    {
+        if (objects == null)
+            return new List<T>();
+        if (symbol == null)
+            return objects is List<T> typed ? typed : new List<T>(objects);
+        return this.filterBy(objects, "symbol", symbol);
+    }
+
+    public List<object> getListFromObjectValues<T>(IList<T> objects, string key) where T : struct
+    {
+        var results = new List<object>();
+        if (objects == null)
+            return results;
+        for (int i = 0; i < objects.Count; i++)
+        {
+            results.Add(SafeValue(objects[i], key));
+        }
+        return results;
+    }
+
     public string? selectNetworkKeyFromNetworks<T>(object currencyCode, object networkCode, IDictionary<string, T> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null) where T : struct
     {
         var keysOnly = new Dictionary<string, object>();
