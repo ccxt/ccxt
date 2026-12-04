@@ -10453,7 +10453,7 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
                     for (let j = b[0] + 1; j < b[1] - 2; j++) {
                         if (lines[j].trim () === 'List<object> orders = this.parseSxbetCancelResponse(response);'
                             && lines[j + 1].trim () === 'IDictionary<string, object> first = this.safeDict(orders, 0);'
-                            && lines[j + 2].trim () === 'return ccxt.BaseExchange.ToPredictionOrder(first);') {
+                            && (lines[j + 2].trim () === 'return ccxt.BaseExchange.ToPredictionOrder(first);' || lines[j + 2].trim () === 'return new ccxt.PredictionOrder(first);')) {
                             lines[j] = '        List<ccxt.PredictionOrder> orders = this.parseSxbetCancelResponse(response);';
                             lines.splice (j + 1, 2, '        return (orders != null && orders.Count > 0) ? orders[0] : new ccxt.PredictionOrder(new Dictionary<string, object>() {});');
                             break;
