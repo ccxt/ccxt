@@ -555,13 +555,21 @@ func DetypeForComparison(value any) any {
 		return ccxt.CurrenciesToMap(curs)
 	}
 	if ohlcvs, isOhlcvs := value.(map[string]map[string][]ccxt.OHLCV); isOhlcvs {
-		return ccxt.OHLCVForSymbolsMapToMap(ohlcvs)
+		return DetypeForComparison(ccxt.OHLCVForSymbolsMapToMap(ohlcvs))
 	}
 	rv := reflect.ValueOf(value)
 	if toList, isList := detypedLists[rv.Type()]; isList && !rv.IsNil() {
-		return toList(value)
+		return DetypeForComparison(toList(value))
 	}
 	switch rv.Kind() {
+	case reflect.Ptr:
+		if rv.IsNil() {
+			return nil
+		}
+		if rv.Elem().Kind() == reflect.Struct && !detypedStructs[rv.Elem().Type()] {
+			return value
+		}
+		return DetypeForComparison(rv.Elem().Interface())
 	case reflect.Struct:
 		if !detypedStructs[rv.Type()] {
 			return value
@@ -624,7 +632,7 @@ func DetypeForComparison(value any) any {
 		}
 		return out
 	case reflect.Slice:
-		if k := rv.Type().Elem().Kind(); rv.IsNil() || (k != reflect.Struct && k != reflect.Interface && k != reflect.Map && k != reflect.String) {
+		if k := rv.Type().Elem().Kind(); rv.IsNil() || (k != reflect.Struct && k != reflect.Interface && k != reflect.Map && k != reflect.String && k != reflect.Ptr) {
 			return value
 		}
 		out := make([]any, rv.Len())
