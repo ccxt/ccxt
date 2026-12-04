@@ -380,7 +380,7 @@ type ICoreExchange interface {
 	Omit(a any, parameters ...any) any
 	OmitDict(a map[string]any, parameters ...any) map[string]any
 	CheckProxyUrlSettings(optionalArgs ...any) any
-	CheckProxySettings(optionalArgs ...any) any
+	CheckProxySettings(optionalArgs ...any) []any
 	IsTickPrecision() bool
 	SetProperty(obj any, property any, defaultValue any)
 	Capitalize(value any) string

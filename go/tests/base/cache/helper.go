@@ -100,10 +100,6 @@ func Assert(a bool) {
 	base.Assert(a)
 }
 
-func GetValue(collection any, key any) any {
-	return base.GetValue(collection, key)
-}
-
 func IsEqual(a any, b any) bool {
 	return base.IsEqual(a, b)
 }
