@@ -119,7 +119,7 @@ export function setupCsharpPrinter (transpiler: Transpiler) {
     installH141C02TestTyping (transpiler); // concrete test-harness typing for add, inOp, and getArrayLength
     installH142C01TestTyping (transpiler); // direct Exchange.* and native test-harness lowering
     installH142C02TestTyping (transpiler); // concrete test-harness typing for isTrue, getArrayLength, and getValue
-    installH143C05TestTyping (transpiler); // crypto static lowering, JToken deep equals, and final getArrayLength typing
+    installH143C05TestTyping (transpiler); // crypto static lowering, JsonNode deep equals, and final getArrayLength typing
 }
 // bare helper calls whose hand-written C# signature returns `bool` and whose printed form IS that call: `static bool isEqual / isTrue` (Exchange.TranspileHelpers.cs), `bool inOp` ...
 const CSHARP_BOOLEAN_RETURN_CALLS = new Set ([ 'isEqual', 'isTrue', 'inOp' ]);

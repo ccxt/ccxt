@@ -19983,7 +19983,7 @@ export function installH142C02TestTyping (transpiler) {
     }
 }
 
-// ---- H143-C05: test-tier crypto static lowering, JToken deep equals, and final getArrayLength typing ----
+// ---- H143-C05: test-tier crypto static lowering, JsonNode deep equals, and final getArrayLength typing ----
 const H143C05_CRYPTO_ALGOS = new Set ([ 'sha1', 'sha256', 'md5', 'secp256k1' ]);
 const H143C05_TEST_PARAM_TYPES = {
     'testOHLCV': { 3: 'IList<object>' },
@@ -20170,7 +20170,7 @@ export function installH143C05TestTyping (transpiler) {
             if (h143C05IsEqualsCall (csharp, node)) {
                 const left = csharp.printNode (node.arguments[0], 0).trim ();
                 const right = csharp.printNode (node.arguments[1], 0).trim ();
-                return `${csharp.getIden (identation)}Newtonsoft.Json.Linq.JToken.DeepEquals(Newtonsoft.Json.Linq.JToken.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(${left})), Newtonsoft.Json.Linq.JToken.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(${right})))`;
+                return `${csharp.getIden (identation)}System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(${left}), System.Text.Json.JsonSerializer.SerializeToNode(${right}))`;
             }
             const args = node.arguments ?? [];
             if (node.expression?.kind === ts.SyntaxKind.Identifier && node.expression.text === 'ioFileRead'
