@@ -829,15 +829,15 @@ impl Apex {
         }
         }
         let symboltimeframestoredVariable: Vec<Value> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Some(&std::sync::Arc::new(rawHashes)), &[&Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
-        let symbol: Value = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
-        let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let symbol: Option<String> = symboltimeframestoredVariable.get(0).and_then(Value::as_str).map(str::to_owned);
+        let timeframe: Option<String> = symboltimeframestoredVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = stored.get_limit(symbol.as_str(), limit);
+            limitResolved = stored.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(Value::from(&symbol), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -1294,7 +1294,7 @@ impl Apex {
         m.insert("httpMethod".to_string(), Value::from(http_method));
         m.insert("requestPath".to_string(), Value::from(request_path));
         m.insert("apiKey".to_string(), Value::from(&self.apiKey));
-        m.insert("passphrase".to_string(), self.password.clone());
+        m.insert("passphrase".to_string(), Value::from(self.password.as_str()));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("signature".to_string(), Value::from(signature));
     m

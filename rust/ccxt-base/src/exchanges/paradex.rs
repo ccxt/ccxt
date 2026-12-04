@@ -236,13 +236,13 @@ impl crate::exchange::DerivedExchange for Paradex {
         let average: Option<String> = self.omit_zero(self.safe_string_k(order, "avg_fill_price", &[]));
         let remaining: Option<String> = self.omit_zero(self.safe_string_k(order, "remaining_size", &[]));
         let triggerPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "trigger_price", &[]));
-        let mut stopLossPrice: Option<String> = None;
-        let mut takeProfitPrice: Option<String> = None;
+        let mut stopLossPrice: Option<&str> = None;
+        let mut takeProfitPrice: Option<&str> = None;
         if (orderType.is_some()) {
             if orderType.as_deref().unwrap_or_default().contains("STOP_LOSS") {
-                stopLossPrice = triggerPrice.clone();
+                stopLossPrice = triggerPrice.as_deref();
             }  else if orderType.as_deref().unwrap_or_default().contains("TAKE_PROFIT") {
-                takeProfitPrice = triggerPrice.clone();
+                takeProfitPrice = triggerPrice.as_deref();
             }
         }
         let timeInForce: Option<String> = self.parse_time_in_force(self.safe_string_k(order, "instruction", &[]).as_str());
@@ -272,9 +272,9 @@ impl crate::exchange::DerivedExchange for Paradex {
         m.insert("reduceOnly".to_string(), reduceOnly.map(Value::from).unwrap_or(Value::Null));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
-        m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takeProfitPrice".to_string(), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("stopLossPrice".to_string(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
+        m.insert("triggerPrice".to_string(), Value::from(triggerPrice.as_deref()));
+        m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice));
+        m.insert("stopLossPrice".to_string(), Value::from(stopLossPrice));
         m.insert("average".to_string(), average.map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
         m.insert("filled".to_string(), Value::Null);
@@ -2747,10 +2747,10 @@ impl Paradex {
         if (since.is_some()) {
             std::sync::Arc::make_mut(&mut requestUntil).insert("start_at".into(), Value::from(since));
             // the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
-            let barWindowEnd: Value = Value::from((if let (Some(__m0), Some(__m1)) = (self.parse_to_int(&Value::from(since)), ((if let Some(__l) = windowLength { Some(__l - 1) } else { None }))) { Some((__m0 + __m1)) } else { None }));
-            let clampedEndAt: Value = self.safe_integer_k(&requestUntil, "end_at", &[barWindowEnd.clone()]);
-            if !hasEnd || (clampedEndAt.as_f64().unwrap_or(f64::NAN) > barWindowEnd.as_f64().unwrap_or(f64::NAN)) {
-                std::sync::Arc::make_mut(&mut requestUntil).insert("end_at".into(), barWindowEnd);
+            let barWindowEnd: Option<i64> = (if let (Some(__m0), Some(__m1)) = (self.parse_to_int(&Value::from(since)), ((if let Some(__l) = windowLength { Some(__l - 1) } else { None }))) { Some((__m0 + __m1)) } else { None });
+            let clampedEndAt: Option<i64> = self.safe_integer_k(&requestUntil, "end_at", &[Value::from(barWindowEnd)]).as_i64();
+            if !hasEnd || (clampedEndAt.map_or(f64::NAN, |__n| __n as f64) > barWindowEnd.map_or(f64::NAN, |__n| __n as f64)) {
+                std::sync::Arc::make_mut(&mut requestUntil).insert("end_at".into(), Value::from(barWindowEnd));
             }
         }  else {
             let endAtRaw: Option<i64> = self.safe_integer_k(&requestUntil, "end_at", &[Value::Int(self.milliseconds())]).as_i64();
@@ -3121,7 +3121,7 @@ impl Paradex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -4180,7 +4180,7 @@ impl Paradex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4422,7 +4422,7 @@ impl Paradex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4710,7 +4710,7 @@ impl Paradex {
         m.insert("allKinds".to_string(), Value::Bool(true));
     m
 })]);
-            let transactions: crate::value::List = self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&code, &Value::from(since), &Value::Null, &__ws_arg_24, &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
+            let transactions: crate::value::List = self.fetch_paginated_call_cursor("fetchDeposits", &[&code, &Value::from(since), &Value::Null, &__ws_arg_24, &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
             let transactionsOfKind: crate::value::List = self.filter_transactions_by_kind(Value::from(&transactions), "DEPOSIT");
             return Value::Arr(self.filter_by_since_limit(&transactionsOfKind, since, limit, &[]));
         }
@@ -4812,7 +4812,7 @@ impl Paradex {
         m.insert("allKinds".to_string(), Value::Bool(true));
     m
 })]);
-            let transactions: crate::value::List = self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&code, &Value::from(since), &Value::Null, &__ws_arg_26, &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
+            let transactions: crate::value::List = self.fetch_paginated_call_cursor("fetchWithdrawals", &[&code, &Value::from(since), &Value::Null, &__ws_arg_26, &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
             let transactionsOfKind: crate::value::List = self.filter_transactions_by_kind(Value::from(&transactions), "WITHDRAWAL");
             return Value::Arr(self.filter_by_since_limit(&transactionsOfKind, since, limit, &[]));
         }
@@ -4908,7 +4908,7 @@ impl Paradex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchTransfers".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchTransfers", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -5572,7 +5572,7 @@ impl Paradex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -5690,7 +5690,7 @@ impl Paradex {
                 m
             })]);
             // the cursor helper returns the newest rows first, the limit is applied once they are oldest first
-            let pages: crate::value::List = self.fetch_paginated_call_cursor(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::Null, &Value::Dict(paramsEndAt), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(5000)]).await;
+            let pages: crate::value::List = self.fetch_paginated_call_cursor("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::Null, &Value::Dict(paramsEndAt), &Value::Str("next".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(5000)]).await;
             let sortedPages: Value = self.sort_by(Value::from(&pages), Value::Str("timestamp".into()), &[]);
             return Value::Arr(self.filter_by_since_limit(sortedPages, since, limit, &[]));
         }
@@ -5712,10 +5712,10 @@ impl Paradex {
             std::sync::Arc::make_mut(&mut requestUntil).insert("start_at".into(), Value::from(since));
             // a page holds the newest rows of its range, so a range wider than one page would return the latest
             // rows and skip since, the range is cut to one page of rows from since
-            let pageWindowEnd: Value = Value::from((if let (Some(__m0), Some(__m1)) = (self.parse_to_int(&Value::from(since)), ((if let Some(__l) = pageSize { Some(__l * rowSpacing) } else { None }))) { Some((__m0 + __m1)) } else { None }));
-            let pageEndAt: Value = self.safe_integer_k(&requestUntil, "end_at", &[pageWindowEnd.clone()]);
-            if (self.safe_integer_k(&requestUntil, "end_at", &[]) == Value::Null) || (pageEndAt.as_f64().unwrap_or(f64::NAN) > pageWindowEnd.as_f64().unwrap_or(f64::NAN)) {
-                std::sync::Arc::make_mut(&mut requestUntil).insert("end_at".into(), pageWindowEnd);
+            let pageWindowEnd: Option<i64> = (if let (Some(__m0), Some(__m1)) = (self.parse_to_int(&Value::from(since)), ((if let Some(__l) = pageSize { Some(__l * rowSpacing) } else { None }))) { Some((__m0 + __m1)) } else { None });
+            let pageEndAt: Option<i64> = self.safe_integer_k(&requestUntil, "end_at", &[Value::from(pageWindowEnd)]).as_i64();
+            if (self.safe_integer_k(&requestUntil, "end_at", &[]) == Value::Null) || (pageEndAt.map_or(f64::NAN, |__n| __n as f64) > pageWindowEnd.map_or(f64::NAN, |__n| __n as f64)) {
+                std::sync::Arc::make_mut(&mut requestUntil).insert("end_at".into(), Value::from(pageWindowEnd));
             }
         }
         let __ws_arg_39 = self.extend(requestUntil, &[&paramsUntil]);

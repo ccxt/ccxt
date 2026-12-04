@@ -567,7 +567,7 @@ impl crate::exchange::DerivedExchange for Upbit {
         }
         let mut url: String = self.implode_params(baseApiUrl.map(Value::from).unwrap_or(Value::Null), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("hostname".to_string(), self.hostname.clone());
+        m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
     m
 }));
         url.push_str(&format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "/", self.version).into()), "/").into()), self.implode_params(Value::from(path), &params)));
@@ -1825,8 +1825,8 @@ impl Upbit {
                 promises.push(self.call_method(Value::Str("public_get_ticker".into()), &[&__ws_arg_4]).await);
             }
             }
-            let responses: Value = Value::from(promises);
-            tickers = self.arrays_concat(responses);
+            let responses: crate::value::List = std::sync::Arc::new(promises);
+            tickers = self.arrays_concat(Value::from(&responses));
         }
         return self.parse_tickers(&tickers, &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null

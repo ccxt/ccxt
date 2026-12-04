@@ -605,7 +605,7 @@ impl crate::exchange::DerivedExchange for Bittrade {
         }
         url = format!("{}{}", self.implode_params(baseApiUrl.map(Value::from).unwrap_or(Value::Null), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("hostname".to_string(), self.hostname.clone());
+        m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
     m
 })), url);
         let mut headersResult: Option<crate::value::Dict> = requestHeaders;
@@ -1740,7 +1740,7 @@ impl Bittrade {
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();
-        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), precision.get("cost").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), precision.get("cost").cloned().unwrap_or(Value::Null), &[Value::from(self.precisionMode.as_i64())]).as_str().map(str::to_owned);
 }
 
 /*

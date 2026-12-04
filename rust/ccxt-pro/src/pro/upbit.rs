@@ -169,15 +169,15 @@ impl Upbit {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut symbolsNormalized: Value = Value::from(&self.symbols);
+        let mut symbolsNormalized: Option<crate::value::List> = Some(std::sync::Arc::clone(&self.symbols));
         let mut requestedSymbols: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         if (requestedSymbols.is_some()) {
-            symbolsNormalized = requestedSymbols.map_or(Value::Null, Value::Arr);
+            symbolsNormalized = requestedSymbols;
         }
-        let marketIds: Option<crate::value::List> = self.market_ids(symbolsNormalized.as_array());
+        let marketIds: Option<crate::value::List> = self.market_ids(symbolsNormalized.as_deref());
         let url: String = self.implode_params(self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[]), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("hostname".to_string(), self.hostname.clone());
+        m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
     m
 }));
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_str()));
@@ -193,7 +193,7 @@ impl Upbit {
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbolsNormalized.len() as i64) } {
+            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbolsNormalized.as_deref().map_or(0, Vec::len) as i64) } {
             let marketId: String = self.safe_string(&marketIds, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let symbol: String = self.safe_string(&symbolsNormalized, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), ":").into()), symbol);
@@ -639,18 +639,18 @@ impl Upbit {
             m
         });
         let mut messageHashResolved: String = messageHash.to_string();
-        let mut channelKey: Value = Value::from(channel);
+        let mut channelKey: String = channel.to_string();
         if (symbol.is_some()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
             let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let symbolResolved: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             request.insert("codes".into(), self.market_ids(Some(&vec![Value::from(symbolResolved.as_str())])).map_or(Value::Null, Value::Arr));
             messageHashResolved = format!("{}{}", Value::Str(format!("{}{}", Value::from(messageHash), ":").into()), symbolResolved);
-            channelKey = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), ":").into()), symbolResolved).into());
+            channelKey = format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), ":").into()), symbolResolved);
         }
         let url: String = format!("{}{}", self.implode_params(self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[]), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("hostname".to_string(), self.hostname.clone());
+        m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
     m
 })), Value::Str("/private".into()));
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_str()));
@@ -663,9 +663,9 @@ impl Upbit {
             let m = indexmap::IndexMap::new();
             m
         })]);
-        let isNewChannel: bool = !(matches!((&subscriptions, &channelKey), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref())));
+        let isNewChannel: bool = !(matches!((&subscriptions, &Value::from(channelKey.as_str())), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref())));
         if isNewChannel {
-            client.set_subscription_field(&mut subscriptions, &channelKey, Value::Map(request));
+            client.set_subscription_field(&mut subscriptions, &Value::from(channelKey.as_str()), Value::Map(request));
         }
         // Build subscription message with all requested private channels
         // Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]

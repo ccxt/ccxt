@@ -429,15 +429,15 @@ impl Luno {
         m.insert("symbol".to_string(), symbol);
         m.insert("bids".to_string(), self.sort_by(Value::Arr(bids), Value::Int(0), &[Value::Bool(true)]));
         m.insert("asks".to_string(), self.sort_by(Value::Arr(asks), Value::Int(0), &[]));
-        m.insert("timestamp".to_string(), timestamp.clone());
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
+        let __dt = self.iso8601(&timestamp);
+        m.insert("timestamp".to_string(), timestamp);
+        m.insert("datetime".to_string(), __dt);
         m.insert("nonce".to_string(), Value::Null);
     m
 });
 }
 
     pub fn parse_order_book_bids_asks(&self, bidasks: impl Into<crate::Value>, optional_args: &[Value]) -> crate::value::List {
-        let bidasks: Value = bidasks.into();
         let priceKey = get_arg(optional_args, 0, Value::Str("price".into()));
         let amountKey = get_arg(optional_args, 1, Value::Str("volume".into()));
         let thirdKey = get_arg(optional_args, 2, Value::Int(2));

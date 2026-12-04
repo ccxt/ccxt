@@ -585,12 +585,13 @@ impl crate::exchange::DerivedExchange for Gate {
         amount = self.safe_string2_opt(order, Value::Str("amount".into()), Value::Str("size".into()), &[&amount]);
         side = self.safe_string_k_opt(order, "side", &[&side]);
         price = self.safe_string_k_opt(order, "price", &[&price]);
-        let mut remainingString: Option<String> = self.safe_string_k_opt(order, "left", &[]);
+        let __remainingString_buf: Option<String> = self.safe_string_k_opt(order, "left", &[]);
+        let mut remainingString: Option<&str> = __remainingString_buf.as_deref();
         let mut cost: Option<String> = self.safe_string_k_opt(order, "filled_total", &[]);
         let triggerPrice: Option<f64> = self.safe_number_k(&trigger, "price", &[]).as_f64();
         let mut average: Option<f64> = self.safe_number2(order, Value::Str("avg_deal_price".into()), Value::Str("fill_price".into()), &[]).as_f64();
         if (triggerPrice.is_some()) && (triggerPrice != Some(0.0)) {
-            remainingString = amount.clone();
+            remainingString = amount.as_deref();
             cost = Some("0".to_string());
         }
         if (contract.is_some()) && (contract.as_deref() != Some("")) {
@@ -662,14 +663,14 @@ impl crate::exchange::DerivedExchange for Gate {
         let numFeeCurrencies: i64 = fees.len() as i64;
         let multipleFeeCurrencies: bool = numFeeCurrencies > 1;
         let status: Option<String> = self.parse_order_status(rawStatus.as_deref());
-        let mut remaining: Option<String> = crate::precise::Precise::stringAbs(&remainingString).as_str().map(str::to_owned);
+        let mut remaining: Option<String> = crate::precise::Precise::stringAbs(&Value::from(remainingString)).as_str().map(str::to_owned);
         // handle spot market buy
         let account: Option<String> = self.safe_string_k_opt(order, "account", &[]); // using this instead of market type because of the conflicting ids
         if (account.as_deref() == Some("spot")) || (account.as_deref() == Some("unified")) {
             let averageString: Option<String> = self.safe_string_k_opt(order, "avg_deal_price", &[]);
             average = self.parse_number(Value::from(averageString.as_deref()), &[]).as_f64();
             if (type_var.as_deref() == Some("market")) && (side.as_deref() == Some("buy")) {
-                remaining = crate::precise::Precise::stringDiv(&remainingString, &averageString).as_str().map(str::to_owned);
+                remaining = crate::precise::Precise::stringDiv(&Value::from(remainingString), &averageString).as_str().map(str::to_owned);
                 price = None; // arrives as 0
                 cost = amount.clone();
                 amount = crate::precise::Precise::stringDiv(&amount, &averageString).as_str().map(str::to_owned);
@@ -1595,7 +1596,7 @@ impl crate::exchange::DerivedExchange for Gate {
         if !(matches!(&info, Value::Arr(_))) {
             return Some(self.parse_emulated_leverage_tiers(info.clone(), market));
         }
-        let mut minNotional: Value = Value::Int(0);
+        let mut minNotional: Option<f64> = Some(0.0);
         let mut tiers: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -1608,14 +1609,14 @@ impl crate::exchange::DerivedExchange for Gate {
                     m.insert("tier".to_string(), Value::Int((i + 1)));
                     m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
                     m.insert("currency".to_string(), self.safe_string_k(&market, "settle", &[]));
-                    m.insert("minNotional".to_string(), minNotional);
+                    m.insert("minNotional".to_string(), Value::from(minNotional));
                     m.insert("maxNotional".to_string(), Value::from(maxNotional));
                     m.insert("maintenanceMarginRate".to_string(), self.safe_number_k(&item, "maintenance_rate", &[]));
                     m.insert("maxLeverage".to_string(), self.safe_number_k(&item, "leverage_max", &[]));
                     m.insert("info".to_string(), item.map_or(Value::Null, Value::Dict));
                 m
             }));
-            minNotional = Value::from(maxNotional);
+            minNotional = maxNotional;
         }
         }
         return Some(std::sync::Arc::new(tiers));
@@ -1987,7 +1988,7 @@ impl crate::exchange_generated::ExchangeBase for Gate {
                 "fetch_transaction_fees" => crate::types::IntoRaw::into_raw(self.fetch_transaction_fees(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_underlying_assets" => crate::Value::Arr(self.fetch_underlying_assets(&args[..].iter().collect::<Vec<_>>()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "get_margin_mode" => { let __t = self.get_margin_mode(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
+                "get_margin_mode" => { let __t = self.get_margin_mode(args.get(0).cloned().unwrap_or(crate::Value::Null), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
                 "get_settlement_currencies" => crate::Value::Arr(self.get_settlement_currencies(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref())),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
@@ -5222,8 +5223,8 @@ if _try_result.is_err() {
             }
         }
         }
-        let results: Value = Value::from(rawPromises);
-        return Value::Arr(self.arrays_concat(results));
+        let results: crate::value::List = std::sync::Arc::new(rawPromises);
+        return Value::Arr(self.arrays_concat(Value::from(&results)));
         Value::Null
         }).await?))
     }
@@ -5884,7 +5885,7 @@ if _try_result.is_err() {
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        let marginModequeryVariable = self.get_margin_mode(trigger.clone(), params);
+        let marginModequeryVariable = self.get_margin_mode(trigger.clone(), <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let marginMode: Option<String> = marginModequeryVariable.0.as_str().map(str::to_owned);
         let query: crate::value::Dict = marginModequeryVariable.1;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -5917,7 +5918,7 @@ if _try_result.is_err() {
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        let marginModequeryVariable = self.get_margin_mode(trigger.clone(), params);
+        let marginModequeryVariable = self.get_margin_mode(trigger.clone(), <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let marginMode: Option<String> = marginModequeryVariable.0.as_str().map(str::to_owned);
         let query: crate::value::Dict = marginModequeryVariable.1;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -5936,8 +5937,7 @@ if _try_result.is_err() {
         return (std::sync::Arc::new(request), query);
 }
 
-    pub fn get_margin_mode(&self, mut trigger: Value, params: impl Into<crate::Value>) -> (Value, crate::value::Dict) {
-        let params: Value = params.into();
+    pub fn get_margin_mode(&self, mut trigger: Value, params: Option<&crate::value::Dict>) -> (Value, crate::value::Dict) {
         /*
          * @ignore
          * @method
@@ -5948,8 +5948,8 @@ if _try_result.is_err() {
          * @returns The marginMode and the updated request params with marginMode removed, marginMode value is the value that can be read by the "account" property specified in gates api docs
          */
         let defaultMarginMode: String = self.safe_string_lower2(&self.options, Value::Str("defaultMarginMode".into()), Value::Str("marginMode".into()), &[Value::Str("spot".into())]).as_str().unwrap_or("spot").to_string(); // 'margin' is isolated margin on gate's api
-        let mut marginMode: Option<String> = self.safe_string_lower2_opt(&params, Value::Str("marginMode".into()), Value::Str("account".into()), &[Value::from(defaultMarginMode)]);
-        let paramsOmitted: crate::value::Dict = self.omit_t(params, &["marginMode", "account"], &[]);
+        let mut marginMode: Option<String> = self.safe_string_lower2_opt(params, Value::Str("marginMode".into()), Value::Str("account".into()), &[Value::from(defaultMarginMode)]);
+        let paramsOmitted: crate::value::Dict = self.omit_t(Value::from(params), &["marginMode", "account"], &[]);
         if (marginMode.as_deref() == Some("cross")) {
             marginMode = Some("cross_margin".to_string());
         }  else if (marginMode.as_deref() == Some("isolated")) {
@@ -6628,7 +6628,7 @@ if _try_result.is_err() {
         //         'with_id': true, // return order book ID
         //     }
         //
-        let requestqueryVariable = self.prepare_request(Some(&market), &[&Value::from((market).market_type.clone()), &Value::Dict(params)]);
+        let requestqueryVariable = self.prepare_request(Some(&market), &[&Value::from((market).market_type.as_str()), &Value::Dict(params)]);
         let mut request: crate::value::Dict = requestqueryVariable.0;
         let query: crate::value::Dict = requestqueryVariable.1;
         if (limit.is_some()) {
@@ -6931,7 +6931,7 @@ if _try_result.is_err() {
         let requestrequestParamsVariable = self.prepare_request(None, &[&Value::from(&type_var), &Value::Dict(query)]);
         let mut request: crate::value::Dict = requestrequestParamsVariable.0;
         let requestParams: crate::value::Dict = requestrequestParamsVariable.1;
-        let marginModerequestQueryVariable = self.get_margin_mode(Value::Bool(false), &requestParams);
+        let marginModerequestQueryVariable = self.get_margin_mode(Value::Bool(false), Some(&requestParams));
         let marginMode: Option<String> = marginModerequestQueryVariable.0.as_str().map(str::to_owned);
         let requestQuery: crate::value::Dict = marginModerequestQueryVariable.1;
         if (symbol.is_some()) {
@@ -7391,7 +7391,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(1000)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(1000)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if !(market).swap {
@@ -7476,7 +7476,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         //
@@ -7621,14 +7621,14 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut marginMode: Option<String> = None;
         let mut request: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut query: Value = Value::Null;
+        let mut query: Option<crate::value::Dict> = None;
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -7642,12 +7642,12 @@ if _try_result.is_err() {
         if contract {
             let mut contractQuery: Option<crate::value::Dict> = None;
             { let __destr_tmp = self.prepare_request(market.as_ref(), &[&Value::from(&type_var), &Value::from(&paramsMarketType)]); request = __destr_tmp.0; contractQuery = Some(__destr_tmp.1); }
-            query = (if (type_var.as_deref() == Some("option")) { self.omit(&contractQuery, Value::Str("order_id".into()), &[]) } else { Value::from(&contractQuery) });
+            query = (if (type_var.as_deref() == Some("option")) { self.omit_o(&contractQuery, Value::Str("order_id".into()), &[]) } else { contractQuery.as_ref().map(std::sync::Arc::clone) });
         }  else {
             if (market.is_some()) {
                 { let __d = &mut request; std::sync::Arc::make_mut(__d).insert("currency_pair".into(), crate::value::KeyRead::key_read(&&market, "id")); }; // Should always be set for non-trigger
             }
-            { let __destr_tmp = self.get_margin_mode(Value::Bool(false), &paramsMarketType); marginMode = __destr_tmp.0.as_str().map(str::to_owned); query = Value::Dict(__destr_tmp.1); }
+            { let __destr_tmp = self.get_margin_mode(Value::Bool(false), Some(&paramsMarketType)); marginMode = __destr_tmp.0.as_str().map(str::to_owned); query = Some(__destr_tmp.1); }
             { let __d = &mut request; std::sync::Arc::make_mut(__d).insert("account".into(), marginMode.map(Value::from).unwrap_or(Value::Null)); }
         }
         if (limit.is_some()) {
@@ -7670,7 +7670,7 @@ if _try_result.is_err() {
             let __ws_arg_43 = self.extend(&request, &[&query]);
             response = self.private_delivery_get_settle_my_trades(&[&__ws_arg_43]).await;
         }  else if (type_var.as_deref() == Some("option")) {
-            let __ws_arg_44 = self.extend(&request, &[query]);
+            let __ws_arg_44 = self.extend(&request, &[Value::from(&query)]);
             response = self.private_options_get_my_trades(&[&__ws_arg_44]).await;
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchMyTrades() not support this market type.")));
@@ -7711,7 +7711,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchDeposits".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchDeposits", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -7770,7 +7770,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchWithdrawals".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchWithdrawals", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -8189,7 +8189,7 @@ if _try_result.is_err() {
                 }
             }  else {
                 let mut marginMode: Value = Value::Null;
-                { let __destr_tmp = self.get_margin_mode(Value::Bool(false), &query); marginMode = __destr_tmp.0; query = __destr_tmp.1; }
+                { let __destr_tmp = self.get_margin_mode(Value::Bool(false), Some(&query)); marginMode = __destr_tmp.0; query = __destr_tmp.1; }
                 // spot order
                 request = ({
                     let mut m = indexmap::IndexMap::new();
@@ -8315,7 +8315,7 @@ if _try_result.is_err() {
                 // spot conditional order
                 let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "createOrder");
                 let mut marginMode: Value = Value::Null;
-                { let __destr_tmp = self.get_margin_mode(Value::Bool(true), &query); marginMode = __destr_tmp.0; query = __destr_tmp.1; }
+                { let __destr_tmp = self.get_margin_mode(Value::Bool(true), Some(&query)); marginMode = __destr_tmp.0; query = __destr_tmp.1; }
                 if (timeInForce.is_none()) {
                     timeInForce = Some("gtc".to_string());
                 }
@@ -8719,7 +8719,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let until: Option<i64> = self.safe_integer_k(&paramsPaginate, "until", &[]).as_i64();
         let mut market: Option<crate::types::Market> = None;
@@ -8769,43 +8769,43 @@ if _try_result.is_err() {
         let type_var: Option<String> = type_varparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.1;
         let spot: bool = (type_var.as_deref() == Some("spot")) || (type_var.as_deref() == Some("margin"));
-        let mut request: Value = Value::Map({
+        let mut request: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut query: Value = Value::Map({
+        let mut query: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
-        { let __destr_tmp = if spot { self.multi_order_spot_prepare_request(market.as_ref(), &[&trigger.map_or(Value::Null, Value::Bool), &Value::from(&paramsMarketType)]) } else { self.prepare_request(market.as_ref(), &[&type_var.map(Value::from).unwrap_or(Value::Null), &Value::from(&paramsMarketType)]) }; request = Value::Dict(__destr_tmp.0); query = Value::Dict(__destr_tmp.1); }
+        { let __destr_tmp = if spot { self.multi_order_spot_prepare_request(market.as_ref(), &[&trigger.map_or(Value::Null, Value::Bool), &Value::from(&paramsMarketType)]) } else { self.prepare_request(market.as_ref(), &[&type_var.map(Value::from).unwrap_or(Value::Null), &Value::from(&paramsMarketType)]) }; request = __destr_tmp.0; query = __destr_tmp.1; }
         if spot && (trigger == Some(true)) {
-            request = self.omit(request, Value::Str("account".into()), &[]);
+            request = self.omit_t(&request, Value::Str("account".into()), &[]);
         }
         let mut requestStatus: Option<String> = status.map(str::to_owned);
         if (status == Some("closed")) {
             requestStatus = Some("finished".to_string());
         }
-        if let Value::Dict(__rda) = &mut request { std::sync::Arc::make_mut(__rda).insert("status".to_string(), requestStatus.map(Value::from).unwrap_or(Value::Null)); }
+        { let __rda = &mut request; std::sync::Arc::make_mut(__rda).insert("status".to_string(), requestStatus.map(Value::from).unwrap_or(Value::Null)); }
         if (limit.is_some()) {
-            if let Value::Dict(__rda) = &mut request { std::sync::Arc::make_mut(__rda).insert("limit".to_string(), Value::from(limit)); }
+            { let __rda = &mut request; std::sync::Arc::make_mut(__rda).insert("limit".to_string(), Value::from(limit)); }
         }
         if spot {
             if (since.is_some()) {
-                if let Value::Dict(__rda) = &mut request { std::sync::Arc::make_mut(__rda).insert("from".to_string(), Value::from(self.parse_to_int((match ((Value::from(since)).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })))); }
+                { let __rda = &mut request; std::sync::Arc::make_mut(__rda).insert("from".to_string(), Value::from(self.parse_to_int((match ((Value::from(since)).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })))); }
             }
             let until: Option<i64> = self.safe_integer_k(&query, "until", &[]).as_i64();
             if (until.is_some()) {
-                query = self.omit(query, Value::Str("until".into()), &[]);
-                if let Value::Dict(__rda) = &mut request { std::sync::Arc::make_mut(__rda).insert("to".to_string(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None }))))); }
+                query = self.omit_t(&query, Value::Str("until".into()), &[]);
+                { let __rda = &mut request; std::sync::Arc::make_mut(__rda).insert("to".to_string(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None }))))); }
             }
         }
-        let lastIdfinalParamsVariable = self.handle_param_string2(query, Value::Str("lastId".into()), Value::Str("last_id".into()), &[]);
+        let lastIdfinalParamsVariable = self.handle_param_string2(Value::from(&query), Value::Str("lastId".into()), Value::Str("last_id".into()), &[]);
         let lastId: Option<String> = lastIdfinalParamsVariable.0.as_str().map(str::to_owned);
         let finalParams: crate::value::Dict = lastIdfinalParamsVariable.1;
         if (lastId.is_some()) {
-            if let Value::Dict(__rda) = &mut request { std::sync::Arc::make_mut(__rda).insert("last_id".to_string(), lastId.map(Value::from).unwrap_or(Value::Null)); }
+            { let __rda = &mut request; std::sync::Arc::make_mut(__rda).insert("last_id".to_string(), lastId.map(Value::from).unwrap_or(Value::Null)); }
         }
-        return (if let Value::Dict(__d) = request { __d } else { Default::default() }, finalParams);
+        return (std::sync::Arc::clone(&request), finalParams);
 }
 
     pub async fn fetch_orders_by_status(&mut self, status: &str, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, optional_args: &[Value]) -> crate::value::List {
@@ -9013,7 +9013,7 @@ if _try_result.is_err() {
         //         }
         //     ]
         //
-        let mut result: Option<crate::value::List> = response.clone();
+        let mut result: Option<crate::value::List> = response.as_ref().map(std::sync::Arc::clone);
         if openSpotOrders {
             let mut spotResult: crate::value::List = std::sync::Arc::new(Vec::new());
             {
@@ -9491,7 +9491,7 @@ if _try_result.is_err() {
         if !(market).contract {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchPosition() supports contract markets only")));
         }
-        let requestparamsValueVariable = self.prepare_request(Some(&market), &[&Value::from((market).market_type.clone()), &Value::Dict(params)]);
+        let requestparamsValueVariable = self.prepare_request(Some(&market), &[&Value::from((market).market_type.as_str()), &Value::Dict(params)]);
         let request: crate::value::Dict = requestparamsValueVariable.0;
         let paramsValue: crate::value::Dict = requestparamsValueVariable.1;
         let extendedRequest: crate::value::Dict = self.extend_t(request, &[&paramsValue]);
@@ -9850,7 +9850,7 @@ if _try_result.is_err() {
         let initialMarginUnit: Option<String> = crate::precise::Precise::stringDiv(&Value::Str("1".into()), &leverageMax).as_str().map(str::to_owned);
         let mut maintenanceMarginRate: Option<String> = maintenanceMarginUnit.clone();
         let mut initialMarginRatio: Option<String> = initialMarginUnit.clone();
-        let mut floor: Value = Value::Str("0".into());
+        let mut floor: Option<String> = Some("0".to_string());
         let mut tiers: Vec<Value> = Vec::new();
         while crate::precise::Precise::stringLt(&floor, &riskLimitMax).as_bool() == Some(true) {
             let cap: Option<String> = crate::precise::Precise::stringAdd(&floor, &riskLimitStep).as_str().map(str::to_owned);
@@ -9859,7 +9859,7 @@ if _try_result.is_err() {
                     m.insert("tier".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&cap, &riskLimitStep), &[]));
                     m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Null, Value::Str("contract".into())]));
                     m.insert("currency".to_string(), self.safe_string_k(&market, "settle", &[]));
-                    m.insert("minNotional".to_string(), self.parse_number(floor, &[]));
+                    m.insert("minNotional".to_string(), self.parse_number(&floor, &[]));
                     m.insert("maxNotional".to_string(), self.parse_number(Value::from(cap.as_deref()), &[]));
                     m.insert("maintenanceMarginRate".to_string(), self.parse_number(Value::from(maintenanceMarginRate.as_deref()), &[]));
                     m.insert("maxLeverage".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&Value::Str("1".into()), &initialMarginRatio), &[]));
@@ -9868,7 +9868,7 @@ if _try_result.is_err() {
             }));
             maintenanceMarginRate = crate::precise::Precise::stringAdd(&maintenanceMarginRate, &maintenanceMarginUnit).as_str().map(str::to_owned);
             initialMarginRatio = crate::precise::Precise::stringAdd(&initialMarginRatio, &initialMarginUnit).as_str().map(str::to_owned);
-            floor = cap.map(Value::from).unwrap_or(Value::Null);
+            floor = cap.as_deref().map(str::to_owned);
         }
         return std::sync::Arc::new(tiers);
 
@@ -10643,7 +10643,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut currency: Option<crate::types::Currency> = None;
         let mut response: Option<crate::value::List> = None;

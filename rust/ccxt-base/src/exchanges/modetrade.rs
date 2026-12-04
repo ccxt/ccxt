@@ -530,7 +530,7 @@ impl crate::exchange::DerivedExchange for Modetrade {
         //         }
         //
         let symbol: Option<String> = self.safe_string_k_opt(fundingRate, "symbol", &[]);
-        let marketValue: Value = (if (symbol.is_none()) { crate::Value::from(market) } else { crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::market(self, symbol.as_deref().unwrap_or_default())) });
+        let marketValue: Option<crate::types::Market> = (if (symbol.is_none()) { market.cloned() } else { Some(<Self as crate::exchange_generated::ExchangeBase>::market(self, symbol.as_deref().unwrap_or_default()).unwrap_or_else(|__e| panic!("{}", __e))) });
         let nextFundingTimestamp: Option<i64> = self.safe_integer_k(fundingRate, "next_funding_time", &[]).as_i64();
         let estFundingRateTimestamp: Option<i64> = self.safe_integer_k(fundingRate, "est_funding_rate_timestamp", &[]).as_i64();
         let lastFundingRateTimestamp: Option<i64> = self.safe_integer_k(fundingRate, "last_funding_rate_timestamp", &[]).as_i64();
@@ -814,7 +814,7 @@ impl crate::exchange::DerivedExchange for Modetrade {
         let timestamp: Option<i64> = self.safe_integer_k(income, "updated_time", &[]).as_i64();
         let rate: Option<f64> = self.safe_number_k(income, "funding_rate", &[]).as_f64();
         let paymentType: Option<String> = self.safe_string_k_opt(income, "payment_type", &[]);
-        amount = (if (paymentType.as_deref() == Some("Pay")) { crate::precise::Precise::stringNeg(&amount).as_str().map(str::to_owned) } else { amount.clone() });
+        if (paymentType.as_deref() == Some("Pay")) { amount = crate::precise::Precise::stringNeg(&amount).as_str().map(str::to_owned); }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(income));
@@ -905,14 +905,14 @@ impl crate::exchange::DerivedExchange for Modetrade {
             }
             let ts: String = format!("{}", <Self as crate::exchange_generated::ExchangeBase>::nonce(self));
             url.push_str(&pathWithParams);
-            let mut apiKey: Value = Value::from(&self.apiKey);
+            let mut apiKey: Option<String> = self.apiKey.as_deref().map(str::to_owned);
             if !self.apiKey.as_deref().unwrap_or("").contains("ed25519:") {
-                apiKey = Value::Str(format!("{}{}", "ed25519:", self.apiKey.as_deref().unwrap_or("null")).into());
+                apiKey = Some(format!("{}{}", "ed25519:", self.apiKey.as_deref().unwrap_or("null")));
             }
             let mut signedHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("orderly-account-id".to_string(), self.accountId.clone());
-                    m.insert("orderly-key".to_string(), apiKey);
+                    m.insert("orderly-key".to_string(), Value::from(&apiKey));
                     m.insert("orderly-timestamp".to_string(), Value::from(ts.as_str()));
                 m
             });
@@ -2592,7 +2592,7 @@ impl Modetrade {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(25)]).await;
+            return self.fetch_paginated_call_incremental("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(25)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -2601,7 +2601,7 @@ impl Modetrade {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
+            symbolResolved = Some((market).symbol);
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
         }
         if (since.is_some()) {
@@ -2895,7 +2895,7 @@ impl Modetrade {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
+            return self.fetch_paginated_call_incremental("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3927,7 +3927,7 @@ impl Modetrade {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_incremental("fetchOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::from(maxLimit)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4183,7 +4183,7 @@ impl Modetrade {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
+            return self.fetch_paginated_call_incremental("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();

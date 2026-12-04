@@ -470,12 +470,13 @@ impl crate::exchange::DerivedExchange for Bithumb {
             }
         }
         let amount: Option<String> = self.fix_comma_number(self.safe_string_n(order, Value::from(vec![Value::Str("order_qty".into()), Value::Str("units".into()), Value::Str("volume".into())]), &[]));
-        let mut remaining: Option<String> = self.fix_comma_number(self.safe_string2(order, Value::Str("units_remaining".into()), Value::Str("remaining_volume".into()), &[]));
+        let __remaining_buf: Option<String> = self.fix_comma_number(self.safe_string2(order, Value::Str("units_remaining".into()), Value::Str("remaining_volume".into()), &[]));
+        let mut remaining: Option<&str> = __remaining_buf.as_deref();
         if (remaining.is_none()) {
             if (status.as_deref() == Some("closed")) {
-                remaining = Some("0".to_string());
+                remaining = Some("0");
             }  else if (status.as_deref() != Some("canceled")) {
-                remaining = amount.clone();
+                remaining = amount.as_deref();
             }
         }
         let mut symbol: Option<String> = None;
@@ -529,11 +530,11 @@ impl crate::exchange::DerivedExchange for Bithumb {
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
         m.insert("triggerPrice".to_string(), Value::Null);
-        m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
+        m.insert("amount".to_string(), Value::from(amount.as_deref()));
         m.insert("cost".to_string(), Value::Null);
         m.insert("average".to_string(), self.safe_number_k(order, "avg_trade_price", &[]));
         m.insert("filled".to_string(), Value::Null);
-        m.insert("remaining".to_string(), remaining.map(Value::from).unwrap_or(Value::Null));
+        m.insert("remaining".to_string(), Value::from(remaining));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
         m.insert("trades".to_string(), Value::Arr(rawTrades));
@@ -2329,12 +2330,9 @@ impl Bithumb {
                 while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (quotes.len() as i64) } {
                 let quote: Option<String> = Some(quotes.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
-                let data: indexmap::IndexMap<String, Value> = self.safe_dict_k(&response, "data", &[Value::Map({
-                    let m = indexmap::IndexMap::new();
-                    m
-                })]).as_map().cloned().unwrap_or_default();
+                let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
                 let timestamp: Option<i64> = self.safe_integer_k(&data, "date", &[]).as_i64();
-                let tickers: crate::value::Dict = self.omit_t(Value::Map(data.clone()), Value::Str("date".into()), &[]);
+                let tickers: crate::value::Dict = self.omit_t(&data, Value::Str("date".into()), &[]);
                 let currencyIds: Vec<&str> = Some(tickers.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
                 {
                                         let mut j: i64 = 0;
@@ -2658,11 +2656,11 @@ impl Bithumb {
         if (limit.is_some()) {
             request.insert("count".into(), Value::from(limit));
         }
-        let mut data: Value = Value::from(vec![]);
+        let mut data: crate::value::List = std::sync::Arc::new(vec![]);
         if (generation == Some(2)) {
             request.insert("market".into(), self.get_gen2_market_id(Some(&market)).map(Value::from).unwrap_or(Value::Null));
             let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsGeneration]);
-            let response: Value = self.call_method(Value::Str("public_get_v1_trades_ticks".into()), &[&__ws_arg_16]).await;
+            let response: crate::value::List = self.call_method_as::<crate::value::List>("public_get_v1_trades_ticks", &[&__ws_arg_16]).await.unwrap_or_default();
             //
             //     [
             //         {
@@ -2679,7 +2677,7 @@ impl Bithumb {
             //         }
             //     ]
             //
-            data = response;
+            data = std::sync::Arc::clone(&response);
         }  else {
             request.insert("baseId".into(), Value::from((market).base_id.as_deref()));
             request.insert("quoteId".into(), Value::from((market).quote_id.as_deref()));
@@ -2699,9 +2697,9 @@ impl Bithumb {
             //         ]
             //     }
             //
-            data = self.safe_list_k(&response, "data", &[Value::from(vec![])]);
+            data = self.safe_list_k_t(&response, "data");
         }
-        return Value::Arr(self.parse_trades(data, Some(&market), &[&Value::from(since), &Value::from(limit)]));
+        return Value::Arr(self.parse_trades(Value::from(&data), Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -3185,7 +3183,7 @@ impl Bithumb {
                 //         "trades": []
                 //     }
                 //
-                data = response.clone();
+                data = response.as_ref().map(std::sync::Arc::clone);
             }
         }  else {
             if (symbol == Value::Null) {

@@ -620,17 +620,18 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         let currencyId: Option<String> = self.get_currency_id_from_transaction(Value::from(transaction));
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), currency);
         let feeCost: Option<String> = self.safe_string_k_opt(transaction, "fee", &[]);
-        let mut feeCurrency: Option<String> = None;
+        let mut __feeCurrency_buf: Option<String> = None;
+        let mut feeCurrency: Option<&str> = None;
         let mut amount: Option<String> = None;
         let transactionAmount: Option<String> = self.safe_string_k_opt(transaction, "amount", &[]);
         if (transactionAmount.is_some()) {
             amount = transactionAmount;
         }  else if (currency.is_some()) {
             amount = self.safe_string_opt(transaction, crate::value::KeyRead::key_read(&currency, "id"), &[]);
-            feeCurrency = self.safe_string_k_opt(&currency, "code", &[]);
+            { __feeCurrency_buf = self.safe_string_k_opt(&currency, "code", &[]); feeCurrency = __feeCurrency_buf.as_deref(); }
         }  else if (code.is_some()) && (currencyId.is_some()) {
             amount = self.safe_string_opt(transaction, currencyId.map(Value::from).unwrap_or(Value::Null), &[]);
-            feeCurrency = code.clone();
+            feeCurrency = code.as_deref();
         }
         if (amount.is_some()) {
             // withdrawals have a negative amount
@@ -676,7 +677,7 @@ impl crate::exchange::DerivedExchange for Bitstamp {
         if (feeCost.is_some()) {
             fee = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("currency".to_string(), feeCurrency.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("currency".to_string(), Value::from(feeCurrency));
                     m.insert("cost".to_string(), feeCost.map(Value::from).unwrap_or(Value::Null));
                     m.insert("rate".to_string(), Value::Null);
                 m
@@ -2693,7 +2694,7 @@ impl Bitstamp {
             if (base.is_none()) || (quote.is_none()) {
                 continue;
             }
-            let mut settleId: Option<String> = None;
+            let mut settleId: Option<&str> = None;
             let marketTypeRaw: Option<String> = self.safe_string_k_opt(&market, "market_type", &[]);
             let mut symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
             let mut type_var: Option<String> = None;
@@ -2702,7 +2703,7 @@ impl Bitstamp {
                 type_var = Some("spot".to_string());
             }  else if (marketTypeRaw.as_deref() == Some("PERPETUAL")) {
                 type_var = Some("swap".to_string());
-                settleId = quoteId.clone();
+                settleId = quoteId.as_deref();
                 symbol = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), self.safe_string_k(&market, "counter_currency", &[Value::Str("".into())]));
                 let payoffType: Option<String> = self.safe_string_k_opt(&market, "payoff_type", &[]);
                 if (payoffType.as_deref() == Some("Linear")) {
@@ -2712,7 +2713,7 @@ impl Bitstamp {
                 }
             }
             let isSpot: bool = type_var.as_deref() == Some("spot");
-            let settle: Option<String> = (if ((settleId.is_some()) && (settleId.as_deref() != Some(""))) { self.safe_currency_code(settleId.as_deref(), None) } else { None });
+            let settle: Option<String> = (if ((settleId.is_some()) && (settleId != Some(""))) { self.safe_currency_code(settleId, None) } else { None });
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), self.safe_string_k(&market, "market_symbol", &[]));
@@ -2721,8 +2722,8 @@ impl Bitstamp {
                     m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
                     m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
                     m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("quoteId".to_string(), Value::from(quoteId.as_deref()));
+                    m.insert("settleId".to_string(), Value::from(settleId));
                     m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
                     m.insert("subType".to_string(), subType.map(Value::from).unwrap_or(Value::Null));
                     m.insert("spot".to_string(), Value::Bool(isSpot));
@@ -3357,7 +3358,7 @@ impl Bitstamp {
             m
         });
         let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
-        let response: Value = self.call_method(Value::Str("private_post_fees_trading".into()), &[&__ws_arg_5]).await;
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("private_post_fees_trading", &[&__ws_arg_5]).await.unwrap_or_default();
         //
         //     [
         //         {
@@ -3372,7 +3373,7 @@ impl Bitstamp {
         //         ...
         //     ]
         //
-        let tradingFeesByMarketId: crate::value::Dict = self.index_by(response, Value::Str("currency_pair".into()));
+        let tradingFeesByMarketId: crate::value::Dict = self.index_by(Value::from(&response), Value::Str("currency_pair".into()));
         let mut tradingFee: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = tradingFeesByMarketId.get((market).id.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (tradingFee.is_none()) {
             tradingFee = Some(crate::value::Dict::default());
@@ -3472,8 +3473,8 @@ impl Bitstamp {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let response: Value = self.call_method(Value::Str("private_post_fees_withdrawal".into()), &[&params]).await;
-        return Value::Dict(self.parse_transaction_fees(response, &[]));
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("private_post_fees_withdrawal", &[&params]).await.unwrap_or_default();
+        return Value::Dict(self.parse_transaction_fees(Value::from(&response), &[]));
         Value::Null
         }).await?))
     }
@@ -3536,7 +3537,7 @@ impl Bitstamp {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let response: Value = self.call_method(Value::Str("private_post_fees_withdrawal".into()), &[&params]).await;
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("private_post_fees_withdrawal", &[&params]).await.unwrap_or_default();
         //
         //     [
         //         {
@@ -3547,7 +3548,7 @@ impl Bitstamp {
         //         ...
         //     ]
         //
-        let responseByCurrencyId: crate::value::Dict = self.group_by(response, Value::Str("currency".into()), &[]);
+        let responseByCurrencyId: crate::value::Dict = self.group_by(Value::from(&response), Value::Str("currency".into()), &[]);
         let mut keys: Vec<Value> = Value::Array(responseByCurrencyId.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let mut depositWithdrawFees: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3686,11 +3687,11 @@ impl Bitstamp {
                 response = self.private_post_sell_pair(&[&__ws_arg_11]).await;
             }
         }
-        let orderResponse: Value = (if (response.is_none()) { Value::Map({
+        let orderResponse: Option<crate::value::Dict> = (if (response.is_none()) { Some(std::sync::Arc::new({
     let m = indexmap::IndexMap::new();
     m
-}) } else { response.map_or(Value::Null, Value::Dict) });
-        let mut order: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(orderResponse).as_ref(), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
+})) } else { response });
+        let mut order: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&orderResponse)).as_ref(), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
         order.insert("type".into(), type_var);
         return Value::Map(order);
         Value::Null

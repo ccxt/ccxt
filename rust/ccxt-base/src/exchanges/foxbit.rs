@@ -478,7 +478,8 @@ impl crate::exchange::DerivedExchange for Foxbit {
         let fee: String = self.safe_string_k(transaction, "fee", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
         let amount: Option<String> = self.safe_string_k_opt(transaction, "amount", &[]);
         let currencySymbol: Option<String> = self.safe_string_k_opt(transaction, "currency_symbol", &[]);
-        let mut actualAmount: Option<String> = amount.clone();
+        let mut __actualAmount_buf: Option<String> = None;
+        let mut actualAmount: Option<&str> = amount.as_deref();
         let currencyCode: Option<String> = self.safe_currency_code(currencySymbol.as_deref(), None);
         let status: Option<String> = self.parse_transaction_status(self.safe_string_k(transaction, "state", &[]).as_str());
         let created_at: Option<String> = self.safe_string_k_opt(transaction, "created_at", &[]);
@@ -486,9 +487,9 @@ impl crate::exchange::DerivedExchange for Foxbit {
         let datetime: Option<String> = self.iso8601(timestamp).as_str().map(str::to_owned);
         if (true) && (amount.is_some()) {
             // actualAmount = amount - fee;
-            actualAmount = crate::precise::Precise::stringSub(&amount, &fee).as_str().map(str::to_owned);
+            { __actualAmount_buf = crate::precise::Precise::stringSub(&amount, &fee).as_str().map(str::to_owned); actualAmount = __actualAmount_buf.as_deref(); }
         }
-        let feeRate: Option<String> = crate::precise::Precise::stringDiv(&fee, &actualAmount).as_str().map(str::to_owned);
+        let feeRate: Option<String> = crate::precise::Precise::stringDiv(&fee, &Value::from(actualAmount)).as_str().map(str::to_owned);
         let feeObj: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("cost".to_string(), self.parse_number(Value::from(fee), &[]));

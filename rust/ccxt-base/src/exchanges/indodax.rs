@@ -1544,7 +1544,7 @@ impl Indodax {
         let mut priceIsRequired: bool = false;
         let mut quantityIsRequired: bool = false;
         let isMarketBuy: bool = (type_var.as_str() == Some("market")) && (side == "buy");
-        let mut paramsOmitted: crate::value::Dict = params.clone();
+        let mut paramsOmitted: crate::value::Dict = std::sync::Arc::clone(&params);
         if isMarketBuy {
             paramsOmitted = self.omit_t(&params, Value::Str("cost".into()), &[]);
         }

@@ -686,7 +686,7 @@ impl Bit2me {
         //
         let data: crate::value::Dict = message.key_dict("data");
         let balances: crate::value::List = self.safe_list_k_t(&data, "balance");
-        { let __t = Value::Dict(self.parent.parse_balance_list(&balances)); self.balance = if let Value::Dict(__m) = __t { __m } else { Default::default() }; }
+        { let __t = Value::Dict(self.parent.parse_balance_list(Some(&balances))); self.balance = if let Value::Dict(__m) = __t { __m } else { Default::default() }; }
         client.resolve(Value::from(&self.balance), "balance");
 }
 
@@ -751,7 +751,6 @@ impl Bit2me {
  * @param {object} [error] when set the command is rejected with it instead
  */
     pub fn settle_request(&self, client: &Value, mut messageHash: Value, result: impl Into<crate::Value>, optional_args: &[&Value]) {
-        let result: Value = result.into();
         let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let error = get_arg(optional_args, 0, Value::Null);
         if (__ch.has_subscription(&messageHash)) {
@@ -1162,9 +1161,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                                 let mut i: i64 = 0;
                         let mut __for_first_4: bool = true;
                         while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (pendingHashes.len() as i64) } {
-                        let pendingHash: Value = pendingHashes.get(i as usize).cloned().unwrap_or(Value::Null);
-                        if (pendingHash.as_str().zip(Some(scopedPrefix.as_str())).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
-                            __ch.reject(exception.clone(), &pendingHash);
+                        let pendingHash: Option<String> = pendingHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                        if (pendingHash.as_deref().zip(Some(scopedPrefix.as_str())).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
+                            __ch.reject(exception.clone(), pendingHash.as_deref());
                         }
                     }
                     }

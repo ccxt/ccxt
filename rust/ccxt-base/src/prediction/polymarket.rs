@@ -173,7 +173,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         let side: Option<String> = self.safe_string_lower_k_opt(order, "side", &[]);
         let price: Option<f64> = self.safe_number_k(order, "price", &[]).as_f64();
         let amount: Option<f64> = self.safe_number_k(order, "original_size", &[]).as_f64();
-        let filled: Value = self.safe_number_k(order, "size_matched", &[Value::Int(0)]);
+        let filled: f64 = self.safe_number_k(order, "size_matched", &[Value::Int(0)]).as_f64().unwrap_or(0.0);
         let ts: Option<i64> = self.safe_integer_product_k(order, "created_at", Value::Int(1000), &[]).as_i64();
         return Some(self.safe_prediction_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -198,7 +198,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         m.insert("average".to_string(), Value::Null);
         m.insert("amount".to_string(), Value::from(amount));
         m.insert("cost".to_string(), Value::Null);
-        m.insert("filled".to_string(), filled);
+        m.insert("filled".to_string(), Value::Float(filled));
         m.insert("remaining".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::from(vec![]));
@@ -295,8 +295,8 @@ impl crate::exchange::DerivedExchange for Polymarket {
         let bidsLength: i64 = bids.len() as i64;
         let asksLength: i64 = asks.len() as i64;
         // the CLOB book endpoint returns levels sorted away from the touch (bids ascending, asks descending), so the best level is the last entry
-        let bestBid: Value = (if (bidsLength > 0) { bids.get((bidsLength - 1) as usize).cloned().unwrap_or(Value::Null) } else { Value::Null });
-        let bestAsk: Value = (if (asksLength > 0) { asks.get((asksLength - 1) as usize).cloned().unwrap_or(Value::Null) } else { Value::Null });
+        let bestBid: Option<crate::value::Dict> = (if (bidsLength > 0) { bids.get((bidsLength - 1) as usize).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None }) } else { None });
+        let bestAsk: Option<crate::value::Dict> = (if (asksLength > 0) { asks.get((asksLength - 1) as usize).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None }) } else { None });
         // book.last_trade_price is market-level and denominated in whichever token traded last —
         // on the complementary token it is the OTHER side's price, so only the per-token
         // last-trade-price endpoint value is usable here; that endpoint reports "0" for a
@@ -477,11 +477,11 @@ impl crate::exchange::DerivedExchange for Polymarket {
                 let secret: Option<String> = self.safe_string_k_opt(&self.options, "l2Secret", &[&self.secret]);
                 let passphrase: Option<String> = self.safe_string_k_opt(&self.options, "l2Passphrase", &[&self.password]);
                 // POLY_ADDRESS is the api-key owner = the signer EOA (derived from the privateKey when present)
-                let mut address: Value = Value::Null;
+                let mut address: Option<String> = None;
                 if (self.privateKey != Value::Null) {
-                    address = self.eth_checksum_address(self.eth_get_address_from_private_key(&self.privateKey, &[]).as_str()).map(Value::from).unwrap_or(Value::Null);
+                    address = self.eth_checksum_address(self.eth_get_address_from_private_key(&self.privateKey, &[]).as_str());
                 }  else {
-                    address = Value::from(&self.walletAddress);
+                    address = self.walletAddress.as_deref().map(str::to_owned);
                 }
                 let timestamp: String = format!("{}", self.seconds());
                 // the L2 HMAC signs only the request path (no query string), matching
@@ -503,7 +503,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
                 signature = signature.replace("/", "_");
                 headersValue = self.extend_t(&headersValue, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("POLY_ADDRESS".to_string(), address);
+        m.insert("POLY_ADDRESS".to_string(), Value::from(&address));
         m.insert("POLY_API_KEY".to_string(), apiKey.map(Value::from).unwrap_or(Value::Null));
         m.insert("POLY_PASSPHRASE".to_string(), passphrase.map(Value::from).unwrap_or(Value::Null));
         m.insert("POLY_SIGNATURE".to_string(), Value::from(signature));
@@ -1666,14 +1666,14 @@ impl Polymarket {
                                 let mut pi: i64 = 0;
                 let mut __for_first_3: bool = true;
                 while { if !__for_first_3 { pi += 1; } __for_first_3 = false; pi < (remainingPages.len() as i64) } {
-                let mut pageRequest: Value = Value::Map({
+                let mut pageRequest: crate::value::Dict = std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("page".to_string(), remainingPages.get(pi as usize).cloned().unwrap_or(Value::Null));
                     m
                 });
-                let __ws_arg_2 = self.extend(pageRequest, &[&baseRequest]);
-                pageRequest = self.extend(__ws_arg_2, &[&rest]);
-                std::sync::Arc::make_mut(&mut restPromises).push(self.gamma_public_get_public_search(&[&pageRequest]).await);
+                let __ws_arg_2 = self.extend(&pageRequest, &[&baseRequest]);
+                pageRequest = self.extend_t(__ws_arg_2, &[&rest]);
+                std::sync::Arc::make_mut(&mut restPromises).push(self.gamma_public_get_public_search(&[&Value::from(&pageRequest)]).await);
             }
             }
             let restResponses: Vec<Value> = restPromises.to_vec();
@@ -1934,7 +1934,7 @@ impl Polymarket {
             // gamma exposes the order-book tick as orderPriceMinTickSize; minimumTickSize is the clob alias
             let tickSize: Option<f64> = self.safe_number2(&market, Value::Str("orderPriceMinTickSize".into()), Value::Str("minimumTickSize".into()), &[Value::Float(0.01)]).as_f64();
             // real per-market min order size (shares) and price tick — don't hardcode 1 / 0.01..0.99
-            let orderMinSize: Value = self.safe_number_k(&market, "orderMinSize", &[Value::Int(1)]);
+            let orderMinSize: f64 = self.safe_number_k(&market, "orderMinSize", &[Value::Int(1)]).as_f64().unwrap_or(1.0);
             let priceMax: Option<f64> = self.parse_number(crate::precise::Precise::stringSub(&Value::Str("1".into()), &Value::from(self.number_to_string(Value::from(tickSize)))), &[]).as_f64();
             let negRisk: bool = self.safe_bool_k_opt(&market, "negRisk", &[Value::Bool(false)]).unwrap_or(false);
             let endDate: Option<String> = self.safe_string_k_opt(&market, "endDate", &[&self.safe_string_k(&market, "end_date_iso", &[])]);
@@ -2072,7 +2072,7 @@ impl Polymarket {
 }));
         m.insert("amount".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), orderMinSize);
+        m.insert("min".to_string(), Value::Float(orderMinSize));
         m.insert("max".to_string(), Value::Null);
     m
 }));
@@ -2329,7 +2329,7 @@ impl Polymarket {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())")));
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
-        self.load_outcomes(&[outcomes.clone()]).await;
+        self.load_outcomes(&[&outcomes]).await;
         let mut outcomesByTokenId: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -3016,7 +3016,7 @@ impl Polymarket {
         let mut outcomesLength: i64 = 0;
         if (outcomes != Value::Null) {
             outcomesLength = outcomes.len() as i64;
-            self.load_outcomes(&[outcomes.clone()]).await;
+            self.load_outcomes(&[&outcomes]).await;
         }
         // no bulk warm-up on the unfiltered path: the positions request is self-contained and
         // labels resolve cache-only via safeOutcome (raw token ids when the cache is cold)
@@ -3302,7 +3302,7 @@ impl Polymarket {
             }
         }
         }
-        self.load_outcomes(&[Value::from(orderOutcomes)]).await;
+        self.load_outcomes(&[&Value::from(orderOutcomes)]).await;
         let mut bodies: Vec<Value> = Vec::new();
         let mut outcomes: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut requests: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -3993,14 +3993,11 @@ impl Polymarket {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        self.require_event_query(&[&params]);
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        self.require_event_query(&[&Value::from(&params)]);
         let requestedEventId: Option<String> = self.safe_string_k_opt(&params, "eventId", &[]);
         let requestedSlug: Option<String> = self.safe_string_k_opt(&params, "slug", &[]);
-        let queries: crate::value::List = self.parse_search_queries(&[&params]);
+        let queries: crate::value::List = self.parse_search_queries(&[&Value::from(&params)]);
         let rest: crate::value::Dict = self.omit_t(&params, &["query", "queries", "eventId", "slug"], &[]);
         if (false) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchEvents() missing queries")));
@@ -4093,7 +4090,7 @@ impl Polymarket {
         // shared applyEventFetchParams then caches (setEvents) and applies the unified
         // eventId/slug/status/tags/searchIn/sort/limit filters, so all five venues behave the same
         self.populate_outcomes();
-        let mut effectiveParams: Value = params.clone();
+        let mut effectiveParams: Value = Value::from(&params);
         if queriesLength > 0 {
             // the gamma search endpoint is fuzzy, so default to refining by active status and a
             // title match (the caller can override); the other venues search exactly and need no
@@ -5015,17 +5012,17 @@ if _try_result.is_err() {
 }));
         // the user channel authenticates inside the subscribe frame, not via HMAC headers
         let apiKey: Option<String> = (if (self.apiKey.is_some()) { self.apiKey.as_deref().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2ApiKey", &[]) });
-        let mut secret: Value = Value::Null;
+        let mut secret: Option<String> = None;
         if (self.secret.is_some()) {
-            secret = Value::from(&self.secret);
+            secret = self.secret.as_deref().map(str::to_owned);
         }  else {
-            secret = self.safe_string_k(&self.options, "l2Secret", &[]);
+            secret = self.safe_string_k_opt(&self.options, "l2Secret", &[]);
         }
         let passphrase: Option<String> = (if (self.password != Value::Null) { self.password.as_str().map(str::to_owned) } else { self.safe_string_k_opt(&self.options, "l2Passphrase", &[]) });
         let auth: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("apiKey".to_string(), apiKey.map(Value::from).unwrap_or(Value::Null));
-                m.insert("secret".to_string(), secret);
+                m.insert("secret".to_string(), Value::from(&secret));
                 m.insert("passphrase".to_string(), passphrase.map(Value::from).unwrap_or(Value::Null));
             m
         });

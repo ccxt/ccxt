@@ -762,13 +762,10 @@ impl crate::exchange::DerivedExchange for Limitless {
         //     }
         //
         // ticker is either a plain raw market object, or a composite dict { 'market': rawMarket, 'book': rawOrderbook }
-        let mut raw: Value = Value::from(ticker);
+        let mut raw: Option<crate::value::Dict> = ticker.map(std::sync::Arc::clone);
         let mut book: Option<crate::value::Dict> = None;
         if (matches!(ticker, Some(__d) if __d.contains_key("market"))) {
-            raw = self.safe_dict_k(ticker, "market", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+            raw = Some(self.safe_dict_k_t(ticker, "market"));
             book = self.safe_dict_k_o(ticker, "book");
         }
         let rawLabel: Option<String> = (if (market.is_some()) { self.safe_string_k_opt(&market, "label", &[&self.safe_string_k(crate::value::KeyRead::key_read(&market, "info"), "outcomeLabel", &[Value::Str("yes".into())])]) } else { Some("yes".to_string()) });
@@ -1599,11 +1596,11 @@ impl Limitless {
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (expandedRaw.len() as i64) } {
             let raw: Value = expandedRaw.get(i as usize).cloned().unwrap_or(Value::Null);
             let groupId: Option<String> = self.safe_string_n_opt(&raw, Value::from(vec![Value::Str("groupSlug".into()), Value::Str("groupId".into())]), &[self.safe_string_k(&raw, "slug", &[])]);
-            let eventKey: Value = Value::from(self.shorten_slug(Value::from(groupId.as_deref())));
+            let eventKey: String = self.shorten_slug(Value::from(groupId.as_deref()));
             let mut m: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_market(self, raw.clone()).unwrap_or_default();
             markets.push(Value::from(&m));
-            if (eventKey.as_str() != Some("")) {
-                let mut eventGroup: crate::value::Dict = self.safe_dict_or(&eventGroups, &eventKey, Value::Map({
+            if (eventKey != "") {
+                let mut eventGroup: crate::value::Dict = self.safe_dict_or(&eventGroups, &Value::from(eventKey.as_str()), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("groupId".to_string(), Value::from(groupId.as_deref()));
         m.insert("title".to_string(), self.safe_string2(&raw, Value::Str("groupTitle".into()), Value::Str("title".into()), &[groupId.map(Value::from).unwrap_or(Value::Null)]));
@@ -1971,7 +1968,7 @@ impl Limitless {
         let mut markets: Vec<Value> = Vec::new();
         let rawMarkets: crate::value::List = self.safe_list_k_t(event, "markets");
         // aggregate 24h volume across the markets so sort by volume works
-        let mut totalVolume: Value = Value::Int(0);
+        let mut totalVolume: Option<f64> = Some(0.0);
         {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
@@ -1989,7 +1986,7 @@ impl Limitless {
             let marketInfo: crate::value::Dict = self.safe_dict_k_or(&rawMarket, "info", &rawMarket);
             // use volumeFormatted (human units) — the raw `volume` is 1e-6 fixed-point, which would
             // make the event volume 1,000,000x too big and useless for cross-venue ranking
-            totalVolume = self.sum(&[std::mem::take(&mut totalVolume), self.safe_number_k(&marketInfo, "volumeFormatted", &[Value::Int(0)])]);
+            totalVolume = self.sum(&[Value::from(totalVolume), self.safe_number_k(&marketInfo, "volumeFormatted", &[Value::Int(0)])]).as_f64();
         }
         }
         let __ws_arg_5 = self.safe_string_k(event, "description", &[]);
@@ -2012,7 +2009,7 @@ impl Limitless {
         m.insert("title".to_string(), title.map(Value::from).unwrap_or(Value::Null));
         m.insert("description".to_string(), __ws_arg_5);
         m.insert("markets".to_string(), Value::from(markets));
-        m.insert("volume".to_string(), totalVolume);
+        m.insert("volume".to_string(), Value::from(totalVolume));
         m.insert("liquidity".to_string(), __ws_arg_6);
         m.insert("url".to_string(), __ws_arg_7);
         m.insert("image".to_string(), __ws_arg_8);
@@ -2178,7 +2175,7 @@ impl Limitless {
         });
         // resolve the uncached outcomes first, then group by parent market to fetch each
         // market and book only once
-        self.load_outcomes(&[outcomes.clone()]).await;
+        self.load_outcomes(&[&outcomes]).await;
         let mut outcomesBySlug: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -2515,15 +2512,15 @@ impl Limitless {
         //         }
         //     ]
         //
-        let mut responseRows: Value = Value::from(vec![]);
+        let mut responseRows: Option<crate::value::List> = Some(std::sync::Arc::new(vec![]));
         if (response.is_some()) {
-            responseRows = response.clone().map_or(Value::Null, Value::Arr);
+            responseRows = response.as_ref().map(std::sync::Arc::clone);
         }
-        let rawHistory: Value = self.safe_list_k(&response__map, "data", &[self.safe_list(&response__map, Value::Str("prices".into()), &[responseRows])]);
-        let mut history: Value = rawHistory.clone();
-        let rawHistoryLength: i64 = rawHistory.len() as i64;
+        let rawHistory: Option<crate::value::List> = self.safe_list_k_or_o(&response__map, "data", self.safe_list(&response__map, Value::Str("prices".into()), &[Value::from(&responseRows)]));
+        let mut history: Option<crate::value::List> = rawHistory.as_ref().map(std::sync::Arc::clone);
+        let rawHistoryLength: i64 = rawHistory.as_deref().map_or(0, Vec::len) as i64;
         if rawHistoryLength > 0 {
-            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawHistory.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawHistory.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let firstPrices: Option<crate::value::List> = self.safe_list_k_o(&first, "prices");
             if (firstPrices.is_some()) {
                 let mut selectedSeries: crate::value::Dict = first;
@@ -2531,7 +2528,7 @@ impl Limitless {
                                         let mut i: i64 = 0;
                     let mut __for_first_18: bool = true;
                     while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < rawHistoryLength } {
-                    let series: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawHistory.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                    let series: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawHistory.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let title: String = self.safe_string_upper_k(&series, "title", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     if (false) {
                         panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOHLCV() missing title")));
@@ -2542,7 +2539,7 @@ impl Limitless {
                     }
                 }
                 }
-                history = self.safe_list_k(&selectedSeries, "prices", &[Value::from(vec![])]);
+                history = Some(self.safe_list_k_t(&selectedSeries, "prices"));
             }
         }
         // the endpoint returns raw price points, not candles - bucket them into
@@ -2551,8 +2548,8 @@ impl Limitless {
         {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
-            while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (history.len() as i64) } {
-            let point: crate::value::Dict = (if let Some(Value::Dict(__m)) = history.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (history.as_deref().map_or(0, Vec::len) as i64) } {
+            let point: crate::value::Dict = (if let Some(Value::Dict(__m)) = history.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let pointPrice: Option<f64> = self.safe_number_k(&point, "price", &[]).as_f64();
             let rawTs: Option<i64> = self.safe_integer_k(&point, "timestamp", &[]).as_i64();
             let mut pointTs: Option<i64> = rawTs;
@@ -3096,9 +3093,11 @@ impl Limitless {
         }
         let mut paramsValue: crate::value::Dict = params;
         { let __destr_tmp = self.handle_option_and_params(&paramsValue, Value::Str("createOrder".into()), Value::Str("maker".into()), &[maker.clone()]); maker = __destr_tmp.0; paramsValue = __destr_tmp.1; }
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.check_address(&[&maker]);
-         #[allow(unreachable_code)] { Value::Null }}));
+        let _try_result: Result<Value, String> = '__try: {
+            if let Err(__e) = self.try_check_address(&[&maker]) {
+                break '__try Err(__e);
+            }
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
 if _try_result.is_err() {
             panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", self.id, " createOrder requires a valid maker address. Set the \"maker\" parameter to a valid address or set the \"walletAddress\" property in the constructor options.")));
         }
@@ -3112,17 +3111,21 @@ if _try_result.is_err() {
             signer = embeddedAddress.map(Value::from).unwrap_or(Value::Null);
         }
         { let __destr_tmp = self.handle_option_and_params(&paramsValue, Value::Str("createOrder".into()), Value::Str("signer".into()), &[signer.clone()]); signer = __destr_tmp.0; paramsValue = __destr_tmp.1; }
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.check_address(&[&signer]);
-         #[allow(unreachable_code)] { Value::Null }}));
+        let _try_result: Result<Value, String> = '__try: {
+            if let Err(__e) = self.try_check_address(&[&signer]) {
+                break '__try Err(__e);
+            }
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
 if _try_result.is_err() {
             panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", self.id, " createOrder requires a valid signer address. Set the \"signer\" parameter to a valid address or set the \"walletAddress\" property in the constructor options.")));
         }
         let mut taker: Option<String> = self.safe_string_k_opt(&self.options, "nullAddress", &[&Value::Str("0x0000000000000000000000000000000000000000".into())]);
         { let __destr_tmp = self.handle_option_and_params(&paramsValue, Value::Str("createOrder".into()), Value::Str("taker".into()), &[Value::from(&taker)]); taker = __destr_tmp.0.as_str().map(str::to_owned); paramsValue = __destr_tmp.1; }
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.check_address(&[&Value::from(taker.as_deref())]);
-         #[allow(unreachable_code)] { Value::Null }}));
+        let _try_result: Result<Value, String> = '__try: {
+            if let Err(__e) = self.try_check_address(&[&Value::from(taker.as_deref())]) {
+                break '__try Err(__e);
+            }
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
 if _try_result.is_err() {
             panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", self.id, " createOrder requires a valid taker address. Set the \"taker\" parameter to a valid address or set the \"nullAddress\" property in the constructor options.")));
         }
@@ -3641,7 +3644,7 @@ if _try_result.is_err() {
         let paramsValue: crate::value::Dict = paginateparamsValueVariable.1;
         if paginate {
             let paramsCursor: crate::value::Dict = self.omit_t(&paramsValue, Value::Str("paginate".into()), &[]);
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&outcome, &Value::from(since), &Value::from(limit), &Value::Dict(paramsCursor), &Value::Str("nextCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(maxLimit)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyTrades", &[&outcome, &Value::from(since), &Value::from(limit), &Value::Dict(paramsCursor), &Value::Str("nextCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(maxLimit)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3793,7 +3796,7 @@ if _try_result.is_err() {
             symbolsLength = outcomes.as_ref().map_or(0, Vec::len) as i64;
         }
         if symbolsLength > 0 {
-            self.load_outcomes(&[Value::from(outcomes)]).await;
+            self.load_outcomes(&[&Value::from(outcomes)]).await;
         }
         // no bulk warm-up on the unfiltered path: the portfolio request is self-contained and
         // labels resolve cache-only (raw slugs/labels stay available in info when the cache is cold)
@@ -4095,7 +4098,8 @@ if _try_result.is_err() {
         }
         }
         // setEvents keys events by id/slug/handle; populateOutcomes rebuilds the outcome cache
-        self.set_events(Value::from(result.clone()));
+        let result: crate::value::List = std::sync::Arc::new(result);
+        self.set_events(Value::from(&result));
         self.populate_outcomes();
         // the limitless search endpoint is FUZZY — it returns nearest-neighbour markets even
         // for queries that match nothing — so default searchIn to 'both' to post-filter the
@@ -4109,7 +4113,7 @@ if _try_result.is_err() {
             m
         }), &[&params]);
         let postParams: crate::value::Dict = self.omit_t(&searchParams, &["tags"], &[]);
-        return self.apply_event_fetch_params(Value::from(result), &[Value::Dict(postParams), Value::from(&queries)]);
+        return self.apply_event_fetch_params(Value::Arr(result), &[Value::Dict(postParams), Value::from(&queries)]);
         Value::Null
         }).await?))
     }

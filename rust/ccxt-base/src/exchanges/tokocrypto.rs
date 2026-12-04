@@ -2529,9 +2529,9 @@ impl Tokocrypto {
         let initialUppercaseType: String = typeResolved.to_uppercase();
         let mut uppercaseType: String = initialUppercaseType.clone();
         let triggerPrice: Value = self.safe_value2(&params, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[]);
-        let mut paramsRequest: Value = self.omit(&paramsPostOnly, &["clientId", "clientOrderId", "timeInForce"], &[]);
+        let mut paramsRequest: crate::value::Dict = self.omit_t(&paramsPostOnly, &["clientId", "clientOrderId", "timeInForce"], &[]);
         if (triggerPrice != Value::Null) {
-            paramsRequest = self.omit(paramsRequest, &["triggerPrice", "stopPrice"], &[]);
+            paramsRequest = self.omit_t(&paramsRequest, &["triggerPrice", "stopPrice"], &[]);
             if postOnly {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() does not support post only trigger orders, the venue has no post only trigger order type")));
             }
@@ -2609,9 +2609,9 @@ impl Tokocrypto {
                 let precision: Value = marketPrecision.get("price").cloned().unwrap_or(Value::Null);
                 let mut quoteAmount: Value = Value::Null;
                 let mut createMarketBuyOrderRequiresPrice: bool = true;
-                { let __destr_tmp = self.handle_option_bool_and_params(paramsRequest.clone(), Value::Str("createOrder".into()), Value::Str("createMarketBuyOrderRequiresPrice".into()), &[Value::Bool(true)]); createMarketBuyOrderRequiresPrice = __destr_tmp.0 == Some(true); paramsRequest = Value::Dict(__destr_tmp.1); }
+                { let __destr_tmp = self.handle_option_bool_and_params(Value::from(&paramsRequest), Value::Str("createOrder".into()), Value::Str("createMarketBuyOrderRequiresPrice".into()), &[Value::Bool(true)]); createMarketBuyOrderRequiresPrice = __destr_tmp.0 == Some(true); paramsRequest = __destr_tmp.1; }
                 let cost: Option<f64> = self.safe_number2(&paramsRequest, Value::Str("cost".into()), Value::Str("quoteOrderQty".into()), &[]).as_f64();
-                paramsRequest = self.omit(paramsRequest, &["cost", "quoteOrderQty"], &[]);
+                paramsRequest = self.omit_t(&paramsRequest, &["cost", "quoteOrderQty"], &[]);
                 if (cost.is_some()) {
                     quoteAmount = Value::from(cost);
                 }  else if createMarketBuyOrderRequiresPrice {
@@ -2625,7 +2625,7 @@ impl Tokocrypto {
                 }  else {
                     quoteAmount = Value::from(amount);
                 }
-                request.insert("quoteOrderQty".into(), self.decimal_to_precision(quoteAmount, Value::Int(crate::runtime::TRUNCATE), precision, &[self.precisionMode.clone()]));
+                request.insert("quoteOrderQty".into(), self.decimal_to_precision(quoteAmount, Value::Int(crate::runtime::TRUNCATE), precision, &[Value::from(self.precisionMode.as_i64())]));
             }  else {
                 quantityIsRequired = true;
             }
@@ -2693,7 +2693,7 @@ impl Tokocrypto {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " createOrder() does not support the ").into()), timeInForceResolved.as_deref().unwrap_or("null")).into()), " timeInForce for ").into()), type_var).into()), " orders")));
             }
         }
-        let __ws_arg_10 = self.extend(Value::Map(request), &[paramsRequest]);
+        let __ws_arg_10 = self.extend(Value::Map(request), &[Value::from(&paramsRequest)]);
         let response: crate::value::Dict = self.private_post_open_v1_orders(&[&__ws_arg_10]).await.unwrap_or_default();
         //
         //     {

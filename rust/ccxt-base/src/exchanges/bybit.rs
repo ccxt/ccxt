@@ -610,8 +610,10 @@ impl crate::exchange::DerivedExchange for Bybit {
         let timeInForce: Option<String> = self.parse_time_in_force(rawTimeInForce.as_deref());
         let triggerPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "triggerPrice", &[]));
         let reduceOnly: Option<bool> = self.safe_bool_k_opt(order, "reduceOnly", &[]);
-        let mut takeProfitPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "takeProfit", &[]));
-        let mut stopLossPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "stopLoss", &[]));
+        let __takeProfitPrice_buf: Option<String> = self.omit_zero(self.safe_string_k(order, "takeProfit", &[]));
+        let mut takeProfitPrice: Option<&str> = __takeProfitPrice_buf.as_deref();
+        let __stopLossPrice_buf: Option<String> = self.omit_zero(self.safe_string_k(order, "stopLoss", &[]));
+        let mut stopLossPrice: Option<&str> = __stopLossPrice_buf.as_deref();
         let triggerDirection: Option<String> = self.safe_string_k_opt(order, "triggerDirection", &[]);
         let isAscending: bool = triggerDirection.as_deref() == Some("1");
         let isStopOrderType2: bool = (triggerPrice.is_some()) && reduceOnly == Some(true);
@@ -619,22 +621,22 @@ impl crate::exchange::DerivedExchange for Bybit {
             // check if order is stop order type 2 - stopLossPrice
             if isAscending && (side.as_deref() == Some("buy")) {
                 // stopLoss order against short position
-                stopLossPrice = triggerPrice.clone();
+                stopLossPrice = triggerPrice.as_deref();
             }
             if !isAscending && (side.as_deref() == Some("sell")) {
                 // stopLoss order against a long position
-                stopLossPrice = triggerPrice.clone();
+                stopLossPrice = triggerPrice.as_deref();
             }
         }
         if (takeProfitPrice.is_none()) && isStopOrderType2 {
             // check if order is stop order type 2 - takeProfitPrice
             if isAscending && (side.as_deref() == Some("sell")) {
                 // takeprofit order against a long position
-                takeProfitPrice = triggerPrice.clone();
+                takeProfitPrice = triggerPrice.as_deref();
             }
             if !isAscending && (side.as_deref() == Some("buy")) {
                 // takeprofit order against a short position
-                takeProfitPrice = triggerPrice.clone();
+                takeProfitPrice = triggerPrice.as_deref();
             }
         }
         return Some(self.safe_order(Value::Map({
@@ -653,9 +655,9 @@ impl crate::exchange::DerivedExchange for Bybit {
         m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(order, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
-        m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takeProfitPrice".to_string(), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("stopLossPrice".to_string(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
+        m.insert("triggerPrice".to_string(), Value::from(triggerPrice.as_deref()));
+        m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice));
+        m.insert("stopLossPrice".to_string(), Value::from(stopLossPrice));
         m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
         m.insert("cost".to_string(), cost.map(Value::from).unwrap_or(Value::Null));
         m.insert("average".to_string(), avgPrice.map(Value::from).unwrap_or(Value::Null));
@@ -6559,9 +6561,9 @@ impl Bybit {
             let id: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
             let baseId: Option<String> = self.safe_string_k_opt(&market, "baseCoin", &[]);
             let quoteId: Option<String> = self.safe_string_k_opt(&market, "quoteCoin", &[]);
-            let mut defaultSettledId: Option<String> = baseId.clone();
+            let mut defaultSettledId: Option<&str> = baseId.as_deref();
             if linear {
-                defaultSettledId = quoteId.clone();
+                defaultSettledId = quoteId.as_deref();
             }
             let settleId: Option<String> = self.safe_string_k_opt(&market, "settleCoin", &[&defaultSettledId]);
             let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
@@ -6959,10 +6961,7 @@ impl Bybit {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbols = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -6972,7 +6971,7 @@ impl Bybit {
         let mut hasOptionSymbol: bool = false;
         if (symbols != Value::Null) {
             parsedSymbols = Some(std::sync::Arc::new(vec![]));
-            let defaultType: Option<String> = (self.handle_market_type_and_params(Value::Str("fetchTickers".into()), None, &[&params])).0.as_str().map(str::to_owned); // don't omit here
+            let defaultType: Option<String> = (self.handle_market_type_and_params(Value::Str("fetchTickers".into()), None, &[&Value::from(&params)])).0.as_str().map(str::to_owned); // don't omit here
             // we can't use marketSymbols here due to the conflicting ids between markets
             let mut currentType: Option<String> = None;
             {
@@ -7011,7 +7010,7 @@ impl Bybit {
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut paramsOmitted: Value = params.clone();
+        let mut paramsOmitted: Value = Value::from(&params);
         if hasOptionSymbol {
             paramsOmitted = self.omit(params, &["code", "currency"], &[]);
         }
@@ -7401,7 +7400,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(200)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(200)]).await;
         }
         let limitResolved: i64 = limit.unwrap_or(200);
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -9212,7 +9211,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchOrdersClassic".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await;
+            return self.fetch_paginated_call_cursor("fetchOrdersClassic", &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -9439,7 +9438,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchCanceledAndClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchCanceledAndClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -9664,7 +9663,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchOpenOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchOpenOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -9839,7 +9838,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -10050,7 +10049,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchDeposits", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -10135,7 +10134,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchWithdrawals", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -10256,7 +10255,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -10635,7 +10634,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchPositions".into()), &[&symbols, &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(200)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchPositions", &[&symbols, &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(200)]).await);
         }
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         let mut symbol: Option<String> = None;
@@ -10998,7 +10997,7 @@ impl Bybit {
         }  else {
             request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
         }
-        let mut query: crate::value::Dict = params.clone();
+        let mut query: crate::value::Dict = std::sync::Arc::clone(&params);
         if (symbol != Value::Null) {
             let isLinear: bool = self.safe_bool_k_opt(&market, "linear", &[Value::Bool(false)]).unwrap_or(false);
             request.insert("category".into(), (if isLinear { Value::Str("linear".into()) } else { Value::Str("inverse".into()) }));
@@ -11017,7 +11016,7 @@ impl Bybit {
 
     pub async fn fetch_derivatives_open_interest_history(&mut self, symbol: &str, optional_args: &[&Value]) -> Value {
         let timeframe = get_arg(optional_args, 0, Value::Str("1h".into()));
-        let since = get_arg(optional_args, 1, Value::Null);
+        let since: Option<i64> = optional_args.get(1).and_then(|__v| __v.as_i64());
         let limit = get_arg(optional_args, 2, Value::Null);
         let params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -11044,20 +11043,20 @@ impl Bybit {
                 m.insert("category".to_string(), category.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        if (since != Value::Null) {
-            request.insert("startTime".into(), since.clone());
+        if (since.is_some()) {
+            request.insert("startTime".into(), Value::from(since));
         }
         let until: Option<i64> = self.safe_integer_k(&params, "until", &[]).as_i64(); // unified in milliseconds
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["until"], &[]);
         if (until.is_some()) {
             request.insert("endTime".into(), Value::from(until));
-        }  else if (since != Value::Null) {
+        }  else if (since.is_some()) {
             // the endpoint walks backwards from endTime and ignores a lone startTime
             let duration: i64 = self.parse_timeframe(timeframe);
             if (limit == Value::Null) {
-                request.insert("endTime".into(), self.sum(&[since.clone(), Value::Int((((duration * 50)) * 1000))])); // exchange default
+                request.insert("endTime".into(), self.sum(&[Value::from(since), Value::Int((((duration * 50)) * 1000))])); // exchange default
             }  else {
-                request.insert("endTime".into(), self.sum(&[since.clone(), (match (&((match (&(Value::from(duration)), &(limit)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
+                request.insert("endTime".into(), self.sum(&[Value::from(since), (match (&((match (&(Value::from(duration)), &(limit)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
                     Value::Float(y)) => Value::Float(x * y), _ => Value::Null })), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })]));
             }
         }
@@ -11093,7 +11092,7 @@ impl Bybit {
         let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(Some(&response)));
         let id: Option<String> = self.safe_string_k_opt(&result, "symbol", &[]);
         let safeMarketObj: crate::types::Market = self.safe_market(id.as_deref(), Some(&market), &[Value::Null, Value::Str("contract".into())]);
-        return self.parse_open_interests_history(&data, Some(&safeMarketObj), &[since, limit]);
+        return self.parse_open_interests_history(&data, Some(&safeMarketObj), &[Value::from(since), limit]);
 
     Value::Null
 }
@@ -11215,7 +11214,7 @@ impl Bybit {
         if paginate {
             let mut paramsPaginate: indexmap::IndexMap<String, Value> = self.omit(&params, Value::Str("paginate".into()), &[]).as_map().cloned().unwrap_or_default();
             paramsPaginate.insert("timeframe".into(), timeframe);
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchOpenInterestHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::Map(paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(200)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchOpenInterestHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::Map(paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(200)]).await);
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if (market).spot || (market).option {
@@ -11536,7 +11535,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchTransfers".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchTransfers", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let mut currency: Option<crate::types::Currency> = None;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -12530,7 +12529,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyLiquidations".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyLiquidations", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -12621,7 +12620,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("getLeverageTiersPaginated".into()), &[&Value::from(symbol), &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
+            return self.fetch_paginated_call_cursor("getLeverageTiersPaginated", &[&Value::from(symbol), &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
         }
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("getLeverageTiersPaginated".into()), market.as_ref(), &[&Value::from(&paramsPaginate), &Value::Str("linear".into())]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
@@ -12693,7 +12692,7 @@ impl Bybit {
             if (market).spot {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchLeverageTiers() is not supported for spot market")));
             }
-            symbol = Some((market).symbol.clone());
+            symbol = Some((market).symbol);
         }
         let __ws_arg_79 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -12709,7 +12708,6 @@ impl Bybit {
     }
 
     pub fn parse_leverage_tiers(&self, response: impl Into<crate::Value>, optional_args: &[Value]) -> crate::value::Dict {
-        let response: Value = response.into();
         let symbols = get_arg(optional_args, 0, Value::Null);
         let marketIdKey = get_arg(optional_args, 1, Value::Null);
         //
@@ -12731,7 +12729,7 @@ impl Bybit {
         });
         let marketIds: Option<crate::value::List> = self.market_ids(symbols.as_array());
         let idKey: Value = (if (marketIdKey == Value::Null) { Value::Str("symbol".into()) } else { marketIdKey });
-        let filteredResults: crate::value::List = self.filter_by_array_list(response, idKey.clone(), &marketIds);
+        let filteredResults: crate::value::List = self.filter_by_array_list(Into::<Value>::into(response), idKey.clone(), &marketIds);
         let grouped: crate::value::Dict = self.group_by(Value::Arr(filteredResults), idKey, &[]);
         let mut keys: Vec<Value> = Value::Array(grouped.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
@@ -12739,7 +12737,7 @@ impl Bybit {
             let mut __for_first_28: bool = true;
             while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (keys.len() as i64) } {
             let marketId: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let entry: Value = crate::value::KeyRead::read(&&grouped, &Value::from(marketId));
+            let entry: crate::value::List = self.safe_list_t(&grouped, &marketId);
             let mut normalizedEntry: Vec<Value> = Vec::new();
             {
                                 let mut j: i64 = 0;
@@ -12748,7 +12746,7 @@ impl Bybit {
                 let mut item: crate::value::Dict = self.extend_t(Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
-                }), &[entry.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null)]);
+                }), &[entry.get(j as usize).cloned().unwrap_or(Value::Null)]);
                 { let __be_tmp = self.safe_integer_k(&item, "id", &[]); std::sync::Arc::make_mut(&mut item).insert("id".into(), __be_tmp); }
                 normalizedEntry.push(Value::Dict(item));
             }
@@ -12791,7 +12789,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

@@ -1472,7 +1472,6 @@ impl Coinbase {
 }
 
     pub fn try_resolve_usdc(&self, client: &crate::pro::ws_client::ClientHandle, messageHash: &str, result: impl Into<crate::Value>) {
-        let result: Value = result.into();
         if (Some(messageHash).unwrap_or("").ends_with("/USD")) || (Some(messageHash).unwrap_or("").ends_with("-USD")) {
             client.resolve(result, &(Value::Str(format!("{}{}", Value::from(messageHash), "C").into()))); // when subscribing to BTC/USDC and coinbase returns BTC/USD, so resolve USDC too
         }

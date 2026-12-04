@@ -252,7 +252,7 @@ impl Coinbaseexchange {
         m.insert("timestamp".to_string(), Value::from(nonce));
         m.insert("key".to_string(), Value::from(&self.apiKey));
         m.insert("signature".to_string(), Value::from(signature));
-        m.insert("passphrase".to_string(), self.password.clone());
+        m.insert("passphrase".to_string(), Value::from(self.password.as_str()));
     m
 });
 }

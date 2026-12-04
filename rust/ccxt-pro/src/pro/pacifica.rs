@@ -331,7 +331,7 @@ impl Pacifica {
         }  else if (operationType.as_deref() == Some("set_position_tpsl")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " createOrderWs() do not support set position tpsl type of order. Check provided arguments correctly!")));
         }
-        let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         //
         // market order
         // {
@@ -378,7 +378,7 @@ impl Pacifica {
         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), response);
+        m.insert("info".to_string(), Value::from(&response));
         m.insert("symbol".to_string(), symbol);
     m
 }), None));
@@ -434,7 +434,7 @@ impl Pacifica {
         }
         let wsRequest: crate::value::Dict = self.wrap_as_post_action(batchOperationType.as_str(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
-        let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         // {
         //   "code": 200,
         //   "data": {
@@ -465,7 +465,7 @@ impl Pacifica {
         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), response);
+        m.insert("info".to_string(), Value::from(&response));
         m.insert("symbol".to_string(), symbol);
     m
 }), None));
@@ -520,7 +520,7 @@ impl Pacifica {
         }
         let wsRequest: crate::value::Dict = self.wrap_as_post_action(batchOperationType.as_str(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
-        let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         //
         // {
         //   "code": 200,
@@ -569,7 +569,7 @@ impl Pacifica {
                     m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("info".to_string(), response.clone());
+                    m.insert("info".to_string(), Value::from(&response));
                     m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&market, "symbol"));
                 m
             }), None)));
@@ -625,7 +625,7 @@ impl Pacifica {
         }
         let wsRequest: crate::value::Dict = self.wrap_as_post_action(operationType.as_str(), Some(&request));
         let requestId: Option<String> = self.safe_string_k_opt(&wsRequest, "id", &[]);
-        let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         //
         //  {
         //   "code": 200,
@@ -658,7 +658,7 @@ impl Pacifica {
         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), response);
+        m.insert("info".to_string(), Value::from(&response));
         m.insert("symbol".to_string(), symbol);
     m
 }), None));
@@ -962,9 +962,9 @@ impl Pacifica {
             m
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[&params]);
-        let tickers: Value = self.watch(url.as_deref(), &messageHash[..], __ws_arg_0, &messageHash[..], Value::Null).await;
+        let tickers: crate::value::Dict = self.watch_dict(url.as_deref(), &messageHash[..], __ws_arg_0, &messageHash[..], Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
-            return self.filter_by_array_tickers(tickers, Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
+            return self.filter_by_array_tickers(Value::from(&tickers), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         }
         return Value::from(&self.tickers);
         Value::Null
@@ -1046,7 +1046,7 @@ impl Pacifica {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("watchMyTrades", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("watchMyTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         if (self.markets.is_none()) {
@@ -1118,7 +1118,7 @@ impl Pacifica {
         if (symbol != Value::Null) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " unWatchMyTrades does not support a symbol argument, unWatch from all markets only")));
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("unWatchMyTrades", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("unWatchMyTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let messageHash: String = "unsubscribe:myTrades".to_string();
@@ -1691,7 +1691,7 @@ impl Pacifica {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("watchOrders", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("watchOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let mut market: Option<crate::types::Market> = None;
@@ -1774,7 +1774,7 @@ impl Pacifica {
         if (url.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " has no websocket url for this endpoint")));
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("unWatchOrders", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.parent.handle_origin_and_single_address("unWatchOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -1878,10 +1878,12 @@ impl Pacifica {
         let wsOptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "ws");
         let wsHeaders: crate::value::Dict = self.safe_dict_k_t(&wsOptions, "options");
         let wsHeadersFinal: crate::value::Dict = self.safe_dict_k_t(&wsHeaders, "headers");
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.handle_errors(0, error.as_str(), "", postType.as_str(), &wsHeadersFinal, (json_stringify(&data)).as_str().unwrap_or_default(), Value::from(message), Some(&indexmap::IndexMap::new()), None);
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+        let _try_result: Result<Value, String> = '__try: {
+            if let Err(__e) = self.parent.try_handle_errors(0, error.as_str(), "", postType.as_str(), &wsHeadersFinal, (json_stringify(&data)).as_str().unwrap_or_default(), Value::from(message), Some(&indexmap::IndexMap::new()), None) {
+                break '__try Err(__e);
+            }
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             client.reject(e, id.as_deref());
             return true;
         }

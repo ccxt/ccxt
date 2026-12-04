@@ -370,11 +370,11 @@ impl crate::exchange::DerivedExchange for Lighter {
             marginMode = (if (marginModeId == Some(0)) { Some("cross".to_string()) } else { Some("isolated".to_string()) });
         }
         let imfStr: Option<String> = self.safe_string_k_opt(position, "initial_margin_fraction", &[]);
-        let mut leverage: Value = Value::Null;
+        let mut leverage: Option<f64> = None;
         if (imfStr.is_some()) {
             let imf: Option<i64> = self.parse_to_int(imfStr.map(Value::from).unwrap_or(Value::Null));
             if imf > Some(0) {
-                leverage = (match ((Value::Int(100)).as_f64(), (Value::from(imf)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null });
+                leverage = (match ((Value::Int(100)).as_f64(), (Value::from(imf)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }).as_f64();
             }
         }
         let contractsString: Option<String> = self.safe_string_k_opt(position, "position", &[]);
@@ -400,7 +400,7 @@ impl crate::exchange::DerivedExchange for Lighter {
         m.insert("entryPrice".to_string(), self.safe_number_k(position, "avg_entry_price", &[]));
         m.insert("markPrice".to_string(), self.parse_number(markPriceString.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("notional".to_string(), self.parse_number(positionValueString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("leverage".to_string(), leverage);
+        m.insert("leverage".to_string(), Value::from(leverage));
         m.insert("positionMargin".to_string(), Value::from(positionMargin));
         m.insert("collateral".to_string(), Value::Null);
         m.insert("initialMargin".to_string(), Value::Null);
@@ -775,11 +775,13 @@ impl crate::exchange_generated::ExchangeBase for Lighter {
                 "fetch_transfers" => crate::types::IntoRaw::into_raw(self.fetch_transfers(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "get_lighter_private_key" => self.get_lighter_private_key(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()),
-                "handle_account_index" => { let __t = self.handle_account_index(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
-                    &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await;
+                "handle_account_index" => { let __t = self.handle_account_index(
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await;
                     Value::from(vec![Value::from(__t.0), Value::Dict(__t.1)]) },
-                "handle_api_key_index" => { let __t = self.handle_api_key_index(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
-                    &args[4.min(args.len())..].iter().collect::<Vec<_>>());
+                "handle_api_key_index" => { let __t = self.handle_api_key_index(
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[4.min(args.len())..].iter().collect::<Vec<_>>());
                     Value::from(vec![Value::from(__t.0), Value::Dict(__t.1)]) },
                 "handle_builder_fee_approval" => crate::Value::from(self.handle_builder_fee_approval(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)).await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -1606,10 +1608,10 @@ impl Lighter {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "loadAccount", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "loadAccount", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexAndParams = self.handle_account_index(&paramsApiKeyIndex, "loadAccount", "accountIndex", "account_index", &[]).await;
+        let accountIndexAndParams = self.handle_account_index(Some(&paramsApiKeyIndex), "loadAccount", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexAndParams.0;
         if (accountIndex.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " requires accountIndex or account_index")));
@@ -1629,10 +1631,9 @@ impl Lighter {
     Value::Null
 }
 
-    pub fn handle_api_key_index(&mut self, params: impl Into<crate::Value>, methodName1: &str, optionName1: &str, optionName2: &str, optional_args: &[&Value]) -> (Option<i64>, crate::value::Dict) {
-        let params: Value = params.into();
+    pub fn handle_api_key_index(&mut self, params: Option<&crate::value::Dict>, methodName1: &str, optionName1: &str, optionName2: &str, optional_args: &[&Value]) -> (Option<i64>, crate::value::Dict) {
         let defaultValue = get_arg(optional_args, 0, Value::Null);
-        let apiKeyIndexOptionparamsApiKeyIndexVariable = self.handle_option_and_params2(params, Value::from(methodName1), Value::from(optionName1), Value::from(optionName2), &[defaultValue]);
+        let apiKeyIndexOptionparamsApiKeyIndexVariable = self.handle_option_and_params2(Value::from(params), Value::from(methodName1), Value::from(optionName1), Value::from(optionName2), &[defaultValue]);
         let apiKeyIndexOption: Value = apiKeyIndexOptionparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexOptionparamsApiKeyIndexVariable.1;
         let mut apiKeyIndex: Option<i64> = self.safe_integer(Value::from(vec![apiKeyIndexOption]), Value::Int(0), &[]).as_i64();
@@ -1645,28 +1646,27 @@ impl Lighter {
         return (Value::from(defaultApiKeyIndex).as_i64(), paramsApiKeyIndex);
 }
 
-    pub async fn handle_account_index(&mut self, params: impl Into<crate::Value>, methodName1: &str, optionName1: &str, optionName2: &str, optional_args: &[&Value]) -> (Option<i64>, crate::value::Dict) {
-        let params: Value = params.into();
+    pub async fn handle_account_index(&mut self, params: Option<&crate::value::Dict>, methodName1: &str, optionName1: &str, optionName2: &str, optional_args: &[&Value]) -> (Option<i64>, crate::value::Dict) {
         let defaultValue = get_arg(optional_args, 0, Value::Null);
-        let accountIndexOptionparamsAccountIndexVariable = self.handle_option_and_params2(params, Value::from(methodName1), Value::from(optionName1), Value::from(optionName2), &[defaultValue]);
+        let accountIndexOptionparamsAccountIndexVariable = self.handle_option_and_params2(Value::from(params), Value::from(methodName1), Value::from(optionName1), Value::from(optionName2), &[defaultValue]);
         let accountIndexOption: Value = accountIndexOptionparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexOptionparamsAccountIndexVariable.1;
         let mut accountIndex: Value = accountIndexOption;
         if (accountIndex == Value::Null) {
-            let mut walletAddress: Value = Value::from(&self.walletAddress);
+            let mut walletAddress: Option<String> = self.walletAddress.as_deref().map(str::to_owned);
             if (self.privateKey != Value::Null) {
                 if ((self.privateKey.len() as i64) as f64) > ((66i64) as f64) {
                     panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt")));
                 }
-                walletAddress = Value::from(self.eth_get_address_from_private_key(&self.privateKey, &[]));
+                walletAddress = Some(self.eth_get_address_from_private_key(&self.privateKey, &[]));
             }
-            if (walletAddress == Value::Null) || (walletAddress.as_str() == Some("")) {
+            if (walletAddress.is_none()) || (walletAddress.as_deref() == Some("")) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName1).into()), "() requires an ").into()), optionName1).into()), "/").into()),
                     optionName2).into()), " parameter or walletAddress to fetch accountIndex. Alternatively set privateKey in credentials to enable automatic walletAddress detection.")));
             }
             let res: crate::value::Dict = self.public_get_accounts_by_l1_address(&[&Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("l1_address".to_string(), walletAddress);
+                    m.insert("l1_address".to_string(), Value::from(&walletAddress));
                 m
             })]).await.unwrap_or_default();
             //
@@ -1711,10 +1711,10 @@ impl Lighter {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "createSubAccount", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "createSubAccount", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "createSubAccount", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "createSubAccount", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsAccountIndex)]).await.as_i64();
@@ -1971,10 +1971,10 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "changeApiKey", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "changeApiKey", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "changeApiKey", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "changeApiKey", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -2087,7 +2087,7 @@ if _try_result.is_err() {
                 m.insert("market_index".to_string(), Value::from(self.parse_to_int(Value::from((market).id.as_deref()))));
             m
         });
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "createOrder", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "createOrder", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let accountIndexparamsAccountIndexVariable = self.handle_option_and_params2(&paramsApiKeyIndex, Value::Str("createOrder".into()), Value::Str("accountIndex".into()), Value::Str("account_index".into()), &[]);
@@ -2276,16 +2276,16 @@ if _try_result.is_err() {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         // non-destructively get values from opts/params
-        let accIndexAndParams = self.handle_account_index(params.clone(), method, "accountIndex", "account_index", &[]).await;
-        let accountIndex: Value = Value::from(accIndexAndParams.0);
-        let apiKeyIndexAndParams = self.handle_api_key_index(params.clone(), method, "apiKeyIndex", "api_key_index", &[]);
-        let apiKeyIndex: Value = Value::from(apiKeyIndexAndParams.0);
+        let accIndexAndParams = self.handle_account_index((if let Value::Dict(__d) = &params { Some(__d) } else { None }), method, "accountIndex", "account_index", &[]).await;
+        let accountIndex: Option<i64> = accIndexAndParams.0;
+        let apiKeyIndexAndParams = self.handle_api_key_index((if let Value::Dict(__d) = &params { Some(__d) } else { None }), method, "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndex: Option<i64> = apiKeyIndexAndParams.0;
         // before order-req creation, we need to know account status
         let strAccountIndex: Option<String> = self.number_to_string(&accountIndex);
         let strApiKeyIndex: Option<String> = self.number_to_string(&apiKeyIndex);
         let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&params]).await;
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            let isStandardTier: bool = self.check_if_standard_tier(accountIndex.clone()).await.as_bool().unwrap_or_default();
+            let isStandardTier: bool = self.check_if_standard_tier(Value::from(accountIndex)).await.as_bool().unwrap_or_default();
             if isStandardTier {
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("builderFee".into(), Value::Bool(false)); }
             }
@@ -2307,7 +2307,7 @@ if _try_result.is_err() {
         }), &[orderRequests.get(0).cloned().unwrap_or(Value::Null)]);
         // the nonce could be updated
         if (self.safe_integer_k(&order, "nonce", &[]) == Value::Null) {
-            std::sync::Arc::make_mut(&mut order).insert("nonce".into(), self.fetch_nonce(accountIndex.as_i64(), apiKeyIndex.as_i64(), &[]).await);
+            std::sync::Arc::make_mut(&mut order).insert("nonce".into(), self.fetch_nonce(accountIndex, apiKeyIndex, &[]).await);
         }
         let mut txType: Option<String> = None;
         let mut txInfo: Value = Value::Null;
@@ -2342,8 +2342,8 @@ if _try_result.is_err() {
                     m.insert("grouping_type".to_string(), Value::from(groupingType));
                     m.insert("orders".to_string(), Value::from(updatedOrderRequests));
                     m.insert("nonce".to_string(), self.safe_integer_k(&order, "nonce", &[]));
-                    m.insert("api_key_index".to_string(), apiKeyIndex);
-                    m.insert("account_index".to_string(), accountIndex);
+                    m.insert("api_key_index".to_string(), Value::from(apiKeyIndex));
+                    m.insert("account_index".to_string(), Value::from(accountIndex));
                 m
             });
             if self.safe_bool_k_opt(&self.options, "builderFee", &[Value::Bool(true)]).unwrap_or(true) {
@@ -2442,10 +2442,10 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "editOrder", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "editOrder", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "editOrder", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "editOrder", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -3048,10 +3048,10 @@ if _try_result.is_err() {
         let until: Option<i64> = self.safe_integer_k(&params, "until", &[]).as_i64();
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["until"], &[]);
         let now: i64 = self.milliseconds();
-        let mut startTs: Value = Value::Null;
+        let mut startTs: Option<i64> = None;
         let mut endTs: Option<i64> = None;
         if (since.is_some()) {
-            startTs = Value::from(since);
+            startTs = since;
             if (until.is_some()) {
                 endTs = until;
             }  else if (limit.is_some()) {
@@ -3070,10 +3070,10 @@ if _try_result.is_err() {
             let span: i64 = (timeframeMs * count);
             if (until.is_some()) {
                 endTs = until;
-                startTs = Value::from((if let Some(__l) = until { Some(__l - span) } else { None }));
+                startTs = (if let Some(__l) = until { Some(__l - span) } else { None });
             }  else {
                 endTs = Some(now);
-                startTs = Value::Int((now - span));
+                startTs = Some((now - span));
             }
         }
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3081,7 +3081,7 @@ if _try_result.is_err() {
                 m.insert("market_id".to_string(), Value::from((market).id.as_deref()));
                 m.insert("count_back".to_string(), Value::Int(0));
                 m.insert("resolution".to_string(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
-                m.insert("start_timestamp".to_string(), startTs);
+                m.insert("start_timestamp".to_string(), Value::from(startTs));
                 m.insert("end_timestamp".to_string(), Value::from(endTs));
             m
         });
@@ -3195,7 +3195,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(params, "fetchBalance", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "fetchBalance", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let defaultType: String = self.safe_string2(&self.options, Value::Str("fetchBalance".into()), Value::Str("defaultType".into()), &[Value::Str("spot".into())]).as_str().unwrap_or("spot").to_string();
@@ -3363,7 +3363,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(params, "fetchPositions", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "fetchPositions", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3469,7 +3469,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(params, "fetchAccounts", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "fetchAccounts", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3549,10 +3549,10 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(params, "fetchOpenOrders", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "fetchOpenOrders", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(&paramsAccountIndex, "fetchOpenOrders", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(Some(&paramsAccountIndex), "fetchOpenOrders", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -3646,10 +3646,10 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(params, "fetchClosedOrders", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "fetchClosedOrders", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(&paramsAccountIndex, "fetchClosedOrders", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(Some(&paramsAccountIndex), "fetchClosedOrders", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -3833,10 +3833,10 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "transfer", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "transfer", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "transfer", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "transfer", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let toAccountIndexparamsToAccountIndexVariable = self.handle_option_and_params2(&paramsAccountIndex, Value::Str("transfer".into()), Value::Str("toAccountIndex".into()), Value::Str("to_account_index".into()), &[Value::from(accountIndex)]);
@@ -3917,9 +3917,9 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchTransfers".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchTransfers", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsPaginate, "fetchTransfers", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsPaginate), "fetchTransfers", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3927,7 +3927,7 @@ if _try_result.is_err() {
                 m.insert("account_index".to_string(), Value::from(accountIndex));
             m
         });
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(&paramsAccountIndex, "fetchTransfers", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(Some(&paramsAccountIndex), "fetchTransfers", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -4005,7 +4005,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchDeposits", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
         let addressparamsAddressVariable = self.handle_option_string_and_params2(&paramsPaginate, Value::Str("fetchDeposits".into()), Value::Str("address".into()), Value::Str("l1_address".into()), &[]);
         let address: Option<String> = addressparamsAddressVariable.0.as_str().map(str::to_owned);
@@ -4013,7 +4013,7 @@ if _try_result.is_err() {
         if (address.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchDeposits() requires an address parameter")));
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsAddress, "fetchDeposits", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsAddress), "fetchDeposits", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -4022,7 +4022,7 @@ if _try_result.is_err() {
                 m.insert("l1_address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(&paramsAccountIndex, "fetchDeposits", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(Some(&paramsAccountIndex), "fetchDeposits", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -4089,9 +4089,9 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchWithdrawals", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsPaginate, "fetchWithdrawals", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsPaginate), "fetchWithdrawals", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         if (self.markets.is_none()) {
@@ -4102,7 +4102,7 @@ if _try_result.is_err() {
                 m.insert("account_index".to_string(), Value::from(accountIndex));
             m
         });
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(&paramsAccountIndex, "fetchWithdrawals", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(Some(&paramsAccountIndex), "fetchWithdrawals", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -4186,10 +4186,10 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "withdraw", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "withdraw", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "withdraw", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "withdraw", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -4325,12 +4325,12 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(50)]).await);
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsPaginate, "fetchMyTrades", "accountIndex", "account_index", &[]).await;
-        let accountIndex: Value = Value::from(accountIndexparamsAccountIndexVariable.0);
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsPaginate), "fetchMyTrades", "accountIndex", "account_index", &[]).await;
+        let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(&paramsAccountIndex, "fetchMyTrades", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(Some(&paramsAccountIndex), "fetchMyTrades", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(&accountIndex);
@@ -4340,7 +4340,7 @@ if _try_result.is_err() {
             let mut m = indexmap::IndexMap::new();
                 m.insert("sort_by".to_string(), Value::Str("timestamp".into()));
                 m.insert("limit".to_string(), Value::Int(100));
-                m.insert("account_index".to_string(), accountIndex.clone());
+                m.insert("account_index".to_string(), Value::from(accountIndex));
             m
         });
         if (limit.is_some()) {
@@ -4395,7 +4395,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (data.len() as i64) } {
-            if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(i as usize) { std::sync::Arc::make_mut(__d).insert("account_index".into(), Value::from(accountIndex.clone())); }
+            if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(i as usize) { std::sync::Arc::make_mut(__d).insert("account_index".into(), Value::from(accountIndex)); }
         }
         }
         let nextCursor: Option<String> = self.safe_string_k_opt(&response, "next_cursor", &[]);
@@ -4490,13 +4490,13 @@ if _try_result.is_err() {
         if (marginMode != "cross") && (marginMode != "isolated") {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " modifyLeverageAndMarginMode() requires a marginMode parameter that must be either cross or isolated")));
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "modifyLeverageAndMarginMode", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "modifyLeverageAndMarginMode", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         if (symbol.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " modifyLeverageAndMarginMode() requires a symbol argument")));
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "modifyLeverageAndMarginMode", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "modifyLeverageAndMarginMode", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -4542,10 +4542,10 @@ if _try_result.is_err() {
         if (symbol.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(method)).into()), " requires a symbol argument")));
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, method, "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), method, "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, method, "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), method, "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -4623,10 +4623,10 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, method, "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), method, "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, method, "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), method, "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -4717,10 +4717,10 @@ if _try_result.is_err() {
         if isScheduled && ((timeout.as_f64().unwrap_or(f64::NAN) < ((300000i64) as f64)) || (timeout.as_f64().unwrap_or(f64::NAN) > ((1296000000i64) as f64))) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " timeout should be between 5 minutes and 15 days, or 0 to cancel the timer.")));
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "cancelOrder", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "cancelOrder", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "cancelAllOrdersAfter", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "cancelAllOrdersAfter", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
@@ -4728,15 +4728,15 @@ if _try_result.is_err() {
         let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&Value::from(&paramsAccountIndex)]).await;
         let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsAccountIndex)]).await.as_i64();
         let mut timeInForce: i64 = 2; // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
-        let mut cancelTime: Value = Value::Int(0);
+        let mut cancelTime: Option<f64> = Some(0.0);
         if isScheduled {
             timeInForce = 1;
-            cancelTime = self.sum(&[Value::Int(self.milliseconds()), timeout]);
+            cancelTime = self.sum(&[Value::Int(self.milliseconds()), timeout]).as_f64();
         }
         let signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("time_in_force".to_string(), Value::from(timeInForce));
-                m.insert("time".to_string(), cancelTime);
+                m.insert("time".to_string(), Value::from(cancelTime));
                 m.insert("nonce".to_string(), Value::from(nonce));
                 m.insert("api_key_index".to_string(), Value::from(apiKeyIndex));
                 m.insert("account_index".to_string(), Value::from(accountIndex));
@@ -4842,7 +4842,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(params, "setMargin", "apiKeyIndex", "api_key_index", &[]);
+        let apiKeyIndexparamsApiKeyIndexVariable = self.handle_api_key_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "setMargin", "apiKeyIndex", "api_key_index", &[]);
         let apiKeyIndex: Option<i64> = apiKeyIndexparamsApiKeyIndexVariable.0;
         let paramsApiKeyIndex: crate::value::Dict = apiKeyIndexparamsApiKeyIndexVariable.1;
         let direction: Option<i64> = self.safe_integer_k(&paramsApiKeyIndex, "direction", &[]).as_i64(); // 1 increase margin 0 decrease margin
@@ -4855,7 +4855,7 @@ if _try_result.is_err() {
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " setMargin() requires a symbol argument")));
         }
-        let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "setMargin", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.handle_account_index(Some(&paramsApiKeyIndex), "setMargin", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));

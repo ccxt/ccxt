@@ -753,15 +753,16 @@ impl crate::exchange::DerivedExchange for Bitget {
         let quote: Option<String> = self.safe_currency_code(quoteId.as_deref(), None);
         let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
         let supportMarginCoins: crate::value::List = self.safe_list_k_t(&market, "supportMarginCoins");
-        let mut settleId: Option<String> = None;
+        let mut __settleId_buf: Option<String> = None;
+        let mut settleId: Option<&str> = None;
         if self.in_array(&baseId, Value::from(&supportMarginCoins)) {
-            settleId = baseId.clone();
+            settleId = baseId.as_deref();
         }  else if self.in_array(&quoteId, Value::from(&supportMarginCoins)) {
-            settleId = quoteId.clone();
+            settleId = quoteId.as_deref();
         }  else {
-            settleId = self.safe_string_opt(&supportMarginCoins, Value::Int(0), &[]);
+            { __settleId_buf = self.safe_string_opt(&supportMarginCoins, Value::Int(0), &[]); settleId = __settleId_buf.as_deref(); }
         }
-        let settle: Option<String> = self.safe_currency_code(settleId.as_deref(), None);
+        let settle: Option<String> = self.safe_currency_code(settleId, None);
         let mut symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
         let mut type_var: Option<String> = None;
         let mut swap: bool = false;
@@ -837,8 +838,8 @@ impl crate::exchange::DerivedExchange for Bitget {
                 (preciseAmount).decimals = i64::max((preciseAmount).decimals, volumePlaces.unwrap_or(i64::MIN));
             }
             preciseAmount.reduce();
-            let amountString: Value = Value::from(preciseAmount.to_string());
-            amountPrecision = self.parse_number(amountString, &[]).as_f64();
+            let amountString: String = preciseAmount.to_string();
+            amountPrecision = self.parse_number(&amountString, &[]).as_f64();
             marginModes = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("cross".to_string(), Value::Bool(true));
@@ -863,9 +864,9 @@ impl crate::exchange::DerivedExchange for Bitget {
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
         m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
-        m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("baseId".to_string(), Value::from(baseId.as_deref()));
+        m.insert("quoteId".to_string(), Value::from(quoteId.as_deref()));
+        m.insert("settleId".to_string(), Value::from(settleId));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("spot".to_string(), Value::Bool(spot));
         m.insert("margin".to_string(), Value::Bool((spot && isMarginTradingAllowed)));
@@ -2041,7 +2042,7 @@ impl crate::exchange::DerivedExchange for Bitget {
         //     }
         //
         let mut tiers: Vec<Value> = Vec::new();
-        let mut minNotional: Value = Value::Int(0);
+        let mut minNotional: Option<f64> = Some(0.0);
         {
                         let mut i: i64 = 0;
             let mut __for_first_9: bool = true;
@@ -2049,7 +2050,7 @@ impl crate::exchange::DerivedExchange for Bitget {
             let item: crate::value::Dict = (if let Some(Value::Dict(__m)) = info.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let minimumNotional: Option<f64> = self.safe_number2(&item, Value::Str("startUnit".into()), Value::Str("minTierValue".into()), &[]).as_f64();
             if (minimumNotional.is_some()) {
-                minNotional = Value::from(minimumNotional);
+                minNotional = minimumNotional;
             }
             let maxNotional: Option<f64> = self.safe_number_n(&item, Value::from(vec![Value::Str("endUnit".into()), Value::Str("maxBorrowableAmount".into()), Value::Str("baseMaxBorrowableAmount".into()), Value::Str("maxTierValue".into())]), &[]).as_f64();
             let marginCurrency: Option<String> = self.safe_string2_opt(&item, Value::Str("coin".into()), Value::Str("baseCoin".into()), &[]);
@@ -2061,14 +2062,14 @@ impl crate::exchange::DerivedExchange for Bitget {
                     m.insert("tier".to_string(), self.safe_integer2(&item, Value::Str("level".into()), Value::Str("tier".into()), &[]));
                     m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
                     m.insert("currency".to_string(), self.safe_currency_code(currencyId.as_deref(), None).map(Value::from).unwrap_or(Value::Null));
-                    m.insert("minNotional".to_string(), minNotional);
+                    m.insert("minNotional".to_string(), Value::from(minNotional));
                     m.insert("maxNotional".to_string(), Value::from(maxNotional));
                     m.insert("maintenanceMarginRate".to_string(), self.safe_number_n(&item, Value::from(vec![Value::Str("keepMarginRate".into()), Value::Str("maintainMarginRate".into()), Value::Str("mmr".into())]), &[]));
                     m.insert("maxLeverage".to_string(), self.safe_number_k(&item, "leverage", &[]));
                     m.insert("info".to_string(), Value::from(&item));
                 m
             }));
-            minNotional = Value::from(maxNotional);
+            minNotional = maxNotional;
         }
         }
         return Some(std::sync::Arc::new(tiers));
@@ -2216,7 +2217,7 @@ impl crate::exchange::DerivedExchange for Bitget {
                     m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-SIGN".to_string(), Value::from(signature));
                     m.insert("ACCESS-TIMESTAMP".to_string(), timestamp.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("ACCESS-PASSPHRASE".to_string(), self.password.clone());
+                    m.insert("ACCESS-PASSPHRASE".to_string(), Value::from(self.password.as_str()));
                     m.insert("X-CHANNEL-API-CODE".to_string(), broker.map(Value::from).unwrap_or(Value::Null));
                 m
             }));
@@ -2338,7 +2339,7 @@ impl crate::exchange_generated::ExchangeBase for Bitget {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "handle_product_type_and_params" => { let __t = self.handle_product_type_and_params(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(0).cloned().unwrap_or_default()).as_ref(), &args[1.min(args.len())..]); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
-                "handle_uta_and_params" => { let __t = self.handle_uta_and_params(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await; Value::from(vec![__t.0, Value::Dict(__t.1)]) },
+                "handle_uta_and_params" => { let __t = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await; Value::from(vec![__t.0, Value::Dict(__t.1)]) },
                 "modify_margin_helper" => crate::Value::Dict(self.modify_margin_helper(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64), args.get(2).and_then(crate::Value::as_text).as_deref(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
@@ -7878,10 +7879,9 @@ impl Bitget {
         return (productType.map(Value::from).unwrap_or(Value::Null), paramsSubType);
 }
 
-    pub async fn handle_uta_and_params(&mut self, params: impl Into<crate::Value>, methodName: Option<&str>, optional_args: &[&Value]) -> (Value, crate::value::Dict) {
-        let params: Value = params.into();
+    pub async fn handle_uta_and_params(&mut self, params: Option<&crate::value::Dict>, methodName: Option<&str>, optional_args: &[&Value]) -> (Value, crate::value::Dict) {
         let defaultValue = get_arg(optional_args, 0, Value::Bool(false));
-        let utaparamsUtaVariable = self.handle_option_and_params(params, Value::from(methodName), Value::Str("uta".into()), &[]);
+        let utaparamsUtaVariable = self.handle_option_and_params(Value::from(params), Value::from(methodName), Value::Str("uta".into()), &[]);
         let uta: Value = utaparamsUtaVariable.0;
         let paramsUta: crate::value::Dict = utaparamsUtaVariable.1;
         if (uta != Value::Null) {
@@ -7966,7 +7966,7 @@ if _try_result.is_err() {
         let stockparamsStockVariable = self.handle_option_bool_and_params(params, Value::Str("fetchMarkets".into()), Value::Str("stock".into()), &[Value::Bool(false)]);
         let stock: bool = stockparamsStockVariable.0 == Some(true);
         let paramsStock: crate::value::Dict = stockparamsStockVariable.1;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsStock, Some("fetchMarkets"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsStock), Some("fetchMarkets"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if stock || (uta) {
@@ -8590,7 +8590,7 @@ if _try_result.is_err() {
         let mut paramsMarginMode: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_margin_mode_and_params(Value::Str("fetchMarketLeverageTiers".into()), &[&params, &Value::Str("isolated".into())]); marginMode = __destr_tmp.0.as_str().map(str::to_owned); paramsMarginMode = __destr_tmp.1; }
         { let __destr_tmp = self.handle_product_type_and_params(Some(&market), &[Value::from(&paramsMarginMode)]); productType = __destr_tmp.0.as_str().map(str::to_owned); paramsMarginMode = __destr_tmp.1; }
-        { let __destr_tmp = self.handle_uta_and_params(&paramsMarginMode, Some("fetchMarketLeverageTiers"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsMarginMode), Some("fetchMarketLeverageTiers"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
         if (uta == true) {
             if (productType.as_deref() == Some("SPOT")) {
                 if (marginMode.is_some()) {
@@ -8736,7 +8736,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let utaparamsUTAVariable = self.handle_uta_and_params(params, Some("fetchDeposits"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchDeposits"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let paginateparamsPaginateVariable = self.handle_option_bool_and_params(&paramsUTA, Value::Str("fetchDeposits".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
@@ -8744,9 +8744,9 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             if (uta) {
-                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+                return Value::Arr(self.fetch_paginated_call_cursor("fetchDeposits", &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchDeposits", &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut defaultWindow: i64 = 7776000000; // uta allows a window of 30 days at most, else 90 days
         if (uta) {
@@ -8906,7 +8906,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsNetworkCode, Some("withdraw"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsNetworkCode), Some("withdraw"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let mut currency: crate::types::Currency = self.currency(code.as_str());
@@ -8992,7 +8992,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let utaparamsUTAVariable = self.handle_uta_and_params(params, Some("fetchWithdrawals"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchWithdrawals"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let paginateparamsPaginateVariable = self.handle_option_bool_and_params(&paramsUTA, Value::Str("fetchWithdrawals".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
@@ -9000,9 +9000,9 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             if (uta) {
-                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+                return Value::Arr(self.fetch_paginated_call_cursor("fetchWithdrawals", &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchWithdrawals", &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut currency: Option<crate::types::Currency> = None;
         if (code != Value::Null) {
@@ -9179,7 +9179,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let utaparamsUTAVariable = self.handle_uta_and_params(params, Some("fetchDepositAddress"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchDepositAddress"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let networkCodeparamsNetworkCodeVariable = self.handle_network_code_and_params(&paramsUTA);
@@ -9267,7 +9267,7 @@ if _try_result.is_err() {
         let mut response: Option<crate::value::Dict> = None;
         let isStock: Option<bool> = (market).stock;
         let paramsStock: crate::value::Dict = self.omit_t(&paramsProductType, Value::Str("stock".into()), &[]);
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsStock, Some("fetchOrderBook"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsStock), Some("fetchOrderBook"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let isStockSpot: bool = (isStock == Some(true)) && ((market).spot);
@@ -9370,7 +9370,7 @@ if _try_result.is_err() {
         let mut response: Option<crate::value::Dict> = None;
         let isStock: Option<bool> = (market).stock;
         let paramsStock: crate::value::Dict = self.omit_t(&paramsProductType, Value::Str("stock".into()), &[]);
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsStock, Some("fetchTicker"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsStock), Some("fetchTicker"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let isStockOrUta: bool = ((isStock == Some(true)) && ((market).spot)) || (uta);
@@ -9622,7 +9622,7 @@ if _try_result.is_err() {
         let stock: bool = stockparamsStockVariable.0 == Some(true);
         let paramsStock: crate::value::Dict = stockparamsStockVariable.1;
         // only if passedSubType && productType is undefined, then use spot
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsStock, Some("fetchTickers"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsStock), Some("fetchTickers"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let isStock: bool = stock;
@@ -9838,7 +9838,7 @@ if _try_result.is_err() {
             if isStockSpot {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchTrades() does not support paginate for tokenized stock markets")));
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut request: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
@@ -9846,7 +9846,7 @@ if _try_result.is_err() {
             m
         });
         let mut uta: bool = false;
-        { let __destr_tmp = self.handle_uta_and_params(&paramsPaginate, Some("fetchTrades"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsPaginate = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsPaginate), Some("fetchTrades"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsPaginate = __destr_tmp.1; }
         let isStockOrUta: bool = isStockSpot || (uta == true);
         if (limit.is_some()) {
             if isStockOrUta {
@@ -10010,7 +10010,7 @@ if _try_result.is_err() {
         });
         let mut uta: bool = false;
         let mut paramsUTA: crate::value::Dict = Default::default();
-        { let __destr_tmp = self.handle_uta_and_params(params, Some("fetchTradingFee"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchTradingFee"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
         if (uta == true) {
             let mut productType: Option<String> = None;
             { let __destr_tmp = self.handle_product_type_and_params(Some(&market), &[Value::from(&paramsUTA)]); productType = __destr_tmp.0.as_str().map(str::to_owned); paramsUTA = __destr_tmp.1; }
@@ -10095,7 +10095,7 @@ if _try_result.is_err() {
         { let __destr_tmp = self.handle_margin_mode_and_params(Value::Str("fetchTradingFees".into()), &[&params]); marginMode = __destr_tmp.0.as_str().map(str::to_owned); paramsMarginMode = __destr_tmp.1; }
         { let __destr_tmp = self.handle_market_type_and_params(Value::Str("fetchTradingFees".into()), None, &[&Value::from(&paramsMarginMode)]); marketType = __destr_tmp.0.as_str().map(str::to_owned); paramsMarginMode = __destr_tmp.1; }
         let mut uta: bool = false;
-        { let __destr_tmp = self.handle_uta_and_params(&paramsMarginMode, Some("fetchTradingFees"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsMarginMode), Some("fetchTradingFees"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
         if (uta == true) {
             let utaMargin: bool = self.safe_bool_k_opt(&paramsMarginMode, "margin", &[Value::Bool(false)]).unwrap_or(false);
             paramsMarginMode = self.omit_t(&paramsMarginMode, Value::Str("margin".into()), &[]);
@@ -10333,7 +10333,7 @@ if _try_result.is_err() {
         let paginateparamsPaginateVariable = self.handle_option_bool_and_params(params, Value::Str("fetchOHLCV".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsPaginate, Some("fetchOHLCV"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsPaginate), Some("fetchOHLCV"), &[&Value::Bool(false)]).await;
         let mut uta: Option<bool> = utaparamsUTAVariable.0.as_bool();
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta == Some(true)) {
@@ -10572,7 +10572,7 @@ if _try_result.is_err() {
         let paramsStock: crate::value::Dict = stockparamsStockVariable.1;
         let mut uta: bool = false;
         let mut paramsUTA: crate::value::Dict = Default::default();
-        { let __destr_tmp = self.handle_uta_and_params(&paramsStock, Some("fetchBalance"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsStock), Some("fetchBalance"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
         let isStock: bool = stock;
         let isStockOrUta: bool = isStock || (uta == true);
         { let __destr_tmp = self.handle_market_type_and_params(Value::Str("fetchBalance".into()), None, &[&Value::from(&paramsUTA)]); marketType = __destr_tmp.0.as_str().map(str::to_owned); paramsUTA = __destr_tmp.1; }
@@ -10927,7 +10927,7 @@ if _try_result.is_err() {
         let hasStopLoss: bool = stopLoss.is_some();
         let hasTakeProfit: bool = takeProfit.is_some();
         let mut response: Option<crate::value::Dict> = None;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsStock, Some("createOrder"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsStock), Some("createOrder"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let isStockOrUta: bool = isStockSpot || (uta);
@@ -11476,7 +11476,7 @@ if _try_result.is_err() {
         }
         let mut uta: bool = false;
         let mut paramsUTA: crate::value::Dict = Default::default();
-        { let __destr_tmp = self.handle_uta_and_params(params, Some("createOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("createOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
         if (uta == true) {
             return self.create_uta_orders(orders.clone(), &[&Value::from(&paramsUTA)]).await;
         }
@@ -11665,7 +11665,7 @@ if _try_result.is_err() {
         let mut productType: Option<String> = None;
         let mut uta: bool = false;
         { let __destr_tmp = self.handle_product_type_and_params(Some(&market), &[Value::from(&paramsOmitted)]); productType = __destr_tmp.0.as_str().map(str::to_owned); paramsOmitted = __destr_tmp.1; }
-        { let __destr_tmp = self.handle_uta_and_params(&paramsOmitted, Some("editOrder"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsOmitted = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsOmitted), Some("editOrder"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsOmitted = __destr_tmp.1; }
         if (uta == true) {
             if (amount.is_some()) {
                 request.insert("qty".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
@@ -11899,7 +11899,7 @@ if _try_result.is_err() {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
         }
         let mut uta: bool = false;
-        { let __destr_tmp = self.handle_uta_and_params(&paramsMarginMode, Some("cancelOrder"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsMarginMode), Some("cancelOrder"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
         let isStockOrUta: bool = isStockSpot || (uta == true);
         let isPlanOrder: bool = ((trigger == Some(true)) || trailing);
         let isContract: bool = ((market).swap) || ((market).future);
@@ -12146,7 +12146,7 @@ if _try_result.is_err() {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut uta: bool = false;
         let mut paramsUTA: crate::value::Dict = Default::default();
-        { let __destr_tmp = self.handle_uta_and_params(params, Some("cancelOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("cancelOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
         if (uta == true) {
             return self.cancel_uta_orders(ids, symbol.as_str(), &[&Value::from(&paramsUTA)]).await;
         }
@@ -12275,7 +12275,7 @@ if _try_result.is_err() {
         paramsMarginMode = self.omit_t(&paramsMarginMode, &["stop", "trigger"], &[]);
         let mut response: Option<crate::value::Dict> = None;
         let mut uta: bool = false;
-        { let __destr_tmp = self.handle_uta_and_params(&paramsMarginMode, Some("cancelAllOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsMarginMode), Some("cancelAllOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
         if (uta == true) {
             if (productType.as_deref() == Some("SPOT")) {
                 if (marginMode.is_some()) {
@@ -12390,7 +12390,7 @@ if _try_result.is_err() {
         }
         let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, &["clientOrderId"], &[]) } else { params });
         let mut response: Value = Value::Null;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsOmitted, Some("fetchOrder"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsOmitted), Some("fetchOrder"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -12599,7 +12599,7 @@ if _try_result.is_err() {
         let mut paramsMarginMode: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_margin_mode_and_params(Value::Str("fetchOpenOrders".into()), &[&params]); marginMode = __destr_tmp.0.as_str().map(str::to_owned); paramsMarginMode = __destr_tmp.1; }
         let mut uta: bool = false;
-        { let __destr_tmp = self.handle_uta_and_params(&paramsMarginMode, Some("fetchOpenOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsMarginMode), Some("fetchOpenOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsMarginMode = __destr_tmp.1; }
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             std::sync::Arc::make_mut(&mut request).insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
@@ -12631,7 +12631,7 @@ if _try_result.is_err() {
                 cursorReceived = Some("endId".to_string());
                 cursorSent = Some("idLessThan".to_string());
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchOpenOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsMarginMode), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchOpenOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsMarginMode), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await);
         }
         let mut response: Option<crate::value::Dict> = None;
         let trailing: bool = self.safe_bool_k_opt(&paramsMarginMode, "trailing", &[Value::Bool(false)]).unwrap_or(false);
@@ -13118,7 +13118,7 @@ if _try_result.is_err() {
 }));
         let mut uta: bool = false;
         let mut paramsUTA: crate::value::Dict = Default::default();
-        { let __destr_tmp = self.handle_uta_and_params(params, Some("fetchCanceledAndClosedOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchCanceledAndClosedOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
         if (uta == true) {
             return self.fetch_uta_canceled_and_closed_orders(symbol.as_str(), since, limit, &[&Value::from(&paramsUTA)]).await;
         }
@@ -13149,7 +13149,7 @@ if _try_result.is_err() {
             }  else {
                 cursorReceived = Some("endId".to_string());
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchCanceledAndClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchCanceledAndClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await);
         }
         let mut response: Value = Value::Null;
         let trailing: bool = self.safe_bool_k_opt(&paramsUTA, "trailing", &[Value::Bool(false)]).unwrap_or(false);
@@ -13452,7 +13452,7 @@ if _try_result.is_err() {
         let mut paginate: bool = false;
         { let __destr_tmp = self.handle_option_bool_and_params(&paramsProductType, Value::Str("fetchCanceledAndClosedOrders".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsProductType = __destr_tmp.1; }
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchCanceledAndClosedOrders".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsProductType), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchCanceledAndClosedOrders", &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsProductType), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await);
         }
         { let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), request, &paramsProductType, &[]); request = __until0; paramsProductType = __until1; }
         if (since.is_some()) {
@@ -13604,7 +13604,7 @@ if _try_result.is_err() {
         let mut paramsOmitted: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_market_type_and_params(Value::Str("fetchLedger".into()), market.as_ref(), &[&Value::Dict(paramsNoSymbol)]); marketType = __destr_tmp.0.as_str().map(str::to_owned); paramsOmitted = __destr_tmp.1; }
         let mut uta: bool = false;
-        { let __destr_tmp = self.handle_uta_and_params(&paramsOmitted, Some("fetchLedger"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsOmitted = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsOmitted), Some("fetchLedger"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsOmitted = __destr_tmp.1; }
         let mut paginate: bool = false;
         { let __destr_tmp = self.handle_option_bool_and_params(&paramsOmitted, Value::Str("fetchLedger".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsOmitted = __destr_tmp.1; }
         if paginate {
@@ -13623,7 +13623,7 @@ if _try_result.is_err() {
     m
 })]);
                 }
-                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &Value::Str("id".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+                return Value::Arr(self.fetch_paginated_call_cursor("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &Value::Str("id".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
             }
             let mut cursorReceived: Option<String> = None;
             if (marketType.as_deref() != Some("spot")) {
@@ -13641,7 +13641,7 @@ if _try_result.is_err() {
     m
 })]);
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await);
         }
         let mut currency: Option<crate::types::Currency> = None;
         let mut request: crate::value::Dict = std::sync::Arc::new({
@@ -13981,7 +13981,7 @@ if _try_result.is_err() {
 }));
         let mut uta: bool = false;
         let mut paramsUTA: crate::value::Dict = Default::default();
-        { let __destr_tmp = self.handle_uta_and_params(params, Some("fetchMyTrades"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchMyTrades"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
         if (uta != true) && (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires a symbol argument")));
         }
@@ -14019,7 +14019,7 @@ if _try_result.is_err() {
                 cursorReceived = Some("endId".to_string());
                 cursorSent = Some("idLessThan".to_string());
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await);
         }
         let mut response: Option<crate::value::Dict> = None;
         if (uta == true) {
@@ -14234,7 +14234,7 @@ if _try_result.is_err() {
             m
         });
         let mut response: Option<crate::value::Dict> = None;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("fetchPosition"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("fetchPosition"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -14362,7 +14362,7 @@ if _try_result.is_err() {
         let mut paramsPaginate: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_option_bool_and_params(params, Value::Str("fetchPositions".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsPaginate = __destr_tmp.1; }
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchPositions".into()), &[&Value::Null, &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchPositions", &[&Value::Null, &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut method: Option<String> = None;
         let useHistoryEndpoint: bool = self.safe_bool_k_opt(&paramsPaginate, "useHistoryEndpoint", &[Value::Bool(false)]).unwrap_or(false);
@@ -14388,7 +14388,7 @@ if _try_result.is_err() {
         let mut response: Option<crate::value::Dict> = None;
         let mut isHistory: bool = false;
         let mut uta: bool = false;
-        { let __destr_tmp = self.handle_uta_and_params(&paramsPaginate, Some("fetchPositions"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsPaginate = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsPaginate), Some("fetchPositions"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsPaginate = __destr_tmp.1; }
         if (uta == true) {
             request.insert("category".into(), Value::from(productType.as_deref()));
             let __ws_arg_113 = self.extend(Value::Map(request), &[&paramsPaginate]);
@@ -14595,7 +14595,7 @@ if _try_result.is_err() {
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut paramsProductType: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_product_type_and_params(Some(&market), &[params]); productType = __destr_tmp.0.as_str().map(str::to_owned); paramsProductType = __destr_tmp.1; }
-        { let __destr_tmp = self.handle_uta_and_params(&paramsProductType, Some("fetchFundingRateHistory"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsProductType = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsProductType), Some("fetchFundingRateHistory"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsProductType = __destr_tmp.1; }
         if (uta == true) {
             if (limit.is_some()) {
                 request.insert("limit".into(), Value::from(limit));
@@ -14625,7 +14625,7 @@ if _try_result.is_err() {
             let mut paginate: bool = false;
             { let __destr_tmp = self.handle_option_bool_and_params(&paramsProductType, Value::Str("fetchFundingRateHistory".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsProductType = __destr_tmp.1; }
             if paginate {
-                return self.fetch_paginated_call_incremental(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsProductType), &Value::Str("pageNo".into()), &Value::Int(100)]).await;
+                return self.fetch_paginated_call_incremental("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsProductType), &Value::Str("pageNo".into()), &Value::Int(100)]).await;
             }
             if (limit.is_some()) {
                 request.insert("pageSize".into(), Value::from(limit));
@@ -14718,7 +14718,7 @@ if _try_result.is_err() {
         });
         let mut uta: bool = false;
         let mut response: Option<crate::value::Dict> = None;
-        { let __destr_tmp = self.handle_uta_and_params(Value::from(&paramsProductType), Some("fetchFundingRate"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsProductType = Some(__destr_tmp.1); }
+        { let __destr_tmp = self.handle_uta_and_params(paramsProductType.as_ref(), Some("fetchFundingRate"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsProductType = Some(__destr_tmp.1); }
         if (uta == true) {
             let __ws_arg_118 = self.extend(Value::Map(request), &[&paramsProductType]);
             response = self.public_uta_get_v3_market_current_fund_rate(&[&__ws_arg_118]).await;
@@ -14783,7 +14783,7 @@ if _try_result.is_err() {
         let productTypeparamsProductTypeVariable = self.handle_product_type_and_params(market.as_ref(), &[params]);
         let productType: Option<String> = productTypeparamsProductTypeVariable.0.as_str().map(str::to_owned);
         let paramsProductType: crate::value::Dict = productTypeparamsProductTypeVariable.1;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("fetchFundingRates"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("fetchFundingRates"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let method: String = "publicMixGetV2MixMarketTickers".to_string();
@@ -14931,7 +14931,7 @@ if _try_result.is_err() {
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchFundingHistory() requires a symbol argument")));
         }
-        let utaparamsUTAVariable = self.handle_uta_and_params(params, Some("fetchFundingHistory"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchFundingHistory"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let paginateparamsPaginateVariable = self.handle_option_bool_and_params(&paramsUTA, Value::Str("fetchFundingHistory".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
@@ -14939,9 +14939,9 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             if (uta) {
-                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await);
+                return Value::Arr(self.fetch_paginated_call_cursor("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await);
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if !(market).swap {
@@ -15286,7 +15286,7 @@ if _try_result.is_err() {
             let m = indexmap::IndexMap::new();
             m
         });
-        { let __destr_tmp = self.handle_uta_and_params(&paramsProductType, Some("setLeverage"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsProductType = __destr_tmp.1; }
+        { let __destr_tmp = self.handle_uta_and_params(Some(&paramsProductType), Some("setLeverage"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsProductType = __destr_tmp.1; }
         if (uta == true) {
             if (productType.as_deref() == Some("SPOT")) {
                 let mut marginMode: Option<String> = None;
@@ -15411,7 +15411,7 @@ if _try_result.is_err() {
         let productTypeparamsProductTypeVariable = self.handle_product_type_and_params(market.as_ref(), &[params]);
         let productType: Option<String> = productTypeparamsProductTypeVariable.0.as_str().map(str::to_owned);
         let paramsProductType: crate::value::Dict = productTypeparamsProductTypeVariable.1;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("setPositionMode"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("setPositionMode"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -15467,7 +15467,7 @@ if _try_result.is_err() {
             m
         });
         let mut response: Option<crate::value::Dict> = None;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("fetchOpenInterest"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("fetchOpenInterest"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -15600,7 +15600,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let utaparamsUTAVariable = self.handle_uta_and_params(params, Some("transfer"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("transfer"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         let mut currency: crate::types::Currency = self.currency(code.as_str());
@@ -16020,7 +16020,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyLiquidations".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyLiquidations", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -16294,7 +16294,7 @@ if _try_result.is_err() {
             let m = indexmap::IndexMap::new();
             m
         });
-        let utaparamsUTAVariable = self.handle_uta_and_params(params, Some("fetchCrossBorrowRate"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some("fetchCrossBorrowRate"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -16385,7 +16385,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchBorrowInterest".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchBorrowInterest", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -16519,7 +16519,7 @@ if _try_result.is_err() {
         let productTypeparamsProductTypeVariable = self.handle_product_type_and_params(Some(&market), &[params]);
         let productType: Option<String> = productTypeparamsProductTypeVariable.0.as_str().map(str::to_owned);
         let paramsProductType: crate::value::Dict = productTypeparamsProductTypeVariable.1;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("closePosition"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("closePosition"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -16583,7 +16583,7 @@ if _try_result.is_err() {
         let productTypeparamsProductTypeVariable = self.handle_product_type_and_params(None, &[params]);
         let productType: Option<String> = productTypeparamsProductTypeVariable.0.as_str().map(str::to_owned);
         let paramsProductType: crate::value::Dict = productTypeparamsProductTypeVariable.1;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("closeAllPositions"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("closeAllPositions"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -16729,7 +16729,7 @@ if _try_result.is_err() {
         let productTypeparamsProductTypeVariable = self.handle_product_type_and_params(market.as_ref(), &[Value::from(&paramsUntil)]);
         let productType: Option<String> = productTypeparamsProductTypeVariable.0.as_str().map(str::to_owned);
         let paramsProductType: crate::value::Dict = productTypeparamsProductTypeVariable.1;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("fetchPositionsHistory"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("fetchPositionsHistory"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {
@@ -17083,7 +17083,7 @@ if _try_result.is_err() {
             m
         });
         let mut response: Option<crate::value::Dict> = None;
-        let utaparamsUTAVariable = self.handle_uta_and_params(&paramsProductType, Some("fetchFundingInterval"), &[&Value::Bool(false)]).await;
+        let utaparamsUTAVariable = self.handle_uta_and_params(Some(&paramsProductType), Some("fetchFundingInterval"), &[&Value::Bool(false)]).await;
         let uta: bool = utaparamsUTAVariable.0.as_bool() == Some(true);
         let paramsUTA: crate::value::Dict = utaparamsUTAVariable.1;
         if (uta) {

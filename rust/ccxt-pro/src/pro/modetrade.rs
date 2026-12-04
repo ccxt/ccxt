@@ -259,7 +259,7 @@ impl Modetrade {
         return newValue;
 }
 
-    pub async fn watch_public(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> Value {
+    async fn watch_public_as<T: crate::pro::ws_client::Settled>(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> T {
         let apiUrls: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&apiUrls, "ws");
         let wsUrl: Option<String> = self.safe_string_k_opt(&wsUrls, "public", &[]);
@@ -278,10 +278,12 @@ impl Modetrade {
             m
         });
         let request: crate::value::Dict = self.extend_t(&subscribe, &[message]);
-        return self.watch(url.as_str(), messageHash, &request, messageHash, Value::Map(subscribe)).await;
-
-    Value::Null
+        return self.watch_multiple_as::<T>(url.as_str(), Value::from(messageHash), &request, Value::from(messageHash), Value::Map(subscribe)).await;
 }
+
+    pub async fn watch_public(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> Value {
+        self.watch_public_as::<Value>(messageHash, message).await
+    }
 
 /*
  * @method
@@ -505,8 +507,8 @@ impl Modetrade {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let tickers: Value = self.watch_public(topic.as_str(), &message).await;
-        return Value::Dict(self.filter_by_array_dict(tickers, Value::Str("symbol".into()), &symbolsNormalized));
+        let tickers: crate::value::Dict = self.watch_public_as::<crate::value::Dict>(topic.as_str(), &message).await;
+        return Value::Dict(self.filter_by_array_dict(Value::from(&tickers), Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
     }
@@ -584,8 +586,8 @@ impl Modetrade {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let tickers: Value = self.watch_public(topic.as_str(), &message).await;
-        return Value::Dict(self.filter_by_array_dict(tickers, Value::Str("symbol".into()), &symbolsNormalized));
+        let tickers: crate::value::Dict = self.watch_public_as::<crate::value::Dict>(topic.as_str(), &message).await;
+        return Value::Dict(self.filter_by_array_dict(Value::from(&tickers), Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
     }
@@ -1066,8 +1068,8 @@ impl Modetrade {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
-            messageHash = format!("{}{}", Value::Str(format!("{}{}", topic, ":").into()), Value::from((market).symbol.as_str()));
+            symbolResolved = Some((market).symbol);
+            messageHash = format!("{}{}", Value::Str(format!("{}{}", topic, ":").into()), Value::from(symbolResolved.as_deref()));
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -1122,8 +1124,8 @@ impl Modetrade {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
-            messageHash = format!("{}{}", Value::Str(format!("{}{}", "myTrades", ":").into()), Value::from((market).symbol.as_str()));
+            symbolResolved = Some((market).symbol);
+            messageHash = format!("{}{}", Value::Str(format!("{}{}", "myTrades", ":").into()), Value::from(symbolResolved.as_deref()));
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

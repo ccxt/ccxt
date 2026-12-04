@@ -583,7 +583,7 @@ impl Cex {
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(message), &[&params]);
-        let ticker: Value = self.watch(url.as_str(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
+        let ticker: crate::value::Dict = self.watch_dict(url.as_str(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
         let tickerSymbol: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
         if (symbolsNormalized != Value::Null) && !self.in_array(&tickerSymbol, &symbolsNormalized) {
             return crate::types::IntoRaw::into_raw(Box::pin(self.watch_tickers(symbolsNormalized.to_opt_str_vec(), params)).await);
@@ -594,7 +594,7 @@ impl Cex {
                 m
             });
             if (tickerSymbol.is_some()) {
-                result.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), ticker);
+                result.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&ticker));
             }
             return Value::Map(result);
         }
@@ -1720,11 +1720,11 @@ impl Cex {
                 m.insert("data".to_string(), Value::Dict(data));
             m
         });
-        let response: Value = self.watch(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::Null).await;
         let __ws_arg_3 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[response]);
+}), &[Value::from(&response)]);
         return Value::Dict(self.parse_order(__ws_arg_3, market.as_ref()));
         Value::Null
         }).await?))
@@ -1829,11 +1829,11 @@ impl Cex {
                 m.insert("data".to_string(), Value::Dict(data));
             m
         });
-        let rawOrder: Value = self.watch(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::Null).await;
+        let rawOrder: crate::value::Dict = self.watch_dict(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::Null).await;
         let __ws_arg_4 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[rawOrder]);
+}), &[Value::from(&rawOrder)]);
         return Value::Dict(self.parse_order(__ws_arg_4, Some(&market)));
         Value::Null
         }).await?))
@@ -1893,11 +1893,11 @@ impl Cex {
                 m.insert("data".to_string(), Value::Dict(data));
             m
         });
-        let response: Value = self.watch(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::from(messageHash.as_str())).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::from(messageHash.as_str())).await;
         let __ws_arg_5 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[response]);
+}), &[Value::from(&response)]);
         return Value::Dict(self.parse_order(__ws_arg_5, Some(&market)));
         Value::Null
         }).await?))
@@ -1944,11 +1944,11 @@ impl Cex {
                 m.insert("data".to_string(), Value::Dict(data));
             m
         });
-        let response: Value = self.watch(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::from(messageHash.as_str())).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::from(messageHash.as_str())).await;
         let __ws_arg_6 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[response]);
+}), &[Value::from(&response)]);
         return Value::Dict(self.parse_order(__ws_arg_6, market.as_ref()));
         Value::Null
         }).await?))
@@ -1994,7 +1994,7 @@ impl Cex {
                 m.insert("data".to_string(), Value::Dict(data));
             m
         });
-        let response: Value = self.watch(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::from(messageHash.as_str())).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_str(), &messageHash[..], Value::Map(request), &messageHash[..], Value::from(messageHash.as_str())).await;
         //
         //    {
         //        "cancel-orders": [{

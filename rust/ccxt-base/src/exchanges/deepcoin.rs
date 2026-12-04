@@ -362,7 +362,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         let swap: bool = type_var.as_deref() == Some("swap");
         let baseId: Option<String> = self.safe_string_k_opt(&market, "baseCcy", &[]);
         let quoteId: String = self.safe_string_k(&market, "quoteCcy", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let mut settleId: Option<String> = None;
+        let mut settleId: Option<&str> = None;
         let mut settle: Option<String> = None;
         let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
         let quote: Option<String> = self.safe_currency_code(Some(quoteId.as_str()), None);
@@ -374,11 +374,11 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         if swap {
             isLinear = Some(quoteId != "USD");
             if (isLinear == Some(true)) {
-                settleId = Some(quoteId.clone());
+                settleId = Some(quoteId.as_str());
             }  else {
-                settleId = baseId.clone();
+                settleId = baseId.as_deref();
             }
-            settle = self.safe_currency_code(settleId.as_deref(), None);
+            settle = self.safe_currency_code(settleId, None);
             if (settle.is_none()) {
                 return None;
             }
@@ -392,7 +392,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         let maxAmount: Option<f64> = self.parse_number(crate::precise::Precise::stringMax(&maxMarketSize, &maxLimitSize), &[]).as_f64();
         let state: Option<String> = self.safe_string_k_opt(&market, "state", &[]);
         let isMargin: bool = spot && crate::precise::Precise::stringGt(&maxLeverage, &Value::Str("1".into())).as_bool() == Some(true);
-        let isInverse: Value = (if swap { (Value::Bool(isLinear != Some(true))) } else { Value::Null });
+        let isInverse: Option<bool> = (if swap { Some(isLinear != Some(true)) } else { None });
         let __ws_arg_2 = self.safe_number_k(&market, "ctVal", &[]);
         let __ws_arg_3 = self.safe_number_k(&market, "lotSz", &[]);
         let __ws_arg_4 = self.safe_number_k(&market, "tickSz", &[]);
@@ -406,9 +406,9 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
         m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
-        m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), Value::from(quoteId));
-        m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("baseId".to_string(), Value::from(baseId.as_deref()));
+        m.insert("quoteId".to_string(), Value::from(quoteId.as_str()));
+        m.insert("settleId".to_string(), Value::from(settleId));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("spot".to_string(), Value::Bool(spot));
         m.insert("margin".to_string(), Value::Bool(isMargin));
@@ -418,7 +418,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
         m.insert("active".to_string(), Value::Bool(state.as_deref() == Some("live")));
         m.insert("contract".to_string(), Value::Bool(swap));
         m.insert("linear".to_string(), isLinear.map(Value::from).unwrap_or(Value::Null));
-        m.insert("inverse".to_string(), isInverse);
+        m.insert("inverse".to_string(), isInverse.map_or(Value::Null, Value::Bool));
         m.insert("contractSize".to_string(), (if swap { __ws_arg_2 } else { Value::Null }));
         m.insert("expiry".to_string(), Value::Null);
         m.insert("expiryDatetime".to_string(), Value::Null);
@@ -817,7 +817,7 @@ impl crate::exchange::DerivedExchange for Deepcoin {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("DC-ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("DC-ACCESS-TIMESTAMP".to_string(), dateTime.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("DC-ACCESS-PASSPHRASE".to_string(), self.password.clone());
+                    m.insert("DC-ACCESS-PASSPHRASE".to_string(), Value::from(self.password.as_str()));
                     m.insert("appid".to_string(), Value::Str("200103".into()));
                 m
             });
@@ -908,7 +908,7 @@ impl crate::exchange_generated::ExchangeBase for Deepcoin {
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "handle_market_type_and_params" => { let __t = self.handle_market_type_and_params(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>());
                     Value::from(vec![__t.0, Value::Dict(__t.1)]) },
-                "handle_type_post_only_and_time_in_force" => { let __t = self.handle_type_post_only_and_time_in_force(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null)); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
+                "handle_type_post_only_and_time_in_force" => { let __t = self.handle_type_post_only_and_time_in_force(args.get(0).and_then(crate::Value::as_text).as_deref(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2173,7 +2173,7 @@ impl Deepcoin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("code".into()), &Value::Null, &Value::Int(1), &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchDeposits", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("code".into()), &Value::Null, &Value::Int(1), &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -2239,7 +2239,7 @@ impl Deepcoin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("code".into()), &Value::Null, &Value::Int(1), &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchWithdrawals", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("code".into()), &Value::Null, &Value::Int(1), &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -2746,7 +2746,7 @@ impl Deepcoin {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " requires a side argument")));
         }
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let orderTypeparamsOrderTypeVariable = self.handle_type_post_only_and_time_in_force(type_var, params);
+        let orderTypeparamsOrderTypeVariable = self.handle_type_post_only_and_time_in_force(type_var, <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let orderType: Option<String> = orderTypeparamsOrderTypeVariable.0.as_str().map(str::to_owned);
         let paramsOrderType: crate::value::Dict = orderTypeparamsOrderTypeVariable.1;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -2861,7 +2861,7 @@ impl Deepcoin {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("instId".to_string(), Value::from((market).id.as_deref()));
-                m.insert("productGroup".to_string(), Value::from(self.capitalize(Value::from((market).market_type.clone()))));
+                m.insert("productGroup".to_string(), Value::from(self.capitalize(Value::from((market).market_type.as_str()))));
                 m.insert("sz".to_string(), Value::from(self.amount_to_precision(symbol, Value::from(amount))));
                 m.insert("side".to_string(), Value::from(side));
                 m.insert("orderType".to_string(), Value::from(type_var));
@@ -2920,9 +2920,8 @@ impl Deepcoin {
         return self.extend_t(Value::Map(request), &[&paramsMrgPosition]);
 }
 
-    pub fn handle_type_post_only_and_time_in_force(&self, type_var: Option<&str>, params: impl Into<crate::Value>) -> (Value, crate::value::Dict) {
-        let params: Value = params.into();
-        let postOnlyparamsPostOnlyVariable = self.handle_post_only((type_var == Some("market")), (type_var == Some("post_only")), &[params]);
+    pub fn handle_type_post_only_and_time_in_force(&self, type_var: Option<&str>, params: Option<&crate::value::Dict>) -> (Value, crate::value::Dict) {
+        let postOnlyparamsPostOnlyVariable = self.handle_post_only((type_var == Some("market")), (type_var == Some("post_only")), &[Value::from(params)]);
         let postOnly: bool = postOnlyparamsPostOnlyVariable.0.as_bool() == Some(true);
         let paramsPostOnly: crate::value::Dict = postOnlyparamsPostOnlyVariable.1;
         let timeInForce: Option<String> = self.handle_time_in_force(&[Value::from(&paramsPostOnly)]).as_str().map(str::to_owned);
@@ -3205,7 +3204,7 @@ impl Deepcoin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchCanceledAndClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchCanceledAndClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let trigger: bool = self.safe_bool_k_opt(&paramsPaginate, "trigger", &[Value::Bool(false)]).unwrap_or(false);
         let methodName: String = self.safe_string_k(&paramsPaginate, "methodName", &[Value::Str("fetchCanceledAndClosedOrders".into())]).as_str().unwrap_or("fetchCanceledAndClosedOrders").to_string();
@@ -4219,7 +4218,7 @@ impl Deepcoin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {

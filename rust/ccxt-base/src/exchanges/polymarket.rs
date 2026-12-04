@@ -2624,17 +2624,17 @@ impl Polymarket {
     m
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        let mut deadline: Value = Value::Int(0);
+        let mut deadline: Option<f64> = Some(0.0);
         if (timeout != Value::Null) && (timeout.as_f64().unwrap_or(f64::NAN) > ((0i64) as f64)) {
-            deadline = self.sum(&[Value::Int(self.milliseconds()), timeout]);
+            deadline = self.sum(&[Value::Int(self.milliseconds()), timeout]).as_f64();
         }
-        let signable: crate::value::List = std::sync::Arc::new(vec![Value::Str("autoCancel".into()), Value::from(vec![deadline.clone()])]);
+        let signable: crate::value::List = std::sync::Arc::new(vec![Value::Str("autoCancel".into()), Value::from(vec![Value::from(deadline)])]);
         let bodyOp: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("autoCancel".into()));
                 m.insert("args".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("time".to_string(), deadline);
+        m.insert("time".to_string(), Value::from(deadline));
     m
 }));
             m
@@ -2993,7 +2993,7 @@ impl Polymarket {
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
         let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3007,7 +3007,7 @@ impl Polymarket {
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("order_id".to_string(), id.clone());
+                m.insert("order_id".to_string(), Value::from(id));
             m
         });
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
@@ -3018,7 +3018,7 @@ impl Polymarket {
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (response.len() as i64) } {
             let row: crate::value::Dict = response.get(i as usize).cloned().unwrap_or_default();
             let rowId: Option<String> = self.safe_string_k_opt(&row, "order_id", &[]);
-            if (rowId.as_deref() == Some(id.as_str().unwrap_or_default().to_string().as_str())) {
+            if (rowId.as_deref() == Some(id)) {
                 return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&row), market.as_ref());
             }
         }
@@ -3707,8 +3707,7 @@ impl Polymarket {
     }
 
     pub fn hash_message(&self, message: impl Into<crate::Value>) -> Option<String> {
-        let message: Value = message.into();
-        return Some(format!("{}{}", Value::Str("0x".into()), self.hash(message, "keccak", &[Value::Str("hex".into())])));
+        return Some(format!("{}{}", Value::Str("0x".into()), self.hash(Into::<Value>::into(message), "keccak", &[Value::Str("hex".into())])));
 }
 
     pub fn sign_hash(&self, hash: &str, privateKey: &str) -> Option<String> {
@@ -3720,7 +3719,6 @@ impl Polymarket {
 }
 
     pub fn sign_message(&self, message: impl Into<crate::Value>, privateKey: &str) -> Option<String> {
-        let message: Value = message.into();
         return self.sign_hash(self.hash_message(message).as_deref().unwrap_or_default(), privateKey);
 }
 

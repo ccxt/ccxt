@@ -1212,7 +1212,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKey".into(), Value::Null); }
             client.reject(error, None);
-            if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.clients, &(client).url.clone()) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
+            if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.clients, &(client).url) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
         }
 }
 

@@ -1871,7 +1871,7 @@ impl Bigone {
             m
         });
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
-        let mut data: Value = Value::Null;
+        let mut data: Option<crate::value::List> = None;
         if isSpot {
             if (symbolsNormalized.is_some()) {
                 let ids: Option<crate::value::List> = self.market_ids(symbolsNormalized.as_deref());
@@ -1906,12 +1906,12 @@ impl Bigone {
             //        ]
             //    }
             //
-            data = self.safe_list_k(&response, "data", &[Value::from(vec![])]);
+            data = Some(self.safe_list_k_t(&response, "data"));
         }  else {
             let instruments: crate::value::List = self.contract_public_get_instruments(&[&Value::Dict(paramsMarketType)]).await.unwrap_or_default();
-            data = self.to_array(&instruments);
+            data = Some(self.to_array_t(&instruments));
         }
-        let tickers: Value = self.parse_tickers(data, &[Value::from(&symbolsNormalized)]);
+        let tickers: Value = self.parse_tickers(Value::from(&data), &[Value::from(&symbolsNormalized)]);
         return self.filter_by_array_tickers(tickers, Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null
         }).await?))

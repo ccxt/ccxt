@@ -943,15 +943,15 @@ impl Alpaca {
             let T: Option<String> = self.safe_string_k_opt(&data, "T", &[]);
             let msg: Option<String> = self.safe_string_k_opt(&data, "msg", &[]);
             if (T.as_deref() == Some("subscription")) {
-                self.handle_subscription(client, data.clone());
+                self.handle_subscription(client, data);
                 return;
             }
             if (T.as_deref() == Some("success")) && (msg.as_deref() == Some("connected")) {
-                self.handle_connected(client, data.clone());
+                self.handle_connected(client, data);
                 return;
             }
             if (T.as_deref() == Some("success")) && (msg.as_deref() == Some("authenticated")) {
-                self.handle_authenticate(client, data.clone());
+                self.handle_authenticate(client, data);
                 return;
             }
             let methods: indexmap::IndexMap<String, Value> = ({

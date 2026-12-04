@@ -596,8 +596,8 @@ impl Dydx {
         let mut content: Option<crate::value::Dict> = self.safe_dict_k_o(&message, "contents");
         let candles: crate::value::List = self.safe_list_k_t(&content, "candles");
         let messageHash: String = format!("{}{}", "ohlcv:", symbol);
-        let ohlcv: Value = self.safe_dict(&candles, Value::Int(0), &[content.map_or(Value::Null, Value::Dict)]);
-        let parsed: crate::value::List = self.parse_ohlcv(ohlcv, Some(&market));
+        let ohlcv: Option<crate::value::Dict> = self.safe_dict_or_o(&candles, Value::Int(0), content.map_or(Value::Null, Value::Dict));
+        let parsed: crate::value::List = self.parse_ohlcv(Value::from(&ohlcv), Some(&market));
         CacheShelves::ensure(&mut self.ohlcvs, &symbol);
         let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf(&symbol).lookup(&timeframe);
         if (stored.is_none()) {

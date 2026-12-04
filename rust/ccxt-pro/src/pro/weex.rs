@@ -400,7 +400,7 @@ impl Weex {
         m.insert("User-Agent".to_string(), Value::from(userAgent.as_str()));
         m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
         m.insert("ACCESS-SIGN".to_string(), Value::from(signature));
-        m.insert("ACCESS-PASSPHRASE".to_string(), self.password.clone());
+        m.insert("ACCESS-PASSPHRASE".to_string(), Value::from(self.password.as_str()));
         m.insert("ACCESS-TIMESTAMP".to_string(), Value::from(timestamp));
     m
 }));
@@ -1067,7 +1067,7 @@ impl Weex {
             let data: crate::value::List = self.safe_list_t(symbolsAndTimeframes, Value::Int(i));
             let mut symbolString: String = self.safe_string(&data, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut market: crate::types::Market = (match self.market(symbolString.as_str()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            if (Some((market).market_type.as_str()) != Value::from((firstMarket).market_type.clone()).as_str()) {
+            if (Some((market).market_type.as_str()) != Some((firstMarket).market_type.as_str())) {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), callerMethodName).into()), " market symbols must be of the same type")));
             }
             symbolString = Value::from((market).symbol.as_str()).as_str().unwrap_or("").to_string();
@@ -1081,15 +1081,15 @@ impl Weex {
         }
         }
         let symboltimeframestoredVariable: Vec<Value> = self.subscribe_public(&messageHashes, Value::from(channels), &[&Value::Bool(isContract), &Value::from(&paramsPriceType)]).await.as_array().cloned().unwrap_or_default();
-        let symbol: Value = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
-        let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let symbol: Option<String> = symboltimeframestoredVariable.get(0).and_then(Value::as_str).map(str::to_owned);
+        let timeframe: Option<String> = symboltimeframestoredVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = stored.get_limit(symbol.as_str(), limit);
+            limitResolved = stored.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(Value::from(&symbol), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -1165,7 +1165,7 @@ impl Weex {
             let data: crate::value::List = self.safe_list_t(&symbolsAndTimeframes, Value::Int(i));
             let mut symbolString: String = self.safe_string(&data, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut market: crate::types::Market = (match self.market(symbolString.as_str()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            if (Some((market).market_type.as_str()) != Value::from((firstMarket).market_type.clone()).as_str()) {
+            if (Some((market).market_type.as_str()) != Some((firstMarket).market_type.as_str())) {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), callerMethodName).into()), " market symbols must be of the same type")));
             }
             symbolString = Value::from((market).symbol.as_str()).as_str().unwrap_or("").to_string();
@@ -2243,12 +2243,12 @@ impl Weex {
         let rawStatus: Option<String> = self.safe_string_lower_k_opt(order, "status", &[]);
         let rawType: Option<String> = self.safe_string_k_opt(order, "type", &[]);
         let triggerPrice: Option<String> = self.omit_zero(self.safe_string_k(order, "triggerPrice", &[]));
-        let mut stopLossPrice: Option<String> = None;
-        let mut takeProfitPrice: Option<String> = None;
+        let mut stopLossPrice: Option<&str> = None;
+        let mut takeProfitPrice: Option<&str> = None;
         if (rawType.as_deref() == Some("TAKE_PROFIT_MARKET")) || (rawType.as_deref() == Some("TAKE_PROFIT")) {
-            takeProfitPrice = triggerPrice.clone();
+            takeProfitPrice = triggerPrice.as_deref();
         }  else if (rawType.as_deref() == Some("STOP_LOSS")) || (rawType.as_deref() == Some("STOP")) || (rawType.as_deref() == Some("STOP_MARKET")) {
-            stopLossPrice = triggerPrice.clone();
+            stopLossPrice = triggerPrice.as_deref();
         }
         return self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -2262,7 +2262,7 @@ impl Weex {
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), self.safe_string_k(order, "size", &[]));
         m.insert("price".to_string(), self.safe_string_k(order, "price", &[]));
-        m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
+        m.insert("triggerPrice".to_string(), Value::from(triggerPrice.as_deref()));
         m.insert("cost".to_string(), self.safe_string_k(order, "cumFillValue", &[]));
         m.insert("filled".to_string(), self.safe_string_k(order, "cumFillSize", &[]));
         m.insert("remaining".to_string(), Value::Null);
@@ -2274,8 +2274,8 @@ impl Weex {
         m.insert("lastUpdateTimestamp".to_string(), self.safe_integer_k(order, "updatedTime", &[]));
         m.insert("average".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::Null);
-        m.insert("stopLossPrice".to_string(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takeProfitPrice".to_string(), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
+        m.insert("stopLossPrice".to_string(), Value::from(stopLossPrice));
+        m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice));
         m.insert("info".to_string(), Value::from(order));
     m
 }), Some(marketValue));

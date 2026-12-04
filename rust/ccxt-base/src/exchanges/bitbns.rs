@@ -1053,14 +1053,15 @@ impl Bitbns {
             let costLimits: crate::value::Dict = self.safe_dict_k_t(&marketLimits, "cost");
             let usdt: bool = quoteId.as_deref() == Some("USDT");
             // INR markets don't need a _INR prefix
-            let mut uppercaseId: Option<String> = baseId.clone();
+            let mut __uppercaseId_buf: Option<String> = None;
+            let mut uppercaseId: Option<&str> = baseId.as_deref();
             if usdt {
-                uppercaseId = Some(format!("{}{}", Value::Str(format!("{}{}", baseId.as_deref().unwrap_or("null"), "_").into()), quoteId.as_deref().unwrap_or("null")));
+                { __uppercaseId_buf = Some(format!("{}{}", Value::Str(format!("{}{}", baseId.as_deref().unwrap_or("null"), "_").into()), quoteId.as_deref().unwrap_or("null"))); uppercaseId = __uppercaseId_buf.as_deref(); }
             }
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("uppercaseId".to_string(), uppercaseId.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("uppercaseId".to_string(), Value::from(uppercaseId));
                     m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()));
                     m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
                     m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
@@ -1329,11 +1330,11 @@ impl Bitbns {
         //         "code":200
         //     }
         //
-        let parsed: Value = (if (response.is_none()) { Value::Map({
+        let parsed: Option<crate::value::Dict> = (if (response.is_none()) { Some(std::sync::Arc::new({
     let m = indexmap::IndexMap::new();
     m
-}) } else { response.map_or(Value::Null, Value::Dict) });
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(parsed).as_ref(), Some(&market));
+})) } else { response });
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&parsed)).as_ref(), Some(&market));
         None
         }).await?))
     }
@@ -1381,11 +1382,11 @@ impl Bitbns {
         request.insert("side".into(), Value::from(quoteSide));
         let __ws_arg_3 = self.extend(Value::Map(request), &[&paramsOmitted]);
         response = self.v2_post_cancel(&[&__ws_arg_3]).await;
-        let parsed: Value = (if (response.is_none()) { Value::Map({
+        let parsed: Option<crate::value::Dict> = (if (response.is_none()) { Some(std::sync::Arc::new({
     let m = indexmap::IndexMap::new();
     m
-}) } else { response.map_or(Value::Null, Value::Dict) });
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(parsed).as_ref(), Some(&market));
+})) } else { response });
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&parsed)).as_ref(), Some(&market));
         None
         }).await?))
     }

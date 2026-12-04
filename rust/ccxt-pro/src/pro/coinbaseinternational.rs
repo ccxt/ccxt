@@ -560,7 +560,7 @@ impl Coinbaseinternational {
     pub fn handle_balance(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         let params: crate::value::Dict = message.key_dict("params");
         let data: crate::value::Dict = self.safe_dict_k_t(&params, "data");
-        let parsed: crate::value::Dict = self.parent.parse_balance_list(&data, Value::from(vec![Value::from(&data)]));
+        let parsed: crate::value::Dict = self.parent.parse_balance_list(&data, Some(&std::sync::Arc::new(vec![Value::from(&data)])));
         { let __t = self.deep_extend_t(Value::from(&self.balance), &[&parsed]); self.balance = __t; }
         client.resolve(Value::from(&self.balance), "balance");
 }
@@ -603,7 +603,7 @@ impl Coinbaseinternational {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
+            symbolResolved = Some((market).symbol);
             channel = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("user.trades.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null"));
         }
         let trades: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(vec![Value::from(channel.as_str())]), &[Value::from(channel.as_str())], &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
@@ -708,7 +708,7 @@ impl Coinbaseinternational {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
+            symbolResolved = Some((market).symbol);
             channel = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("user.orders.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null"));
         }
         let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(vec![Value::from(channel.as_str())]), &[Value::from(channel.as_str())], &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
@@ -967,7 +967,7 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < positionsLength } {
-            let position: Value = positions.get(i as usize).cloned().unwrap_or(Value::Null);
+            let position: Option<crate::value::Dict> = positions.get(i as usize).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });
             if (self.safe_string_k(&position, "side", &[]) == Value::Null) {
                 // flat (direction: zero) position, the cache is keyed by side so reset both sides
                 let shortPosition: crate::value::Dict = self.extend_t(&position, &[Value::Map({
@@ -984,7 +984,7 @@ impl Coinbaseinternational {
                 self.positions.append(Value::Dict(longPosition));
                 continue;
             }
-            self.positions.append(position);
+            self.positions.append(Value::from(&position));
         }
         }
         client.resolve(Value::from(&self.positions), channel.as_deref());
@@ -1013,11 +1013,11 @@ impl Coinbaseinternational {
     m
 }));
         let paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchFundingRate", &[&params]);
-        let ticker: Value = crate::types::IntoRaw::into_raw(self.watch_ticker(symbol.as_str().unwrap_or_default(), Value::Dict(paramsResolved)).await);
+        let ticker: crate::types::Ticker = self.watch_ticker(symbol.as_str().unwrap_or_default(), Value::Dict(paramsResolved)).await.unwrap_or_else(|__e| panic!("{}", __e));
         let __ws_arg_3 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[ticker.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null)]);
+}), &[ticker.raw.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null)]);
         let __ws_arg_4 = self.market(symbol.as_str().unwrap_or_default());
         return Value::Dict(self.parse_funding_rate(__ws_arg_3, Some(&(match __ws_arg_4 { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) }))));
         Value::Null
@@ -2469,7 +2469,7 @@ impl Coinbaseinternational {
  * @param {boolean} [isPrivate] whether to authenticate before sending the request
  * @returns {object} the exchange response
  */
-    pub async fn request_ws(&mut self, mut method: Value, optional_args: &[&Value]) -> Value {
+    async fn request_ws_as<T: crate::pro::ws_client::Settled>(&mut self, mut method: Value, optional_args: &[&Value]) -> T {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2490,10 +2490,12 @@ impl Coinbaseinternational {
                 m.insert("params".to_string(), Value::Map(paramsResolved));
             m
         });
-        return self.watch(url.as_deref(), &messageHash[..], Value::Map(request), &messageHash[..], Value::Null).await;
-
-    Value::Null
+        return self.watch_multiple_as::<T>(url.as_deref(), Value::from(&messageHash[..]), Value::Map(request), Value::from(&messageHash[..]), Value::Null).await;
 }
+
+    pub async fn request_ws(&mut self, method: Value, optional_args: &[&Value]) -> Value {
+        self.request_ws_as::<Value>(method, optional_args).await
+    }
 
 /*
  * @method
@@ -2582,7 +2584,7 @@ impl Coinbaseinternational {
         }
         let paramsRequest: crate::value::Dict = self.omit_t(&paramsResolved, &["clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"], &[]);
         let __ws_arg_8 = self.extend(Value::Map(request), &[&paramsRequest]);
-        let result: Value = self.request_ws(Value::Str(format!("{}{}", "private/", side).into()), &[&__ws_arg_8, &Value::Bool(true)]).await;
+        let result: crate::value::Dict = self.request_ws_as::<crate::value::Dict>(Value::Str(format!("{}{}", "private/", side).into()), &[&__ws_arg_8, &Value::Bool(true)]).await;
         let mut order: crate::value::Dict = self.safe_dict_k_t(&result, "order");
         std::sync::Arc::make_mut(&mut order).insert("trades".into(), self.safe_list_k(&result, "trades", &[Value::from(vec![])]));
         return Value::Dict(self.parse_order(Value::Dict(order), Some(&market)));
@@ -2642,7 +2644,7 @@ impl Coinbaseinternational {
         }
         let paramsRequest: crate::value::Dict = self.omit_t(&paramsResolved, &["triggerPrice", "stopPrice", "stop_price"], &[]);
         let __ws_arg_9 = self.extend(Value::Map(request), &[&paramsRequest]);
-        let result: Value = self.request_ws(Value::Str("private/edit".into()), &[&__ws_arg_9, &Value::Bool(true)]).await;
+        let result: crate::value::Dict = self.request_ws_as::<crate::value::Dict>(Value::Str("private/edit".into()), &[&__ws_arg_9, &Value::Bool(true)]).await;
         let mut order: crate::value::Dict = self.safe_dict_k_t(&result, "order");
         std::sync::Arc::make_mut(&mut order).insert("trades".into(), self.safe_list_k(&result, "trades", &[Value::from(vec![])]));
         return Value::Dict(self.parse_order(Value::Dict(order), Some(&market)));
@@ -2687,11 +2689,11 @@ impl Coinbaseinternational {
         m.insert("order_id".to_string(), id);
     m
 }), &[&paramsResolved]);
-        let result: Value = self.request_ws(Value::Str("private/cancel".into()), &[&__ws_arg_10, &Value::Bool(true)]).await;
+        let result: crate::value::Dict = self.request_ws_as::<crate::value::Dict>(Value::Str("private/cancel".into()), &[&__ws_arg_10, &Value::Bool(true)]).await;
         let __ws_arg_11 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[result]);
+}), &[Value::from(&result)]);
         return Value::Dict(self.parse_order(__ws_arg_11, market.as_ref()));
         Value::Null
         }).await?))
@@ -2783,11 +2785,11 @@ impl Coinbaseinternational {
         m.insert("order_id".to_string(), id);
     m
 }), &[&paramsResolved]);
-        let result: Value = self.request_ws(Value::Str("private/get_order_state".into()), &[&__ws_arg_12, &Value::Bool(true)]).await;
+        let result: crate::value::Dict = self.request_ws_as::<crate::value::Dict>(Value::Str("private/get_order_state".into()), &[&__ws_arg_12, &Value::Bool(true)]).await;
         let __ws_arg_13 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[result]);
+}), &[Value::from(&result)]);
         return Value::Dict(self.parse_order(__ws_arg_13, market.as_ref()));
         Value::Null
         }).await?))
@@ -2886,7 +2888,7 @@ impl Coinbaseinternational {
         }
         let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsResolved]);
         let result: Value = self.request_ws(Value::Str("private/get_order_history_by_instrument".into()), &[&__ws_arg_15, &Value::Bool(true)]).await;
-        let orders: Value = self.safe_list_k(result.clone(), "orders", &[result]);
+        let orders: Value = Value::Arr(self.safe_list_k_or(&result, "orders", &result));
         return Value::Arr(self.parse_orders(orders, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -2914,11 +2916,11 @@ impl Coinbaseinternational {
     m
 }));
         let paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchBalanceWs", &[&params]);
-        let result: Value = self.request_ws(Value::Str("private/get_account_summaries".into()), &[&Value::Dict(paramsResolved), &Value::Bool(true)]).await;
+        let result: crate::value::Dict = self.request_ws_as::<crate::value::Dict>(Value::Str("private/get_account_summaries".into()), &[&Value::Dict(paramsResolved), &Value::Bool(true)]).await;
         let summaries: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&result, "summaries"));
-        let mut balance: Value = Value::Map({
+        let mut balance: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), result);
+                m.insert("info".to_string(), Value::from(&result));
             m
         });
         let summariesLength: i64 = summaries.len() as i64;
@@ -2927,10 +2929,10 @@ impl Coinbaseinternational {
             let mut __for_first_21: bool = true;
             while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < summariesLength } {
             let summary: crate::value::Dict = summaries.get(i as usize).cloned().unwrap_or_default();
-            balance = self.deep_extend(balance, &[Value::Dict(self.parent.parse_balance_list(&summary, Value::from(vec![Value::from(&summary)])))]);
+            balance = self.deep_extend_t(&balance, &[Value::Dict(self.parent.parse_balance_list(&summary, Some(&std::sync::Arc::new(vec![Value::from(&summary)]))))]);
         }
         }
-        return Value::Dict(self.safe_balance(balance));
+        return Value::Dict(self.safe_balance(Value::from(&balance)));
         Value::Null
         }).await?))
     }
@@ -2980,7 +2982,7 @@ impl Coinbaseinternational {
             request.insert("count".into(), Value::from(limit));
         }
         let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsResolved]);
-        let result: Value = self.request_ws(Value::Str("private/get_user_trades_by_instrument".into()), &[&__ws_arg_16, &Value::Bool(true)]).await;
+        let result: crate::value::Dict = self.request_ws_as::<crate::value::Dict>(Value::Str("private/get_user_trades_by_instrument".into()), &[&__ws_arg_16, &Value::Bool(true)]).await;
         let trades: crate::value::List = self.safe_list_k_t(&result, "trades");
         return Value::Arr(self.parse_trades(&trades, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null

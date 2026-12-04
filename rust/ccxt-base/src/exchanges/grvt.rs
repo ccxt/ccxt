@@ -371,13 +371,13 @@ impl crate::exchange::DerivedExchange for Grvt {
         let marketId: Option<String> = self.safe_string_k_opt(&market, "instrument", &[]);
         let baseId: Option<String> = self.safe_string_k_opt(&market, "base", &[]);
         let quoteId: Option<String> = self.safe_string_k_opt(&market, "quote", &[]);
-        let settleId: Option<String> = quoteId.clone();
+        let settleId: Option<&str> = quoteId.as_deref();
         let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
         let quote: Option<String> = self.safe_currency_code(quoteId.as_deref(), None);
         if (base.is_none()) || (quote.is_none()) {
             return None;
         }
-        let settle: Option<String> = self.safe_currency_code(settleId.as_deref(), None);
+        let settle: Option<String> = self.safe_currency_code(settleId, None);
         let symbol: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), quote.as_deref().unwrap_or("null"));
         let mut type_var: Option<String> = None;
         let typeRaw: Option<String> = self.safe_string_k_opt(&market, "kind", &[]);
@@ -396,8 +396,8 @@ impl crate::exchange::DerivedExchange for Grvt {
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
         m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
         m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("quoteId".to_string(), Value::from(quoteId.as_deref()));
+        m.insert("settleId".to_string(), Value::from(settleId));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("spot".to_string(), Value::Bool(isSpot));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -2782,9 +2782,8 @@ if _try_result.is_err() {
     }
 
 
-    pub fn get_sub_account_id(&self, params: impl Into<crate::Value>) -> Option<String> {
-        let params: Value = params.into();
-        let subAccountId: Option<String> = self.safe_string_opt({ let __t = self.handle_option_and_params(params, Value::Str("getSubAccountId".into()), Value::Str("accountId".into()), &[]); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
+    pub fn get_sub_account_id(&self, params: Option<&crate::value::Dict>) -> Option<String> {
+        let subAccountId: Option<String> = self.safe_string_opt({ let __t = self.handle_option_and_params(Value::from(params), Value::Str("getSubAccountId".into()), Value::Str("accountId".into()), &[]); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
         if (subAccountId.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " you should set \"accountId\" in options or params, which can be found in the grvt dashboard, under Api-Keys page")));
         }
@@ -2809,7 +2808,7 @@ if _try_result.is_err() {
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_8 = self.extend(Value::Map(request), &[Value::Dict(params)]);
@@ -3088,7 +3087,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTransfers".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTransfers", &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
@@ -3200,7 +3199,7 @@ if _try_result.is_err() {
         let isInternal: bool = (self.in_array(Value::from(fromAccount), Value::from(vec![Value::Str("trading".into()), Value::Str("funding".into())]))) && self.in_array(Value::from(toAccount), Value::from(vec![Value::Str("trading".into()), Value::Str("funding".into())]));
         let mut fromSubAccount: Option<String> = None;
         let mut toSubAccount: Option<String> = None;
-        let mut paramsFundingAccountId: crate::value::Dict = params.clone();
+        let mut paramsFundingAccountId: crate::value::Dict = std::sync::Arc::clone(&params);
         if isInternal {
             let tradingAccountIdparamsTradingAccountIdVariable = self.handle_option_string_and_params(params, Value::Str("transfer".into()), Value::Str("tradingAccountId".into()), &[]);
             let tradingAccountId: Option<String> = tradingAccountIdparamsTradingAccountIdVariable.0.as_str().map(str::to_owned);
@@ -3249,7 +3248,7 @@ if _try_result.is_err() {
             response = self.private_trading_post_full_v1_transfer(&[&__ws_arg_14]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
-            let msg: Option<String> = self.exception_message(error.clone(), &[]).as_str().map(str::to_owned);
+            let msg: Option<String> = self.exception_message(&error, &[]).as_str().map(str::to_owned);
             if isFromFundingAccount && (msg.as_deref().unwrap_or_default().contains("You are not authorized")) {
                 panic!("{}", crate::exchange_errors::permission_denied(format!("{}{}", Value::Str(format!("{}{}", self.id, " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ").into()), msg.as_deref().unwrap_or("null"))));
             }
@@ -3450,7 +3449,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         }
         let paramsOmitted3: crate::value::Dict = self.omit_t(params, &["clientOrderId"], &[]);
         let isMarketOrder: bool = type_var.as_str().unwrap_or_default().to_string() == "market";
-        let subAccountId: Option<String> = self.get_sub_account_id(&paramsOmitted3);
+        let subAccountId: Option<String> = self.get_sub_account_id(Some(&paramsOmitted3));
         let isReduceOnly: bool = self.safe_bool_k_opt(&paramsOmitted3, "reduceOnly", &[Value::Bool(false)]).unwrap_or(false);
         let mut orderMetadata: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3737,11 +3736,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&paramsPaginate).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&paramsPaginate)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let mut market: Option<crate::types::Market> = None;
@@ -3819,7 +3818,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.load_markets_and_sign_in().await;
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
@@ -3896,7 +3895,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_19 = self.extend(Value::Map(request), &[Value::Dict(params)]);
@@ -3944,7 +3943,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null));
                 m.insert("instrument".to_string(), Value::from((market).id.as_deref()));
                 m.insert("leverage".to_string(), Value::from(self.number_to_string(leverage)));
             m
@@ -3977,7 +3976,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_21 = self.extend(Value::Map(request), &[Value::Dict(params)]);
@@ -4028,11 +4027,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(1000)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(1000)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&paramsPaginate).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&paramsPaginate)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let mut market: Option<crate::types::Market> = None;
@@ -4102,7 +4101,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
     m
 }));
         self.load_markets_and_sign_in().await;
-        let subAccountId: Option<String> = self.get_sub_account_id(params.clone());
+        let subAccountId: Option<String> = self.get_sub_account_id((if let Value::Dict(__d) = &params { Some(__d) } else { None }));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sub_account_id".to_string(), subAccountId.map(Value::from).unwrap_or(Value::Null));
@@ -4218,7 +4217,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.load_markets_and_sign_in().await;
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         let __ws_arg_24 = self.extend(Value::Map(request), &[Value::Dict(params)]);
@@ -4313,7 +4312,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
     m
 }));
         self.load_markets_and_sign_in().await;
-        let subAccountId: Option<String> = self.get_sub_account_id(params.clone());
+        let subAccountId: Option<String> = self.get_sub_account_id((if let Value::Dict(__d) = &params { Some(__d) } else { None }));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sub_account_id".to_string(), subAccountId.map(Value::from).unwrap_or(Value::Null));
@@ -4458,7 +4457,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.load_markets_and_sign_in().await;
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("sub_account_id".to_string(), self.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null));
+                m.insert("sub_account_id".to_string(), self.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null));
             m
         });
         if (symbol != Value::Null) {
@@ -4505,7 +4504,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
     m
 }));
         self.load_markets_and_sign_in().await;
-        let subAccoubntId: Option<String> = self.get_sub_account_id(params.clone());
+        let subAccoubntId: Option<String> = self.get_sub_account_id((if let Value::Dict(__d) = &params { Some(__d) } else { None }));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("sub_account_id".to_string(), subAccoubntId.map(Value::from).unwrap_or(Value::Null));

@@ -1493,7 +1493,7 @@ impl Binance {
         if (outcomes == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())")));
         }
-        self.load_outcomes(&[outcomes.clone()]).await;
+        self.load_outcomes(&[&outcomes]).await;
         let mut responsesByMarketId: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1702,7 +1702,7 @@ impl Binance {
         let paramsMaxEntriesPerRequest: crate::value::Dict = maxEntriesPerRequestparamsMaxEntriesPerRequestVariable.1;
         let pageKey: String = "ccxtPageKey".to_string();
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchOpenOrders".into()), &[&outcome, &Value::from(since), &Value::from(limit), &Value::from(&paramsMaxEntriesPerRequest), &Value::from(pageKey.as_str()), &Value::from(maxEntriesPerRequest)]).await;
+            return self.fetch_paginated_call_incremental("fetchOpenOrders", &[&outcome, &Value::from(since), &Value::from(limit), &Value::from(&paramsMaxEntriesPerRequest), &Value::from(pageKey.as_str()), &Value::from(maxEntriesPerRequest)]).await;
         }
         let page: i64 = ((self.safe_integer(Value::from(&paramsMaxEntriesPerRequest), Value::from(pageKey), &[Value::Int(1)]).as_i64().unwrap_or(1)) - 1);
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -1802,7 +1802,7 @@ impl Binance {
         let paramsMaxEntriesPerRequest: crate::value::Dict = maxEntriesPerRequestparamsMaxEntriesPerRequestVariable.1;
         let pageKey: String = "ccxtPageKey".to_string();
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchOrders".into()), &[&outcome, &Value::from(since), &Value::from(limit), &Value::from(&paramsMaxEntriesPerRequest), &Value::from(pageKey.as_str()), &Value::from(maxEntriesPerRequest)]).await;
+            return self.fetch_paginated_call_incremental("fetchOrders", &[&outcome, &Value::from(since), &Value::from(limit), &Value::from(&paramsMaxEntriesPerRequest), &Value::from(pageKey.as_str()), &Value::from(maxEntriesPerRequest)]).await;
         }
         let page: i64 = ((self.safe_integer(Value::from(&paramsMaxEntriesPerRequest), Value::from(pageKey), &[Value::Int(1)]).as_i64().unwrap_or(1)) - 1);
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -2076,7 +2076,7 @@ impl Binance {
         let paramsMaxEntriesPerRequest: crate::value::Dict = maxEntriesPerRequestparamsMaxEntriesPerRequestVariable.1;
         let pageKey: String = "ccxtPageKey".to_string();
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchMyTrades".into()), &[&outcome, &Value::from(since), &Value::from(limit), &Value::from(&paramsMaxEntriesPerRequest), &Value::from(pageKey.as_str()), &Value::from(maxEntriesPerRequest)]).await;
+            return self.fetch_paginated_call_incremental("fetchMyTrades", &[&outcome, &Value::from(since), &Value::from(limit), &Value::from(&paramsMaxEntriesPerRequest), &Value::from(pageKey.as_str()), &Value::from(maxEntriesPerRequest)]).await;
         }
         let page: i64 = ((self.safe_integer(Value::from(&paramsMaxEntriesPerRequest), Value::from(pageKey), &[Value::Int(1)]).as_i64().unwrap_or(1)) - 1);
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -2244,7 +2244,7 @@ impl Binance {
         if (prec.is_some()) && (prec > Some(0.0)) {
             decimals = self.precision_from_string(Value::from(self.number_to_string(Value::from(prec))));
         }
-        return self.decimal_to_precision(&price, Value::Int(crate::runtime::ROUND), Value::from(decimals), &[Value::Int(crate::runtime::DECIMAL_PLACES), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&price, Value::Int(crate::runtime::ROUND), Value::from(decimals), &[Value::Int(crate::runtime::DECIMAL_PLACES), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
 }
 
     pub fn amount_to_precision(&self, mut outcome: Value, amount: impl crate::value::ScalarArg) -> Option<String> {
@@ -2257,7 +2257,7 @@ impl Binance {
         if (prec.is_some()) && (prec > Some(0.0)) {
             decimals = self.precision_from_string(Value::from(self.number_to_string(Value::from(prec))));
         }
-        return self.decimal_to_precision(&amount, Value::Int(crate::runtime::TRUNCATE), Value::from(decimals), &[Value::Int(crate::runtime::DECIMAL_PLACES), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&amount, Value::Int(crate::runtime::TRUNCATE), Value::from(decimals), &[Value::Int(crate::runtime::DECIMAL_PLACES), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
 }
 
 /*
@@ -2296,7 +2296,7 @@ impl Binance {
         // markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
         // is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
         let marketSymbol: Option<String> = self.safe_string_k_opt(&outcomeObj, "market", &[]);
-        let mut market: Value = crate::types::IntoRaw::into_raw(self.market(marketSymbol.as_deref().unwrap_or_default()));
+        let mut market: crate::types::Market = self.market(marketSymbol.as_deref().unwrap_or_default()).unwrap_or_else(|__e| panic!("{}", __e));
         let typeUpper: String = type_var.as_str().unwrap_or_default().to_string().to_uppercase();
         let sideUpper: String = side.as_str().unwrap_or_default().to_string().to_uppercase();
         let wallet: crate::value::Dict = self.fetch_wallet("createOrder", &[&Value::from(&params)]).await.unwrap_or_default();
@@ -2389,7 +2389,7 @@ impl Binance {
         m.insert("fee".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::from(vec![]));
     m
-}), &[market]));
+}), &[market.raw]));
         Value::Null
         }).await?))
     }

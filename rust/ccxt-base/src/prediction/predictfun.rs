@@ -329,10 +329,10 @@ impl crate::exchange::DerivedExchange for Predictfun {
         let indexSet: Option<i64> = self.safe_integer_k(&info, "indexSet", &[]).as_i64();
         let rawOutcomes: crate::value::List = self.safe_list_k_t(ticker, "outcomes");
         let rawOutcomesLength: i64 = rawOutcomes.len() as i64;
-        let mut rawOutcome: Value = Value::Map({
+        let mut rawOutcome: Option<crate::value::Dict> = Some(std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
-        });
+        }));
         let mut outcomeFound: bool = false;
         {
                         let mut i: i64 = 0;
@@ -341,7 +341,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
             let mut candidate: Option<crate::value::Dict> = (match rawOutcomes.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             let candidateIndexSet: Option<i64> = self.safe_integer_k(&candidate, "indexSet", &[]).as_i64();
             if (candidateIndexSet == indexSet) {
-                rawOutcome = candidate.map_or(Value::Null, Value::Dict);
+                rawOutcome = candidate;
                 outcomeFound = true;
                 break;
             }
@@ -399,8 +399,8 @@ impl crate::exchange::DerivedExchange for Predictfun {
         // per access level - a key-less request is answered with a 401 by the API gateway.
         // the testnet is the exception, it is served without an API key at all
         let sandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
-        let apiKey: Value = Value::from(&self.apiKey);
-        if (apiKey == Value::Null) && !sandboxMode {
+        let apiKey: Option<String> = self.apiKey.as_deref().map(str::to_owned);
+        if (apiKey.is_none()) && !sandboxMode {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " sign() requires the \"apiKey\" credential for all endpoints")));
         }
         let apiGroup: Option<&str> = api.get(0).and_then(Value::as_str);
@@ -417,11 +417,11 @@ impl crate::exchange::DerivedExchange for Predictfun {
             let m = indexmap::IndexMap::new();
             m
         });
-        if (apiKey != Value::Null) && (!sandboxMode) {
+        if (apiKey.is_some()) && (!sandboxMode) {
             // the php transpiler prefixes every standalone 'api' with a $, string literals included,
             // since sign () has a parameter of that name - ending the literal right after it avoids that
             let apiKeyHeader: String = format!("{}{}", "x-api", "-key");
-            authHeaders.insert(apiKeyHeader, apiKey);
+            authHeaders.insert(apiKeyHeader, Value::from(&apiKey));
         }
         // the API key authorises the request, the JWT authorises acting for a wallet - authenticate ()
         // caches it, so it is attached to every call once an order action has asked for one
@@ -1463,9 +1463,9 @@ impl Predictfun {
                     if (matches!(marketSlug.as_deref(), Some(__k) if orphanMarkets.contains_key(__k))) {
                         // push through a local and write the slice back - the go transpiler's
                         // AppendToArray reassigns only a local copy of a map-stored array
-                        let mut bucket: Value = orphanMarkets.get(marketSlug.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
-                        if let Value::Arr(__a) = &mut bucket { std::sync::Arc::make_mut(__a).push(Value::from(&rawMarket)); } if let Some(__k) = marketSlug.as_deref() { orphanMarkets.insert(__k.to_string(), bucket.clone()); }
-                        orphanMarkets.insert(marketSlug.as_deref().unwrap_or("null").to_string(), bucket);
+                        let mut bucket: Option<crate::value::List> = orphanMarkets.get(marketSlug.as_deref().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+                        if let Some(__a) = &mut bucket { std::sync::Arc::make_mut(__a).push(Value::from(&rawMarket)); } if let Some(__k) = marketSlug.as_deref() { orphanMarkets.insert(__k.to_string(), Value::from(&bucket)); }
+                        orphanMarkets.insert(marketSlug.as_deref().unwrap_or("null").to_string(), Value::from(&bucket));
                     }  else {
                         orphanMarkets.insert(marketSlug.as_deref().unwrap_or("null").to_string(), Value::from(vec![Value::Dict(rawMarket)]));
                         orphanSlugs.push(marketSlug.map(Value::from).unwrap_or(Value::Null));
@@ -1485,8 +1485,8 @@ impl Predictfun {
             let mut orphanSlug: Option<&str> = orphanSlugs.get(i as usize).and_then(Value::as_str);
             if !(matches!(orphanSlug.as_deref(), Some(__k) if seenSlugs.contains_key(__k))) {
                 seenSlugs.insert(orphanSlug.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
-                let markets: Value = orphanMarkets.get(orphanSlug.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
-                let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = markets.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+                let markets: Option<crate::value::List> = orphanMarkets.get(orphanSlug.as_deref().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+                let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = markets.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 // the market row's 'status' is the registration enum ('REGISTERED' /
                 // 'DEREGISTERED'), while parseEvent () reads the topic vocabulary ('OPEN' /
                 // 'RESOLVED') - copying it verbatim would report resolved: false for a resolved hit
@@ -1511,7 +1511,7 @@ impl Predictfun {
                         m.insert("isVisible".to_string(), self.safe_bool_k(&first, "isVisible", &[]));
                         m.insert("status".to_string(), topicStatus.map(Value::from).unwrap_or(Value::Null));
                         m.insert("createdAt".to_string(), self.safe_string_k(&first, "createdAt", &[]));
-                        m.insert("markets".to_string(), markets);
+                        m.insert("markets".to_string(), Value::from(&markets));
                     m
                 }));
             }
@@ -2823,18 +2823,18 @@ impl Predictfun {
         // the collateral leg follows from the price and the size, exactly as for a limit order -
         // both legs have to agree or the venue rejects the order
         let costWei: Option<String> = crate::precise::Precise::stringMul(&priceToProvide.map(Value::from).unwrap_or(Value::Null), &Value::from(quantityWei.as_deref())).as_str().map(str::to_owned);
-        let mut makerAmount: Value = Value::from(quantityWei.as_deref());
+        let mut makerAmount: Option<String> = quantityWei.as_deref().map(str::to_owned);
         let mut takerAmount: Option<String> = costWei.clone();
         if isBuy {
             // a buy pays collateral for shares, a sell hands over shares for collateral
-            makerAmount = costWei.map(Value::from).unwrap_or(Value::Null);
+            makerAmount = costWei.as_deref().map(str::to_owned);
             takerAmount = quantityWei.clone();
         }
         let slippageBps: String = self.safe_string_k(&paramsWarnOnMarketOrderWithoutPrice, "slippageBps", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
         if crate::precise::Precise::stringGt(&Value::from(slippageBps.as_str()), &Value::Str("0".into())).as_bool() == Some(true) {
             if isBuy {
                 // widen what the taker is willing to pay, capped at one unit of collateral a share
-                makerAmount = crate::precise::Precise::stringMin(&crate::precise::Precise::stringDiv(&crate::precise::Precise::stringMul(&makerAmount, &crate::precise::Precise::stringAdd(&Value::Str("10000".into()), &Value::from(slippageBps.as_str()))), &Value::Str("10000".into())), &quantityWei.map(Value::from).unwrap_or(Value::Null));
+                makerAmount = crate::precise::Precise::stringMin(&crate::precise::Precise::stringDiv(&crate::precise::Precise::stringMul(&makerAmount, &crate::precise::Precise::stringAdd(&Value::Str("10000".into()), &Value::from(slippageBps.as_str()))), &Value::Str("10000".into())), &quantityWei.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
             }  else {
                 takerAmount = crate::precise::Precise::stringMax(&crate::precise::Precise::stringDiv(&crate::precise::Precise::stringMul(&takerAmount.map(Value::from).unwrap_or(Value::Null), &crate::precise::Precise::stringSub(&Value::Str("10000".into()), &Value::from(slippageBps))), &Value::Str("10000".into())), &Value::Str("0".into())).as_str().map(str::to_owned);
             }
@@ -2874,7 +2874,7 @@ impl Predictfun {
                 m.insert("signer".to_string(), Value::from(&self.walletAddress));
                 m.insert("taker".to_string(), takerOption.map(Value::from).unwrap_or(Value::Null));
                 m.insert("tokenId".to_string(), tokenId.map(Value::from).unwrap_or(Value::Null));
-                m.insert("makerAmount".to_string(), self.decimal_to_precision(makerAmount, Value::Int(crate::runtime::TRUNCATE), Value::Int(0), &[Value::Int(crate::runtime::DECIMAL_PLACES)]));
+                m.insert("makerAmount".to_string(), self.decimal_to_precision(Value::from(&makerAmount), Value::Int(crate::runtime::TRUNCATE), Value::Int(0), &[Value::Int(crate::runtime::DECIMAL_PLACES)]));
                 m.insert("takerAmount".to_string(), self.decimal_to_precision(takerAmount.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), Value::Int(0), &[Value::Int(crate::runtime::DECIMAL_PLACES)]));
                 m.insert("expiration".to_string(), Value::from(expiration));
                 m.insert("nonce".to_string(), self.safe_string_k(&paramsTaker, "nonce", &[Value::Str("0".into())]));
@@ -2995,8 +2995,8 @@ impl Predictfun {
 }));
         let mut wantedOutcomes: crate::value::List = std::sync::Arc::new(Vec::new());
         if (outcomes.is_some()) {
-            self.load_outcomes(&[Value::from(outcomes.clone())]).await;
             wantedOutcomes = self.to_array_t(Value::from(outcomes));
+            self.load_outcomes(&[&Value::from(&wantedOutcomes)]).await;
         }
         let outcomesLength: i64 = wantedOutcomes.len() as i64;
         let address: Option<String> = self.safe_string_k_opt(&params, "address", &[]);
@@ -3632,14 +3632,14 @@ impl Predictfun {
             self.rlp_encode_bytes(self.remove0x_prefix(self.safe_string_k(tx, "data", &[Value::Str("0x".into())]))),
             accessList.map(Value::from).unwrap_or(Value::Null),
         ];
-        let fields: Value = Value::from(__yd0);
-        let payload: String = format!("{}{}", Value::Str("02".into()), self.rlp_encode_list(fields.clone()));
+        let fields: crate::value::List = std::sync::Arc::new(__yd0);
+        let payload: String = format!("{}{}", Value::Str("02".into()), self.rlp_encode_list(Value::from(&fields)));
         let hashHex: String = self.hash(self.base16_to_binary(Value::from(payload), &[]), "keccak", &[Value::Str("hex".into())]);
         let signature: crate::value::Dict = self.ecdsa(hashHex.as_str(), self.remove0x_prefix(Value::from(privateKey)).as_str().unwrap_or(""), "secp256k1", None);
         let rHex: Option<String> = self.pad_hex_to_even(self.safe_string_k(&signature, "r", &[Value::Str("".into())])).as_str().map(str::to_owned);
         let sHex: Option<String> = self.pad_hex_to_even(self.safe_string_k(&signature, "s", &[Value::Str("".into())])).as_str().map(str::to_owned);
         let yParity: Option<i64> = self.safe_integer_k(&signature, "v", &[]).as_i64();
-        let signedFields: crate::value::List = self.array_concat_t(fields, Value::from(vec![self.rlp_encode_bytes(self.int_to_rlp_hex(Value::from(yParity))), self.rlp_encode_bytes(rHex.map(Value::from).unwrap_or(Value::Null)), self.rlp_encode_bytes(sHex.map(Value::from).unwrap_or(Value::Null))]));
+        let signedFields: crate::value::List = self.array_concat_t(Value::from(&fields), Value::from(vec![self.rlp_encode_bytes(self.int_to_rlp_hex(Value::from(yParity))), self.rlp_encode_bytes(rHex.map(Value::from).unwrap_or(Value::Null)), self.rlp_encode_bytes(sHex.map(Value::from).unwrap_or(Value::Null))]));
         return format!("{}{}", Value::Str("0x02".into()), self.rlp_encode_list(Value::Arr(signedFields)));
 }
 

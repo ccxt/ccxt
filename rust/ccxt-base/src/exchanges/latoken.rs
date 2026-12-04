@@ -1562,8 +1562,8 @@ impl Latoken {
         //     ]
         //
         // no params on this one - they belong to the currency request, not to the bindings
-        let bindingsResponse: Value = self.call_method(Value::Str("public_get_transaction_bindings".into()), &[]).await;
-        let bindingsById: crate::value::Dict = self.index_by(bindingsResponse, Value::Str("id".into()));
+        let bindingsResponse: crate::value::List = self.call_method_as::<crate::value::List>("public_get_transaction_bindings", &[]).await.unwrap_or_default();
+        let bindingsById: crate::value::Dict = self.index_by(Value::from(&bindingsResponse), Value::Str("id".into()));
         let rawCurrencies: crate::value::List = self.to_array_t(&response);
         let mut merged: Vec<Value> = Vec::new();
         {
@@ -1611,7 +1611,7 @@ impl Latoken {
         let defaultType: String = self.safe_string2(&self.options, Value::Str("fetchBalance".into()), Value::Str("defaultType".into()), &[Value::Str("spot".into())]).as_str().unwrap_or("spot").to_string();
         let type_var: Option<String> = self.safe_string_k_opt(&params, "type", &[&defaultType]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("type".into()), &[]);
-        let response: Value = self.call_method(Value::Str("private_get_auth_account".into()), &[&Value::Dict(paramsOmitted)]).await;
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("private_get_auth_account", &[&Value::Dict(paramsOmitted)]).await.unwrap_or_default();
         //
         //     [
         //         {
@@ -1636,14 +1636,14 @@ impl Latoken {
         //
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), Value::from(&response));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
             m
         });
         let types: crate::value::Dict = self.safe_dict_k_t(&self.options, "types");
         let accountType: Option<String> = self.safe_string_opt(&types, Value::from(type_var.as_deref()), &[&type_var]);
-        let balancesByType: crate::value::Dict = self.group_by(response, Value::Str("type".into()), &[]);
+        let balancesByType: crate::value::Dict = self.group_by(Value::from(&response), Value::Str("type".into()), &[]);
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&balancesByType, accountType.map(Value::from).unwrap_or(Value::Null)));
         let firstBalance: crate::value::Dict = balances.get(0).cloned().unwrap_or_default();
         let mut maxTimestamp: Option<i64> = self.safe_integer_k(&firstBalance, "timestamp", &[]).as_i64();

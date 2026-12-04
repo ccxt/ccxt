@@ -384,9 +384,9 @@ impl crate::exchange::DerivedExchange for Delta {
         }
         let mut marketId: Option<String> = self.safe_string_k_opt(order, "product_id", &[]);
         let marketsByNumericId: crate::value::Dict = self.safe_dict_k_t(&self.options, "marketsByNumericId");
-        let marketValue: Value = self.safe_dict(&marketsByNumericId, Value::from(marketId.as_deref()), &[crate::Value::from(market)]);
+        let marketValue: Option<crate::value::Dict> = self.safe_dict_or_o(&marketsByNumericId, Value::from(marketId.as_deref()), crate::Value::from(market));
         let mut symbol: Option<String> = None;
-        if (marketValue == Value::Null) {
+        if (marketValue.is_none()) {
             symbol = marketId.take();
         }  else {
             symbol = self.safe_string_k_opt(&marketValue, "symbol", &[]);
@@ -405,7 +405,7 @@ impl crate::exchange::DerivedExchange for Delta {
         let feeCostString: Option<String> = self.safe_string_k_opt(order, "paid_commission", &[]);
         if (feeCostString.is_some()) {
             let mut feeCurrencyCode: Option<String> = None;
-            if (marketValue != Value::Null) {
+            if (marketValue.is_some()) {
                 let marketInfo: crate::value::Dict = self.safe_dict_k_t(&marketValue, "info");
                 let settlingAsset: crate::value::Dict = self.safe_dict_k_t(&marketInfo, "settling_asset");
                 let feeCurrencyId: Option<String> = self.safe_string_k_opt(&settlingAsset, "symbol", &[]);
@@ -439,7 +439,7 @@ impl crate::exchange::DerivedExchange for Delta {
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
         m.insert("trades".to_string(), Value::Null);
     m
-}), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(marketValue).as_ref()));
+}), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(Value::from(&marketValue)).as_ref()));
 
     None
 }
@@ -3705,7 +3705,6 @@ impl Delta {
     }
 
     pub async fn fetch_orders_with_method(&mut self, method: &str, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, optional_args: &[&Value]) -> Value {
-        let since: Value = since.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3720,8 +3719,8 @@ impl Delta {
             market = Some(match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("product_ids".into(), crate::value::KeyRead::key_read(&&market, "numericId")); // accepts a comma-separated list of ids
         }
-        if (since != Value::Null) {
-            request.insert("start_time".into(), Value::from(self.number_to_string((match (&(since), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null }))));
+        if (since.is_some()) {
+            request.insert("start_time".into(), Value::from(self.number_to_string(Value::from(since.map(|__x| __x * 1000)))));
         }
         if (limit.is_some()) {
             request.insert("page_size".into(), Value::from(limit));
@@ -3758,7 +3757,7 @@ impl Delta {
         //     }
         //
         let result: crate::value::List = self.safe_list_k_t(&response, "result");
-        return Value::Arr(self.parse_orders(&result, market.as_ref(), &[&since, &Value::from(limit)]));
+        return Value::Arr(self.parse_orders(&result, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
 
     Value::Null
 }

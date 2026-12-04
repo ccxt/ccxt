@@ -391,7 +391,7 @@ impl crate::exchange::DerivedExchange for Whitebit {
         let typeId: Option<String> = self.safe_string_k_opt(&market, "type", &[]);
         let mut type_var: Option<String> = None;
         let mut settle: Option<String> = None;
-        let mut settleId: Option<String> = None;
+        let mut settleId: Option<&str> = None;
         let mut symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
         let mut swap: bool = ((typeId.as_deref() == Some("futures")) || (typeId.as_deref() == Some("tradfiFutures")));
         let margin: bool = (isCollateral && !(swap));
@@ -399,8 +399,8 @@ impl crate::exchange::DerivedExchange for Whitebit {
         let mut linear: Option<bool> = None;
         let mut inverse: Option<bool> = None;
         if swap {
-            settleId = quoteId.clone();
-            settle = self.safe_currency_code(settleId.as_deref(), None);
+            settleId = quoteId.as_deref();
+            settle = self.safe_currency_code(settleId, None);
             symbol = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), quote.as_deref().unwrap_or("null"));
             type_var = Some("swap".to_string());
             contract = true;
@@ -426,8 +426,8 @@ impl crate::exchange::DerivedExchange for Whitebit {
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
         m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
         m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("quoteId".to_string(), Value::from(quoteId.as_deref()));
+        m.insert("settleId".to_string(), Value::from(settleId));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
         m.insert("spot".to_string(), Value::Bool(isSpot));
         m.insert("margin".to_string(), Value::Bool(margin));
@@ -5645,7 +5645,6 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params = get_arg(optional_args, 3, Value::Map({
@@ -5659,8 +5658,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         });
-        if (code != Value::Null) {
-            request.insert("fromTicker".into(), code.clone());
+        if (code.is_some()) {
+            request.insert("fromTicker".into(), Value::from(code));
         }
         if (since.is_some()) {
             let start: Option<i64> = self.parse_to_int((match ((Value::from(since)).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
@@ -5698,7 +5697,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         //     }
         //
         let rows: crate::value::List = self.safe_list_k_t(&response, "records");
-        return self.parse_conversions(&rows, &[code, Value::Str("fromCurrency".into()), Value::Str("toCurrency".into()), Value::from(since), Value::from(limit)]);
+        return self.parse_conversions(&rows, &[Value::from(code), Value::Str("fromCurrency".into()), Value::Str("toCurrency".into()), Value::from(since), Value::from(limit)]);
         Value::Null
         }).await?))
     }
@@ -5899,7 +5898,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }

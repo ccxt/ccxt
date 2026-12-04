@@ -792,7 +792,7 @@ impl crate::exchange::DerivedExchange for Woofipro {
         let timestamp: Option<i64> = self.safe_integer_k(income, "updated_time", &[]).as_i64();
         let rate: Option<f64> = self.safe_number_k(income, "funding_rate", &[]).as_f64();
         let paymentType: Option<String> = self.safe_string_k_opt(income, "payment_type", &[]);
-        amount = (if (paymentType.as_deref() == Some("Pay")) { crate::precise::Precise::stringNeg(&amount).as_str().map(str::to_owned) } else { amount.clone() });
+        if (paymentType.as_deref() == Some("Pay")) { amount = crate::precise::Precise::stringNeg(&amount).as_str().map(str::to_owned); }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(income));
@@ -2930,7 +2930,7 @@ impl Woofipro {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(25)]).await;
+            return self.fetch_paginated_call_incremental("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(25)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -2939,7 +2939,7 @@ impl Woofipro {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
+            symbolResolved = Some((market).symbol);
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
         }
         if (since.is_some()) {
@@ -3026,7 +3026,7 @@ impl Woofipro {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
+            return self.fetch_paginated_call_incremental("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3778,11 +3778,8 @@ impl Woofipro {
             extendParams.insert("id".into(), Value::from(id));
         }
         if trigger {
-            let parsedResponse: Value = (if (response.is_none()) { Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) } else { Value::from(&response) });
-            let __ws_arg_16 = <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(parsedResponse).as_ref(), None).map_or(Value::Null, Value::Dict);
+            let parsedResponse: crate::value::Dict = response.as_ref().map_or_else(Default::default, std::sync::Arc::clone);
+            let __ws_arg_16 = <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&parsedResponse)).as_ref(), None).map_or(Value::Null, Value::Dict);
             return self.extend(__ws_arg_16, &[Value::Map(extendParams)]);
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
@@ -4029,7 +4026,7 @@ impl Woofipro {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_incremental("fetchOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::from(maxLimit)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4285,7 +4282,7 @@ impl Woofipro {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_incremental(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
+            return self.fetch_paginated_call_incremental("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("page".into()), &Value::Int(500)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();

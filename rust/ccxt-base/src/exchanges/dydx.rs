@@ -2074,9 +2074,8 @@ impl Dydx {
 }
 
     pub fn sign_dydx_tx(&self, privateKey: &str, message: impl Into<crate::Value>, memo: Option<&str>, chainId: Option<&str>, account: Option<&crate::value::Dict>, mut authenticators: Value, optional_args: &[&Value]) -> Option<String> {
-        let message: Value = message.into();
         let fee = get_arg(optional_args, 0, Value::Null);
-        let encodedTxsignDocVariable: Vec<Value> = self.encode_dydx_tx_for_signing(message, Value::from(memo), Value::from(chainId), Value::from(account), authenticators, &[fee]).as_array().cloned().unwrap_or_default();
+        let encodedTxsignDocVariable: Vec<Value> = self.encode_dydx_tx_for_signing(Into::<Value>::into(message), Value::from(memo), Value::from(chainId), Value::from(account), authenticators, &[fee]).as_array().cloned().unwrap_or_default();
         let encodedTx: Option<String> = encodedTxsignDocVariable.get(0).and_then(Value::as_str).map(str::to_owned);
         let signDoc: Value = encodedTxsignDocVariable.get(1).cloned().unwrap_or(Value::Null);
         let signature: crate::value::Dict = self.sign_hash(encodedTx.as_deref().unwrap_or_default(), privateKey);

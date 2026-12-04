@@ -1713,8 +1713,8 @@ impl Hibachi {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " requires a side argument")));
         }
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let takerFee: Value = self.safe_number_k(&market, "taker", &[Value::Int(0)]);
-        let makerFee: Value = self.safe_number_k(&market, "maker", &[Value::Int(0)]);
+        let takerFee: f64 = self.safe_number_k(&market, "taker", &[Value::Int(0)]).as_f64().unwrap_or(0.0);
+        let makerFee: f64 = self.safe_number_k(&market, "maker", &[Value::Int(0)]).as_f64().unwrap_or(0.0);
         let feeRate: Option<f64> = self.parse_number(crate::precise::Precise::stringMax(&Value::from(self.number_to_string(takerFee)), &Value::from(self.number_to_string(makerFee))), &[]).as_f64();
         let message: Value = self.order_message(Some(&market), nonce.clone(), feeRate.unwrap_or_default(), type_var, side, amount.as_f64(), price.as_f64());
         let signature: Option<String> = self.sign_message(message, self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);

@@ -898,18 +898,18 @@ impl crate::exchange::DerivedExchange for Phemex {
         //         "data": "OK"
         //     }
         //
-        let marketResolved: Value = crate::types::IntoRaw::into_raw(self.safe_market(None, market, &[]));
+        let marketResolved: crate::types::Market = self.safe_market(None, market, &[]);
         let inverse: bool = self.safe_bool_k_opt(&marketResolved, "inverse", &[Value::Bool(false)]).unwrap_or(false);
         let codeCurrency: String = (if inverse { "base".to_string() } else { "quote".to_string() });
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(data));
-        m.insert("symbol".to_string(), self.safe_symbol(None, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(marketResolved.clone()).as_ref(), &[]));
+        m.insert("symbol".to_string(), self.safe_symbol(None, Some(&marketResolved), &[]));
         m.insert("type".to_string(), Value::Str("set".into()));
         m.insert("marginMode".to_string(), Value::Str("isolated".into()));
         m.insert("amount".to_string(), Value::Null);
         m.insert("total".to_string(), Value::Null);
-        m.insert("code".to_string(), (if let Some(__m) = marketResolved.as_map() { __m.get(codeCurrency.as_str()).cloned().unwrap_or(Value::Null) } else { Value::Null }));
+        m.insert("code".to_string(), (if let Some(__m) = marketResolved.raw.as_map() { __m.get(codeCurrency.as_str()).cloned().unwrap_or(Value::Null) } else { Value::Null }));
         m.insert("status".to_string(), self.parse_margin_status(self.safe_string_k(data, "code", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -3306,8 +3306,9 @@ impl Phemex {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from(symbol));
-                m.insert("timestamp".to_string(), timestamp.clone());
-                m.insert("datetime".to_string(), self.iso8601(timestamp));
+                let __dt = self.iso8601(&timestamp);
+                m.insert("timestamp".to_string(), timestamp);
+                m.insert("datetime".to_string(), __dt);
                 m.insert("nonce".to_string(), Value::Null);
             m
         });
@@ -3423,8 +3424,8 @@ impl Phemex {
         let mut precise = Precise::new(Value::from(stringN.as_deref()));
         (precise).decimals += self.parse_to_int((match (&(scale), &(Value::Int(-1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })).unwrap_or(0);
         precise.reduce();
-        let preciseString: Value = Value::from(precise.to_string());
-        return self.parse_to_numeric(preciseString);
+        let preciseString: String = precise.to_string();
+        return self.parse_to_numeric(Value::from(preciseString.as_str()));
 
     Value::Null
 }
@@ -5184,7 +5185,7 @@ impl Phemex {
             let m = indexmap::IndexMap::new();
             m
         })]);
-        let rows: Value = self.safe_list_k(data.clone(), "rows", &[data]);
+        let rows: Value = Value::Arr(self.safe_list_k_or(&data, "rows", &data));
         return Value::Arr(self.parse_orders(rows, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -6750,7 +6751,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
         }
         let mut customSymbol: Option<String> = None;
         if isUsdtSettled {
@@ -7120,7 +7121,6 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params = get_arg(optional_args, 3, Value::Map({
@@ -7134,8 +7134,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let m = indexmap::IndexMap::new();
             m
         });
-        if (code != Value::Null) {
-            request.insert("fromCurrency".into(), code.clone());
+        if (code.is_some()) {
+            request.insert("fromCurrency".into(), Value::from(code));
         }
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
@@ -7172,7 +7172,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let rows: crate::value::List = self.safe_list_k_t(&data, "rows");
-        return self.parse_conversions(&rows, &[code, Value::Str("fromCurrency".into()), Value::Str("toCurrency".into()), Value::from(since), Value::from(limit)]);
+        return self.parse_conversions(&rows, &[Value::from(code), Value::Str("fromCurrency".into()), Value::Str("toCurrency".into()), Value::from(since), Value::from(limit)]);
         Value::Null
         }).await?))
     }

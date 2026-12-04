@@ -486,27 +486,29 @@ impl crate::exchange::DerivedExchange for Kraken {
         }
         // as mentioned in #24192 PR, this field is not something consistent/actual
         // triggerPrice = this.omitZero (this.safeString (order, 'stopprice', triggerPrice));
-        let mut stopLossPrice: Option<String> = None;
-        let mut takeProfitPrice: Option<String> = None;
+        let mut __stopLossPrice_buf: Option<String> = None;
+        let mut stopLossPrice: Option<&str> = None;
+        let mut __takeProfitPrice_buf: Option<String> = None;
+        let mut takeProfitPrice: Option<&str> = None;
         // the dashed strings are not provided from fields (eg. fetch order)
         // while spaced strings from "order" sentence (when other fields not available)
         if (rawType.is_some()) {
             if (rawType.as_deref().unwrap_or_default().starts_with("take-profit")) {
-                takeProfitPrice = self.safe_string_k_opt(&description, "price", &[]);
+                { __takeProfitPrice_buf = self.safe_string_k_opt(&description, "price", &[]); takeProfitPrice = __takeProfitPrice_buf.as_deref(); }
                 price = self.safe_string_k_opt(&description, "price2", &[]);
                 if (price.is_some()) && ((price.as_deref() == Some("")) || crate::precise::Precise::stringEquals(&price, &Value::Str("0".into())).as_bool() == Some(true)) {
                     price = None; // kraken pads an absent price with zeros, so the omit-zero rule applies
                 }
             }  else if (rawType.as_deref().unwrap_or_default().starts_with("stop-loss")) {
-                stopLossPrice = self.safe_string_k_opt(&description, "price", &[]);
+                { __stopLossPrice_buf = self.safe_string_k_opt(&description, "price", &[]); stopLossPrice = __stopLossPrice_buf.as_deref(); }
                 price = self.safe_string_k_opt(&description, "price2", &[]);
                 if (price.is_some()) && ((price.as_deref() == Some("")) || crate::precise::Precise::stringEquals(&price, &Value::Str("0".into())).as_bool() == Some(true)) {
                     price = None; // kraken pads an absent price with zeros, so the omit-zero rule applies
                 }
             }  else if (rawType.as_deref() == Some("take profit")) {
-                takeProfitPrice = triggerPrice.clone();
+                takeProfitPrice = triggerPrice.as_deref();
             }  else if (rawType.as_deref() == Some("stop loss")) {
-                stopLossPrice = triggerPrice.clone();
+                stopLossPrice = triggerPrice.as_deref();
             }
         }
         let mut typeParsed: Option<String> = self.parse_order_type(rawType.as_deref());
@@ -536,9 +538,9 @@ impl crate::exchange::DerivedExchange for Kraken {
         m.insert("postOnly".to_string(), isPostOnly.map_or(Value::Null, Value::Bool));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
-        m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takeProfitPrice".to_string(), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("stopLossPrice".to_string(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
+        m.insert("triggerPrice".to_string(), Value::from(triggerPrice.as_deref()));
+        m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice));
+        m.insert("stopLossPrice".to_string(), Value::from(stopLossPrice));
         m.insert("cost".to_string(), cost.map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
         m.insert("filled".to_string(), filled.map(Value::from).unwrap_or(Value::Null));
@@ -911,10 +913,10 @@ impl crate::exchange::DerivedExchange for Kraken {
             status = Value::Str("pending".into());
         }
         let type_var: Option<String> = self.safe_string_k_opt(transaction, "type", &[]); // injected from the outside
-        let mut feeCost: Value = self.safe_number_k(transaction, "fee", &[]);
-        if (feeCost == Value::Null) {
+        let mut feeCost: Option<f64> = self.safe_number_k(transaction, "fee", &[]).as_f64();
+        if (feeCost.is_none()) {
             if (type_var.as_deref() == Some("deposit")) {
-                feeCost = Value::Int(0);
+                feeCost = Some(0.0);
             }
         }
         return Some(std::sync::Arc::new({
@@ -941,7 +943,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         m.insert("fee".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), Value::from(code.as_deref()));
-        m.insert("cost".to_string(), feeCost);
+        m.insert("cost".to_string(), Value::from(feeCost));
     m
 }));
     m
@@ -2011,7 +2013,7 @@ impl Kraken {
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        return self.decimal_to_precision(fee, Value::Int(crate::runtime::TRUNCATE), marketPrecision.get("amount").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(fee, Value::Int(crate::runtime::TRUNCATE), marketPrecision.get("amount").cloned().unwrap_or(Value::Null), &[Value::from(self.precisionMode.as_i64())]).as_str().map(str::to_owned);
 }
 
 /*
@@ -2108,7 +2110,7 @@ impl Kraken {
             let baseId: Option<String> = self.safe_currency_code(baseIdRaw.as_deref(), None);
             let quoteId: Option<String> = self.safe_currency_code(quoteIdRaw.as_deref(), None);
             let base: Option<String> = baseId.as_deref().map(str::to_owned);
-            let quote: Option<String> = quoteId.clone();
+            let quote: Option<&str> = quoteId.as_deref();
             if (base.is_none()) || (quote.is_none()) {
                 continue;
             }
@@ -2145,17 +2147,18 @@ impl Kraken {
             }
             let status: Option<String> = self.safe_string_k_opt(&market, "status", &[]);
             let isActive: bool = status.as_deref() == Some("online");
-            let mut symbol: Option<String> = id.clone();
+            let mut __symbol_buf: Option<String> = None;
+            let mut symbol: Option<&str> = id.as_deref();
             if !isSynthetic {
-                symbol = Some(format!("{}{}", Value::Str(format!("{}{}", Value::from(&base), "/").into()), quote.as_deref().unwrap_or("null")));
+                { __symbol_buf = Some(format!("{}{}", Value::Str(format!("{}{}", Value::from(&base), "/").into()), quote.as_deref().unwrap_or("null"))); symbol = __symbol_buf.as_deref(); }
             }
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("id".to_string(), Value::from(id.as_deref()));
                     m.insert("wsId".to_string(), self.safe_string_k(&market, "wsname", &[]));
-                    m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("symbol".to_string(), Value::from(symbol));
                     m.insert("base".to_string(), Value::from(&base));
-                    m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("quote".to_string(), Value::from(quote));
                     m.insert("settle".to_string(), Value::Null);
                     m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
@@ -2218,8 +2221,9 @@ impl Kraken {
             }));
         }
         }
-        { let __be_tmp = Value::Dict(self.index_by(Value::from(result.clone()), Value::Str("altname".into()))); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("marketsByAltname".into(), __be_tmp); } }
-        return Value::from(result);
+        let result: crate::value::List = std::sync::Arc::new(result);
+        { let __be_tmp = Value::Dict(self.index_by(&result, Value::Str("altname".into()))); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("marketsByAltname".into(), __be_tmp); } }
+        return Value::Arr(result);
         Value::Null
         }).await?))
     }
@@ -2506,15 +2510,15 @@ impl Kraken {
         //     }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        let mut orderbook: Value = self.safe_dict(&result, Value::from((market).id.as_deref()), &[]);
+        let mut orderbook: Option<crate::value::Dict> = self.safe_dict_or_o(&result, Value::from((market).id.as_deref()), &Value::Null);
         // sometimes kraken returns wsname instead of market id
         // https://github.com/ccxt/ccxt/issues/8662
         let marketInfo: crate::value::Dict = self.safe_dict_k_t(&market, "info");
         let wsName: Option<String> = self.safe_string_k_opt(&marketInfo, "wsname", &[]);
         if (wsName.is_some()) {
-            orderbook = self.safe_dict(&result, wsName.map(Value::from).unwrap_or(Value::Null), &[orderbook]);
+            orderbook = self.safe_dict_or_o(&result, wsName.map(Value::from).unwrap_or(Value::Null), Value::from(&orderbook));
         }
-        return Value::Dict(self.parse_order_book(orderbook, symbol, &[]));
+        return Value::Dict(self.parse_order_book(Value::from(&orderbook), symbol, &[]));
         Value::Null
         }).await?))
     }
@@ -3540,7 +3544,7 @@ impl Kraken {
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
         let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3553,7 +3557,7 @@ impl Kraken {
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("trades".to_string(), Value::Bool(true));
-                m.insert("txid".to_string(), id.clone());
+                m.insert("txid".to_string(), Value::from(id));
             m
         });
         let mut query: crate::value::Dict = params;
@@ -3601,14 +3605,14 @@ impl Kraken {
         //     }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        if !(matches!((&Value::from(&result), &id), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+        if !(result.contains_key(id)) {
             panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOrder() could not find order id ").into()), id)));
         }
         let __ws_arg_13 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id.clone());
+        m.insert("id".to_string(), Value::from(id));
     m
-}), &[(if let (Some(__m), Some(__k)) = (Some(result.as_ref()), id.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null })]);
+}), &[(if let (Some(__m), Some(__k)) = (Some(result.as_ref()), Some(id)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null })]);
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_13).as_ref(), None);
         None
         }).await?))
@@ -4464,7 +4468,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             std::sync::Arc::make_mut(&mut paramsPaginate).insert("cursor".into(), Value::Bool(true));
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into())]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchWithdrawals", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into())]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();

@@ -296,7 +296,7 @@ impl Woo {
         return newValue;
 }
 
-    pub async fn watch_public(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> Value {
+    async fn watch_public_as<T: crate::pro::ws_client::Settled>(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> T {
         let mut urlUid: String = "".to_string();
         if (self.uid != Value::Null) && (self.uid.as_str() != Some("")) {
             urlUid = format!("{}{}", "/", self.uid);
@@ -310,10 +310,12 @@ impl Woo {
             m
         });
         let request: crate::value::Dict = self.extend_t(&subscribe, &[message]);
-        return self.watch(url.as_str(), messageHash, &request, messageHash, Value::Map(subscribe)).await;
-
-    Value::Null
+        return self.watch_multiple_as::<T>(url.as_str(), Value::from(messageHash), &request, Value::from(messageHash), Value::Map(subscribe)).await;
 }
+
+    pub async fn watch_public(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> Value {
+        self.watch_public_as::<Value>(messageHash, message).await
+    }
 
     pub async fn unwatch_public(&mut self, subHash: &str, symbol: Option<&str>, topic: &str, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
@@ -496,17 +498,17 @@ impl Woo {
             if (timestamp.is_none()) {
                 orderbook.cache_push(message);
             }  else {
-                let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let _try_result: Result<bool, String> = '__try: {
                     let ts: Option<i64> = (match __pro_message.get("ts") { Some(Value::Int(__n)) => Some(*__n), Some(Value::Float(__f)) => Some(*__f as i64), Some(Value::Str(__s)) if !__s.is_empty() => match __s.parse::<i64>() { Ok(__n) => Some(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Some(__f as i64), _ => None } }, _ => None });
                     if (ts.is_none()) {
-                        return true;
+                        break '__try Ok(true);
                     }
                     if (ts.is_some() && timestamp.is_some() && ts > timestamp) {
                         self.handle_order_book_message(&client, message.as_map().unwrap_or(&Default::default()), &mut orderbook);
                         __ch.resolve(Value::from(&orderbook), topic.as_deref());
                     }
-                 #[allow(unreachable_code)] { false }}));
-match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
+                 #[allow(unreachable_code)] { Ok(false) }};
+match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err)); 
                     CacheStore::forget(&mut self.orderbooks, &symbol);
                     if (topic.is_some()) {
                         __ch.remove_subscription(topic.as_deref());
@@ -784,8 +786,8 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let tickers: Value = self.watch_public(topic.as_str(), &message).await;
-        return Value::Dict(self.filter_by_array_dict(tickers, Value::Str("symbol".into()), &symbolsNormalized));
+        let tickers: crate::value::Dict = self.watch_public_as::<crate::value::Dict>(topic.as_str(), &message).await;
+        return Value::Dict(self.filter_by_array_dict(Value::from(&tickers), Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
     }
@@ -903,9 +905,9 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let bidsasks: Value = self.watch_public(topic.as_str(), &message).await;
+        let bidsasks: crate::value::Dict = self.watch_public_as::<crate::value::Dict>(topic.as_str(), &message).await;
         if self.newUpdates.as_bool() == Some(true) {
-            return bidsasks;
+            return Value::from(&bidsasks);
         }
         return Value::Dict(self.filter_by_array_dict(&self.bidsasks, Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null

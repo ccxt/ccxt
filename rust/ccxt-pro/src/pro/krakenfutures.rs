@@ -712,8 +712,9 @@ impl Krakenfutures {
         m.insert("markPrice".to_string(), self.safe_number_k(&position, "mark_price", &[]));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("hedged".to_string(), Value::from(hedged));
-        m.insert("timestamp".to_string(), timestamp.clone());
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
+        let __dt = self.iso8601(&timestamp);
+        m.insert("timestamp".to_string(), timestamp);
+        m.insert("datetime".to_string(), __dt);
         m.insert("maintenanceMargin".to_string(), self.safe_number_k(&position, "maintenance_margin", &[]));
         m.insert("maintenanceMarginPercentage".to_string(), Value::Null);
         m.insert("collateral".to_string(), Value::Null);
@@ -1346,18 +1347,15 @@ impl Krakenfutures {
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (cachedSymbols.len() as i64) } {
             let cachedSymbol: Option<&str> = cachedSymbols.get(i as usize).and_then(Value::as_str);
-            let ordersById: Value = self.safe_dict(&self.orders.hashmap(), Value::from(cachedSymbol.as_deref()), &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]);
-            let cachedIds: Vec<&str> = ordersById.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+            let ordersById: crate::value::Dict = self.safe_dict_or(&self.orders.hashmap(), Value::from(cachedSymbol.as_deref()), &Value::Null);
+            let cachedIds: Vec<&str> = Some(ordersById.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
             {
                                 let mut j: i64 = 0;
                 let mut __for_first_7: bool = true;
                 while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < (cachedIds.len() as i64) } {
                 let mut cachedId: Option<&str> = cachedIds.get(j as usize).copied();
                 if !(matches!(cachedId.as_deref(), Some(__k) if snapshotIds.contains_key(__k))) {
-                    let mut cachedOrder: crate::value::Dict = (if let Value::Dict(__d) = &ordersById { if let Some(Value::Dict(__m)) = __d.get(cachedId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
+                    let mut cachedOrder: crate::value::Dict = ({ let __d = &ordersById; if let Some(Value::Dict(__m)) = __d.get(cachedId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } });
                     let cachedStatus: Option<String> = self.safe_string_k_opt(&cachedOrder, "status", &[]);
                     // parseWsOrder leaves status undefined for snapshot and
                     // non-cancel updates, so undefined means open here
@@ -1430,10 +1428,10 @@ impl Krakenfutures {
         //    }
         //
         let isCancelled: Option<bool> = self.safe_bool_k_opt(order, "is_cancel", &[]);
-        let mut unparsedOrder: Value = Value::from(order);
+        let mut unparsedOrder: Option<crate::value::Dict> = order.map(std::sync::Arc::clone);
         let mut status: Option<String> = None;
         if (isCancelled.is_some()) {
-            unparsedOrder = self.safe_dict_k(order, "order", &[]);
+            unparsedOrder = self.safe_dict_k_o(order, "order");
             if (isCancelled == Some(true)) {
                 status = Some("cancelled".to_string());
             }
@@ -2037,9 +2035,9 @@ impl Krakenfutures {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (keys.len() as i64) } {
-            let mut key: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-            if !(matches!(key.as_str(), Some(__k) if seenKeys.contains_key(__k))) && !self.in_array(key.clone(), &reserved) {
-                if let (Value::Dict(__d), Value::Str(__k)) = (&mut balanceObject, &key) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
+            let mut key: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            if !(matches!(key.as_deref(), Some(__k) if seenKeys.contains_key(__k))) && !self.in_array(Value::from(&key), &reserved) {
+                if let (Value::Dict(__d), Some(__k)) = (&mut balanceObject, key.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
             }
         }
         }

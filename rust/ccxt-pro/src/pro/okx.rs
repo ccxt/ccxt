@@ -774,7 +774,7 @@ impl Okx {
             m
         });
         let url: Option<String> = self.get_url(Value::from(channel), &[&Value::Str("public".into())]);
-        let fundingRate: Value = self.watch_multiple(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await;
+        let fundingRate: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let fundingSymbol: Option<String> = self.safe_string_k_opt(&fundingRate, "symbol", &[]);
             let mut result: indexmap::IndexMap<String, Value> = ({
@@ -782,7 +782,7 @@ impl Okx {
                 m
             });
             if (fundingSymbol.is_some()) {
-                result.insert(fundingSymbol.as_deref().unwrap_or("null").to_string(), fundingRate);
+                result.insert(fundingSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&fundingRate));
             }
             return Value::Map(result);
         }
@@ -1174,12 +1174,12 @@ impl Okx {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (data.len() as i64) } {
-            let ticker: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_ticker(self.safe_dict(&data, Value::Int(i), &[Value::Map({
+            let ticker: crate::value::Dict = self.parse_ticker(self.safe_dict(&data, Value::Int(i), &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
-            })]), None));
-            { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map(ticker.clone())); }
-            newTickers.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map(ticker));
+            })]), None);
+            { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::from(&ticker)); }
+            newTickers.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Dict(ticker));
         }
         }
         if (channel.is_some()) {
@@ -1238,7 +1238,7 @@ impl Okx {
                 m.insert("args".to_string(), Value::from(args));
             m
         });
-        let newTickers: Value = self.watch_multiple(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await;
+        let newTickers: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut tickers: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1246,7 +1246,7 @@ impl Okx {
             });
             let newTickersSymbol: Option<String> = self.safe_string_k_opt(&newTickers, "symbol", &[]);
             if (newTickersSymbol.is_some()) {
-                tickers.insert(newTickersSymbol.as_deref().unwrap_or("null").to_string(), newTickers);
+                tickers.insert(newTickersSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newTickers));
             }
             return Value::Map(tickers);
         }
@@ -1394,16 +1394,16 @@ impl Okx {
         let marketTypeVariable = self.handle_market_type_and_params(Value::Str("watchLiquidationsForSymbols".into()), market.as_ref(), &[&params]);
         let marketType: Option<String> = marketTypeVariable.0.as_str().map(str::to_owned);
         let channel: String = "liquidation-orders".to_string();
-        let mut type_var: Option<String> = marketType.clone();
+        let mut type_var: Option<&str> = marketType.as_deref();
         if (marketType.as_deref() == Some("spot")) {
-            type_var = Some("SWAP".to_string());
+            type_var = Some("SWAP");
         }  else if (marketType.as_deref() == Some("future")) {
-            type_var = Some("futures".to_string());
+            type_var = Some("futures");
         }
         if (type_var.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchLiquidationsForSymbols() type is required")));
         }
-        let uppercaseType: Option<String> = type_var.as_deref().map(str::to_uppercase);
+        let uppercaseType: Option<String> = type_var.map(str::to_uppercase);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("op".to_string(), Value::Str("subscribe".into()));
@@ -1827,15 +1827,15 @@ impl Okx {
         });
         let url: Option<String> = self.get_url(Value::Str("candle".into()), &[&Value::Str("public".into())]);
         let symboltimeframecandlesVariable: Vec<Value> = self.watch_multiple(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
-        let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
-        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let symbol: Option<String> = symboltimeframecandlesVariable.get(0).and_then(Value::as_str).map(str::to_owned);
+        let timeframe: Option<String> = symboltimeframecandlesVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = candles.get_limit(symbol.as_str(), limit);
+            limitResolved = candles.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(Value::from(&symbol), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -2468,7 +2468,7 @@ impl Okx {
                     m.insert("args".to_string(), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("apiKey".to_string(), Value::from(&self.apiKey));
-        m.insert("passphrase".to_string(), self.password.clone());
+        m.insert("passphrase".to_string(), Value::from(self.password.as_str()));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("sign".to_string(), Value::from(signature));
     m

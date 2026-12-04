@@ -63,7 +63,7 @@ impl crate::exchange_generated::ExchangeBase for Bybit {
             match method {
                 "authenticate" => self.authenticate(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "cancel_order_ws" => crate::types::IntoRaw::into_raw(self.cancel_order_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "clean_params" => crate::Value::Dict(self.clean_params(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "clean_params" => crate::Value::Dict(self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "create_order_ws" => crate::types::IntoRaw::into_raw(self.create_order_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "describe_data" => crate::Value::Dict(self.describe_data()),
@@ -130,7 +130,7 @@ impl Bybit {
         match __n {
             "authenticate" => crate::exchange_stubs::enqueue_spawn("authenticate", args.iter().copied().cloned().collect::<Vec<_>>()),
             "cancel_order_ws" => crate::exchange_stubs::enqueue_spawn("cancel_order_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "clean_params" => { self.clean_params(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "clean_params" => { self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref()); },
             "create_order_ws" => crate::exchange_stubs::enqueue_spawn("create_order_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
             "describe_data" => { self.describe_data(); },
             "edit_order_ws" => crate::exchange_stubs::enqueue_spawn("edit_order_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -486,9 +486,8 @@ impl Bybit {
     Value::Null
 }
 
-    pub fn clean_params(&self, params: impl Into<crate::Value>) -> crate::value::Dict {
-        let params: Value = params.into();
-        let paramsOmitted: crate::value::Dict = self.omit_t(params, &["type", "subType", "settle", "defaultSettle", "unifiedMargin"], &[]);
+    pub fn clean_params(&self, params: Option<&crate::value::Dict>) -> crate::value::Dict {
+        let paramsOmitted: crate::value::Dict = self.omit_t(Value::from(params), &["type", "subType", "settle", "defaultSettle", "unifiedMargin"], &[]);
         return paramsOmitted;
 }
 
@@ -704,7 +703,7 @@ impl Bybit {
         let symbolValue: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", "ticker:", symbolValue);
         let url: Option<String> = self.get_url_by_market_type(Some(symbolValue.as_str()), &[&Value::Bool(false), &Value::Str("watchTicker".into()), &params]).await.as_str().map(str::to_owned);
-        let paramsValue: crate::value::Dict = self.clean_params(params);
+        let paramsValue: crate::value::Dict = self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "watchTicker");
         let topic: String = self.safe_string_k(&options, "name", &[Value::Str("tickers".into())]).as_str().unwrap_or("tickers").to_string();
         if !(market).spot && (topic != "tickers") {
@@ -743,7 +742,7 @@ impl Bybit {
         let symbolsValue: crate::value::List = self.market_symbols(&[&Value::from(symbols), &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         let mut messageHashes: Vec<Value> = Vec::new();
         let url: Option<String> = self.get_url_by_market_type((symbolsValue.get(0).cloned().unwrap_or(Value::Null)).as_str(), &[&Value::Bool(false), &Value::Str("watchTickers".into()), &params]).await.as_str().map(str::to_owned);
-        let paramsValue: crate::value::Dict = self.clean_params(params);
+        let paramsValue: crate::value::Dict = self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "watchTickers");
         let topic: String = self.safe_string_k(&options, "name", &[Value::Str("tickers".into())]).as_str().unwrap_or("tickers").to_string();
         let marketIds: crate::value::List = self.market_ids(Some(&*symbolsValue)).unwrap_or_default();
@@ -1034,7 +1033,7 @@ impl Bybit {
         let symbolsValue: crate::value::List = self.market_symbols(&[&Value::from(symbols), &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         let mut messageHashes: Vec<Value> = Vec::new();
         let url: Option<String> = self.get_url_by_market_type((symbolsValue.get(0).cloned().unwrap_or(Value::Null)).as_str(), &[&Value::Bool(false), &Value::Str("watchBidsAsks".into()), &params]).await.as_str().map(str::to_owned);
-        let paramsValue: crate::value::Dict = self.clean_params(params);
+        let paramsValue: crate::value::Dict = self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let marketIds: crate::value::List = self.market_ids(Some(&*symbolsValue)).unwrap_or_default();
         let mut topics: Vec<Value> = Vec::new();
         {
@@ -1204,15 +1203,15 @@ impl Bybit {
         }
         }
         let symboltimeframestoredVariable: Vec<Value> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Some(&std::sync::Arc::new(rawHashes)), &[&Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
-        let symbol: Value = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
-        let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let symbol: Option<String> = symboltimeframestoredVariable.get(0).and_then(Value::as_str).map(str::to_owned);
+        let timeframe: Option<String> = symboltimeframestoredVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = stored.get_limit(symbol.as_str(), limit);
+            limitResolved = stored.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(Value::from(&symbol), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -1445,7 +1444,7 @@ impl Bybit {
         }
         let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         let url: Option<String> = self.get_url_by_market_type((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(0).cloned().unwrap_or(Value::Null)).as_str(), &[&Value::Bool(false), &Value::Str("watchOrderBook".into()), &params]).await.as_str().map(str::to_owned);
-        let paramsValue: crate::value::Dict = self.clean_params(params);
+        let paramsValue: crate::value::Dict = self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let mut market: crate::types::Market = (match self.market((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(0).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if (limit.is_some()) {
             let limits: indexmap::IndexMap<String, Value> = ({
@@ -1455,7 +1454,7 @@ impl Bybit {
                     m.insert("default".to_string(), Value::from(vec![Value::Int(1), Value::Int(50), Value::Int(200), Value::Int(1000)]));
                 m
             });
-            let selectedLimits: crate::value::List = self.safe_list2_t(&limits, Value::from((market).market_type.clone()), Value::Str("default".into()));
+            let selectedLimits: crate::value::List = self.safe_list2_t(&limits, Value::from((market).market_type.as_str()), Value::Str("default".into()));
             if !self.in_array(Value::from(limit), Value::from(&selectedLimits)) {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " watchOrderBookForSymbols(): for ").into()), self.safe_string_k(&market, "type", &[Value::Str("".into())])).into()), " markets limit can be one of: ").into()), json_stringify(&selectedLimits))));
             }
@@ -1724,7 +1723,7 @@ impl Bybit {
         if (symbolsLength == 0) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchTradesForSymbols() requires a non-empty array of symbols")));
         }
-        let paramsValue: crate::value::Dict = self.clean_params(params);
+        let paramsValue: crate::value::Dict = self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let url: Option<String> = self.get_url_by_market_type((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(0).cloned().unwrap_or(Value::Null)).as_str(), &[&Value::Bool(false), &Value::Str("watchTrades".into()), &Value::from(&paramsValue)]).await.as_str().map(str::to_owned);
         let mut topics: Vec<Value> = Vec::new();
         let mut messageHashes: Vec<Value> = Vec::new();
@@ -2494,7 +2493,7 @@ impl Bybit {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let symbolValue: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let url: Option<String> = self.get_url_by_market_type(Some(symbolValue.as_str()), &[&Value::Bool(false), &Value::Str("watchLiquidations".into()), &params]).await.as_str().map(str::to_owned);
-        let methodparamsMethodVariable = self.handle_option_string_and_params(Value::Dict(self.clean_params(params)), Value::Str("watchLiquidations".into()), Value::Str("method".into()), &[Value::Str("allLiquidation".into())]);
+        let methodparamsMethodVariable = self.handle_option_string_and_params(Value::Dict(self.clean_params(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref())), Value::Str("watchLiquidations".into()), Value::Str("method".into()), &[Value::Str("allLiquidation".into())]);
         let method: Option<String> = methodparamsMethodVariable.0.as_str().map(str::to_owned);
         let paramsMethod: crate::value::Dict = methodparamsMethodVariable.1;
         let messageHash: String = format!("{}{}", "liquidations::", symbolValue);
@@ -3466,17 +3465,17 @@ impl Bybit {
                     if (reqId == subId) {
                         foundSubscription = true;
                         __ch.remove_subscription(messageHash.as_deref());
-                        __ch.reject(error.clone(), messageHash.as_deref());
+                        __ch.reject(&error, messageHash.as_deref());
                     }
                 }
                 }
             }
             if !foundSubscription {
                 if (reqId.is_some()) {
-                    __ch.reject(error.clone(), reqId.as_deref());
+                    __ch.reject(&error, reqId.as_deref());
                 }  else if error.is_instance_of("AuthenticationError") {
                     let authenticatedHash: String = "authenticated".to_string();
-                    __ch.reject(error.clone(), authenticatedHash.as_str());
+                    __ch.reject(&error, authenticatedHash.as_str());
                     if (__ch.has_subscription(authenticatedHash.as_str())) {
                         __ch.remove_subscription(authenticatedHash.as_str());
                     }

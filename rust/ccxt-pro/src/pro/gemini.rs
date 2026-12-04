@@ -103,7 +103,7 @@ impl Gemini {
             "handle_subscription" => { self.handle_subscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_trade" => { self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_trades" => { self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_trades_for_multidata" => { self.handle_trades_for_multidata(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_trades_for_multidata" => { self.handle_trades_for_multidata(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().and_then(crate::Value::as_i64)); },
             "helper_for_watch_multiple_construct" => crate::exchange_stubs::enqueue_spawn("helper_for_watch_multiple_construct", args.iter().copied().cloned().collect::<Vec<_>>()),
             "parse_ws_order" => { Value::Dict(self.parse_ws_order(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
@@ -410,7 +410,7 @@ impl Gemini {
         }
 }
 
-    pub fn handle_trades_for_multidata(&mut self, client: &crate::pro::ws_client::ClientHandle, mut trades: Value, mut timestamp: Value) {
+    pub fn handle_trades_for_multidata(&mut self, client: &crate::pro::ws_client::ClientHandle, mut trades: Value, timestamp: Option<i64>) {
         let tradesLimit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
         let mut storesForSymbols: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -425,8 +425,8 @@ impl Gemini {
             let market: crate::types::Market = self.safe_market(Some(marketId.as_str()), None, &[]);
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut trade: crate::value::Dict = self.parse_ws_trade(Some(&rawTrade), Some(&market));
-            std::sync::Arc::make_mut(&mut trade).insert("timestamp".into(), timestamp.clone());
-            std::sync::Arc::make_mut(&mut trade).insert("datetime".into(), self.iso8601(&timestamp));
+            std::sync::Arc::make_mut(&mut trade).insert("timestamp".into(), Value::from(timestamp));
+            std::sync::Arc::make_mut(&mut trade).insert("datetime".into(), self.iso8601(timestamp));
             let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
             if (stored.is_none()) {
                 stored = Some(ArrayCache::new(Value::from(tradesLimit)));
@@ -767,11 +767,11 @@ impl Gemini {
             m
         });
         if (matches!((&self.bidsasks, &Value::from(&symbol)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            let cachedBidAsk: Value = (if let (Some(__m), Some(__k)) = (self.bidsasks.as_map(), symbol.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+            let cachedBidAsk: Option<crate::value::Dict> = (if let (Some(__m), Some(__k)) = (self.bidsasks.as_map(), symbol.as_deref()) { __m.get(__k).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None }) } else { None });
             currentBidAsk = self.extend_t(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[cachedBidAsk]);
+}), &[Value::from(&cachedBidAsk)]);
         }  else {
             let __ws_arg_0 = Value::Dict(self.parse_ticker(Value::Map({
     let m = indexmap::IndexMap::new();
@@ -802,8 +802,9 @@ impl Gemini {
             }
         }
         }
-        std::sync::Arc::make_mut(&mut currentBidAsk).insert("timestamp".to_string(), Value::from(timestamp.clone()));
-        std::sync::Arc::make_mut(&mut currentBidAsk).insert("datetime".to_string(), Value::from(self.iso8601(timestamp)));
+        let __dt = self.iso8601(&timestamp);
+        std::sync::Arc::make_mut(&mut currentBidAsk).insert("timestamp".to_string(), Value::from(timestamp));
+        std::sync::Arc::make_mut(&mut currentBidAsk).insert("datetime".to_string(), Value::from(__dt));
         std::sync::Arc::make_mut(&mut currentBidAsk).insert("info".to_string(), Value::from(rawBidAskChanges));
         let mut bidsAsksDict: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -910,8 +911,9 @@ impl Gemini {
         }
         orderbook.set_book_meta("symbol", Value::from(symbol.as_str()));
         orderbook.set_book_meta("nonce", nonce);
-        orderbook.set_book_meta("timestamp", timestamp.clone());
-        orderbook.set_book_meta("datetime", self.iso8601(timestamp));
+        let __dt = self.iso8601(&timestamp);
+        orderbook.set_book_meta("timestamp", timestamp);
+        orderbook.set_book_meta("datetime", __dt);
         let __resolved_orderbook = Value::from(&orderbook);
         CacheStore::put(&mut self.orderbooks, &symbol, orderbook);
         client.resolve(__resolved_orderbook, messageHash.as_str());
@@ -1275,7 +1277,7 @@ impl Gemini {
             }
             let lengthTrades: i64 = collectedEventsOfTrades.len() as i64;
             if lengthTrades > 0 {
-                self.handle_trades_for_multidata(client, Value::from(collectedEventsOfTrades), Value::from(ts));
+                self.handle_trades_for_multidata(client, Value::from(collectedEventsOfTrades), ts);
             }
         }
 }

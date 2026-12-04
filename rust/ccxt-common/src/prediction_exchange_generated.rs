@@ -527,11 +527,11 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (keys.len() as i64) } {
-            let event: Value = (if let (Some(__m), Some(__k)) = (self.pred().events.as_map(), keys.get(i as usize).and_then(Value::as_str)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+            let event: Option<crate::value::Dict> = (if let (Some(__m), Some(__k)) = (self.pred().events.as_map(), keys.get(i as usize).and_then(Value::as_str)) { __m.get(__k).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None }) } else { None });
             let mut identity: Option<String> = self.safe_string2_opt(&event, Value::Str("id".into()), Value::Str("event".into()), &[&keys.get(i as usize).cloned().unwrap_or(Value::Null)]);
             if !(matches!(identity.as_deref(), Some(__k) if seen.contains_key(__k))) {
                 seen.insert(identity.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
-                result.push(event);
+                result.push(Value::from(&event));
             }
         }
         }
@@ -716,10 +716,10 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         let mut i: i64 = 0;
             let mut __for_first_15: bool = true;
             while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (replacementKeys.len() as i64) } {
-            let replacementKey: Value = replacementKeys.get(i as usize).cloned().unwrap_or(Value::Null);
-            let replacementValue: Option<String> = self.safe_string_opt(&replacements, &replacementKey, &[]);
+            let replacementKey: Option<String> = replacementKeys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let replacementValue: Option<String> = self.safe_string_opt(&replacements, &Value::from(&replacementKey), &[]);
             if (replacementValue.is_some()) {
-                s = match (s.as_str(), replacementKey.as_str(), replacementValue.as_deref()) { (Some(__s), Some(__p), Some(__r)) => Value::Str(__s.replace(__p, __r).into()), _ => s.clone() }
+                s = match (s.as_str(), replacementKey.as_deref(), replacementValue.as_deref()) { (Some(__s), Some(__p), Some(__r)) => Value::Str(__s.replace(__p, __r).into()), _ => s.clone() }
             }
         }
         }
@@ -766,10 +766,10 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         // removal so labels like "UP OR DOWN" survive intact) — venue labels with spaces or
         // currency symbols ("JD Vance", a dollar-sign price) yield clean handles (JD_VANCE, 120)
         // instead of leaking raw text into the outcome handle
-        let upper: Value = (if (outcome == Value::Null) { Value::Str("".into()) } else { (if let Some(__s) = outcome.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null }) });
+        let upper: Option<String> = (if (outcome == Value::Null) { Some("".to_string()) } else { outcome.as_str().map(str::to_uppercase) });
         let allowed: String = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".to_string();
-        let chars: Vec<Value> = self.string_to_chars_array(upper.clone()).as_array().cloned().unwrap_or_default();
-        let mut label: Value = Value::Str("".into());
+        let chars: Vec<Value> = self.string_to_chars_array(Value::from(&upper)).as_array().cloned().unwrap_or_default();
+        let mut label: Option<String> = Some("".to_string());
         let mut pendingSep: bool = false;
         {
                         let mut i: i64 = 0;
@@ -777,21 +777,21 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
             while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (chars.len() as i64) } {
             let ch: Option<String> = chars.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             if ((if let (Some(__h), Some(__n)) = (Some(allowed.as_str()), ch.as_deref()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) >= 0 {
-                if pendingSep && (label.as_str() != Some("")) {
-                    label = Value::Str(format!("{}{}", label, "_").into());
+                if pendingSep && (label.as_deref() != Some("")) {
+                    label = Some(format!("{}{}", label.as_deref().unwrap_or("null"), "_"));
                 }
-                label = Value::Str(format!("{}{}", label, ch.as_deref().unwrap_or("null")).into());
+                label = Some(format!("{}{}", label.as_deref().unwrap_or("null"), ch.as_deref().unwrap_or("null")));
                 pendingSep = false;
             }  else {
                 pendingSep = true;
             }
         }
         }
-        if (label.as_str() == Some("")) {
+        if (label.as_deref() == Some("")) {
             // a label with no alphanumerics at all (unrealistic, but keep the :LABEL contract)
-            label = upper;
+            label = upper.as_deref().map(str::to_owned);
         }
-        return Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.slug_to_market_symbol(eventSlug, marketSlug), Value::Str(":".into())).into()), label).into());
+        return Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.slug_to_market_symbol(eventSlug, marketSlug), Value::Str(":".into())).into()), label.as_deref().unwrap_or("null")).into());
 
     Value::Null
 }
@@ -954,7 +954,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         self.populate_outcomes();
 }
 
-    fn load_outcomes<'ccxt_rec>(&'ccxt_rec mut self, optional_args: &'ccxt_rec [Value]) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Value> + Send + 'ccxt_rec>> { Box::pin(async move {
+    fn load_outcomes<'ccxt_rec>(&'ccxt_rec mut self, optional_args: &'ccxt_rec [&'ccxt_rec Value]) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Value> + Send + 'ccxt_rec>> { Box::pin(async move {
         let outcomes = get_arg(optional_args, 0, Value::Null);
         let mut reload = get_arg(optional_args, 1, Value::Bool(false));
         let params = get_arg(optional_args, 2, Value::Map({
@@ -2090,7 +2090,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut timeInForce: Option<String> = self.safe_string_k_opt(&outcomeOrder, "timeInForce", &[]);
         // the venue flag and the derived one are each written once, so neither local widens
         let mut postOnlyValue: Option<bool> = self.safe_bool_k_opt(&outcomeOrder, "postOnly", &[]);
-        let mut derivedPostOnly: Value = Value::Null;
+        let mut derivedPostOnly: Option<bool> = None;
         if (timeInForce.is_none()) {
             if (orderType.as_deref() == Some("market")) {
                 timeInForce = Some("IOC".to_string());
@@ -2099,7 +2099,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 timeInForce = Some("PO".to_string());
             }
         }  else if (postOnlyValue.is_none()) {
-            derivedPostOnly = (Value::Bool(timeInForce.as_deref() == Some("PO")));
+            derivedPostOnly = (Some(timeInForce.as_deref() == Some("PO")));
         }
         let timestamp: Option<i64> = self.safe_integer_k(&outcomeOrder, "timestamp", &[]).as_i64();
         let mut datetime: Option<String> = self.safe_string_k_opt(&outcomeOrder, "datetime", &[]);
@@ -2126,7 +2126,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("cost".to_string(), self.parse_number(cost.map(Value::from).unwrap_or(Value::Null), &[]));
                 m.insert("fee".to_string(), Value::from(&fee));
                 m.insert("reduceOnly".to_string(), self.safe_bool_k_opt(&outcomeOrder, "reduceOnly", &[]).map_or(Value::Null, Value::Bool));
-                m.insert("postOnly".to_string(), (if (postOnlyValue.is_some()) { postOnlyValue.map_or(Value::Null, Value::Bool) } else { derivedPostOnly }));
+                m.insert("postOnly".to_string(), (if (postOnlyValue.is_some()) { postOnlyValue.map_or(Value::Null, Value::Bool) } else { derivedPostOnly.map_or(Value::Null, Value::Bool) }));
                 m.insert("trades".to_string(), Value::Arr(trades));
                 m.insert("outcome".to_string(), self.safe_string_k(&outcomeOrder, "outcome", &[]));
                 m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeOrder, "outcomeId", &[]));

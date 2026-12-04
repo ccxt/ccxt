@@ -467,8 +467,8 @@ impl Ndax {
                                 let mut j: i64 = 0;
                 let mut __for_first_2: bool = true;
                 while { if !__for_first_2 { j += 1; } __for_first_2 = false; j < (keys.len() as i64) } {
-                let timeframe: Value = keys.get(j as usize).cloned().unwrap_or(Value::Null);
-                let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&timeframe]);
+                let timeframe: Option<String> = keys.get(j as usize).and_then(Value::as_str).map(str::to_owned);
+                let interval: Option<String> = self.safe_string_opt(&self.timeframes, &Value::from(&timeframe), &[&Value::from(&timeframe)]);
                 let duration: Option<i64> = (if let Some(__l) = (self.parse_to_int(interval.map(Value::from).unwrap_or(Value::Null))) { Some(__l * 1000) } else { None });
                 let timestamp: Option<i64> = self.safe_integer(&ohlcv, Value::Int(0), &[]).as_i64();
                 if (timestamp.is_none()) {
@@ -476,11 +476,11 @@ impl Ndax {
                 }
                 let candleTimestamp: Option<i64> = (if let (Some(__l), Some(__r)) = ((self.parse_to_int((match ((Value::from(timestamp)).as_f64(), (Value::from(duration)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }))), duration) { Some(__l * __r) } else { None });
                 let parsed: crate::value::List = std::sync::Arc::new(vec![Value::from(candleTimestamp), self.safe_float(&ohlcv, Value::Int(3), &[]), self.safe_float(&ohlcv, Value::Int(1), &[]), self.safe_float(&ohlcv, Value::Int(2), &[]), self.safe_float(&ohlcv, Value::Int(4), &[]), self.safe_float(&ohlcv, Value::Int(5), &[])]);
-                let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf_text(&symbol).lookup(&timeframe);
+                let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf_text(&symbol).lookup(&Value::from(&timeframe));
                 if (stored.is_none()) {
                     let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                     stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
+                    CacheShelves::put2(&mut self.ohlcvs, &symbol, &Value::from(&timeframe), &stored);
                 }
                 let length: i64 = Value::Int(CacheSlot::size(&stored)).as_i64().unwrap_or_default();
                 let previous: Value = self.safe_value(Value::from(&stored), Value::Int((length - 1)), &[]);
@@ -506,7 +506,7 @@ impl Ndax {
                     }
                     stored.append(Value::from(vec![Value::from(candleTimestamp), self.safe_float(&previous, Value::Int(1), &[]), Value::from(high), Value::from(low), self.safe_float(&ohlcv, Value::Int(4), &[]), self.sum(&[self.safe_float(&ohlcv, Value::Int(5), &[]), self.safe_float(&previous, Value::Int(5), &[])])]));
                     if (marketId.is_some()) {
-                        marketUpdates.insert(timeframe.to_string(), Value::Bool(true));
+                        marketUpdates.insert(Value::from(&timeframe).to_string(), Value::Bool(true));
                     }
                 }  else {
                     if length > 0 {
@@ -516,7 +516,7 @@ impl Ndax {
                     }
                     stored.append(Value::Arr(parsed));
                     if (marketId.is_some()) {
-                        marketUpdates.insert(timeframe.to_string(), Value::Bool(true));
+                        marketUpdates.insert(Value::from(&timeframe).to_string(), Value::Bool(true));
                     }
                 }
             }

@@ -1107,14 +1107,14 @@ impl crate::exchange::DerivedExchange for Mexc {
         let riskIncrVol: Option<String> = self.safe_string_k_opt(&info, "riskIncrVol", &[]);
         let riskIncrMmr: Option<String> = self.safe_string_k_opt(&info, "riskIncrMmr", &[]);
         let riskIncrImr: Option<String> = self.safe_string_k_opt(&info, "riskIncrImr", &[]);
-        let mut floor: Value = Value::Str("0".into());
+        let mut floor: Option<String> = Some("0".to_string());
         let mut tiers: Vec<Value> = Vec::new();
         let quoteId: Option<String> = self.safe_string_k_opt(&info, "quoteCoin", &[]);
         if (riskIncrVol.as_deref() == Some("0")) {
             return Some(std::sync::Arc::new(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("tier".to_string(), Value::Int(0));
-        m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market.clone(), &[Value::Null, Value::Str("contract".into())]));
+        m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Null, Value::Str("contract".into())]));
         m.insert("currency".to_string(), self.safe_currency_code(quoteId.as_deref(), None).map(Value::from).unwrap_or(Value::Null));
         m.insert("minNotional".to_string(), Value::Null);
         m.insert("maxNotional".to_string(), Value::Null);
@@ -1132,7 +1132,7 @@ impl crate::exchange::DerivedExchange for Mexc {
                     m.insert("tier".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&cap, &riskIncrVol), &[]));
                     m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Null, Value::Str("contract".into())]));
                     m.insert("currency".to_string(), self.safe_currency_code(quoteId.as_deref(), None).map(Value::from).unwrap_or(Value::Null));
-                    m.insert("minNotional".to_string(), self.parse_number(floor, &[]));
+                    m.insert("minNotional".to_string(), self.parse_number(&floor, &[]));
                     m.insert("maxNotional".to_string(), self.parse_number(Value::from(cap.as_deref()), &[]));
                     m.insert("maintenanceMarginRate".to_string(), self.parse_number(Value::from(maintenanceMarginRate.as_deref()), &[]));
                     m.insert("maxLeverage".to_string(), Value::from(maxLev));
@@ -1141,7 +1141,7 @@ impl crate::exchange::DerivedExchange for Mexc {
             }));
             initialMarginRate = crate::precise::Precise::stringAdd(&initialMarginRate, &riskIncrImr).as_str().map(str::to_owned);
             maintenanceMarginRate = crate::precise::Precise::stringAdd(&maintenanceMarginRate, &riskIncrMmr).as_str().map(str::to_owned);
-            floor = cap.map(Value::from).unwrap_or(Value::Null);
+            floor = cap.as_deref().map(str::to_owned);
         }
         return Some(std::sync::Arc::new(tiers));
 

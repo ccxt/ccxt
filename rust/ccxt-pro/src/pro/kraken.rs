@@ -941,14 +941,14 @@ impl Kraken {
             CacheShelves::reset(&mut self.ohlcvs, &symbol);
         }
         let interval: Option<String> = self.safe_string_k_opt(&first, "interval", &[]);
-        let timeframe: Value = Value::from(self.find_timeframe(interval.map(Value::from).unwrap_or(Value::Null), &[]));
+        let timeframe: Option<String> = self.find_timeframe(interval.map(Value::from).unwrap_or(Value::Null), &[]);
         let messageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), None, &[&Value::from(symbol.as_deref())]);
-        let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf_text(&symbol).lookup(&timeframe);
+        let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf_text(&symbol).lookup(&Value::from(&timeframe));
         CacheShelves::ensure(&mut self.ohlcvs, &symbol);
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "OHLCVLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
-            CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, &stored);
+            CacheShelves::put2(&mut self.ohlcvs, &symbol, &Value::from(&timeframe), &stored);
         }
         let ohlcvsLength: i64 = data.len() as i64;
         {
@@ -1396,7 +1396,7 @@ impl Kraken {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let markets: Value = crate::types::IntoRaw::into_raw(self.parent.load_markets(reload.as_bool().unwrap_or_default(), params).await);
+        let markets: crate::types::Markets = self.parent.load_markets(reload.as_bool().unwrap_or_default(), params).await.unwrap_or_else(|__e| panic!("{}", __e));
         let mut marketsByWsName: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "marketsByWsName");
         if (marketsByWsName.is_none()) || reload.as_bool() == Some(true) {
             marketsByWsName = Some(std::sync::Arc::new({
@@ -1410,16 +1410,16 @@ impl Kraken {
                     let mut __for_first_3: bool = true;
                     while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (symbols.len() as i64) } {
                     let symbol: Option<String> = symbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                    let mut market: Value = crate::types::IntoRaw::into_raw(self.market(symbol.as_deref().unwrap_or_default()));
+                    let mut market: crate::types::Market = self.market(symbol.as_deref().unwrap_or_default()).unwrap_or_else(|__e| panic!("{}", __e));
                     let info: crate::value::Dict = self.safe_dict_k_t(&market, "info");
                     let wsName: Option<String> = self.safe_string_k_opt(&info, "wsname", &[]);
-                    if let Some(__d) = &mut marketsByWsName { std::sync::Arc::make_mut(__d).insert(wsName.as_deref().unwrap_or("null").to_string(), market); }
+                    if let Some(__d) = &mut marketsByWsName { std::sync::Arc::make_mut(__d).insert(wsName.as_deref().unwrap_or("null").to_string(), market.raw); }
                 }
                 }
             }
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("marketsByWsName".into(), Value::from(&marketsByWsName)); }
         }
-        return markets;
+        return markets.raw;
         Value::Null
         }).await?))
     }

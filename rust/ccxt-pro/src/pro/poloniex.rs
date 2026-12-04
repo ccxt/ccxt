@@ -484,7 +484,7 @@ impl Poloniex {
             m
         });
         let isMarketBuy: bool = (uppercaseType == "MARKET") && (uppercaseSide == "BUY");
-        let mut paramsOmitted: crate::value::Dict = params.clone();
+        let mut paramsOmitted: crate::value::Dict = std::sync::Arc::clone(&params);
         if isMarketBuy {
             let mut quoteAmount: Option<String> = None;
             let createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable = self.handle_option_bool_and_params(params, Value::Str("createOrder".into()), Value::Str("createMarketBuyOrderRequiresPrice".into()), &[Value::Bool(true)]);
@@ -1093,33 +1093,33 @@ impl Poloniex {
 
     pub async fn load_balance_snapshot(&mut self, client: &Value, messageHash: &str, mut type_var: Value) {
         let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
-        let response: Value = crate::types::IntoRaw::into_raw(self.fetch_balance(Value::Null).await);
+        let response: crate::types::Balances = self.fetch_balance(Value::Null).await.unwrap_or_else(|__e| panic!("{}", __e));
         // merge the snapshot into the existing balance object per currency so
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
         let hadInfo: bool = self.balance.contains_key("info");
         let reserved: crate::value::List = std::sync::Arc::new(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("free".into()), Value::Str("used".into()), Value::Str("total".into())]);
-        let keys: Vec<Value> = Value::Array(response.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let keys: Vec<Value> = Value::Array(response.raw.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (keys.len() as i64) } {
-            let key: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-            if self.in_array(key.clone(), &reserved) {
+            let key: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            if self.in_array(Value::from(&key), &reserved) {
                 continue;
             }
-            if !(matches!(&key, Value::Str(__k) if self.balance.contains_key(__k.as_ref()))) {
-                { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(key.to_string(), (if let (Some(__m), Some(__k)) = (response.as_map(), key.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null })); }
+            if !(matches!(&Value::from(&key), Value::Str(__k) if self.balance.contains_key(__k.as_ref()))) {
+                { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(Value::from(&key).to_string(), (if let (Some(__m), Some(__k)) = (response.raw.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null })); }
             }
         }
         }
         if !hadInfo {
-            let snapshotTimestamp: Option<i64> = self.safe_integer_k(&response, "timestamp", &[]).as_i64();
+            let snapshotTimestamp: Option<i64> = self.safe_integer_k(&response.raw, "timestamp", &[]).as_i64();
             if (snapshotTimestamp.is_some()) {
                 { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(snapshotTimestamp)); }
             }
-            let snapshotDatetime: Option<String> = self.safe_string_k_opt(&response, "datetime", &[]);
+            let snapshotDatetime: Option<String> = self.safe_string_k_opt(&response.raw, "datetime", &[]);
             if (snapshotDatetime.is_some()) {
                 { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), snapshotDatetime.map(Value::from).unwrap_or(Value::Null)); }
             }

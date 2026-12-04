@@ -434,7 +434,7 @@ impl Mexc {
         let type_var: Option<String> = type_varparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.1;
         let isSpot: bool = type_var.as_deref() == Some("spot");
-        let url: Value = (if (isSpot) { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "spot") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "swap") });
+        let url: Option<String> = (if (isSpot) { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "spot", &[]) } else { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "swap", &[]) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -450,7 +450,7 @@ impl Mexc {
             std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str("ticker".into()));
         }
         let __ws_arg_1 = self.extend(Value::Map(request), &[&paramsMarketType]);
-        self.watch_multiple(&url, &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await;
+        self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await;
         return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
@@ -524,10 +524,10 @@ impl Mexc {
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let channelStartsWithSpot: bool = channel.starts_with("spot");
         let marketIdIsUndefined: bool = marketId.is_none();
-        let isSpot: Value = (if marketIdIsUndefined { Value::Bool(channelStartsWithSpot) } else { crate::value::KeyRead::key_read(&&market, "spot") });
+        let isSpot: Option<bool> = (if marketIdIsUndefined { Some(channelStartsWithSpot) } else { self.safe_bool_k_opt(&market, "spot", &[]) });
         let spotPrefix: String = "spot:".to_string();
         let mut messageHashPrefix: String = "".to_string();
-        if (isSpot.as_bool() == Some(true)) {
+        if (isSpot == Some(true)) {
             messageHashPrefix = spotPrefix;
         }
         let topic: String = format!("{}{}", messageHashPrefix, "ticker");
@@ -538,7 +538,7 @@ impl Mexc {
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (data.len() as i64) } {
             let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let mut ticker: Option<crate::value::Dict> = None;
-            if (isSpot.as_bool() == Some(true)) {
+            if (isSpot == Some(true)) {
                 ticker = Some(self.parse_ws_ticker(Some(&entry), Some(&market)));
             }  else {
                 ticker = Some(self.parse_ticker(self.safe_dict(&data, Value::Int(i), &[Value::Map({
@@ -1267,13 +1267,13 @@ impl Mexc {
             storedOrderBook.cache_push(Value::from(&data));
             return;
         }
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _try_result: Result<Value, String> = '__try: {
             self.handle_book_delta(&mut storedOrderBook, data.map_or(Value::Null, Value::Dict));
             let timestamp: Option<i64> = self.safe_integer_n(message, Value::from(vec![Value::Str("t".into()), Value::Str("ts".into()), Value::Str("sendTime".into())]), &[]).as_i64();
             storedOrderBook.set_book_meta("timestamp", Value::from(timestamp));
             storedOrderBook.set_book_meta("datetime", self.iso8601(timestamp));
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             __ch.remove_subscription(messageHash.as_str());
             __ch.reject(e, messageHash.as_str());
             // return;
@@ -2287,7 +2287,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let type_var: Option<String> = type_varparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.1;
         let isSpot: bool = type_var.as_deref() == Some("spot");
-        let url: Value = (if (isSpot) { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "spot") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "swap") });
+        let url: Option<String> = (if (isSpot) { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "spot", &[]) } else { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "swap", &[]) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -2302,9 +2302,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }));
             std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str("unsubscribe:ticker".into()));
         }
-        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(&url));
+        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(&Value::from(&url)));
         let __ws_arg_8 = self.extend(Value::Map(request), &[&paramsMarketType]);
-        self.watch_multiple(&url, &messageHashes, __ws_arg_8, &messageHashes, Value::Null).await;
+        self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_8, &messageHashes, Value::Null).await;
         self.handle_unsubscriptions(client.as_value(), &messageHashes);
         return Value::Null;
         Value::Null
@@ -2613,7 +2613,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKeyFetching".into(), Value::Bool(false)); }
-            client.reject(e.clone(), messageHash.as_str());
+            client.reject(&e, messageHash.as_str());
             panic!("{}", e);
         }
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKeyFetching".into(), Value::Bool(false)); }
@@ -2660,7 +2660,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_str()));
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKey".into(), Value::Null); }
             client.reject(error, None);
-            if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.clients, &(client).url.clone()) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
+            if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.clients, &(client).url) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
         }
 }
 

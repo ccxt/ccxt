@@ -566,7 +566,7 @@ impl crate::exchange::DerivedExchange for Backpack {
         }
         let orderBookState: Option<String> = self.safe_string_k_opt(&market, "orderBookState", &[]);
         // RFQ active means listed, not currently in session; an explicit order book state takes precedence.
-        let active: Value = (if (rfq && (orderBookState.is_none())) { (Value::Bool((id.is_some()) || (self.safe_string_k(&security, "asset", &[]) != Value::Null))) } else { (Value::Bool(orderBookState.as_deref() == Some("Open"))) });
+        let active: bool = (if (rfq && (orderBookState.is_none())) { (id.is_some()) || (self.safe_string_k(&security, "asset", &[]) != Value::Null) } else { orderBookState.as_deref() == Some("Open") });
         return Some(self.safe_market_structure(&[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
@@ -585,7 +585,7 @@ impl crate::exchange::DerivedExchange for Backpack {
         m.insert("swap".to_string(), Value::Bool(type_var.as_deref() == Some("swap")));
         m.insert("future".to_string(), Value::Bool(false));
         m.insert("option".to_string(), Value::Bool(false));
-        m.insert("active".to_string(), active);
+        m.insert("active".to_string(), Value::Bool(active));
         m.insert("contract".to_string(), Value::Bool(type_var.as_deref() != Some("spot")));
         m.insert("linear".to_string(), linear.map(Value::from).unwrap_or(Value::Null));
         m.insert("inverse".to_string(), inverse.map(Value::from).unwrap_or(Value::Null));
@@ -1161,8 +1161,8 @@ impl crate::exchange::DerivedExchange for Backpack {
             let mut instruction: String = self.safe_string(&optionPathInstructions, &method, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut payload: Option<String> = Some("".to_string());
             if (path == "api/v1/orders") && (method.as_str() == Some("POST")) {
-                let batchParams: Value = (if (matches!(&sortedParams, Value::Arr(_))) { sortedParams.clone() } else { Value::from(vec![]) });
-                payload = self.generate_batch_payload(batchParams, ts.as_deref().unwrap_or_default(), recvWindow.as_str(), instruction.as_str());
+                let batchParams: crate::value::List = (if let Value::Arr(__a) = &sortedParams { std::sync::Arc::clone(__a) } else { Default::default() });
+                payload = self.generate_batch_payload(Value::from(&batchParams), ts.as_deref().unwrap_or_default(), recvWindow.as_str(), instruction.as_str());
             }  else {
                 let mut queryString: String = self.urlencode(&sortedParams, &[]);
                 if ((queryString.chars().count() as i64)) > 0 {
@@ -1259,10 +1259,12 @@ impl crate::exchange_generated::ExchangeBase for Backpack {
                 "fetch_time" => crate::types::IntoRaw::into_raw(self.fetch_time(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "filter_stock_structures" => crate::Value::Arr(self.filter_stock_structures(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "filter_stock_structures" => crate::Value::Arr(self.filter_stock_structures(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "handle_stock_params" => { let __t = self.handle_stock_params(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref());
+                "handle_stock_params" => { let __t = self.handle_stock_params(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref());
                     Value::from(vec![__t.0.map_or(Value::Null, Value::Bool), Value::Dict(__t.1)]) },
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -1281,7 +1283,9 @@ impl crate::exchange_generated::ExchangeBase for Backpack {
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "rfq_conversion_market" => crate::types::IntoRaw::into_raw(self.rfq_conversion_market(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
-                "stock_data_request" => crate::Value::Dict(self.stock_data_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref())),
+                "stock_data_request" => crate::Value::Dict(self.stock_data_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref())),
                 "withdraw" => crate::types::IntoRaw::into_raw(self.withdraw(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or_default()).await),
                 // Fall through to the base-only methods (cancelOrderWithClientOrderId, …).
                 _ => self.call_dynamic_base(method, args).await,
@@ -2466,10 +2470,9 @@ impl Backpack {
  * @param {object} [market] resolved market
  * @returns {Array} stock flag and remaining parameters
  */
-    pub fn handle_stock_params(&self, methodName: &str, params: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> (Option<bool>, crate::value::Dict) {
-        let params: Value = params.into();
+    pub fn handle_stock_params(&self, methodName: &str, params: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> (Option<bool>, crate::value::Dict) {
         let defaultStock: bool = self.safe_bool_k_opt(&market, "stock", &[Value::Bool(false)]).unwrap_or(false);
-        let stockqueryVariable = self.handle_option_bool_and_params(params, Value::from(methodName), Value::Str("stock".into()), &[Value::Bool(defaultStock)]);
+        let stockqueryVariable = self.handle_option_bool_and_params(Value::from(params), Value::from(methodName), Value::Str("stock".into()), &[Value::Bool(defaultStock)]);
         let stock: bool = stockqueryVariable.0 == Some(true);
         let query: crate::value::Dict = stockqueryVariable.1;
         if (market.is_some()) && stock && !self.safe_bool_k_opt(&market, "stock", &[Value::Bool(false)]).unwrap_or(false) {
@@ -2520,7 +2523,7 @@ impl Backpack {
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("fetchStockIndicativeQuote", params, Some(&market));
+        let queryVariable = self.handle_stock_params("fetchStockIndicativeQuote", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         if ((market).stock.map(Value::Bool).unwrap_or_default().as_bool() != Some(true)) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", self.id, " fetchStockIndicativeQuote() requires a stock market")));
@@ -2565,11 +2568,11 @@ impl Backpack {
             quoteCode = fromCode.to_string();
         }
         let symbol: String = format!("{}{}", Value::Str(format!("{}{}", stockCode, ".RFQ/").into()), quoteCode);
-        let market: Value = self.safe_dict(&self.markets, Value::from(symbol.as_str()), &[]);
-        if (market == Value::Null) || (self.safe_string_k(&market, "executionModel", &[]).as_str() != Some("rfq")) || !self.safe_bool_k_opt(&market, "stock", &[Value::Bool(false)]).unwrap_or(false) {
+        let market: Option<crate::value::Dict> = self.safe_dict_or_o(&self.markets, Value::from(symbol.as_str()), &Value::Null);
+        if (market.is_none()) || (self.safe_string_k(&market, "executionModel", &[]).as_str() != Some("rfq")) || !self.safe_bool_k_opt(&market, "stock", &[Value::Bool(false)]).unwrap_or(false) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " conversion requires a listed stock RFQ market: ").into()), symbol)));
         }
-        return <crate::types::Market as crate::types::FromRaw>::from_raw(market);
+        return <crate::types::Market as crate::types::FromRaw>::from_raw(Value::from(&market));
 }
 
 /*
@@ -2726,7 +2729,7 @@ impl Backpack {
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let market: crate::types::Market = self.rfq_conversion_market(fromCode.as_str().unwrap_or_default(), toCode.as_str().unwrap_or_default());
-        let queryVariable = self.handle_stock_params("createConvertTrade", params, Some(&market));
+        let queryVariable = self.handle_stock_params("createConvertTrade", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         let quoteId: Option<String> = self.safe_string_k_opt(&query, "quoteId", &[]);
         if (quoteId.is_some()) {
@@ -2835,9 +2838,8 @@ impl Backpack {
  * @param {object} [market] resolved market
  * @returns {object} market data parameters
  */
-    pub fn stock_data_request(&self, methodName: &str, params: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let mut params: Value = params.into();
-        let stockValuequeryVariable = self.handle_stock_params(methodName, params, market);
+    pub fn stock_data_request(&self, methodName: &str, params: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> crate::value::Dict {
+        let stockValuequeryVariable = self.handle_stock_params(methodName, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(params)).as_ref(), market);
         let stockValue: bool = stockValuequeryVariable.0 == Some(true);
         let query: crate::value::Dict = stockValuequeryVariable.1;
         let mut stock: bool = stockValue;
@@ -2895,10 +2897,9 @@ impl Backpack {
  * @param {Array} entries parsed trades or orders
  * @returns {Array} tokenized stock structures
  */
-    pub fn filter_stock_structures(&self, entries: impl Into<crate::Value>) -> crate::value::List {
-        let mut entries: Value = entries.into();
+    pub fn filter_stock_structures(&self, entries: Option<&crate::value::List>) -> crate::value::List {
         let __entries_empty = Vec::new();
-        let entries = entries.as_array().unwrap_or(&__entries_empty);
+        let entries = entries.map(|__a| __a.as_ref()).unwrap_or(&__entries_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
@@ -2986,10 +2987,10 @@ impl Backpack {
                 m
             })]);
         }
-        let request: crate::value::Dict = self.stock_data_request("fetchTickers", Value::from(&requestParams), None);
-        let response: Value = self.call_method(Value::Str("public_get_api_v1_tickers".into()), &[&Value::Dict(request)]).await;
-        let tickers: Value = self.parse_tickers(response.clone(), &[]);
-        let responseById: crate::value::Dict = self.index_by(response, Value::Str("symbol".into()));
+        let request: crate::value::Dict = self.stock_data_request("fetchTickers", Some(&requestParams), None);
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("public_get_api_v1_tickers", &[&Value::Dict(request)]).await.unwrap_or_default();
+        let tickers: Value = self.parse_tickers(Value::from(&response), &[]);
+        let responseById: crate::value::Dict = self.index_by(Value::from(&response), Value::Str("symbol".into()));
         let mut externalResponse: Value = Value::from(vec![]);
         let mut externalResponseById: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
@@ -3002,7 +3003,7 @@ impl Backpack {
                     m.insert("source".to_string(), Value::Str("External".into()));
                 m
             })]);
-            externalResponse = self.call_method(Value::Str("public_get_api_v1_tickers".into()), &[&Value::Dict(self.stock_data_request("fetchTickers", &externalParams, None))]).await;
+            externalResponse = self.call_method(Value::Str("public_get_api_v1_tickers".into()), &[&Value::Dict(self.stock_data_request("fetchTickers", Some(&externalParams), None))]).await;
             externalResponseById = self.index_by(externalResponse, Value::Str("symbol".into()));
         }
         let mut result: indexmap::IndexMap<String, Value> = ({
@@ -3025,8 +3026,8 @@ impl Backpack {
             }  else if marketIsRfq {
                 let underlyingId: String = format!("{}{}", Value::Str(format!("{}{}", Value::from((market).base_id.as_deref().unwrap_or("")), Value::Str("_".into())).into()), Value::from((market).quote_id.as_deref().unwrap_or("")));
                 let useExternal: bool = (source.as_deref() == Some("External")) || needsExternalRfqTickers;
-                let tickerSource: Value = (if (useExternal) { Value::from(&externalResponseById) } else { Value::from(&responseById) });
-                let underlyingTicker: Option<crate::value::Dict> = (if let Some(__d) = tickerSource.as_map() { if let Some(Value::Dict(__m)) = __d.get(underlyingId.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
+                let tickerSource: crate::value::Dict = (if (useExternal) { std::sync::Arc::clone(&externalResponseById) } else { std::sync::Arc::clone(&responseById) });
+                let underlyingTicker: Option<crate::value::Dict> = (if let Some(__d) = Some(tickerSource.as_ref()) { if let Some(Value::Dict(__m)) = __d.get(underlyingId.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 if (underlyingTicker.is_some()) {
                     result.insert(marketSymbol.as_deref().unwrap_or("null").to_string(), <Self as crate::exchange::DerivedExchange>::parse_ticker(self, underlyingTicker.as_ref(), Some(&market)).map_or(Value::Null, Value::Dict));
                 }
@@ -3065,7 +3066,7 @@ impl Backpack {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let request: crate::value::Dict = self.stock_data_request("fetchTicker", params, Some(&market));
+        let request: crate::value::Dict = self.stock_data_request("fetchTicker", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let response: crate::value::Dict = self.public_get_api_v1_ticker(&[&Value::Dict(request)]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
@@ -3101,7 +3102,7 @@ impl Backpack {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("fetchOrderBook", params, Some(&market));
+        let queryVariable = self.handle_stock_params("fetchOrderBook", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         let source: Option<String> = self.safe_string_k_opt(&query, "source", &[&Value::Str("Venue".into())]);
         if (source.as_deref() != Some("Venue")) || (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
@@ -3184,7 +3185,7 @@ impl Backpack {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&timeframe]);
         let duration: i64 = ((self.parse_timeframe(&timeframe)) * 1000);
-        let dataRequest: crate::value::Dict = self.stock_data_request("fetchOHLCV", params, Some(&market));
+        let dataRequest: crate::value::Dict = self.stock_data_request("fetchOHLCV", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), self.safe_string_k(&dataRequest, "symbol", &[]));
@@ -3412,7 +3413,7 @@ impl Backpack {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("fetchTrades", params, Some(&market));
+        let queryVariable = self.handle_stock_params("fetchTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         if (self.safe_string_k(&query, "source", &[Value::Str("Venue".into())]).as_str() != Some("Venue")) || (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchTrades() only supports venue order-book trades; use fetchMyTrades() for RFQ fills")));
@@ -3484,7 +3485,7 @@ impl Backpack {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
         }
-        let stockValuequeryVariable = self.handle_stock_params("fetchMyTrades", params, market.as_ref());
+        let stockValuequeryVariable = self.handle_stock_params("fetchMyTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), market.as_ref());
         let stockValue: bool = stockValuequeryVariable.0 == Some(true);
         let query: crate::value::Dict = stockValuequeryVariable.1;
         let stock: bool = stockValue;
@@ -3522,7 +3523,7 @@ impl Backpack {
                 rfqTrades = self.array_concat_t(Value::from(&rfqTrades), crate::types::IntoRaw::into_raw(venueTrades));
             }
             if stock {
-                rfqTrades = self.filter_stock_structures(Value::from(&rfqTrades));
+                rfqTrades = self.filter_stock_structures(Some(&rfqTrades));
             }
             let mut filtered: Vec<Value> = Vec::new();
             {
@@ -3957,7 +3958,7 @@ impl Backpack {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let stockqueryVariable = self.handle_stock_params("createOrder", params, Some(&market));
+        let stockqueryVariable = self.handle_stock_params("createOrder", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let mut stock: Option<bool> = stockqueryVariable.0;
         let query: crate::value::Dict = stockqueryVariable.1;
         let orderParams: crate::value::Dict = self.extend_t(query, &[Value::Map({
@@ -3997,7 +3998,7 @@ impl Backpack {
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let rfqParamsVariable = self.handle_stock_params("createRfqOrder", &params, Some(&market));
+        let rfqParamsVariable = self.handle_stock_params("createRfqOrder", Some(&params), Some(&market));
         let rfqParams: crate::value::Dict = rfqParamsVariable.1;
         let paramsResolved: crate::value::Dict = std::sync::Arc::clone(&rfqParams);
         if (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() != Some("RFQ")) {
@@ -4118,7 +4119,7 @@ impl Backpack {
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("acceptRfqQuote", params, Some(&market));
+        let queryVariable = self.handle_stock_params("acceptRfqQuote", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         if (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() != Some("RFQ")) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", self.id, " acceptRfqQuote() requires an RFQ market")));
@@ -4216,7 +4217,7 @@ impl Backpack {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " requires a side argument")));
         }
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("createOrder", params, Some(&market));
+        let queryVariable = self.handle_stock_params("createOrder", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         if (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " createOrders() does not support RFQ batches; use createOrder()")));
@@ -4353,7 +4354,7 @@ impl Backpack {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
         }
-        let stockValuequeryVariable = self.handle_stock_params("fetchOpenOrders", params, market.as_ref());
+        let stockValuequeryVariable = self.handle_stock_params("fetchOpenOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), market.as_ref());
         let stockValue: bool = stockValuequeryVariable.0 == Some(true);
         let query: crate::value::Dict = stockValuequeryVariable.1;
         let stock: bool = stockValue;
@@ -4375,7 +4376,7 @@ impl Backpack {
         }
         let mut orders: crate::value::List = self.parse_orders(&response, market.as_ref(), &[&Value::from(since)]);
         if stock {
-            orders = self.filter_stock_structures(Value::from(&orders));
+            orders = self.filter_stock_structures(Some(&orders));
         }
         return Value::Arr(self.filter_by_since_limit(self.sort_by(Value::from(&orders), Value::Str("timestamp".into()), &[]), since, limit, &[]));
         Value::Null
@@ -4413,7 +4414,7 @@ impl Backpack {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchOpenOrder() requires a symbol argument")));
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("fetchOpenOrder", params, Some(&market));
+        let queryVariable = self.handle_stock_params("fetchOpenOrder", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         if (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
             let __ws_arg_23 = self.extend(&query, &[Value::Map({
@@ -4481,7 +4482,7 @@ impl Backpack {
         }
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let stockSelectedqueryVariable = self.handle_stock_params("fetchOrder", params, Some(&market));
+        let stockSelectedqueryVariable = self.handle_stock_params("fetchOrder", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let mut stockSelected: Option<bool> = stockSelectedqueryVariable.0;
         let query: crate::value::Dict = stockSelectedqueryVariable.1;
         let rfq: bool = self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ");
@@ -4558,7 +4559,7 @@ impl Backpack {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " cancelOrder() requires a symbol argument")));
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("cancelOrder", params, Some(&market));
+        let queryVariable = self.handle_stock_params("cancelOrder", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         if (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
             let clientOrderId: Option<i64> = self.safe_integer_k(&query, "clientOrderId", &[]).as_i64();
@@ -4617,7 +4618,7 @@ impl Backpack {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " cancelAllOrders() requires a symbol argument")));
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let queryVariable = self.handle_stock_params("cancelAllOrders", params, Some(&market));
+        let queryVariable = self.handle_stock_params("cancelAllOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), Some(&market));
         let query: crate::value::Dict = queryVariable.1;
         if (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " cancelAllOrders() does not support RFQs; cancel each RFQ explicitly with cancelOrder()")));
@@ -4679,7 +4680,7 @@ impl Backpack {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let stockValuequeryVariable = self.handle_stock_params("fetchOrders", params, market.as_ref());
+        let stockValuequeryVariable = self.handle_stock_params("fetchOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), market.as_ref());
         let stockValue: bool = stockValuequeryVariable.0 == Some(true);
         let query: crate::value::Dict = stockValuequeryVariable.1;
         let stock: bool = stockValue;
@@ -4701,7 +4702,7 @@ impl Backpack {
         }
         let mut orders: crate::value::List = self.parse_orders(&response, market.as_ref(), &[&Value::from(since)]);
         if stock {
-            orders = self.filter_stock_structures(Value::from(&orders));
+            orders = self.filter_stock_structures(Some(&orders));
         }
         return Value::Arr(self.filter_by_since_limit(self.sort_by(Value::from(&orders), Value::Str("timestamp".into()), &[]), since, limit, &[]));
         Value::Null

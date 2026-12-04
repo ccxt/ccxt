@@ -259,7 +259,7 @@ impl Woofipro {
         return newValue;
 }
 
-    pub async fn watch_public(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> Value {
+    async fn watch_public_as<T: crate::pro::ws_client::Settled>(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> T {
         // the default id
         let mut id: Value = Value::Str("OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY".into());
         if (self.accountId != Value::Null) && (self.accountId.as_str() != Some("")) {
@@ -279,10 +279,12 @@ impl Woofipro {
             m
         });
         let request: crate::value::Dict = self.extend_t(&subscribe, &[message]);
-        return self.watch(url.as_str(), messageHash, &request, messageHash, Value::Map(subscribe)).await;
-
-    Value::Null
+        return self.watch_multiple_as::<T>(url.as_str(), Value::from(messageHash), &request, Value::from(messageHash), Value::Map(subscribe)).await;
 }
+
+    pub async fn watch_public(&mut self, messageHash: &str, message: &indexmap::IndexMap<String, Value>) -> Value {
+        self.watch_public_as::<Value>(messageHash, message).await
+    }
 
 /*
  * @method
@@ -492,8 +494,8 @@ impl Woofipro {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let tickers: Value = self.watch_public(topic.as_str(), &message).await;
-        return Value::Dict(self.filter_by_array_dict(tickers, Value::Str("symbol".into()), &symbolsNormalized));
+        let tickers: crate::value::Dict = self.watch_public_as::<crate::value::Dict>(topic.as_str(), &message).await;
+        return Value::Dict(self.filter_by_array_dict(Value::from(&tickers), Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
     }
@@ -571,8 +573,8 @@ impl Woofipro {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let tickers: Value = self.watch_public(topic.as_str(), &message).await;
-        return Value::Dict(self.filter_by_array_dict(tickers, Value::Str("symbol".into()), &symbolsNormalized));
+        let tickers: crate::value::Dict = self.watch_public_as::<crate::value::Dict>(topic.as_str(), &message).await;
+        return Value::Dict(self.filter_by_array_dict(Value::from(&tickers), Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
     }
@@ -1715,9 +1717,9 @@ impl Woofipro {
             let mut code: Option<String> = self.safe_currency_code(key.as_deref(), None);
             let mut account: Value = Value::Dict(self.account());
             if (code.is_some()) && (matches!(code.as_deref(), Some(__k) if self.balance.contains_key(__k))) {
-                let cachedAccount: Value = self.balance.get(code.as_deref().unwrap_or("null")).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Null);
-                if (cachedAccount != Value::Null) {
-                    account = cachedAccount;
+                let cachedAccount: Option<crate::value::Dict> = self.balance.get(code.as_deref().unwrap_or("null")).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });
+                if (cachedAccount.is_some()) {
+                    account = Value::from(&cachedAccount);
                 }
             }
             let total: Option<String> = self.safe_string_k_opt(&value, "holding", &[]);

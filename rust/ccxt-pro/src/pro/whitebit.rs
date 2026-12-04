@@ -1397,7 +1397,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 client.remove_subscription(subscribeHash.as_str());
             }
             if (client.has_future(subscribeHash.as_str())) {
-                client.reject(e.clone(), subscribeHash.as_str());
+                client.reject(&e, subscribeHash.as_str());
             }
             // reject the flight - the leader and every waiter throw and the
             // next caller re-leads instead of deadlocking on a dead flight

@@ -1259,14 +1259,14 @@ impl Lighter {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(params, "watchMyTrades", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "watchMyTrades", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let mut messageHash: Option<String> = self.get_message_hash("myTrades", &[]);
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
+            symbolResolved = Some((market).symbol);
             messageHash = self.get_message_hash("myTrades", &[&Value::from(symbolResolved.as_deref())]);
         }
         let request: indexmap::IndexMap<String, Value> = ({
@@ -1309,7 +1309,7 @@ impl Lighter {
         if (symbol != Value::Null) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " unWatchMyTrades() does not support a symbol argument, the account trades channel covers every market, unWatch from all markets only")));
         }
-        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(params, "unWatchMyTrades", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "unWatchMyTrades", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let subMessageHash: Option<String> = self.get_message_hash("myTrades", &[]);
@@ -1515,7 +1515,7 @@ impl Lighter {
         let type_varparamsTypeVariable = self.handle_param_string(params, Value::Str("type".into()), &[Value::from(defaultType)]);
         let type_var: Option<String> = type_varparamsTypeVariable.0.as_str().map(str::to_owned);
         let paramsType: crate::value::Dict = type_varparamsTypeVariable.1;
-        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(&paramsType, "watchBalance", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(Some(&paramsType), "watchBalance", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let messageHash: Option<String> = self.get_message_hash("balances", &[&Value::Null, &Value::from(&type_var)]);
@@ -1665,7 +1665,7 @@ impl Lighter {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(params, "watchOrders", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "watchOrders", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let mut messageHash: Option<String> = None;
@@ -1715,7 +1715,7 @@ impl Lighter {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(params, "unWatchOrders", "accountIndex", "account_index", &[]).await;
+        let accountIndexparamsAccountIndexVariable = self.parent.handle_account_index(<crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref(), "unWatchOrders", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
         let mut subMessageHash: Option<String> = None;
@@ -1810,11 +1810,11 @@ impl Lighter {
                 m.insert("id".to_string(), Value::from(requestId));
             m
         });
-        let rawMessage: Value = self.watch(url.as_deref(), &messageHash[..], Value::Map(message), &messageHash[..], Value::Map(subscription)).await;
+        let rawMessage: crate::value::Dict = self.watch_dict(url.as_deref(), &messageHash[..], Value::Map(message), &messageHash[..], Value::Map(subscription)).await;
         let __ws_arg_19 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[self.deep_extend(rawMessage, &[order])]);
+}), &[self.deep_extend(Value::from(&rawMessage), &[order])]);
         return Value::Dict(self.parse_order(__ws_arg_19, Some(&market)));
         Value::Null
         }).await?))
@@ -1868,11 +1868,11 @@ impl Lighter {
                 m.insert("id".to_string(), Value::from(requestId));
             m
         });
-        let rawMessage: Value = self.watch(url.as_deref(), &messageHash[..], Value::Map(message), &messageHash[..], Value::Map(subscription)).await;
+        let rawMessage: crate::value::Dict = self.watch_dict(url.as_deref(), &messageHash[..], Value::Map(message), &messageHash[..], Value::Map(subscription)).await;
         let __ws_arg_20 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[rawMessage]);
+}), &[Value::from(&rawMessage)]);
         return Value::Dict(self.parse_order(__ws_arg_20, Some(&market)));
         Value::Null
         }).await?))
@@ -1923,8 +1923,8 @@ impl Lighter {
                 m.insert("id".to_string(), Value::from(requestId));
             m
         });
-        let rawMessage: Value = self.watch(url.as_deref(), &messageHash[..], Value::Map(message), &messageHash[..], Value::Map(subscription)).await;
-        return Value::Arr(self.parse_orders(Value::from(vec![rawMessage]), None, &[]));
+        let rawMessage: crate::value::Dict = self.watch_dict(url.as_deref(), &messageHash[..], Value::Map(message), &messageHash[..], Value::Map(subscription)).await;
+        return Value::Arr(self.parse_orders(Value::from(vec![Value::from(&rawMessage)]), None, &[]));
         Value::Null
         }).await?))
     }
@@ -2075,7 +2075,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     let subscriptionId: Option<String> = self.safe_string_k_opt(__ch.get_subscription(subscriptionHash.as_deref()), "id", &[]);
                     let subscription: Option<String> = self.safe_string_k_opt(__ch.get_subscription(subscriptionHash.as_deref()), "subscription", &[]);
                     if (id == subscriptionId) {
-                        __ch.reject(e.clone(), subscriptionHash.as_deref());
+                        __ch.reject(&e, subscriptionHash.as_deref());
                         handled = true;
                         if (subscription.is_some()) {
                             __ch.remove_subscription(subscription.as_deref());
@@ -2216,7 +2216,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         __ch.remove_subscription(subscriptionHash.as_deref());
                         if (__ch.has_future(subscriptionHash.as_deref())) {
                             let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), subscriptionHash.as_deref().unwrap_or("null")));
-                            __ch.reject(error.clone(), subscriptionHash.as_deref());
+                            __ch.reject(error, subscriptionHash.as_deref());
                         }
                     }
                 }

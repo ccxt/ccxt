@@ -969,12 +969,9 @@ impl Opinion {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        self.require_event_query(&[&params]);
-        let queries: crate::value::List = self.parse_search_queries(&[&params]);
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        self.require_event_query(&[&Value::from(&params)]);
+        let queries: crate::value::List = self.parse_search_queries(&[&Value::from(&params)]);
         let eventId: Option<String> = self.safe_string_k_opt(&params, "eventId", &[]);
         let slug: Option<String> = self.safe_string_k_opt(&params, "slug", &[]);
         if (eventId.is_some()) || (slug.is_some()) {
@@ -999,7 +996,7 @@ impl Opinion {
             let singleData: crate::value::Dict = self.safe_dict_k_t(&singleResult, "data");
             let single: crate::value::Dict = self.parse_event(Some(&singleData));
             self.index_event_outcomes(Value::from(&single));
-            return self.apply_event_fetch_params(Value::from(vec![Value::Dict(single)]), &[params.clone(), Value::from(&queries)]);
+            return self.apply_event_fetch_params(Value::from(vec![Value::Dict(single)]), &[Value::from(&params), Value::from(&queries)]);
         }
         let rest: crate::value::Dict = self.omit_t(&params, &["query", "queries", "tags", "status", "sort", "searchIn", "limit"], &[]);
         let pageLimit: Option<i64> = self.parse_to_int(self.safe_integer_k(&self.options, "defaultFetchEventsLimit", &[Value::Int(20)]));
@@ -1078,7 +1075,7 @@ impl Opinion {
         }
         }
         self.populate_outcomes();
-        return self.apply_event_fetch_params(Value::from(parsedEvents), &[params, Value::Arr(queries)]);
+        return self.apply_event_fetch_params(Value::from(parsedEvents), &[Value::Dict(params), Value::Arr(queries)]);
         Value::Null
         }).await?))
     }
@@ -1355,7 +1352,7 @@ impl Opinion {
         if (outcomes == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())")));
         }
-        self.load_outcomes(&[outcomes.clone()]).await;
+        self.load_outcomes(&[&outcomes]).await;
         let outcomesLength: i64 = outcomes.len() as i64;
         let mut promises: Vec<Value> = Vec::new();
         {
@@ -1605,9 +1602,9 @@ impl Opinion {
         })]).await.unwrap_or_default();
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let walletUsers: crate::value::Dict = self.safe_dict_k_t(&result, "walletUsers");
-        let multiSignAddress: Value = self.safe_string_k(&walletUsers, "56", &[Value::from(&self.walletAddress)]);
-        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("multiSignAddress".into(), multiSignAddress.clone()); }
-        return multiSignAddress;
+        let multiSignAddress: Option<String> = self.safe_string_k_opt(&walletUsers, "56", &[&self.walletAddress]);
+        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("multiSignAddress".into(), Value::from(&multiSignAddress)); }
+        return Value::from(&multiSignAddress);
 
     Value::Null
 }
@@ -1805,8 +1802,8 @@ impl Opinion {
         // against a differently-cased walletAddress with strict equality would pick the wrong
         // signatureType (0 EOA vs 2 Gnosis Safe) and break order signing/validation
         let makerLower: Option<String> = maker.as_deref().map(str::to_lowercase);
-        let walletAddressLower: Value = (if let Some(__s) = self.walletAddress.as_deref() { Value::Str(__s.to_lowercase().into()) } else { Value::Null });
-        let signatureType: i64 = (if ((makerLower.as_deref() == walletAddressLower.as_str())) { 0 } else { 2 });
+        let walletAddressLower: Option<String> = self.walletAddress.as_deref().map(str::to_lowercase);
+        let signatureType: i64 = (if ((makerLower.as_deref() == walletAddressLower.as_deref())) { 0 } else { 2 });
         let order: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("salt".to_string(), Value::from(salt.as_deref()));
@@ -2294,7 +2291,7 @@ impl Opinion {
         let mut outcomesLength: i64 = 0;
         if (outcomes != Value::Null) {
             outcomesLength = outcomes.len() as i64;
-            self.load_outcomes(&[outcomes.clone()]).await;
+            self.load_outcomes(&[&outcomes]).await;
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

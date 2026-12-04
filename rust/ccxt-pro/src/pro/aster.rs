@@ -424,7 +424,7 @@ impl Aster {
             m
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[self.omit(&paramsCallerMethodName, Value::Str("callerMethodName".into()), &[])]);
-        let newTicker: Value = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_0, &messageHashes, Value::Null).await;
+        let newTicker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, __ws_arg_0, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -432,7 +432,7 @@ impl Aster {
             });
             let newTickerSymbol: Option<String> = self.safe_string_k_opt(&newTicker, "symbol", &[]);
             if (newTickerSymbol.is_some()) {
-                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), newTicker);
+                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newTicker));
             }
             return Value::Map(result);
         }
@@ -634,7 +634,7 @@ impl Aster {
             m
         });
         let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let newTicker: Value = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_2, &messageHashes, Value::Null).await;
+        let newTicker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, __ws_arg_2, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -642,7 +642,7 @@ impl Aster {
             });
             let newTickerSymbol: Option<String> = self.safe_string_k_opt(&newTicker, "symbol", &[]);
             if (newTickerSymbol.is_some()) {
-                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), newTicker);
+                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newTicker));
             }
             return Value::Map(result);
         }
@@ -867,7 +867,7 @@ impl Aster {
             m
         });
         let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
-        let newTicker: Value = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_4, &messageHashes, Value::Null).await;
+        let newTicker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, __ws_arg_4, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -875,7 +875,7 @@ impl Aster {
             });
             let newTickerSymbol: Option<String> = self.safe_string_k_opt(&newTicker, "symbol", &[]);
             if (newTickerSymbol.is_some()) {
-                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), newTicker);
+                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newTicker));
             }
             return Value::Map(result);
         }
@@ -1772,14 +1772,14 @@ impl Aster {
         let __ws_arg_10 = self.extend(Value::Map(request), &[self.omit(&paramsCallerMethodName, Value::Str("callerMethodName".into()), &[])]);
         let symboltimeframestoredVariable: Vec<Value> = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_10, &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
         let symbol: Option<String> = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
-        let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let timeframe: Option<String> = symboltimeframestoredVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol.map(Value::from).unwrap_or(Value::Null), timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(symbol.map(Value::from).unwrap_or(Value::Null), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -2018,7 +2018,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                 let mut __for_first_12: bool = true;
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (messageHashes.len() as i64) } {
                 let messageHash: Option<String> = messageHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                client.reject(error.clone(), messageHash.as_deref());
+                client.reject(&error, messageHash.as_deref());
             }
             }
             let staleListenKeys: crate::value::Dict = self.safe_dict_k_t(&self.options, "listenKey");
@@ -2387,9 +2387,9 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                                 let mut i: i64 = 0;
                 let mut __for_first_17: bool = true;
                 while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (newPositions.len() as i64) } {
-                let position: Value = newPositions.get(i as usize).cloned().unwrap_or(Value::Null);
+                let position: Option<crate::value::Dict> = newPositions.get(i as usize).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });
                 let symbolMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", messageHash, "::").into()), self.safe_string_k(&position, "symbol", &[Value::Str("".into())]));
-                client.resolve(position, symbolMessageHash.as_str());
+                client.resolve(Value::from(&position), symbolMessageHash.as_str());
             }
             }
             client.resolve(Value::Arr(newPositions), "positions");

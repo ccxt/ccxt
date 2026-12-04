@@ -979,7 +979,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             });
         }
         if (method.as_str() == Some("GET")) {
-            let mut requestUrl: String = url.clone();
+            let mut requestUrl: String = url;
             if ((Value::Array(Some(requestParams.as_ref()).map(|__m| __m.keys().cloned().map(Value::from).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
                 requestUrl.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&requestParams, &[])));
             }
@@ -1061,7 +1061,7 @@ impl crate::exchange_generated::ExchangeBase for Coinbaseinternational {
                 "handle_route_and_params" => crate::Value::Dict(self.handle_route_and_params(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "is_eddsa_secret" => self.is_eddsa_secret(),
                 "is_native_deribit_credentials" => self.is_native_deribit_credentials(),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null), <crate::value::List as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate_history" => Value::Dict(self.parse_funding_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2541,8 +2541,8 @@ impl Coinbaseinternational {
             if (symbol == "") {
                 continue;
             }
-            let ticker: Value = crate::types::IntoRaw::into_raw(self.fetch_ticker(symbol.as_str(), Value::from(&paramsResolved)).await);
-            tickers.insert(symbol, ticker);
+            let ticker: crate::types::Ticker = self.fetch_ticker(symbol.as_str(), Value::from(&paramsResolved)).await.unwrap_or_else(|__e| panic!("{}", __e));
+            tickers.insert(symbol, ticker.raw);
         }
         }
         return self.filter_by_array_tickers(Value::Map(tickers), Value::Str("symbol".into()), &[symbolsResolved.map_or(Value::Null, Value::Arr)]);
@@ -3023,29 +3023,27 @@ impl Coinbaseinternational {
         if !(self.is_native_deribit_credentials().as_bool() == Some(true)) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
             if (summaries.is_some()) {
-                return Value::Dict(self.parse_balance_list(&summaries, &summaries));
+                return Value::Dict(self.parse_balance_list(&summaries, summaries.as_ref()));
             }
-            return Value::Dict(self.parse_balance_list(self.safe_dict_k(&result, "summaries", &[Value::from(vec![])]), Value::from(vec![self.safe_dict_k(&result, "summaries", &[Value::Map({
+            return Value::Dict(self.parse_balance_list(self.safe_dict_k(&result, "summaries", &[Value::from(vec![])]), Some(&std::sync::Arc::new(vec![self.safe_dict_k(&result, "summaries", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})])])));
+})])]))));
         }
         if (summaries.is_some()) {
-            return Value::Dict(self.parse_balance_list(&result, &summaries));
+            return Value::Dict(self.parse_balance_list(&result, summaries.as_ref()));
         }
-        return Value::Dict(self.parse_balance_list(&result, Value::from(vec![Value::from(&result)])));
+        return Value::Dict(self.parse_balance_list(&result, Some(&std::sync::Arc::new(vec![Value::from(&result)]))));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>, summaries: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
-        let mut summaries: Value = summaries.into();
+    pub fn parse_balance_list(&self, response: impl Into<crate::Value>, summaries: Option<&crate::value::List>) -> crate::value::Dict {
         let __summaries_empty = Vec::new();
-        let summaries = summaries.as_array().unwrap_or(&__summaries_empty);
+        let summaries = summaries.map(|__a| __a.as_ref()).unwrap_or(&__summaries_empty);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response);
+                m.insert("info".to_string(), Into::<Value>::into(response));
             m
         });
         {

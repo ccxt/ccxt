@@ -1534,7 +1534,7 @@ impl Revolutx {
         let clientOrderId: Option<String> = self.safe_string2_opt(&params, Value::Str("clientOrderId".into()), Value::Str("client_order_id".into()), &[&Value::from(self.uuid(&[]))]);
         let cost: Option<String> = self.safe_string2_opt(&params, Value::Str("cost".into()), Value::Str("quote_size".into()), &[]);
         let timeInForce: Option<String> = self.safe_string_lower2_opt(&params, Value::Str("timeInForce".into()), Value::Str("time_in_force".into()), &[]);
-        let executionInstructions: Value = self.safe_list_k(&params, "executionInstructions", &[self.safe_list(&params, Value::Str("execution_instructions".into()), &[])]);
+        let executionInstructions: Option<crate::value::List> = self.safe_list_k_or_o(&params, "executionInstructions", self.safe_list(&params, Value::Str("execution_instructions".into()), &[]));
         let triggerPrice: Option<String> = self.safe_string2_opt(&params, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[]);
         let stopLossPrice: Option<String> = self.safe_string_k_opt(&params, "stopLossPrice", &[]);
         let takeProfitPrice: Option<String> = self.safe_string_k_opt(&params, "takeProfitPrice", &[]);
@@ -1547,7 +1547,7 @@ impl Revolutx {
             if (type_var.as_str() != Some("limit")) && (type_var.as_str() != Some("market")) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", self.id, " createOrder() does not support order type ").into()), type_var)));
             }
-            if (timeInForce.is_some()) || (executionInstructions != Value::Null) {
+            if (timeInForce.is_some()) || (executionInstructions.is_some()) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() timeInForce and executionInstructions are not supported for trigger and TP/SL orders")));
             }
         }
@@ -1606,15 +1606,15 @@ impl Revolutx {
             if (timeInForce.is_some()) {
                 limitConfig.insert("time_in_force".into(), Value::from(timeInForce.as_deref()));
             }
-            if (executionInstructions != Value::Null) {
-                limitConfig.insert("execution_instructions".into(), executionInstructions);
+            if (executionInstructions.is_some()) {
+                limitConfig.insert("execution_instructions".into(), Value::from(&executionInstructions));
             }
             orderConfiguration.insert("limit".into(), Value::Map(limitConfig));
         }  else if (type_var.as_str() == Some("market")) {
             if (timeInForce.is_some()) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() timeInForce is only supported for limit orders")));
             }
-            if (executionInstructions != Value::Null) {
+            if (executionInstructions.is_some()) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() executionInstructions are only supported for limit orders")));
             }
             let mut marketConfig: indexmap::IndexMap<String, Value> = ({
@@ -2169,7 +2169,7 @@ impl Revolutx {
         let clientOrderId: Option<String> = self.safe_string2_opt(&params, Value::Str("clientOrderId".into()), Value::Str("client_order_id".into()), &[&Value::from(self.uuid(&[]))]);
         let cost: Option<String> = self.safe_string2_opt(&params, Value::Str("cost".into()), Value::Str("quote_size".into()), &[]);
         let timeInForce: Option<String> = self.safe_string_lower2_opt(&params, Value::Str("timeInForce".into()), Value::Str("time_in_force".into()), &[]);
-        let executionInstructions: Value = self.safe_list_k(&params, "executionInstructions", &[self.safe_list(&params, Value::Str("execution_instructions".into()), &[])]);
+        let executionInstructions: Option<crate::value::List> = self.safe_list_k_or_o(&params, "executionInstructions", self.safe_list(&params, Value::Str("execution_instructions".into()), &[]));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("client_order_id".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
@@ -2187,8 +2187,8 @@ impl Revolutx {
         if (timeInForce.is_some()) {
             request.insert("time_in_force".into(), timeInForce.map(Value::from).unwrap_or(Value::Null));
         }
-        if (executionInstructions != Value::Null) {
-            request.insert("execution_instructions".into(), executionInstructions);
+        if (executionInstructions.is_some()) {
+            request.insert("execution_instructions".into(), Value::from(&executionInstructions));
         }
         let __ws_arg_14 = self.extend(Value::Map(request), &[self.omit(params, &["clientOrderId", "client_order_id", "cost", "quote_size", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions"], &[])]);
         let mut response: crate::value::Dict = self.private_put10_orders_venue_order_id(&[&__ws_arg_14]).await.unwrap_or_default();

@@ -1194,7 +1194,7 @@ impl Luno {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let chains: Value = crate::value::KeyRead::read(&&grouped, &Value::from(key));
+            let chains: crate::value::List = self.safe_list_t(&grouped, &key);
             let id: Option<String> = self.safe_string_k_opt(self.safe_dict(&chains, Value::Int(0), &[]), "native_currency", &[]); // first item is guaranteed
             let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
             let mut networks: indexmap::IndexMap<String, Value> = ({
@@ -1205,7 +1205,7 @@ impl Luno {
                                 let mut j: i64 = 0;
                 let mut __for_first_0: bool = true;
                 while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (chains.len() as i64) } {
-                let mut networkEntry: Option<crate::value::Dict> = (if let Value::Arr(__l) = &chains { if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
+                let mut networkEntry: Option<crate::value::Dict> = ({ let __l = &chains; if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } });
                 let networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "name", &[]);
                 let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
                 if (networkCode.is_some()) {
@@ -1269,7 +1269,7 @@ impl Luno {
     m
 }));
         m.insert("networks".to_string(), Value::Map(networks));
-        m.insert("info".to_string(), chains);
+        m.insert("info".to_string(), Value::from(&chains));
     m
 }))));
             }

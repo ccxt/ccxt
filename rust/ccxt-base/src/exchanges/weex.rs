@@ -396,20 +396,22 @@ impl crate::exchange::DerivedExchange for Weex {
         // entry conditional orders reuse the STOP/TAKE_PROFIT types with reduceOnly set to false, their trigger price is not a stop loss / take profit price
         // a missing reduceOnly counts as reduce-only to keep the legacy mapping for responses that omit the field
         let isEntryTrigger: bool = !(self.safe_bool_k_opt(order, "reduceOnly", &[]).unwrap_or(true));
-        let mut takeProfitPrice: Option<String> = None;
-        let mut stopLossPrice: Option<String> = None;
+        let mut __takeProfitPrice_buf: Option<String> = None;
+        let mut takeProfitPrice: Option<&str> = None;
+        let mut __stopLossPrice_buf: Option<String> = None;
+        let mut stopLossPrice: Option<&str> = None;
         if !isEntryTrigger {
             if (rawType.as_deref() == Some("TAKE_PROFIT_MARKET")) || (rawType.as_deref() == Some("TAKE_PROFIT")) {
-                takeProfitPrice = triggerPrice.clone();
+                takeProfitPrice = triggerPrice.as_deref();
             }  else if (rawType.as_deref() == Some("STOP_LOSS")) || (rawType.as_deref() == Some("STOP")) || (rawType.as_deref() == Some("STOP_MARKET")) {
-                stopLossPrice = triggerPrice.clone();
+                stopLossPrice = triggerPrice.as_deref();
             }
         }
         if (takeProfitPrice.is_none()) {
-            takeProfitPrice = self.omit_zero(self.safe_string_k(order, "tpTriggerPrice", &[])); // attached take profit of a regular or conditional order
+            { __takeProfitPrice_buf = self.omit_zero(self.safe_string_k(order, "tpTriggerPrice", &[])); takeProfitPrice = __takeProfitPrice_buf.as_deref(); } // attached take profit of a regular or conditional order
         }
         if (stopLossPrice.is_none()) {
-            stopLossPrice = self.omit_zero(self.safe_string_k(order, "slTriggerPrice", &[])); // attached stop loss of a regular or conditional order
+            { __stopLossPrice_buf = self.omit_zero(self.safe_string_k(order, "slTriggerPrice", &[])); stopLossPrice = __stopLossPrice_buf.as_deref(); } // attached stop loss of a regular or conditional order
         }
         return Some(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -423,7 +425,7 @@ impl crate::exchange::DerivedExchange for Weex {
         m.insert("side".to_string(), self.safe_string_lower_k(order, "side", &[]));
         m.insert("amount".to_string(), self.safe_string2(order, Value::Str("origQty".into()), Value::Str("quantity".into()), &[]));
         m.insert("price".to_string(), self.safe_string_k(order, "price", &[]));
-        m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
+        m.insert("triggerPrice".to_string(), Value::from(triggerPrice.as_deref()));
         m.insert("cost".to_string(), self.safe_string2(order, Value::Str("cummulativeQuoteQty".into()), Value::Str("cumQuote".into()), &[]));
         m.insert("filled".to_string(), self.safe_string_k(order, "executedQty", &[]));
         m.insert("remaining".to_string(), Value::Null);
@@ -435,8 +437,8 @@ impl crate::exchange::DerivedExchange for Weex {
         m.insert("lastUpdateTimestamp".to_string(), self.safe_integer_k(order, "updateTime", &[]));
         m.insert("average".to_string(), self.safe_string_k(order, "avgPrice", &[]));
         m.insert("trades".to_string(), Value::Null);
-        m.insert("stopLossPrice".to_string(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takeProfitPrice".to_string(), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
+        m.insert("stopLossPrice".to_string(), Value::from(stopLossPrice));
+        m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice));
         m.insert("info".to_string(), Value::from(order));
     m
 }), Some(&marketResolved)));
@@ -1216,7 +1218,7 @@ impl crate::exchange::DerivedExchange for Weex {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("ACCESS-SIGN".to_string(), Value::from(signature));
-                    m.insert("ACCESS-PASSPHRASE".to_string(), self.password.clone());
+                    m.insert("ACCESS-PASSPHRASE".to_string(), Value::from(self.password.as_str()));
                     m.insert("ACCESS-TIMESTAMP".to_string(), timestamp.map(Value::from).unwrap_or(Value::Null));
                 m
             });
@@ -3575,7 +3577,7 @@ impl Weex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTransfers".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTransfers", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         if (since.is_some()) {
             request.insert("after".into(), Value::from(since));
@@ -4316,7 +4318,7 @@ impl Weex {
             if isSpot {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchOpenOrders() pagination is not supported for spot markets")));
             }
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchOpenOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchOpenOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4576,7 +4578,7 @@ impl Weex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -4645,7 +4647,7 @@ impl Weex {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         let maxLimit: i64 = 1000;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchCanceledAndClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchCanceledAndClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4807,7 +4809,7 @@ impl Weex {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         let maxLimit: i64 = 100;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4911,7 +4913,7 @@ impl Weex {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         let maxLimit: i64 = 100;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("fetchLedger".into()), None, &[&Value::from(&paramsPaginate)]);
         let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
@@ -5025,7 +5027,7 @@ impl Weex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         let mut request: indexmap::IndexMap<String, Value> = ({

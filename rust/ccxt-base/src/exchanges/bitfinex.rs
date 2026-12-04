@@ -108,8 +108,8 @@ impl crate::exchange::DerivedExchange for Bitfinex {
         let timestampIndex: i64 = (if isPrivate { 2 } else { 1 });
         let timestamp: Option<i64> = self.safe_integer(&tradeList, Value::from(timestampIndex), &[]).as_i64();
         if isPrivate {
-            let marketId: Value = tradeList.get(1).cloned().unwrap_or(Value::Null);
-            symbol = self.safe_symbol(marketId.as_str(), None, &[]).as_str().map(str::to_owned);
+            let marketId: Option<String> = tradeList.get(1).and_then(Value::as_str).map(str::to_owned);
+            symbol = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
             orderId = self.safe_string_opt(&tradeList, Value::Int(3), &[]);
             let maker: Option<i64> = self.safe_integer(&tradeList, Value::Int(8), &[]).as_i64();
             takerOrMaker = (if (maker == Some(1)) { Some("maker".to_string()) } else { Some("taker".to_string()) });
@@ -1868,7 +1868,7 @@ impl Bitfinex {
     pub fn price_to_precision(&self, symbol: Option<&str>, price: impl crate::value::ScalarArg) -> Option<String> {
         let symbolValue: Option<String> = self.safe_symbol(symbol, None, &[]).as_str().map(str::to_owned);
         let mut market: crate::types::Market = (match self.market(symbolValue.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let priceValue: Option<String> = self.decimal_to_precision(&price, Value::Int(crate::runtime::ROUND), self.safe_value_k(crate::value::KeyRead::key_read(&&market, "precision"), "price", &[]), &[self.precisionMode.clone()]).as_str().map(str::to_owned);
+        let priceValue: Option<String> = self.decimal_to_precision(&price, Value::Int(crate::runtime::ROUND), self.safe_value_k(crate::value::KeyRead::key_read(&&market, "precision"), "price", &[]), &[Value::from(self.precisionMode.as_i64())]).as_str().map(str::to_owned);
         return self.decimal_to_precision(priceValue.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), Value::Int(8), &[Value::Int(crate::runtime::DECIMAL_PLACES)]).as_str().map(str::to_owned);
 }
 
@@ -2754,7 +2754,7 @@ impl Bitfinex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(10000)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(10000)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut sort: String = "-1".to_string();
@@ -3641,7 +3641,7 @@ impl Bitfinex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4294,17 +4294,17 @@ impl Bitfinex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit)); // max 1000
         }
-        let mut response: Value = Value::Null;
+        let mut response: Option<crate::value::List> = None;
         if (code != Value::Null) {
             currency = Some(self.currency(code.as_str()));
             request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
             let __ws_arg_21 = self.extend(Value::Map(request), &[&params]);
             let currencyMovements: crate::value::List = self.private_post_auth_r_movements_currency_hist(&[&__ws_arg_21]).await.unwrap_or_default();
-            response = self.to_array(&currencyMovements);
+            response = Some(self.to_array_t(&currencyMovements));
         }  else {
             let __ws_arg_22 = self.extend(Value::Map(request), &[&params]);
             let movements: crate::value::List = self.private_post_auth_r_movements_hist(&[&__ws_arg_22]).await.unwrap_or_default();
-            response = self.to_array(&movements);
+            response = Some(self.to_array_t(&movements));
         }
         //
         //     [
@@ -4338,7 +4338,7 @@ impl Bitfinex {
         {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
-            while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (response.len() as i64) } {
+            while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (response.as_deref().map_or(0, Vec::len) as i64) } {
             let row: crate::value::List = self.safe_list_t(&response, Value::Int(i));
             result.push(self.parse_transaction_row(Some(&row), &[&crate::Value::from(currency.as_ref())]));
         }
@@ -4626,7 +4626,7 @@ impl Bitfinex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(2500)]).await;
+            return self.fetch_paginated_call_dynamic("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(2500)]).await;
         }
         let mut currency: Option<crate::types::Currency> = None;
         let mut request: indexmap::IndexMap<String, Value> = ({

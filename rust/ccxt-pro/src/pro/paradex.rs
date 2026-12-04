@@ -1740,16 +1740,16 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < symbolsLength } {
-            let symbol: Value = symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let symbol: Option<String> = symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             marketIds.push(Value::from(marketId.as_str()));
             removedIds.push(Value::from(marketId.as_str()));
             std::sync::Arc::make_mut(&mut subscribeHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), marketId).into()));
-            std::sync::Arc::make_mut(&mut subMessageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), symbol).into()));
+            std::sync::Arc::make_mut(&mut subMessageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), Value::from(&symbol)).into()));
         }
         }
-        let tickerSymbols: Value = (if (symbolsNormalized.is_none()) { Value::from(vec![]) } else { Value::from(&symbolsNormalized) });
+        let tickerSymbols: crate::value::List = symbolsNormalized.as_ref().map_or_else(Default::default, std::sync::Arc::clone);
         if (symbolsLength > 0) && (client.has_subscription(&Value::from(channel.as_str()))) {
             {
                                 let mut i: i64 = 0;
@@ -1763,7 +1763,7 @@ if _try_result.is_err() {
             self.clean_cache(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("topic".to_string(), Value::Str("ticker".into()));
-                    m.insert("symbols".to_string(), tickerSymbols.clone());
+                    m.insert("symbols".to_string(), Value::from(&tickerSymbols));
                 m
             }));
             return Value::Bool(true);
@@ -1789,7 +1789,7 @@ if _try_result.is_err() {
                     m.insert("subscribeHashes".to_string(), Value::from(vec![Value::from(channel.as_str()), Value::from(scopedHash)]));
                     m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(channel.as_str())]));
                     m.insert("prefix".to_string(), Value::Bool(true));
-                    m.insert("symbols".to_string(), tickerSymbols.clone());
+                    m.insert("symbols".to_string(), Value::from(&tickerSymbols));
                 m
             });
             let unsubscribe: crate::value::Dict = self.unsubscribe_request(channel.as_str());
@@ -1813,7 +1813,7 @@ if _try_result.is_err() {
                 m.insert("topic".to_string(), Value::Str("ticker".into()));
                 m.insert("subscribeHashes".to_string(), Value::Arr(subscribeHashes));
                 m.insert("subMessageHashes".to_string(), Value::Arr(subMessageHashes));
-                m.insert("symbols".to_string(), tickerSymbols);
+                m.insert("symbols".to_string(), Value::from(&tickerSymbols));
             m
         });
         let unsubHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "unsubscribe:", channel).into()), ":").into()), Value::Str(marketIds.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",").into()));
@@ -2741,7 +2741,7 @@ if _try_result.is_err() {
             m
         });
         let __ws_arg_15 = self.deep_extend(Value::Map(request), &[params]);
-        let newFundingRates: Value = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_15, &messageHashes, Value::Map(subscription)).await;
+        let newFundingRates: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, __ws_arg_15, &messageHashes, Value::Map(subscription)).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -2749,7 +2749,7 @@ if _try_result.is_err() {
             });
             let newFundingRatesSymbol: Option<String> = self.safe_string_k_opt(&newFundingRates, "symbol", &[]);
             if (newFundingRatesSymbol.is_some()) {
-                result.insert(newFundingRatesSymbol.as_deref().unwrap_or("null").to_string(), newFundingRates);
+                result.insert(newFundingRatesSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newFundingRates));
             }
             return Value::Map(result);
         }
@@ -3661,7 +3661,7 @@ if _try_result.is_err() {
                                                         let mut j: i64 = 0;
                             let mut __for_first_37: bool = true;
                             while { if !__for_first_37 { j += 1; } __for_first_37 = false; j < (messageHashes.len() as i64) } {
-                            __ch.reject(e.clone(), &messageHashes.get(j as usize).cloned().unwrap_or(Value::Null));
+                            __ch.reject(&e, &messageHashes.get(j as usize).cloned().unwrap_or(Value::Null));
                         }
                         }
                     }

@@ -306,7 +306,7 @@ impl Hyperliquid {
         let wrapped: crate::value::Dict = self.wrap_as_post_action(&ordersRequest);
         let request: crate::value::Dict = self.safe_dict_k_t(&wrapped, "request");
         let requestId: Option<String> = self.safe_string_k_opt(&wrapped, "requestId", &[]);
-        let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &request, (&requestId).as_deref(), Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_deref(), (&requestId).as_deref(), &request, (&requestId).as_deref(), Value::Null).await;
         let responseOjb: crate::value::Dict = self.safe_dict_k_t(&response, "response");
         let data: crate::value::Dict = self.safe_dict_k_t(&responseOjb, "data");
         let statuses: crate::value::List = self.safe_list_k_t(&data, "statuses");
@@ -409,7 +409,7 @@ impl Hyperliquid {
         let wrapped: crate::value::Dict = self.wrap_as_post_action(&postRequest);
         let request: crate::value::Dict = self.safe_dict_k_t(&wrapped, "request");
         let requestId: Option<String> = self.safe_string_k_opt(&wrapped, "requestId", &[]);
-        let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &request, (&requestId).as_deref(), Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_deref(), (&requestId).as_deref(), &request, (&requestId).as_deref(), Value::Null).await;
         // response is the same as in this.editOrder
         let responseObject: crate::value::Dict = self.safe_dict_k_t(&response, "response");
         let dataObject: crate::value::Dict = self.safe_dict_k_t(&responseObject, "data");
@@ -453,7 +453,7 @@ impl Hyperliquid {
         let wrapped: crate::value::Dict = self.wrap_as_post_action(&request);
         let wsRequest: crate::value::Dict = self.safe_dict_k_t(&wrapped, "request");
         let requestId: Option<String> = self.safe_string_k_opt(&wrapped, "requestId", &[]);
-        let response: Value = self.watch(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
+        let response: crate::value::Dict = self.watch_dict(url.as_deref(), (&requestId).as_deref(), &wsRequest, (&requestId).as_deref(), Value::Null).await;
         let responseObj: crate::value::Dict = self.safe_dict_k_t(&response, "response");
         let data: crate::value::Dict = self.safe_dict_k_t(&responseObj, "data");
         let statuses: crate::value::List = self.safe_list_k_t(&data, "statuses");
@@ -702,13 +702,13 @@ impl Hyperliquid {
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
         self.wait_for_pending_unsubscribe(url.as_deref().unwrap_or_default(), messageHash.as_str()).await;
-        let ticker: Value = self.watch(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Null).await;
+        let ticker: crate::value::Dict = self.watch_dict(url.as_deref(), &messageHash[..], &message, &messageHash[..], Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
                 m
             });
-            result.insert(symbol.clone(), ticker);
+            result.insert(symbol.clone(), Value::from(&ticker));
             return Value::Map(result);
         }
         return Value::Dict(self.filter_by_array_dict(&self.bidsasks, Value::Str("symbol".into()), Value::from(vec![Value::from(symbol)])));
@@ -982,9 +982,9 @@ impl Hyperliquid {
         // unWatchTickers always registers the bare 'unsubscribe:tickers' hash, dex-scoped or not
         self.wait_for_pending_unsubscribe(url.as_deref().unwrap_or_default(), "tickers").await;
         let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let tickers: Value = self.watch(url.as_deref(), &messageHash[..], __ws_arg_2, &messageHash[..], Value::Null).await;
+        let tickers: crate::value::Dict = self.watch_dict(url.as_deref(), &messageHash[..], __ws_arg_2, &messageHash[..], Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
-            return self.filter_by_array_tickers(tickers, Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
+            return self.filter_by_array_tickers(Value::from(&tickers), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         }
         return Value::from(&self.tickers);
         Value::Null
@@ -2575,10 +2575,12 @@ impl Hyperliquid {
             client.reject(error, id.as_deref());
             return true;
         }
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.handle_errors(0, "", "", "", &indexmap::IndexMap::new(), (json_stringify(&payload)).as_str().unwrap_or_default(), Value::from(&payload), Some(&indexmap::IndexMap::new()), None);
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+        let _try_result: Result<Value, String> = '__try: {
+            if let Err(__e) = self.parent.try_handle_errors(0, "", "", "", &indexmap::IndexMap::new(), (json_stringify(&payload)).as_str().unwrap_or_default(), Value::from(&payload), Some(&indexmap::IndexMap::new()), None) {
+                break '__try Err(__e);
+            }
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             client.reject(e, id.as_deref());
             return true;
         }

@@ -1043,7 +1043,7 @@ impl crate::exchange::DerivedExchange for Blofin {
             let mut signedHeaders: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("ACCESS-KEY".to_string(), Value::from(&self.apiKey));
-                    m.insert("ACCESS-PASSPHRASE".to_string(), self.password.clone());
+                    m.insert("ACCESS-PASSPHRASE".to_string(), Value::from(self.password.as_str()));
                     m.insert("ACCESS-TIMESTAMP".to_string(), Value::from(timestamp.as_str()));
                     m.insert("ACCESS-NONCE".to_string(), Value::from(timestamp.as_str()));
                 m
@@ -2628,7 +2628,7 @@ impl Blofin {
         let mut query: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_option_bool_and_params(params, Value::Str("fetchFundingRateHistory".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); query = __destr_tmp.1; }
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&query), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&query), &Value::Int(100)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -3436,7 +3436,7 @@ impl Blofin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchOpenOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchOpenOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3506,7 +3506,7 @@ impl Blofin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3596,7 +3596,7 @@ impl Blofin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchDeposits".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchDeposits", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3654,7 +3654,7 @@ impl Blofin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchWithdrawals".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchWithdrawals", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3810,8 +3810,8 @@ impl Blofin {
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let chains: Value = crate::value::KeyRead::read(&&dataByCurrencyId, &Value::from(key));
-            let firstChain: crate::value::Dict = (if let Some(Value::Dict(__m)) = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+            let chains: crate::value::List = self.safe_list_t(&dataByCurrencyId, &key);
+            let firstChain: crate::value::Dict = (if let Some(Value::Dict(__m)) = chains.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&firstChain, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut networks: indexmap::IndexMap<String, Value> = ({
@@ -3823,7 +3823,7 @@ impl Blofin {
                                 let mut j: i64 = 0;
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < chainsLength } {
-                let mut chain: Option<crate::value::Dict> = (if let Value::Arr(__l) = &chains { if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
+                let mut chain: Option<crate::value::Dict> = ({ let __l = &chains; if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } });
                 let networkId: Option<String> = self.safe_string_k_opt(&chain, "chain", &[]);
                 let networkCode: Value = self.chain_id_to_network_code(networkId.as_deref()).map(Value::from).unwrap_or(Value::Null);
                 if (networkCode == Value::Null) {
@@ -3862,7 +3862,7 @@ impl Blofin {
             if (code.is_some()) {
                 result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(self.safe_currency_structure(Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), chains);
+        m.insert("info".to_string(), Value::from(&chains));
         m.insert("code".to_string(), Value::from(code.as_deref()));
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), Value::Null);
@@ -4009,7 +4009,7 @@ impl Blofin {
             let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
             let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
             if (codesValue.is_none()) || (self.in_array(&code, &codesValue)) {
-                let chains: Value = crate::value::KeyRead::read(&&dataByCurrencyId, &Value::from(currencyId));
+                let chains: crate::value::List = self.safe_list_t(&dataByCurrencyId, &currencyId);
                 let chainsLength: i64 = chains.len() as i64;
                 let mut networkFees: indexmap::IndexMap<String, Value> = ({
                     let m = indexmap::IndexMap::new();
@@ -4019,7 +4019,7 @@ impl Blofin {
                                         let mut j: i64 = 0;
                     let mut __for_first_6: bool = true;
                     while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < chainsLength } {
-                    let chain: crate::value::Dict = (if let Some(Value::Dict(__m)) = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                    let chain: crate::value::Dict = (if let Some(Value::Dict(__m)) = chains.get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let networkCode: Option<String> = self.chain_id_to_network_code(self.safe_string_k(&chain, "chain", &[]).as_str());
                     if (networkCode.is_none()) {
                         continue;
@@ -4042,7 +4042,7 @@ impl Blofin {
 }));
                 }
                 }
-                let mut feeResult: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(chains).as_map().cloned().unwrap_or_default();
+                let mut feeResult: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(Value::from(&chains)).as_map().cloned().unwrap_or_default();
                 feeResult.insert("networks".into(), Value::Map(networkFees));
                 if (chainsLength == 1) {
                     // a single network means the currency-level fee is unambiguous
@@ -4322,7 +4322,7 @@ impl Blofin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -4501,7 +4501,7 @@ impl Blofin {
         }
         let mut response: Option<crate::value::Dict> = None;
         if (method.as_deref() == Some("privatePostTradeCancelTpsl")) {
-            response = self.private_post_trade_cancel_tpsl(&[&Value::from(request.clone())]).await; // * dont extend with params, otherwise ARRAY will be turned into OBJECT
+            response = self.private_post_trade_cancel_tpsl(&[&Value::from(request)]).await; // * dont extend with params, otherwise ARRAY will be turned into OBJECT
         }  else {
             response = self.private_post_trade_cancel_batch_orders(&[&Value::from(request)]).await; // * dont extend with params, otherwise ARRAY will be turned into OBJECT
         }
@@ -5043,7 +5043,7 @@ impl Blofin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();

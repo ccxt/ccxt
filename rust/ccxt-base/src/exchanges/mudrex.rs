@@ -412,11 +412,11 @@ impl crate::exchange::DerivedExchange for Mudrex {
         if (brokerId.is_some()) {
             requestHeaders.insert("Partner-Id".into(), brokerId.map(Value::from).unwrap_or(Value::Null));
         }
-        let methodUpper: Value = (if let Some(__s) = method.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null });
+        let methodUpper: Option<String> = method.as_str().map(str::to_uppercase);
         if (apiName.as_deref() == Some("private")) {
             self.check_required_credentials(&[]);
             requestHeaders.insert("X-Authentication".into(), Value::from(&self.secret));
-            if (methodUpper.as_str() == Some("POST")) || (methodUpper.as_str() == Some("PATCH")) || (methodUpper.as_str() == Some("DELETE")) {
+            if (methodUpper.as_deref() == Some("POST")) || (methodUpper.as_deref() == Some("PATCH")) || (methodUpper.as_deref() == Some("DELETE")) {
                 requestHeaders.insert("Content-Type".into(), Value::Str("application/json".into()));
                 // is_symbol is a query-string flag even on write requests
                 let isSymbol: Option<String> = self.safe_string_k_opt(&query, "is_symbol", &[]);
@@ -428,11 +428,11 @@ impl crate::exchange::DerivedExchange for Mudrex {
     m
 }), &[])));
                 }
-                if (methodUpper.as_str() == Some("DELETE")) && self.is_empty(Value::from(&query)).as_bool() == Some(true) {
+                if (methodUpper.as_deref() == Some("DELETE")) && self.is_empty(Value::from(&query)).as_bool() == Some(true) {
                     return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::from(url.as_str()));
-        m.insert("method".to_string(), methodUpper);
+        m.insert("method".to_string(), Value::from(&methodUpper));
         m.insert("body".to_string(), Value::Null);
         m.insert("headers".to_string(), Value::Map(requestHeaders.clone()));
     m
@@ -442,7 +442,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
                 return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::from(url.as_str()));
-        m.insert("method".to_string(), methodUpper);
+        m.insert("method".to_string(), Value::from(&methodUpper));
         m.insert("body".to_string(), bodyStr.map(Value::from).unwrap_or(Value::Null));
         m.insert("headers".to_string(), Value::Map(requestHeaders.clone()));
     m
@@ -455,7 +455,7 @@ impl crate::exchange::DerivedExchange for Mudrex {
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::from(url));
-        m.insert("method".to_string(), methodUpper);
+        m.insert("method".to_string(), Value::from(&methodUpper));
         m.insert("body".to_string(), Value::Null);
         m.insert("headers".to_string(), Value::Map(requestHeaders));
     m

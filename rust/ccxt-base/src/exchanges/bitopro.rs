@@ -465,9 +465,10 @@ impl crate::exchange::DerivedExchange for Bitopro {
         let address: Option<String> = self.safe_string_k_opt(transaction, "address", &[]);
         let tag: Option<String> = self.safe_string_k_opt(transaction, "message", &[]);
         let status: Option<String> = self.safe_string_k_opt(transaction, "status", &[]);
-        let mut networkId: Option<String> = self.safe_string_k_opt(transaction, "protocol", &[]);
-        if (networkId.as_deref() == Some("MAIN")) {
-            networkId = code.clone();
+        let __networkId_buf: Option<String> = self.safe_string_k_opt(transaction, "protocol", &[]);
+        let mut networkId: Option<&str> = __networkId_buf.as_deref();
+        if (networkId == Some("MAIN")) {
+            networkId = code.as_deref();
         }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
@@ -476,7 +477,7 @@ impl crate::exchange::DerivedExchange for Bitopro {
         m.insert("txid".to_string(), self.safe_string_k(transaction, "txid", &[]));
         m.insert("type".to_string(), Value::Null);
         m.insert("currency".to_string(), Value::from(code.as_deref()));
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(networkId.as_deref(), code.as_deref())));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(networkId, code.as_deref())));
         m.insert("amount".to_string(), self.safe_number_k(transaction, "total", &[]));
         m.insert("status".to_string(), self.parse_transaction_status(status.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1562,7 +1563,7 @@ impl Bitopro {
         }
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
         let firstCandle: crate::value::List = self.safe_list_t(candles.map_or(&[][..], |__a| __a.as_slice()), Value::Int(0));
-        let mut copyFrom: Value = Value::from(&firstCandle);
+        let mut copyFrom: Option<crate::value::List> = Some(std::sync::Arc::clone(&firstCandle));
         let mut timestamp: Option<i64> = Some(0);
         if (since.is_none()) {
             let firstTimestamp: Option<i64> = self.safe_integer(&firstCandle, Value::Int(0), &[]).as_i64();
@@ -1588,7 +1589,7 @@ impl Bitopro {
             }
             timestamp = self.parse_to_int(self.sum(&[Value::from(timestamp), distanceInMs.clone()]));
             resultLength = result.len() as i64;
-            copyFrom = self.safe_list(&result, Value::Int((resultLength - 1)), &[]);
+            copyFrom = self.safe_list_o(&result, Value::Int((resultLength - 1)));
         }
         return Value::Arr(result);
 

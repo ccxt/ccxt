@@ -2810,25 +2810,25 @@ impl Btse {
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let paginate: bool = self.safe_bool_k_opt(&params, "paginate", &[Value::Bool(false)]).unwrap_or(false);
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &self.omit(&params, Value::Str("paginate".into()), &[])]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &self.omit(&params, Value::Str("paginate".into()), &[])]).await;
         }
         let mut market: Option<crate::types::Market> = None;
-        let mut request: Value = Value::Map({
+        let mut request: crate::value::Dict = std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
         });
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("symbol".into(), self.safe_string_k(&market, "id", &[])); }
+            { let __d = &mut request; std::sync::Arc::make_mut(__d).insert("symbol".into(), self.safe_string_k(&market, "id", &[])); }
         }
         if (since.is_some()) {
-            if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("startTime".into(), Value::from(since)); }
+            { let __d = &mut request; std::sync::Arc::make_mut(__d).insert("startTime".into(), Value::from(since)); }
         }
         if (limit.is_some()) {
-            if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("count".into(), Value::from(limit)); }
+            { let __d = &mut request; std::sync::Arc::make_mut(__d).insert("count".into(), Value::from(limit)); }
         }
         let mut paramsUntil: crate::value::Dict = Default::default();
-        { let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), (if let Value::Dict(__d) = request { __d } else { Default::default() }), params, &[]); request = Value::Dict(__until0); paramsUntil = __until1; }
+        { let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), (std::sync::Arc::clone(&request)), params, &[]); request = __until0; paramsUntil = __until1; }
         let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("fetchMyTrades".into()), market.as_ref(), &[&Value::from(&paramsUntil), &Value::Str("spot".into())]);
         let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
@@ -2870,9 +2870,9 @@ impl Btse {
             response = self.private_get_spot_api_v4_trade_trade_history(&[&__ws_arg_9]).await;
         }  else {
             // the futures endpoint does not support a count parameter, the limit is applied client-side
-            request = self.omit(request, Value::Str("count".into()), &[]);
+            request = self.omit_t(&request, Value::Str("count".into()), &[]);
             if (symbol != Value::Null) {
-                if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("symbol".into(), self.futures_request_id(Some(&(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) }))).map(Value::from).unwrap_or(Value::Null)); }
+                { let __d = &mut request; std::sync::Arc::make_mut(__d).insert("symbol".into(), self.futures_request_id(Some(&(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) }))).map(Value::from).unwrap_or(Value::Null)); }
             }
             //
             //     {
@@ -2909,10 +2909,10 @@ impl Btse {
             //         "time": 1786610160164
             //     }
             //
-            let __ws_arg_10 = self.extend(request, &[&paramsMarketType]);
+            let __ws_arg_10 = self.extend(&request, &[&paramsMarketType]);
             response = self.call_method(Value::Str("private_get_futures_api_v3_trade_trade_history".into()), &[&__ws_arg_10]).await;
         }
-        let rows: Value = self.safe_list_k(&response, "data", &[response.clone()]);
+        let rows: Value = Value::Arr(self.safe_list_k_or(&response, "data", &response));
         return Value::Arr(self.parse_trades(rows, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -3529,7 +3529,7 @@ impl Btse {
             response = self.call_method(Value::Str("private_get_futures_api_v3_trade_orders".into()), &[&__ws_arg_17]).await;
         }
         // accept a bare order dict, a data envelope and a one element array
-        let mut order: Value = self.safe_value_k(response.clone(), "data", &[response]);
+        let mut order: Value = { let __v = self.safe_value_k(&response, "data", &[]); if __v != Value::Null { __v } else { response } };
         if (matches!(&order, Value::Arr(_))) {
             order = self.safe_dict(&order, Value::Int(0), &[Value::Map({
     let m = indexmap::IndexMap::new();
@@ -4303,7 +4303,7 @@ impl Btse {
         //         }
         //     ]
         //
-        let rows: Value = self.safe_list_k(&response, "data", &[response.clone()]);
+        let rows: Value = Value::Arr(self.safe_list_k_or(&response, "data", &response));
         return Value::Arr(self.parse_ledger(rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))

@@ -2120,7 +2120,7 @@ impl Cryptocom {
             response = self.v1_private_post_private_get_currency_networks(&[&Value::Dict(paramsSkipFetchCurrencies)]).await.unwrap_or_default();
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
-            let erString: Option<String> = self.exception_message(e.clone(), &[]).as_str().map(str::to_owned);
+            let erString: Option<String> = self.exception_message(&e, &[]).as_str().map(str::to_owned);
             if erString.as_deref().unwrap_or_default().contains("SYS_ERROR") {
                 return Value::Map({
     let m = indexmap::IndexMap::new();
@@ -2301,13 +2301,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let option: bool = inst_type.as_deref() == Some("WARRANT");
             let baseId: Option<String> = self.safe_string_k_opt(&market, "base_ccy", &[]);
             let quoteId: Option<String> = self.safe_string_k_opt(&market, "quote_ccy", &[]);
-            let settleId: Option<String> = (if spot { None } else { quoteId.clone() });
+            let settleId: Option<&str> = (if spot { None } else { quoteId.as_deref() });
             let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
             let quote: Option<String> = self.safe_currency_code(quoteId.as_deref(), None);
             if (base.is_none()) || (quote.is_none()) {
                 continue;
             }
-            let settle: Option<String> = (if spot { None } else { self.safe_currency_code(settleId.as_deref(), None) });
+            let settle: Option<String> = (if spot { None } else { self.safe_currency_code(settleId, None) });
             let optionType: Option<String> = self.safe_string_lower_k_opt(&market, "put_call", &[]);
             let strike: Option<String> = self.safe_string_k_opt(&market, "strike", &[]);
             let marginBuyEnabled: bool = self.safe_bool_k_opt(&market, "margin_buy_enabled", &[Value::Bool(false)]).unwrap_or(false);
@@ -2344,8 +2344,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
                     m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
                     m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("quoteId".to_string(), Value::from(quoteId.as_deref()));
+                    m.insert("settleId".to_string(), Value::from(settleId));
                     m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
                     m.insert("spot".to_string(), Value::Bool(spot));
                     m.insert("margin".to_string(), (Value::Bool((marginBuyEnabled || marginSellEnabled))));
@@ -2536,7 +2536,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -2636,7 +2636,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -3300,7 +3300,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             request.insert("type".into(), Value::from(uppercaseType.as_deref()));
         }
         let isMarketBuy: bool = (side == Some("buy")) && ((uppercaseType.as_deref() == Some("MARKET")) || (uppercaseType.as_deref() == Some("STOP_LOSS")) || (uppercaseType.as_deref() == Some("TAKE_PROFIT")));
-        let mut paramsMarketBuy: crate::value::Dict = params.clone();
+        let mut paramsMarketBuy: crate::value::Dict = std::sync::Arc::clone(&params);
         if isMarketBuy {
             // use createmarketBuy logic here
             let mut quoteAmount: Option<String> = None;
@@ -3710,7 +3710,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3964,8 +3964,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let networkParam: Option<String> = self.safe_string_upper_k_opt(&params, "network", &[]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["network"], &[]);
-        let depositAddressesRaw: Value = crate::types::IntoRaw::into_raw(self.fetch_deposit_addresses_by_network(code.as_str().unwrap_or_default(), Value::Dict(paramsOmitted)).await);
-        let depositAddresses: Value = depositAddressesRaw;
+        let depositAddressesRaw: crate::types::DepositAddresses = self.fetch_deposit_addresses_by_network(code.as_str().unwrap_or_default(), Value::Dict(paramsOmitted)).await.unwrap_or_else(|__e| panic!("{}", __e));
+        let depositAddresses: Value = crate::types::IntoRaw::into_raw(depositAddressesRaw);
         if (networkParam.is_some()) {
             let network: Option<String> = self.safe_string_opt(&self.networkAliases, Value::from(networkParam.as_deref()), &[&networkParam]);
             if (matches!((&depositAddresses, network.as_deref()), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
@@ -4634,7 +4634,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(1000)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(1000)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if !(market).swap {

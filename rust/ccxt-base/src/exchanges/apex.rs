@@ -728,7 +728,7 @@ impl crate::exchange::DerivedExchange for Apex {
             headersValue.insert("APEX-SIGNATURE".into(), Value::from(signature));
             headersValue.insert("APEX-API-KEY".into(), Value::from(&self.apiKey));
             headersValue.insert("APEX-TIMESTAMP".into(), Value::from(timestamp));
-            headersValue.insert("APEX-PASSPHRASE".into(), self.password.clone());
+            headersValue.insert("APEX-PASSPHRASE".into(), Value::from(self.password.as_str()));
         }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
@@ -2077,15 +2077,15 @@ impl Apex {
             }  else {
                 let newMarketId: Option<String> = self.add_hyphen_before_usdt(marketId.unwrap_or_default());
                 if (self.markets_by_id.is_some()) && (matches!((&self.markets_by_id, newMarketId.as_deref()), (Some(__d), Some(__k)) if __d.contains_key(__k))) {
-                    let markets: Value = (if let (Some(__m), Some(__k)) = (self.markets_by_id.as_deref(), newMarketId.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
-                    let numMarkets: i64 = markets.len() as i64;
+                    let markets: Option<crate::value::List> = (if let (Some(__m), Some(__k)) = (self.markets_by_id.as_deref(), newMarketId.as_deref()) { __m.get(__k).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None }) } else { None });
+                    let numMarkets: i64 = markets.as_deref().map_or(0, Vec::len) as i64;
                     {
                                                 let mut i: i64 = 0;
                         let mut __for_first_3: bool = true;
                         while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < numMarkets } {
-                        let secondId: Option<String> = self.safe_string_k_opt(markets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), "id2", &[]);
+                        let secondId: Option<String> = self.safe_string_k_opt(markets.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), "id2", &[]);
                         if (i == 0) && (marketId.map(str::to_owned) == secondId) {
-                            marketResolved = markets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+                            marketResolved = markets.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
                         }
                     }
                     }
@@ -2185,7 +2185,8 @@ impl Apex {
         let taker: String = self.safe_string_k(&fees, "taker", &[Value::Str("0.0005".into())]).as_str().unwrap_or("0.0005").to_string();
         let maker: String = self.safe_string_k(&fees, "maker", &[Value::Str("0.0002".into())]).as_str().unwrap_or("0.0002").to_string();
         let pricePrecision: Option<f64> = self.safe_number_k(crate::value::KeyRead::key_read(&&market, "precision"), "price", &[]).as_f64();
-        let limitFee: Value = self.decimal_to_precision(crate::precise::Precise::stringAdd(&crate::precise::Precise::stringMul(&crate::precise::Precise::stringMul(&orderPrice, &orderSize), &taker), &Value::from(self.number_to_string(Value::from(pricePrecision)))), Value::Int(crate::runtime::TRUNCATE), Value::from(pricePrecision), &[self.precisionMode.clone(), self.paddingMode.clone()]);
+        let limitFee: Value = self.decimal_to_precision(crate::precise::Precise::stringAdd(&crate::precise::Precise::stringMul(&crate::precise::Precise::stringMul(&orderPrice, &orderSize), &taker), &Value::from(self.number_to_string(Value::from(pricePrecision)))), Value::Int(crate::runtime::TRUNCATE), Value::from(pricePrecision),
+            &[Value::from(self.precisionMode.as_i64()), Value::from(self.paddingMode.as_i64())]);
         let timeNow: i64 = self.milliseconds();
         let mut triggerPrice: Option<String> = self.safe_string_k_opt(&params, "triggerPrice", &[]);
         let stopLossPrice: Option<String> = self.safe_string_k_opt(&params, "stopLossPrice", &[]);

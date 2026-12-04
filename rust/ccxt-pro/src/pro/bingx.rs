@@ -1970,7 +1970,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                     let mut __for_first_5: bool = true;
                     while { if !__for_first_5 { j += 1; } __for_first_5 = false; j < (messageHashes.len() as i64) } {
                     let messageHash: Option<String> = messageHashes.get(j as usize).and_then(Value::as_str).map(str::to_owned);
-                    client.reject(error.clone(), messageHash.as_deref());
+                    client.reject(&error, messageHash.as_deref());
                 }
                 }
             }

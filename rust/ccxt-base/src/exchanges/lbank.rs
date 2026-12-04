@@ -90,7 +90,7 @@ impl crate::exchange::DerivedExchange for Lbank {
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         let tickerData: crate::value::Dict = self.safe_dict_k_t(ticker, "ticker");
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let data: Value = (if (marketResolved).contract { Value::from(ticker) } else { Value::Dict(tickerData) });
+        let data: Option<crate::value::Dict> = (if (marketResolved).contract { ticker.map(std::sync::Arc::clone) } else { Some(tickerData) });
         return Some(self.safe_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -794,16 +794,16 @@ impl crate::exchange::DerivedExchange for Lbank {
             if (signatureMethod.as_deref() == Some("RSA")) {
                 let cacheSecretAsPem: bool = self.safe_bool_k_opt(&self.options, "cacheSecretAsPem", &[Value::Bool(true)]).unwrap_or(true);
                 let cachedPem: Option<String> = self.safe_string_k_opt(&self.options, "pem", &[]);
-                let mut pem: Value = Value::Null;
+                let mut pem: Option<String> = None;
                 if cacheSecretAsPem && (cachedPem.is_some()) {
-                    pem = cachedPem.map(Value::from).unwrap_or(Value::Null);
+                    pem = cachedPem.as_deref().map(str::to_owned);
                 }  else {
-                    pem = self.convert_secret_to_pem(self.secret.as_deref().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
+                    pem = self.convert_secret_to_pem(self.secret.as_deref().unwrap_or_default());
                     if cacheSecretAsPem {
-                        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pem".into(), pem.clone()); }
+                        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pem".into(), Value::from(&pem)); }
                     }
                 }
-                sign = self.rsa(uppercaseHash.as_str(), pem.as_str().unwrap_or(""), "sha256");
+                sign = self.rsa(uppercaseHash.as_str(), pem.as_deref().unwrap_or(""), "sha256");
             }  else if (signatureMethod.as_deref() == Some("HmacSHA256")) {
                 sign = self.hmac(self.encode(Value::from(uppercaseHash.as_str())), self.encode(&self.secret), "sha256", &[]);
             }
@@ -1689,7 +1689,7 @@ impl Lbank {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let chains: Value = crate::value::KeyRead::read(&&grouped, &Value::from(key));
+            let chains: crate::value::List = self.safe_list_t(&grouped, &key);
             let id: Option<String> = self.safe_string_k_opt(self.safe_dict(&chains, Value::Int(0), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1703,7 +1703,7 @@ impl Lbank {
                                 let mut j: i64 = 0;
                 let mut __for_first_0: bool = true;
                 while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (chains.len() as i64) } {
-                let mut networkEntry: Option<crate::value::Dict> = (if let Value::Arr(__l) = &chains { if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
+                let mut networkEntry: Option<crate::value::Dict> = ({ let __l = &chains; if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } });
                 let mut networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "chain", &[]);
                 if (networkId.is_none()) {
                     networkId = self.safe_string_k_opt(&networkEntry, "assetCode", &[]); // use type as fallback if networkId is not present
@@ -1770,7 +1770,7 @@ impl Lbank {
     m
 }));
         m.insert("networks".to_string(), Value::Map(networks));
-        m.insert("info".to_string(), chains);
+        m.insert("info".to_string(), Value::from(&chains));
     m
 }))));
             }
@@ -2586,11 +2586,11 @@ impl Lbank {
         //        "code": 0
         //    }
         //
-        let balanceResponse: Value = (if (response.is_none()) { Value::Map({
+        let balanceResponse: Option<crate::value::Dict> = (if (response.is_none()) { Some(std::sync::Arc::new({
     let m = indexmap::IndexMap::new();
     m
-}) } else { response.map_or(Value::Null, Value::Dict) });
-        let balanceResult: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_balance(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(balanceResponse).as_ref()).unwrap_or_default();
+})) } else { response });
+        let balanceResult: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_balance(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&balanceResponse)).as_ref()).unwrap_or_default();
         if (false) {
             panic!("{}", crate::exchange_errors::null_response(format!("{}{}", self.id, " fetchBalance() returned empty response")));
         }
@@ -2774,7 +2774,7 @@ impl Lbank {
         let clientOrderId: Option<String> = self.safe_string2_opt(&params, Value::Str("custom_id".into()), Value::Str("clientOrderId".into()), &[]);
         let postOnly: bool = self.safe_bool_k_opt(&params, "postOnly", &[Value::Bool(false)]).unwrap_or(false);
         let timeInForce: Option<String> = self.safe_string_upper_k_opt(&params, "timeInForce", &[]);
-        let mut paramsRequest: Value = self.omit(params, &["custom_id", "clientOrderId", "timeInForce", "postOnly"], &[]);
+        let mut paramsRequest: crate::value::Dict = self.omit_t(params, &["custom_id", "clientOrderId", "timeInForce", "postOnly"], &[]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
@@ -2805,9 +2805,9 @@ impl Lbank {
                 request.insert("type".into(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", side, "_").into()), "market").into()));
                 let mut quoteAmount: Option<String> = None;
                 let mut createMarketBuyOrderRequiresPrice: bool = true;
-                { let __destr_tmp = self.handle_option_bool_and_params(paramsRequest.clone(), Value::Str("createOrder".into()), Value::Str("createMarketBuyOrderRequiresPrice".into()), &[Value::Bool(true)]); createMarketBuyOrderRequiresPrice = __destr_tmp.0 == Some(true); paramsRequest = Value::Dict(__destr_tmp.1); }
+                { let __destr_tmp = self.handle_option_bool_and_params(Value::from(&paramsRequest), Value::Str("createOrder".into()), Value::Str("createMarketBuyOrderRequiresPrice".into()), &[Value::Bool(true)]); createMarketBuyOrderRequiresPrice = __destr_tmp.0 == Some(true); paramsRequest = __destr_tmp.1; }
                 let cost: Option<f64> = self.safe_number_k(&paramsRequest, "cost", &[]).as_f64();
-                paramsRequest = self.omit(paramsRequest, Value::Str("cost".into()), &[]);
+                paramsRequest = self.omit_t(&paramsRequest, Value::Str("cost".into()), &[]);
                 if (cost.is_some()) {
                     quoteAmount = self.cost_to_precision(symbol.as_str(), cost);
                 }  else if createMarketBuyOrderRequiresPrice {
@@ -2832,7 +2832,7 @@ impl Lbank {
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "createOrder");
         let defaultMethod: String = self.safe_string_k(&options, "method", &[Value::Str("spotPrivatePostSupplementCreateOrder".into())]).as_str().unwrap_or("spotPrivatePostSupplementCreateOrder").to_string();
         let method: Option<String> = self.safe_string_k_opt(&paramsRequest, "method", &[&defaultMethod]);
-        let paramsOmitted: crate::value::Dict = self.omit_t(paramsRequest, Value::Str("method".into()), &[]);
+        let paramsOmitted: crate::value::Dict = self.omit_t(&paramsRequest, Value::Str("method".into()), &[]);
         let mut response: Option<crate::value::Dict> = None;
         if (method.as_deref() == Some("spotPrivatePostCreateOrder")) {
             let __ws_arg_13 = self.extend(Value::Map(request), &[&paramsOmitted]);
@@ -3404,7 +3404,7 @@ impl Lbank {
                 m.insert("assetCode".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
-        let network: Option<String> = self.get_network_code_for_currency(Some(code), <crate::value::Dict as crate::value::EndpointBody>::from_body(params.clone()).as_ref());
+        let network: Option<String> = self.get_network_code_for_currency(Some(code), (if let Value::Dict(__d) = &params { Some(__d) } else { None }));
         let paramsOmitted: crate::value::Dict = (if (network.is_some()) { self.omit_t(&params, Value::Str("network".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (network.is_some()) {
             request.insert("netWork".into(), network.map(Value::from).unwrap_or(Value::Null)); // ... yes, really lol

@@ -342,8 +342,8 @@ impl crate::exchange::DerivedExchange for Pacifica {
         let instrumentType: Option<String> = self.safe_string_k_opt(&market, "instrument_type", &[]);
         let mut isSpot: bool = instrumentType.as_deref() == Some("spot");
         let isSwap: bool = !(isSpot);
-        let mut quoteId: Value = Value::Str("USDC".into());
-        let mut settleId: Value = Value::Null;
+        let mut quoteId: String = "USDC".to_string();
+        let mut settleId: Option<String> = None;
         let mut type_var: String = "spot".to_string();
         let mut linear: Option<bool> = None;
         let mut inverse: Option<bool> = None;
@@ -357,11 +357,11 @@ impl crate::exchange::DerivedExchange for Pacifica {
         }
         if isSpot {
             let idParts: crate::value::List = crate::value::List::new(if let Some(__s) = id.as_deref() { __s.split("-").map(Value::from).collect() } else { Vec::new() });
-            quoteId = self.safe_string(&idParts, Value::Int(1), &[std::mem::take(&mut quoteId)]);
+            quoteId = self.safe_string_opt(&idParts, Value::Int(1), &[&quoteId]).unwrap_or_default();
         }
         let isolatedOnly: bool = self.safe_bool_k_opt(&market, "isolated_only", &[Value::Bool(false)]).unwrap_or(false);
         if isSwap {
-            settleId = quoteId.clone();
+            settleId = Some(quoteId.to_string());
             type_var = "swap".to_string();
             linear = Some(true);
             inverse = Some(false);
@@ -372,11 +372,11 @@ impl crate::exchange::DerivedExchange for Pacifica {
             isolatedMargin = Some(true);
         }
         let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
-        let quote: Option<String> = self.safe_currency_code(quoteId.as_str(), None);
+        let quote: Option<String> = self.safe_currency_code(Some(quoteId.as_str()), None);
         if (base.is_none()) || (quote.is_none()) {
             return None;
         }
-        let settle: Option<String> = self.safe_currency_code(settleId.as_str(), None);
+        let settle: Option<String> = self.safe_currency_code(settleId.as_deref(), None);
         let mut symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
         if isSwap {
             symbol = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), quote.as_deref().unwrap_or("null"));
@@ -395,8 +395,8 @@ impl crate::exchange::DerivedExchange for Pacifica {
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
         m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
         m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), quoteId);
-        m.insert("settleId".to_string(), settleId);
+        m.insert("quoteId".to_string(), Value::from(quoteId.as_str()));
+        m.insert("settleId".to_string(), Value::from(&settleId));
         m.insert("type".to_string(), Value::from(type_var));
         m.insert("spot".to_string(), Value::Bool(isSpot));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -895,7 +895,7 @@ impl crate::exchange_generated::ExchangeBase for Pacifica {
                 "handle_builder_fee_approval" => crate::Value::from(self.handle_builder_fee_approval().await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "handle_origin_and_single_address" => { let __t = self.handle_origin_and_single_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
+                "handle_origin_and_single_address" => { let __t = self.handle_origin_and_single_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
                 "initialize_client" => crate::Value::from(self.initialize_client().await),
                 "load_account_settings" => { self.load_account_settings(&args[..].iter().collect::<Vec<_>>()).await; crate::Value::Null },
                 "parse_account_settings" => crate::Value::Dict(self.parse_account_settings(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
@@ -916,7 +916,7 @@ impl crate::exchange_generated::ExchangeBase for Pacifica {
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "post_action_request" => Value::Dict(self.post_action_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &mut { let __m = args.get(1).cloned().unwrap_or_default().as_map().cloned().unwrap_or_default();
-                    __m }, args.get(2).cloned().unwrap_or(crate::Value::Null))),
+                    __m }, <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "revoke_api_key" => crate::Value::Dict(self.revoke_api_key(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "revoke_builder_code" => crate::Value::Dict(self.revoke_builder_code(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
@@ -2043,7 +2043,7 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchBalance", params);
+        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchBalance", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAccount: Option<String> = userAccountparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAccountparamsOriginAndSingleAddressVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -2150,7 +2150,7 @@ if _try_result.is_err() {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchLeverage", params);
+        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchLeverage", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAccount: Value = userAccountparamsOriginAndSingleAddressVariable.0;
         let paramsOriginAndSingleAddress: crate::value::Dict = userAccountparamsOriginAndSingleAddressVariable.1;
         let mut settings: Value = Value::Null;
@@ -2234,7 +2234,7 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchAccountSettings", params);
+        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchAccountSettings", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAccount: Option<String> = userAccountparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAccountparamsOriginAndSingleAddressVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -2326,7 +2326,7 @@ if _try_result.is_err() {
     m
 }));
         self.load_account_settings(&[]).await;
-        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchMarginMode", params);
+        let userAccountparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchMarginMode", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAccount: Value = userAccountparamsOriginAndSingleAddressVariable.0;
         let paramsOriginAndSingleAddress: crate::value::Dict = userAccountparamsOriginAndSingleAddressVariable.1;
         let mut settings: Value = Value::Null;
@@ -2707,12 +2707,12 @@ if _try_result.is_err() {
         let paginateparamsPaginateVariable = self.handle_option_bool_and_params(params, Value::Str("fetchMyTrades".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchMyTrades", &paramsPaginate);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchMyTrades", Some(&paramsPaginate));
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let defaultLimit: i64 = 100; // Default max limit
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -2966,7 +2966,7 @@ if _try_result.is_err() {
         if (clientOrderId.is_some()) {
             sigPayload.insert("client_order_id".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         }
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &paramsClientOrderId);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&paramsClientOrderId));
         return (request, Value::from(operationType));
 }
 
@@ -3319,7 +3319,7 @@ if _try_result.is_err() {
         }  else {
             sigPayload.insert("all_symbols".into(), Value::Bool(true));
         }
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         return request;
 }
 
@@ -3389,7 +3389,6 @@ if _try_result.is_err() {
     }
 
     pub fn cancel_order_request(&self, id: impl Into<crate::Value>, symbol: Option<&str>, optional_args: &[Value]) -> crate::value::Dict {
-        let id: Value = id.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3409,9 +3408,9 @@ if _try_result.is_err() {
         if (clientOrderId.is_some()) {
             sigPayload.insert("client_order_id".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         }  else {
-            sigPayload.insert("order_id".into(), Value::from(self.parse_to_int(id)));
+            sigPayload.insert("order_id".into(), Value::from(self.parse_to_int(Into::<Value>::into(id))));
         }
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         return request;
 }
 
@@ -3504,7 +3503,7 @@ if _try_result.is_err() {
         }  else {
             sigPayload.insert("order_id".into(), Value::from(self.parse_to_int(Value::from(id))));
         }
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         return request;
 }
 
@@ -3543,7 +3542,7 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         let defaultLimit: i64 = 100; // Default max limit
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3800,7 +3799,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchOpenOrders", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchOpenOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3878,9 +3877,9 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         let defaultLimit: i64 = 100; // max default 100
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchOrders", &paramsPaginate);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchOrders", Some(&paramsPaginate));
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let mut market: Option<crate::types::Market> = None;
@@ -4158,7 +4157,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchPositions", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchPositions", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
@@ -4245,7 +4244,7 @@ if _try_result.is_err() {
                 m.insert("is_isolated".to_string(), Value::Bool(isIsolated));
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let response: crate::value::Dict = self.private_post_account_margin(&[&Value::Dict(request)]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
@@ -4289,7 +4288,7 @@ if _try_result.is_err() {
                 m.insert("leverage".to_string(), leverage);
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let response: crate::value::Dict = self.private_post_account_leverage(&[&Value::Dict(request)]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
@@ -4329,7 +4328,7 @@ if _try_result.is_err() {
                 m.insert("amount".to_string(), Value::from(self.number_to_string(amount)));
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["expiryWindow"], &[]);
         let __ws_arg_25 = self.extend(request, &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_post_account_withdraw(&[&__ws_arg_25]).await.unwrap_or_default();
@@ -4366,7 +4365,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchTradingFee", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchTradingFee", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -4427,7 +4426,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchTradingFees", params);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchTradingFees", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -4588,12 +4587,12 @@ if _try_result.is_err() {
         let paginateparamsPaginateVariable = self.handle_option_bool_and_params(params, Value::Str("fetchLedger".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchLedger", &paramsPaginate);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchLedger", Some(&paramsPaginate));
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let defaultLimit: i64 = 100; // Default max limit
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -4678,7 +4677,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let userAddressparamsAddressVariable = self.handle_origin_and_single_address("fetchDeposits", params);
+        let userAddressparamsAddressVariable = self.handle_origin_and_single_address("fetchDeposits", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsAddressVariable.0.as_str().map(str::to_owned);
         let paramsAddress: crate::value::Dict = userAddressparamsAddressVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -4724,7 +4723,7 @@ if _try_result.is_err() {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let userAddressparamsAddressVariable = self.handle_origin_and_single_address("fetchWithdrawals", params);
+        let userAddressparamsAddressVariable = self.handle_origin_and_single_address("fetchWithdrawals", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let userAddress: Option<String> = userAddressparamsAddressVariable.0.as_str().map(str::to_owned);
         let paramsAddress: crate::value::Dict = userAddressparamsAddressVariable.1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -4777,7 +4776,7 @@ if _try_result.is_err() {
         let paginateparamsPaginateVariable = self.handle_option_bool_and_params(params, Value::Str("fetchFundingHistory".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
-        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchFundingHistory", &paramsPaginate);
+        let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchFundingHistory", Some(&paramsPaginate));
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -4790,7 +4789,7 @@ if _try_result.is_err() {
         }
         let defaultLimit: i64 = 100;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchFundingHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let __ws_arg_31 = self.extend(Value::Map(request), &[&paramsOriginAndSingleAddress]);
         let response: crate::value::Dict = self.public_get_funding_history(&[&__ws_arg_31]).await.unwrap_or_default();
@@ -4853,7 +4852,7 @@ if _try_result.is_err() {
                 m.insert("amount".to_string(), Value::from(self.number_to_string(&amount)));
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["expiryWindow"], &[]);
         let __ws_arg_32 = self.extend(&request, &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_post_account_subaccount_transfer(&[&__ws_arg_32]).await.unwrap_or_default();
@@ -4907,7 +4906,7 @@ if _try_result.is_err() {
         let agentAddressparamsAgentAddressVariable = self.handle_option_string_and_params(params, Value::Str("createSubAccount".into()), Value::Str("agentAddress".into()), &[]);
         let agentAddress: Option<String> = agentAddressparamsAgentAddressVariable.0.as_str().map(str::to_owned);
         let paramsAgentAddress: crate::value::Dict = agentAddressparamsAgentAddressVariable.1;
-        let originAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("createSubAccount", &paramsAgentAddress);
+        let originAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("createSubAccount", Some(&paramsAgentAddress));
         let originAddress: Option<String> = originAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
         let paramsOriginAndSingleAddress: crate::value::Dict = originAddressparamsOriginAndSingleAddressVariable.1;
         if (originAddress.is_none()) {
@@ -4990,7 +4989,7 @@ if _try_result.is_err() {
                 m.insert("agent_wallet".to_string(), Value::from(agentAddress));
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let __ws_arg_36 = self.extend(request, &[Value::Dict(params)]);
         return self.private_post_agent_bind(&[&__ws_arg_36]).await.unwrap_or_default();
 }
@@ -5009,7 +5008,7 @@ if _try_result.is_err() {
             let m = indexmap::IndexMap::new();
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let __ws_arg_37 = self.extend(request, &[Value::Dict(params)]);
         return self.private_post_account_api_keys_create(&[&__ws_arg_37]).await.unwrap_or_default();
 }
@@ -5030,7 +5029,7 @@ if _try_result.is_err() {
                 m.insert("api_key".to_string(), Value::from(apiKey));
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let __ws_arg_38 = self.extend(request, &[Value::Dict(params)]);
         return self.private_post_account_api_keys_revoke(&[&__ws_arg_38]).await.unwrap_or_default();
 }
@@ -5049,7 +5048,7 @@ if _try_result.is_err() {
             let m = indexmap::IndexMap::new();
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let __ws_arg_39 = self.extend(request, &[Value::Dict(params)]);
         return self.private_post_account_api_keys(&[&__ws_arg_39]).await.unwrap_or_default();
 }
@@ -5073,7 +5072,7 @@ if _try_result.is_err() {
                 m.insert("max_fee_rate".to_string(), Value::from(maxFeeRate));
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let __ws_arg_40 = self.extend(request, &[Value::Dict(params)]);
         return self.private_post_account_builder_codes_approve(&[&__ws_arg_40]).await.unwrap_or_default();
 }
@@ -5115,29 +5114,28 @@ if _try_result.is_err() {
                 m.insert("builder_code".to_string(), Value::from(builderCode));
             m
         });
-        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, &params);
+        let request: crate::value::Dict = self.post_action_request(operationType.as_str(), &mut sigPayload, Some(&params));
         let __ws_arg_42 = self.extend(request, &[Value::Dict(params)]);
         return self.private_post_account_builder_codes_revoke(&[&__ws_arg_42]).await.unwrap_or_default();
 }
 
-    pub fn handle_origin_and_single_address(&self, methodName: &str, params: impl Into<crate::Value>) -> (Value, crate::value::Dict) {
-        let params: Value = params.into();
-        let addressparamsAccountVariable = self.handle_param_string2(params, Value::Str("account".into()), Value::Str("address".into()), &[Value::Null]);
+    pub fn handle_origin_and_single_address(&self, methodName: &str, params: Option<&crate::value::Dict>) -> (Value, crate::value::Dict) {
+        let addressparamsAccountVariable = self.handle_param_string2(Value::from(params), Value::Str("account".into()), Value::Str("address".into()), &[Value::Null]);
         let address: Option<String> = addressparamsAccountVariable.0.as_str().map(str::to_owned);
         let paramsAccount: crate::value::Dict = addressparamsAccountVariable.1; // this is for get endpoints that accept account or address
         if (address.is_some()) {
             return (address.map(Value::from).unwrap_or(Value::Null), paramsAccount);
         }
-        let address1: Value = Value::from(&self.walletAddress);
-        if (address1 != Value::Null) {
-            return (address1, paramsAccount);
+        let address1: Option<String> = self.walletAddress.as_deref().map(str::to_owned);
+        if (address1.is_some()) {
+            return (Value::from(&address1), paramsAccount);
         }
         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() requires address either as \"exchange.walletAddress = ...\" or as parameter or \"address\" in params")));
 }
 
-    pub fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &indexmap::IndexMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&indexmap::IndexMap<String, Value>>, requestBody: Option<&str>) -> Option<bool> {
+    pub fn try_handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &indexmap::IndexMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&indexmap::IndexMap<String, Value>>, requestBody: Option<&str>) -> Result<Option<bool>, String> {
         if (response == Value::Null) {
-            return None;
+            return Ok(None);
         }
         //
         //     {"success":false,"data":null,"error":"Beta access required. Signer must redeem a valid beta code.","code":403}
@@ -5161,17 +5159,21 @@ if _try_result.is_err() {
         let nonEmptyMessage: bool = (message.is_some()) && (message.as_deref() != Some(""));
         if (error == Some(true)) || nonEmptyMessage {
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorId, feedback.as_str());
-            self.throw_broadly_matched_exception(self.exceptions.at("broad"), &message, feedback.as_str()); // documented message prefixes are more specific than the http-status echo
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str());
+            self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorId, feedback.as_str())?;
+            self.try_throw_broadly_matched_exception(self.exceptions.at("broad"), &message, feedback.as_str())?; // documented message prefixes are more specific than the http-status echo
+            self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &errorCode, feedback.as_str())?;
             let statusCode: i64 = self.parse_to_int(Value::from(code)).unwrap_or_default();
             let codeAsString: String = format!("{}", code);
             if (statusCode < 400) || !(matches!(Some(codeAsString.as_str()), Some(__k) if self.httpExceptions.contains_key(__k))) {
-                panic!("{}", crate::exchange_errors::exchange_error(feedback));
+                return Err((crate::exchange_errors::exchange_error(feedback)).to_string());
             }
         }
-        return None;
+        return Ok(None);
 }
+
+    pub fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &indexmap::IndexMap<String, Value>, body: &str, response: Value, requestHeaders: Option<&indexmap::IndexMap<String, Value>>, requestBody: Option<&str>) -> Option<bool> {
+        match self.try_handle_errors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }
+    }
 
 
     pub fn calculate_rate_limiter_cost(&self, mut api: Value, method: &str, path: &str, mut params: Value, optional_args: &[Value]) -> Value {
@@ -5261,8 +5263,7 @@ if _try_result.is_err() {
         return Some(signatureBase58.to_string());
 }
 
-    pub fn post_action_request(&self, operationType: &str, sigPayload: &mut indexmap::IndexMap<String, Value>, params: impl Into<crate::Value>) -> crate::value::Dict {
-        let params: Value = params.into();
+    pub fn post_action_request(&self, operationType: &str, sigPayload: &mut indexmap::IndexMap<String, Value>, params: Option<&crate::value::Dict>) -> crate::value::Dict {
         self.check_required_credentials(&[]); // check credentials every post action
         if (operationType == "undefined") {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " action: ").into()), Value::from(operationType)).into()), " postActionRequest() requires \"operationType\"")));
@@ -5280,7 +5281,7 @@ if _try_result.is_err() {
                 }
             }
         }
-        let expiryWindowparamsExpiryWindowVariable = self.handle_option_integer_and_params2(params, Value::Str("postActionRequest".into()), Value::Str("expiryWindow".into()), Value::Str("expiry_window".into()), &[Value::Int(5000)]);
+        let expiryWindowparamsExpiryWindowVariable = self.handle_option_integer_and_params2(Value::from(params), Value::Str("postActionRequest".into()), Value::Str("expiryWindow".into()), Value::Str("expiry_window".into()), &[Value::Int(5000)]);
         let expiryWindow: Option<i64> = expiryWindowparamsExpiryWindowVariable.0;
         let paramsExpiryWindow: crate::value::Dict = expiryWindowparamsExpiryWindowVariable.1;
         let timestamp: Option<i64> = self.safe_integer_k(&paramsExpiryWindow, "timestamp", &[Value::Int(self.milliseconds())]).as_i64();
@@ -5299,7 +5300,7 @@ if _try_result.is_err() {
         let agentAddressparamsAgentAddressVariable = self.handle_option_string_and_params(&paramsExpiryWindow, Value::Str("postActionRequest".into()), Value::Str("agentAddress".into()), &[]);
         let agentAddress: Option<String> = agentAddressparamsAgentAddressVariable.0.as_str().map(str::to_owned);
         let paramsAgentAddress: crate::value::Dict = agentAddressparamsAgentAddressVariable.1;
-        let originAddressVariable = self.handle_origin_and_single_address("postActionRequest", &paramsAgentAddress);
+        let originAddressVariable = self.handle_origin_and_single_address("postActionRequest", Some(&paramsAgentAddress));
         let originAddress: Option<String> = originAddressVariable.0.as_str().map(str::to_owned);
         if (originAddress.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " action: ").into()), Value::from(operationType)).into()), " postActionRequest() requires \"originAddress\" in params or \"walletAddress\" in requiredCredentials")));

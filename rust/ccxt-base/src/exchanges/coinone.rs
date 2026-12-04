@@ -451,15 +451,15 @@ impl crate::exchange::DerivedExchange for Coinone {
 }), &[params]);
             let mut json: Option<String> = self.json(__ws_arg_10).as_str().map(str::to_owned);
             let payload: String = self.string_to_base64(json.map(Value::from).unwrap_or(Value::Null), &[]);
-            requestBody = Some(payload.clone());
             let signature: String = self.hmac(self.encode(Value::from(payload.as_str())), self.encode((if let Some(__s) = self.secret.as_deref() { Value::Str(__s.to_uppercase().into()) } else { Value::Null })), "sha512", &[]);
             requestHeaders = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
-                    m.insert("X-COINONE-PAYLOAD".to_string(), Value::from(payload));
+                    m.insert("X-COINONE-PAYLOAD".to_string(), Value::from(payload.as_str()));
                     m.insert("X-COINONE-SIGNATURE".to_string(), Value::from(signature));
                 m
             }));
+            requestBody = Some(payload);
         }
         let bodyResolved: Option<String> = requestBody;
         let mut headersResolved: Option<crate::value::Dict> = requestHeaders;

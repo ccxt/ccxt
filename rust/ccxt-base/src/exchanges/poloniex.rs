@@ -809,12 +809,9 @@ impl crate::exchange::DerivedExchange for Poloniex {
         //     }
         //
         // if it's being parsed from "withdraw()" method, get the original response
-        let mut transactionValue: Value = Value::from(transaction);
+        let mut transactionValue: Option<crate::value::Dict> = transaction.map(std::sync::Arc::clone);
         if (matches!(transaction, Some(__d) if __d.contains_key("withdrawNetworkEntry"))) {
-            transactionValue = self.safe_dict_k(transaction, "response", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+            transactionValue = Some(self.safe_dict_k_t(transaction, "response"));
         }
         let timestamp: Option<i64> = self.safe_timestamp_k(&transactionValue, "timestamp", &[]).as_i64();
         let currencyId: Option<String> = self.safe_string_k_opt(&transactionValue, "currency", &[]);
@@ -836,7 +833,7 @@ impl crate::exchange::DerivedExchange for Poloniex {
         }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transactionValue);
+        m.insert("info".to_string(), Value::from(&transactionValue));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("currency".to_string(), Value::from(code.as_deref()));
         m.insert("amount".to_string(), self.parse_number(amountString.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -2905,7 +2902,7 @@ impl Poloniex {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -3013,6 +3010,7 @@ impl Poloniex {
 }
 
     pub fn parse_open_orders(&self, orders: Option<&crate::value::List>, mut market: Value, mut result: Vec<Value>) -> crate::value::List {
+        let market: Option<crate::types::Market> = <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market);
         let __orders_empty = Vec::new();
         let orders = orders.map(|__a| __a.as_ref()).unwrap_or(&__orders_empty);
         {
@@ -3031,7 +3029,7 @@ impl Poloniex {
                     m.insert("price".to_string(), order.get("rate").cloned().unwrap_or(Value::Null));
                 m
             })]);
-            result.push(<Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&extended), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref()).map_or(Value::Null, Value::Dict));
+            result.push(<Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&extended), market.as_ref()).map_or(Value::Null, Value::Dict));
         }
         }
         return std::sync::Arc::new(result);
@@ -3369,12 +3367,12 @@ impl Poloniex {
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (orders.len() as i64) } {
             let rawOrder: crate::value::Dict = orders.get(i as usize).cloned().unwrap_or_default();
             let symbol: String = self.safe_string_k(&rawOrder, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            let marketInner: Value = crate::types::IntoRaw::into_raw(self.market(symbol.as_str()));
+            let marketInner: crate::types::Market = self.market(symbol.as_str()).unwrap_or_else(|__e| panic!("{}", __e));
             let marketInnerType: Option<String> = self.safe_string_k_opt(&marketInner, "type", &[]);
             let marketType: Option<String> = self.safe_string_k_opt(&market, "type", &[]);
             if (market == Value::Null) {
-                market = marketInner.clone();
-                isContract = (marketInner.as_map().and_then(|__m| __m.get("contract")).cloned().unwrap_or(Value::Null).as_bool() == Some(true));
+                market = Value::from(&marketInner);
+                isContract = (marketInner.raw.as_map().and_then(|__m| __m.get("contract")).cloned().unwrap_or(Value::Null).as_bool() == Some(true));
             }  else if (marketType != marketInnerType) {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " createOrders() requires all orders to be of the same market type, either spot or swap")));
             }
@@ -3387,7 +3385,7 @@ impl Poloniex {
             let mut extendedParams: crate::value::Dict = self.extend_t(orderParams, &[&params]);
             let mut request: crate::value::Dict = std::sync::Arc::new({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("symbol".to_string(), marketInner.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
+                    m.insert("symbol".to_string(), marketInner.raw.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
                     m.insert("side".to_string(), self.safe_string_upper_k(&rawOrder, "side", &[]));
                 m
             });
@@ -3403,7 +3401,7 @@ impl Poloniex {
                 }
             }
             ordersRequests.push(Value::Dict(merged));
-            ordersMarkets.push(marketInner);
+            ordersMarkets.push(marketInner.raw);
         }
         }
         let mut data: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -3447,10 +3445,7 @@ impl Poloniex {
     }
 
     pub fn order_request(&self, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, request: Option<&crate::value::Dict>, price: Option<f64>, optional_args: &[&Value]) -> (crate::value::Dict, crate::value::Dict) {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         // build the request on a copy: the caller keeps its own dict and reads ours
         let mut result: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
@@ -3459,14 +3454,14 @@ impl Poloniex {
         let triggerPrice: Option<f64> = self.safe_number2(&params, Value::Str("stopPrice".into()), Value::Str("triggerPrice".into()), &[]).as_f64();
         let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let isContract: bool = (market).contract;
-        let marginModeparamsMarginModeVariable = self.handle_param_string(params.clone(), Value::Str("marginMode".into()), &[]);
+        let marginModeparamsMarginModeVariable = self.handle_param_string(&params, Value::Str("marginMode".into()), &[]);
         let marginMode: Option<String> = marginModeparamsMarginModeVariable.0.as_str().map(str::to_owned);
         let paramsMarginMode: crate::value::Dict = marginModeparamsMarginModeVariable.1;
         let hedgedparamsHedgedVariable = self.handle_param_string(&paramsMarginMode, Value::Str("hedged".into()), &[]);
         let hedged: Option<String> = hedgedparamsHedgedVariable.0.as_str().map(str::to_owned);
         let paramsHedged: crate::value::Dict = hedgedparamsHedgedVariable.1;
         // marginMode and hedged are consumed for contract markets only
-        let mut query: crate::value::Dict = (if let Value::Dict(__d) = params { __d } else { Default::default() });
+        let mut query: crate::value::Dict = params;
         if isContract {
             query = paramsHedged;
         }
@@ -5274,7 +5269,7 @@ impl Poloniex {
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut amountResolved: Value = Value::from(self.amount_to_precision(Some(symbol), Value::from(amount)));
+        let mut amountResolved: Option<String> = self.amount_to_precision(Some(symbol), Value::from(amount));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
@@ -5302,7 +5297,7 @@ impl Poloniex {
         // }
         //
         if (type_var == "reduce") {
-            amountResolved = crate::precise::Precise::stringAbs(&amountResolved);
+            amountResolved = crate::precise::Precise::stringAbs(&amountResolved).as_str().map(str::to_owned);
         }
         let data: Option<crate::value::Dict> = self.safe_dict_k_o(&response, "data");
         return <Self as crate::exchange::DerivedExchange>::parse_margin_modification(self, data.as_ref(), Some(&market)).unwrap_or_default();

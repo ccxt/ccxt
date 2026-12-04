@@ -395,8 +395,7 @@ impl Bullish {
             m
         });
         let __ws_arg_2 = self.deep_extend(Value::Map(message), &[params]);
-        let result: Value = self.watch(url.as_deref(), messageHash, __ws_arg_2, subscribeHash, Value::Null).await;
-        return result;
+        return self.watch(url.as_deref(), messageHash, __ws_arg_2, subscribeHash, Value::Null).await;
 
     Value::Null
 }
@@ -433,7 +432,7 @@ impl Bullish {
         wsDict.insert("cookies".into(), Value::Map(cookies));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), Value::Map(wsDict)); }
         let tradingAccountId: Option<String> = self.safe_string_k_opt(&params, "tradingAccountId", &[]);
-        let mut paramsOmitted: Value = Value::from(&params);
+        let mut paramsOmitted: crate::value::Dict = std::sync::Arc::clone(&params);
         let mut requestParams: Value = request.clone();
         if (tradingAccountId.is_some()) {
             let accountRequest: indexmap::IndexMap<String, Value> = ({
@@ -441,7 +440,7 @@ impl Bullish {
                     m.insert("tradingAccountId".to_string(), tradingAccountId.map(Value::from).unwrap_or(Value::Null));
                 m
             });
-            paramsOmitted = self.omit(params, Value::Str("tradingAccountId".into()), &[]);
+            paramsOmitted = self.omit_t(params, Value::Str("tradingAccountId".into()), &[]);
             requestParams = self.extend(request, &[Value::Map(accountRequest)]);
         }
         let requestId: String = format!("{}", self.request_id());
@@ -466,7 +465,7 @@ impl Bullish {
                 m.insert("messageHash".to_string(), Value::from(unsubHash.as_str()));
             m
         });
-        let __ws_arg_3 = self.deep_extend(Value::Map(message), &[paramsOmitted]);
+        let __ws_arg_3 = self.deep_extend(Value::Map(message), &[Value::from(&paramsOmitted)]);
         return self.watch(url.as_deref(), unsubHash.as_str(), __ws_arg_3, requestId.as_str(), Value::Map(subscription)).await;
 
     Value::Null
@@ -1302,7 +1301,7 @@ impl Bullish {
         let messageType: Option<String> = (match __pro_message.get("type").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
         if (messageType.as_deref() == Some("snapshot")) {
             let data: crate::value::List = __pro_message.key_list("data");
-            let parsed: crate::value::Dict = self.parent.parse_balance_list(&data);
+            let parsed: crate::value::Dict = self.parent.parse_balance_list(Some(&data));
             let parsedKeys: Vec<Value> = Value::Array(parsed.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             let mut balance: indexmap::IndexMap<String, Value> = self.balance.get(tradingAccountId.as_deref().unwrap_or("null")).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
                 let m = indexmap::IndexMap::new();

@@ -361,7 +361,7 @@ impl crate::exchange::DerivedExchange for Digifinex {
         let marketId: Option<String> = self.safe_string2_opt(order, Value::Str("symbol".into()), Value::Str("instrument_id".into()), &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         let marketResolved: crate::types::Market = (match <Self as crate::exchange_generated::ExchangeBase>::market(self, symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        if (Value::from((marketResolved).market_type.clone()).as_str() == Some("swap")) {
+        if (Some((marketResolved).market_type.as_str()) == Some("swap")) {
             let orderType: Option<i64> = self.safe_integer_k(order, "order_type", &[]).as_i64();
             if (orderType.is_some()) {
                 if (orderType == Some(9)) || (orderType == Some(10)) || (orderType == Some(11)) || (orderType == Some(12)) || (orderType == Some(15)) {
@@ -859,13 +859,13 @@ impl crate::exchange::DerivedExchange for Digifinex {
         let leverageString: Option<String> = self.safe_string_k_opt(info, "leverage_ratio", &[]);
         let amountInvested: Option<String> = crate::precise::Precise::stringDiv(&amountString, &leverageString).as_str().map(str::to_owned);
         let amountBorrowed: Option<String> = crate::precise::Precise::stringSub(&amountString, &amountInvested).as_str().map(str::to_owned);
-        let currency: Value = (if (market.is_none()) { Value::Null } else { crate::value::KeyRead::key_read(&market, "base") });
+        let currency: Option<String> = (if (market.is_none()) { None } else { self.safe_string_k_opt(market, "base", &[]) });
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(info));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("currency".to_string(), currency);
+        m.insert("currency".to_string(), Value::from(&currency));
         m.insert("interest".to_string(), Value::Null);
         m.insert("interestRate".to_string(), Value::Float(0.001));
         m.insert("amountBorrowed".to_string(), self.parse_number(amountBorrowed.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -1009,23 +1009,23 @@ impl crate::exchange::DerivedExchange for Digifinex {
             urlencoded = Some(self.urlencode(self.keysort(query, &[]), &[]));
         }
         if signed {
-            let mut auth: Value = Value::Str("".into());
+            let mut auth: Option<String> = Some("".to_string());
             let mut nonce: String = "".to_string();
             if (pathPart == "/swap/v2") {
                 nonce = format!("{}", self.milliseconds());
-                auth = Value::Str(format!("{}{}", Value::Str(format!("{}{}", nonce, method).into()), payload).into());
+                auth = Some(format!("{}{}", Value::Str(format!("{}{}", nonce, method).into()), payload));
                 if (method.as_str() == Some("GET")) {
                     if (urlencoded.as_deref() != Some("")) {
-                        auth = Value::Str(format!("{}{}", auth, Value::Str(format!("{}{}", "?", urlencoded.as_deref().unwrap_or("null")).into())).into());
+                        auth = Some(format!("{}{}", auth.as_deref().unwrap_or("null"), Value::Str(format!("{}{}", "?", urlencoded.as_deref().unwrap_or("null")).into())));
                     }
                 }  else if (method.as_str() == Some("POST")) {
-                    auth = Value::Str(format!("{}{}", auth, urlencoded.as_deref().unwrap_or("null")).into());
+                    auth = Some(format!("{}{}", auth.as_deref().unwrap_or("null"), urlencoded.as_deref().unwrap_or("null")));
                 }
             }  else {
                 nonce = format!("{}", self.seconds());
-                auth = Value::from(urlencoded.as_deref());
+                auth = urlencoded.as_deref().map(str::to_owned);
             }
-            let signature: String = self.hmac(self.encode(auth), self.encode(&self.secret), "sha256", &[]);
+            let signature: String = self.hmac(self.encode(Value::from(&auth)), self.encode(&self.secret), "sha256", &[]);
             if (method.as_str() == Some("GET")) {
                 if (urlencoded.as_deref() != Some("")) {
                     url.push_str(&format!("{}{}", "?", urlencoded.as_deref().unwrap_or("null")));
@@ -2764,7 +2764,7 @@ impl Digifinex {
 }));
             timestamp = self.safe_integer_k(&orderBook, "timestamp", &[]).as_i64();
         }  else {
-            orderBook = response.clone();
+            orderBook = response.as_ref().map(std::sync::Arc::clone);
             timestamp = self.safe_timestamp_k(&response, "date", &[]).as_i64();
         }
         return Value::Dict(self.parse_order_book(&orderBook, Value::from((market).symbol), &[Value::from(timestamp)]));
@@ -3921,11 +3921,11 @@ impl Digifinex {
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (ids.len() as i64) } {
                 let mut market: crate::types::Market = (match self.market((self.safe_string(&symbols, Value::Int(i), &[])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let marketId: Option<String> = self.safe_string_k_opt(&market, "id", &[]);
-                let orderId: Value = ids.get(i as usize).cloned().unwrap_or(Value::Null);
+                let orderId: Option<String> = ids.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 ordersRequests.push(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("instrument_id".to_string(), marketId.map(Value::from).unwrap_or(Value::Null));
-                        m.insert("order_id".to_string(), orderId);
+                        m.insert("order_id".to_string(), Value::from(&orderId));
                     m
                 }));
             }

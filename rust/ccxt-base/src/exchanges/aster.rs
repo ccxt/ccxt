@@ -4232,12 +4232,12 @@ impl Aster {
                     })]).as_map().cloned().unwrap_or_default();
                     let precision: Value = marketPrecision.get("price").cloned().unwrap_or(Value::Null);
                     if (quoteOrderQtyNew.is_some()) {
-                        request.insert("quoteOrderQty".into(), self.decimal_to_precision(quoteOrderQtyNew.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), precision, &[self.precisionMode.clone()]));
+                        request.insert("quoteOrderQty".into(), self.decimal_to_precision(quoteOrderQtyNew.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), precision, &[Value::from(self.precisionMode.as_i64())]));
                     }  else if (price != Value::Null) {
                         let amountString: Option<String> = self.number_to_string(&amount);
                         let priceString: Option<String> = self.number_to_string(&price);
                         let quoteOrderQuantity: Option<String> = crate::precise::Precise::stringMul(&amountString, &priceString).as_str().map(str::to_owned);
-                        request.insert("quoteOrderQty".into(), self.decimal_to_precision(quoteOrderQuantity.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), precision, &[self.precisionMode.clone()]));
+                        request.insert("quoteOrderQty".into(), self.decimal_to_precision(quoteOrderQuantity.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), precision, &[Value::from(self.precisionMode.as_i64())]));
                     }  else {
                         quantityIsRequired = true;
                     }
@@ -5374,18 +5374,15 @@ impl Aster {
  */
     pub async fn fetch_account_positions(&mut self, optional_args: &[&Value]) -> Value {
         let symbols = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if (symbols != Value::Null) {
             if !(matches!(&symbols, Value::Arr(_))) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchPositions() requires an array argument for symbols")));
             }
         }
         self.load_markets_and_sign_in().await;
-        self.load_leverage_brackets(&[Value::Bool(false), params.clone()]).await;
-        let response: crate::value::Dict = self.fapi_private_get_v4_account(&[&params]).await.unwrap_or_default();
+        self.load_leverage_brackets(&[Value::Bool(false), Value::from(&params)]).await;
+        let response: crate::value::Dict = self.fapi_private_get_v4_account(&[&Value::from(&params)]).await.unwrap_or_default();
         let mut filterClosed: Option<bool> = (self.handle_option_bool_and_params(params, Value::Str("fetchAccountPositions".into()), Value::Str("filterClosed".into()), &[Value::Bool(false)])).0;
         let result: crate::value::List = self.parse_account_positions(&response, &[&filterClosed.map_or(Value::Null, Value::Bool)]);
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
@@ -5472,8 +5469,7 @@ impl Aster {
         return self.sign_hash(self.keccak_message(message.map_or(Value::Null, Value::from)).as_deref().unwrap_or_default(), &privateKey[privateKey.char_indices().rev().nth(63).unwrap_or_default().0..]);
 }
 
-    pub fn sign_withdraw_payload(&self, withdrawPayload: Option<&crate::value::Dict>, network: impl Into<crate::Value>) -> Option<String> {
-        let network: Value = network.into();
+    pub fn sign_withdraw_payload(&self, withdrawPayload: Option<&crate::value::Dict>, network: Option<&str>) -> Option<String> {
         let chainId: Option<i64> = self.safe_integer_k(withdrawPayload, "chainId", &[]).as_i64();
         let domain: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -5532,7 +5528,7 @@ impl Aster {
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("Withdraw".into()));
                 m.insert("destination".to_string(), self.safe_string_k(withdrawPayload, "receiver", &[]));
-                m.insert("destination Chain".to_string(), network);
+                m.insert("destination Chain".to_string(), Value::from(network));
                 m.insert("token".to_string(), self.safe_string_k(withdrawPayload, "asset", &[]));
                 m.insert("amount".to_string(), self.safe_string_k(withdrawPayload, "amount", &[]));
                 m.insert("fee".to_string(), self.safe_string_k(withdrawPayload, "fee", &[]));
@@ -5579,13 +5575,13 @@ impl Aster {
         self.load_markets_and_sign_in().await;
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let nonce: i64 = ((self.milliseconds()) * 1000);
-        let mut request: indexmap::IndexMap<String, Value> = ({
+        let mut request: crate::value::Dict = std::sync::Arc::new(({
             let mut m = indexmap::IndexMap::new();
                 m.insert("asset".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("receiver".to_string(), address);
                 m.insert("userNonce".to_string(), Value::Str(format!("{}", nonce).into()));
             m
-        });
+        }));
         let mut chainId: Option<i64> = self.safe_integer_k(&paramsWithdrawTag, "chainId", &[]).as_i64();
         // TODO: check how ARBI signature would work
         let networks: crate::value::Dict = self.safe_dict_k_t(&self.options, "networks");
@@ -5601,16 +5597,16 @@ impl Aster {
         if (chainId.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " withdraw require chainId or network parameter")));
         }
-        request.insert("chainId".into(), Value::from(chainId));
+        std::sync::Arc::make_mut(&mut request).insert("chainId".into(), Value::from(chainId));
         let fee: Option<String> = self.safe_string_k_opt(&paramsWithdrawTag, "fee", &[]);
         if (fee.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " withdraw require fee parameter")));
         }
-        request.insert("fee".into(), fee.map(Value::from).unwrap_or(Value::Null));
+        std::sync::Arc::make_mut(&mut request).insert("fee".into(), fee.map(Value::from).unwrap_or(Value::Null));
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsWithdrawTag, &["chainId", "network", "fee"], &[]);
-        request.insert("amount".into(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[Value::from(network.as_deref())])));
-        { let __be_tmp = self.sign_withdraw_payload(Some(&std::sync::Arc::new(request.clone())), network.map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null); request.insert("userSignature".into(), __be_tmp); }
-        let __ws_arg_46 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        std::sync::Arc::make_mut(&mut request).insert("amount".into(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[Value::from(network.as_deref())])));
+        { let __be_tmp = self.sign_withdraw_payload(Some(&request), network.as_deref()).map(Value::from).unwrap_or(Value::Null); std::sync::Arc::make_mut(&mut request).insert("userSignature".into(), __be_tmp); }
+        let __ws_arg_46 = self.extend(Value::Dict(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.sapi_private_post_v3_aster_user_withdraw(&[&__ws_arg_46]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
         Value::Null

@@ -748,8 +748,8 @@ pub trait ExchangeBase:
 }
 
     fn check_proxy_url_settings(&self, optional_args: &[Value]) -> Value {
-        let url = get_arg(optional_args, 0, Value::Null);
-        let method = get_arg(optional_args, 1, Value::Null);
+        let url: Option<&str> = optional_args.get(0).and_then(|__v| __v.as_str());
+        let method: Option<&str> = optional_args.get(1).and_then(|__v| __v.as_str());
         let headers = get_arg(optional_args, 2, Value::Null);
         let body = get_arg(optional_args, 3, Value::Null);
         let mut usedProxies: Vec<Value> = Vec::new();
@@ -764,17 +764,17 @@ pub trait ExchangeBase:
         }
         if (self.proxyUrlCallback.clone() != Value::Null) {
             usedProxies.push(Value::Str("proxyUrlCallback".into()));
-            proxyUrl = self.proxy_url_callback_fn(url.clone(), method.clone(), headers.clone(), body.clone());
+            proxyUrl = self.proxy_url_callback_fn(Value::from(url), Value::from(method), headers.clone(), body.clone());
         }
         if (self.proxy_url_callback != Value::Null) {
             usedProxies.push(Value::Str("proxy_url_callback".into()));
-            proxyUrl = self.proxy_url_callback_fn(url.clone(), method.clone(), headers.clone(), body.clone());
+            proxyUrl = self.proxy_url_callback_fn(Value::from(url), Value::from(method), headers.clone(), body.clone());
         }
         // backwards-compatibility
         if (self.proxy != Value::Null) {
             usedProxies.push(Value::Str("proxy".into()));
             if false {
-                proxyUrl = self.proxy_fn(url, method, headers, body);
+                proxyUrl = self.proxy_fn(Value::from(url), Value::from(method), headers, body);
             }  else {
                 proxyUrl = self.proxy.clone();
             }
@@ -800,8 +800,8 @@ pub trait ExchangeBase:
 }
 
     fn check_proxy_settings(&self, optional_args: &[Value]) -> Value {
-        let url = get_arg(optional_args, 0, Value::Null);
-        let method = get_arg(optional_args, 1, Value::Null);
+        let url: Option<&str> = optional_args.get(0).and_then(|__v| __v.as_str());
+        let method: Option<&str> = optional_args.get(1).and_then(|__v| __v.as_str());
         let headers = get_arg(optional_args, 2, Value::Null);
         let body = get_arg(optional_args, 3, Value::Null);
         let mut usedProxies: Vec<Value> = Vec::new();
@@ -819,7 +819,7 @@ pub trait ExchangeBase:
         let ishttp_proxy_callback_defined: bool = self.value_is_defined(&self.http_proxy_callback);
         if ishttpProxyCallbackDefined || ishttp_proxy_callback_defined {
             usedProxies.push(Value::Str("httpProxyCallback".into()));
-            httpProxy = (if ishttpProxyCallbackDefined { self.http_proxy_callback_fn(url.clone(), method.clone(), headers.clone(), body.clone()) } else { self.http_proxy_callback_fn(url.clone(), method.clone(), headers.clone(), body.clone()) });
+            httpProxy = (if ishttpProxyCallbackDefined { self.http_proxy_callback_fn(Value::from(url), Value::from(method), headers.clone(), body.clone()) } else { self.http_proxy_callback_fn(Value::from(url), Value::from(method), headers.clone(), body.clone()) });
         }
         // httpsProxy
         let isHttpsProxyDefined: bool = self.value_is_defined(&self.httpsProxy);
@@ -832,7 +832,7 @@ pub trait ExchangeBase:
         let ishttps_proxy_callback_defined: bool = self.value_is_defined(&self.https_proxy_callback);
         if ishttpsProxyCallbackDefined || ishttps_proxy_callback_defined {
             usedProxies.push(Value::Str("httpsProxyCallback".into()));
-            httpsProxy = (if ishttpsProxyCallbackDefined { self.https_proxy_callback_fn(url.clone(), method.clone(), headers.clone(), body.clone()) } else { self.https_proxy_callback_fn(url.clone(), method.clone(), headers.clone(), body.clone()) });
+            httpsProxy = (if ishttpsProxyCallbackDefined { self.https_proxy_callback_fn(Value::from(url), Value::from(method), headers.clone(), body.clone()) } else { self.https_proxy_callback_fn(Value::from(url), Value::from(method), headers.clone(), body.clone()) });
         }
         // socksProxy
         let isSocksProxyDefined: bool = self.value_is_defined(&self.socksProxy);
@@ -845,7 +845,7 @@ pub trait ExchangeBase:
         let issocks_proxy_callback_defined: bool = self.value_is_defined(&self.socks_proxy_callback);
         if issocksProxyCallbackDefined || issocks_proxy_callback_defined {
             usedProxies.push(Value::Str("socksProxyCallback".into()));
-            socksProxy = (if issocksProxyCallbackDefined { self.socks_proxy_callback_fn(url.clone(), method.clone(), headers.clone(), body.clone()) } else { self.socks_proxy_callback_fn(url, method, headers, body) });
+            socksProxy = (if issocksProxyCallbackDefined { self.socks_proxy_callback_fn(Value::from(url), Value::from(method), headers.clone(), body.clone()) } else { self.socks_proxy_callback_fn(Value::from(url), Value::from(method), headers, body) });
         }
         // check
         let length: i64 = usedProxies.len() as i64;
@@ -903,32 +903,36 @@ pub trait ExchangeBase:
         }
 }
 
-    fn check_address(&self, optional_args: &[&Value]) -> Value {
+    fn try_check_address(&self, optional_args: &[&Value]) -> Result<Value, String> {
         let address = get_arg(optional_args, 0, Value::Null);
         let code = get_arg(optional_args, 1, Value::Null);
         let tag = get_arg(optional_args, 2, Value::Null);
         if (address == Value::Null) {
-            panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", self.id, " address is undefined")));
+            return Err((crate::exchange_errors::invalid_address(format!("{}{}", self.id, " address is undefined"))).to_string());
         }
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
         let uniqChars: Value = (self.unique(self.string_to_chars_array(address.clone())));
         let length: i64 = uniqChars.len() as i64; // py transpiler trick
         if (length == 1) || ((address.len() as i64) as f64) < self.minFundingAddressLength.as_f64().unwrap_or(f64::NAN) || address.as_str().unwrap_or("").contains(" ") {
-            panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " address is invalid or has less than ").into()), Value::Str(format!("{}", self.minFundingAddressLength).into())).into()), " characters: \"").into()),
-                Value::Str(format!("{}", address).into())).into()), "\"")));
+            return Err((crate::exchange_errors::invalid_address(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " address is invalid or has less than ").into()), Value::Str(format!("{}", self.minFundingAddressLength).into())).into()), " characters: \"").into()),
+                Value::Str(format!("{}", address).into())).into()), "\""))).to_string());
         }
         if (code != Value::Null) {
             let tagRequiredCurrencies: crate::value::List = self.safe_list_k_t(&self.options, "withdrawTagRequiredCurrencies");
-            if self.in_array(code.clone(), Value::Arr(tagRequiredCurrencies)) {
+            if self.in_array(&code, Value::Arr(tagRequiredCurrencies)) {
                 if (tag == Value::Null) {
-                    panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", self.id, " withdraw() requires params[\"tag\"] for ").into()), code)));
+                    return Err((crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", self.id, " withdraw() requires params[\"tag\"] for ").into()), code))).to_string());
                 }
             }
         }
-        return address;
+        return Ok(address);
 
-    Value::Null
+    Ok(Value::Null)
 }
+
+    fn check_address(&self, optional_args: &[&Value]) -> Value {
+        match self.try_check_address(optional_args) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }
+    }
 
     fn find_message_hashes(&self, client: &Value, mut element: Value) -> crate::value::List {
         let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
@@ -2408,13 +2412,13 @@ pub trait ExchangeBase:
                         let mut i: i64 = 0;
             let mut __for_first_84: bool = true;
             while { if !__for_first_84 { i += 1; } __for_first_84 = false; i < (unifiedMarketTypes.len() as i64) } {
-            let marketType: Value = unifiedMarketTypes.get(i as usize).cloned().unwrap_or(Value::Null);
+            let marketType: Option<String> = unifiedMarketTypes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             // if marketType is not filled for this exchange, don't add that in `features`
-            if !(matches!((&initialFeatures, &marketType), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-                if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(marketType.to_string(), Value::Null); }
+            if !(matches!((&initialFeatures, &Value::from(&marketType)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+                if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(Value::from(&marketType).to_string(), Value::Null); }
             }  else {
-                if (marketType.as_str() == Some("spot")) {
-                    { let __be_tmp = self.features_mapper(initialFeatures.clone(), marketType.clone(), &[]); if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(marketType.to_string(), __be_tmp); } }
+                if (marketType.as_deref() == Some("spot")) {
+                    { let __be_tmp = self.features_mapper(initialFeatures.clone(), Value::from(&marketType), &[]); if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(Value::from(&marketType).to_string(), __be_tmp); } }
                 }  else {
                     let mut subTypeFeatures: indexmap::IndexMap<String, Value> = ({
                         let m = indexmap::IndexMap::new();
@@ -2425,10 +2429,10 @@ pub trait ExchangeBase:
                         let mut __for_first_83: bool = true;
                         while { if !__for_first_83 { j += 1; } __for_first_83 = false; j < (subTypes.len() as i64) } {
                         let subType: Option<&str> = subTypes.get(j as usize).and_then(Value::as_str);
-                        subTypeFeatures.insert(subType.as_deref().unwrap_or("null").to_string(), self.features_mapper(initialFeatures.clone(), marketType.clone(), &[Value::from(subType.as_deref())]));
+                        subTypeFeatures.insert(subType.as_deref().unwrap_or("null").to_string(), self.features_mapper(initialFeatures.clone(), Value::from(&marketType), &[Value::from(subType.as_deref())]));
                     }
                     }
-                    if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(marketType.to_string(), Value::Map(subTypeFeatures)); }
+                    if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(Value::from(&marketType).to_string(), Value::Map(subTypeFeatures)); }
                 }
             }
         }
@@ -2551,7 +2555,7 @@ pub trait ExchangeBase:
         if !(matches!((&self.features, &marketType), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
             return defaultValue;
         }
-        let mut methodsContainer: Option<crate::value::Dict> = self.safe_dict_or_o(self.features.clone(), marketType.clone(), &Value::Null);
+        let mut methodsContainer: Option<crate::value::Dict> = self.safe_dict_or_o(self.features.clone(), &marketType, &Value::Null);
         // if marketType dict undefined
         if (methodsContainer.is_none()) {
             return defaultValue;
@@ -2614,14 +2618,18 @@ pub trait ExchangeBase:
     Value::Null
 }
 
-    fn orderbook_checksum_message(&self, mut symbol: Value) -> Value {
+    fn try_orderbook_checksum_message(&self, mut symbol: Value) -> Result<Value, String> {
         if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " orderbookChecksumMessage() requires a symbol argument")));
+            return Err((crate::exchange_errors::arguments_required(format!("{}{}", self.id, " orderbookChecksumMessage() requires a symbol argument"))).to_string());
         }
-        return Value::Str(format!("{}{}", symbol, " : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options[\"watchOrderBook\"][\"checksum\"] = false").into());
+        return Ok(Value::Str(format!("{}{}", symbol, " : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options[\"watchOrderBook\"][\"checksum\"] = false").into()));
 
-    Value::Null
+    Ok(Value::Null)
 }
+
+    fn orderbook_checksum_message(&self, mut symbol: Value) -> Value {
+        match self.try_orderbook_checksum_message(symbol) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }
+    }
 
     fn get_default_options(&self) -> Value {
         return Value::Map({
@@ -4034,7 +4042,7 @@ pub trait ExchangeBase:
         // timestamp and symbol operations don't belong in safeTicker
         // they should be done in the derived classes
         let closeParsed: Option<f64> = self.parse_number(Value::from(self.omit_zero(close.map(Value::from).unwrap_or(Value::Null))), &[]).as_f64();
-        return self.extend_t(ticker.clone(), &[Value::Map({
+        return self.extend_t(&ticker, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("bid".to_string(), self.parse_number(Value::from(self.omit_zero(self.safe_string_k(&ticker, "bid", &[]))), &[]));
         m.insert("bidVolume".to_string(), self.safe_number_k(&ticker, "bidVolume", &[]));
@@ -4053,7 +4061,7 @@ pub trait ExchangeBase:
         m.insert("quoteVolume".to_string(), self.parse_number(quoteVolume.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("previousClose".to_string(), self.safe_number_k(&ticker, "previousClose", &[]));
         m.insert("indexPrice".to_string(), self.safe_number_k(&ticker, "indexPrice", &[]));
-        m.insert("markPrice".to_string(), self.safe_number_k(ticker, "markPrice", &[]));
+        m.insert("markPrice".to_string(), self.safe_number_k(&ticker, "markPrice", &[]));
     m
 })]);
 
@@ -4356,24 +4364,24 @@ pub trait ExchangeBase:
             if !(ms.as_bool() == Some(true)) && (rawTs.is_some()) {
                 ts = self.parse_to_int(Value::from((if let Some(__l) = rawTs { Some((__l as f64) / 1000.0) } else { None })));
             }
-            let mut resultTimestamp: Value = result.get(timestamp.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut resultTimestamp { std::sync::Arc::make_mut(__a).push(Value::from(ts)); };
-            if let Some(__k) = timestamp.as_str() { result.insert(__k.to_string(), resultTimestamp); }
-            let mut resultOpen: Value = result.get(open.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut resultOpen { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null)); };
-            if let Some(__k) = open.as_str() { result.insert(__k.to_string(), resultOpen); }
-            let mut resultHigh: Value = result.get(high.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut resultHigh { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null)); };
-            if let Some(__k) = high.as_str() { result.insert(__k.to_string(), resultHigh); }
-            let mut resultLow: Value = result.get(low.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut resultLow { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null)); };
-            if let Some(__k) = low.as_str() { result.insert(__k.to_string(), resultLow); }
-            let mut resultClose: Value = result.get(close.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut resultClose { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(4)).cloned().unwrap_or(Value::Null)); };
-            if let Some(__k) = close.as_str() { result.insert(__k.to_string(), resultClose); }
-            let mut resultVolume: Value = result.get(volume.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut resultVolume { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(5)).cloned().unwrap_or(Value::Null)); };
-            if let Some(__k) = volume.as_str() { result.insert(__k.to_string(), resultVolume); }
+            let mut resultTimestamp: Option<crate::value::List> = result.get(timestamp.as_str().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut resultTimestamp { std::sync::Arc::make_mut(__a).push(Value::from(ts)); };
+            if let Some(__k) = timestamp.as_str() { result.insert(__k.to_string(), Value::from(&resultTimestamp)); }
+            let mut resultOpen: Option<crate::value::List> = result.get(open.as_str().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut resultOpen { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null)); };
+            if let Some(__k) = open.as_str() { result.insert(__k.to_string(), Value::from(&resultOpen)); }
+            let mut resultHigh: Option<crate::value::List> = result.get(high.as_str().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut resultHigh { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null)); };
+            if let Some(__k) = high.as_str() { result.insert(__k.to_string(), Value::from(&resultHigh)); }
+            let mut resultLow: Option<crate::value::List> = result.get(low.as_str().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut resultLow { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null)); };
+            if let Some(__k) = low.as_str() { result.insert(__k.to_string(), Value::from(&resultLow)); }
+            let mut resultClose: Option<crate::value::List> = result.get(close.as_str().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut resultClose { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(4)).cloned().unwrap_or(Value::Null)); };
+            if let Some(__k) = close.as_str() { result.insert(__k.to_string(), Value::from(&resultClose)); }
+            let mut resultVolume: Option<crate::value::List> = result.get(volume.as_str().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut resultVolume { std::sync::Arc::make_mut(__a).push(ohlcv.as_array().and_then(|__arr| __arr.get(5)).cloned().unwrap_or(Value::Null)); };
+            if let Some(__k) = volume.as_str() { result.insert(__k.to_string(), Value::from(&resultVolume)); }
         }
         }
         return std::sync::Arc::new(result);
@@ -4770,8 +4778,8 @@ pub trait ExchangeBase:
         }
         let networkCodesByIds: crate::value::Dict = self.safe_dict_k_t(&self.options, "networksById");
         let mappedCode: Option<String> = self.safe_string_opt(&networkCodesByIds, &Value::from(networkId), &[]);
-        let networkCode: Value = (if (mappedCode.is_none()) { Value::from(networkId) } else { Value::from(mappedCode.as_deref()) });
-        return self.safe_string_opt(&self.networkAliases, &networkCode, &[&networkCode]);
+        let networkCode: Option<String> = mappedCode.as_deref().or(networkId).map(str::to_owned);
+        return self.safe_string_opt(&self.networkAliases, &Value::from(&networkCode), &[&Value::from(&networkCode)]);
 }
 
     fn handle_network_code_and_params(&self, params: impl Into<crate::Value>) -> (Value, crate::value::Dict) {
@@ -4852,8 +4860,9 @@ pub trait ExchangeBase:
         m.insert("symbol".to_string(), symbol);
         m.insert("bids".to_string(), self.sort_by(Value::Arr(bids), Value::Int(0), &[Value::Bool(true)]));
         m.insert("asks".to_string(), self.sort_by(Value::Arr(asks), Value::Int(0), &[]));
-        m.insert("timestamp".to_string(), timestamp.clone());
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
+        let __dt = self.iso8601(&timestamp);
+        m.insert("timestamp".to_string(), timestamp);
+        m.insert("datetime".to_string(), __dt);
         m.insert("nonce".to_string(), Value::Null);
     m
 });
@@ -4875,8 +4884,9 @@ pub trait ExchangeBase:
         m.insert("symbol".to_string(), symbol);
         m.insert("bids".to_string(), self.sort_by(Value::Arr(bids), Value::Int(0), &[Value::Bool(true)]));
         m.insert("asks".to_string(), self.sort_by(Value::Arr(asks), Value::Int(0), &[]));
-        m.insert("timestamp".to_string(), timestamp.clone());
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
+        let __dt = self.iso8601(&timestamp);
+        m.insert("timestamp".to_string(), timestamp);
+        m.insert("datetime".to_string(), __dt);
         m.insert("nonce".to_string(), Value::Null);
     m
 });
@@ -4968,7 +4978,7 @@ pub trait ExchangeBase:
 }));
         if (self.has.get("fetchTradingLimits").cloned().unwrap_or(Value::Null) != Value::Null) && (self.has.get("fetchTradingLimits").cloned().unwrap_or(Value::Null).as_bool() != Some(false)) {
             if reload.as_bool() == Some(true) || !(self.options.contains_key("limitsLoaded")) {
-                let response: Value = crate::types::IntoRaw::into_raw(self.fetch_trading_limits(symbols.to_opt_str_vec(), Value::Null).await);
+                let response: Option<crate::value::Dict> = self.fetch_trading_limits(symbols.to_opt_str_vec(), Value::Null).await.unwrap_or_else(|__e| panic!("{}", __e));
                 if (symbols == Value::Null) {
                     panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " loadTradingLimits() requires a symbols argument")));
                 }
@@ -4981,7 +4991,7 @@ pub trait ExchangeBase:
                     let mut __for_first_121: bool = true;
                     while { if !__for_first_121 { i += 1; } __for_first_121 = false; i < (symbols.len() as i64) } {
                     let symbol: Value = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-                    { let __be_tmp = self.deep_extend((if let (Some(__m), Some(__k)) = (markets.as_deref(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &[(if let (Some(__m), Some(__k)) = (response.as_map(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Map({
+                    { let __be_tmp = self.deep_extend((if let (Some(__m), Some(__k)) = (markets.as_deref(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &[(if let (Some(__m), Some(__k)) = (response.as_deref(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]); if let Some(__rda) = &mut markets { std::sync::Arc::make_mut(__rda).insert(symbol.to_string(), __be_tmp); } }
@@ -5815,21 +5825,21 @@ pub trait ExchangeBase:
 
     fn fetch2(&mut self, mut path: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
-        let method = get_arg(optional_args, 1, Value::Str("GET".into()));
+        let method: &str = optional_args.get(1).and_then(|__v| __v.as_str()).unwrap_or("GET");
         let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         let config = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
         if self.enableRateLimit.as_bool() == Some(true) {
-            let cost: Value = self.calculate_rate_limiter_cost(api.clone(), method.as_str().unwrap_or_default(), path.as_str().unwrap_or_default(), Value::from(&params), &[config]);
+            let cost: Value = self.calculate_rate_limiter_cost(api.clone(), method, path.as_str().unwrap_or_default(), Value::from(&params), &[config]);
             self.throttle(&[cost]).await;
         }
         let retries: i64 = 0;
         // implicit endpoints may pass a list body as params: keep it an untyped box
         let requestParams: Value = Value::Dict(params);
         let retriesMaxRetriesOnFailureparamsMaxRetriesOnFailureVariable = self.handle_option_integer_and_params(requestParams, path.clone(), Value::Str("maxRetriesOnFailure".into()), &[Value::from(retries)]);
-        let retriesMaxRetriesOnFailure: Value = Value::from(retriesMaxRetriesOnFailureparamsMaxRetriesOnFailureVariable.0);
+        let retriesMaxRetriesOnFailure: Option<i64> = retriesMaxRetriesOnFailureparamsMaxRetriesOnFailureVariable.0;
         let paramsMaxRetriesOnFailure: crate::value::Dict = retriesMaxRetriesOnFailureparamsMaxRetriesOnFailureVariable.1;
         let retryDelay: i64 = 0;
         let retryDelayMaxRetriesOnFailureDelayparamsMaxRetriesOnFailureDelayVariable = self.handle_option_integer_and_params(&paramsMaxRetriesOnFailure, path.clone(), Value::Str("maxRetriesOnFailureDelay".into()), &[Value::from(retryDelay)]);
@@ -5839,7 +5849,7 @@ pub trait ExchangeBase:
         {
                         let mut i: i64 = 0;
             let mut __for_first_134: bool = true;
-            while { if !__for_first_134 { i += 1; } __for_first_134 = false; (i as f64) <= retriesMaxRetriesOnFailure.as_f64().unwrap_or(f64::NAN) } {
+            while { if !__for_first_134 { i += 1; } __for_first_134 = false; (i as f64) <= retriesMaxRetriesOnFailure.map_or(f64::NAN, |__n| __n as f64) } {
             let mut fetchData: Option<crate::value::Dict> = None;
             if fetchDataCacheEnabled {
                 fetchData = Some(std::sync::Arc::new({
@@ -5856,11 +5866,11 @@ pub trait ExchangeBase:
             }
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 self.set_last_rest_request_timestamp();
-                let request: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(<Self as crate::exchange_generated::ExchangeBase>::sign(self, path.as_str().unwrap_or_default(), &[api.clone(), method.clone(), Value::from(&paramsMaxRetriesOnFailureDelay)]));
+                let request: crate::value::Dict = <Self as crate::exchange_generated::ExchangeBase>::sign(self, path.as_str().unwrap_or_default(), &[api.clone(), Value::from(method), Value::from(&paramsMaxRetriesOnFailureDelay)]);
                 if (fetchData.is_some()) {
-                    if let Some(__d) = &mut fetchData { std::sync::Arc::make_mut(__d).insert("request".into(), Value::Map(request.clone())); }
+                    if let Some(__d) = &mut fetchData { std::sync::Arc::make_mut(__d).insert("request".into(), Value::from(&request)); }
                 }
-                self.set_last_request(Value::Map(request.clone()));
+                self.set_last_request(Value::from(&request));
                 let response: Value = self.fetch(request.get("url").cloned().unwrap_or(Value::Null), &[request.get("method").cloned().unwrap_or(Value::Null), request.get("headers").cloned().unwrap_or(Value::Null), request.get("body").cloned().unwrap_or(Value::Null)]).await;
                 if (fetchData.is_some()) {
                     let responseData: indexmap::IndexMap<String, Value> = ({
@@ -5879,11 +5889,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     self.add_fetch_cache(Value::from(&fetchData));
                 }
                 if e.is_instance_of("OperationFailed") {
-                    if (i as f64) < retriesMaxRetriesOnFailure.as_f64().unwrap_or(f64::NAN) {
+                    if (i as f64) < retriesMaxRetriesOnFailure.map_or(f64::NAN, |__n| __n as f64) {
                         if self.verbose.as_bool() == Some(true) {
                             let index: i64 = (i + 1);
                             self.log(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("Request failed with the error: ".into()), Value::Str(format!("{}", e).into())).into()), ", retrying ").into()), Value::Str(format!("{}",
-                                index).into())).into()), " of ").into()), Value::Str(format!("{}", retriesMaxRetriesOnFailure).into())).into()), "...").into()));
+                                index).into())).into()), " of ").into()), Value::Str(format!("{}", Value::from(retriesMaxRetriesOnFailure)).into())).into()), "...").into()));
                         }
                         if (retryDelayMaxRetriesOnFailureDelay.is_some()) && (retryDelayMaxRetriesOnFailureDelay != Some(0)) {
                             self.sleep(Value::from(retryDelayMaxRetriesOnFailureDelay)).await;
@@ -5950,9 +5960,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         // const open = 1;
         let i_high: i64 = 2;
         let i_low: i64 = 3;
-        let i_close: Value = Value::Int(4);
-        let i_volume: Value = Value::Int(5);
-        let i_count: Value = Value::Int(6);
+        let i_close: i64 = 4;
+        let i_volume: i64 = 5;
+        let i_count: i64 = 6;
         let tradesLength: i64 = trades.len() as i64;
         let mut oldest: Option<f64> = (if let Some(__m1) = limit { Some(f64::min((tradesLength as f64), __m1)) } else { None });
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "buildOHLCVC");
@@ -6237,12 +6247,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         let mut i: i64 = 0;
             let mut __for_first_137: bool = true;
             while { if !__for_first_137 { i += 1; } __for_first_137 = false; i < (keys.len() as i64) } {
-            let key: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-            let credentialValue: Value = self.prop(&key);
+            let key: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let credentialValue: Value = self.prop(&Value::from(&key));
             let credentialMissing: bool = (credentialValue == Value::Null) || (credentialValue == Value::Null) || ((credentialValue.as_bool() == Some(false))) || (credentialValue.as_str() == Some(""));
-            if ((if let (Some(__m), Some(__k)) = (self.requiredCredentials.as_map(), key.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }).as_bool() == Some(true)) && credentialMissing {
+            if ((if let (Some(__m), Some(__k)) = (self.requiredCredentials.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }).as_bool() == Some(true)) && credentialMissing {
                 if error.as_bool() == Some(true) {
-                    panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " requires \"").into()), key).into()), "\" credential")));
+                    panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " requires \"").into()), Value::from(&key)).into()), "\" credential")));
                 }  else {
                     return Value::Bool(false);
                 }
@@ -6333,8 +6343,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     let m = indexmap::IndexMap::new();
     m
 }));
-        let balance: Value = crate::types::IntoRaw::into_raw(self.fetch_balance(params).await);
-        return (if let (Some(__m), Some(__k)) = (balance.as_map(), part.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+        let balance: crate::types::Balances = self.fetch_balance(params).await.unwrap_or_else(|__e| panic!("{}", __e));
+        return (if let (Some(__m), Some(__k)) = (balance.raw.as_map(), part.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
         Value::Null
         }).await?))
     } }
@@ -7561,7 +7571,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if !matches!(__v, crate::Value::Null) { return Ok(crate::types::FromRaw::from_raw(__v)); }
         }
         let mut __it = __args.into_iter();
-        let code = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -7569,14 +7579,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (self.has.get("fetchDepositAddresses").cloned().unwrap_or(Value::Null) != Value::Null) && (self.has.get("fetchDepositAddresses").cloned().unwrap_or(Value::Null).as_bool() != Some(false)) {
             let depositAddressesList: Vec<crate::types::DepositAddress> = (match self.fetch_deposit_addresses(Some(vec![code.to_string()]), Value::from(&params)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let depositAddresses: crate::value::Dict = self.index_by(crate::types::IntoRaw::into_raw(depositAddressesList), Value::Str("currency".into()));
-            if (self.safe_dict(&depositAddresses, code.clone(), &[]) == Value::Null) {
+            if (self.safe_dict(&depositAddresses, Value::from(code), &[]) == Value::Null) {
                 panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchDepositAddress() could not find a deposit address for ").into()), code).into()), ", make sure you have created a corresponding deposit address in your wallet on the exchange website")));
             }
             return self.safe_dict(&depositAddresses, code, &[]);
         }  else if (self.has.get("fetchDepositAddressesByNetwork").cloned().unwrap_or(Value::Null) != Value::Null) && (self.has.get("fetchDepositAddressesByNetwork").cloned().unwrap_or(Value::Null).as_bool() != Some(false)) {
             let network: Option<String> = self.safe_string_k_opt(&params, "network", &[]);
             let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("network".into()), &[]);
-            let addressStructures: crate::types::DepositAddresses = (match self.fetch_deposit_addresses_by_network(code.as_str().unwrap_or_default(), Value::Dict(paramsOmitted)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let addressStructures: crate::types::DepositAddresses = (match self.fetch_deposit_addresses_by_network(code, Value::Dict(paramsOmitted)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             if (network.is_some()) {
                 return self.safe_dict(crate::types::IntoRaw::into_raw(addressStructures.clone()), network.map(Value::from).unwrap_or(Value::Null), &[]);
             }  else {
@@ -7756,8 +7766,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     return Value::Bool(true);
                 }  else {
                     // check if base currency is inside dict
-                    let baseCurrencyCode: Value = Value::from(match leverageSuffix.as_deref() { Some(__p) => currencyCode.replace(__p, ""), None => currencyCode.to_string() });
-                    if (existingCurrencies != Value::Null) && (matches!((&existingCurrencies, &baseCurrencyCode), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+                    let baseCurrencyCode: String = match leverageSuffix.as_deref() { Some(__p) => currencyCode.replace(__p, ""), None => currencyCode.to_string() };
+                    if (existingCurrencies != Value::Null) && (matches!((&existingCurrencies, &Value::from(baseCurrencyCode.as_str())), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
                         return Value::Bool(true);
                     }
                 }
@@ -7774,7 +7784,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             return None;
         }
         let mut market: crate::types::Market = (match <Self as crate::exchange_generated::ExchangeBase>::market(self, symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), self.safe_string2(crate::value::KeyRead::key_read(&&market, "precision"), Value::Str("cost".into()), Value::Str("price".into()), &[]), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), self.safe_string2(crate::value::KeyRead::key_read(&&market, "precision"), Value::Str("cost".into()), Value::Str("price".into()), &[]), &[Value::from(self.precisionMode.as_i64()), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
 }
 
     fn price_to_precision(&self, symbol: Option<&str>, price: impl crate::value::ScalarArg) -> Option<String> {
@@ -7787,7 +7797,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let result: Option<String> = self.decimal_to_precision(&price, Value::Int(crate::runtime::ROUND), precision.get("price").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        let result: Option<String> = self.decimal_to_precision(&price, Value::Int(crate::runtime::ROUND), precision.get("price").cloned().unwrap_or(Value::Null), &[Value::from(self.precisionMode.as_i64()), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
         if (result.as_deref() == Some("0")) {
             let pricePrecision: Option<String> = self.number_to_string(precision.get("price").cloned().unwrap_or(Value::Null));
             if (pricePrecision.is_none()) {
@@ -7808,7 +7818,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let result: Option<String> = self.decimal_to_precision(&amount, Value::Int(crate::runtime::TRUNCATE), precision.get("amount").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        let result: Option<String> = self.decimal_to_precision(&amount, Value::Int(crate::runtime::TRUNCATE), precision.get("amount").cloned().unwrap_or(Value::Null), &[Value::from(self.precisionMode.as_i64()), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
         if (result.as_deref() == Some("0")) {
             let amountPrecision: Option<String> = self.number_to_string(precision.get("amount").cloned().unwrap_or(Value::Null));
             if (amountPrecision.is_none()) {
@@ -7828,7 +7838,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        return self.decimal_to_precision(fee, Value::Int(crate::runtime::ROUND), precision.get("price").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(fee, Value::Int(crate::runtime::ROUND), precision.get("price").cloned().unwrap_or(Value::Null), &[Value::from(self.precisionMode.as_i64()), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
 }
 
     fn currency_to_precision(&self, code: Option<&str>, mut fee: Value, optional_args: &[Value]) -> Option<String> {
@@ -7836,7 +7846,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (code.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " currencyToPrecision() requires a code argument")));
         }
-        let currency: Value = (if let Some(__k) = code { self.currencies.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+        let currency: Option<crate::value::Dict> = (if let Some(__k) = code { self.currencies.get(__k).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None }) } else { None });
         let mut precision: Value = self.safe_value_k(&currency, "precision", &[]);
         if (networkCode != Value::Null) {
             let networks: crate::value::Dict = self.safe_dict_k_t(&currency, "networks");
@@ -7846,8 +7856,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (precision == Value::Null) {
             return self.force_string(fee).as_str().map(str::to_owned);
         }  else {
-            let roundingMode: Value = self.safe_integer_k(&self.options, "currencyToPrecisionRoundingMode", &[Value::Int(crate::runtime::ROUND)]);
-            return self.decimal_to_precision(fee, roundingMode, precision, &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+            let roundingMode: i64 = self.safe_integer_k(&self.options, "currencyToPrecisionRoundingMode", &[Value::Int(crate::runtime::ROUND)]).as_i64().unwrap_or(crate::runtime::ROUND);
+            return self.decimal_to_precision(fee, Value::Int(roundingMode), precision, &[Value::from(self.precisionMode.as_i64()), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
         }
 }
 
@@ -7970,13 +7980,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     let m = indexmap::IndexMap::new();
     m
 }));
-        let serverTime: Value = crate::types::IntoRaw::into_raw(self.fetch_time(params).await);
+        let serverTime: Option<i64> = self.fetch_time(params).await.unwrap_or_else(|__e| panic!("{}", __e));
         let after: i64 = self.milliseconds();
-        if (serverTime == Value::Null) {
+        if (serverTime.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " loadTimeDifference() missing serverTime")));
         }
-        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("timeDifference".into(), (match (&(Value::from(after)), &(serverTime)) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-            Value::Float(y)) => Value::Float(x - y), _ => Value::Null })); }
+        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("timeDifference".into(), (match (&(Value::from(after)), &(Value::from(serverTime))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64),
+            (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })); }
         return Value::from(self.parse_to_int(self.options.get("timeDifference").cloned().unwrap_or(Value::Null)));
 
     Value::Null
@@ -7985,7 +7995,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     fn implode_hostname(&self, mut url: Value) -> Value {
         return Value::from(self.implode_params(url, Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("hostname".to_string(), self.hostname.clone());
+        m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
     m
 })));
 
@@ -8328,7 +8338,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn parse_funding_rate_histories(&self, response: impl Into<crate::Value>, optional_args: &[Value]) -> Value {
         let mut response: Value = response.into();
-        let market = get_arg(optional_args, 0, Value::Null);
+        let market: Option<crate::types::Market> = <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(get_arg(optional_args, 0, Value::Null));
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
         let __response_empty = Vec::new();
@@ -8338,11 +8348,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         let mut i: i64 = 0;
             let mut __for_first_153: bool = true;
             while { if !__for_first_153 { i += 1; } __for_first_153 = false; i < (response.len() as i64) } {
-            rates.push(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_funding_rate_history(self, response.get(i as usize).cloned().unwrap_or(Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref())));
+            rates.push(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_funding_rate_history(self, response.get(i as usize).cloned().unwrap_or(Value::Null), market.as_ref())));
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(rates), Value::Str("timestamp".into()), &[]);
-        let symbol: Option<String> = self.safe_string_k_opt(market, "symbol", &[]);
+        let symbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
         return Value::Arr(self.filter_by_symbol_since_limit(&sorted, symbol.as_deref(), since.as_i64(), limit.as_i64(), &[]));
 
     Value::Null
@@ -8401,7 +8411,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     fn parse_long_short_ratio_history(&self, mut response: Value, optional_args: &[Value]) -> Value {
-        let market = get_arg(optional_args, 0, Value::Null);
+        let market: Option<crate::types::Market> = <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(get_arg(optional_args, 0, Value::Null));
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
         let __response_empty = Vec::new();
@@ -8414,11 +8424,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             rates.push(Value::Dict(self.parse_long_short_ratio(self.extend(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
-            }), &[response.get(i as usize).cloned().unwrap_or(Value::Null)]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref())));
+            }), &[response.get(i as usize).cloned().unwrap_or(Value::Null)]), market.as_ref())));
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(rates), Value::Str("timestamp".into()), &[]);
-        let symbol: Option<String> = self.safe_string_k_opt(market, "symbol", &[]);
+        let symbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
         return Value::Arr(self.filter_by_symbol_since_limit(&sorted, symbol.as_deref(), since.as_i64(), limit.as_i64(), &[]));
 
     Value::Null
@@ -9104,7 +9114,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn parse_incomes(&self, incomes: impl Into<crate::Value>, optional_args: &[Value]) -> Value {
         let mut incomes: Value = incomes.into();
-        let mut market = get_arg(optional_args, 0, Value::Null);
+        let market: Option<crate::types::Market> = <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(get_arg(optional_args, 0, Value::Null));
         let mut since = get_arg(optional_args, 1, Value::Null);
         let mut limit = get_arg(optional_args, 2, Value::Null);
         let __incomes_empty = Vec::new();
@@ -9127,11 +9137,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             result.push(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_income(self, self.extend(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
-            }), &[incomes.get(i as usize).cloned().unwrap_or(Value::Null)]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref())));
+            }), &[incomes.get(i as usize).cloned().unwrap_or(Value::Null)]), market.as_ref())));
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(result), Value::Str("timestamp".into()), &[]);
-        let symbol: Option<String> = self.safe_string_k_opt(market, "symbol", &[]);
+        let symbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
         return Value::Arr(self.filter_by_symbol_since_limit(&sorted, symbol.as_deref(), since.as_i64(), limit.as_i64(), &[]));
 
     Value::Null
@@ -9154,7 +9164,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn parse_ws_ohlc_vs(&self, ohlcvs: impl Into<crate::Value>, optional_args: &[Value]) -> Value {
         let mut ohlcvs: Value = ohlcvs.into();
-        let market = get_arg(optional_args, 0, Value::Null);
+        let market: Option<crate::types::Market> = <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(get_arg(optional_args, 0, Value::Null));
         let timeframe = get_arg(optional_args, 1, Value::Str("1m".into()));
         let since = get_arg(optional_args, 2, Value::Null);
         let limit = get_arg(optional_args, 3, Value::Null);
@@ -9165,7 +9175,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         let mut i: i64 = 0;
             let mut __for_first_162: bool = true;
             while { if !__for_first_162 { i += 1; } __for_first_162 = false; i < (ohlcvs.len() as i64) } {
-            results.push(Value::Arr(self.parse_ws_ohlcv(self.safe_value(ohlcvs, Value::Int(i), &[]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref())));
+            results.push(Value::Arr(self.parse_ws_ohlcv(self.safe_value(ohlcvs, Value::Int(i), &[]), market.as_ref())));
         }
         }
         return Value::from(results);
@@ -9257,9 +9267,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         return (Value::from(maxEntriesPerRequestResolved), paramsMaxEntriesPerRequest);
 }
 
-    fn fetch_paginated_call_dynamic(&mut self, mut method: Value, optional_args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
+    fn fetch_paginated_call_dynamic(&mut self, method: &str, optional_args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let symbol = get_arg(optional_args, 0, Value::Null);
-        let since = get_arg(optional_args, 1, Value::Null);
+        let since: Option<i64> = optional_args.get(1).and_then(|__v| __v.as_i64());
         let limit = get_arg(optional_args, 2, Value::Null);
         let params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -9267,30 +9277,30 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }));
         let maxEntriesPerRequest = get_arg(optional_args, 4, Value::Null);
         let removeRepeated = get_arg(optional_args, 5, Value::Bool(true));
-        let maxCallsPaginationCallsparamsPaginationCallsVariable = self.handle_option_integer_and_params(params, method.clone(), Value::Str("paginationCalls".into()), &[Value::Int(10)]);
+        let maxCallsPaginationCallsparamsPaginationCallsVariable = self.handle_option_integer_and_params(params, Value::from(method), Value::Str("paginationCalls".into()), &[Value::Int(10)]);
         let mut maxCallsPaginationCalls: Option<i64> = maxCallsPaginationCallsparamsPaginationCallsVariable.0;
         let paramsPaginationCalls: crate::value::Dict = maxCallsPaginationCallsparamsPaginationCallsVariable.1;
-        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(&paramsPaginationCalls, method.clone(), Value::Str("maxRetries".into()), &[Value::Int(3)]);
+        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(&paramsPaginationCalls, Value::from(method), Value::Str("maxRetries".into()), &[Value::Int(3)]);
         let maxRetriesOption: Option<i64> = maxRetriesOptionparamsMaxRetriesVariable.0;
         let paramsMaxRetries: crate::value::Dict = maxRetriesOptionparamsMaxRetriesVariable.1;
-        let removeRepeatedOptionparamsRemoveRepeatedVariable = self.handle_option_bool_and_params(&paramsMaxRetries, method.clone(), Value::Str("removeRepeated".into()), &[removeRepeated]);
+        let removeRepeatedOptionparamsRemoveRepeatedVariable = self.handle_option_bool_and_params(&paramsMaxRetries, Value::from(method), Value::Str("removeRepeated".into()), &[removeRepeated]);
         let removeRepeatedOption: bool = removeRepeatedOptionparamsRemoveRepeatedVariable.0 == Some(true);
         let paramsRemoveRepeated: crate::value::Dict = removeRepeatedOptionparamsRemoveRepeatedVariable.1;
-        let paginationDirectionparamsPaginationDirectionVariable = self.handle_option_string_and_params(&paramsRemoveRepeated, method.clone(), Value::Str("paginationDirection".into()), &[Value::Str("backward".into())]);
+        let paginationDirectionparamsPaginationDirectionVariable = self.handle_option_string_and_params(&paramsRemoveRepeated, Value::from(method), Value::Str("paginationDirection".into()), &[Value::Str("backward".into())]);
         let paginationDirection: Option<String> = paginationDirectionparamsPaginationDirectionVariable.0.as_str().map(str::to_owned);
         let paramsPaginationDirection: crate::value::Dict = paginationDirectionparamsPaginationDirectionVariable.1;
         let mut paginationTimestamp: Value = Value::Null;
         let mut result: crate::value::List = std::sync::Arc::new(vec![]);
         let mut errors: i64 = 0;
         let until: Option<i64> = self.safe_integer_n(Value::from(&paramsPaginationDirection), Value::from(vec![Value::Str("until".into()), Value::Str("untill".into()), Value::Str("till".into())]), &[]).as_i64(); // do not omit it from params here
-        let maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = self.handle_max_entries_per_request_and_params(method.clone(), &[&maxEntriesPerRequest, &Value::from(&paramsPaginationDirection)]);
+        let maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = self.handle_max_entries_per_request_and_params(Value::from(method), &[&maxEntriesPerRequest, &Value::from(&paramsPaginationDirection)]);
         let maxEntriesPerRequestOption: Option<i64> = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.0.as_i64();
         let mut paramsMaxEntriesPerRequest: crate::value::Dict = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.1;
         if (paginationDirection.as_deref() == Some("forward")) {
-            if (since == Value::Null) {
+            if (since.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " pagination requires a since argument when paginationDirection set to forward")));
             }
-            paginationTimestamp = since.clone();
+            paginationTimestamp = Value::from(since);
         }
         let mut shouldBreak: bool = false;
         {
@@ -9305,7 +9315,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         std::sync::Arc::make_mut(&mut paramsMaxEntriesPerRequest).insert("until".into(), (match (&(paginationTimestamp), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
                             Value::Float(y)) => Value::Float(x - y), _ => Value::Null }));
                     }
-                    let response: Vec<Value> = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (Value::Null).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await.as_array().cloned().unwrap_or_default();
+                    let response: Vec<Value> = self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (Value::Null).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await.as_array().cloned().unwrap_or_default();
                     let responseLength: i64 = response.len() as i64;
                     if self.verbose.as_bool() == Some(true) {
                         let mut backwardMessage: String = format!("{}{}{}{}{}{}", Value::Str("Dynamic pagination call ".into()), (Value::Int((i + 1))), " method ", method, " response length ", responseLength);
@@ -9326,13 +9336,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         shouldBreak = true;
                         break;
                     }
-                    if (since != Value::Null) && (paginationTimestamp.as_f64().unwrap_or(f64::NAN) <= since.as_f64().unwrap_or(f64::NAN)) {
+                    if (since.is_some()) && (paginationTimestamp.as_f64().unwrap_or(f64::NAN) <= since.map(|__n| __n as f64).unwrap_or(f64::NAN)) {
                         shouldBreak = true;
                         break;
                     }
                 }  else {
                     // do it forwards, starting from the since
-                    let forwardResponse: Vec<Value> = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (paginationTimestamp).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await.as_array().cloned().unwrap_or_default();
+                    let forwardResponse: Vec<Value> = self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (paginationTimestamp).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await.as_array().cloned().unwrap_or_default();
                     let responseLength: i64 = forwardResponse.len() as i64;
                     if self.verbose.as_bool() == Some(true) {
                         let mut forwardMessage: String = format!("{}{}{}{}{}{}", Value::Str("Dynamic pagination call ".into()), (Value::Int((i + 1))), " method ", method, " response length ", responseLength);
@@ -9370,14 +9380,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if removeRepeatedOption {
             uniqueResults = self.remove_repeated_elements_from_array(Value::from(&result), &[]);
         }
-        let key: Value = (if (method.as_str() == Some("fetchOHLCV")) { Value::Int(0) } else { Value::Str("timestamp".into()) });
+        let key: Value = (if (method == "fetchOHLCV") { Value::Int(0) } else { Value::Str("timestamp".into()) });
         let sortedRes: Value = self.sort_by(uniqueResults, key.clone(), &[]);
-        return Value::Arr(self.filter_by_since_limit(sortedRes, since.as_i64(), limit.as_i64(), &[key]));
+        return Value::Arr(self.filter_by_since_limit(sortedRes, since, limit.as_i64(), &[key]));
 
     Value::Null
 } }
 
-    fn safe_deterministic_call(&mut self, mut method: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
+    fn safe_deterministic_call(&mut self, method: &str, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
@@ -9387,16 +9397,16 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     m
 }));
         let maxRetries: i64 = 3;
-        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(params, method.clone(), Value::Str("maxRetries".into()), &[Value::from(maxRetries)]);
+        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(params, Value::from(method), Value::Str("maxRetries".into()), &[Value::from(maxRetries)]);
         let maxRetriesOption: Option<i64> = maxRetriesOptionparamsMaxRetriesVariable.0;
         let paramsMaxRetries: crate::value::Dict = maxRetriesOptionparamsMaxRetriesVariable.1;
         let mut errors: i64 = 0;
         while Some(errors) <= maxRetriesOption {
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-                if ((timeframe != Value::Null) && (timeframe.as_str() != Some(""))) && (method.as_str() != Some("fetchFundingRateHistory")) {
-                    return self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (timeframe).clone(), (since).clone(), (limit).clone(), Value::from(&paramsMaxRetries)]).await;
+                if ((timeframe != Value::Null) && (timeframe.as_str() != Some(""))) && (method != "fetchFundingRateHistory") {
+                    return self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (timeframe).clone(), (since).clone(), (limit).clone(), Value::from(&paramsMaxRetries)]).await;
                 }  else {
-                    return self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (since).clone(), (limit).clone(), Value::from(&paramsMaxRetries)]).await;
+                    return self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (since).clone(), (limit).clone(), Value::from(&paramsMaxRetries)]).await;
                 }
              #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
@@ -9472,7 +9482,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if currentSince >= Some(current) {
                 break;
             }
-            tasks.push(self.safe_deterministic_call(Value::from(method), &[Value::from(symbol), Value::from(currentSince), maxEntriesPerRequestValue.clone(), Value::from(timeframe), Value::from(&paramsOmitted)]).await);
+            tasks.push(self.safe_deterministic_call(method, &[Value::from(symbol), Value::from(currentSince), maxEntriesPerRequestValue.clone(), Value::from(timeframe), Value::from(&paramsOmitted)]).await);
             // this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
             currentSince = (if let Some(__l) = ((if let (Some(__m0), Some(__m1)) = (currentSince, step) { Some((__m0 + __m1)) } else { None })) { Some(__l - 1) } else { None });
         }
@@ -9495,7 +9505,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
 // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
 // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
-    fn fetch_paginated_call_cursor(&mut self, mut method: Value, optional_args: &[&Value]) -> impl ::std::future::Future<Output = crate::value::List> + Send { async move {
+    fn fetch_paginated_call_cursor(&mut self, method: &str, optional_args: &[&Value]) -> impl ::std::future::Future<Output = crate::value::List> + Send { async move {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
@@ -9508,14 +9518,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let cursorIncrement: Option<i64> = get_arg(optional_args, 6, Value::Null).as_i64();
         let maxEntriesPerRequest = get_arg(optional_args, 7, Value::Null);
         let maxCalls: i64 = 10;
-        let maxCallsPaginationCallsparamsPaginationCallsVariable = self.handle_option_integer_and_params(params, method.clone(), Value::Str("paginationCalls".into()), &[Value::from(maxCalls)]);
+        let maxCallsPaginationCallsparamsPaginationCallsVariable = self.handle_option_integer_and_params(params, Value::from(method), Value::Str("paginationCalls".into()), &[Value::from(maxCalls)]);
         let mut maxCallsPaginationCalls: Option<i64> = maxCallsPaginationCallsparamsPaginationCallsVariable.0;
         let paramsPaginationCalls: crate::value::Dict = maxCallsPaginationCallsparamsPaginationCallsVariable.1;
         let maxRetries: i64 = 3;
-        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(&paramsPaginationCalls, method.clone(), Value::Str("maxRetries".into()), &[Value::from(maxRetries)]);
+        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(&paramsPaginationCalls, Value::from(method), Value::Str("maxRetries".into()), &[Value::from(maxRetries)]);
         let maxRetriesOption: Option<i64> = maxRetriesOptionparamsMaxRetriesVariable.0;
         let paramsMaxRetries: crate::value::Dict = maxRetriesOptionparamsMaxRetriesVariable.1;
-        let maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = self.handle_max_entries_per_request_and_params(method.clone(), &[&maxEntriesPerRequest, &Value::from(&paramsMaxRetries)]);
+        let maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = self.handle_max_entries_per_request_and_params(Value::from(method), &[&maxEntriesPerRequest, &Value::from(&paramsMaxRetries)]);
         let maxEntriesPerRequestOption: Value = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.0;
         let paramsMaxEntriesPerRequest: crate::value::Dict = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.1;
         let mut cursorValue: Value = Value::Null;
@@ -9536,20 +9546,20 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     { let __d = &mut paramsOmitted; std::sync::Arc::make_mut(__d).insert(cursorSent.to_string(), cursorValue.clone()); }
                 }
                 let mut response: Value = Value::Null;
-                if (method.as_str() == Some("fetchAccounts")) {
+                if (method == "fetchAccounts") {
                     response = crate::types::IntoRaw::into_raw(self.fetch_accounts(Value::from(&paramsOmitted)).await);
-                }  else if (method.as_str() == Some("getLeverageTiersPaginated")) || (method.as_str() == Some("fetchPositions")) {
-                    response = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (Value::from(&paramsOmitted)).clone()]).await;
-                }  else if (method.as_str() == Some("fetchOpenInterestHistory")) {
+                }  else if (method == "getLeverageTiersPaginated") || (method == "fetchPositions") {
+                    response = self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (Value::from(&paramsOmitted)).clone()]).await;
+                }  else if (method == "fetchOpenInterestHistory") {
                     if !matches!(&symbol, Value::Str(_)) {
                         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchPaginatedCallCursor() requires a symbol argument")));
                     }
                     if (timeframe.is_none()) {
                         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchPaginatedCallCursor() requires a timeframe argument")));
                     }
-                    response = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (Value::from(timeframe.as_deref())).clone(), (since).clone(), (maxEntriesPerRequestOption).clone(), (Value::from(&paramsOmitted)).clone()]).await;
+                    response = self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (Value::from(timeframe.as_deref())).clone(), (since).clone(), (maxEntriesPerRequestOption).clone(), (Value::from(&paramsOmitted)).clone()]).await;
                 }  else {
-                    response = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (since).clone(), (maxEntriesPerRequestOption).clone(), (Value::from(&paramsOmitted)).clone()]).await;
+                    response = self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (since).clone(), (maxEntriesPerRequestOption).clone(), (Value::from(&paramsOmitted)).clone()]).await;
                 }
                 errors = 0;
                 if (response == Value::Null) {
@@ -9602,11 +9612,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         }
         let sorted: Value = self.sort_cursor_paginated_result(Value::from(&result));
-        let key: Value = (if (method.as_str() == Some("fetchOHLCV")) { Value::Int(0) } else { Value::Str("timestamp".into()) });
+        let key: Value = (if (method == "fetchOHLCV") { Value::Int(0) } else { Value::Str("timestamp".into()) });
         return self.filter_by_since_limit(sorted, since.as_i64(), limit.as_i64(), &[key]);
 } }
 
-    fn fetch_paginated_call_incremental(&mut self, mut method: Value, optional_args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
+    fn fetch_paginated_call_incremental(&mut self, method: &str, optional_args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
@@ -9617,15 +9627,15 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let pageKey = get_arg(optional_args, 4, Value::Null);
         let maxEntriesPerRequest = get_arg(optional_args, 5, Value::Null);
         let maxCalls: i64 = 10;
-        let maxCallsPaginationCallsparamsPaginationCallsVariable = self.handle_option_integer_and_params(params, method.clone(), Value::Str("paginationCalls".into()), &[Value::from(maxCalls)]);
+        let maxCallsPaginationCallsparamsPaginationCallsVariable = self.handle_option_integer_and_params(params, Value::from(method), Value::Str("paginationCalls".into()), &[Value::from(maxCalls)]);
         let maxCallsPaginationCalls: Option<i64> = maxCallsPaginationCallsparamsPaginationCallsVariable.0;
         let paramsPaginationCalls: crate::value::Dict = maxCallsPaginationCallsparamsPaginationCallsVariable.1;
         let mut maxCallsLimit: Option<i64> = self.parse_to_int(Value::from(maxCallsPaginationCalls));
         let maxRetries: i64 = 3;
-        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(&paramsPaginationCalls, method.clone(), Value::Str("maxRetries".into()), &[Value::from(maxRetries)]);
+        let maxRetriesOptionparamsMaxRetriesVariable = self.handle_option_integer_and_params(&paramsPaginationCalls, Value::from(method), Value::Str("maxRetries".into()), &[Value::from(maxRetries)]);
         let maxRetriesOption: Option<i64> = maxRetriesOptionparamsMaxRetriesVariable.0;
         let paramsMaxRetries: crate::value::Dict = maxRetriesOptionparamsMaxRetriesVariable.1;
-        let maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = self.handle_max_entries_per_request_and_params(method.clone(), &[&maxEntriesPerRequest, &Value::from(&paramsMaxRetries)]);
+        let maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = self.handle_max_entries_per_request_and_params(Value::from(method), &[&maxEntriesPerRequest, &Value::from(&paramsMaxRetries)]);
         let maxEntriesPerRequestOption: Option<i64> = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.0.as_i64();
         let mut paramsMaxEntriesPerRequest: crate::value::Dict = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.1;
         let mut errors: i64 = 0;
@@ -9637,7 +9647,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             while { if !__for_first_168 { i += 1; } __for_first_168 = false; matches!(maxCallsLimit, Some(__b) if (i as f64) < (__b as f64)) } {
             {
                 { let __d = &mut paramsMaxEntriesPerRequest; std::sync::Arc::make_mut(__d).insert(pageKey.to_string(), Value::Int((i + 1))); }
-                let response: Vec<Value> = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (since).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), (Value::from(&paramsMaxEntriesPerRequest)).clone()]).await.as_array().cloned().unwrap_or_default();
+                let response: Vec<Value> = self.call_dynamic_checked(Value::from(method), vec![(symbol).clone(), (since).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), (Value::from(&paramsMaxEntriesPerRequest)).clone()]).await.as_array().cloned().unwrap_or_default();
                 errors = 0;
                 let responseLength: i64 = response.len() as i64;
                 if self.verbose.as_bool() == Some(true) {
@@ -9655,7 +9665,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
         }
         }
-        return Value::Arr(self.filter_by_since_limit(self.sort_cursor_paginated_result(Value::from(&result)), since.as_i64(), limit.as_i64(), &[(if (method.as_str() == Some("fetchOHLCV")) { Value::Int(0) } else { Value::Str("timestamp".into()) })]));
+        return Value::Arr(self.filter_by_since_limit(self.sort_cursor_paginated_result(Value::from(&result)), since.as_i64(), limit.as_i64(), &[(if (method == "fetchOHLCV") { Value::Int(0) } else { Value::Str("timestamp".into()) })]));
 
     Value::Null
 } }
@@ -10204,7 +10214,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn parse_margin_modification(&self, mut data: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
         // virtual-dispatch (static: DerivedExchange::parse_margin_modification(self, ...))
-        if let Some(__v) = crate::exchange::DerivedExchange::parse_margin_modification(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(data.clone()).as_ref(), market) { return __v; }
+        if let Some(__v) = crate::exchange::DerivedExchange::parse_margin_modification(self, (if let Value::Dict(__d) = &data { Some(__d) } else { None }), market) { return __v; }
 
         if (data == Value::Null) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " parseMarginModification() is not supported yet")));
@@ -10218,7 +10228,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let response: Value = response.into();
         let symbols = get_arg(optional_args, 0, Value::Null);
         let symbolKey = get_arg(optional_args, 1, Value::Null);
-        let marketType = get_arg(optional_args, 2, Value::Null);
+        let marketType: Option<&str> = optional_args.get(2).and_then(|__v| __v.as_str());
         let mut marginModifications: Vec<Value> = Vec::new();
         if (response == Value::Null) {
             return std::sync::Arc::new(marginModifications);
@@ -10228,7 +10238,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let mut __for_first_179: bool = true;
             while { if !__for_first_179 { i += 1; } __for_first_179 = false; i < (response.len() as i64) } {
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &symbolKey, &[]) });
-            let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketType.clone()]);
+            let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::from(marketType)]);
             if (symbols == Value::Null) || self.in_array(crate::value::KeyRead::key_read(&&market, "symbol"), &symbols) {
                 marginModifications.push(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_margin_modification(self, self.safe_dict(&response, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
@@ -10393,10 +10403,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                         let mut i: i64 = 0;
                     let mut __for_first_181: bool = true;
                     while { if !__for_first_181 { i += 1; } __for_first_181 = false; i < (clientFutures.len() as i64) } {
-                    let future: Value = clientFutures.get(i as usize).cloned().unwrap_or(Value::Null);
-                    if (future.as_str().zip(subHash.as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
-                        let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), future));
-                        __ch.reject(error, &future);
+                    let future: Option<String> = clientFutures.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                    if (future.as_deref().zip(subHash.as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
+                        let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(&future)));
+                        __ch.reject(error, future.as_deref());
                     }
                 }
                 }
@@ -11124,7 +11134,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let _ = __it.next();
         let _ = __it.next();
         let side = __it.next().unwrap_or_default();
-        let amount = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -11154,9 +11164,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
          * @param {float} [params.stopLossAmount] *not available on all exchanges* the amount for a stop loss
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
-        let paramsValue: crate::value::Dict = self.set_take_profit_and_stop_loss_params(Value::from(symbol), Value::from(type_var), side.clone(), amount.clone(), &[price.clone(), takeProfit, stopLoss, Value::Dict(params)]);
+        let paramsValue: crate::value::Dict = self.set_take_profit_and_stop_loss_params(Value::from(symbol), Value::from(type_var), side.clone(), Value::from(amount), &[price.clone(), takeProfit, stopLoss, Value::Dict(params)]);
         if (self.has.get("createOrderWithTakeProfitAndStopLossWs").cloned().unwrap_or(Value::Null) != Value::Null) && (self.has.get("createOrderWithTakeProfitAndStopLossWs").cloned().unwrap_or(Value::Null).as_bool() != Some(false)) {
-            return crate::types::IntoRaw::into_raw(self.create_order_ws(symbol, type_var, side.as_str().unwrap_or_default(), amount.as_f64().unwrap_or_default(), price.as_f64(), Value::Dict(paramsValue)).await);
+            return crate::types::IntoRaw::into_raw(self.create_order_ws(symbol, type_var, side.as_str().unwrap_or_default(), amount, price.as_f64(), Value::Dict(paramsValue)).await);
         }
         panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " createOrderWithTakeProfitAndStopLossWs() is not supported yet")));
         Value::Null
@@ -11872,18 +11882,18 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     m
 }));
         let fetchSnapshotMaxRetriesfetchParamsVariable = self.handle_option_integer_and_params(params, Value::Str("watchOrderBook".into()), Value::Str("maxRetries".into()), &[Value::Int(3)]);
-        let fetchSnapshotMaxRetries: Value = Value::from(fetchSnapshotMaxRetriesfetchParamsVariable.0);
+        let fetchSnapshotMaxRetries: Option<i64> = fetchSnapshotMaxRetriesfetchParamsVariable.0;
         let fetchParams: crate::value::Dict = fetchSnapshotMaxRetriesfetchParamsVariable.1;
         {
                         let mut i: i64 = 0;
             let mut __for_first_187: bool = true;
-            while { if !__for_first_187 { i += 1; } __for_first_187 = false; (i as f64) < fetchSnapshotMaxRetries.as_f64().unwrap_or(f64::NAN) } {
+            while { if !__for_first_187 { i += 1; } __for_first_187 = false; (i as f64) < fetchSnapshotMaxRetries.map_or(f64::NAN, |__n| __n as f64) } {
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 let orderBook: crate::types::OrderBook = (match self.fetch_order_book(symbol.as_str().unwrap_or_default(), limit.as_i64(), Value::from(&fetchParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 return crate::types::IntoRaw::into_raw(orderBook);
              #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
-                if ((Value::Int((i + 1))).as_f64() == fetchSnapshotMaxRetries.as_f64()) {
+                if ((Value::Int((i + 1))).as_f64() == fetchSnapshotMaxRetries.map(|__n| __n as f64)) {
                     panic!("{}", e);
                 }
              } }
@@ -11943,11 +11953,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     let m = indexmap::IndexMap::new();
     m
 }));
-        let orderbook: Value = crate::types::IntoRaw::into_raw(self.fetch_order_book(symbol.as_str().unwrap_or_default(), limit.as_i64(), params).await);
-        return self.extend(orderbook.clone(), &[Value::Map({
+        let orderbook: crate::types::OrderBook = self.fetch_order_book(symbol.as_str().unwrap_or_default(), limit.as_i64(), params).await.unwrap_or_else(|__e| panic!("{}", __e));
+        return self.extend(Value::from(&orderbook), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("asks".to_string(), self.sort_by(self.aggregate(crate::value::KeyRead::key_read(&orderbook, "asks")), Value::Int(0), &[]));
-        m.insert("bids".to_string(), self.sort_by(self.aggregate(crate::value::KeyRead::key_read(&orderbook, "bids")), Value::Int(0), &[Value::Bool(true)]));
+        m.insert("asks".to_string(), self.sort_by(self.aggregate(crate::value::KeyRead::key_read(&orderbook.raw, "asks")), Value::Int(0), &[]));
+        m.insert("bids".to_string(), self.sort_by(self.aggregate(crate::value::KeyRead::key_read(&orderbook.raw, "bids")), Value::Int(0), &[Value::Bool(true)]));
     m
 })]);
 
@@ -12663,7 +12673,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let _ = __it.next();
         let _ = __it.next();
         let side = __it.next().unwrap_or_default();
-        let amount = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -12693,9 +12703,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
          * @param {float} [params.stopLossAmount] *not available on all exchanges* the amount for a stop loss
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
-        let paramsValue: crate::value::Dict = self.set_take_profit_and_stop_loss_params(Value::from(symbol), Value::from(type_var), side.clone(), amount.clone(), &[price.clone(), takeProfit, stopLoss, Value::Dict(params)]);
+        let paramsValue: crate::value::Dict = self.set_take_profit_and_stop_loss_params(Value::from(symbol), Value::from(type_var), side.clone(), Value::from(amount), &[price.clone(), takeProfit, stopLoss, Value::Dict(params)]);
         if (self.has.get("createOrderWithTakeProfitAndStopLoss").cloned().unwrap_or(Value::Null) != Value::Null) && (self.has.get("createOrderWithTakeProfitAndStopLoss").cloned().unwrap_or(Value::Null).as_bool() != Some(false)) {
-            return crate::types::IntoRaw::into_raw(self.create_order(symbol, type_var, side.as_str().unwrap_or_default(), amount.as_f64().unwrap_or_default(), price.as_f64(), Value::Dict(paramsValue)).await);
+            return crate::types::IntoRaw::into_raw(self.create_order(symbol, type_var, side.as_str().unwrap_or_default(), amount, price.as_f64(), Value::Dict(paramsValue)).await);
         }
         panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " createOrderWithTakeProfitAndStopLoss() is not supported yet")));
         Value::Null
@@ -13548,11 +13558,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "fetch_orders" => crate::types::IntoRaw::into_raw(self.fetch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
             "fetch_orders_by_status_ws" => crate::types::IntoRaw::into_raw(self.fetch_orders_by_status_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
             "fetch_orders_ws" => crate::types::IntoRaw::into_raw(self.fetch_orders_ws(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-            "fetch_paginated_call_cursor" => Value::Arr(self.fetch_paginated_call_cursor(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
+            "fetch_paginated_call_cursor" => Value::Arr(self.fetch_paginated_call_cursor(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
             "fetch_paginated_call_deterministic" => self.fetch_paginated_call_deterministic(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64),
                 args.get(4).and_then(crate::Value::as_text).as_deref(), &args[5.min(args.len())..].iter().collect::<Vec<_>>()).await,
-            "fetch_paginated_call_dynamic" => self.fetch_paginated_call_dynamic(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
-            "fetch_paginated_call_incremental" => self.fetch_paginated_call_incremental(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
+            "fetch_paginated_call_dynamic" => self.fetch_paginated_call_dynamic(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
+            "fetch_paginated_call_incremental" => self.fetch_paginated_call_incremental(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
             "fetch_partial_balance" => crate::types::IntoRaw::into_raw(self.fetch_partial_balance(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
             "fetch_payment_methods" => self.fetch_payment_methods(&args[..]).await,
             "fetch_position" => crate::types::IntoRaw::into_raw(self.fetch_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -13790,7 +13800,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "safe_currency" => crate::types::IntoRaw::into_raw(self.safe_currency(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..])),
             "safe_currency_code" => crate::Value::from(self.safe_currency_code(args.get(0).and_then(crate::Value::as_text).as_deref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "safe_currency_structure" => Value::Dict(self.safe_currency_structure(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-            "safe_deterministic_call" => self.safe_deterministic_call(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
+            "safe_deterministic_call" => self.safe_deterministic_call(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..]).await,
             "safe_liquidation" => match args.get(0).cloned().unwrap_or(crate::Value::Null) { crate::Value::Dict(l) => crate::Value::Dict(self.safe_liquidation(l, &args[1.min(args.len())..])), other => other },
             "safe_market" => crate::types::IntoRaw::into_raw(self.safe_market(args.get(0).and_then(crate::Value::as_text).as_deref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
             "safe_market_structure" => Value::Dict(self.safe_market_structure(&args[..])),

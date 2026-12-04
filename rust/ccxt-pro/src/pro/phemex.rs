@@ -1746,7 +1746,7 @@ impl Phemex {
                 if isUsdt {
                     type_var = Some("perpetual".to_string());
                 }  else {
-                    type_var = Some((market).market_type.clone());
+                    type_var = Some((market).market_type);
                 }
             }
             marketIds.insert(symbol, Value::Bool(true));
@@ -1901,12 +1901,12 @@ impl Phemex {
         let status: Option<String> = self.parent.parse_order_status(self.safe_string_k(&order, "ordStatus", &[]).as_str());
         let side: Option<String> = self.safe_string_lower_k_opt(&order, "side", &[]);
         let type_var: Option<String> = self.parent.parse_order_type(self.safe_string_k(&order, "ordType", &[]).as_str());
-        let price: Value = self.safe_string_k(&order, "priceRp", &[self.parent.from_ep(self.safe_string(&order, Value::Str("priceEp".into()), &[]).as_str(), &[&crate::Value::from(marketValue)]).map(Value::from).unwrap_or(Value::Null)]);
+        let price: Option<String> = self.safe_string_k_opt(&order, "priceRp", &[&self.parent.from_ep(self.safe_string(&order, Value::Str("priceEp".into()), &[]).as_str(), &[&crate::Value::from(marketValue)])]);
         let amount: Option<String> = self.safe_string_k_opt(&order, "orderQty", &[]);
         let filled: Option<String> = self.safe_string_k_opt(&order, "cumQty", &[]);
         let remaining: Option<String> = self.safe_string_k_opt(&order, "leavesQty", &[]);
         let timestamp: Option<i64> = self.safe_integer_product_k(&order, "actionTimeNs", Value::Float(0.000001), &[]).as_i64();
-        let cost: Value = self.safe_string_k(&order, "cumValueRv", &[self.parent.from_ev(self.safe_string(&order, Value::Str("cumValueEv".into()), &[]).as_str(), &[&crate::Value::from(marketValue)]).map(Value::from).unwrap_or(Value::Null)]);
+        let cost: Option<String> = self.safe_string_k_opt(&order, "cumValueRv", &[&self.parent.from_ev(self.safe_string(&order, Value::Str("cumValueEv".into()), &[]).as_str(), &[&crate::Value::from(marketValue)])]);
         let mut lastTradeTimestamp: Option<i64> = self.safe_integer_product_k(&order, "transactTimeNs", Value::Float(0.000001), &[]).as_i64();
         if (lastTradeTimestamp == Some(0)) {
             lastTradeTimestamp = None;
@@ -1927,13 +1927,13 @@ impl Phemex {
         m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
         m.insert("postOnly".to_string(), Value::Bool(postOnly));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
-        m.insert("price".to_string(), price);
+        m.insert("price".to_string(), Value::from(&price));
         m.insert("stopPrice".to_string(), Value::from(stopPrice.as_deref()));
         m.insert("triggerPrice".to_string(), stopPrice.map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
         m.insert("filled".to_string(), filled.map(Value::from).unwrap_or(Value::Null));
         m.insert("remaining".to_string(), remaining.map(Value::from).unwrap_or(Value::Null));
-        m.insert("cost".to_string(), cost);
+        m.insert("cost".to_string(), Value::from(&cost));
         m.insert("average".to_string(), Value::Null);
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
         m.insert("fee".to_string(), Value::Null);

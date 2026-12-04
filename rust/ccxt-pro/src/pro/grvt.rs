@@ -348,7 +348,7 @@ impl Grvt {
         let channel: Option<String> = channelparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = channelparamsChannelVariable.1;
         let intervalOptionparamsIntervalVariable = self.handle_option_integer_and_params(&paramsChannel, Value::Str("watchTickers".into()), Value::Str("interval".into()), &[Value::Int(500)]);
-        let intervalOption: Value = Value::from(intervalOptionparamsIntervalVariable.0);
+        let intervalOption: Option<i64> = intervalOptionparamsIntervalVariable.0;
         let paramsInterval: crate::value::Dict = intervalOptionparamsIntervalVariable.1;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -362,7 +362,7 @@ impl Grvt {
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
             let symbol: Option<String> = symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            rawHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from((market).id.as_deref().unwrap_or("")), Value::Str("@".into())).into()), Value::Str(format!("{}", intervalOption).into())).into()));
+            rawHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from((market).id.as_deref().unwrap_or("")), Value::Str("@".into())).into()), Value::Str(format!("{}", Value::from(intervalOption)).into())).into()));
             messageHashes.push(Value::Str(format!("{}{}", "ticker::", (market).symbol).into()));
         }
         }
@@ -714,14 +714,14 @@ impl Grvt {
         let __ws_arg_5 = self.extend(params, &[Value::Map(request)]);
         let symboltimeframestoredVariable: Vec<Value> = self.subscribe_multiple(&messageHashes, __ws_arg_5, &rawHashes, &[]).await.as_array().cloned().unwrap_or_default();
         let symbol: Option<String> = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
-        let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let timeframe: Option<String> = symboltimeframestoredVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol.map(Value::from).unwrap_or(Value::Null), timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(symbol.map(Value::from).unwrap_or(Value::Null), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -1019,7 +1019,7 @@ impl Grvt {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         self.authenticate(&[]).await;
-        let subAccountId: Option<String> = self.parent.get_sub_account_id(&params);
+        let subAccountId: Option<String> = self.parent.get_sub_account_id(Some(&params));
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut rawHashes: Vec<Value> = Vec::new();
         if (symbol != Value::Null) {
@@ -1125,7 +1125,7 @@ impl Grvt {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let subAccountId: Option<String> = self.parent.get_sub_account_id(&params);
+        let subAccountId: Option<String> = self.parent.get_sub_account_id(Some(&params));
         let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
         let mut rawHashes: Vec<Value> = Vec::new();
         let mut messageHashes: Vec<Value> = Vec::new();
@@ -1226,7 +1226,7 @@ impl Grvt {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         self.authenticate(&[]).await;
-        let subAccountId: Value = self.parent.get_sub_account_id(&params).map(Value::from).unwrap_or(Value::Null);
+        let subAccountId: Value = self.parent.get_sub_account_id(Some(&params)).map(Value::from).unwrap_or(Value::Null);
         let mut messageHashes: Vec<Value> = Vec::new();
         let mut rawHashes: Vec<Value> = Vec::new();
         if (symbol == Value::Null) {

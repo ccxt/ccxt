@@ -44,7 +44,7 @@ fn helperTestHandleMarketTypeAndParams() {
     //
     // case #2, should prevail: market.type
     //
-    let marketType2params2Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<ccxt::types::Market> as ccxt::types::FromRaw>::from_raw(market.clone()).as_ref(), &[&Value::Map({
+    let marketType2params2Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<ccxt::types::Market> as ccxt::types::FromRaw>::from_raw(market).as_ref(), &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &Value::Str("valueDefault".into())]);

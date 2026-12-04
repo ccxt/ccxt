@@ -89,10 +89,13 @@ impl crate::exchange_generated::ExchangeBase for Gate {
                 "subscribe_public" => self.subscribe_public(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
             <crate::value::List as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref()
             , args.get(3).and_then(crate::Value::as_text).as_deref(), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
-                "subscribe_public_multiple" => self.subscribe_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).and_then(crate::Value::as_text).as_deref(), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "subscribe_public_multiple" => self.subscribe_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(),
+            <crate::value::List as crate::value::EndpointBody>::from_body(args.get(2).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(3).and_then(crate::Value::as_text).as_deref(), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "subscribe_watch_tickers_and_bids_asks" => self.subscribe_watch_tickers_and_bids_asks(&args[..].iter().collect::<Vec<_>>()).await,
-                "un_subscribe_public_multiple" => self.un_subscribe_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null),
-                    args.get(4).cloned().unwrap_or(crate::Value::Null), args.get(5).cloned().unwrap_or(crate::Value::Null), args.get(6).and_then(crate::Value::as_text).as_deref(), &args[7.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "un_subscribe_public_multiple" => self.un_subscribe_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null), args.get(4).cloned().unwrap_or(crate::Value::Null),
+            <crate::value::List as crate::value::EndpointBody>::from_body(args.get(5).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(6).and_then(crate::Value::as_text).as_deref(), &args[7.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "un_subscribe_tickers_and_bids_asks" => self.un_subscribe_tickers_and_bids_asks(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[4.min(args.len())..]).await,
                 "un_watch_bids_asks" => crate::types::IntoRaw::into_raw(self.un_watch_bids_asks(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
@@ -972,7 +975,7 @@ impl Gate {
         }
         let subMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", "orderbook", ":").into()), symbolValue);
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", "unsubscribe:orderbook", ":").into()), symbolValue);
-        return self.un_subscribe_public_multiple(url.as_deref(), "orderbook", Value::from(vec![Value::from(symbolValue)]), Value::from(vec![Value::from(messageHash)]), Value::from(vec![Value::from(subMessageHash)]), &payload, Some(channel.as_str()), &[&Value::Dict(paramsInterval)]).await;
+        return self.un_subscribe_public_multiple(url.as_deref(), "orderbook", Value::from(vec![Value::from(symbolValue)]), Value::from(vec![Value::from(messageHash)]), Value::from(vec![Value::from(subMessageHash)]), Some(&payload), Some(channel.as_str()), &[&Value::Dict(paramsInterval)]).await;
         Value::Null
         }).await?))
     }
@@ -1481,7 +1484,7 @@ impl Gate {
             messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", prefix, ":").into()), symbol.as_deref().unwrap_or("null")).into()));
         }
         }
-        let tickerOrBidAsk: Value = self.subscribe_public_multiple(url.as_deref(), &messageHashes, &marketIds, Some(channel.as_str()), &[&Value::Dict(paramsMethod)]).await;
+        let tickerOrBidAsk: Value = self.subscribe_public_multiple(url.as_deref(), &messageHashes, Some(&marketIds), Some(channel.as_str()), &[&Value::Dict(paramsMethod)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut items: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1542,7 +1545,7 @@ impl Gate {
             messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "unsubscribe:", Value::from(prefix)).into()), ":").into()), symbol.as_deref().unwrap_or("null")).into()));
         }
         }
-        return self.un_subscribe_public_multiple(url.as_deref(), topic, Value::Arr(symbolsNormalized), Value::from(messageHashes), Value::from(subMessageHashes), &marketIds, Some(channel.as_str()), &[&Value::Dict(paramsMethod)]).await;
+        return self.un_subscribe_public_multiple(url.as_deref(), topic, Value::Arr(symbolsNormalized), Value::from(messageHashes), Value::from(subMessageHashes), Some(&marketIds), Some(channel.as_str()), &[&Value::Dict(paramsMethod)]).await;
 
     Value::Null
 }
@@ -1664,7 +1667,7 @@ impl Gate {
         }
         }
         let url: Option<String> = self.get_url_by_market(&market).as_str().map(str::to_owned);
-        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_public_multiple(url.as_deref(), &messageHashes, marketIds.map_or(Value::Null, Value::Arr), Some(channel.as_str()), &[&Value::Dict(params)]).await.into();
+        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_public_multiple(url.as_deref(), &messageHashes, marketIds.as_ref(), Some(channel.as_str()), &[&Value::Dict(params)]).await.into();
         let first: crate::value::Dict = (if let Value::Dict(__m) = crate::pro::cache::CacheSlot::row(&trades, 0) { __m } else { Default::default() });
         let tradeSymbol: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
         let mut limitResolved: Option<i64> = limit;
@@ -1712,7 +1715,7 @@ impl Gate {
         }
         }
         let url: Option<String> = self.get_url_by_market(&market).as_str().map(str::to_owned);
-        return self.un_subscribe_public_multiple(url.as_deref(), "trades", symbolsNormalized.map_or(Value::Null, Value::Arr), Value::from(messageHashes), Value::from(subMessageHashes), marketIds.map_or(Value::Null, Value::Arr), Some(channel.as_str()), &[&Value::Dict(params)]).await;
+        return self.un_subscribe_public_multiple(url.as_deref(), "trades", symbolsNormalized.map_or(Value::Null, Value::Arr), Value::from(messageHashes), Value::from(subMessageHashes), marketIds.as_ref(), Some(channel.as_str()), &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -3376,8 +3379,7 @@ impl Gate {
     Value::Null
 }
 
-    pub async fn subscribe_public_multiple(&mut self, url: Option<&str>, messageHashes: &[crate::Value], payload: impl Into<crate::Value>, channel: Option<&str>, optional_args: &[&Value]) -> Value {
-        let payload: Value = payload.into();
+    pub async fn subscribe_public_multiple(&mut self, url: Option<&str>, messageHashes: &[crate::Value], payload: Option<&crate::value::List>, channel: Option<&str>, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3390,7 +3392,7 @@ impl Gate {
                 m.insert("time".to_string(), Value::from(time));
                 m.insert("channel".to_string(), Value::from(channel));
                 m.insert("event".to_string(), Value::Str("subscribe".into()));
-                m.insert("payload".to_string(), payload);
+                m.insert("payload".to_string(), payload.map_or(Value::Null, Value::from));
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
@@ -3399,8 +3401,7 @@ impl Gate {
     Value::Null
 }
 
-    pub async fn un_subscribe_public_multiple(&mut self, url: Option<&str>, topic: &str, mut symbols: Value, mut messageHashes: Value, mut subMessageHashes: Value, payload: impl Into<crate::Value>, channel: Option<&str>, optional_args: &[&Value]) -> Value {
-        let payload: Value = payload.into();
+    pub async fn un_subscribe_public_multiple(&mut self, url: Option<&str>, topic: &str, mut symbols: Value, mut messageHashes: Value, mut subMessageHashes: Value, payload: Option<&crate::value::List>, channel: Option<&str>, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3413,7 +3414,7 @@ impl Gate {
                 m.insert("time".to_string(), Value::from(time));
                 m.insert("channel".to_string(), Value::from(channel));
                 m.insert("event".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("payload".to_string(), payload);
+                m.insert("payload".to_string(), payload.map_or(Value::Null, Value::from));
             m
         });
         let sub: indexmap::IndexMap<String, Value> = ({

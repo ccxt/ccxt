@@ -306,11 +306,11 @@ impl Bitget {
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         let useProductType: bool = (market.is_none()) || self.safe_bool_k(&market, "swap", &[Value::Bool(false)]).as_bool() == Some(true) || self.safe_bool_k(&market, "future", &[Value::Bool(false)]).as_bool() == Some(true);
         let mut instTypeDefault: Option<String> = Some("SPOT".to_string());
-        let mut paramsProductType: Value = Value::from(&params);
+        let mut paramsProductType: crate::value::Dict = std::sync::Arc::clone(&params);
         if useProductType {
-            { let __destr_tmp = self.parent.handle_product_type_and_params(market, &[Value::Dict(params)]); instTypeDefault = __destr_tmp.0.as_str().map(str::to_owned); paramsProductType = Value::Dict(__destr_tmp.1); }
+            { let __destr_tmp = self.parent.handle_product_type_and_params(market, &[Value::Dict(params)]); instTypeDefault = __destr_tmp.0.as_str().map(str::to_owned); paramsProductType = __destr_tmp.1; }
         }
-        let instTypeOptionparamsInstTypeVariable = self.handle_option_string_and_params(paramsProductType, methodName, Value::Str("instType".into()), &[instTypeDefault.map(Value::from).unwrap_or(Value::Null)]);
+        let instTypeOptionparamsInstTypeVariable = self.handle_option_string_and_params(Value::from(&paramsProductType), methodName, Value::Str("instType".into()), &[instTypeDefault.map(Value::from).unwrap_or(Value::Null)]);
         let instTypeOption: Option<String> = instTypeOptionparamsInstTypeVariable.0.as_str().map(str::to_owned);
         let paramsInstType: crate::value::Dict = instTypeOptionparamsInstTypeVariable.1;
         if uta && (instTypeOption.is_some()) {
@@ -1372,8 +1372,8 @@ impl Bitget {
         let messageHash: String = format!("{}{}", "orderbook:", symbol);
         let data: crate::value::List = message.key_list("data");
         // tokenized stock snapshots arrive as a plain dict instead of a list
-        let rawOrderBook: Value = self.safe_dict(&data, Value::Int(0), &[(match message.get("data") { Some(Value::Dict(__d)) => Value::from(__d), _ => Value::Null })]);
-        if (rawOrderBook == Value::Null) {
+        let rawOrderBook: Option<crate::value::Dict> = self.safe_dict_or_o(&data, Value::Int(0), (match message.get("data") { Some(Value::Dict(__d)) => Value::from(__d), _ => Value::Null }));
+        if (rawOrderBook.is_none()) {
             return;
         }
         let timestamp: Option<i64> = self.safe_integer_k(&rawOrderBook, "ts", &[]).as_i64();
@@ -1457,17 +1457,17 @@ impl Bitget {
             let mut bidsKey: String = "bids".to_string();
             let mut asksKey: String = "asks".to_string();
             // bitget UTA has `a` and `b` instead of `asks` and `bids`
-            if (matches!(&rawOrderBook, Value::Dict(__d) if __d.contains_key("a"))) {
-                if !(matches!(&rawOrderBook, Value::Dict(__d) if __d.contains_key("asks"))) {
+            if (matches!(&rawOrderBook, Some(__d) if __d.contains_key("a"))) {
+                if !(matches!(&rawOrderBook, Some(__d) if __d.contains_key("asks"))) {
                     asksKey = "a".to_string();
                 }
             }
-            if (matches!(&rawOrderBook, Value::Dict(__d) if __d.contains_key("b"))) {
-                if !(matches!(&rawOrderBook, Value::Dict(__d) if __d.contains_key("bids"))) {
+            if (matches!(&rawOrderBook, Some(__d) if __d.contains_key("b"))) {
+                if !(matches!(&rawOrderBook, Some(__d) if __d.contains_key("bids"))) {
                     bidsKey = "b".to_string();
                 }
             }
-            let parsedOrderbook: crate::value::Dict = self.parse_order_book(rawOrderBook, Value::from(symbol.as_str()), &[Value::from(timestamp), Value::from(bidsKey), Value::from(asksKey)]);
+            let parsedOrderbook: crate::value::Dict = self.parse_order_book(Value::from(&rawOrderBook), Value::from(symbol.as_str()), &[Value::from(timestamp), Value::from(bidsKey), Value::from(asksKey)]);
             orderbook.reset(Value::Dict(parsedOrderbook));
         }
         client.resolve(Value::from(self.orderbooks.at(&symbol)), messageHash.as_str());
@@ -3262,15 +3262,15 @@ impl Bitget {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut url: Value = (if (Some(uta) == Some(true)) { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPublic") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public") });
+        let mut url: Option<String> = (if (Some(uta) == Some(true)) { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPublic", &[]) } else { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public", &[]) });
         let sandboxMode: bool = self.safe_bool2_opt(&self.options, Value::Str("sandboxMode".into()), Value::Str("sandbox".into()), &[Value::Bool(false)]).unwrap_or(false);
         if sandboxMode {
             let instType: Option<String> = self.safe_string_k_opt(args, "instType", &[]);
             if (instType.as_deref() != Some("SCOIN-FUTURES")) && (instType.as_deref() != Some("SUSDT-FUTURES")) && (instType.as_deref() != Some("SUSDC-FUTURES")) {
                 if (Some(uta) == Some(true)) {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPublic");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPublic", &[]);
                 }  else {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "public");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "public", &[]);
                 }
             }
         }
@@ -3281,7 +3281,7 @@ impl Bitget {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        return self.watch(&url, messageHash, &message, messageHash, Value::Null).await;
+        return self.watch(url.as_deref(), messageHash, &message, messageHash, Value::Null).await;
 
     Value::Null
 }
@@ -3291,15 +3291,15 @@ impl Bitget {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut url: Value = (if (Some(uta) == Some(true)) { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPublic") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public") });
+        let mut url: Option<String> = (if (Some(uta) == Some(true)) { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPublic", &[]) } else { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public", &[]) });
         let sandboxMode: bool = self.safe_bool2_opt(&self.options, Value::Str("sandboxMode".into()), Value::Str("sandbox".into()), &[Value::Bool(false)]).unwrap_or(false);
         if sandboxMode {
             let instType: Option<String> = self.safe_string_k_opt(args, "instType", &[]);
             if (instType.as_deref() != Some("SCOIN-FUTURES")) && (instType.as_deref() != Some("SUSDT-FUTURES")) && (instType.as_deref() != Some("SUSDC-FUTURES")) {
                 if (Some(uta) == Some(true)) {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPublic");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPublic", &[]);
                 }  else {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "public");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "public", &[]);
                 }
             }
         }
@@ -3310,7 +3310,7 @@ impl Bitget {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        return self.watch(&url, messageHash, &message, messageHash, Value::Null).await;
+        return self.watch(url.as_deref(), messageHash, &message, messageHash, Value::Null).await;
 
     Value::Null
 }
@@ -3321,21 +3321,21 @@ impl Bitget {
     m
 }));
         let isUta: bool = Some(uta) == Some(true);
-        let mut url: Value = (if isUta { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPrivate") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "private") });
+        let mut url: Option<String> = (if isUta { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPrivate", &[]) } else { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "private", &[]) });
         let sandboxMode: bool = self.safe_bool2_opt(&self.options, Value::Str("sandboxMode".into()), Value::Str("sandbox".into()), &[Value::Bool(false)]).unwrap_or(false);
         if sandboxMode {
             let instType: Option<String> = self.safe_string_k_opt(args, "instType", &[]);
             if (instType.as_deref() != Some("SCOIN-FUTURES")) && (instType.as_deref() != Some("SUSDT-FUTURES")) && (instType.as_deref() != Some("SUSDC-FUTURES")) {
                 if isUta {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPrivate");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPrivate", &[]);
                 }  else {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "private");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "private", &[]);
                 }
             }
         }
         self.authenticate(&[&Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("url".to_string(), url.clone());
+        m.insert("url".to_string(), Value::from(&url));
     m
 })]).await;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3345,7 +3345,7 @@ impl Bitget {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        return self.watch(&url, &messageHash, &message, &messageHash, Value::Null).await;
+        return self.watch(url.as_deref(), &messageHash, &message, &messageHash, Value::Null).await;
 
     Value::Null
 }
@@ -3355,13 +3355,13 @@ impl Bitget {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut url: Value = (if (Some(uta) == Some(true)) { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPublic") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public") });
+        let mut url: Option<String> = (if (Some(uta) == Some(true)) { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPublic", &[]) } else { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public", &[]) });
         let sandboxMode: bool = self.safe_bool2_opt(&self.options, Value::Str("sandboxMode".into()), Value::Str("sandbox".into()), &[Value::Bool(false)]).unwrap_or(false);
         if sandboxMode {
             let argsArrayFirst: crate::value::Dict = (if let Some(Value::Dict(__m)) = argsArray.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let instType: Option<String> = self.safe_string_k_opt(&argsArrayFirst, "instType", &[]);
             if (instType.as_deref() != Some("SCOIN-FUTURES")) && (instType.as_deref() != Some("SUSDT-FUTURES")) && (instType.as_deref() != Some("SUSDC-FUTURES")) {
-                url = (if (Some(uta) == Some(true)) { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPublic") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "public") });
+                url = if (Some(uta) == Some(true)) {self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPublic", &[])} else {self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "public", &[])};
             }
         }
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3371,7 +3371,7 @@ impl Bitget {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        return self.watch_multiple(&url, messageHashes, &message, messageHashes, Value::Null).await;
+        return self.watch_multiple(url.as_deref(), messageHashes, &message, messageHashes, Value::Null).await;
 
     Value::Null
 }
@@ -3398,7 +3398,7 @@ impl Bitget {
                     m.insert("args".to_string(), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("apiKey".to_string(), Value::from(&self.apiKey));
-        m.insert("passphrase".to_string(), self.password.clone());
+        m.insert("passphrase".to_string(), Value::from(self.password.as_str()));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("sign".to_string(), Value::from(signature));
     m
@@ -3418,21 +3418,21 @@ impl Bitget {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut url: Value = (if (Some(uta) == Some(true)) { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPrivate") } else { crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "private") });
+        let mut url: Option<String> = (if (Some(uta) == Some(true)) { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "utaPrivate", &[]) } else { self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "private", &[]) });
         let sandboxMode: bool = self.safe_bool2_opt(&self.options, Value::Str("sandboxMode".into()), Value::Str("sandbox".into()), &[Value::Bool(false)]).unwrap_or(false);
         if sandboxMode {
             let instType: Option<String> = self.safe_string_k_opt(args, "instType", &[]);
             if (instType.as_deref() != Some("SCOIN-FUTURES")) && (instType.as_deref() != Some("SUSDT-FUTURES")) && (instType.as_deref() != Some("SUSDC-FUTURES")) {
                 if (Some(uta) == Some(true)) {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPrivate");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "utaPrivate", &[]);
                 }  else {
-                    url = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "private");
+                    url = self.safe_string_k_opt(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("demo"), "private", &[]);
                 }
             }
         }
         self.authenticate(&[&Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("url".to_string(), url.clone());
+        m.insert("url".to_string(), Value::from(&url));
     m
 })]).await;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -3442,7 +3442,7 @@ impl Bitget {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        return self.watch(&url, messageHash, &message, subscriptionHash, Value::Null).await;
+        return self.watch(url.as_deref(), messageHash, &message, subscriptionHash, Value::Null).await;
 
     Value::Null
 }

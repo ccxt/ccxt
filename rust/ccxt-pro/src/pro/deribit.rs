@@ -438,7 +438,7 @@ impl Deribit {
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(message), &[&paramsOmitted]);
-        let newTickers: Value = self.watch_multiple(url.as_deref(), &channels, &request, &channels, &request).await;
+        let newTickers: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &channels, &request, &channels, &request).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut tickers: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -446,7 +446,7 @@ impl Deribit {
             });
             let newTickersSymbol: Option<String> = self.safe_string_k_opt(&newTickers, "symbol", &[]);
             if (newTickersSymbol.is_some()) {
-                tickers.insert(newTickersSymbol.as_deref().unwrap_or("null").to_string(), newTickers);
+                tickers.insert(newTickersSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newTickers));
             }
             return Value::Map(tickers);
         }
@@ -542,7 +542,7 @@ impl Deribit {
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(message), &[params]);
-        let newTickers: Value = self.watch_multiple(url.as_deref(), &channels, &request, &channels, &request).await;
+        let newTickers: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &channels, &request, &channels, &request).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut tickers: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -550,7 +550,7 @@ impl Deribit {
             });
             let newTickersSymbol: Option<String> = self.safe_string_k_opt(&newTickers, "symbol", &[]);
             if (newTickersSymbol.is_some()) {
-                tickers.insert(newTickersSymbol.as_deref().unwrap_or("null").to_string(), newTickers);
+                tickers.insert(newTickersSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newTickers));
             }
             return Value::Map(tickers);
         }
@@ -1218,15 +1218,15 @@ impl Deribit {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")));
         }
         let symboltimeframecandlesVariable: Vec<Value> = self.watch_multiple_wrapper("chart.trades", None, &[&symbolsAndTimeframes, &Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
-        let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
-        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let symbol: Option<String> = symboltimeframecandlesVariable.get(0).and_then(Value::as_str).map(str::to_owned);
+        let timeframe: Option<String> = symboltimeframecandlesVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = candles.get_limit(symbol.as_str(), limit);
+            limitResolved = candles.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(Value::from(&symbol), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }

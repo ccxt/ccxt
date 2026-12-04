@@ -1263,10 +1263,10 @@ impl Extended {
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (keys.len() as i64) } {
             let key: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-            let subscription: Value = self.safe_dict(&(client).subscriptions, key.map(Value::from).unwrap_or(Value::Null), &[]);
+            let subscription: Option<crate::value::Dict> = self.safe_dict_or_o(&(client).subscriptions, key.map(Value::from).unwrap_or(Value::Null), &Value::Null);
             let subscriptionName: Option<String> = self.safe_string_k_opt(&subscription, "name", &[]);
             if ((subscriptionName.as_deref() == name.as_str())) {
-                return if let Value::Dict(__m) = subscription { Some(__m) } else { None }
+                return subscription
             }
         }
         }

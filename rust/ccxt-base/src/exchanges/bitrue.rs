@@ -367,18 +367,18 @@ impl crate::exchange::DerivedExchange for Bitrue {
         let isContract: bool = type_var != "spot";
         let mut baseId: Option<String> = self.safe_string_k_opt(&market, "baseAsset", &[]);
         let mut quoteId: Option<String> = self.safe_string_k_opt(&market, "quoteAsset", &[]);
-        let mut settleId: Option<String> = None;
+        let mut settleId: Option<&str> = None;
         let mut settle: Option<String> = None;
         if isContract {
             let symbolSplit: crate::value::List = crate::value::List::new(id.split("-").map(Value::from).collect());
             baseId = self.safe_string_opt(&symbolSplit, Value::Int(1), &[]);
             quoteId = self.safe_string_opt(&symbolSplit, Value::Int(2), &[]);
             if (isLinear == Some(true)) {
-                settleId = quoteId.clone();
+                settleId = quoteId.as_deref();
             }  else {
-                settleId = baseId.clone();
+                settleId = baseId.as_deref();
             }
-            settle = self.safe_currency_code(settleId.as_deref(), None);
+            settle = self.safe_currency_code(settleId, None);
         }
         let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
         let quote: Option<String> = self.safe_currency_code(quoteId.as_deref(), None);
@@ -418,9 +418,9 @@ impl crate::exchange::DerivedExchange for Bitrue {
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
         m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
-        m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("baseId".to_string(), Value::from(baseId.as_deref()));
+        m.insert("quoteId".to_string(), Value::from(quoteId.as_deref()));
+        m.insert("settleId".to_string(), Value::from(settleId));
         m.insert("type".to_string(), Value::from(type_var));
         m.insert("spot".to_string(), Value::Bool(isSpot));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -2542,8 +2542,9 @@ impl Bitrue {
         //     }
         //
         let timestamp: Option<i64> = self.safe_integer2(&response, Value::Str("time".into()), Value::Str("lastUpdateId".into()), &[]).as_i64();
-        let mut orderbook: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_order_book(response.clone(), symbol, &[Value::from(timestamp)]));
-        orderbook.insert("nonce".into(), self.safe_integer_k(&response, "lastUpdateId", &[]));
+        let __nonce = self.safe_integer_k(&response, "lastUpdateId", &[]);
+        let mut orderbook: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_order_book(response, symbol, &[Value::from(timestamp)]));
+        orderbook.insert("nonce".into(), __nonce);
         return Value::Map(orderbook);
         Value::Null
         }).await?))
@@ -3478,7 +3479,7 @@ impl Bitrue {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut response: Option<crate::value::Dict> = None;
-        let mut data: Value = Value::from(vec![]);
+        let mut data: crate::value::List = std::sync::Arc::new(vec![]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -3500,16 +3501,16 @@ impl Bitrue {
                 let __ws_arg_35 = self.extend(Value::Map(request), &[&params]);
                 response = self.dapi_v2_private_get_my_trades(&[&__ws_arg_35]).await;
             }
-            data = self.safe_list_k(&response, "data", &[Value::from(vec![])]);
+            data = self.safe_list_k_t(&response, "data");
         }  else if (market).spot {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
             let __ws_arg_36 = self.extend(Value::Map(request), &[&params]);
-            let spotResponse: Value = self.call_method(Value::Str("spot_v2_private_get_my_trades".into()), &[&__ws_arg_36]).await;
-            data = spotResponse;
+            let spotResponse: crate::value::List = self.call_method_as::<crate::value::List>("spot_v2_private_get_my_trades", &[&__ws_arg_36]).await.unwrap_or_default();
+            data = std::sync::Arc::clone(&spotResponse);
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchMyTrades only support spot & swap markets")));
         }
-        return Value::Arr(self.parse_trades(data, Some(&market), &[&Value::from(since), &Value::from(limitResolved)]));
+        return Value::Arr(self.parse_trades(Value::from(&data), Some(&market), &[&Value::from(since), &Value::from(limitResolved)]));
         Value::Null
         }).await?))
     }

@@ -481,14 +481,14 @@ impl Derive {
             m
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[&params]);
-        let ticker: Value = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_0, &messageHashes, Value::Map(subscription)).await;
+        let ticker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, __ws_arg_0, &messageHashes, Value::Map(subscription)).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
                 m
             });
             let tickerSymbol: String = self.safe_string_k(&ticker, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            result.insert(tickerSymbol, ticker);
+            result.insert(tickerSymbol, Value::from(&ticker));
             return Value::Map(result);
         }
         return Value::Dict(self.filter_by_array_dict(&self.bidsasks, Value::Str("symbol".into()), &symbolsResolved));
@@ -950,7 +950,7 @@ impl Derive {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchOrders", params);
+        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let subaccountId: Option<i64> = subaccountIdparamsDeriveSubaccountIdVariable.0;
         let paramsDeriveSubaccountId: crate::value::Dict = subaccountIdparamsDeriveSubaccountIdVariable.1;
         let subaccountIdString: Option<String> = self.number_to_string(Value::from(subaccountId));
@@ -1098,7 +1098,7 @@ impl Derive {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("unWatchOrders", params);
+        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("unWatchOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let subaccountId: Option<i64> = subaccountIdparamsDeriveSubaccountIdVariable.0;
         let paramsDeriveSubaccountId: crate::value::Dict = subaccountIdparamsDeriveSubaccountIdVariable.1;
         let subaccountIdString: Option<String> = self.number_to_string(Value::from(subaccountId));
@@ -1153,7 +1153,7 @@ impl Derive {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchMyTrades", params);
+        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchMyTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let subaccountId: Option<i64> = subaccountIdparamsDeriveSubaccountIdVariable.0;
         let paramsDeriveSubaccountId: crate::value::Dict = subaccountIdparamsDeriveSubaccountIdVariable.1;
         let subaccountIdString: Option<String> = self.number_to_string(Value::from(subaccountId));
@@ -1243,7 +1243,7 @@ impl Derive {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("unWatchMyTrades", params);
+        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("unWatchMyTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref());
         let subaccountId: Option<i64> = subaccountIdparamsDeriveSubaccountIdVariable.0;
         let paramsDeriveSubaccountId: crate::value::Dict = subaccountIdparamsDeriveSubaccountIdVariable.1;
         let subaccountIdString: Option<String> = self.number_to_string(Value::from(subaccountId));
@@ -1293,7 +1293,7 @@ impl Derive {
         let fetchSnapshotparamsSnapshotVariable = self.handle_option_bool_and_params(params, Value::Str("watchBalance".into()), Value::Str("fetchBalanceSnapshot".into()), &[Value::Bool(true)]);
         let fetchSnapshot: bool = fetchSnapshotparamsSnapshotVariable.0 == Some(true);
         let paramsSnapshot: crate::value::Dict = fetchSnapshotparamsSnapshotVariable.1;
-        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchBalance", &paramsSnapshot);
+        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchBalance", Some(&paramsSnapshot));
         let subaccountId: Option<i64> = subaccountIdparamsDeriveSubaccountIdVariable.0;
         let paramsDeriveSubaccountId: crate::value::Dict = subaccountIdparamsDeriveSubaccountIdVariable.1;
         if (self.balance.is_empty()) {
@@ -1377,7 +1377,7 @@ impl Derive {
         let fetchSnapshotparamsSnapshotVariable = self.handle_option_bool_and_params(params, Value::Str("watchPositions".into()), Value::Str("fetchPositionsSnapshot".into()), &[Value::Bool(true)]);
         let fetchSnapshot: bool = fetchSnapshotparamsSnapshotVariable.0 == Some(true);
         let paramsSnapshot: crate::value::Dict = fetchSnapshotparamsSnapshotVariable.1;
-        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchPositions", &paramsSnapshot);
+        let subaccountIdparamsDeriveSubaccountIdVariable = self.parent.handle_derive_subaccount_id("watchPositions", Some(&paramsSnapshot));
         let subaccountId: Option<i64> = subaccountIdparamsDeriveSubaccountIdVariable.0;
         let paramsDeriveSubaccountId: crate::value::Dict = subaccountIdparamsDeriveSubaccountIdVariable.1;
         if self.is_empty(Value::from(&self.positionsByType)).as_bool() == Some(true) {

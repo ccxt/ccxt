@@ -3152,7 +3152,7 @@ impl Nado {
             let quoteAsset: crate::value::Dict = (if let Some(Value::Dict(__m)) = assetsByCode.get(quote.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let baseId: Option<String> = self.safe_string_k_opt(&baseAsset, "product_id", &[&rawBaseId]);
             let quoteId: Option<String> = self.safe_string_k_opt(&quoteAsset, "product_id", &[&rawQuoteId]);
-            let settleId: Option<String> = (if contract { quoteId.clone() } else { None });
+            let settleId: Option<&str> = (if contract { quoteId.as_deref() } else { None });
             let settle: Option<String> = (if contract { quote.clone() } else { None });
             let mut symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
             if contract {
@@ -3172,8 +3172,8 @@ impl Nado {
                     m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
                     m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
                     m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("quoteId".to_string(), Value::from(quoteId.as_deref()));
+                    m.insert("settleId".to_string(), Value::from(settleId));
                     m.insert("type".to_string(), Value::from(rawType.as_deref()));
                     m.insert("spot".to_string(), (Value::Bool(rawType.as_deref() == Some("spot"))));
                     m.insert("margin".to_string(), Value::Null);

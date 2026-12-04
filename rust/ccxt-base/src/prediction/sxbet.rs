@@ -1073,9 +1073,10 @@ impl Sxbet {
         }
         }
         self.populate_outcomes();
-        self.set_events(Value::from(result.clone()));
+        let result: crate::value::List = std::sync::Arc::new(result);
+        self.set_events(Value::from(&result));
         let postParams: crate::value::Dict = self.omit_t(params, &["leagueId", "sportId", "query", "queries", "tags"], &[]);
-        return self.apply_event_fetch_params(Value::from(result), &[Value::Dict(postParams), Value::from(vec![])]);
+        return self.apply_event_fetch_params(Value::Arr(result), &[Value::Dict(postParams), Value::from(vec![])]);
         Value::Null
         }).await?))
     }
@@ -1140,8 +1141,8 @@ impl Sxbet {
                         let mut qi: i64 = 0;
             let mut __for_first_10: bool = true;
             while { if !__for_first_10 { qi += 1; } __for_first_10 = false; qi < queriesLength } {
-            let query: Value = (queries.get(qi as usize).cloned().unwrap_or(Value::Null)).as_str().map(|__s| Value::Str(__s.to_lowercase().into())).unwrap_or(Value::Null);
-            if (query.as_str() == Some("")) {
+            let query: Option<String> = queries.get(qi as usize).and_then(Value::as_str).map(str::to_lowercase);
+            if (query.as_deref() == Some("")) {
                 continue;
             }
             {
@@ -1153,7 +1154,7 @@ impl Sxbet {
                     continue;
                 }
                 let fieldLower: String = field.to_lowercase();
-                if (Value::Int(query.as_str().zip(Some(fieldLower.as_str())).and_then(|(__s, __n)| __s.find(__n)).map(|__i| __i as i64).unwrap_or(-1)).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64)) || (((if let (Some(__h), Some(__n)) = (Some(fieldLower.as_str()), (query).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) >= 0) {
+                if (Value::Int(query.as_deref().zip(Some(fieldLower.as_str())).and_then(|(__s, __n)| __s.find(__n)).map(|__i| __i as i64).unwrap_or(-1)).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64)) || (((if let (Some(__h), Some(__n)) = (Some(fieldLower.as_str()), (Value::from(&query)).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) >= 0) {
                     return Value::Bool(true);
                 }
             }
@@ -1359,15 +1360,15 @@ impl Sxbet {
  */
     pub fn hex_to_int(&self, hex: &str) -> Value {
         let digits: String = "0123456789abcdef".to_string();
-        let lowerHex: Value = (if let Some(__s) = Some(hex) { Value::Str(__s.to_lowercase().into()) } else { Value::Null });
-        let hexLength: i64 = lowerHex.len() as i64;
+        let lowerHex: String = hex.to_lowercase();
+        let hexLength: i64 = lowerHex.chars().count() as i64;
         let mut result: Option<i64> = Some(0);
         {
                         let mut i: i64 = 0;
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < hexLength } {
-            let ch: Value = (if i >= 0 { if let Some(__s) = lowerHex.as_str() { if let Some(__c) = __s.chars().nth(i as usize) { Value::Str(__c.to_string().into()) } else { Value::Null } } else { Value::Null } } else { Value::Null });
-            let digitValue: Option<i64> = self.parse_to_int(Value::Int((if let (Some(__h), Some(__n)) = (Some(digits.as_str()), (ch).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })));
+            let ch: Option<String> = (if i >= 0 { lowerHex.chars().nth(i as usize).map(|__c| __c.to_string()) } else { None });
+            let digitValue: Option<i64> = self.parse_to_int(Value::Int((if let (Some(__h), Some(__n)) = (Some(digits.as_str()), (Value::from(&ch)).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })));
             let shifted: Option<i64> = (if let Some(__l) = result { Some(__l * 16) } else { None });
             result = self.parse_to_int(Value::from((if let (Some(__m0), Some(__m1)) = (shifted, digitValue) { Some((__m0 + __m1)) } else { None })));
         }
@@ -1453,8 +1454,8 @@ impl Sxbet {
         if (rpcUrl.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " approve() has no RPC endpoint configured for chainId ").into()), Value::from(self.number_to_string(Value::from(chainId)))).into()), " - pass params.rpcUrl")));
         }
-        let owner: Value = Value::from(&self.walletAddress);
-        let nonceCallData: String = format!("{}{}", Value::Str("0x7ecebe00".into()), self.pad_hex_address(owner.clone())); // nonces(address)
+        let owner: Option<String> = self.walletAddress.as_deref().map(str::to_owned);
+        let nonceCallData: String = format!("{}{}", Value::Str("0x7ecebe00".into()), self.pad_hex_address(Value::from(&owner))); // nonces(address)
         let nonceResult: Value = self.eth_rpc(Value::from(rpcUrl.as_deref()), Value::Str("eth_call".into()), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("to".to_string(), Value::from(tokenAddress.as_deref()));
@@ -1508,7 +1509,7 @@ impl Sxbet {
         });
         let messageData: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("owner".to_string(), owner.clone());
+                m.insert("owner".to_string(), Value::from(&owner));
                 m.insert("spender".to_string(), Value::from(&spender));
                 m.insert("value".to_string(), Value::from(value.as_deref()));
                 m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
@@ -1520,7 +1521,7 @@ impl Sxbet {
         let signature: Option<String> = self.sign_digest(digest.as_deref().unwrap_or_default(), self.privateKey.as_str().unwrap_or_default());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("owner".to_string(), owner);
+                m.insert("owner".to_string(), Value::from(&owner));
                 m.insert("spender".to_string(), spender.map(Value::from).unwrap_or(Value::Null));
                 m.insert("tokenAddress".to_string(), tokenAddress.map(Value::from).unwrap_or(Value::Null));
                 m.insert("value".to_string(), value.map(Value::from).unwrap_or(Value::Null));
@@ -1632,7 +1633,7 @@ impl Sxbet {
         if (type_var.as_str() == Some("market")) && (timeInForce.as_deref() == Some("GTC")) {
             panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() market orders cannot be GTC - use type 'limit' for a resting order")));
         }
-        let maker: Value = Value::from(&self.walletAddress);
+        let maker: Option<String> = self.walletAddress.as_deref().map(str::to_owned);
         let messageTypes: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("Order".to_string(), Value::from(vec![Value::Map({
@@ -1686,7 +1687,7 @@ impl Sxbet {
                 m.insert("percentageOdds".to_string(), Value::from(percentageOdds.as_deref()));
                 m.insert("salt".to_string(), saltNumber.map(Value::from).unwrap_or(Value::Null));
                 m.insert("expiry".to_string(), Value::from(expiry));
-                m.insert("maker".to_string(), maker.clone());
+                m.insert("maker".to_string(), Value::from(&maker));
                 m.insert("isMakerBettingOutcomeOne".to_string(), Value::Bool(isMakerBettingOutcomeOne));
             m
         });
@@ -1696,7 +1697,7 @@ impl Sxbet {
         let mut orderItem: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("marketHash".to_string(), Value::from(marketHash));
-                m.insert("maker".to_string(), maker);
+                m.insert("maker".to_string(), Value::from(&maker));
                 m.insert("totalBetSize".to_string(), totalBetSize.map(Value::from).unwrap_or(Value::Null));
                 m.insert("percentageOdds".to_string(), percentageOdds.map(Value::from).unwrap_or(Value::Null));
                 m.insert("salt".to_string(), Value::from(saltHex));
@@ -2470,7 +2471,7 @@ impl Sxbet {
             m
         });
         if outcomesLength > 0 {
-            self.load_outcomes(&[outcomesList.clone()]).await;
+            self.load_outcomes(&[&outcomesList]).await;
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_23: bool = true;

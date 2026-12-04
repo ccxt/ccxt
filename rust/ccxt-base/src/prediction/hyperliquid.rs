@@ -849,9 +849,9 @@ impl Hyperliquid {
                                                 let mut i: i64 = 0;
                         let mut __for_first_1: bool = true;
                         while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (thresholdParts.len() as i64) } {
-                        let trimmed: Value = (thresholdParts.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().map(|__s| Value::Str(__s.trim().to_string().into())).unwrap_or(Value::Null);
-                        if ((trimmed.len() as i64) as f64) > ((0i64) as f64) {
-                            if let Value::Arr(__a) = &mut thresholds { std::sync::Arc::make_mut(__a).push(trimmed); }
+                        let trimmed: Option<String> = thresholdParts.get(i as usize).and_then(Value::as_str).map(|__s| __s.trim().to_string());
+                        if ((trimmed.as_deref().map_or(0, |__s| __s.chars().count()) as i64) as f64) > ((0i64) as f64) {
+                            if let Value::Arr(__a) = &mut thresholds { std::sync::Arc::make_mut(__a).push(Value::from(&trimmed)); }
                         }
                     }
                     }
@@ -1005,9 +1005,9 @@ impl Hyperliquid {
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (outcomesList.len() as i64) } {
             let outcomeInfo: crate::value::Dict = outcomesList.get(i as usize).cloned().unwrap_or_default();
-            let outcomeId: Value = self.safe_integer_k(&outcomeInfo, "outcome", &[Value::Int(i)]);
+            let outcomeId: i64 = self.safe_integer_k(&outcomeInfo, "outcome", &[Value::Int(i)]).as_i64().unwrap_or(i);
             let linkedQuestion: crate::value::Dict = (if let Some(Value::Dict(__m)) = outcomesToQuestions.get(format!("{}", outcomeId).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
-            let market: crate::value::Dict = self.parse_outcome_market(Some(&outcomeInfo), Value::Str(format!("{}", outcomeId).into()), outcomeId, &[&Value::Dict(linkedQuestion)]);
+            let market: crate::value::Dict = self.parse_outcome_market(Some(&outcomeInfo), Value::Str(format!("{}", outcomeId).into()), Value::Int(outcomeId), &[&Value::Dict(linkedQuestion)]);
             markets.push(Value::from(&market));
             // Build outcomes dictionary from market outcomes
             let marketOutcomes: crate::value::List = self.safe_list_k_t(&market, "outcomes");
@@ -1292,7 +1292,7 @@ impl Hyperliquid {
             m
         });
         let __ws_arg_1 = self.extend(Value::Map(request), &[&params]);
-        let response: Value = self.public_post_info(&[&__ws_arg_1]).await;
+        let response: Option<crate::value::Dict> = self.call_method_as::<crate::value::Dict>("public_post_info", &[&__ws_arg_1]).await;
         //
         //     {
         //         "coin": "#10",
@@ -1304,7 +1304,7 @@ impl Hyperliquid {
         //     }
         //
         // l2Book returns null for coins without an order book; coerce to an empty dict
-        let tickerData: crate::value::Dict = (if let Value::Dict(__m) = &response { std::sync::Arc::clone(__m) } else { Default::default() });
+        let tickerData: crate::value::Dict = (response.as_ref().map_or_else(Default::default, std::sync::Arc::clone));
         return <Self as crate::exchange::DerivedExchange>::parse_prediction_ticker(self, Some(&tickerData), outcomeObj.as_ref()).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -1334,7 +1334,7 @@ impl Hyperliquid {
         if (outcomes != Value::Null) {
             // one warm-up for the whole list (a cold cache bulk-loads once via loadAllOutcomes),
             // then identities resolve synchronously
-            self.load_outcomes(&[outcomes.clone()]).await;
+            self.load_outcomes(&[&outcomes]).await;
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_7: bool = true;
@@ -1363,11 +1363,8 @@ impl Hyperliquid {
             let m = indexmap::IndexMap::new();
             m
         });
-        let outcomesMap: Value = (if (self.exchange.outcomes.is_some()) { Value::from(&self.exchange.outcomes) } else { Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) });
-        let outcomeHandles: Vec<&str> = outcomesMap.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let outcomesMap: crate::value::Dict = self.exchange.outcomes.as_ref().map_or_else(Default::default, std::sync::Arc::clone);
+        let outcomeHandles: Vec<&str> = Some(outcomesMap.as_ref()).map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
@@ -1585,7 +1582,7 @@ impl Hyperliquid {
             m
         });
         let __ws_arg_5 = self.extend(Value::Map(request), &[&paramsPublicAddress]);
-        let response: Value = self.public_post_info(&[&__ws_arg_5]).await;
+        let response: Option<crate::value::Dict> = self.call_method_as::<crate::value::Dict>("public_post_info", &[&__ws_arg_5]).await;
         //
         //     {
         //         "balances": [
@@ -1601,7 +1598,7 @@ impl Hyperliquid {
             m
         });
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "balances"));
-        result.insert("info".into(), response);
+        result.insert("info".into(), Value::from(&response));
         {
                         let mut i: i64 = 0;
             let mut __for_first_11: bool = true;
@@ -1651,7 +1648,7 @@ impl Hyperliquid {
         if (outcomes != Value::Null) {
             // one warm-up for the whole list (a cold cache bulk-loads once via loadAllOutcomes),
             // then identities resolve synchronously
-            self.load_outcomes(&[outcomes.clone()]).await;
+            self.load_outcomes(&[&outcomes]).await;
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_12: bool = true;
@@ -1902,7 +1899,7 @@ impl Hyperliquid {
         // markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
         // is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
         let marketSymbol: Option<String> = self.safe_string_k_opt(&outcomeObj, "market", &[]);
-        let mut market: Value = crate::types::IntoRaw::into_raw(self.market(marketSymbol.as_deref().unwrap_or_default()));
+        let mut market: crate::types::Market = self.market(marketSymbol.as_deref().unwrap_or_default()).unwrap_or_else(|__e| panic!("{}", __e));
         let outcomeInfo: crate::value::Dict = self.safe_dict_k_t(&outcomeObj, "info");
         let nonce: i64 = self.incrementing_nonce();
         let isBuy: bool = (side.as_str().unwrap_or_default().to_string().to_uppercase()) == "BUY";
@@ -2040,7 +2037,7 @@ impl Hyperliquid {
         m.insert("fee".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::from(vec![]));
     m
-}), &[market]));
+}), &[market.raw]));
         Value::Null
         }).await?))
     }
@@ -2363,7 +2360,7 @@ impl Hyperliquid {
     pub async fn fetch_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
         let __args: Vec<Value> = vec![Value::from(id), outcome.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let id = __it.next().unwrap_or_default();
+        let _ = __it.next();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2387,8 +2384,8 @@ impl Hyperliquid {
             paramsValue = self.omit_t(&paramsAddress, Value::Str("clientOrderId".into()), &[]);
             request.insert("oid".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         }  else {
-            let isCloid: bool = ((id.len() as i64) as f64) >= ((34i64) as f64);
-            request.insert("oid".into(), (if isCloid { id.clone() } else { self.parse_to_numeric(&id) }));
+            let isCloid: bool = ((id.chars().count() as i64) as f64) >= ((34i64) as f64);
+            request.insert("oid".into(), (if isCloid { Value::from(id) } else { self.parse_to_numeric(&id) }));
         }
         let __ws_arg_10 = self.extend(Value::Map(request), &[&paramsValue]);
         let orderStatus: crate::value::Dict = Self::info_dict(self.public_post_info(&[&__ws_arg_10]).await);
@@ -2500,8 +2497,8 @@ impl Hyperliquid {
         });
         // recentTrades returns the coin's most recent public trades (newest first)
         let __ws_arg_12 = self.extend(Value::Map(request), &[&params]);
-        let response: Value = self.public_post_info(&[&__ws_arg_12]).await;
-        let trades: crate::value::List = Self::info_list(response);
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("public_post_info", &[&__ws_arg_12]).await.unwrap_or_default();
+        let trades: crate::value::List = response;
         return Value::Arr(self.parse_prediction_trades(Value::Arr(trades), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
@@ -2562,8 +2559,8 @@ impl Hyperliquid {
             request.insert("endTime".into(), Value::from(until));
         }
         let __ws_arg_13 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: Value = self.public_post_info(&[&__ws_arg_13]).await;
-        let fills: crate::value::List = Self::info_list(response);
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("public_post_info", &[&__ws_arg_13]).await.unwrap_or_default();
+        let fills: crate::value::List = response;
         // parse without an outcome fallback — fills span every market the wallet traded, so a
         // requested-outcome fallback would mislabel fills whose market is no longer listed
         let parsedTrades: crate::value::List = self.parse_prediction_trades(Value::Arr(fills), &[Value::Null]);
@@ -2622,8 +2619,8 @@ impl Hyperliquid {
                         let mut i: i64 = 0;
             let mut __for_first_23: bool = true;
             while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (queries.len() as i64) } {
-            let queryString: Value = crate::value::KeyRead::read(&&queries, &Value::Int(i));
-            std::sync::Arc::make_mut(&mut lowerQueries).push((if let Some(__s) = queryString.as_str() { Value::Str(__s.to_lowercase().into()) } else { Value::Null }));
+            let queryString: Option<String> = queries.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            std::sync::Arc::make_mut(&mut lowerQueries).push((if let Some(__s) = queryString.as_deref() { Value::Str(__s.to_lowercase().into()) } else { Value::Null }));
         }
         }
         let lowerQueriesLength: i64 = lowerQueries.len() as i64;
@@ -2636,12 +2633,12 @@ impl Hyperliquid {
                 continue;
             }
             let info: crate::value::Dict = self.safe_dict_k_t(&mkt, "info");
-            let parentSymbol: Value = self.safe_string_k(&info, "parentSymbol", &[self.safe_string2(&mkt, Value::Str("market".into()), Value::Str("symbol".into()), &[])]);
+            let parentSymbol: Option<String> = self.safe_string_k_opt(&info, "parentSymbol", &[&self.safe_string2_opt(&mkt, Value::Str("market".into()), Value::Str("symbol".into()), &[])]);
             // Apply query filter
             if lowerQueriesLength > 0 {
                 let description: String = self.safe_string_k(&info, "description", &[Value::Str("".into())]).as_str().unwrap_or("").to_lowercase();
-                let parentSymbolOrEmpty: Value = (if (parentSymbol != Value::Null) { parentSymbol.clone() } else { Value::Str("".into()) });
-                let symLower: Option<String> = parentSymbolOrEmpty.as_str().map(str::to_lowercase);
+                let parentSymbolOrEmpty: Option<String> = (if (parentSymbol.is_some()) { parentSymbol.as_deref().map(str::to_owned) } else { Some("".to_string()) });
+                let symLower: Option<String> = parentSymbolOrEmpty.as_deref().map(str::to_lowercase);
                 // the parentSymbol joins words with underscores (BTC_ABOVE_...), so match the haystack word-by-word
                 // and require every word of a query to appear, letting "BTC above" match BTC_ABOVE
                 let haystack: String = format!("{}{}", Value::Str(format!("{}{}", description, " ").into()), symLower.as_deref().unwrap_or("null"));
@@ -2675,21 +2672,21 @@ impl Hyperliquid {
                     continue;
                 }
             }
-            if (parentSymbol == Value::Null) {
+            if (parentSymbol.is_none()) {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchEvents() missing parentSymbol")));
             }
-            if !(matches!(&parentSymbol, Value::Str(__k) if groupMap.contains_key(__k.as_ref()))) {
-                if (parentSymbol != Value::Null) {
-                    groupMap.insert(parentSymbol.to_string(), Value::from(vec![]));
+            if !(matches!(&Value::from(&parentSymbol), Value::Str(__k) if groupMap.contains_key(__k.as_ref()))) {
+                if (parentSymbol.is_some()) {
+                    groupMap.insert(Value::from(&parentSymbol).to_string(), Value::from(vec![]));
                 }
             }
             // push through a local and write the slice back — the go transpiler's
             // AppendToArray reassigns only a local copy of a map-stored array, so a
             // direct push on groupMap[parentSymbol] loses the element in go
-            let mut parentMarkets: crate::value::List = self.safe_list_t(&groupMap, &parentSymbol);
+            let mut parentMarkets: crate::value::List = self.safe_list_t(&groupMap, &Value::from(&parentSymbol));
             std::sync::Arc::make_mut(&mut parentMarkets).push(Value::Dict(mkt));
-            if (parentSymbol != Value::Null) {
-                groupMap.insert(parentSymbol.to_string(), Value::Arr(parentMarkets));
+            if (parentSymbol.is_some()) {
+                groupMap.insert(Value::from(&parentSymbol).to_string(), Value::Arr(parentMarkets));
             }
         }
         }
@@ -2700,11 +2697,11 @@ impl Hyperliquid {
             let mut __for_first_27: bool = true;
             while { if !__for_first_27 { gi += 1; } __for_first_27 = false; gi < (groupKeys.len() as i64) } {
             let key: Option<&str> = groupKeys.get(gi as usize).and_then(Value::as_str);
-            let groupMarkets: Value = groupMap.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
+            let groupMarkets: Option<crate::value::List> = groupMap.get(key.as_deref().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
             let event: crate::value::Dict = self.parse_event(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("parentSymbol".to_string(), Value::from(key.as_deref()));
-                    m.insert("markets".to_string(), groupMarkets);
+                    m.insert("markets".to_string(), Value::from(&groupMarkets));
                 m
             }));
             events.push(Value::Dict(event));
@@ -2804,7 +2801,7 @@ impl Hyperliquid {
         if prec > Some(0.0) {
             decimals = self.precision_from_string(Value::from(self.number_to_string(Value::from(prec))));
         }
-        return self.decimal_to_precision(&amount, Value::Int(1), Value::from(decimals), &[Value::Int(2), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&amount, Value::Int(1), Value::from(decimals), &[Value::Int(2), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
 }
 
     pub fn price_to_precision(&self, mut outcome: Value, price: impl crate::value::ScalarArg) -> Option<String> {
@@ -2820,7 +2817,7 @@ impl Hyperliquid {
         if prec > Some(0.0) {
             decimals = self.precision_from_string(Value::from(self.number_to_string(Value::from(prec))));
         }
-        return self.decimal_to_precision(&price, Value::Int(1), Value::from(decimals), &[Value::Int(2), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&price, Value::Int(1), Value::from(decimals), &[Value::Int(2), Value::from(self.paddingMode.as_i64())]).as_str().map(str::to_owned);
 }
 
     pub fn hash_message(&self, mut message: Value) -> Option<String> {
@@ -2849,7 +2846,6 @@ impl Hyperliquid {
 }
 
     pub fn construct_phantom_agent(&self, hash: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::Dict {
-        let hash: Value = hash.into();
         let isTestnet: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
         let mut source: String = "a".to_string();
         if isTestnet {
@@ -2858,7 +2854,7 @@ impl Hyperliquid {
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("source".to_string(), Value::from(source));
-        m.insert("connectionId".to_string(), hash);
+        m.insert("connectionId".to_string(), Into::<Value>::into(hash));
     m
 });
 }
@@ -2970,15 +2966,15 @@ impl Hyperliquid {
     pub async fn approve_builder_fee(&mut self, builder: &str, maxFeeRate: &str) -> Value {
         let nonce: i64 = self.incrementing_nonce();
         let isSandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
-        let payload: indexmap::IndexMap<String, Value> = ({
+        let payload: crate::value::Dict = std::sync::Arc::new(({
             let mut m = indexmap::IndexMap::new();
                 m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                 m.insert("maxFeeRate".to_string(), Value::from(maxFeeRate));
                 m.insert("builder".to_string(), Value::from(builder));
                 m.insert("nonce".to_string(), Value::from(nonce));
             m
-        });
-        let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Some(&std::sync::Arc::new(payload.clone())));
+        }));
+        let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Some(&payload));
         let action: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));

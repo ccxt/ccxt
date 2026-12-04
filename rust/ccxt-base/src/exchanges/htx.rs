@@ -1656,7 +1656,7 @@ impl crate::exchange::DerivedExchange for Htx {
         //
         let chains: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(fee, "chains"));
         let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
-        let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(Value::from(fee)).as_map().cloned().unwrap_or_default();
+        let mut result: crate::value::Dict = std::sync::Arc::new(self.deposit_withdraw_fee(Value::from(fee)).as_map().cloned().unwrap_or_default());
         let mut networks: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1700,18 +1700,18 @@ impl crate::exchange::DerivedExchange for Htx {
 }));
     m
 }));
-                result.insert("networks".into(), Value::Map(networks.clone()));
+                std::sync::Arc::make_mut(&mut result).insert("networks".into(), Value::Map(networks.clone()));
             }
-            Value::Dict(self.assign_default_deposit_withdraw_fees(std::sync::Arc::new(result.clone()), &[crate::Value::from(currency)]));
+            Value::Dict(self.assign_default_deposit_withdraw_fees(std::sync::Arc::clone(&result), &[crate::Value::from(currency)]));
         }
         }
-        return Some(std::sync::Arc::new(result));
+        return Some(result);
 
     None
 }
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
         let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
-        let method = get_arg(optional_args, 1, Value::Str("GET".into()));
+        let method: &str = optional_args.get(1).and_then(|__v| __v.as_str()).unwrap_or("GET");
         let params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1752,13 +1752,13 @@ impl crate::exchange::DerivedExchange for Htx {
                         m.insert("Timestamp".to_string(), timestamp.map(Value::from).unwrap_or(Value::Null));
                     m
                 });
-                if (method.as_str() != Some("POST")) {
+                if (Some(method) != Some("POST")) {
                     request = self.extend_t(&request, &[&query]);
                 }
                 let sortedRequest: Value = self.keysort(Value::from(&request), &[]);
                 let mut auth: String = self.urlencode(sortedRequest, &[Value::Bool(true)]); // true is a go only requirement
                 // unfortunately, PHP demands double quotes for the escaped newline symbol
-                let content: crate::value::List = std::sync::Arc::new(vec![method.clone(), self.hostname.clone(), Value::from(url.as_str()), Value::from(auth.as_str())]);
+                let content: crate::value::List = std::sync::Arc::new(vec![Value::from(method), Value::from(self.hostname.as_str()), Value::from(url.as_str()), Value::from(auth.as_str())]);
                 let payload: String = Some(content.as_ref()).map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join("\n")).unwrap_or_default(); // eslint-disable-line quotes
                 let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("base64".into())]);
                 auth.push_str(&format!("{}{}", Value::Str("&".into()), self.urlencode(Value::Map({
@@ -1767,7 +1767,7 @@ impl crate::exchange::DerivedExchange for Htx {
     m
 }), &[])));
                 url = format!("{}{}", url, Value::Str(format!("{}{}", "?", auth).into()));
-                if (method.as_str() == Some("POST")) {
+                if (Some(method) == Some("POST")) {
                     let mut bodyRequest: Value = Value::Null;
                     if isArrayParams {
                         bodyRequest = params;
@@ -1798,7 +1798,7 @@ impl crate::exchange::DerivedExchange for Htx {
             }
             url = format!("{}{}", self.implode_params(baseApiUrl.map(Value::from).unwrap_or(Value::Null), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("hostname".to_string(), self.hostname.clone());
+        m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
     m
 })), url);
         }  else {
@@ -1823,7 +1823,7 @@ impl crate::exchange::DerivedExchange for Htx {
                 }
             }  else if (access.as_deref() == Some("private")) {
                 self.check_required_credentials(&[]);
-                if (method.as_str() == Some("POST")) {
+                if (Some(method) == Some("POST")) {
                     let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "broker");
                     let id: String = self.safe_string_k(&options, "id", &[Value::Str("AA03022abc".into())]).as_str().unwrap_or("AA03022abc").to_string();
                     if !isArrayParams {
@@ -1853,7 +1853,7 @@ impl crate::exchange::DerivedExchange for Htx {
                 }
                 let signMs: i64 = <Self as crate::exchange_generated::ExchangeBase>::nonce(self);
                 let timestamp: Option<String> = self.ymdhms(Value::from(signMs), &[Value::Str("T".into())]).as_str().map(str::to_owned);
-                let mut request: Value = Value::Map({
+                let mut request: crate::value::Dict = std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("SignatureMethod".to_string(), Value::Str("HmacSHA256".into()));
                         m.insert("SignatureVersion".to_string(), Value::Str("2".into()));
@@ -1862,14 +1862,14 @@ impl crate::exchange::DerivedExchange for Htx {
                     m
                 });
                 // sorting needs such flow exactly, before urlencoding (more at: https://github.com/ccxt/ccxt/issues/24930 )
-                request = self.keysort(request, &[]);
-                if (method.as_str() != Some("POST")) {
+                request = self.keysort_t(Value::from(&request), &[]);
+                if (Some(method) != Some("POST")) {
                     let sortedQuery: Value = self.keysort(query.clone(), &[]);
-                    request = self.extend(request, &[sortedQuery]);
+                    request = self.extend_t(&request, &[sortedQuery]);
                 }
-                let mut auth: Value = (Value::from(self.urlencode(&request, &[Value::Bool(true)]))).as_str().map(|__s| Value::Str(__s.replace("%2c", "%2C").into())).unwrap_or_else(|| (Value::from(self.urlencode(request, &[Value::Bool(true)]))).clone()); // in c# it manually needs to be uppercased
+                let mut auth: Value = (Value::from(self.urlencode(&request, &[Value::Bool(true)]))).as_str().map(|__s| Value::Str(__s.replace("%2c", "%2C").into())).unwrap_or_else(|| (Value::from(self.urlencode(&request, &[Value::Bool(true)]))).clone()); // in c# it manually needs to be uppercased
                 // unfortunately, PHP demands double quotes for the escaped newline symbol
-                let content2: crate::value::List = std::sync::Arc::new(vec![method.clone(), Value::from(hostname.as_str()), Value::from(url.as_str()), auth.clone()]);
+                let content2: crate::value::List = std::sync::Arc::new(vec![Value::from(method), Value::from(hostname.as_str()), Value::from(url.as_str()), auth.clone()]);
                 let payload: String = Some(content2.as_ref()).map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join("\n")).unwrap_or_default(); // eslint-disable-line quotes
                 let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("base64".into())]);
                 auth = Value::Str(format!("{}{}", auth, Value::Str(format!("{}{}", Value::Str("&".into()), self.urlencode(Value::Map({
@@ -1878,7 +1878,7 @@ impl crate::exchange::DerivedExchange for Htx {
     m
 }), &[])).into())).into());
                 url = format!("{}{}", url, Value::Str(format!("{}{}", "?", auth).into()));
-                if (method.as_str() == Some("POST")) {
+                if (Some(method) == Some("POST")) {
                     let mut bodyRequest: Value = Value::Null;
                     if isArrayParams {
                         bodyRequest = params;
@@ -1920,7 +1920,7 @@ impl crate::exchange::DerivedExchange for Htx {
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::from(url.as_str()));
-        m.insert("method".to_string(), method);
+        m.insert("method".to_string(), Value::from(method));
         m.insert("body".to_string(), bodyResolved.map(Value::from).unwrap_or(Value::Null));
         m.insert("headers".to_string(), headersResolved.map_or(Value::Null, Value::Dict));
     m
@@ -5593,7 +5593,7 @@ impl Htx {
 
     pub fn cost_to_precision(&self, symbol: Option<&str>, cost: impl crate::value::ScalarArg) -> Option<String> {
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), self.safe_value_k(crate::value::KeyRead::key_read(&&market, "precision"), "cost", &[]), &[self.precisionMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), self.safe_value_k(crate::value::KeyRead::key_read(&&market, "precision"), "cost", &[]), &[Value::from(self.precisionMode.as_i64())]).as_str().map(str::to_owned);
 }
 
 /*
@@ -6604,7 +6604,7 @@ impl Htx {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -8184,7 +8184,7 @@ impl Htx {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchCanceledOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchCanceledOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -8260,7 +8260,7 @@ impl Htx {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchClosedOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -11000,9 +11000,9 @@ impl Htx {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             if ((market).linear == Some(true)) {
-                return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+                return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
             }
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("current_page".into()), &Value::Str("page_index".into()), &Value::Int(1), &Value::Int(50)]).await);
+            return Value::Arr(self.fetch_paginated_call_cursor("fetchFundingRateHistory", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("current_page".into()), &Value::Str("page_index".into()), &Value::Int(1), &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -11774,7 +11774,7 @@ impl Htx {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(500)]).await;
+            return self.fetch_paginated_call_dynamic("fetchLedger", &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(500)]).await;
         }
         let accountId: Option<String> = self.fetch_account_id_by_type("spot", None, None, &[&Value::from(&paramsPaginate)]).await.as_str().map(str::to_owned);
         let mut request: indexmap::IndexMap<String, Value> = ({

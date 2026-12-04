@@ -613,7 +613,7 @@ if _try_result.is_err() {
                     m.insert("CB-ACCESS-KEY".to_string(), Value::from(&self.apiKey));
                     m.insert("CB-ACCESS-SIGN".to_string(), Value::from(signature));
                     m.insert("CB-ACCESS-TIMESTAMP".to_string(), Value::from(nonce));
-                    m.insert("CB-ACCESS-PASSPHRASE".to_string(), self.password.clone());
+                    m.insert("CB-ACCESS-PASSPHRASE".to_string(), Value::from(self.password.as_str()));
                     m.insert("Content-Type".to_string(), Value::Str("application/json".into()));
                 m
             }));
@@ -2143,7 +2143,7 @@ impl Coinbaseexchange {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
         }
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2329,15 +2329,15 @@ impl Coinbaseexchange {
             request.insert("start".into(), self.iso8601(&Value::from(since)));
             if (until.is_none()) {
                 if (parsedTimeframe.is_some()) {
-                    let parsedTimeframeMilliseconds: Value = Value::from((if let Some(__l) = parsedTimeframe { Some(__l * 1000) } else { None }));
-                    if self.is_round_number((match (&(Value::from(since)), &(parsedTimeframeMilliseconds)) { (Value::Int(x), Value::Int(y)) if *y != 0 => Value::Int(x % y), (Value::Int(x), Value::Float(y)) if *y != 0.0 => Value::Float(*x as f64 % *y), (Value::Float(x), Value::Int(y)) if *y != 0 => Value::Float(*x % *y as f64), (Value::Float(x),
+                    let parsedTimeframeMilliseconds: Option<i64> = (if let Some(__l) = parsedTimeframe { Some(__l * 1000) } else { None });
+                    if self.is_round_number((match (&(Value::from(since)), &(Value::from(parsedTimeframeMilliseconds))) { (Value::Int(x), Value::Int(y)) if *y != 0 => Value::Int(x % y), (Value::Int(x), Value::Float(y)) if *y != 0.0 => Value::Float(*x as f64 % *y), (Value::Float(x), Value::Int(y)) if *y != 0 => Value::Float(*x % *y as f64), (Value::Float(x),
                         Value::Float(y)) if *y != 0.0 => Value::Float(x % y), _ => Value::Null })).as_bool() == Some(true) {
-                        request.insert("end".into(), self.iso8601(self.sum(&[(match (&(((match (&(Value::from(cappedLimit)), &(parsedTimeframeMilliseconds)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64),
-                            (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null }))), &(parsedTimeframeMilliseconds)) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
+                        request.insert("end".into(), self.iso8601(self.sum(&[(match (&(((match (&(Value::from(cappedLimit)), &(Value::from(parsedTimeframeMilliseconds))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64),
+                            (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null }))), &(Value::from(parsedTimeframeMilliseconds))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
                             Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), Value::from(since)])));
                     }  else {
-                        request.insert("end".into(), self.iso8601(self.sum(&[(match (&(Value::from(cappedLimit)), &(parsedTimeframeMilliseconds)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
-                            Value::Float(y)) => Value::Float(x * y), _ => Value::Null }), Value::from(since)])));
+                        request.insert("end".into(), self.iso8601(self.sum(&[(match (&(Value::from(cappedLimit)), &(Value::from(parsedTimeframeMilliseconds))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64),
+                            (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null }), Value::from(since)])));
                     }
                 }
             }  else {
@@ -2536,7 +2536,7 @@ impl Coinbaseexchange {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchOpenOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchOpenOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -2878,23 +2878,22 @@ impl Coinbaseexchange {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
         // https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccountledger
-        if (code == Value::Null) {
+        if (code.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchLedger() requires a code param")));
         }
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         self.load_accounts(&[]).await;
-        let mut currency: crate::types::Currency = self.currency(code.as_str());
+        let mut currency: crate::types::Currency = self.currency(code);
         let accountsByCurrencyCode: crate::value::Dict = self.index_by(self.accounts.clone(), Value::Str("code".into()));
-        let account: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = accountsByCurrencyCode.get(code.as_str().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
+        let account: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = accountsByCurrencyCode.get(code.unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (account.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchLedger() could not find account id for ").into()), code)));
+            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchLedger() could not find account id for ").into()), code.unwrap_or("null"))));
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2922,7 +2921,7 @@ impl Coinbaseexchange {
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (entries.len() as i64) } {
             entriesWithCurrency.push(self.extend(entries.get(i as usize).cloned().unwrap_or(Value::Null), &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("currency".to_string(), code.clone());
+                    m.insert("currency".to_string(), Value::from(code));
                 m
             })]));
         }
@@ -2951,7 +2950,6 @@ impl Coinbaseexchange {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let code = get_arg(optional_args, 0, Value::Null);
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 3);
@@ -2962,12 +2960,12 @@ impl Coinbaseexchange {
         let mut currency: Option<crate::types::Currency> = None;
         let mut id: Option<String> = self.safe_string_k_opt(&params, "id", &[]); // account id
         if (id.is_none()) {
-            if (code != Value::Null) {
-                currency = Some(self.currency(code.as_str()));
+            if (code.is_some()) {
+                currency = Some(self.currency(code));
                 let accountsByCurrencyCode: crate::value::Dict = self.index_by(self.accounts.clone(), Value::Str("code".into()));
-                let account: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = accountsByCurrencyCode.get(code.as_str().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
+                let account: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = accountsByCurrencyCode.get(code.unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
                 if (account.is_none()) {
-                    panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchDepositsWithdrawals() could not find account id for ").into()), code)));
+                    panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchDepositsWithdrawals() could not find account id for ").into()), code.unwrap_or("null"))));
                 }
                 id = self.safe_string_k_opt(&account, "id", &[]);
             }
@@ -3069,7 +3067,7 @@ impl Coinbaseexchange {
                     let m = indexmap::IndexMap::new();
                     m
                 }), &[crate::value::KeyRead::read(&&transferRows, &Value::Int(i))]);
-                std::sync::Arc::make_mut(&mut row).insert("currency".into(), code.clone());
+                std::sync::Arc::make_mut(&mut row).insert("currency".into(), Value::from(code));
                 if let Some(__a) = &mut response { std::sync::Arc::make_mut(__a).push(Value::Dict(row)); };
             }
             }

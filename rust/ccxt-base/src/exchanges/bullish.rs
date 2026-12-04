@@ -1033,7 +1033,7 @@ impl crate::exchange::DerivedExchange for Bullish {
         let __api_empty = Vec::new();
         let api = api.as_array().unwrap_or(&__api_empty);
         let apiName: Option<&str> = api.get(0).and_then(Value::as_str);
-        let mut requestHeaders: Value = Value::Null;
+        let mut requestHeaders: Option<crate::value::Dict> = None;
         let mut requestBody: Option<String> = None;
         let request: crate::value::Dict = self.omit_t(&params, self.extract_params(Value::from(path)), &[]);
         let endpoint: String = format!("{}{}", Value::Str("/".into()), self.implode_params(Value::from(path), &params));
@@ -1085,7 +1085,7 @@ impl crate::exchange::DerivedExchange for Bullish {
                 }
                 { let __d = &mut headers; std::sync::Arc::make_mut(__d).insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", self.token).into())); }
             }
-            requestHeaders = Value::from(&headers);
+            requestHeaders = Some(std::sync::Arc::clone(&headers));
         }
         if (method.as_str() == Some("GET")) {
             let mut query: String = self.urlencode(&request, &[]);
@@ -1098,7 +1098,7 @@ impl crate::exchange::DerivedExchange for Bullish {
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
-        m.insert("headers".to_string(), requestHeaders);
+        m.insert("headers".to_string(), Value::from(&requestHeaders));
     m
 }));
 
@@ -1156,7 +1156,7 @@ impl crate::exchange_generated::ExchangeBase for Bullish {
                 "load_account" => self.load_account(&args[..].iter().collect::<Vec<_>>()).await,
                 "parse_account" => Value::Dict(self.parse_account(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_balance_for_single_currency" => self.parse_balance_for_single_currency(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, args.get(1).and_then(crate::Value::as_text).as_deref()),
-                "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_balance_list" => Value::Dict(self.parse_balance_list(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref())),
                 "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1169,7 +1169,7 @@ impl crate::exchange_generated::ExchangeBase for Bullish {
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "safe_deterministic_call" => self.safe_deterministic_call(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
+                "safe_deterministic_call" => self.safe_deterministic_call(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..]).await,
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_in" => self.sign_in(&args[..]).await,
                 "transfer" => crate::types::IntoRaw::into_raw(self.transfer(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -2169,7 +2169,7 @@ impl Bullish {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             let paramsPagination: crate::value::Dict = self.handle_pagination_params("fetchTrades", since, &[&Value::from(&paramsPaginate)]);
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -2237,7 +2237,7 @@ impl Bullish {
             let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
             if paginate {
                 let paramsPagination: crate::value::Dict = self.handle_pagination_params("fetchMyTrades", since, &[&Value::from(&paramsPaginate)]);
-                return self.fetch_paginated_call_dynamic(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::Int(100)]).await;
+                return self.fetch_paginated_call_dynamic("fetchMyTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::Int(100)]).await;
             }
             let paramsSinceAndUntil: crate::value::Dict = self.handle_since_and_until(since, &[&Value::from(&paramsPaginate)]);
             if (limit.is_some()) {
@@ -2347,7 +2347,7 @@ impl Bullish {
     }
 
 
-    pub async fn safe_deterministic_call(&mut self, mut method: Value, optional_args: &[Value]) -> Value {
+    pub async fn safe_deterministic_call(&mut self, method: &str, optional_args: &[Value]) -> Value {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
@@ -2356,22 +2356,22 @@ impl Bullish {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let maxRetriesparamsMaxRetriesVariable = self.handle_option_integer_and_params(params, method.clone(), Value::Str("maxRetries".into()), &[Value::Int(3)]);
+        let maxRetriesparamsMaxRetriesVariable = self.handle_option_integer_and_params(params, Value::from(method), Value::Str("maxRetries".into()), &[Value::Int(3)]);
         let maxRetries: Option<i64> = maxRetriesparamsMaxRetriesVariable.0;
         let paramsMaxRetries: crate::value::Dict = maxRetriesparamsMaxRetriesVariable.1;
-        if (method.as_str() != Some("fetchOHLCV")) && (method.as_str() != Some("fetchFundingRateHistory")) && (method.as_str() != Some("fetchTrades")) {
+        if (method != "fetchOHLCV") && (method != "fetchFundingRateHistory") && (method != "fetchTrades") {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " safeDeterministicCall() does not support the ").into()), method).into()), " method")));
         }
         let mut errors: i64 = 0;
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsMaxRetries, Value::Str("until".into()), &[]);
         while Some(errors) <= maxRetries {
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-                if (method.as_str() == Some("fetchOHLCV")) {
+                if (method == "fetchOHLCV") {
                     if (symbol == Value::Null) {
                         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " market() requires a symbol argument")));
                     }
                     return crate::types::IntoRaw::into_raw(self.fetch_ohlcv(symbol.as_str().unwrap_or_default(), timeframe.as_str(), since.as_i64(), limit.as_i64(), Value::from(&paramsOmitted)).await);
-                }  else if (method.as_str() == Some("fetchFundingRateHistory")) {
+                }  else if (method == "fetchFundingRateHistory") {
                     return crate::types::IntoRaw::into_raw(self.fetch_funding_rate_history(symbol.as_str(), since.as_i64(), limit.as_i64(), Value::from(&paramsOmitted)).await);
                 }  else {
                     if (symbol == Value::Null) {
@@ -2431,14 +2431,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if paginate {
             return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit, timeframe.as_str(), &[&Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
-        let mut request: indexmap::IndexMap<String, Value> = ({
+        let mut request: crate::value::Dict = std::sync::Arc::new(({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
                 m.insert("timeBucket".to_string(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
                 m.insert("_pageSize".to_string(), Value::from(maxLimit));
             m
-        });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::new(request.clone()), &paramsPaginate, &[]);
+        }));
+        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::clone(&request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let untilParam: Option<i64> = self.safe_integer_k(&requestUntil, "createdAtDatetime[lte]", &[]).as_i64();
@@ -2459,9 +2459,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }  else if (untilParam.is_none()) {
             until = (if let Some(__m0) = startTime { Some((__m0 + maxDelta)) } else { None });
         }
-        request.insert("createdAtDatetime[gte]".into(), self.iso8601(startTime));
-        request.insert("createdAtDatetime[lte]".into(), self.iso8601(until));
-        let __ws_arg_6 = self.extend(Value::Map(request), &[&paramsUntil]);
+        std::sync::Arc::make_mut(&mut request).insert("createdAtDatetime[gte]".into(), self.iso8601(startTime));
+        std::sync::Arc::make_mut(&mut request).insert("createdAtDatetime[lte]".into(), self.iso8601(until));
+        let __ws_arg_6 = self.extend(Value::Dict(request), &[&paramsUntil]);
         let response: crate::value::List = self.public_get_v1_markets_symbol_candle(&[&__ws_arg_6]).await.unwrap_or_default();
         return Value::Arr(self.parse_ohlc_vs(self.to_array(&response), Some(&market), &[timeframe, Value::from(since), Value::from(limit)]));
         Value::Null
@@ -2502,7 +2502,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             let paramsPagination: crate::value::Dict = self.handle_pagination_params("fetchFundingRateHistory", since, &[&Value::from(&paramsPaginate)]);
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if !(market).swap {
@@ -2592,7 +2592,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let paginate: bool = self.safe_bool_k_opt(&params, "paginate", &[Value::Bool(false)]).unwrap_or(false);
         if paginate {
             let paramsPagination: crate::value::Dict = self.handle_pagination_params("fetchOrders", since, &[&params]);
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::Int(100)]).await;
+            return self.fetch_paginated_call_dynamic("fetchOrders", &[&symbol, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::Int(100)]).await;
         }
         let mut market: Option<crate::types::Market> = None;
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -3203,21 +3203,21 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         self.handle_token(&[]).await;
-        let mut request: indexmap::IndexMap<String, Value> = ({
+        let mut request: crate::value::Dict = std::sync::Arc::new(({
             let m = indexmap::IndexMap::new();
             m
-        });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::new(request.clone()), params, &[]);
+        }));
+        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::clone(&request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let until: Option<i64> = self.safe_integer_k(&requestUntil, "createdAtDatetime[lte]", &[]).as_i64();
         if (until.is_some()) {
-            request.insert("createdAtDatetime[lte]".into(), self.iso8601(until));
+            std::sync::Arc::make_mut(&mut request).insert("createdAtDatetime[lte]".into(), self.iso8601(until));
         }
         if (since.is_some()) {
-            request.insert("createdAtDatetime[gte]".into(), self.iso8601(&Value::from(since)));
+            std::sync::Arc::make_mut(&mut request).insert("createdAtDatetime[gte]".into(), self.iso8601(&Value::from(since)));
         }
-        let __ws_arg_19 = self.extend(Value::Map(request), &[&paramsUntil]);
+        let __ws_arg_19 = self.extend(Value::Dict(request), &[&paramsUntil]);
         let response: crate::value::Dict = self.private_get_v1_wallets_transactions(&[&__ws_arg_19]).await.unwrap_or_default();
         //
         //     {
@@ -3530,7 +3530,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }  else {
             let __ws_arg_24 = self.extend(Value::Map(request), &[&params]);
             let response: crate::value::List = self.private_get_v1_accounts_asset(&[&__ws_arg_24]).await.unwrap_or_default();
-            return Value::Dict(self.parse_balance_list(&response));
+            return Value::Dict(self.parse_balance_list(Some(&response)));
         }
         Value::Null
         }).await?))
@@ -3551,14 +3551,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     Value::Null
 }
 
-    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {
-        let response: Value = response.into();
+    pub fn parse_balance_list(&self, response: Option<&crate::value::List>) -> crate::value::Dict {
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
+                m.insert("info".to_string(), response.map_or(Value::Null, Value::from));
             m
         });
-        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response.map_or(Value::Null, Value::from)));
         {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
@@ -3655,7 +3654,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             let paramsPagination: crate::value::Dict = self.handle_pagination_params("fetchTransfers", since, &[&Value::from(&paramsPaginate)]);
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTransfers".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTransfers", &[&code, &Value::from(since), &Value::from(limit), &Value::Dict(paramsPagination), &Value::from(maxLimit)]).await;
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3783,15 +3782,15 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         self.handle_token(&[]).await;
         let tradingAccountId: Option<String> = self.load_account(&[&params]).await.as_str().map(str::to_owned);
         let mut currency: crate::types::Currency = self.currency(Some(code));
-        let mut request: indexmap::IndexMap<String, Value> = ({
+        let mut request: crate::value::Dict = std::sync::Arc::new(({
             let mut m = indexmap::IndexMap::new();
                 m.insert("assetSymbol".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("tradingAccountId".to_string(), tradingAccountId.map(Value::from).unwrap_or(Value::Null));
             m
-        });
+        }));
         let now: i64 = self.milliseconds();
         let mut startTimestamp: Option<i64> = since;
-        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::new(request.clone()), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::clone(&request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut until: Option<i64> = self.safe_integer_k(&requestUntil, "createdAtDatetime[lte]", &[]).as_i64();
@@ -3802,9 +3801,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (until.is_none()) {
             until = Some(now);
         }
-        request.insert("createdAtDatetime[gte]".into(), self.iso8601(startTimestamp));
-        request.insert("createdAtDatetime[lte]".into(), self.iso8601(until));
-        let __ws_arg_29 = self.extend(Value::Map(request), &[&paramsUntil]);
+        std::sync::Arc::make_mut(&mut request).insert("createdAtDatetime[gte]".into(), self.iso8601(startTimestamp));
+        std::sync::Arc::make_mut(&mut request).insert("createdAtDatetime[lte]".into(), self.iso8601(until));
+        let __ws_arg_29 = self.extend(Value::Dict(request), &[&paramsUntil]);
         let response: crate::value::List = self.private_get_v1_history_borrow_interest(&[&__ws_arg_29]).await.unwrap_or_default();
         return self.parse_borrow_rate_history(&response, Value::from(code), Value::from(since), Value::from(limit));
 }

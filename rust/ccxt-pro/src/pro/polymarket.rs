@@ -518,7 +518,7 @@ impl Polymarket {
     let m = indexmap::IndexMap::new();
     m
 }), &params, &Value::from(&messageHashes)]);
-        let newTicker: Value = self.watch_multiple(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await;
+        let newTicker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -526,7 +526,7 @@ impl Polymarket {
             });
             let newTickerSymbol: Option<String> = self.safe_string_k_opt(&newTicker, "symbol", &[]);
             if (newTickerSymbol.is_some()) {
-                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), newTicker);
+                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&newTicker));
             }
             return Value::Map(result);
         }
@@ -614,7 +614,7 @@ impl Polymarket {
     let m = indexmap::IndexMap::new();
     m
 }), &params, &Value::from(&messageHashes)]);
-        let ticker: Value = self.watch_multiple(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await;
+        let ticker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -622,7 +622,7 @@ impl Polymarket {
             });
             let tickerSymbol: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
             if (tickerSymbol.is_some()) {
-                result.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), ticker);
+                result.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&ticker));
             }
             return Value::Map(result);
         }
@@ -1597,19 +1597,19 @@ impl Polymarket {
                                 let mut i: i64 = 0;
                 let mut __for_first_12: bool = true;
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (messageHashes.len() as i64) } {
-                let messageHash: Value = messageHashes.get(i as usize).cloned().unwrap_or(Value::Null);
-                __ch.reject(error.clone(), &messageHash);
+                let messageHash: Option<String> = messageHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                __ch.reject(error.clone(), messageHash.as_deref());
                 // clearing the awaited hash lets a later call resend, and a
                 // failed subscribe must also clear the shared hash the base
                 // watch registered - a failed unsubscribe keeps the live
                 // subscription untouched instead
-                if (__ch.has_subscription(&messageHash)) {
-                    __ch.remove_subscription(&messageHash);
+                if (__ch.has_subscription(messageHash.as_deref())) {
+                    __ch.remove_subscription(messageHash.as_deref());
                 }
                 if (action.as_deref() == Some("sub")) {
-                    let subMessageHash: Value = subMessageHashes.get(i as usize).cloned().unwrap_or(Value::Null);
-                    if (__ch.has_subscription(&subMessageHash)) {
-                        __ch.remove_subscription(&subMessageHash);
+                    let subMessageHash: Option<String> = subMessageHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                    if (__ch.has_subscription(subMessageHash.as_deref())) {
+                        __ch.remove_subscription(subMessageHash.as_deref());
                     }
                 }
             }

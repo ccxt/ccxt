@@ -291,11 +291,11 @@ impl Bithumb {
         if isGenerationTwo && (symbolsLength == 0) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchTickers() requires symbols for the generation 2 API")));
         }
-        let mut symbolsResolved: Value = Value::from(&self.symbols);
+        let mut symbolsResolved: Option<crate::value::List> = Some(std::sync::Arc::clone(&self.symbols));
         if (symbolsNormalized.is_some()) {
-            symbolsResolved = symbolsNormalized.map_or(Value::Null, Value::Arr);
+            symbolsResolved = symbolsNormalized;
         }
-        let symbolsLengthDefined: i64 = symbolsResolved.len() as i64;
+        let symbolsLengthDefined: i64 = symbolsResolved.as_deref().map_or(0, Vec::len) as i64;
         let urlsApi: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&urlsApi, "ws");
         let url: String = (if isGenerationTwo { self.safe_string_k(&wsUrls, "publicGen2", &[Value::Str("".into())]).as_str().unwrap_or("").to_string() } else { self.safe_string_k(&wsUrls, "public", &[Value::Str("".into())]).as_str().unwrap_or("").to_string() });
@@ -305,7 +305,7 @@ impl Bithumb {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < symbolsLengthDefined } {
-            let symbol: Option<String> = symbolsResolved.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let symbol: Option<String> = symbolsResolved.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let mut streamMarketId: Option<String> = None;
             if isGenerationTwo {
@@ -352,7 +352,7 @@ impl Bithumb {
             }
             return Value::Map(result);
         }
-        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), symbolsResolved));
+        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), Value::from(&symbolsResolved)));
         Value::Null
         }).await?))
     }
@@ -508,7 +508,7 @@ impl Bithumb {
         //
         let code: Option<String> = self.safe_string_k_opt(&ticker, "code", &[]);
         if (code.is_some()) {
-            let __ws_arg_1 = self.extend(ticker.clone(), &[Value::Map({
+            let __ws_arg_1 = self.extend(&ticker, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("market".to_string(), self.safe_string_k(&ticker, "market", &[code.map(Value::from).unwrap_or(Value::Null)]));
     m
@@ -1050,13 +1050,13 @@ impl Bithumb {
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&urlsApi, "ws");
         let url: String = self.safe_string_k(&wsUrls, "privateGen2", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = "myAsset".to_string();
-        let request: crate::value::List = self.build_gen2_subscription_request(messageHash.clone().as_str(), Value::Map({
+        let request: crate::value::List = self.build_gen2_subscription_request(messageHash.as_str(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::from(messageHash.as_str()));
     m
 }));
-        let balance: Value = self.watch(url.as_str(), &messageHash[..], Value::Arr(request), &messageHash[..], Value::Null).await;
-        return balance;
+        let balance: crate::value::Dict = self.watch_dict(url.as_str(), &messageHash[..], Value::Arr(request), &messageHash[..], Value::Null).await;
+        return Value::from(&balance);
         Value::Null
         }).await?))
     }
@@ -1226,7 +1226,7 @@ impl Bithumb {
         let url: String = self.safe_string_k(&wsUrls, "privateGen2", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let mut messageHash: String = "myOrder".to_string();
         let codes: crate::value::List = self.safe_list_k_t(&params, "codes");
-        let request: crate::value::List = self.build_gen2_subscription_request(messageHash.clone().as_str(), Value::Map({
+        let request: crate::value::List = self.build_gen2_subscription_request(messageHash.as_str(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::from(messageHash.as_str()));
         m.insert("codes".to_string(), Value::Arr(codes));
@@ -1235,8 +1235,8 @@ impl Bithumb {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
-            messageHash = format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), Value::from((market).symbol.as_str()));
+            symbolResolved = Some((market).symbol);
+            messageHash = format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), Value::from(symbolResolved.as_deref()));
         }
         let mut orders: Option<crate::pro::cache::Cache> = self.watch(url.as_str(), &messageHash[..], Value::Arr(request), &messageHash[..], Value::Null).await.into();
         let mut limitResolved: Option<i64> = limit;

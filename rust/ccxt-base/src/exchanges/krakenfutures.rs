@@ -2280,7 +2280,7 @@ impl Krakenfutures {
             }
             // swap == perpetual
             let mut settle: Option<String> = None;
-            let mut settleId: Option<String> = None;
+            let mut settleId: Option<&str> = None;
             let cvtp: Option<String> = self.safe_string_k_opt(&market, "contractValueTradePrecision", &[]);
             let amountPrecision: Option<f64> = self.parse_number(self.integer_precision_to_amount(cvtp.map(Value::from).unwrap_or(Value::Null)), &[]).as_f64();
             let pricePrecision: Option<f64> = self.safe_number_k(&market, "tickSize", &[]).as_f64();
@@ -2290,11 +2290,11 @@ impl Krakenfutures {
                 let exchangeType: Option<String> = self.safe_string_k_opt(&market, "type", &[]);
                 if (exchangeType.as_deref() == Some("futures_inverse")) {
                     settle = base.clone();
-                    settleId = Some(baseId.clone());
+                    settleId = Some(baseId.as_str());
                     inverse = Some(true);
                 }  else {
                     settle = quote.clone();
-                    settleId = Some(quoteId.clone());
+                    settleId = Some(quoteId.as_str());
                     inverse = Some(false);
                 }
                 linear = Some(!(inverse == Some(true)));
@@ -2310,9 +2310,9 @@ impl Krakenfutures {
                     m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
                     m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
                     m.insert("settle".to_string(), settle.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("baseId".to_string(), Value::from(baseId));
-                    m.insert("quoteId".to_string(), Value::from(quoteId));
-                    m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
+                    m.insert("baseId".to_string(), Value::from(baseId.as_str()));
+                    m.insert("quoteId".to_string(), Value::from(quoteId.as_str()));
+                    m.insert("settleId".to_string(), Value::from(settleId));
                     m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
                     m.insert("spot".to_string(), Value::Bool(false));
                     m.insert("margin".to_string(), Value::Bool(false));
@@ -2851,7 +2851,7 @@ impl Krakenfutures {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
+            return self.fetch_paginated_call_dynamic("fetchTrades", &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate)]).await;
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({

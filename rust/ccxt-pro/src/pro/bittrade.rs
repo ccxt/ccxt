@@ -212,7 +212,7 @@ impl Bittrade {
         })]).as_map().cloned().unwrap_or_default();
         let hostname: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("hostname".to_string(), self.hostname.clone());
+                m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
             m
         });
         let url: String = self.implode_params(apiWsUrls.get("public").cloned().unwrap_or(Value::Null), Value::Map(hostname));
@@ -314,7 +314,7 @@ impl Bittrade {
         })]).as_map().cloned().unwrap_or_default();
         let hostname: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("hostname".to_string(), self.hostname.clone());
+                m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
             m
         });
         let url: String = self.implode_params(apiWsUrls.get("public").cloned().unwrap_or(Value::Null), Value::Map(hostname));
@@ -436,7 +436,7 @@ impl Bittrade {
         })]).as_map().cloned().unwrap_or_default();
         let hostname: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("hostname".to_string(), self.hostname.clone());
+                m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
             m
         });
         let url: String = self.implode_params(apiWsUrls.get("public").cloned().unwrap_or(Value::Null), Value::Map(hostname));
@@ -546,7 +546,7 @@ impl Bittrade {
         })]).as_map().cloned().unwrap_or_default();
         let hostname: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("hostname".to_string(), self.hostname.clone());
+                m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
             m
         });
         let url: String = self.implode_params(apiWsUrls.get("public").cloned().unwrap_or(Value::Null), Value::Map(hostname));
@@ -642,7 +642,7 @@ impl Bittrade {
             })]).as_map().cloned().unwrap_or_default();
             let hostname: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("hostname".to_string(), self.hostname.clone());
+                    m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
                 m
             });
             let url: String = self.implode_params(apiWsUrls.get("public").cloned().unwrap_or(Value::Null), Value::Map(hostname));
@@ -926,7 +926,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 });
                 match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
                     let messageHash: Option<String> = self.safe_string_k_opt(&subscription, "messageHash", &[]);
-                    client.reject(e.clone(), messageHash.as_deref());
+                    client.reject(&e, messageHash.as_deref());
                     client.reject(e, id.as_deref());
                     if (client.has_subscription(id.as_deref())) {
                         client.remove_subscription(id.as_deref());

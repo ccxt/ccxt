@@ -75,7 +75,7 @@ impl crate::exchange_generated::ExchangeBase for Backpack {
                 "parse_ws_rfq_order" => self.parse_ws_rfq_order(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_ws_ticker" => Value::Dict(self.parse_ws_ticker(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_trade" => Value::Dict(self.parse_ws_trade(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "prepare_ws_stock_params" => Value::Dict(self.prepare_ws_stock_params(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)).await),
+                "prepare_ws_stock_params" => Value::Dict(self.prepare_ws_stock_params(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()).await),
                 "subscribe_ws_tickers" => self.subscribe_ws_tickers(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "un_watch_balance" => self.un_watch_balance(&args[..].iter().collect::<Vec<_>>()).await,
                 "un_watch_bids_asks" => crate::types::IntoRaw::into_raw(self.un_watch_bids_asks(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
@@ -255,9 +255,8 @@ impl Backpack {
  * @param {object} params exchange-specific parameters
  * @returns {object} local parameters with the validated stock selector
  */
-    pub async fn prepare_ws_stock_params(&mut self, methodName: &str, params: impl Into<crate::Value>) -> crate::value::Dict {
-        let params: Value = params.into();
-        let stockqueryVariable = self.handle_option_bool_and_params(params, Value::from(methodName), Value::Str("stock".into()), &[]);
+    pub async fn prepare_ws_stock_params(&mut self, methodName: &str, params: Option<&crate::value::Dict>) -> crate::value::Dict {
+        let stockqueryVariable = self.handle_option_bool_and_params(Value::from(params), Value::from(methodName), Value::Str("stock".into()), &[]);
         let mut stock: Option<bool> = stockqueryVariable.0;
         let query: crate::value::Dict = stockqueryVariable.1;
         if (self.markets.is_none()) {
@@ -289,7 +288,7 @@ impl Backpack {
         if (market.is_none()) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName).into()), "() requires a market")));
         }
-        self.parent.handle_stock_params(methodName.as_str().unwrap_or_default(), Value::Dict(std::sync::Arc::clone(params)), market);
+        self.parent.handle_stock_params(methodName.as_str().unwrap_or_default(), Some(params), market);
         let source: Option<String> = self.safe_string_k_opt(&params, "source", &[&Value::Str("Venue".into())]);
         if (source.as_deref() == Some("External")) || (self.safe_string_k(&market, "executionModel", &[]).as_str() == Some("rfq")) || (self.safe_string_k(crate::value::KeyRead::key_read(&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName).into()), "() requires a venue order-book market; provider and RFQ streams are not documented for this method")));
@@ -320,7 +319,7 @@ impl Backpack {
 }));
         let mut bidAsk = get_arg(optional_args, 2, Value::Bool(false));
         let unwatch: bool = optional_args.get(3).copied().and_then(Value::as_bool).unwrap_or(false);
-        let query: crate::value::Dict = self.prepare_ws_stock_params(methodName, params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params(methodName, <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         let stock: bool = self.safe_bool_k_opt(&query, "stock", &[Value::Bool(false)]).unwrap_or(false);
         let explicitSource: Option<String> = self.safe_string_k_opt(&query, "source", &[]);
         let channel: Option<String> = self.safe_string_k_opt(&query, "channel", &[]);
@@ -342,7 +341,7 @@ impl Backpack {
             if (symbols == Value::Null) && (stock || (explicitSource.as_deref() == Some("External")) || (channel.is_some())) && ((market).stock.map(Value::Bool).unwrap_or_default().as_bool() != Some(true)) {
                 continue;
             }
-            let marketStockmarketParamsVariable = self.parent.handle_stock_params(methodName, &query, Some(&market));
+            let marketStockmarketParamsVariable = self.parent.handle_stock_params(methodName, Some(&query), Some(&market));
             let mut marketStock: Option<bool> = marketStockmarketParamsVariable.0;
             let marketParams: crate::value::Dict = marketStockmarketParamsVariable.1;
             let isRfq: bool = self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ");
@@ -356,7 +355,7 @@ impl Backpack {
                     m.insert("source".to_string(), Value::from(source.as_deref()));
                 m
             })]);
-            let request: crate::value::Dict = self.parent.stock_data_request(methodName, &requestParams, Some(&market));
+            let request: crate::value::Dict = self.parent.stock_data_request(methodName, Some(&requestParams), Some(&market));
             let tickerSymbol: String = self.safe_string_k(&request, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut topic: String = format!("{}{}", "ticker.", tickerSymbol);
             if (channel.is_some()) {
@@ -391,12 +390,9 @@ impl Backpack {
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", kind, ":").into()), symbol).into()), "@").into()), topic);
             let subscriptionKey: String = format!("{}{}", "marketData:", topic);
-            let mut subscriptions: Value = self.safe_dict(&(client).subscriptions, Value::from(subscriptionKey.as_str()), &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]);
+            let mut subscriptions: crate::value::Dict = self.safe_dict_or(&(client).subscriptions, Value::from(subscriptionKey.as_str()), &Value::Null);
             if unwatch {
-                subscriptions = self.omit(subscriptions, Value::from(messageHash.as_str()), &[]);
+                subscriptions = self.omit_t(&subscriptions, Value::from(messageHash.as_str()), &[]);
                 let unsubHash: String = format!("{}{}", "unsubscribe:", messageHash);
                 self.clean_unsubscription(&client.as_value(), Value::from(messageHash.as_str()), Value::from(unsubHash), &[]);
                 if bidAsk.as_bool() == Some(true) {
@@ -415,14 +411,14 @@ impl Backpack {
         m.insert("bidAsk".to_string(), bidAsk.clone());
     m
 }));
-                subscriptions = self.extend(subscriptions, &[Value::Map(added)]);
+                subscriptions = self.extend_t(&subscriptions, &[Value::Map(added)]);
                 messageHashes.push(Value::from(messageHash.as_str()));
             }
-            client.add_subscription(subscriptionKey.as_str(), subscriptions.clone());
+            client.add_subscription(subscriptionKey.as_str(), Value::from(&subscriptions));
             let remaining: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
-            }), &[&subscriptions]);
+            }), &[&Value::from(&subscriptions)]);
             let subscriptionHashes: Vec<Value> = Value::Array(remaining.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             let subscriptionsLength: i64 = subscriptionHashes.len() as i64;
             if !unwatch || (subscriptionsLength == 0) {
@@ -1058,7 +1054,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCV", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCV", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         let result: crate::types::OHLCVsBySymbol = (match self.watch_ohlcv_for_symbols(vec![vec![symbol.to_string(), timeframe.to_string()]], since, limit, Value::Dict(query)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
 
         return crate::value::KeyRead::read(&&result, &symbol).as_map().and_then(|__m| timeframe.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
@@ -1090,7 +1086,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCV", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCV", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         return crate::types::IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols(vec![vec![symbol.to_string(), timeframe.to_string()]], Value::Dict(query)).await);
         Value::Null
         }).await?))
@@ -1124,7 +1120,7 @@ impl Backpack {
 }));
         let __symbolsAndTimeframes_empty = Vec::new();
         let symbolsAndTimeframes = symbolsAndTimeframes.as_array().unwrap_or(&__symbolsAndTimeframes_empty);
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCVForSymbols", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCVForSymbols", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         let symbolsLength: i64 = symbolsAndTimeframes.len() as i64;
         if (symbolsLength == 0) || !(matches!(&symbolsAndTimeframes.get(0).cloned().unwrap_or(Value::Null), Value::Arr(_))) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")));
@@ -1149,14 +1145,14 @@ impl Backpack {
         }
         let symboltimeframecandlesVariable: Vec<Value> = self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[])]).await.as_array().cloned().unwrap_or_default();
         let symbol: Option<String> = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
-        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let timeframe: Option<String> = symboltimeframecandlesVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol.map(Value::from).unwrap_or(Value::Null), timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(symbol.map(Value::from).unwrap_or(Value::Null), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -1185,7 +1181,7 @@ impl Backpack {
 }));
         let __symbolsAndTimeframes_empty = Vec::new();
         let symbolsAndTimeframes = symbolsAndTimeframes.as_array().unwrap_or(&__symbolsAndTimeframes_empty);
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCVForSymbols", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCVForSymbols", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         let symbolsLength: i64 = symbolsAndTimeframes.len() as i64;
         if (symbolsLength == 0) || !(matches!(&symbolsAndTimeframes.get(0).cloned().unwrap_or(Value::Null), Value::Arr(_))) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")));
@@ -1285,7 +1281,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTrades", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         return crate::types::IntoRaw::into_raw(self.watch_trades_for_symbols(vec![symbol.to_string()], since, limit, Value::Dict(query)).await);
         Value::Null
         }).await?))
@@ -1313,7 +1309,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTrades", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTrades", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         return crate::types::IntoRaw::into_raw(self.un_watch_trades_for_symbols(vec![symbol.to_string()], Value::Dict(query)).await);
         Value::Null
         }).await?))
@@ -1345,7 +1341,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTradesForSymbols", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTradesForSymbols", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1402,7 +1398,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTradesForSymbols", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchTradesForSymbols", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1553,7 +1549,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBook", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBook", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         return crate::types::IntoRaw::into_raw(self.watch_order_book_for_symbols(vec![symbol.to_string()], limit, Value::Dict(query)).await);
         Value::Null
         }).await?))
@@ -1584,7 +1580,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBookForSymbols", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBookForSymbols", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1635,7 +1631,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBook", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBook", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         return crate::types::IntoRaw::into_raw(self.un_watch_order_book_for_symbols(vec![symbol.to_string()], Value::Dict(query)).await);
         Value::Null
         }).await?))
@@ -1663,7 +1659,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBookForSymbols", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrderBookForSymbols", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1825,14 +1821,14 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrders", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            self.parent.handle_stock_params("watchOrders", &query, market.as_ref());
+            self.parent.handle_stock_params("watchOrders", Some(&query), market.as_ref());
         }
         let symbolResolved: Option<String> = (if (market.is_some()) { self.safe_string_k_opt(&market, "symbol", &[]) } else { symbol.as_str().map(str::to_owned) });
         let mut topic: String = "account.orderUpdate".to_string();
@@ -1855,7 +1851,7 @@ impl Backpack {
         }
         let filtered: crate::value::List = self.filter_by_symbol_since_limit(&orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]);
         if self.safe_bool_k_opt(&query, "stock", &[Value::Bool(false)]).unwrap_or(false) {
-            return Value::Arr(self.parent.filter_stock_structures(&filtered));
+            return Value::Arr(self.parent.filter_stock_structures(Some(&filtered)));
         }
         return Value::Arr(filtered);
         Value::Null
@@ -1883,14 +1879,14 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrders", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchOrders", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            self.parent.handle_stock_params("watchOrders", &query, market.as_ref());
+            self.parent.handle_stock_params("watchOrders", Some(&query), market.as_ref());
         }
         let mut topic: String = "account.orderUpdate".to_string();
         let mut messageHash: String = "unsubscribe:orders".to_string();
@@ -2021,7 +2017,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchBalance", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchBalance", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         let stock: bool = self.safe_bool_k_opt(&query, "stock", &[Value::Bool(false)]).unwrap_or(false);
         if stock && (self.safe_list_k(&self.options, "securities", &[]) == Value::Null) {
             self.parent.fetch_securities(&[]).await;
@@ -2073,7 +2069,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let query: crate::value::Dict = self.prepare_ws_stock_params("watchBalance", params).await;
+        let query: crate::value::Dict = self.prepare_ws_stock_params("watchBalance", <crate::value::Dict as crate::value::EndpointBody>::from_body(params).as_ref()).await;
         return self.watch_private(Value::from(vec![Value::Str("account.balanceUpdate".into())]), &[Value::Str("unsubscribe:balance".into())], &[self.omit(&query, Value::Str("stock".into()), &[]), Value::Bool(true)]).await;
 
     Value::Null
@@ -2107,21 +2103,18 @@ impl Backpack {
 }));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("wsBalanceAssets".into(), Value::Map(assets.clone())); }
         let response: crate::value::Dict = self.parse_balance(Value::Map(assets.clone()));
-        let mut parsed: Value = self.safe_dict(Value::Map({
+        let mut parsed: crate::value::Dict = self.safe_dict_or(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("balances".to_string(), Value::Dict(response));
             m
-        }), Value::Str("balances".into()), &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]);
+        }), Value::Str("balances".into()), &Value::Null);
         let microseconds: i64 = self.safe_integer_k(&data, "E", &[Value::Int(0)]).as_i64().unwrap_or(0);
         let timestamp: Option<i64> = self.parse_to_int(Value::Float(((microseconds as f64) / 1000.0)));
-        if let Value::Dict(__rda) = &mut parsed { std::sync::Arc::make_mut(__rda).insert("timestamp".to_string(), Value::from(timestamp)); }
-        if let Value::Dict(__rda) = &mut parsed { std::sync::Arc::make_mut(__rda).insert("datetime".to_string(), self.iso8601(timestamp)); }
-        if let Value::Dict(__d) = &mut parsed { std::sync::Arc::make_mut(__d).insert("info".into(), Value::Map(assets)); }
-        self.balance = if let Value::Dict(__m) = parsed.clone() { __m } else { Default::default() };
-        client.resolve(parsed, "balance");
+        { let __rda = &mut parsed; std::sync::Arc::make_mut(__rda).insert("timestamp".to_string(), Value::from(timestamp)); }
+        { let __rda = &mut parsed; std::sync::Arc::make_mut(__rda).insert("datetime".to_string(), self.iso8601(timestamp)); }
+        { let __d = &mut parsed; std::sync::Arc::make_mut(__d).insert("info".into(), Value::Map(assets)); }
+        self.balance = std::sync::Arc::clone(&parsed);
+        client.resolve(Value::from(&parsed), "balance");
         return Value::Bool(true);
 
     Value::Null

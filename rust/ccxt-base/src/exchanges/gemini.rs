@@ -788,7 +788,7 @@ impl crate::exchange::DerivedExchange for Gemini {
             // gemini rejects a nonce that is not greater than the previously used one (InvalidNonce)
             let nonceValue: i64 = self.incrementing_nonce();
             let nonce: Option<String> = self.number_to_string(Value::from(nonceValue));
-            let finalUrl: String = url.clone();
+            let finalUrl: &str = url.as_str();
             let request: crate::value::Dict = self.extend_t(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("request".to_string(), Value::from(finalUrl));
@@ -1984,7 +1984,7 @@ impl Gemini {
             //     ]
             let mut cell0: String = self.safe_string(&cells, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut marketIdRaw: String = cell0.replace("<td>", "");
-            let marketId: Value = Value::from(marketIdRaw.replace("*", ""));
+            let marketId: String = marketIdRaw.replace("*", "");
             // const base = this.safeCurrencyCode (baseId);
             let mut cell1: String = self.safe_string(&cells, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let minAmountString: String = cell1.replace("<td>", "");
@@ -1993,15 +1993,15 @@ impl Gemini {
             let mut cell2: String = self.safe_string(&cells, Value::Int(2), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let amountPrecisionString: String = cell2.replace("<td>", "");
             let amountPrecisionParts: crate::value::List = crate::value::List::new(amountPrecisionString.split(" ").map(Value::from).collect());
-            let idLength: i64 = marketId.len() as i64;
+            let idLength: i64 = marketId.chars().count() as i64;
             let startingIndex: i64 = (idLength - 3);
             let mut cell3: String = self.safe_string(&cells, Value::Int(3), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let pricePrecisionString: String = cell3.replace("<td>", "");
             let pricePrecisionParts: crate::value::List = crate::value::List::new(pricePrecisionString.split(" ").map(Value::from).collect());
-            let quoteId: Value = self.safe_string_lower(&pricePrecisionParts, Value::Int(1), &[(match (&(marketId), startingIndex, Some(idLength)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
+            let quoteId: Value = self.safe_string_lower(&pricePrecisionParts, Value::Int(1), &[(match (&(Value::from(marketId.as_str())), startingIndex, Some(idLength)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b,
                 __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null })]);
-            let baseId: Value = self.safe_string_lower(&amountPrecisionParts, Value::Int(1), &[marketId.as_str().zip(quoteId.as_str()).map(|(__s, __p)| Value::Str(__s.replace(__p, "").into())).unwrap_or_else(|| marketId.clone())]);
+            let baseId: Value = self.safe_string_lower(&amountPrecisionParts, Value::Int(1), &[Some(marketId.as_str()).zip(quoteId.as_str()).map(|(__s, __p)| Value::Str(__s.replace(__p, "").into())).unwrap_or_else(|| Value::from(marketId.as_str()))]);
             let base: Option<String> = self.safe_currency_code(baseId.as_str(), None);
             let quote: Option<String> = self.safe_currency_code(quoteId.as_str(), None);
             if (base.is_none()) || (quote.is_none()) {
@@ -2009,7 +2009,7 @@ impl Gemini {
             }
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("id".to_string(), marketId);
+                    m.insert("id".to_string(), Value::from(marketId.as_str()));
                     m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()));
                     m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
                     m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));

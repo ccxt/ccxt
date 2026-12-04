@@ -1154,7 +1154,7 @@ impl Zebpay {
         });
         if isSpot {
             response = self.public_spot_get_v2_system_status(&[&Value::from(&paramsMarketType)]).await;
-            data = response.clone().unwrap_or_default();
+            data = response.as_ref().map(std::sync::Arc::clone).unwrap_or_default();
         }  else {
             response = self.public_swap_get_v1_system_status(&[&Value::Dict(paramsMarketType)]).await;
             data = self.safe_dict_k_t(&response, "data");
@@ -1214,7 +1214,7 @@ impl Zebpay {
         });
         if isSpot {
             response = self.public_spot_get_v2_system_time(&[&Value::from(&paramsMarketType)]).await;
-            data = response.clone().unwrap_or_default();
+            data = response.as_ref().map(std::sync::Arc::clone).unwrap_or_default();
         }  else {
             response = self.public_swap_get_v1_system_time(&[&Value::Dict(paramsMarketType)]).await;
             data = self.safe_dict_k_t(&response, "data");

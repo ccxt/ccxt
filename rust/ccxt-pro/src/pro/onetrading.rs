@@ -1414,24 +1414,24 @@ impl Onetrading {
         let client: Value = self.safe_value(self.clients.clone(), Value::from(url.as_deref()), &[]);
         let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let mut type_var: String = "SUBSCRIBE".to_string();
-        let mut subscription: Value = Value::Map({
+        let mut subscription: Option<crate::value::Dict> = Some(std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
-        });
+        }));
         if (client != Value::Null) {
-            subscription = self.safe_dict(&__ch.subscriptions, Value::from(subscriptionHash.as_str()), &[]);
-            if (subscription != Value::Null) {
-                let ohlcvMarket: crate::value::Dict = (if let Value::Dict(__d) = &subscription { if let Some(Value::Dict(__m)) = __d.get(marketId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
+            subscription = self.safe_dict_or_o(&__ch.subscriptions, Value::from(subscriptionHash.as_str()), &Value::Null);
+            if (subscription.is_some()) {
+                let ohlcvMarket: crate::value::Dict = (if let Some(__d) = &subscription { if let Some(Value::Dict(__m)) = __d.get(marketId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 let marketSubscribed: bool = self.safe_bool_opt(&ohlcvMarket, timeframe, &[Value::Bool(false)]).unwrap_or(false);
                 if !marketSubscribed {
                     type_var = "UPDATE_SUBSCRIPTION".to_string();
                     __ch.add_subscription(&Value::from(subscriptionHash.as_str()), Value::Null);
                 }
             }  else {
-                subscription = Value::Map({
+                subscription = Some(std::sync::Arc::new({
                     let m = indexmap::IndexMap::new();
                     m
-                });
+                }));
             }
         }
         let mut marketTimeframes: indexmap::IndexMap<String, Value> = self.safe_dict(&subscription, Value::from(marketId.as_str()), &[Value::Map({
@@ -1444,12 +1444,12 @@ impl Onetrading {
             m
         });
         added.insert(marketId, Value::Map(marketTimeframes));
-        subscription = self.extend(subscription, &[Value::Map(added)]);
+        subscription = Some(self.extend_t(&subscription, &[Value::Map(added)]));
         let mut properties: Vec<Value> = Vec::new();
         let subscribed: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[&subscription]);
+        }), &[&Value::from(&subscription)]);
         let marketIds: Vec<Value> = Value::Array(subscribed.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
@@ -1488,7 +1488,7 @@ impl Onetrading {
             m
         });
         let __ws_arg_0 = self.deep_extend(Value::Map(request), &[params]);
-        let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_0, &Value::from(subscriptionHash.as_str()), subscription).await.into();
+        let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_0, &Value::from(subscriptionHash.as_str()), Value::from(&subscription)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = ohlcv.get_limit(Some(symbolValue.as_str()), limit);
@@ -1660,33 +1660,33 @@ impl Onetrading {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut marketIds: Value = Value::from(vec![]);
+        let mut marketIds: Option<crate::value::List> = Some(std::sync::Arc::new(vec![]));
         let numSymbols: i64 = symbols.len() as i64;
         if (numSymbols == 0) {
             let marketsById: Option<&crate::value::Dict> = self.markets_by_id.as_ref();
             if (marketsById.is_none()) {
                 return Value::from(vec![]);
             }
-            marketIds = Value::Array(marketsById.map(|__d| __d.as_ref()).into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect());
+            marketIds = Some(std::sync::Arc::new(marketsById.map(|__d| __d.as_ref()).into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()));
         }  else {
-            marketIds = self.market_ids(symbols.as_array()).map_or(Value::Null, Value::Arr);
+            marketIds = self.market_ids(symbols.as_array());
         }
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let client: Value = self.safe_value(self.clients.clone(), Value::from(url.as_deref()), &[]);
         let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let mut type_var: String = "SUBSCRIBE".to_string();
-        let mut subscription: Value = Value::Map({
+        let mut subscription: Option<crate::value::Dict> = Some(std::sync::Arc::new({
             let m = indexmap::IndexMap::new();
             m
-        });
+        }));
         if (client != Value::Null) {
-            subscription = self.safe_dict(&__ch.subscriptions, Value::from(subscriptionHash), &[]);
-            if (subscription != Value::Null) {
+            subscription = self.safe_dict_or_o(&__ch.subscriptions, Value::from(subscriptionHash), &Value::Null);
+            if (subscription.is_some()) {
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_9: bool = true;
-                    while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (marketIds.len() as i64) } {
-                    let marketId: Option<String> = marketIds.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                    while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (marketIds.as_deref().map_or(0, Vec::len) as i64) } {
+                    let marketId: Option<String> = marketIds.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     let marketSubscribed: bool = self.safe_bool_opt(&subscription, marketId.map(Value::from).unwrap_or(Value::Null), &[Value::Bool(false)]).unwrap_or(false);
                     if !marketSubscribed {
                         type_var = "UPDATE_SUBSCRIPTION".to_string();
@@ -1695,10 +1695,10 @@ impl Onetrading {
                 }
                 }
             }  else {
-                subscription = Value::Map({
+                subscription = Some(std::sync::Arc::new({
                     let m = indexmap::IndexMap::new();
                     m
-                });
+                }));
             }
         }
         let mut added: indexmap::IndexMap<String, Value> = ({
@@ -1708,17 +1708,17 @@ impl Onetrading {
         {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
-            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (marketIds.len() as i64) } {
-            let marketId: Option<String> = marketIds.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (marketIds.as_deref().map_or(0, Vec::len) as i64) } {
+            let marketId: Option<String> = marketIds.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             added.insert(marketId.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
         }
         }
-        subscription = self.extend(subscription, &[Value::Map(added)]);
+        subscription = Some(self.extend_t(&subscription, &[Value::Map(added)]));
         request.insert("type".into(), Value::from(type_var));
         let subscribed: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[&subscription]);
+        }), &[&Value::from(&subscription)]);
         let instrumentCodes: crate::value::List = std::sync::Arc::new(subscribed.keys().cloned().map(Value::from).collect());
         let __ws_arg_1 = self.safe_dict(self.safe_list(&*request, Value::Str("channels".into()), &[Value::from(vec![])]), Value::Int(0), &[Value::Map({
             let m = indexmap::IndexMap::new();
@@ -1731,7 +1731,7 @@ impl Onetrading {
         })]);
         request.insert("channels".into(), Value::from(vec![Value::Dict(channel)]));
         let __ws_arg_2 = self.deep_extend(Value::Map(request.clone()), &[params]);
-        return self.watch(url.as_deref(), messageHash, __ws_arg_2, &Value::from(subscriptionHash), subscription).await;
+        return self.watch(url.as_deref(), messageHash, __ws_arg_2, &Value::from(subscriptionHash), Value::from(&subscription)).await;
 
     Value::Null
 }

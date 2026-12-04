@@ -1170,7 +1170,6 @@ impl Hitbtc {
 }
 
     pub fn parse_ws_trades(&self, trades: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> Value {
-        let trades: Value = trades.into();
         let since = get_arg(optional_args, 0, Value::Null);
         let limit = get_arg(optional_args, 1, Value::Null);
         let params = get_arg(optional_args, 2, Value::Map({
@@ -1775,7 +1774,7 @@ impl Hitbtc {
         let marginModeparamsMarginModeVariable = self.handle_margin_mode_and_params(Value::Str("createOrder".into()), &[&Value::from(&paramsMarketType)]);
         let marginMode: Option<String> = marginModeparamsMarginModeVariable.0.as_str().map(str::to_owned);
         let paramsMarginMode: crate::value::Dict = marginModeparamsMarginModeVariable.1;
-        let orderRequestparamsValueVariable = self.parent.create_order_request((market).raw, marketType.as_deref().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Some(amount), price, marginMode.as_deref(), &[&Value::Dict(paramsMarginMode)]);
+        let orderRequestparamsValueVariable = self.parent.create_order_request(Some(&market), marketType.as_deref().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Some(amount), price, marginMode.as_deref(), &[&Value::Dict(paramsMarginMode)]);
         let orderRequest: crate::value::Dict = orderRequestparamsValueVariable.0;
         let paramsValue: crate::value::Dict = orderRequestparamsValueVariable.1;
         let request: crate::value::Dict = self.extend_t(orderRequest, &[&paramsValue]);
@@ -1974,7 +1973,7 @@ impl Hitbtc {
         // in that window invisible to the consumer forever (same class as
         // issue #26773); the free/used/total aggregates are rebuilt from the
         // merged currencies by safeBalance
-        let mut balance: crate::value::Dict = self.parent.parse_balance_list(&params);
+        let mut balance: crate::value::Dict = self.parent.parse_balance_list(Some(&params));
         if (self.balance.is_empty()) {
             self.balance = std::sync::Arc::new({
                 let m = indexmap::IndexMap::new();
@@ -2217,12 +2216,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let id: Option<String> = (match message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 if e.is_instance_of("AuthenticationError") {
                     let messageHash: String = "authenticated".to_string();
-                    __ch.reject(e.clone(), messageHash.as_str());
+                    __ch.reject(&e, messageHash.as_str());
                     if (__ch.has_subscription(messageHash.as_str())) {
                         __ch.remove_subscription(messageHash.as_str());
                     }
                 }  else {
-                    __ch.reject(e.clone(), id.as_deref()); // trade requests use the request id as the message hash
+                    __ch.reject(&e, id.as_deref()); // trade requests use the request id as the message hash
                 }
                 // subscriptions keep the request id, reject the futures waiting for a subscription refused by the exchange,
                 // authentication errors included: a private channel the api key has no access to is refused with 1003
@@ -2235,7 +2234,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     let subscriptionHash: Option<String> = subscriptionHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     let subscriptionId: Option<String> = self.safe_string_k_opt(__ch.get_subscription(subscriptionHash.as_deref()), "id", &[]);
                     if (subscriptionId.is_some()) && (subscriptionId == id) {
-                        __ch.reject(e.clone(), subscriptionHash.as_deref());
+                        __ch.reject(&e, subscriptionHash.as_deref());
                         __ch.remove_subscription(subscriptionHash.as_deref()); // so a retry sends the subscribe request again
                     }
                 }

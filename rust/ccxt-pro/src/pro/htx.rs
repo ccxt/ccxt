@@ -793,19 +793,19 @@ impl Htx {
         }
         let isLinearMarket: bool = (market).linear.map(Value::Bool).unwrap_or_default().as_bool() == Some(true);
         let url: Option<String> = self.get_url_by_market_type(Some((market).market_type.as_str()), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(true)]);
-        let mut method: Value = Value::Str("handle_order_book_subscription".into());
-        let mut paramsExtended: Value = Value::from(&params);
+        let mut method: Option<String> = Some("handle_order_book_subscription".to_string());
+        let mut paramsExtended: crate::value::Dict = std::sync::Arc::clone(&params);
         if !(market).spot {
-            paramsExtended = self.extend(params, &[Value::Map({
+            paramsExtended = self.extend_t(params, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("data_type".to_string(), Value::Str("incremental".into()));
                 m
             })]);
         }
         if !(market).spot {
-            method = Value::Null;
+            method = None;
         }
-        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe_public(url.as_deref(), symbolValue.as_deref(), Some(messageHash.as_str()), &[&method, &paramsExtended]).await.into();
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.subscribe_public(url.as_deref(), symbolValue.as_deref(), Some(messageHash.as_str()), &[&Value::from(&method), &Value::from(&paramsExtended)]).await.into();
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2070,7 +2070,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         let mut market: Value = Value::Null;
         let mut messageHash: String = "".to_string();
-        let hasMarket: bool = (!(self.is_empty(symbols.clone()).as_bool() == Some(true))) && (symbols != Value::Null);
+        let hasMarket: bool = (!(self.is_empty(&symbols).as_bool() == Some(true))) && (symbols != Value::Null);
         if hasMarket {
             market = crate::types::IntoRaw::into_raw(self.get_market_from_symbols(symbols.as_array()));
             messageHash = format!("{}{}", Value::Str("::".into()), Value::Str(symbols.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
@@ -2556,8 +2556,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let data: crate::value::List = message.key_list("data");
         let timestamp: Value = self.safe_integer_k(&data, "changeTime", &[(match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n),
             Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null })]);
-        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), timestamp.clone()); }
-        { let __be_tmp = self.iso8601(timestamp); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __be_tmp); } }
+        let __dt = self.iso8601(&timestamp);
+        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(timestamp)); }
+        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __dt); }
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), (match message.get("data") { Some(Value::Arr(__a)) => Value::from(__a), _ => Value::from(vec![]) })); }
         if (channel.is_some()) {
             // spot balance
@@ -2875,7 +2876,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let privateParts: crate::value::List = crate::value::List::new(ch.split("#").map(Value::from).collect());
         let privateType: String = self.safe_string(&privateParts, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if (privateType == "trade.clearing") {
-            self.handle_my_trade(client, <crate::value::Dict as crate::value::EndpointBody>::from_body(message.clone()).as_ref(), &[]);
+            self.handle_my_trade(client, (if let Value::Dict(__d) = message { Some(__d) } else { None }), &[]);
             return;
         }
         if privateType.contains("accounts.update") {
@@ -2894,7 +2895,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 self.handle_order(client, message.clone());
             }
             if topic.contains("trade") {
-                self.handle_my_trade(client, <crate::value::Dict as crate::value::EndpointBody>::from_body(message.clone()).as_ref(), &[]);
+                self.handle_my_trade(client, (if let Value::Dict(__d) = message { Some(__d) } else { None }), &[]);
             }
             if topic.contains("account") {
                 self.handle_balance(client, message.as_map().unwrap_or(&Default::default()));
@@ -3033,7 +3034,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                 });
                 match _try_result { Ok(__try_ret) => return __try_ret, Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
                     let messageHash: Option<String> = self.safe_string_k_opt(&subscription, "messageHash", &[]);
-                    __ch.reject(e.clone(), messageHash.as_deref());
+                    __ch.reject(&e, messageHash.as_deref());
                     __ch.reject(e, id.as_deref());
                     if (__ch.has_subscription(id.as_deref())) {
                         if (id.is_some()) {
@@ -3438,7 +3439,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let api: String = self.safe_string_k(&self.options, "api", &[Value::Str("api".into())]).as_str().unwrap_or("api").to_string();
         let hostname: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("hostname".to_string(), self.hostname.clone());
+                m.insert("hostname".to_string(), Value::from(self.hostname.as_str()));
             m
         });
         let apiUrls: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
@@ -3628,28 +3629,28 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         if (!authenticated) {
             let signMs: i64 = self.milliseconds();
             let timestamp: Option<String> = self.ymdhms(Value::from(signMs), &[Value::Str("T".into())]).as_str().map(str::to_owned);
-            let mut signatureParams: Value = Value::Null;
+            let mut signatureParams: Option<crate::value::Dict> = None;
             if (type_var.as_deref() == Some("spot")) {
-                signatureParams = Value::Map({
+                signatureParams = Some(std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("accessKey".to_string(), Value::from(&self.apiKey));
                         m.insert("signatureMethod".to_string(), Value::Str("HmacSHA256".into()));
                         m.insert("signatureVersion".to_string(), Value::Str("2.1".into()));
                         m.insert("timestamp".to_string(), Value::from(timestamp.as_deref()));
                     m
-                });
+                }));
             }  else {
-                signatureParams = Value::Map({
+                signatureParams = Some(std::sync::Arc::new({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("AccessKeyId".to_string(), Value::from(&self.apiKey));
                         m.insert("SignatureMethod".to_string(), Value::Str("HmacSHA256".into()));
                         m.insert("SignatureVersion".to_string(), Value::Str("2".into()));
                         m.insert("Timestamp".to_string(), Value::from(timestamp.as_deref()));
                     m
-                });
+                }));
             }
-            signatureParams = self.keysort(signatureParams, &[]);
-            let auth: String = self.urlencode(signatureParams, &[Value::Bool(true)]); // true required in go
+            signatureParams = signatureParams.map(|__d| self.keysort_t(Value::Dict(__d), &[]));
+            let auth: String = self.urlencode(&signatureParams, &[Value::Bool(true)]); // true required in go
             let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "GET", "\n").into()), hostname.as_deref().unwrap_or("null")).into()), "\n").into()), relativePath.as_deref().unwrap_or("null")).into()), "\n").into()), auth); // eslint-disable-line quotes
             let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("base64".into())]);
             let mut request: Option<crate::value::Dict> = None;

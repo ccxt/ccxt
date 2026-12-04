@@ -880,9 +880,9 @@ impl Bitvavo {
             if !(matches!(&Value::from(&interval), Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
                 marketIdsByInterval.insert(Value::from(&interval).to_string(), Value::from(vec![]));
             }
-            let mut intervalIds: Value = marketIdsByInterval.get(interval.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
-            if let Some(__k) = interval.as_deref() { marketIdsByInterval.insert(__k.to_string(), intervalIds); }
+            let mut intervalIds: Option<crate::value::List> = marketIdsByInterval.get(interval.as_deref().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
+            if let Some(__k) = interval.as_deref() { marketIdsByInterval.insert(__k.to_string(), Value::from(&intervalIds)); }
             std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "multi:", name).into()), "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), Value::from(&interval)).into()));
         }
         }
@@ -892,12 +892,12 @@ impl Bitvavo {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (intervals.len() as i64) } {
-            let interval: Value = intervals.get(i as usize).cloned().unwrap_or(Value::Null);
+            let interval: Option<String> = intervals.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             channels.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("name".to_string(), Value::from(name.as_str()));
-                    m.insert("interval".to_string(), Value::from(vec![interval.clone()]));
-                    m.insert("markets".to_string(), marketIdsByInterval.get(interval.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null));
+                    m.insert("interval".to_string(), Value::from(vec![Value::from(&interval)]));
+                    m.insert("markets".to_string(), marketIdsByInterval.get(interval.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null));
                 m
             }));
         }
@@ -911,15 +911,15 @@ impl Bitvavo {
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
         let symboltimeframecandlesVariable: Vec<Value> = self.watch_multiple(url.as_deref(), &messageHashes, &message, &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
-        let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
-        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let symbol: Option<String> = symboltimeframecandlesVariable.get(0).and_then(Value::as_str).map(str::to_owned);
+        let timeframe: Option<String> = symboltimeframecandlesVariable.get(1).and_then(Value::as_str).map(str::to_owned);
         let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = candles.get_limit(symbol.as_str(), limit);
+            limitResolved = candles.get_limit(symbol.as_deref(), limit);
         }
         let filtered: crate::value::List = self.filter_by_since_limit(&candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
-        return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
+        return self.create_ohlcv_object(Value::from(&symbol), Value::from(&timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
     }
@@ -991,9 +991,9 @@ impl Bitvavo {
             if !(matches!(&Value::from(&interval), Value::Str(__k) if marketIdsByInterval.contains_key(__k.as_ref()))) {
                 marketIdsByInterval.insert(Value::from(&interval).to_string(), Value::from(vec![]));
             }
-            let mut intervalIds: Value = marketIdsByInterval.get(interval.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            if let Value::Arr(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
-            if let Some(__k) = interval.as_deref() { marketIdsByInterval.insert(__k.to_string(), intervalIds); }
+            let mut intervalIds: Option<crate::value::List> = marketIdsByInterval.get(interval.as_deref().unwrap_or("")).and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None });
+            if let Some(__a) = &mut intervalIds { std::sync::Arc::make_mut(__a).push(Value::from((market).id.as_deref())); };
+            if let Some(__k) = interval.as_deref() { marketIdsByInterval.insert(__k.to_string(), Value::from(&intervalIds)); }
             // both the single-symbol and the multi-symbol watch hashes must be released
             subMessageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), Value::from(&interval)).into()));
             subMessageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "multi:", name).into()), "@").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), Value::from(&interval)).into()));
@@ -1005,12 +1005,12 @@ impl Bitvavo {
                         let mut i: i64 = 0;
             let mut __for_first_9: bool = true;
             while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (intervals.len() as i64) } {
-            let interval: Value = intervals.get(i as usize).cloned().unwrap_or(Value::Null);
+            let interval: Option<String> = intervals.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             channels.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("name".to_string(), Value::from(name.as_str()));
-                    m.insert("interval".to_string(), Value::from(vec![interval.clone()]));
-                    m.insert("markets".to_string(), marketIdsByInterval.get(interval.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null));
+                    m.insert("interval".to_string(), Value::from(vec![Value::from(&interval)]));
+                    m.insert("markets".to_string(), marketIdsByInterval.get(interval.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null));
                 m
             }));
         }
@@ -2381,7 +2381,7 @@ impl Bitvavo {
         //
         let messageHash: Option<String> = (match message.get("requestId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let response: crate::value::List = message.key_list("response");
-        let balance: crate::value::Dict = self.parent.parse_balance_list(&response);
+        let balance: crate::value::Dict = self.parent.parse_balance_list(Some(&response));
         client.resolve(Value::Dict(balance), messageHash.as_deref());
 }
 
@@ -2670,10 +2670,12 @@ impl Bitvavo {
         let buildMessage: Option<String> = self.build_message_hash(action.as_deref(), &[&Value::from(message)]);
         let messageHash: Option<String> = self.safe_string_k_opt(&message, "requestId", &[&buildMessage]);
         let mut rejected: bool = false;
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.handle_errors((Value::from(code)).as_i64().unwrap_or_default(), error.as_deref().unwrap_or_default(), (Value::from(client.url())).as_str().unwrap_or_default(), "", &indexmap::IndexMap::new(), error.as_deref().unwrap_or_default(), Value::from(message), Some(&indexmap::IndexMap::new()), None);
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+        let _try_result: Result<Value, String> = '__try: {
+            if let Err(__e) = self.parent.try_handle_errors((Value::from(code)).as_i64().unwrap_or_default(), error.as_deref().unwrap_or_default(), (Value::from(client.url())).as_str().unwrap_or_default(), "", &indexmap::IndexMap::new(), error.as_deref().unwrap_or_default(), Value::from(message), Some(&indexmap::IndexMap::new()), None) {
+                break '__try Err(__e);
+            }
+         #[allow(unreachable_code)] { Ok(Value::Null) }};
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(Box::new(_try_err));
             rejected = true;
             client.reject(e, messageHash.as_deref());
         }

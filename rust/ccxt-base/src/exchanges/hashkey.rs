@@ -1438,7 +1438,9 @@ impl crate::exchange_generated::ExchangeBase for Hashkey {
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "handle_trigger_option_and_params" => { let __t = self.handle_trigger_option_and_params(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()); Value::from(vec![__t.0.map_or(Value::Null, Value::Bool), Value::Dict(__t.1)]) },
+                "handle_trigger_option_and_params" => { let __t = self.handle_trigger_option_and_params(
+            <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref()
+            , args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()); Value::from(vec![__t.0.map_or(Value::Null, Value::Bool), Value::Dict(__t.1)]) },
                 "modify_margin_helper" => crate::Value::Dict(self.modify_margin_helper(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "parse_account" => Value::Dict(self.parse_account(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -4105,7 +4107,7 @@ impl Hashkey {
     m
 }));
         let methodName: String = "cancelOrder".to_string();
-        self.check_type_param(methodName.as_str(), <crate::value::Dict as crate::value::EndpointBody>::from_body(params.clone()).as_ref());
+        self.check_type_param(methodName.as_str(), (if let Value::Dict(__d) = &params { Some(__d) } else { None }));
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4375,7 +4377,7 @@ impl Hashkey {
     m
 }));
         let methodName: String = "fetchOpenOrders".to_string();
-        self.check_type_param(methodName.as_str(), <crate::value::Dict as crate::value::EndpointBody>::from_body(params.clone()).as_ref());
+        self.check_type_param(methodName.as_str(), (if let Value::Dict(__d) = &params { Some(__d) } else { None }));
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -4636,10 +4638,9 @@ impl Hashkey {
         }
 }
 
-    pub fn handle_trigger_option_and_params(&self, params: impl Into<crate::Value>, methodName: &str, optional_args: &[&Value]) -> (Option<bool>, crate::value::Dict) {
-        let params: Value = params.into();
+    pub fn handle_trigger_option_and_params(&self, params: Option<&crate::value::Dict>, methodName: &str, optional_args: &[&Value]) -> (Option<bool>, crate::value::Dict) {
         let defaultValue = get_arg(optional_args, 0, Value::Null);
-        let isTriggerStopparamsStopVariable = self.handle_option_bool_and_params2(params, Value::from(methodName), Value::Str("stop".into()), Value::Str("trigger".into()), &[defaultValue]);
+        let isTriggerStopparamsStopVariable = self.handle_option_bool_and_params2(Value::from(params), Value::from(methodName), Value::Str("stop".into()), Value::Str("trigger".into()), &[defaultValue]);
         let isTriggerStop: Option<bool> = isTriggerStopparamsStopVariable.0;
         let paramsStop: crate::value::Dict = isTriggerStopparamsStopVariable.1;
         return (isTriggerStop, paramsStop);
@@ -5356,9 +5357,9 @@ impl Hashkey {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut result: Value = Value::from(self.urlencode(params, &[]));
-        result = result.as_str().map(|__s| Value::Str(__s.replace("%2C", ",").into())).unwrap_or_else(|| result.clone());
-        return result.as_str().map(str::to_owned);
+        let mut result: String = self.urlencode(params, &[]);
+        result = result.replace("%2C", ",");
+        return Some(result.to_string());
 }
 
     pub fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &indexmap::IndexMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&indexmap::IndexMap<String, Value>>, requestBody: Option<&str>) -> Option<bool> {

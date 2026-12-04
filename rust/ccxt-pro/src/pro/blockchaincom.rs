@@ -464,8 +464,8 @@ impl Blockchaincom {
         }  else if (event.as_deref() == Some("snapshot")) {
             ticker = Some(self.parse_ticker(message, Some(&market)));
         }  else if (event.as_deref() == Some("updated")) {
-            let lastTicker: Value = self.tickers.get(symbol.as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Null);
-            ticker = Some(self.parse_ws_updated_ticker(message, &[&lastTicker, &crate::Value::from(&market)]));
+            let lastTicker: Option<crate::value::Dict> = self.tickers.get(symbol.as_str()).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });
+            ticker = Some(self.parse_ws_updated_ticker(message, &[&Value::from(&lastTicker), &crate::Value::from(&market)]));
         }
         let messageHash: String = format!("{}{}", "ticker:", symbol);
         { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&ticker)); }
@@ -678,7 +678,7 @@ impl Blockchaincom {
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            symbolResolved = Some((market).symbol.clone());
+            symbolResolved = Some((market).symbol);
         }
         let url: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let message: indexmap::IndexMap<String, Value> = ({

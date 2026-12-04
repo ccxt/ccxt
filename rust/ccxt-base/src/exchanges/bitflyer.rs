@@ -1605,8 +1605,8 @@ impl Bitflyer {
             m
         });
         let __ws_arg_10 = self.extend(Value::Map(request), &[&params]);
-        let response: Value = self.call_method(Value::Str("private_get_getpositions".into()), &[&__ws_arg_10]).await;
-        return response;
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("private_get_getpositions", &[&__ws_arg_10]).await.unwrap_or_default();
+        return Value::from(&response);
         Value::Null
         }).await?))
     }

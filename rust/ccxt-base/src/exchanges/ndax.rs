@@ -2945,7 +2945,7 @@ impl Ndax {
             m
         });
         let __ws_arg_19 = self.extend(Value::Map(request), &[&params]);
-        let response: Value = self.call_method(Value::Str("private_post_get_order_history_by_order_id".into()), &[&__ws_arg_19]).await;
+        let response: crate::value::List = self.call_method_as::<crate::value::List>("private_post_get_order_history_by_order_id", &[&__ws_arg_19]).await.unwrap_or_default();
         //
         //     [
         //         {
@@ -2996,7 +2996,7 @@ impl Ndax {
         //         },
         //     ]
         //
-        let grouped: crate::value::Dict = self.group_by(response, Value::Str("ChangeReason".into()), &[]);
+        let grouped: crate::value::Dict = self.group_by(Value::from(&response), Value::Str("ChangeReason".into()), &[]);
         let trades: crate::value::List = self.safe_list_k_t(&grouped, "Trade");
         return Value::Arr(self.parse_trades(&trades, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null

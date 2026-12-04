@@ -685,7 +685,7 @@ impl Blofin {
         }
         let request: crate::value::Dict = self.get_subscription_request(Some(&std::sync::Arc::new(args)));
         let __ws_arg_1 = self.deep_extend(request, &[&paramsMarketType]);
-        let ticker: Value = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await;
+        let ticker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut tickers: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -693,7 +693,7 @@ impl Blofin {
             });
             let tickerSymbol: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
             if (tickerSymbol.is_some()) {
-                tickers.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), ticker);
+                tickers.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&ticker));
             }
             return Value::Map(tickers);
         }
@@ -1589,7 +1589,7 @@ impl Blofin {
                     m.insert("args".to_string(), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("apiKey".to_string(), Value::from(&self.apiKey));
-        m.insert("passphrase".to_string(), self.password.clone());
+        m.insert("passphrase".to_string(), Value::from(self.password.as_str()));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("nonce".to_string(), Value::from(nonce));
         m.insert("sign".to_string(), Value::from(signature));
