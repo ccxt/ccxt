@@ -131,7 +131,7 @@ func (this *BaseExchange) optionAndParams(params any, methodName any, optionName
 	if value == nil {
 		value = defaultValue
 	}
-	return value, paramsCallerMethodName
+	return derefScalar(value), paramsCallerMethodName
 }
 
 // HandleOptionAndParams2 is HandleOptionAndParams over two option names.
