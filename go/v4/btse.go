@@ -5054,7 +5054,7 @@ func (this *Btse) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestBody *string = nil
@@ -5064,7 +5064,7 @@ func (this *Btse) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	// the futures v3 trading api reads DELETE params from a signed json
 	// body like its POST and PUT counterparts, while the spot v4 and the
 	// legacy apis keep DELETE params in the query string, verified live
@@ -5072,7 +5072,7 @@ func (this *Btse) Sign(path string, optionalArgs ...any) map[string]any {
 	var isBodyDelete bool = (method == "DELETE") && (strings.HasPrefix(path, "futures/api/v3/"))
 	var queryString string = ""
 	if ((method == "GET") || (method == "DELETE")) && !isBodyDelete {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			queryString = this.Urlencode(query)
 			url += "?" + queryString
 		}

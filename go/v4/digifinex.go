@@ -1777,7 +1777,7 @@ func (this *Digifinex) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var timestamp *int64 = this.SafeTimestamp2(trade, "date", "timestamp")
 	var side *string = this.SafeString2(trade, "type", "side")
 	var typeVar *string = nil
-	var takerOrMaker any = nil
+	var takerOrMaker *string = nil
 	if marketResolved["type"] == "swap" {
 		timestamp = this.SafeInteger(trade, "trade_time")
 		var orderType *string = this.SafeString(trade, "order_type")
@@ -1790,9 +1790,11 @@ func (this *Digifinex) ParseTrade(trade any, optionalArgs ...any) Trade {
 			}
 		}
 		if tradeRole != nil && *tradeRole == "1" {
-			takerOrMaker = "taker"
+			takerOrMakerStr2 := "taker"
+			takerOrMaker = &takerOrMakerStr2
 		} else if tradeRole != nil && *tradeRole == "2" {
-			takerOrMaker = "maker"
+			takerOrMakerStr3 := "maker"
+			takerOrMaker = &takerOrMakerStr3
 		} else {
 			takerOrMaker = nil
 		}
@@ -1826,9 +1828,11 @@ func (this *Digifinex) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 		var isMaker *bool = this.SafeBool(trade, "is_maker", false)
 		if isMaker != nil && *isMaker {
-			takerOrMaker = "maker"
+			takerOrMakerStr4 := "maker"
+			takerOrMaker = &takerOrMakerStr4
 		} else {
-			takerOrMaker = "taker"
+			takerOrMakerStr5 := "taker"
+			takerOrMaker = &takerOrMakerStr5
 		}
 	}
 	var fee map[string]any = nil
@@ -3103,7 +3107,7 @@ func (this *Digifinex) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 	var lastTradeTimestamp *int64 = nil
 	var timeInForce *string = nil
 	var typeVar any = nil
-	var reduceOnly any = nil
+	var reduceOnly *bool = nil
 	var side *string = this.SafeString(order, "type")
 	var sideRaw *string = this.SafeString(order, "type")
 	var marketId *string = this.SafeString2(order, "symbol", "instrument_id")
@@ -3132,19 +3136,23 @@ func (this *Digifinex) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 		if sideRaw != nil && *sideRaw == "1" {
 			sideStr2 := "buy"
 			side = &sideStr2
-			reduceOnly = false
+			reduceOnlyBool := false
+			reduceOnly = &reduceOnlyBool
 		} else if sideRaw != nil && *sideRaw == "2" {
 			sideStr3 := "sell"
 			side = &sideStr3
-			reduceOnly = false
+			reduceOnlyBool2 := false
+			reduceOnly = &reduceOnlyBool2
 		} else if sideRaw != nil && *sideRaw == "3" {
 			sideStr4 := "sell"
 			side = &sideStr4
-			reduceOnly = true
+			reduceOnlyBool3 := true
+			reduceOnly = &reduceOnlyBool3
 		} else if sideRaw != nil && *sideRaw == "4" {
 			sideStr5 := "buy"
 			side = &sideStr5
-			reduceOnly = true
+			reduceOnlyBool4 := true
+			reduceOnly = &reduceOnlyBool4
 		}
 		timestamp = this.SafeInteger(order, "insert_time")
 		lastTradeTimestamp = this.SafeInteger(order, "time_stamp")

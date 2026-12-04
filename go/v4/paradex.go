@@ -1100,12 +1100,13 @@ func (this *Paradex) ParseMarket(market any) map[string]any {
 	// an rfq only market takes block trades and rejects orders on the book
 	var openAt *int64 = this.SafeInteger(market, "open_at")
 	var tradingMode *string = this.SafeString(market, "trading_mode")
-	var active any = nil
+	var active *bool = nil
 	if (tradingMode != nil) || (openAt != nil) {
 		var now int64 = this.Milliseconds()
 		var isOpen bool = (openAt == nil) || (*openAt <= now)
 		var isLive bool = (expiry == nil) || (expiry != nil && *expiry == 0) || (expiry != nil && *expiry > now)
-		active = (tradingMode == nil || *tradingMode != "RFQ_ONLY") && isOpen && isLive
+		activeBool := (tradingMode == nil || *tradingMode != "RFQ_ONLY") && isOpen && isLive
+		active = &activeBool
 	}
 	var literal79541 map[string]any = map[string]any{
 		"id":             marketId,
@@ -1234,9 +1235,10 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 	// the id names the expiry day only, the hour depends on the underlying
 	var datetime *string = this.ConvertExpireDate(expiryDate)
 	var timestamp *int64 = this.Parse8601(datetime)
-	var active any = nil
+	var active *bool = nil
 	if (timestamp != nil) && ((*timestamp + 86400000) <= this.Milliseconds()) {
-		active = false
+		activeBool := false
+		active = &activeBool
 	}
 	var strikeInId string = strings.Replace(strike, ".", "_", 1)
 	var idTail string = "-" + strikeInId + "-" + optionType
@@ -1254,7 +1256,7 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"baseId":         base,
 		"quoteId":        quote,
 		"settleId":       nil,
-		"active":         active,
+		"active":         nil,
 		"type":           "option",
 		"subType":        "linear",
 		"linear":         true,
@@ -1295,6 +1297,9 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 	}
 	if settle != nil {
 		expiredMarket["settleId"] = *settle
+	}
+	if active != nil {
+		expiredMarket["active"] = *active
 	}
 	if ptrVal := this.ParseNumber("1"); ptrVal != nil {
 		expiredMarket["contractSize"] = *ptrVal
@@ -2740,15 +2745,17 @@ func (this *Paradex) ParseOrder(order map[string]any, optionalArgs ...any) Order
 		}
 	}
 	var timeInForce *string = this.ParseTimeInForce(this.SafeString(order, "instruction"))
-	var postOnly any = nil
+	var postOnly *bool = nil
 	if timeInForce != nil {
-		postOnly = (timeInForce != nil && *timeInForce == "PO")
+		postOnlyBool := (timeInForce != nil && *timeInForce == "PO")
+		postOnly = &postOnlyBool
 	}
 	var lastUpdateTimestamp *int64 = this.SafeInteger(order, "last_updated_at")
 	var flags, _ = order["flags"].([]any)
-	var reduceOnly any = nil
+	var reduceOnly *bool = nil
 	if flags != nil {
-		reduceOnly = this.InArray("REDUCE_ONLY", flags)
+		reduceOnlyBool := this.InArray("REDUCE_ONLY", flags)
+		reduceOnly = &reduceOnlyBool
 	}
 	var literal195731 map[string]any = map[string]any{
 		"id":                  orderId,

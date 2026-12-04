@@ -5464,21 +5464,24 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 	var status *string = this.SafeString2(market, "status", "contractStatus")
 	var contractSize *float64 = nil
 	var fees map[string]any = this.Fees
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var subType *string = nil
-	var symbol any = *base + "/" + *quote
+	symbolStr := *base + "/" + *quote
+	var symbol *string = &symbolStr
 	var strike any = nil
 	if contract {
 		if swap {
 			if settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle
+				symbolStr2 := *base + "/" + *quote + ":" + *settle
+				symbol = &symbolStr2
 			} else {
 				symbol = nil
 			}
 		} else if future {
 			if settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry)
+				symbolStr3 := *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry)
+				symbol = &symbolStr3
 			} else {
 				symbol = nil
 			}
@@ -5487,23 +5490,26 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 			var optionType string = *this.SafeString(optionParts, 3, "")
 			strike = this.NumberToString(this.ParseToNumeric(this.SafeString(market, "strikePrice")))
 			if settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry) + "-" + *strikeString + "-" + optionType
+				symbolStr4 := *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry) + "-" + *strikeString + "-" + optionType
+				symbol = &symbolStr4
 			} else {
 				symbol = nil
 			}
 		}
 		contractSize = this.SafeNumber2(market, "contractSize", "unit", this.ParseNumber("1"))
-		linear = (settle == quote || (settle != nil && quote != nil && *settle == *quote))
-		inverse = (settle == base || (settle != nil && base != nil && *settle == *base))
-		if linear == true {
+		linearBool := (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+		linear = &linearBool
+		inverseBool := (settle == base || (settle != nil && base != nil && *settle == *base))
+		inverse = &inverseBool
+		if linear != nil && *linear {
 			subTypeStr := "linear"
 			subType = &subTypeStr
-		} else if inverse == true {
+		} else if inverse != nil && *inverse {
 			subTypeStr2 := "inverse"
 			subType = &subTypeStr2
 		}
 		var feesType string = "inverse"
-		if linear == true {
+		if linear != nil && *linear {
 			feesType = "linear"
 		}
 		fees, _ = this.Fees[feesType].(map[string]any)
@@ -5533,7 +5539,7 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 			"cross":    hasCrossMargin,
 			"isolated": hasIsolatedMargin,
 		}
-	} else if (linear == true) || (inverse == true) {
+	} else if (linear != nil && *linear == true) || (inverse != nil && *inverse == true) {
 		marginModes = map[string]any{
 			"cross":    true,
 			"isolated": true,
@@ -8490,7 +8496,11 @@ func (this *Binance) editOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 		var side *string = this.SafeString(rawOrder, "side")
 		var amount *float64 = this.SafeNumber(rawOrder, "amount")
 		var price *float64 = this.SafeNumber(rawOrder, "price")
-		var orderParams any = this.SafeDict(rawOrder, "params", map[string]any{})
+		var orderParams map[string]any
+		orderParams, _ = rawOrder["params"].(map[string]any)
+		if orderParams == nil {
+			orderParams = map[string]any{}
+		}
 		var isPortfolioMargin bool
 		isPortfolioMargin, orderParams = this.HandleOptionBoolAndParams2(orderParams, "editOrders", "papi", "portfolioMargin", false)
 		if isPortfolioMargin {
@@ -17550,7 +17560,7 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrls map[string]any = this.UrlsApi
@@ -17672,7 +17682,7 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 			signedHeaders["Content-Type"] = "application/x-www-form-urlencoded"
 		}
 	} else {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			url = url + "?" + this.Urlencode(params)
 		}
 	}

@@ -2412,8 +2412,8 @@ func (this *Bit2me) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 	var currencyId *string = this.SafeString(transfer, "currency")
 	var movementType *string = this.SafeString(transfer, "movementType")
 	var accountsById, _ = this.Options["accountsById"].(map[string]any)
-	var fromAccount any = nil
-	var toAccount any = nil
+	var fromAccount *string = nil
+	var toAccount *string = nil
 	var id *string = nil
 	var timestamp *int64 = nil
 	var status *string = nil
@@ -2476,16 +2476,16 @@ func (this *Bit2me) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var url string = "/" + this.ImplodeParams(path, params)
 	var isGetOrDelete bool = (method == "GET") || (method == "DELETE")
 	if isGetOrDelete {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	}
@@ -2498,7 +2498,7 @@ func (this *Bit2me) Sign(path string, optionalArgs ...any) map[string]any {
 		if !isGetOrDelete {
 			// always send a json body, some http clients label an empty body as octet-stream and the gateway rejects it
 			// an empty query is spelled out, php encodes an empty array as [] and would sign and post that instead of {}
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				jsonText := this.Json(query)
 				requestBody = &jsonText
 			} else {
@@ -2507,7 +2507,7 @@ func (this *Bit2me) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 			message += ":" + *requestBody
 		}
-		var digest any = this.Hash(this.Encode(message), sha256, "binary")
+		var digest []byte = this.HashBinary(this.Encode(message), sha256)
 		var signature string = this.Hmac(digest, this.Encode(this.Secret), sha512, "base64")
 		requestHeaders = map[string]any{
 			"x-api-key":     this.ApiKey,

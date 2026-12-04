@@ -95,7 +95,7 @@ func testWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.I
 			ohlcvs, _ := symbolObj[chosenTimeframeKey].([]any)
 			Assert(true, "Response.symbol.timeframe should be an array. "+AssertionMessage)
 			for i := 0; i < len(ohlcvs); i++ {
-				TestOHLCV(exchange, skippedProperties, method, ohlcvs[i], symbol, now)
+				TestOHLCV(exchange, skippedProperties, method, exchange.SafeList(ohlcvs, i, []any{}), symbol, now)
 			}
 			if (now - startTime) > int64(maxIdleTime) {
 				idle = true

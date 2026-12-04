@@ -993,7 +993,8 @@ func (this *Bullish) ParseMarket(market any) map[string]any {
 	if (base == nil) || (quote == nil) {
 		return nil
 	}
-	var symbol any = *base + "/" + *quote
+	symbolStr := *base + "/" + *quote
+	var symbol *string = &symbolStr
 	var basePrecision *string = this.SafeString(market, "basePrecision")
 	var quotePrecision *string = this.SafeString(market, "quotePrecision")
 	var amountPrecision *string = this.SafeString(market, "quantityPrecision")
@@ -1013,8 +1014,8 @@ func (this *Bullish) ParseMarket(market any) map[string]any {
 	var future bool = false
 	var option bool = false
 	var contract bool = true
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var expiryDatetime *string = nil
 	var contractSize *float64 = nil
 	var optionType *string = nil
@@ -1030,9 +1031,12 @@ func (this *Bullish) ParseMarket(market any) map[string]any {
 		}
 	} else if settle != nil {
 		contractSize = this.SafeNumber(market, "contractMultiplier")
-		symbol = *base + "/" + *quote + ":" + *settle
-		linear = (settle == quote || (settle != nil && quote != nil && *settle == *quote))
-		inverse = !(linear == true)
+		symbolStr2 := *base + "/" + *quote + ":" + *settle
+		symbol = &symbolStr2
+		linearBool := (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+		linear = &linearBool
+		inverseBool := !(linear != nil && *linear)
+		inverse = &inverseBool
 		if typeVar != nil && *typeVar == "swap" {
 			swap = true
 		} else {
@@ -1045,7 +1049,8 @@ func (this *Bullish) ParseMarket(market any) map[string]any {
 				datePartPart = str[2:]
 			}
 			var dateYmd string = datePartPart
-			symbol = *base + "/" + *quote + ":" + *settle + "-" + dateYmd
+			symbolStr3 := *base + "/" + *quote + ":" + *settle + "-" + dateYmd
+			symbol = &symbolStr3
 			if typeVar != nil && *typeVar == "future" {
 				future = true
 			} else if typeVar != nil && *typeVar == "option" {
@@ -1054,7 +1059,8 @@ func (this *Bullish) ParseMarket(market any) map[string]any {
 				strike = this.ParseToNumeric(this.SafeString(market, "optionStrikePrice"))
 				var optionSide string = *this.SafeString(idParts, 4, "")
 				if symbolPiece := this.NumberToString(strike); symbolPiece != nil {
-					symbol = *base + "/" + *quote + ":" + *settle + "-" + dateYmd + "-" + *symbolPiece + "-" + optionSide
+					symbolStr4 := *base + "/" + *quote + ":" + *settle + "-" + dateYmd + "-" + *symbolPiece + "-" + optionSide
+					symbol = &symbolStr4
 				} else {
 					symbol = nil
 				}
@@ -4224,12 +4230,12 @@ func (this *Bullish) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil
-	var request any = this.Omit(params, this.ExtractParams(path))
+	var request map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var endpoint string = "/" + this.ImplodeParams(path, params)
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {

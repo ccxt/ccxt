@@ -66,7 +66,7 @@ func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties map[
 	Assert((ohlcvs != nil), exchange.GetId()+" "+method+" must return an array, returned "+logText)
 	var now int64 = exchange.Milliseconds()
 	for i := 0; i < len(ohlcvs); i++ {
-		TestOHLCV(exchange, skippedProperties, method, ohlcvs[i], symbol, now)
+		TestOHLCV(exchange, skippedProperties, method, exchange.SafeList(ohlcvs, i, []any{}), symbol, now)
 	}
 	var durationMs int64 = exchange.ParseTimeframe(timeframe) * 1000
 	var barsLength int = len(ohlcvs)

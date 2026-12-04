@@ -3003,13 +3003,21 @@ func (this *Bingx) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symb
 	//         ]
 	//     }
 	//
-	var result any = map[string]any{}
+	var result map[string]any = map[string]any{}
 	if *this.SafeBool(market, "inverse", false) {
 		var data []any
 		data, _ = response["data"].([]any)
-		result = this.SafeDict(data, 0, map[string]any{})
+		if 0 < len(data) {
+			result, _ = data[0].(map[string]any)
+		}
+		if result == nil {
+			result = map[string]any{}
+		}
 	} else {
-		result = this.SafeDict(response, "data", map[string]any{})
+		result, _ = response["data"].(map[string]any)
+		if result == nil {
+			result = map[string]any{}
+		}
 	}
 
 	ch <- AsyncResult[OpenInterest]{Value: this.ParseOpenInterest(result, market)}
@@ -4202,9 +4210,10 @@ func (this *Bingx) ParsePosition(position map[string]any, optionalArgs ...any) P
 	}
 	var timestamp *int64 = this.SafeInteger2(position, "openTime", "createTime")
 	var positionSide *string = this.SafeString(position, "positionSide")
-	var hedged any = nil
+	var hedged *bool = nil
 	if positionSide != nil {
-		hedged = (positionSide == nil || *positionSide != "BOTH")
+		hedgedBool := (positionSide == nil || *positionSide != "BOTH")
+		hedged = &hedgedBool
 	}
 	var percentageString *string = this.SafeString(position, "pnlRatio")
 	return this.SafePosition(map[string]any{
@@ -7215,9 +7224,10 @@ func (this *Bingx) ParseTransaction(transaction map[string]any, optionalArgs ...
 	if (rawType != nil && *rawType == "0") || (this.SafeInteger(transaction, "insertTime") != nil) {
 		typeVar = "deposit"
 	}
-	var internal any = nil
+	var internal *bool = nil
 	if rawType != nil {
-		internal = (rawType != nil && *rawType == "2")
+		internalBool := (rawType != nil && *rawType == "2")
+		internal = &internalBool
 	}
 	return TransactionFromMap(map[string]any{
 		"info":        transaction,
@@ -8663,7 +8673,7 @@ func (this *Bingx) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface],
 		"symbol": market["id"],
 	}
 	var response map[string]any = nil
-	var commission any = map[string]any{}
+	var commission map[string]any = map[string]any{}
 	if *this.SafeBool(market, "spot", false) {
 
 		r1 := <-this.SpotV1PrivateGetUserCommissionRate(this.Extend(request, params))
@@ -8682,7 +8692,10 @@ func (this *Bingx) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface],
 		//         }
 		//     }
 		//
-		commission = this.SafeDict(response, "data", map[string]any{})
+		commission, _ = response["data"].(map[string]any)
+		if commission == nil {
+			commission = map[string]any{}
+		}
 	} else {
 		if *this.SafeBool(market, "inverse", false) {
 
@@ -8702,7 +8715,10 @@ func (this *Bingx) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface],
 			//         }
 			//     }
 			//
-			commission = this.SafeDict(response, "data", map[string]any{})
+			commission, _ = response["data"].(map[string]any)
+			if commission == nil {
+				commission = map[string]any{}
+			}
 		} else {
 
 			r3 := <-this.SwapV2PrivateGetUserCommissionRate(params)
@@ -8723,7 +8739,10 @@ func (this *Bingx) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface],
 			//     }
 			//
 			var data, _ = response["data"].(map[string]any)
-			commission = this.SafeDict(data, "commission", map[string]any{})
+			commission, _ = data["commission"].(map[string]any)
+			if commission == nil {
+				commission = map[string]any{}
+			}
 		}
 	}
 
@@ -8911,7 +8930,7 @@ func (this *Bingx) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = section
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var typeVar string = section[0]
 	var version string = section[1]

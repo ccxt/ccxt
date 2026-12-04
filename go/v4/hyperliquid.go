@@ -2263,7 +2263,7 @@ func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string,
 	if expiresAfter != nil {
 		data += "0000000" + this.IntToBase16(expiresAfter)
 	}
-	return this.Hash(this.Base16ToBinary(data), keccak, "binary")
+	return this.HashBinary(this.Base16ToBinary(data), keccak)
 }
 func (this *Hyperliquid) SignL1Action(action map[string]any, nonce any, optionalArgs ...any) map[string]any {
 	var vaultAdress *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4677,7 +4677,7 @@ func (this *Hyperliquid) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], sym
 		panic(r1.Err)
 	}
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"closed"}, false)
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"closed"})
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
@@ -4723,7 +4723,7 @@ func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], o
 		panic(r1.Err)
 	}
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled"}, false)
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"canceled"})
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
@@ -4769,7 +4769,7 @@ func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]
 		panic(r1.Err)
 	}
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled", "closed", "rejected"}, false)
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"canceled", "closed", "rejected"})
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
@@ -5084,7 +5084,16 @@ func (this *Hyperliquid) ParseOrder(order map[string]any, optionalArgs ...any) O
 			"status": "rejected",
 		})
 	}
-	var entry any = this.SafeDictN(order, []any{"order", "resting", "filled"}, order)
+	var entry map[string]any
+	for _, k := range []string{"order", "resting", "filled"} {
+		if v, ok := order[k]; ok && v != nil && v != "" {
+			entry, _ = v.(map[string]any)
+			break
+		}
+	}
+	if entry == nil {
+		entry = order
+	}
 	var filled, _ = order["filled"].(map[string]any)
 	var coin *string = this.SafeString(entry, "coin")
 	var marketId *string = nil
@@ -5114,9 +5123,10 @@ func (this *Hyperliquid) ParseOrder(order map[string]any, optionalArgs ...any) O
 	var totalAmount *string = this.SafeString2(entry, "origSz", "totalSz")
 	var remaining *string = this.SafeString(entry, "sz")
 	var tif *string = this.SafeStringUpper(entry, "tif")
-	var postOnly any = nil
+	var postOnly *bool = nil
 	if tif != nil {
-		postOnly = (tif != nil && *tif == "ALO")
+		postOnlyBool := (tif != nil && *tif == "ALO")
+		postOnly = &postOnlyBool
 	}
 	var isTrigger *bool = this.SafeBool(entry, "isTrigger", false)
 	var triggerPx any = nil
@@ -5995,7 +6005,10 @@ func (this *Hyperliquid) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTier
 		}
 		// the coin name resolves to the unified symbol, delisted assets have no market
 		var marketId *string = this.CoinToMarketId(this.SafeString(asset, "name"))
-		var market any = this.SafeDict(this.Markets, marketId)
+		var market map[string]any
+		if marketId != nil {
+			market, _ = this.Markets[*marketId].(map[string]any)
+		}
 		if market == nil {
 			continue
 		}
@@ -6764,10 +6777,11 @@ func (this *Hyperliquid) ParseTransaction(transaction map[string]any, optionalAr
 			"cost":     feeCost,
 		}
 	}
-	var internal any = nil
+	var internal *bool = nil
 	var typeVar *string = this.SafeString(delta, "type")
 	if typeVar != nil {
-		internal = (typeVar != nil && *typeVar == "internalTransfer")
+		internalBool := (typeVar != nil && *typeVar == "internalTransfer")
+		internal = &internalBool
 	}
 	return TransactionFromMap(map[string]any{
 		"info":        transaction,
@@ -7128,7 +7142,7 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[[]Transaction], o
 	vaultAddressOption, _ := this.HandleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress")
 	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
 	if vaultAddress == nil {
-		var filtered any = this.FilterByArray(records, "type", []any{"deposit"}, false)
+		var filtered []any = this.FilterByArrayList(records, "type", []any{"deposit"})
 
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(filtered, nil, since, limit))}
 		return nil
@@ -7225,7 +7239,7 @@ func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction]
 	vaultAddressOption, _ := this.HandleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress")
 	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
 	if vaultAddress == nil {
-		var filtered any = this.FilterByArray(records, "type", []any{"withdraw"}, false)
+		var filtered []any = this.FilterByArrayList(records, "type", []any{"withdraw"})
 
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(filtered, nil, since, limit))}
 		return nil
@@ -8963,7 +8977,7 @@ func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)

@@ -3372,7 +3372,11 @@ func (this *Okx) HandlePlaceOrders(client ccxt.ClientInterface, message map[stri
 	//    }
 	//
 	var messageHash *string = this.SafeString(message, "id")
-	var args any = this.SafeList(message, "data", []any{})
+	var args []any
+	args, _ = message["data"].([]any)
+	if args == nil {
+		args = []any{}
+	}
 	// filter out partial errors
 	args = this.FilterBy(args, "sCode", "0")
 	// if empty means request failed and handle error
@@ -3668,7 +3672,11 @@ func (this *Okx) HandleCancelOrders(client ccxt.ClientInterface, message map[str
 	//    }
 	//
 	var messageHash *string = this.SafeString(message, "id")
-	var args any = this.SafeList(message, "data", []any{})
+	var args []any
+	args, _ = message["data"].([]any)
+	if args == nil {
+		args = []any{}
+	}
 	args = this.FilterBy(args, "sCode", "0")
 	if this.IsEmpty(args) {
 		var method *string = this.SafeString(message, "op")

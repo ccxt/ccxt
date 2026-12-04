@@ -31,14 +31,6 @@ func TestParseMarkets() {
 	}}
 	var parsedMarkets []any = exchange.ParseMarkets(markets)
 	assert((len(parsedMarkets) == 2), "Expected 3 parsed markets")
-	var nestedMap1 map[string]any
-	if len(parsedMarkets) > 0 {
-		nestedMap1, _ = parsedMarkets[0].(map[string]any)
-	}
-	assert(!IsEqual(func() any {
-		if 0 >= 0 && 0 < len(parsedMarkets) {
-			return parsedMarkets[0]
-		}
-		return nil
-	}(), nil) && (nestedMap1["base"] == "BTC"), "Expected BTC as base for the first market")
+	firstMarket, _ := exchange.SafeDict(parsedMarkets, 0).(map[string]any)
+	assert((firstMarket != nil) && IsEqual(firstMarket["base"], "BTC"), "Expected BTC as base for the first market")
 }

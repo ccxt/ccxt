@@ -1377,7 +1377,7 @@ func (this *Mexc) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...a
 	_ = params
 	marketType, query := this.HandleMarketTypeAndParams("fetchStatus", nil, params)
 	var response any = map[string]any{}
-	var status any = nil
+	var status *string = nil
 	var updated *int64 = nil
 	if marketType != nil && *marketType == "spot" {
 
@@ -1400,9 +1400,11 @@ func (this *Mexc) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...a
 		}
 		var length int = len(keys)
 		if length > 0 {
-			status = this.Json(response)
+			statusStr := this.Json(response)
+			status = &statusStr
 		} else {
-			status = "ok"
+			statusStr2 := "ok"
+			status = &statusStr2
 		}
 	} else if marketType != nil && *marketType == "swap" {
 
@@ -1416,9 +1418,11 @@ func (this *Mexc) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...a
 		//
 		var success *bool = this.SafeBool(response, "success", false)
 		if success != nil && *success {
-			status = "ok"
+			statusStr3 := "ok"
+			status = &statusStr3
 		} else {
-			status = this.Json(response)
+			statusStr4 := this.Json(response)
+			status = &statusStr4
 		}
 		updated = this.SafeInteger(response, "data")
 	}
@@ -3403,39 +3407,43 @@ func (this *Mexc) createSwapOrderBody(ch chan AsyncResult[Order], market map[str
 	}
 	var reduceOnly *bool = this.SafeBool(paramsPostOnly, "reduceOnly", false)
 	var hedged *bool = this.SafeBool(paramsPostOnly, "hedged", false)
-	var sideInteger any = nil
+	var sideInteger *int = nil
 	if hedged != nil && *hedged {
 		if reduceOnly != nil && *reduceOnly {
-			sideInteger = func() int {
+			sideIntegerVal := func() int {
 				if side == "buy" {
 					return 4
 				}
 				return 2
 			}() // close short, close long
+			sideInteger = &sideIntegerVal
 		} else {
-			sideInteger = func() int {
+			sideIntegerVal2 := func() int {
 				if side == "buy" {
 					return 1
 				}
 				return 3
 			}()
+			sideInteger = &sideIntegerVal2
 		}
 		request["positionMode"] = 1
 	} else {
 		if reduceOnly != nil && *reduceOnly {
-			sideInteger = func() int {
+			sideIntegerVal3 := func() int {
 				if side == "buy" {
 					return 2
 				}
 				return 4
 			}()
+			sideInteger = &sideIntegerVal3
 		} else {
-			sideInteger = func() int {
+			sideIntegerVal4 := func() int {
 				if side == "buy" {
 					return 1
 				}
 				return 3
 			}()
+			sideInteger = &sideIntegerVal4
 		}
 	}
 	request["side"] = sideInteger

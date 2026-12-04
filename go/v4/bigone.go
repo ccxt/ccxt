@@ -2528,11 +2528,11 @@ func (this *Bigone) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var bodySigned *string = nil
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
@@ -2541,7 +2541,7 @@ func (this *Bigone) Sign(path string, optionalArgs ...any) map[string]any {
 	var url string = baseUrl + "/" + this.ImplodeParams(path, params)
 	var headersValue map[string]any = map[string]any{}
 	if (apiName == "public") || (apiName == "webExchange") || (apiName == "contractPublic") {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else {
@@ -2555,7 +2555,7 @@ func (this *Bigone) Sign(path string, optionalArgs ...any) map[string]any {
 		var token string = Jwt(request, this.Encode(this.Secret), sha256)
 		headersValue["Authorization"] = "Bearer " + token
 		if method == "GET" {
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				url += "?" + this.Urlencode(query)
 			}
 		} else if method == "POST" {

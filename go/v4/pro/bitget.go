@@ -867,7 +867,8 @@ func (this *Bitget) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	} else {
 		isUta = true
 	}
-	var timeframes any = this.SafeDict(this.Options, "timeframes")
+	var timeframes map[string]any
+	timeframes, _ = this.Options["timeframes"].(map[string]any)
 	var timeframe *string = this.FindTimeframe(interval, timeframes)
 	if timeframe == nil {
 		return
@@ -1984,7 +1985,7 @@ func (this *Bitget) HandlePositions(client ccxt.ClientInterface, message map[str
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var positions any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var positions []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(positions) {
 			client.Resolve(positions, messageHash)
 		}
@@ -3862,7 +3863,8 @@ func (this *Bitget) HandleOHLCVUnSubscription(client ccxt.ClientInterface, messa
 	} else {
 		isUta = true
 	}
-	var timeframes any = this.SafeDict(this.Options, "timeframes")
+	var timeframes map[string]any
+	timeframes, _ = this.Options["timeframes"].(map[string]any)
 	var timeframe *string = this.FindTimeframe(interval, timeframes)
 	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.SafeMarket(instId, nil, nil, typeVar))
 	var symbol string = market.Symbol

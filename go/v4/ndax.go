@@ -3601,7 +3601,7 @@ func (this *Ndax) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var bodySigned *string = nil
@@ -3611,7 +3611,7 @@ func (this *Ndax) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if apiName == "public" {
 		if path == "Authenticate" {
 			var auth string = this.Login + ":" + this.Password
@@ -3625,10 +3625,10 @@ func (this *Ndax) Sign(path string, optionalArgs ...any) map[string]any {
 				headersSigned = map[string]any{
 					"Pending2FaToken": pending2faToken,
 				}
-				query = this.Omit(query, "pending2faToken")
+				query = this.OmitDict(query, "pending2faToken")
 			}
 		}
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else if apiName == "private" {
@@ -3669,7 +3669,7 @@ func (this *Ndax) Sign(path string, optionalArgs ...any) map[string]any {
 			jsonText := this.Json(query)
 			bodySigned = &jsonText
 		} else {
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				url += "?" + this.Urlencode(query)
 			}
 		}

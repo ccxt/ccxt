@@ -701,10 +701,11 @@ func (this *Deepcoin) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var symbol string = *base + "/" + *quote
-	var isLinear any = nil
+	var isLinear *bool = nil
 	if swap {
-		isLinear = (quoteId == nil || *quoteId != "USD")
-		if isLinear == true {
+		isLinearBool := (quoteId == nil || *quoteId != "USD")
+		isLinear = &isLinearBool
+		if isLinear != nil && *isLinear {
 			settleId = quoteId
 		} else {
 			settleId = baseId
@@ -734,7 +735,7 @@ func (this *Deepcoin) ParseMarket(market any) map[string]any {
 	var isMargin bool = spot && (Precise.StringGt(maxLeverage, "1"))
 	var isInverse any
 	if swap {
-		isInverse = (isLinear != true)
+		isInverse = (isLinear == nil || *isLinear != true)
 	} else {
 		isInverse = nil
 	}
@@ -4387,7 +4388,7 @@ func (this *Deepcoin) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestPath string = path

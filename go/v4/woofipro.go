@@ -3391,7 +3391,11 @@ func (this *Woofipro) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 	//     }
 	// }
 	//
-	var parsedOrders any = this.SafeDict(response, "data", response)
+	var parsedOrders map[string]any
+	parsedOrders, _ = response["data"].(map[string]any)
+	if parsedOrders == nil {
+		parsedOrders = response
+	}
 	if parsedOrders == nil {
 		parsedOrders = map[string]any{}
 	}
@@ -5103,7 +5107,7 @@ func (this *Woofipro) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = section
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var version string = section[0]
 	var access string = section[1]

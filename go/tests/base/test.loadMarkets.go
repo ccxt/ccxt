@@ -47,7 +47,8 @@ func testLoadMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		}
 	}
 	for i := 0; i < len(marketValues); i++ {
-		TestMarket(exchange, skippedProperties, method, marketValues[i])
+		var marketItem any = exchange.SafeDict(marketValues, i, map[string]any{})
+		TestMarket(exchange, skippedProperties, method, marketItem)
 	}
 	// market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
 	var marketTypes []string = []string{"spot", "swap", "future", "option", "index"}

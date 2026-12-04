@@ -2293,7 +2293,11 @@ func (this *Gate) HandleBalance(client ccxt.ClientInterface, message map[string]
 	//       ]
 	//   }
 	//
-	var result any = this.SafeList(message, "result", []any{})
+	var result []any
+	result, _ = message["result"].([]any)
+	if result == nil {
+		result = []any{}
+	}
 	this.Balance["info"] = result
 	var rows, _ = message["result"].([]any)
 	var rowsLength int = len(rows)
@@ -2581,7 +2585,7 @@ func (this *Gate) HandlePositions(client ccxt.ClientInterface, message map[strin
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var positions any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var positions []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(positions) {
 			client.Resolve(positions, messageHash)
 		}
@@ -3130,7 +3134,11 @@ func (this *Gate) HandleErrorMessage(client ccxt.ClientInterface, message map[st
 	//
 	var data, _ = message["data"].(map[string]any)
 	var errs, _ = data["errs"].(map[string]any)
-	var error any = this.SafeDict(message, "error", errs)
+	var error map[string]any
+	error, _ = message["error"].(map[string]any)
+	if error == nil {
+		error = errs
+	}
 	var code *string = this.SafeString2(error, "code", "label")
 	var id *string = this.SafeStringN(message, []any{"id", "requestId", "request_id"})
 	if error != nil {

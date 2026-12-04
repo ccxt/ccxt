@@ -2342,7 +2342,11 @@ func (this *Coinbase) ParseSpotMarket(market map[string]any, feeTier map[string]
 	}
 	var marketType *string = this.SafeStringLower(market, "product_type")
 	var tradingDisabled *bool = this.SafeBool(market, "trading_disabled", false)
-	var stablePairs any = this.SafeList(this.Options, "stablePairs", []any{})
+	var stablePairs []any
+	stablePairs, _ = this.Options["stablePairs"].([]any)
+	if stablePairs == nil {
+		stablePairs = []any{}
+	}
 	var defaultTakerFee *float64 = this.SafeNumber(this.Fees["trading"], "taker")
 	var defaultMakerFee *float64 = this.SafeNumber(this.Fees["trading"], "maker")
 	var takerFee any
@@ -4641,9 +4645,11 @@ func (this *Coinbase) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 	var orderConfiguration, _ = order["order_configuration"].(map[string]any)
 	var limitGTC, _ = orderConfiguration["limit_limit_gtc"].(map[string]any)
 	var limitGTD, _ = orderConfiguration["limit_limit_gtd"].(map[string]any)
-	var limitIOC any = this.SafeDict(orderConfiguration, "sor_limit_ioc")
+	var limitIOC map[string]any
+	limitIOC, _ = orderConfiguration["sor_limit_ioc"].(map[string]any)
 	var stopLimitGTC, _ = orderConfiguration["stop_limit_stop_limit_gtc"].(map[string]any)
-	var stopLimitGTD any = this.SafeDict(orderConfiguration, "stop_limit_stop_limit_gtd")
+	var stopLimitGTD map[string]any
+	stopLimitGTD, _ = orderConfiguration["stop_limit_stop_limit_gtd"].(map[string]any)
 	var marketIOC, _ = orderConfiguration["market_market_ioc"].(map[string]any)
 	var isLimit bool = ((limitGTC != nil) || (limitGTD != nil) || (limitIOC != nil))
 	var isStop bool = ((stopLimitGTC != nil) || (stopLimitGTD != nil))
@@ -4652,7 +4658,7 @@ func (this *Coinbase) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 	var postOnly *bool = nil
 	var triggerPrice *string = nil
 	if isLimit {
-		var target any = nil
+		var target map[string]any = nil
 		if limitGTC != nil {
 			target = limitGTC
 		} else if limitGTD != nil {
@@ -4664,7 +4670,7 @@ func (this *Coinbase) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 		amount = this.SafeString(target, "base_size")
 		postOnly = this.SafeBool(target, "post_only")
 	} else if isStop {
-		var stopTarget any = nil
+		var stopTarget map[string]any = nil
 		if stopLimitGTC != nil {
 			stopTarget = stopLimitGTC
 		} else {
@@ -7419,7 +7425,7 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestBody *string = nil
 	var requestHeaders map[string]any = nil
@@ -7431,10 +7437,9 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) map[string]any {
 		pathPart = "api/v3"
 	}
 	var fullPath string = "/" + pathPart + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var savedPath string = fullPath
-	queryMap, _ := query.(map[string]any)
-	var queryLength int = len(queryMap)
+	var queryLength int = len(query)
 	if method == "GET" {
 		if queryLength > 0 {
 			fullPath += "?" + this.UrlencodeWithArrayRepeat(query)

@@ -2518,7 +2518,7 @@ func (this *Onetrading) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -2526,9 +2526,9 @@ func (this *Onetrading) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + "/" + this.Version + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if apiName == "public" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else if apiName == "private" {
@@ -2547,7 +2547,7 @@ func (this *Onetrading) Sign(path string, optionalArgs ...any) map[string]any {
 		if method == "POST" {
 			headersSigned["Content-Type"] = "application/json"
 		} else {
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				url += "?" + this.Urlencode(query)
 			}
 		}

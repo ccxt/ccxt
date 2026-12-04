@@ -1099,7 +1099,7 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 			}
 			var outcomeHandle string = this.SlugToOutcomeSymbol(eventSlug, marketSlug, outcomeLabel)
 			var winnerRaw any = nil
-			var settleFractionRaw any = nil
+			var settleFractionRaw *int64 = nil
 			if marketResolved && (outcomePrice != nil) {
 				// a genuinely-settled polymarket outcome is at 1 (won) or 0 (lost). a market
 				// that is only closed-for-trading (not yet UMA-resolved) still has fractional
@@ -1107,12 +1107,14 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 				// outcome-level fields undefined until a decisive price exists
 				if *outcomePrice >= 0.99 {
 					winnerRaw = true
-					settleFractionRaw = 1
+					settleFractionRawVal := int64(1)
+					settleFractionRaw = &settleFractionRawVal
 					resolvedOutcomeStr := outcomeHandle
 					resolvedOutcome = &resolvedOutcomeStr
 				} else if 0.01 >= *outcomePrice {
 					winnerRaw = false
-					settleFractionRaw = 0
+					settleFractionRawVal2 := int64(0)
+					settleFractionRaw = &settleFractionRawVal2
 				}
 			}
 			// effectively-final copies: Java emits the object literal below as an anonymous
@@ -1410,10 +1412,7 @@ func (this *Polymarket) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
-	}
+	var outcomeObj map[string]any = ccxt.StructResultMap(r.Value, ccxt.PredictionOutcomeToMap)
 	var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
 	var promises []<-chan ccxt.EndpointResult[map[string]any] = []<-chan ccxt.EndpointResult[map[string]any]{this.ClobPublicGetMidpoint(map[string]any{
 		"token_id": tokenId,
@@ -2046,10 +2045,7 @@ func (this *Polymarket) fetchOpenInterestBody(ch chan ccxt.AsyncResult[ccxt.Pred
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
-	}
+	var outcomeObj map[string]any = ccxt.StructResultMap(r.Value, ccxt.PredictionOutcomeToMap)
 	var outcomeInfo map[string]any = r.Value.Info
 	var conditionId *string = this.SafeString(outcomeInfo, "conditionId")
 	if conditionId == nil {
@@ -3363,12 +3359,12 @@ func (this *Polymarket) SignClobOrder(message map[string]any, exchangeAddress st
 	// POLY_1271 — ERC-7739 wrapped signature validated on-chain by the deposit wallet.
 	// ethAbiEncode needs portable value types: bytes32 as binary, uint256 as bigint
 	// raw hex/decimal strings encode in ethers/JS but throw in the python/php codecs
-	var orderTypeHash any = this.Hash(this.Encode(orderTypeString), ccxt.Keccak, "binary")
+	var orderTypeHash []byte = this.HashBinary(this.Encode(orderTypeString), ccxt.Keccak)
 	var contentsData any = this.EthAbiEncode([]any{"bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32", "bytes32"}, []any{orderTypeHash, this.ConvertToBigInt(message["salt"]), message["maker"], message["signer"], this.ConvertToBigInt(message["tokenId"]), this.ConvertToBigInt(message["makerAmount"]), this.ConvertToBigInt(message["takerAmount"]), message["side"], message["signatureType"], this.ConvertToBigInt(message["timestamp"]), this.Base16ToBinary(this.Remove0xPrefix(message["metadata"])), this.Base16ToBinary(this.Remove0xPrefix(message["builder"]))})
 	var contentsHash string = "0x" + this.HashString(contentsData, ccxt.Keccak, "hex")
-	var domainTypeHash any = this.Hash(this.Encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"), ccxt.Keccak, "binary")
-	var nameHash any = this.Hash(this.Encode(domainName), ccxt.Keccak, "binary")
-	var versionHash any = this.Hash(this.Encode(domainVersion), ccxt.Keccak, "binary")
+	var domainTypeHash []byte = this.HashBinary(this.Encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"), ccxt.Keccak)
+	var nameHash []byte = this.HashBinary(this.Encode(domainName), ccxt.Keccak)
+	var versionHash []byte = this.HashBinary(this.Encode(domainVersion), ccxt.Keccak)
 	var appDomainData any = this.EthAbiEncode([]any{"bytes32", "bytes32", "bytes32", "uint256", "address"}, []any{domainTypeHash, nameHash, versionHash, this.ConvertToBigInt(this.NumberToString(chainIdValue)), exchangeAddress})
 	var appDomainSep string = "0x" + this.HashString(appDomainData, ccxt.Keccak, "hex")
 	var typedDataSignStruct []any = []any{map[string]any{
@@ -3786,7 +3782,11 @@ func (this *Polymarket) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionE
 		}
 		response = r1.Value
 	}
-	var eventForParsing any = this.SafeDict(response, "event", response)
+	var eventForParsing map[string]any
+	eventForParsing, _ = response["event"].(map[string]any)
+	if eventForParsing == nil {
+		eventForParsing = response
+	}
 	if eventForParsing == nil {
 		eventForParsing = map[string]any{}
 	}
@@ -3865,9 +3865,10 @@ func (this *Polymarket) ParseEvent(rawEvent map[string]any) map[string]any {
 	var updatedAt *string = this.SafeString2(rawEvent, "updatedAt", "last_updated_date_iso")
 	var rawActive *bool = this.SafeBool(rawEvent, "active")
 	var closed *bool = this.SafeBool(rawEvent, "closed", false)
-	var active any = nil
+	var active *bool = nil
 	if rawActive != nil {
-		active = (rawActive != nil && *rawActive) && (!(closed != nil && *closed))
+		activeBool := (rawActive != nil && *rawActive) && (!(closed != nil && *closed))
+		active = &activeBool
 	}
 	// surface gamma's tag objects as a top-level string[] so the unified `tags` filter
 	// — filterEventsByTags reads event['tags'], not event.info.tags — can actually match.

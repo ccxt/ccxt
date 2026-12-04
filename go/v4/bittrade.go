@@ -3101,7 +3101,7 @@ func (this *Bittrade) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestHeaders map[string]any = nil
@@ -3115,7 +3115,7 @@ func (this *Bittrade) Sign(path string, optionalArgs ...any) map[string]any {
 		url += "v2"
 	}
 	url += "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if (apiName == "private") || (apiName == "v2Private") {
 		this.CheckRequiredCredentials(true)
 		var signMs int64 = this.Milliseconds()
@@ -3150,7 +3150,7 @@ func (this *Bittrade) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 	} else {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			url += "?" + this.Urlencode(params)
 		}
 	}

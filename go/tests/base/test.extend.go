@@ -57,25 +57,40 @@ func TestExtend() {
 	}
 	// snapshot originals for mutation checks
 	var obj1SnapshotA any = obj1["a"]
-	nestedList1, _ := obj1["b"].([]any)
-	var obj1SnapshotB0 any = nestedList1[0]
+	obj1BeforeB, _ := exchange.SafeList(obj1, "b", []any{}).([]any)
+	if obj1BeforeB == nil {
+		obj1BeforeB = []any{}
+	}
+	var obj1SnapshotB0 any = obj1BeforeB[0]
 	var obj1SnapshotOther1 any = obj1["other1"]
 	var obj2SnapshotA any = obj2["a"]
-	nestedList2, _ := obj2["b"].([]any)
-	var obj2SnapshotB0 any = nestedList2[0]
+	obj2BeforeB, _ := exchange.SafeList(obj2, "b", []any{}).([]any)
+	if obj2BeforeB == nil {
+		obj2BeforeB = []any{}
+	}
+	var obj2SnapshotB0 any = obj2BeforeB[0]
 	var obj2SnapshotOther2 any = obj2["other2"]
 	// --- test 1: basic extend ---
 	var extended map[string]any = exchange.Extend(obj1, obj2)
-	TbfeCheckExtended(extended, true)
+	var extendedB any = exchange.SafeList(extended, "b", []any{})
+	var extendedC any = exchange.SafeList(extended, "c", []any{})
+	var extendedC0 any = exchange.SafeDict(extendedC, 0, map[string]any{})
+	TbfeCheckExtended(extended, true, extendedB, extendedC0)
 	// --- mutation check: obj1 must NOT be mutated ---
 	assert((obj1["a"] == obj1SnapshotA), "obj1.a was mutated after extend")
-	nestedList3, _ := obj1["b"].([]any)
-	assert((nestedList3[0] == obj1SnapshotB0), "obj1.b[0] was mutated after extend")
+	obj1AfterB, _ := exchange.SafeList(obj1, "b", []any{}).([]any)
+	if obj1AfterB == nil {
+		obj1AfterB = []any{}
+	}
+	assert(IsEqual(obj1AfterB[0], obj1SnapshotB0), "obj1.b[0] was mutated after extend")
 	assert((obj1["other1"] == obj1SnapshotOther1), "obj1['other1'] was mutated after extend")
 	// --- mutation check: obj2 must NOT be mutated ---
 	assert((obj2["a"] == obj2SnapshotA), "obj2.a was mutated after extend")
-	nestedList4, _ := obj2["b"].([]any)
-	assert((nestedList4[0] == obj2SnapshotB0), "obj2.b[0] was mutated after extend")
+	obj2AfterB, _ := exchange.SafeList(obj2, "b", []any{}).([]any)
+	if obj2AfterB == nil {
+		obj2AfterB = []any{}
+	}
+	assert(IsEqual(obj2AfterB[0], obj2SnapshotB0), "obj2.b[0] was mutated after extend")
 	assert((obj2["other2"] == obj2SnapshotOther2), "obj2['other2'] was mutated after extend")
 	// --- test 2: multi-step extend – apply a third patch on top of the first result ---
 	var obj3 map[string]any = map[string]any{
@@ -91,36 +106,23 @@ func TestExtend() {
 	}
 	var extended2 map[string]any = exchange.Extend(extended, obj3)
 	assert(IsEqual(extended2["a"], 3), "step2: a")
-	nestedList5, _ := extended2["b"].([]any)
-	assert(IsEqual(nestedList5[0], 5), "step2: b[0]")
-	nestedList6, _ := extended2["b"].([]any)
-	assert(IsEqual(nestedList6[1], 6), "step2: b[1]")
-	nestedList7, _ := extended2["c"].([]any)
-	var nestedMap1 map[string]any
-	if len(nestedList7) > 0 {
-		nestedMap1, _ = nestedList7[0].(map[string]any)
+	extended2B, _ := exchange.SafeList(extended2, "b", []any{}).([]any)
+	if extended2B == nil {
+		extended2B = []any{}
 	}
-	assert(IsEqual(nestedMap1["test1"], 3), "step2: c[0].test1")
-	nestedList8, _ := extended2["c"].([]any)
-	var nestedMap2 map[string]any
-	if len(nestedList8) > 0 {
-		nestedMap2, _ = nestedList8[0].(map[string]any)
+	assert(IsEqual(extended2B[0], 5), "step2: b[0]")
+	assert(IsEqual(extended2B[1], 6), "step2: b[1]")
+	var extended2C any = exchange.SafeList(extended2, "c", []any{})
+	extended2C0, _ := exchange.SafeDict(extended2C, 0, map[string]any{}).(map[string]any)
+	if extended2C0 == nil {
+		extended2C0 = map[string]any{}
 	}
-	_, hasIn1 := nestedMap2["test2"]
+	assert(IsEqual(extended2C0["test1"], 3), "step2: c[0].test1")
+	_, hasIn1 := extended2C0["test2"]
 	assert(!hasIn1, "step2: c[0] should not have test2")
-	nestedList9, _ := extended2["c"].([]any)
-	var nestedMap3 map[string]any
-	if len(nestedList9) > 0 {
-		nestedMap3, _ = nestedList9[0].(map[string]any)
-	}
-	_, hasIn2 := nestedMap3["test3"]
+	_, hasIn2 := extended2C0["test3"]
 	assert(!hasIn2, "step2: c[0] should not have test3")
-	nestedList10, _ := extended2["c"].([]any)
-	var nestedMap4 map[string]any
-	if len(nestedList10) > 0 {
-		nestedMap4, _ = nestedList10[0].(map[string]any)
-	}
-	assert(IsEqual(nestedMap4["test4"], 4), "step2: c[0].test4")
+	assert(IsEqual(extended2C0["test4"], 4), "step2: c[0].test4")
 	assert(IsEqual(extended2["d"], "step3"), "step2: d")
 	assert(IsEqual(extended2["e"], "back_to_string"), "step2: e")
 	assert(IsEqual(extended2["other1"], "x"), "step2: extended2['other1'] preserved")
@@ -128,8 +130,11 @@ func TestExtend() {
 	assert(IsEqual(extended2["other3"], "z"), "step2: extended2['other3'] added")
 	// --- mutation check: first result must NOT be mutated by second extend ---
 	assert(IsEqual(extended["a"], 2), "extended['a'] was mutated by second extend")
-	nestedList11, _ := extended["b"].([]any)
-	assert(IsEqual(nestedList11[0], 3), "extended['b'][0] was mutated by second extend")
+	extendedAfterB, _ := exchange.SafeList(extended, "b", []any{}).([]any)
+	if extendedAfterB == nil {
+		extendedAfterB = []any{}
+	}
+	assert(IsEqual(extendedAfterB[0], 3), "extended['b'][0] was mutated by second extend")
 	_, hasIn3 := extended["other3"]
 	assert(!hasIn3, "extended['other3'] should not exist after second extend")
 	// --- test 3: four-step chained extend on same base object ---
@@ -184,31 +189,19 @@ func TestExtend() {
 	assert((withValues["keep1"] == "A"), "withValues['keep1'] was mutated")
 	assert((withValues["keep2"] == "B"), "withValues['keep2'] was mutated")
 }
-func TbfeCheckExtended(extended map[string]any, hasSub bool) {
+func TbfeCheckExtended(extended map[string]any, hasSub bool, extendedB any, extendedC0 any) {
+	extendedC0Map, _ := extendedC0.(map[string]any)
+	extendedBSlice, _ := extendedB.([]any)
 	Assert(IsEqual(extended["a"], 2))
-	nestedList1, _ := extended["b"].([]any)
-	Assert(IsEqual(nestedList1[0], 3))
-	nestedList2, _ := extended["b"].([]any)
-	Assert(IsEqual(nestedList2[1], 4))
-	nestedList3, _ := extended["c"].([]any)
-	var nestedMap1 map[string]any
-	if len(nestedList3) > 0 {
-		nestedMap1, _ = nestedList3[0].(map[string]any)
+	Assert(IsEqual(extendedBSlice[0], 3))
+	Assert(IsEqual(extendedBSlice[1], 4))
+	Assert(IsEqual(extendedC0Map["test1"], 2))
+	var hasIn bool
+	if inDict, ok := extendedC0.(map[string]any); ok {
+		_, hasIn = inDict["test2"]
 	}
-	Assert(IsEqual(nestedMap1["test1"], 2))
-	nestedList4, _ := extended["c"].([]any)
-	var nestedMap2 map[string]any
-	if len(nestedList4) > 0 {
-		nestedMap2, _ = nestedList4[0].(map[string]any)
-	}
-	_, hasIn1 := nestedMap2["test2"]
-	Assert(!hasIn1)
-	nestedList5, _ := extended["c"].([]any)
-	var nestedMap3 map[string]any
-	if len(nestedList5) > 0 {
-		nestedMap3, _ = nestedList5[0].(map[string]any)
-	}
-	Assert(IsEqual(nestedMap3["test3"], 3))
+	Assert(!hasIn)
+	Assert(IsEqual(extendedC0Map["test3"], 3))
 	Assert(IsEqual(extended["d"], "not_undefined"))
 	Assert(IsEqual(extended["e"], nil))
 	Assert(IsEqual(extended["other1"], "x"))

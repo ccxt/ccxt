@@ -1145,7 +1145,7 @@ func (this *Btcbox) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], "rest")
@@ -1154,7 +1154,7 @@ func (this *Btcbox) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var url string = *apiUrl + "/" + this.Version + "/" + path
 	if apiName == "public" {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			url = *apiUrl + "/" + this.Version + "/" + path + "?" + this.Urlencode(params)
 		}
 	} else if apiName == "webApi" {

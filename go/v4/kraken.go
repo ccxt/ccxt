@@ -2658,7 +2658,7 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		orderDescription = this.SafeString(orderOmitted, "descr")
 	}
 	var side *string = nil
-	var descriptionType any = nil
+	var descriptionType *string = nil
 	var marketId *string = nil
 	var price *string = this.SafeString(description, "price")
 	var amount *string = nil
@@ -2680,7 +2680,8 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		} else {
 			var part4String string = *this.SafeString(parts, 4, "")
 			var part5String string = *this.SafeString(parts, 5, "")
-			descriptionType = part4String + " " + part5String // eg. stop loss, take profit, trailing stop
+			descriptionTypeStr := part4String + " " + part5String // eg. stop loss, take profit, trailing stop
+			descriptionType = &descriptionTypeStr
 		}
 		// split parts carry no spaces, so the joined type is 'stop loss' / 'take profit' exactly when the two parts match
 		if ((part4 != nil && *part4 == "stop") && (part5 != nil && *part5 == "loss")) || ((part4 != nil && *part4 == "take") && (part5 != nil && *part5 == "profit")) {
@@ -2927,12 +2928,14 @@ func (this *Kraken) OrderRequest(method string, symbol *string, typeVar *string,
 			request["price2"] = this.PriceToPrecision(symbol, price)
 		}
 	} else if isTrailingAmountOrder || isTrailingPercentOrder {
-		var trailingPercentString any = nil
+		var trailingPercentString *string = nil
 		if trailingPercent != nil {
 			if strings.HasSuffix(*trailingPercent, "%") {
-				trailingPercentString = ("+" + *trailingPercent)
+				trailingPercentStringStr := ("+" + *trailingPercent)
+				trailingPercentString = &trailingPercentStringStr
 			} else {
-				trailingPercentString = ("+" + *trailingPercent + "%")
+				trailingPercentStringStr2 := ("+" + *trailingPercent + "%")
+				trailingPercentString = &trailingPercentStringStr2
 			}
 		}
 		var trailingAmountString *string
@@ -5006,12 +5009,12 @@ func (this *Kraken) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var url string = "/" + this.Version + "/" + apiName + "/" + path
 	if apiName == "public" {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			// rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
 			url += "?" + this.UrlencodeNested(params)
 		}
@@ -5043,7 +5046,7 @@ func (this *Kraken) Sign(path string, optionalArgs ...any) map[string]any {
 			}, params))
 		}
 		var auth string = this.Encode(nonce + bodySigned)
-		var hash any = this.Hash(auth, sha256, "binary")
+		var hash []byte = this.HashBinary(auth, sha256)
 		var binary string = this.Encode(url)
 		var binhash []byte = this.BinaryConcat(binary, hash)
 		var secret []byte = this.Base64ToBinary(this.Secret)

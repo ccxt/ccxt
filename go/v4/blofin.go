@@ -847,10 +847,12 @@ func (this *Blofin) ParseMarket(market any) map[string]any {
 	if (base == nil) || (quote == nil) {
 		return nil
 	}
-	var symbol any = *base + "/" + *quote
+	symbolStr := *base + "/" + *quote
+	var symbol *string = &symbolStr
 	if swap {
 		if settle != nil {
-			symbol = *base + "/" + *quote + ":" + *settle
+			symbolStr2 := *base + "/" + *quote + ":" + *settle
+			symbol = &symbolStr2
 		} else {
 			symbol = nil
 		}
@@ -2047,10 +2049,11 @@ func (this *Blofin) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	var lastTradeTimestamp *int64 = this.SafeInteger(order, "fillTime")
 	var side *string = this.SafeString(order, "side")
 	var typeVar *string = this.SafeString(order, "orderType")
-	var postOnly any = nil
+	var postOnly *bool = nil
 	var timeInForce *string = nil
 	if typeVar != nil && *typeVar == "post_only" {
-		postOnly = true
+		postOnlyBool := true
+		postOnly = &postOnlyBool
 		typeVarStr := "limit"
 		typeVar = &typeVarStr
 	} else if typeVar != nil && *typeVar == "fok" {

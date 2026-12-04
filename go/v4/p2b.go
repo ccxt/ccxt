@@ -1725,7 +1725,7 @@ func (this *P2b) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var baseApiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -1734,9 +1734,9 @@ func (this *P2b) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var baseUrl *string = baseApiUrl
 	var url string = *baseUrl + "/" + this.ImplodeParams(path, params)
-	var paramsOmitted any = this.Omit(params, this.ExtractParams(path))
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if method == "GET" {
-		if paramsOmittedMap, _ := paramsOmitted.(map[string]any); len(paramsOmittedMap) > 0 {
+		if len(paramsOmitted) > 0 {
 			url += "?" + this.Urlencode(paramsOmitted)
 		}
 	}

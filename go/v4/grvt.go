@@ -4570,12 +4570,12 @@ func (this *Grvt) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil
 	var requestPath string = path
-	var query any = this.Omit(params, this.ExtractParams(requestPath))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(requestPath))
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {
@@ -4584,7 +4584,7 @@ func (this *Grvt) Sign(path string, optionalArgs ...any) map[string]any {
 	var url string = *apiUrl + requestPath
 	var queryString string = ""
 	if method == "GET" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			queryString = this.Urlencode(query)
 			url += "?" + queryString
 		}
@@ -4596,7 +4596,7 @@ func (this *Grvt) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 		// an empty params dict must serialize as an empty json object, not an empty json array,
 		// php json_encode would produce [] here which the venue rejects with the same 1003 error
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) == 0 {
+		if len(params) == 0 {
 			requestBodyStr := "{}"
 			requestBody = &requestBodyStr
 		} else {

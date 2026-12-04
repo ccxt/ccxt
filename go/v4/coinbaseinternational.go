@@ -3533,7 +3533,11 @@ func (this *Coinbaseinternational) editOrderBody(ch chan AsyncResult[Order], id 
 	if order == nil {
 		order = map[string]any{}
 	}
-	var trades any = this.SafeList(result, "trades", []any{})
+	var trades []any
+	trades, _ = result["trades"].([]any)
+	if trades == nil {
+		trades = []any{}
+	}
 	order["trades"] = trades
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}
@@ -4301,7 +4305,7 @@ func (this *Coinbaseinternational) Sign(path string, optionalArgs ...any) map[st
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var access string = api[0]
 	var rpcMethod string = access + "/" + path

@@ -1123,21 +1123,24 @@ func (this *Cryptocom) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 		}
 		var symbol string = *base + "/" + *quote
 		var typeVar *string = nil
-		var contract any = nil
+		var contract *bool = nil
 		if inst_type != nil && *inst_type == "CCY_PAIR" {
 			typeVarStr := "spot"
 			typeVar = &typeVarStr
-			contract = false
+			contractBool := false
+			contract = &contractBool
 		} else if inst_type != nil && *inst_type == "PERPETUAL_SWAP" {
 			typeVarStr2 := "swap"
 			typeVar = &typeVarStr2
 			symbol = *base + "/" + *quote + ":" + *quote
-			contract = true
+			contractBool2 := true
+			contract = &contractBool2
 		} else if inst_type != nil && *inst_type == "FUTURE" {
 			typeVarStr3 := "future"
 			typeVar = &typeVarStr3
 			symbol = *base + "/" + *quote + ":" + *quote + "-" + this.Yymmdd(expiry)
-			contract = true
+			contractBool3 := true
+			contract = &contractBool3
 		} else if inst_type != nil && *inst_type == "WARRANT" {
 			typeVarStr4 := "option"
 			typeVar = &typeVarStr4
@@ -1148,16 +1151,17 @@ func (this *Cryptocom) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 				symbolOptionType = "P"
 			}
 			symbol = *base + "/" + *quote + ":" + *quote + "-" + this.Yymmdd(expiry) + "-" + *this.SafeString(market, "strike", "") + "-" + symbolOptionType
-			contract = true
+			contractBool4 := true
+			contract = &contractBool4
 		}
 		var isLinear any
-		if contract == true {
+		if contract != nil && *contract == true {
 			isLinear = true
 		} else {
 			isLinear = nil
 		}
 		var isInverse any
-		if contract == true {
+		if contract != nil && *contract == true {
 			isInverse = false
 		} else {
 			isInverse = nil
@@ -3508,13 +3512,15 @@ func (this *Cryptocom) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 	var marketId *string = this.SafeString(order, "instrument_name")
 	var symbol *string = this.SafeSymbol(marketId, market)
 	var execInst, _ = order["exec_inst"].([]any)
-	var postOnly any = nil
+	var postOnly *bool = nil
 	if execInst != nil {
-		postOnly = false
+		postOnlyBool := false
+		postOnly = &postOnlyBool
 		for i := 0; i < len(execInst); i++ {
 			var inst *string = this.SafeString(execInst, i)
 			if inst != nil && *inst == "POST_ONLY" {
-				postOnly = true
+				postOnlyBool2 := true
+				postOnly = &postOnlyBool2
 				break
 			}
 		}
@@ -4958,7 +4964,7 @@ func (this *Cryptocom) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil
@@ -4969,9 +4975,9 @@ func (this *Cryptocom) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + "/" + path
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if access == "public" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else {

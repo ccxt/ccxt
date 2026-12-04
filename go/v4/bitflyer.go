@@ -1789,7 +1789,7 @@ func (this *Bitflyer) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var bodySigned *string = nil
@@ -1814,7 +1814,7 @@ func (this *Bitflyer) Sign(path string, optionalArgs ...any) map[string]any {
 		this.CheckRequiredCredentials(true)
 		var nonce string = strconv.FormatInt(this.Nonce(), 10)
 		var auth string = nonce + method + request
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			if method != "GET" {
 				var body string = this.Json(params)
 				bodySignedStr := body

@@ -2765,10 +2765,10 @@ func (this *Alpaca) ParseTransaction(transaction map[string]any, optionalArgs ..
 	var addressFrom *string = nil
 	var typeVar *string = nil
 	var amount *float64 = nil
-	var code any = nil
+	var code *string = nil
 	var status *string = nil
 	var comment *string = nil
-	var internal any = nil
+	var internal *bool = nil
 	var fee map[string]any = nil
 	if activityType != nil {
 		var netAmount *string = this.SafeString(transaction, "net_amount")
@@ -2789,23 +2789,17 @@ func (this *Alpaca) ParseTransaction(transaction map[string]any, optionalArgs ..
 		// currency filter, see the review on https://github.com/ccxt/ccxt/pull/29580
 		var activityCurrencyId *string = this.SafeString2(transaction, "symbol", "asset")
 		if activityCurrencyId != nil {
-			if derefPtr := this.SafeCurrencyCode(activityCurrencyId); derefPtr != nil {
-				code = *derefPtr
-			} else {
-				code = nil
-			}
+			code = this.SafeCurrencyCode(activityCurrencyId)
 		} else if (activityType != nil && *activityType == "CSD") || (activityType != nil && *activityType == "CSW") {
-			code = "USD"
+			codeStr := "USD"
+			code = &codeStr
 		} else {
-			if derefPtr := this.SafeCurrencyCode(nil, currency); derefPtr != nil {
-				code = *derefPtr
-			} else {
-				code = nil
-			}
+			code = this.SafeCurrencyCode(nil, currency)
 		}
 		status = this.ParseTransactionStatus(this.SafeString(transaction, "status"))
 		comment = activityType
-		internal = (activityType == nil || *activityType != "TRANS")
+		internalBool := (activityType == nil || *activityType != "TRANS")
+		internal = &internalBool
 	} else {
 		txid = this.SafeString(transaction, "tx_hash")
 		datetime = this.SafeString(transaction, "created_at")
@@ -2816,11 +2810,7 @@ func (this *Alpaca) ParseTransaction(transaction map[string]any, optionalArgs ..
 		typeVar = this.ParseTransactionType(this.SafeString(transaction, "direction"))
 		amount = this.ParseNumber(this.SafeString(transaction, "amount"))
 		var currencyId *string = this.SafeString(transaction, "asset")
-		if derefPtr := this.SafeCurrencyCode(currencyId, currency); derefPtr != nil {
-			code = *derefPtr
-		} else {
-			code = nil
-		}
+		code = this.SafeCurrencyCode(currencyId, currency)
 		network = this.NetworkIdToCode(this.SafeString(transaction, "chain"), code)
 		status = this.ParseTransactionStatus(this.SafeString(transaction, "status"))
 		var fees *string = this.SafeString(transaction, "fees")
@@ -3047,7 +3037,7 @@ func (this *Alpaca) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var endpoint string = "/" + this.ImplodeParams(path, params)
 	var baseApiUrl *string = this.SafeString(this.Urls["api"], api[0])
@@ -3060,9 +3050,9 @@ func (this *Alpaca) Sign(path string, optionalArgs ...any) map[string]any {
 		headersValue["APCA-API-KEY-ID"] = this.ApiKey
 		headersValue["APCA-API-SECRET-KEY"] = this.Secret
 	}
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var bodyJson *string = nil
-	if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+	if len(query) > 0 {
 		if (method == "GET") || (method == "DELETE") {
 			endpoint += "?" + this.Urlencode(query)
 		} else {

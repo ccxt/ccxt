@@ -404,7 +404,11 @@ func (this *Limitless) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketIn
 		var length int = len(responses)
 		for j := 0; j < length; j++ {
 			var response map[string]any = responses[j]
-			var data any = this.SafeList(response, "data", []any{})
+			var data []any
+			data, _ = response["data"].([]any)
+			if data == nil {
+				data = []any{}
+			}
 			allRaw = this.ArrayConcat(allRaw, data)
 		}
 		var lastPageResponse map[string]any
@@ -636,15 +640,16 @@ func (this *Limitless) ParseMarket(raw any) map[string]any {
 			legIndex = i
 		}
 		var winnerRaw any = nil
-		var settleFractionRaw any = nil
+		var settleFractionRaw *int = nil
 		if marketResolved {
 			winnerRaw = (winningOutcomeIndex != nil && *winningOutcomeIndex == int64(legIndex))
-			settleFractionRaw = func() int {
+			settleFractionRawVal := func() int {
 				if winnerRaw == true {
 					return 1
 				}
 				return 0
 			}()
+			settleFractionRaw = &settleFractionRawVal
 			if winnerRaw == true {
 				resolvedOutcomeStr := outcomeHandle
 				resolvedOutcome = &resolvedOutcomeStr
@@ -4140,12 +4145,12 @@ func (this *Limitless) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
 	var baseUrl *string = this.SafeString(this.Urls["api"], apiGroup, this.SafeString(this.Urls["api"], "limitless", ""))
 	var url string = "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var querystring string = this.UrlencodeWithArrayRepeat(query)
 	if (method == "GET") && (querystring != "") {
 		url += "?" + querystring

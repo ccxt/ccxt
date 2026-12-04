@@ -32,7 +32,8 @@ func testFetchMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, marketValues)
 	for i := 0; i < len(marketValues); i++ {
-		TestMarket(exchange, skippedProperties, method, marketValues[i])
+		var marketItem any = exchange.SafeDict(marketValues, i, map[string]any{})
+		TestMarket(exchange, skippedProperties, method, marketItem)
 	}
 	DetectMarketConflicts(exchange, markets)
 

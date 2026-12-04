@@ -4232,9 +4232,9 @@ func (this *Lbank) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var paramsOmitted any = this.Omit(params, this.ExtractParams(path))
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var apiUrl *string = this.SafeString(this.Urls["api"], "rest")
 	if apiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
@@ -4251,7 +4251,7 @@ func (this *Lbank) Sign(path string, optionalArgs ...any) map[string]any {
 		url = *contractUrl + "/" + this.ImplodeParams(path, params)
 	}
 	if api[1] == "public" {
-		if paramsOmittedMap, _ := paramsOmitted.(map[string]any); len(paramsOmittedMap) > 0 {
+		if len(paramsOmitted) > 0 {
 			url += "?" + this.Urlencode(this.Keysort(paramsOmitted))
 		}
 	} else {

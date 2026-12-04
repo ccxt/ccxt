@@ -1242,12 +1242,14 @@ func (this *Toobit) ParseMarket(market any) map[string]any {
 	var priceFilter, _ = filtersByType["PRICE_FILTER"].(map[string]any)
 	var lotSizeFilter, _ = filtersByType["LOT_SIZE"].(map[string]any)
 	var minNotionalFilter, _ = filtersByType["MIN_NOTIONAL"].(map[string]any)
-	var symbol any = *base + "/" + *quote
+	symbolStr := *base + "/" + *quote
+	var symbol *string = &symbolStr
 	var isContract bool = (this.SafeString(market, "contractMultiplier") != nil)
 	var inverse *bool = this.SafeBool2(market, "isInverse", "inverse")
 	if isContract {
 		if settle != nil {
-			symbol = *base + "/" + *quote + ":" + *settle
+			symbolStr2 := *base + "/" + *quote + ":" + *settle
+			symbol = &symbolStr2
 		} else {
 			symbol = nil
 		}
@@ -2499,7 +2501,7 @@ func (this *Toobit) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var rawType *string = this.SafeString(order, "type")
 	var rawSideLower *string = this.SafeStringLower(order, "side")
-	var reduceOnly any = nil
+	var reduceOnly *bool = nil
 	if rawSideLower != nil {
 		// contract orders arrive as BUY_OPEN, SELL_CLOSE and the like -
 		// the suffix is the only signal that carries reduceOnly, so read
@@ -2507,7 +2509,8 @@ func (this *Toobit) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		var sideParts []string = strings.Split(*rawSideLower, "_")
 		var sideSuffix *string = this.SafeString(sideParts, 1)
 		if sideSuffix != nil {
-			reduceOnly = (sideSuffix != nil && *sideSuffix == "close")
+			reduceOnlyBool := (sideSuffix != nil && *sideSuffix == "close")
+			reduceOnly = &reduceOnlyBool
 		}
 		rawSideLower = this.SafeString(sideParts, 0)
 	}

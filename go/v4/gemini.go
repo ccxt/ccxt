@@ -1053,7 +1053,11 @@ func (this *Gemini) fetchMarketsFromAPIBody(ch chan AsyncResult[[]MarketInterfac
 	//
 	var result []any = []any{}
 	var options, _ = this.Options["fetchMarketsFromAPI"].(map[string]any)
-	var brokenPairs any = this.SafeList(this.Options, "brokenPairs", []any{})
+	var brokenPairs []any
+	brokenPairs, _ = this.Options["brokenPairs"].([]any)
+	if brokenPairs == nil {
+		brokenPairs = []any{}
+	}
 	var marketIds []any = []any{}
 	var allMarketIds []any = []any{}
 	if marketIdsRaw != nil {
@@ -1158,8 +1162,8 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 	var status any = nil
 	var swap bool = false
 	var contractSize any = nil
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	_, isString := response.(string)
 	_, isArray := response.([]any)
 	if !isString && !isArray {
@@ -1234,8 +1238,10 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 		symbol = *base + "/" + *quote + ":" + *settle
 		swap = true
 		contractSize = tickSize // always same
-		linear = true           // always linear
-		inverse = false
+		linearBool := true      // always linear
+		linear = &linearBool
+		inverseBool := false
+		inverse = &inverseBool
 	}
 	var typeVar string = "spot"
 	if swap {
@@ -1692,7 +1698,11 @@ func (this *Gemini) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	//     ]
 	//
 	var result map[string]any = this.ParseTickers(response, symbols)
-	var brokenPairs any = this.SafeList(this.Options, "brokenPairs", []any{})
+	var brokenPairs []any
+	brokenPairs, _ = this.Options["brokenPairs"].([]any)
+	if brokenPairs == nil {
+		brokenPairs = []any{}
+	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.RemoveKeysFromDict(result, brokenPairs))}
 	return nil
@@ -2830,11 +2840,11 @@ func (this *Gemini) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var url string = "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var headersSigned map[string]any = nil
 	if apiName == "private" {
 		this.CheckRequiredCredentials(true)

@@ -2424,7 +2424,7 @@ func (this *Hyperliquid) HandlePositions(client ccxt.ClientInterface, message ma
 			continue
 		}
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var positions any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var positions []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(positions) {
 			client.Resolve(positions, messageHash)
 		}

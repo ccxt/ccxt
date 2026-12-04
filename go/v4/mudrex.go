@@ -237,7 +237,7 @@ func (this *Mudrex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrls map[string]any = this.UrlsApi
@@ -246,7 +246,7 @@ func (this *Mudrex) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " unknown API namespace: " + apiName))
 	}
 	var url string = *base + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var requestHeaders map[string]any = map[string]any{}
 	var brokerId *string = this.SafeString(this.Options, "broker")
 	if brokerId != nil {
@@ -261,7 +261,7 @@ func (this *Mudrex) Sign(path string, optionalArgs ...any) map[string]any {
 			// is_symbol is a query-string flag even on write requests
 			var isSymbol *string = this.SafeString(query, "is_symbol")
 			if isSymbol != nil {
-				query = this.Omit(query, "is_symbol")
+				query = this.OmitDict(query, "is_symbol")
 				url += "?" + this.Urlencode(map[string]any{
 					"is_symbol": isSymbol,
 				})

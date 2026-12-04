@@ -3353,7 +3353,8 @@ func (this *Bybit) fetchFutureMarketsBody(ch chan AsyncResult[[]MarketInterface]
 		} else {
 			settle = this.SafeCurrencyCode(settleId)
 		}
-		var symbol any = *base + "/" + *quote
+		symbolStr := *base + "/" + *quote
+		var symbol *string = &symbolStr
 		var lotSizeFilter, _ = market["lotSizeFilter"].(map[string]any)
 		var priceFilter, _ = market["priceFilter"].(map[string]any)
 		var leverage, _ = market["leverageFilter"].(map[string]any)
@@ -3379,13 +3380,15 @@ func (this *Bybit) fetchFutureMarketsBody(ch chan AsyncResult[[]MarketInterface]
 		}
 		var expiryDatetime *string = this.Iso8601(expiry)
 		if settle != nil {
-			symbol = *base + "/" + *quote + ":" + *settle
+			symbolStr2 := *base + "/" + *quote + ":" + *settle
+			symbol = &symbolStr2
 		} else {
 			symbol = nil
 		}
 		if expiry != nil {
 			if settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry)
+				symbolStr3 := *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry)
+				symbol = &symbolStr3
 			} else {
 				symbol = nil
 			}
@@ -9522,11 +9525,12 @@ func (this *Bybit) ParsePosition(position map[string]any, optionalArgs ...any) P
 	var size *string = Precise.StringAbs(this.SafeString2(position, "size", "qty"))
 	var side *string = this.SafeString(position, "side")
 	var positionIdx *string = this.SafeString(position, "positionIdx")
-	var hedged any = nil
+	var hedged *bool = nil
 	if positionIdx != nil {
-		hedged = (positionIdx == nil || *positionIdx != "0")
+		hedgedBool := (positionIdx == nil || *positionIdx != "0")
+		hedged = &hedgedBool
 	}
-	if (hedged != nil) && (hedged == true) {
+	if hedged != nil && *hedged {
 		var sideStr string
 		if positionIdx != nil && *positionIdx == "1" {
 			sideStr = "long"
@@ -12368,7 +12372,7 @@ func (this *Bybit) ParseLeverageTiers(response any, optionalArgs ...any) map[str
 	} else {
 		idKey = *marketIdKey
 	}
-	var filteredResults any = this.FilterByArray(response, idKey, marketIds, false)
+	var filteredResults []any = this.FilterByArrayList(response, idKey, marketIds)
 	var grouped map[string]any = this.GroupBy(filteredResults, idKey)
 	var keys []string = nil
 	if grouped != nil {
@@ -13812,7 +13816,7 @@ func (this *Bybit) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestBody *string = nil
@@ -13824,7 +13828,7 @@ func (this *Bybit) Sign(path string, optionalArgs ...any) map[string]any {
 	var baseUrl string = this.ImplodeHostname(apiUrl) + "/" + path
 	var url string = baseUrl
 	if apiName == "public" {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			url = this.ImplodeHostname(apiUrl) + "/" + path + "?" + this.Rawencode(params)
 		}
 	} else if apiName == "private" {
@@ -13835,7 +13839,7 @@ func (this *Bybit) Sign(path string, optionalArgs ...any) map[string]any {
 		var isV5UnifiedAccount bool = (strings.Index(baseUrl, "v5") >= 0)
 		var timestamp string = strconv.FormatInt(this.Nonce(), 10)
 		if isOpenapi {
-			if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+			if len(params) > 0 {
 				jsonText := this.Json(params)
 				requestBody = &jsonText
 			} else {

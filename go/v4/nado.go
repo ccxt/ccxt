@@ -3813,7 +3813,7 @@ func (this *Nado) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var id *string = nil
 	var timestamp *int64 = nil
 	var timeInForce *string = nil
-	var postOnly any = nil
+	var postOnly *bool = nil
 	var side *string = nil
 	var price *float64 = nil
 	var amount *float64 = nil
@@ -3893,7 +3893,8 @@ func (this *Nado) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		timestamp = this.SafeTimestamp(order, "placed_at")
 		var orderType *string = this.SafeString(order, "order_type")
 		timeInForce = this.ParseOrderTimeInForce(orderType)
-		postOnly = (orderType != nil && *orderType == "post_only")
+		postOnlyBool := (orderType != nil && *orderType == "post_only")
+		postOnly = &postOnlyBool
 		price = this.ParseX18(this.SafeString(order, "price_x18"))
 		status = this.SafeString(order, "status", "open")
 	} else {
@@ -4303,7 +4304,7 @@ func (this *Nado) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestBody *string = nil
 	var endpoint string = api[0]
@@ -4316,13 +4317,13 @@ func (this *Nado) Sign(path string, optionalArgs ...any) map[string]any {
 		pathSuffix = "/" + this.ImplodeParams(path, params)
 	}
 	var url string = *baseApiUrl + pathSuffix
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var headersValue map[string]any = map[string]any{}
 	if (endpoint == "gateway") || (endpoint == "archive") {
 		headersValue["Accept-Encoding"] = "gzip, br, deflate"
 	}
 	if method == "GET" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url = *baseApiUrl + pathSuffix + "?" + this.Urlencode(query)
 		}
 	} else {

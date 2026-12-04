@@ -870,7 +870,8 @@ func (this *Blofin) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 		}
 	}
 	for i := 0; i < len(data); i++ {
-		var candle any = this.SafeList(data, i)
+		var candle []any
+		candle, _ = data[i].([]any)
 		var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(candle, market))
 		stored.Append(parsed)
 	}
@@ -1118,7 +1119,7 @@ func (this *Blofin) watchOrdersForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Or
 			}
 		}
 	}
-	var requested any = this.FilterByArray(newest, "symbol", requestedSymbols, false)
+	var requested []any = this.FilterByArrayList(newest, "symbol", requestedSymbols)
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySinceLimit(requested, since, limitResolved, "timestamp", true))}
 	return nil

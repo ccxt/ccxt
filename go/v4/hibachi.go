@@ -1436,7 +1436,7 @@ func (this *Hibachi) editOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 	return nil
 }
 func (this *Hibachi) CancelOrderRequest(id string) map[string]any {
-	var bigid any = this.ConvertToBigInt(id)
+	var bigid *string = this.ConvertToBigInt(id)
 	var idbase16 string = this.IntToBase16(bigid)
 	var idPadded string = (strings.Repeat("0", max(16-len(idbase16), 0)) + idbase16)[max(len(idbase16)-16, 0):]
 	var message []byte = this.Base16ToBinary(idPadded)
@@ -2403,7 +2403,7 @@ func (this *Hibachi) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var endpoint string = "/" + this.ImplodeParams(path, params)
@@ -2416,7 +2416,7 @@ func (this *Hibachi) Sign(path string, optionalArgs ...any) map[string]any {
 		"Hibachi-Client": "HibachiCCXT/unversioned",
 	}
 	if method == "GET" {
-		var request any = this.Omit(params, this.ExtractParams(path))
+		var request map[string]any = this.OmitDict(params, this.ExtractParams(path))
 		var query string = this.Urlencode(request)
 		if len(query) != 0 {
 			url += "?" + query

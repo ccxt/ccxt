@@ -1812,7 +1812,7 @@ func (this *Blockchaincom) Sign(path string, optionalArgs ...any) map[string]any
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestPath string = "/" + this.ImplodeParams(path, params)
 	var apiName string = api[0]
@@ -1821,7 +1821,7 @@ func (this *Blockchaincom) Sign(path string, optionalArgs ...any) map[string]any
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + requestPath
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var isPrivate bool = (apiName == "private")
 	var isPrivatePost bool = isPrivate && (method != "GET")
 	var privateHeaders map[string]any = map[string]any{
@@ -1840,13 +1840,13 @@ func (this *Blockchaincom) Sign(path string, optionalArgs ...any) map[string]any
 		requestBody = &jsonText
 	}
 	if apiName == "public" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else if isPrivate {
 		this.CheckRequiredCredentials(true)
 		if method == "GET" {
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				url += "?" + this.Urlencode(query)
 			}
 		}

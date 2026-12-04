@@ -108,7 +108,7 @@ func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 				AssertNonEmtpyArray(exchange, skippedProperties, method, values)
 			}
 			for i := 0; i < len(values); i++ {
-				ticker, _ := values[i].(map[string]any)
+				var ticker any = exchange.SafeDict(values, i, map[string]any{})
 
 				{
 					func() (ret_ any) {

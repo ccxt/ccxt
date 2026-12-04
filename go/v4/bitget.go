@@ -3603,7 +3603,7 @@ func (this *Bitget) HandleProductTypeAndParams(optionalArgs ...any) (*string, ma
 	var subType *string = nil
 	var paramsSubType map[string]any = nil
 	subType, paramsSubType = this.HandleSubTypeAndParams("handleProductTypeAndParams", nil, params)
-	var defaultProductType any = nil
+	var defaultProductType *string = nil
 	if (subType != nil) && (market == nil) {
 		// set default only if subType is defined and market is not defined, since there is also USDC productTypes which are also linear
 		// const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
@@ -3611,9 +3611,11 @@ func (this *Bitget) HandleProductTypeAndParams(optionalArgs ...any) (*string, ma
 		//     defaultProductType = (subType === 'linear') ? 'SUSDT-FUTURES' : 'SCOIN-FUTURES';
 		// } else {
 		if subType != nil && *subType == "linear" {
-			defaultProductType = "USDT-FUTURES"
+			defaultProductTypeStr := "USDT-FUTURES"
+			defaultProductType = &defaultProductTypeStr
 		} else {
-			defaultProductType = "COIN-FUTURES"
+			defaultProductTypeStr2 := "COIN-FUTURES"
+			defaultProductType = &defaultProductTypeStr2
 		}
 	}
 	var productType *string = this.SafeString2(paramsSubType, "productType", "category", defaultProductType)
@@ -4066,8 +4068,8 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 	var contract bool = false
 	var pricePrecision *float64 = nil
 	var amountPrecision *float64 = nil
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var expiry *int64 = nil
 	var expiryDatetime *string = nil
 	var symbolType *string = this.SafeString(market, "symbolType")
@@ -4137,8 +4139,10 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 			}
 		}
 		contract = true
-		inverse = (base == settle || (base != nil && settle != nil && *base == *settle))
-		linear = !(inverse == true)
+		inverseBool := (base == settle || (base != nil && settle != nil && *base == *settle))
+		inverse = &inverseBool
+		linearBool := !(inverse != nil && *inverse)
+		linear = &linearBool
 		var pricePlaces *int64 = this.SafeInteger(market, "pricePlace")
 		var volumePlaces *int64 = this.SafeInteger(market, "volumePlace")
 		var priceEndStep *string = this.SafeString(market, "priceEndStep")
@@ -4163,9 +4167,10 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 		}
 	}
 	var status *string = this.SafeString2(market, "status", "symbolStatus")
-	var active any = nil
+	var active *bool = nil
 	if status != nil {
-		active = ((status != nil && *status == "online") || (status != nil && *status == "normal"))
+		activeBool := ((status != nil && *status == "online") || (status != nil && *status == "normal"))
+		active = &activeBool
 	}
 	var minCost *float64 = nil
 	if quote != nil && *quote == "USDT" {
@@ -8346,10 +8351,11 @@ func (this *Bitget) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 			}
 		}
 	}
-	var postOnly any = nil
+	var postOnly *bool = nil
 	var timeInForce *string = this.SafeStringUpper2(order, "force", "timeInForce")
 	if timeInForce != nil && *timeInForce == "POST_ONLY" {
-		postOnly = true
+		postOnlyBool := true
+		postOnly = &postOnlyBool
 		timeInForceStr := "PO"
 		timeInForce = &timeInForceStr
 	}
@@ -9891,10 +9897,15 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	if data == nil {
 		data = map[string]any{}
 	}
-	var order any = map[string]any{}
+	var order map[string]any = map[string]any{}
 	if isContractTriggerEndpoint {
 		var orderInfo, _ = data["successList"].([]any)
-		order = this.SafeDict(orderInfo, 0, map[string]any{})
+		if 0 < len(orderInfo) {
+			order, _ = orderInfo[0].(map[string]any)
+		}
+		if order == nil {
+			order = map[string]any{}
+		}
 	} else {
 		if isStockOrUta && (trigger != nil && *trigger == true) {
 			order = this.Extend(map[string]any{}, response)
@@ -13161,11 +13172,13 @@ func (this *Bitget) ParsePosition(position map[string]any, optionalArgs ...any) 
 		initialMargin = rawCollateral
 	}
 	var holdMode *string = this.SafeString2(position, "posMode", "holdMode")
-	var hedged any = nil
+	var hedged *bool = nil
 	if holdMode != nil && *holdMode == "hedge_mode" {
-		hedged = true
+		hedgedBool := true
+		hedged = &hedgedBool
 	} else if holdMode != nil && *holdMode == "one_way_mode" {
-		hedged = false
+		hedgedBool2 := false
+		hedged = &hedgedBool2
 	}
 	var side *string = this.SafeString2(position, "holdSide", "posSide")
 	var leverage *string = this.SafeString(position, "leverage")
@@ -15745,19 +15758,13 @@ func (this *Bitget) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowRate
 		data, _ = response["data"].([]any)
 		if 0 < len(data) {
 			result, _ = data[0].(map[string]any)
-		} else {
-			result = nil
 		}
 		if result == nil {
 			result = map[string]any{}
 		}
 	}
 	var timestamp *int64 = this.SafeInteger(response, "requestTime")
-	if timestamp != nil {
-		result["timestamp"] = *timestamp
-	} else {
-		result["timestamp"] = nil
-	}
+	result["timestamp"] = timestamp
 
 	ch <- AsyncResult[CrossBorrowRate]{Value: CrossBorrowRateFromMap(this.ParseBorrowRate(result, currency))}
 	return nil

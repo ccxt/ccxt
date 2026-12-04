@@ -1277,17 +1277,21 @@ func (this *Weex) ParseMarket(market any) map[string]any {
 	var active bool = true
 	var symbol string = *base + "/" + *quote
 	var isSpot bool = true
-	var isLinear any = nil
-	var isInverse any = nil
+	var isLinear *bool = nil
+	var isInverse *bool = nil
 	if settle != nil {
 		symbol += ":" + *settle
 		isSpot = false
 		if settle == quote || (settle != nil && quote != nil && *settle == *quote) {
-			isLinear = true
-			isInverse = false
+			isLinearBool := true
+			isLinear = &isLinearBool
+			isInverseBool := false
+			isInverse = &isInverseBool
 		} else if settle == base || (settle != nil && base != nil && *settle == *base) {
-			isLinear = false
-			isInverse = true
+			isLinearBool2 := false
+			isLinear = &isLinearBool2
+			isInverseBool2 := true
+			isInverse = &isInverseBool2
 		}
 	} else {
 		active = *this.SafeBool(market, "enableTrade", false)
@@ -2543,11 +2547,12 @@ func (this *Weex) ParseFundingRate(contract map[string]any, optionalArgs ...any)
 	var symbol *string = this.SafeSymbol(marketId, market, nil, "swap")
 	var timestamp *int64 = this.SafeInteger(contract, "time")
 	var nextFundingTimestamp *int64 = this.SafeInteger(contract, "nextFundingTime")
-	var interval any = nil
+	var interval *string = nil
 	var collectCycle *string = this.SafeString(contract, "collectCycle")
 	if collectCycle != nil {
 		if intervalPiece := Precise.StringDiv(collectCycle, "60"); intervalPiece != nil {
-			interval = *intervalPiece + "h"
+			intervalStr := *intervalPiece + "h"
+			interval = &intervalStr
 		} else {
 			interval = nil
 		}
@@ -5207,11 +5212,13 @@ func (this *Weex) ParsePosition(position map[string]any, optionalArgs ...any) Po
 		marginMode = "isolated"
 	}
 	var separatedMode *string = this.SafeString(position, "separatedMode")
-	var hedged any = nil
+	var hedged *bool = nil
 	if separatedMode != nil && *separatedMode == "COMBINED" {
-		hedged = false
+		hedgedBool := false
+		hedged = &hedgedBool
 	} else if separatedMode != nil && *separatedMode == "SEPARATED" {
-		hedged = true
+		hedgedBool2 := true
+		hedged = &hedgedBool2
 	}
 	var notional *string = this.SafeString(position, "openValue")
 	var size *string = this.SafeString(position, "size")
@@ -6089,11 +6096,11 @@ func (this *Weex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var endpoint string = this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var isBatch bool = (strings.Index(path, "batch") >= 0)
 	if !isBatch && ((method == "GET") || (method == "DELETE")) {
 		if !this.IsEmpty(query) {

@@ -869,9 +869,10 @@ func (this *Modetrade) ParseMarket(market any) map[string]any {
 	//
 	var marketId *string = this.SafeString(market, "symbol", "")
 	var status *string = this.SafeString(market, "status")
-	var active any = nil
+	var active *bool = nil
 	if status != nil {
-		active = (status != nil && *status == "ACTIVE")
+		activeBool := (status != nil && *status == "ACTIVE")
+		active = &activeBool
 	}
 	var parts []string = strings.Split(*marketId, "_")
 	var marketType string = "swap"
@@ -4743,7 +4744,7 @@ func (this *Modetrade) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = section
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var version string = section[0]
 	var access string = section[1]

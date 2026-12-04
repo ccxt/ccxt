@@ -3119,15 +3119,15 @@ func (this *Coinbaseexchange) Sign(path string, optionalArgs ...any) map[string]
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil
 	var request string = "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if method == "GET" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			request += "?" + this.Urlencode(query)
 		}
 	}
@@ -3141,7 +3141,7 @@ func (this *Coinbaseexchange) Sign(path string, optionalArgs ...any) map[string]
 		var nonce string = strconv.FormatInt(this.Nonce(), 10)
 		var payload string = ""
 		if method != "GET" {
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				payload = this.Json(query)
 				requestBodyStr := payload
 				requestBody = &requestBodyStr

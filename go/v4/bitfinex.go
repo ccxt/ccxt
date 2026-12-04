@@ -3620,7 +3620,7 @@ func (this *Bitfinex) ParseTransactionRow(transaction []any, optionalArgs ...any
 	var transactionLength int = len(transaction)
 	var timestamp *int64 = nil
 	var updated *int64 = nil
-	var code any = nil
+	var code *string = nil
 	var amount any = nil
 	var id any = nil
 	var status *string = nil
@@ -3638,11 +3638,7 @@ func (this *Bitfinex) ParseTransactionRow(transaction []any, optionalArgs ...any
 		}
 		timestamp = this.SafeInteger(transaction, 0)
 		if currency != nil {
-			if derefPtr := this.SafeString(currency, "code"); derefPtr != nil {
-				code = *derefPtr
-			} else {
-				code = nil
-			}
+			code = this.SafeString(currency, "code")
 		}
 		feeCost = this.SafeString(data, 8)
 		if feeCost != nil {
@@ -3674,11 +3670,7 @@ func (this *Bitfinex) ParseTransactionRow(transaction []any, optionalArgs ...any
 			id = nil
 		}
 		var currencyId *string = this.SafeString(transaction, 1)
-		if derefPtr := this.SafeCurrencyCode(currencyId, currency); derefPtr != nil {
-			code = *derefPtr
-		} else {
-			code = nil
-		}
+		code = this.SafeCurrencyCode(currencyId, currency)
 		var networkId *string = this.SafeString(transaction, 2)
 		network = this.NetworkIdToCode(networkId, code)
 		timestamp = this.SafeInteger(transaction, 5)
@@ -4267,11 +4259,11 @@ func (this *Bitfinex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var request string = "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if apiName == "v1" {
 		request = "v1" + request
 	} else {
@@ -4285,7 +4277,7 @@ func (this *Bitfinex) Sign(path string, optionalArgs ...any) map[string]any {
 	var requestBody *string = nil
 	var requestHeaders map[string]any = nil
 	if apiName == "public" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	}

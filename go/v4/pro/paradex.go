@@ -3151,7 +3151,7 @@ func (this *Paradex) ParseSbeMessage(client ccxt.ClientInterface, message any) m
 func (this *Paradex) SbeReadUint(frameHex string, offset any, length int64) int64 {
 	// a little-endian unsigned integer of at most 4 bytes, so that it stays exact in every language
 	var digits string = "0123456789abcdef"
-	var result any = 0
+	var result int64 = 0
 	var factor int64 = 1
 	var count int64 = this.ParseToInt(length)
 	var start int64 = this.ParseToInt(offset)

@@ -1519,10 +1519,10 @@ func (this *Cryptomus) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var endpoint string = this.ImplodeParams(path, params)
-	var paramsOmitted any = this.Omit(params, this.ExtractParams(path))
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {

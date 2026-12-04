@@ -2760,8 +2760,8 @@ func (this *Htx) fetchMarketsByTypeAndSubTypeBody(ch chan AsyncResult[[]MarketIn
 		var spot bool = !contract
 		var swap bool = false
 		var future bool = false
-		var linear any = nil
-		var inverse any = nil
+		var linear *bool = nil
+		var inverse *bool = nil
 		// check if parsed market is contract
 		if contract {
 			var contractId *string = this.SafeString(market, "contract_code")
@@ -2774,8 +2774,10 @@ func (this *Htx) fetchMarketsByTypeAndSubTypeBody(ch chan AsyncResult[[]MarketIn
 			var business_type *string = this.SafeString(market, "business_type")
 			future = (delivery_date != nil)
 			swap = !future
-			linear = (business_type != nil)
-			inverse = !(linear == true)
+			linearBool := (business_type != nil)
+			linear = &linearBool
+			inverseBool := !(linear != nil && *linear)
+			inverse = &inverseBool
 			if swap {
 				marketTypeStr := "swap"
 				marketType = &marketTypeStr
@@ -2784,7 +2786,7 @@ func (this *Htx) fetchMarketsByTypeAndSubTypeBody(ch chan AsyncResult[[]MarketIn
 				var swapQuoteId *string = this.SafeStringLower(parts, 1)
 				baseId = swapBaseId
 				quoteId = swapQuoteId
-				if inverse == true {
+				if inverse != nil && *inverse {
 					settleId = swapBaseId
 				} else {
 					settleId = swapQuoteId
@@ -2794,7 +2796,7 @@ func (this *Htx) fetchMarketsByTypeAndSubTypeBody(ch chan AsyncResult[[]MarketIn
 				marketType = &marketTypeStr2
 				var futureBaseId *string = this.SafeStringLower(market, "symbol")
 				baseId = futureBaseId
-				if inverse == true {
+				if inverse != nil && *inverse {
 					quoteIdStr := "USD"
 					quoteId = &quoteIdStr
 					settleId = futureBaseId
@@ -2836,9 +2838,9 @@ func (this *Htx) fetchMarketsByTypeAndSubTypeBody(ch chan AsyncResult[[]MarketIn
 		var symbol string = *base + "/" + *quote
 		var expiry *int64 = nil
 		if contract {
-			if inverse == true {
+			if inverse != nil && *inverse == true {
 				symbol += ":" + *base
-			} else if linear == true {
+			} else if linear != nil && *linear == true {
 				symbol += ":" + *quote
 			}
 			if future {
@@ -2851,9 +2853,9 @@ func (this *Htx) fetchMarketsByTypeAndSubTypeBody(ch chan AsyncResult[[]MarketIn
 		var maxAmount *float64 = this.SafeNumber(market, "max-order-amt")
 		var minAmount *float64 = this.SafeNumber(market, "min-order-amt")
 		if contract {
-			if linear == true {
+			if linear != nil && *linear == true {
 				minAmount = contractSize
-			} else if inverse == true {
+			} else if inverse != nil && *inverse == true {
 				minCost = contractSize
 			}
 		}
@@ -6972,20 +6974,18 @@ func (this *Htx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}
 	var average *string = this.SafeString(order, "trade_avg_price")
 	var trades, _ = order["trades"].([]any)
-	var reduceOnly any = nil
+	var reduceOnly *bool = nil
 	if isLinearOrder {
-		if derefPtr := this.SafeBool(order, "reduce_only"); derefPtr != nil {
-			reduceOnly = *derefPtr
-		} else {
-			reduceOnly = nil
-		}
+		reduceOnly = this.SafeBool(order, "reduce_only")
 	} else {
 		var reduceOnlyInteger *int64 = this.SafeInteger(order, "reduce_only")
 		if reduceOnlyInteger != nil {
 			if reduceOnlyInteger != nil && *reduceOnlyInteger == 0 {
-				reduceOnly = false
+				reduceOnlyBool := false
+				reduceOnly = &reduceOnlyBool
 			} else {
-				reduceOnly = true
+				reduceOnlyBool2 := true
+				reduceOnly = &reduceOnlyBool2
 			}
 		}
 	}

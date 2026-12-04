@@ -382,17 +382,19 @@ func (this *Opinion) ParseOpinionMarket(raw any, optionalArgs ...any) map[string
 		var label *string = this.SafeString(outcomeLabels, i)
 		var tokenId *string = this.SafeString(outcomeTokenIds, i)
 		var outcomeHandle string = this.SlugToOutcomeSymbol(effectiveEventSlug, slug, label)
-		var winner any = nil
-		var settleFraction any = nil
+		var winner *bool = nil
+		var settleFraction *int = nil
 		if hasResult {
-			winner = (tokenId == resultTokenId || (tokenId != nil && resultTokenId != nil && *tokenId == *resultTokenId))
-			settleFraction = func() int {
-				if winner == true {
+			winnerBool := (tokenId == resultTokenId || (tokenId != nil && resultTokenId != nil && *tokenId == *resultTokenId))
+			winner = &winnerBool
+			settleFractionVal := func() int {
+				if winner != nil && *winner {
 					return 1
 				}
 				return 0
 			}()
-			if winner == true {
+			settleFraction = &settleFractionVal
+			if winner != nil && *winner {
 				resolvedOutcomeStr := outcomeHandle
 				resolvedOutcome = &resolvedOutcomeStr
 			}
@@ -830,10 +832,7 @@ func (this *Opinion) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
-	}
+	var outcomeObj map[string]any = ccxt.StructResultMap(r.Value, ccxt.PredictionOutcomeToMap)
 	var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
 	var promises []<-chan ccxt.EndpointResult[map[string]any] = []<-chan ccxt.EndpointResult[map[string]any]{this.OpinionPublicGetTokenLatestPrice(this.Extend(map[string]any{
 		"token_id": tokenId,
@@ -1402,10 +1401,7 @@ func (this *Opinion) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var outcomeObj any = nil
-	if !ccxt.StructAbsent(r1.Value) {
-		outcomeObj = ccxt.StructBox(r1.Value, ccxt.PredictionOutcomeToMap)
-	}
+	var outcomeObj map[string]any = ccxt.StructResultMap(r1.Value, ccxt.PredictionOutcomeToMap)
 	var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
 	var isMarket bool = (typeVar == "market")
 	var sideStr string = strings.ToUpper(side)
@@ -3243,14 +3239,14 @@ func (this *Opinion) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
 	var access string = api[1]
 	var baseUrls map[string]any = this.UrlsApi
 	var baseUrl *string = this.SafeString(baseUrls, apiGroup, baseUrls["opinion"])
 	var url string = *baseUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var existingHeaders map[string]any = map[string]any{}
 	var headersExtended map[string]any = this.Extend(map[string]any{
 		"Accept":       "application/json",
@@ -3290,7 +3286,7 @@ func (this *Opinion) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var bodyValue *string = nil
 	if method == "GET" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	} else {

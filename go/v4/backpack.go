@@ -775,15 +775,18 @@ func (this *Backpack) ParseCurrency(rawCurrency any) map[string]any {
 			}
 		}
 	}
-	var active any = nil
-	var deposit any = nil
-	var withdraw any = nil
+	var active *bool = nil
+	var deposit *bool = nil
+	var withdraw *bool = nil
 	if this.IsEmpty(parsedNetworks) {
 		if !stock {
-			active = false
+			activeBool := false
+			active = &activeBool
 		}
-		deposit = false
-		withdraw = false
+		depositBool := false
+		deposit = &depositBool
+		withdrawBool := false
+		withdraw = &withdrawBool
 	}
 	var ternaryStr63120 string = "crypto"
 	if stock {
@@ -1118,8 +1121,8 @@ func (this *Backpack) ParseMarket(market any) map[string]any {
 	var baseSymbol string = *this.SafeString(market, "baseSymbol", "")
 	var stock bool = (this.SafeString(market, "rwaMarketType") != nil && *this.SafeString(market, "rwaMarketType") == "STOCK") || (security != nil) || strings.HasSuffix(baseSymbol, ".US") || strings.HasSuffix(baseSymbol, ".HK")
 	var typeOfMarket *string = this.ParseMarketType(rawType)
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var settle *string = nil
 	var settleId *string = nil
 	var contractSize *float64 = nil
@@ -1161,8 +1164,10 @@ func (this *Backpack) ParseMarket(market any) map[string]any {
 		}
 	} else if typeOfMarket != nil && *typeOfMarket == "swap" {
 		typeVar = "swap"
-		linear = true
-		inverse = false
+		linearBool := true
+		linear = &linearBool
+		inverseBool := false
+		inverse = &inverseBool
 		settleId = this.SafeString(market, "quoteSymbol")
 		settle = this.SafeCurrencyCode(settleId)
 		symbol = *base + "/" + *quote + ":" + *quote // settle is the quote currency
@@ -1369,7 +1374,8 @@ func (this *Backpack) RfqConversionMarket(fromCode string, toCode string) map[st
 		quoteCode = fromCode
 	}
 	var symbol string = stockCode + ".RFQ/" + quoteCode
-	var market, _ = this.Markets[symbol].(map[string]any)
+	var market map[string]any
+	market, _ = this.Markets[symbol].(map[string]any)
 	if (market == nil) || (this.SafeString(market, "executionModel") == nil || *this.SafeString(market, "executionModel") != "rfq") || !(*this.SafeBool(market, "stock", false)) {
 		panic(BadSymbol(this.Id + " conversion requires a listed stock RFQ market: " + symbol))
 	}
@@ -4490,10 +4496,11 @@ func (this *Backpack) ParsePosition(position map[string]any, optionalArgs ...any
 	var entryPrice *float64 = this.SafeNumber(position, "entryPrice")
 	var markPrice *float64 = this.SafeNumber(position, "markPrice")
 	var netCost *string = this.SafeString(position, "netCost")
-	var hedged any = nil
+	var hedged *bool = nil
 	var side *string = nil
 	if netCost != nil {
-		hedged = false
+		hedgedBool := false
+		hedged = &hedgedBool
 		sideStr := "long"
 		side = &sideStr
 		if Precise.StringLt(netCost, "0") {

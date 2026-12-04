@@ -1370,9 +1370,10 @@ func (this *Bitopro) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	var filled *string = this.SafeString(order, "executedAmount")
 	var remaining *string = this.SafeString(order, "remainingAmount")
 	var timeInForce *string = this.SafeString(order, "timeInForce")
-	var postOnly any = nil
+	var postOnly *bool = nil
 	if timeInForce != nil && *timeInForce == "POST_ONLY" {
-		postOnly = true
+		postOnlyBool := true
+		postOnly = &postOnlyBool
 	}
 	var fee map[string]any = nil
 	var feeAmount *string = this.SafeString(order, "fee")
@@ -2548,15 +2549,14 @@ func (this *Bitopro) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var url string = "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	// keep `Object.keys (x).length` in one expression: the PHP transpiler rewrites that exact shape into
 	// count(x), while a hoisted key list is printed as an array and `.length` then becomes strlen(array)
-	queryMap, _ := query.(map[string]any)
-	var queryLength int = len(queryMap)
+	var queryLength int = len(query)
 	var requestHeaders map[string]any = map[string]any{}
 	var isSignedBody bool = (apiName == "private") && ((method == "POST") || (method == "PUT"))
 	var signedBody string = this.Json(params)

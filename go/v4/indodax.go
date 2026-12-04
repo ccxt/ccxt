@@ -2037,7 +2037,7 @@ func (this *Indodax) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -2049,11 +2049,11 @@ func (this *Indodax) Sign(path string, optionalArgs ...any) map[string]any {
 	var privateHeaders map[string]any = nil
 	var isPublic bool = (apiName == "public")
 	if isPublic {
-		var query any = this.Omit(params, this.ExtractParams(path))
+		var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 		var requestPath string = "/" + this.ImplodeParams(path, params)
 		urlStr := *apiUrl + requestPath
 		url = &urlStr
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			urlStr2 := *apiUrl + requestPath + "?" + this.UrlencodeWithArrayRepeat(query)
 			url = &urlStr2
 		}

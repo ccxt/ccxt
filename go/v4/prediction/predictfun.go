@@ -1060,7 +1060,7 @@ func (this *Predictfun) ParseEvent(rawTopic map[string]any) map[string]any {
 	var anyActive bool = false
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var parsed any = this.ParseTopicMarket(rawMarkets[i], rawTopic)
+		var parsed map[string]any = this.ParseTopicMarket(rawMarkets[i], rawTopic)
 		marketsList = append(marketsList, parsed)
 		if *this.SafeBool(parsed, "active", false) {
 			anyActive = true
@@ -1313,17 +1313,20 @@ func (this *Predictfun) ParseTopicMarket(rawMarket any, rawTopic map[string]any)
 		var label string = this.StripPriceFormatting(rawLabel)
 		var tokenId *string = this.SafeString(rawOutcome, "onChainId")
 		var outcomeHandle string = marketSymbol + ":" + label
-		var winner any = nil
+		var winner *bool = nil
 		var outcomeStatus *string = this.SafeString(rawOutcome, "status")
-		var settleFractionRaw any = nil
+		var settleFractionRaw *int64 = nil
 		if outcomeStatus != nil {
-			winner = (outcomeStatus != nil && *outcomeStatus == "WON")
-			if winner == true {
-				settleFractionRaw = 1
+			winnerBool := (outcomeStatus != nil && *outcomeStatus == "WON")
+			winner = &winnerBool
+			if winner != nil && *winner {
+				settleFractionRawVal := int64(1)
+				settleFractionRaw = &settleFractionRawVal
 				resolvedOutcomeRawStr := outcomeHandle
 				resolvedOutcomeRaw = &resolvedOutcomeRawStr
 			} else {
-				settleFractionRaw = 0 // todo check
+				settleFractionRawVal2 := int64(0) // todo check
+				settleFractionRaw = &settleFractionRawVal2
 			}
 		}
 		var settleFraction any = settleFractionRaw
@@ -2703,20 +2706,21 @@ func (this *Predictfun) ParsePredictionPosition(position map[string]any, optiona
 	var marketStatus *string = this.SafeString(rawMarket, "status")
 	var settled bool = (outcomeStatus != nil && *outcomeStatus == "WON") || (outcomeStatus != nil && *outcomeStatus == "LOST")
 	var resolved bool = settled || (marketStatus != nil && *marketStatus == "RESOLVED") || (marketStatus != nil && *marketStatus == "SETTLED")
-	var won any = nil
+	var won *bool = nil
 	var settleFraction *string = nil
 	var payout any = nil
 	if settled {
-		won = (outcomeStatus != nil && *outcomeStatus == "WON")
+		wonBool := (outcomeStatus != nil && *outcomeStatus == "WON")
+		won = &wonBool
 		var settleFractionStr string
-		if won == true {
+		if won != nil && *won {
 			settleFractionStr = "1"
 		} else {
 			settleFractionStr = "0"
 		}
 		settleFraction = &settleFractionStr
 		// a winning share redeems for one unit of collateral, a losing one for nothing
-		if won == true {
+		if won != nil && *won {
 			if derefPtr := contracts; derefPtr != nil {
 				payout = *derefPtr
 			} else {
@@ -4955,7 +4959,7 @@ func (this *Predictfun) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var sandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var apiKey any = this.ApiKey
@@ -4966,9 +4970,9 @@ func (this *Predictfun) Sign(path string, optionalArgs ...any) map[string]any {
 	var baseUrls map[string]any = this.UrlsApi
 	var baseUrl *string = this.SafeString(baseUrls, apiGroup, baseUrls["predictfun"])
 	var url string = *baseUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if method == "GET" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	}

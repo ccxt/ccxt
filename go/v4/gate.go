@@ -2309,7 +2309,10 @@ func (this *Gate) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			spotMarket = map[string]any{}
 		}
 		var id *string = this.SafeString(spotMarket, "id")
-		var marginMarket any = this.SafeDict(marginMarkets, id)
+		var marginMarket map[string]any
+		if id != nil {
+			marginMarket, _ = marginMarkets[*id].(map[string]any)
+		}
 		var market map[string]any = this.DeepExtend(marginMarket, spotMarket)
 		var idParts []string = strings.Split(*id, "_")
 		var baseId *string = this.SafeString(idParts, 0)
@@ -8392,15 +8395,12 @@ func (this *Gate) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	var defaultSettle any = nil
+	var defaultSettle *string = nil
 	if market == nil {
-		defaultSettle = "usdt"
+		defaultSettleStr := "usdt"
+		defaultSettle = &defaultSettleStr
 	} else {
-		if derefPtr := this.SafeString(market, "settle"); derefPtr != nil {
-			defaultSettle = *derefPtr
-		} else {
-			defaultSettle = nil
-		}
+		defaultSettle = this.SafeString(market, "settle")
 	}
 	var settle *string = this.SafeStringLower(params, "settle", defaultSettle)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("cancelOrders", market, params)

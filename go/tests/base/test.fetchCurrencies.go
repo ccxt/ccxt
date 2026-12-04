@@ -58,7 +58,7 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 		var skipMajorCurrencyCheck bool = has3
 		// loop
 		for i := 0; i < currenciesLength; i++ {
-			var currency any = values[i]
+			var currency any = exchange.SafeDict(values, i, map[string]any{})
 			TestCurrency(exchange, skippedProperties, method, currency)
 			// detailed check for deposit/withdraw
 			var active *bool = exchange.SafeBool(currency, "active")

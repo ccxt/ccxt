@@ -626,7 +626,7 @@ func (this *Krakenfutures) HandlePositions(client ccxt.ClientInterface, message 
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var positions any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var positions []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(positions) {
 			client.Resolve(positions, messageHash)
 		}
@@ -2336,7 +2336,7 @@ func (this *Krakenfutures) HandleAuthenticate(client ccxt.ClientInterface, messa
 	var messageHash string = "challenge"
 	if event == nil || *event != "error" {
 		var challenge *string = this.SafeString(message, "message", "")
-		var hashedChallenge any = this.Hash(this.Encode(challenge), ccxt.Sha256, "binary")
+		var hashedChallenge []byte = this.HashBinary(this.Encode(challenge), ccxt.Sha256)
 		var base64Secret []byte = this.Base64ToBinary(this.Secret)
 		var signature string = this.Hmac(hashedChallenge, base64Secret, ccxt.Sha512, "base64")
 		if challenge != nil {

@@ -1768,7 +1768,7 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	var conditionalOrderTriggerSubticks any = "0"
 	var orderFlag any = nil
 	var isShortTerm bool = false
-	var timeInForceNumber any = nil
+	var timeInForceNumber *int64 = nil
 	if timeInForce != nil && *timeInForce == "FOK" {
 		panic(InvalidOrder(this.Id + " timeInForce fok has been deprecated"))
 	}
@@ -1779,7 +1779,8 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 		clientMetadata = 1 // STOP_MARKET / TAKE_PROFIT_MARKET
 		if timeInForce != nil {
 			// default is ioc
-			timeInForceNumber = 1
+			timeInForceNumberVal := int64(1)
+			timeInForceNumber = &timeInForceNumberVal
 		}
 	} else if orderType == "LIMIT" {
 		if timeInForce != nil && *timeInForce == "GTT" {
@@ -1787,15 +1788,18 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 			orderFlag = 64
 			isShortTerm = false
 			if postOnly {
-				timeInForceNumber = 2
+				timeInForceNumberVal2 := int64(2)
+				timeInForceNumber = &timeInForceNumberVal2
 			} else {
-				timeInForceNumber = 0
+				timeInForceNumberVal3 := int64(0)
+				timeInForceNumber = &timeInForceNumberVal3
 			}
 		} else {
 			orderFlag = 0
 			isShortTerm = true
 			if timeInForce != nil && *timeInForce == "IOC" {
-				timeInForceNumber = 1
+				timeInForceNumberVal4 := int64(1)
+				timeInForceNumber = &timeInForceNumberVal4
 			} else {
 				panic(InvalidOrder("unexpected code path: timeInForce"))
 			}
@@ -3439,7 +3443,7 @@ func (this *Dydx) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = section
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil
@@ -3449,7 +3453,7 @@ func (this *Dydx) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + "/" + pathWithParams
-	var paramsOmitted any = this.Omit(params, this.ExtractParams(path))
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var paramsSorted map[string]any = this.Keysort(paramsOmitted)
 	if method == "GET" {
 		if len(paramsSorted) > 0 {

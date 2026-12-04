@@ -1016,13 +1016,13 @@ func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArg
 		panic(r1.Err)
 	}
 	var encryptionKey any = this.ReadFile(encryptionPemPath)
-	var dhPrime any = this.ConvertToBigInt("0x" + this.ReadDhParam(dhParamPemPath))
+	var dhPrime *string = this.ConvertToBigInt("0x" + this.ReadDhParam(dhParamPemPath))
 	// the access token secret is encrypted with the consumer's public encryption key
 	var decrypted any = this.DecryptPrivateKey(encryptionKey, this.Secret)
 	var accessTokenSecretHex string = this.BinaryToBase16(decrypted)
 	this.Options["accessTokenSecretHex"] = accessTokenSecretHex // prepended to the signature base string in sign ()
 	this.Options["serviceAccountsLoaded"] = false               // a new brokerage session needs iserver/accounts again
-	var dhRandom any = this.ConvertToBigInt("0x" + this.RandomBytes(32))
+	var dhRandom *string = this.ConvertToBigInt("0x" + this.RandomBytes(32))
 	var dhChallenge any = this.ModPow(this.Options["dhGen"], dhRandom, dhPrime)
 	var request map[string]any = map[string]any{
 		"diffie_hellman_challenge": this.IntToBase16(dhChallenge),
@@ -5230,10 +5230,7 @@ func (this *Interactivebrokers) fetchOrdersBody(ch chan AsyncResult[[]Order], sy
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var orders any = nil
-	if r2.Value != nil {
-		orders = MapSliceToList(r2.Value)
-	}
+	var orders []any = MapSliceToList(r2.Value)
 	var parsed []any = this.ParseOrders(orders, market, nil, nil)
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(parsed, symbol, since, limit, false))}
@@ -5394,10 +5391,7 @@ func (this *Interactivebrokers) fetchCanceledAndClosedOrdersBody(ch chan AsyncRe
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var orders any = nil
-	if r2.Value != nil {
-		orders = MapSliceToList(r2.Value)
-	}
+	var orders []any = MapSliceToList(r2.Value)
 	var parsed []any = this.ParseOrders(orders, market, nil, nil)
 	var result []any = []any{}
 	for i := 0; i < len(parsed); i++ {
@@ -5460,10 +5454,7 @@ func (this *Interactivebrokers) fetchOrdersByStatusFilterBody(ch chan AsyncResul
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var orders any = nil
-	if r2.Value != nil {
-		orders = MapSliceToList(r2.Value)
-	}
+	var orders []any = MapSliceToList(r2.Value)
 	var parsed []any = this.ParseOrders(orders, market, nil, nil)
 	var filtered []any = this.FilterBy(parsed, "status", status)
 
@@ -6337,7 +6328,7 @@ func (this *Interactivebrokers) IbkrOauthBase(consumerKey any, consumerAccessTok
  * @param {object} params the request params, the path params are read from here
  * @returns {string} the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders'
  */
-func (this *Interactivebrokers) IbkrImplodePath(path string, params any) string {
+func (this *Interactivebrokers) IbkrImplodePath(path string, params map[string]any) string {
 	var segments []string = strings.Split(path, "/")
 	var imploded []string = []string{}
 	for i := 0; i < len(segments); i++ {
@@ -6440,18 +6431,17 @@ func (this *Interactivebrokers) Sign(path string, optionalArgs ...any) map[strin
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var implodedPath string = this.IbkrImplodePath(path, params)
 	var apiBase string = api[0]
 	var apiUrl string = *this.SafeString(this.Urls["api"], apiBase, "")
 	var baseUrl string = apiUrl + implodedPath
 	var url string = baseUrl
-	var query any = this.Omit(params, this.IbkrPathParams(path))
-	queryMap, _ := query.(map[string]any)
-	var hasQuery bool = (len(queryMap) > 0)
+	var query map[string]any = this.OmitDict(params, this.IbkrPathParams(path))
+	var hasQuery bool = (len(query) > 0)
 	var isGetOrDelete bool = (method == "GET") || (method == "DELETE")
-	var requestBody any = nil
+	var requestBody *string = nil
 	var requestHeaders map[string]any = nil
 	var isLiveSessionTokenRequest bool = strings.HasSuffix(path, "v1/api/oauth/live_session_token")
 	if this.IbkrIsGatewayRequest(path) {
@@ -6465,9 +6455,11 @@ func (this *Interactivebrokers) Sign(path string, optionalArgs ...any) map[strin
 		} else {
 			// the gateway rejects bodiless POST/PUT requests with http 411 (Length Required)
 			if hasQuery {
-				requestBody = this.Json(query)
+				requestBodyStr := this.Json(query)
+				requestBody = &requestBodyStr
 			} else {
-				requestBody = "{}"
+				requestBodyStr2 := "{}"
+				requestBody = &requestBodyStr2
 			}
 		}
 		requestHeaders = map[string]any{
@@ -6512,7 +6504,8 @@ func (this *Interactivebrokers) Sign(path string, optionalArgs ...any) map[strin
 				signingParams = this.Extend(oauthParams, query)
 			}
 		} else if hasQuery {
-			requestBody = this.Json(query)
+			requestBodyStr3 := this.Json(query)
+			requestBody = &requestBodyStr3
 		}
 		var auth string = this.IbkrBaseString(method, baseUrl, signingParams)
 		var signature string = this.Hmac(this.Encode(auth), this.Base64ToBinary(liveSessionToken), sha256, "base64")

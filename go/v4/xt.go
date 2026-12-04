@@ -1810,8 +1810,8 @@ func (this *Xt) ParseMarket(market any) map[string]any {
 		amountPrecision = this.ParseNumber(this.ParsePrecision(this.SafeString(market, "quantityPrecision")))
 	}
 	var underlyingType *string = this.SafeString(market, "underlyingType")
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var settleId *string = nil
 	var settle *string = nil
 	var expiry *int64 = nil
@@ -1824,14 +1824,18 @@ func (this *Xt) ParseMarket(market any) map[string]any {
 		symbol = symbol + ":" + *quote
 		settleId = baseId
 		settle = quote
-		linear = true
-		inverse = false
+		linearBool := true
+		linear = &linearBool
+		inverseBool := false
+		inverse = &inverseBool
 	} else if underlyingType != nil && *underlyingType == "COIN_BASED" {
 		symbol = symbol + ":" + *base
 		settleId = baseId
 		settle = base
-		linear = false
-		inverse = true
+		linearBool2 := false
+		linear = &linearBool2
+		inverseBool2 := true
+		inverse = &inverseBool2
 	}
 	if underlyingType != nil {
 		expiry = this.SafeInteger(market, "deliveryDate")
@@ -5367,14 +5371,15 @@ func (this *Xt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}
 	var lastUpdatedTimestamp *int64 = this.SafeInteger(order, "updatedTime")
 	var timeInForce *string = this.SafeString(order, "timeInForce")
-	var postOnly any = nil
+	var postOnly *bool = nil
 	if timeInForce != nil {
 		if timeInForce != nil && *timeInForce == "GTX" {
 			// GTX means "Good Till Crossing" and is an equivalent way of saying Post Only
 			timeInForceStr := "PO"
 			timeInForce = &timeInForceStr
 		}
-		postOnly = (timeInForce != nil && *timeInForce == "PO")
+		postOnlyBool := (timeInForce != nil && *timeInForce == "PO")
+		postOnly = &postOnlyBool
 	}
 	var side *string = this.SafeStringLower2(order, "side", "orderSide")
 	if side == nil {
@@ -7991,7 +7996,7 @@ func (this *Xt) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var signed bool = (api[0] == "private")
 	var endpoint string = api[1]
@@ -8016,7 +8021,7 @@ func (this *Xt) Sign(path string, optionalArgs ...any) map[string]any {
 	var headersValue map[string]any = map[string]any{
 		"Content-Type": "application/json",
 	}
-	var signedBody any = nil
+	var signedBody *string = nil
 	if signed {
 		this.CheckRequiredCredentials(true)
 		var recvWindow *string = this.SafeString(query, "recvWindow", this.SafeString(this.Options, "recvWindow", "5000"))
@@ -8037,7 +8042,8 @@ func (this *Xt) Sign(path string, optionalArgs ...any) map[string]any {
 		if isUndefinedBody {
 			signedBody = nil
 		} else {
-			signedBody = jsonBody
+			signedBodyStr := jsonBody
+			signedBody = &signedBodyStr
 		}
 		var payloadString any = ""
 		var timestampPart string = "&xt-validate-t" + "imestamp=" + *timestamp // we can't glue timestamp, breaks in php

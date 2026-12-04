@@ -1762,7 +1762,7 @@ func (this *Bitbns) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var baseApiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -1778,10 +1778,9 @@ func (this *Bitbns) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var baseUrl string = this.ImplodeHostname(baseApiUrl)
 	var url string = baseUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var nonce *string = this.NumberToString(this.Nonce())
-	queryMap, _ := query.(map[string]any)
-	var queryLength int = len(queryMap)
+	var queryLength int = len(query)
 	var postBody string = "{}"
 	if queryLength > 0 {
 		postBody = this.Json(query)

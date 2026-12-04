@@ -882,15 +882,16 @@ func (this *Kalshi) ParseMarket(raw any) map[string]any {
 		var label string = outcomeLabels[oi]
 		var outcomeHandle string = this.SlugToOutcomeSymbol(eventTicker, subtitleOrTicker, &label)
 		var winnerRaw any = nil
-		var settleFractionRaw any = nil
+		var settleFractionRaw *int = nil
 		if resolved && (result != nil) && (result == nil || *result != "") {
 			winnerRaw = (strings.ToLower(label) == resultText)
-			settleFractionRaw = func() int {
+			settleFractionRawVal := func() int {
 				if winnerRaw == true {
 					return 1
 				}
 				return 0
 			}()
+			settleFractionRaw = &settleFractionRawVal
 			if winnerRaw == true {
 				resolvedOutcomeStr := outcomeHandle
 				resolvedOutcome = &resolvedOutcomeStr
@@ -3652,9 +3653,10 @@ func (this *Kalshi) ParseEvent(rawEvent map[string]any) map[string]any {
 	}
 	// the aggregates only mean something when the payload nested any markets at all
 	var marketsCount int = len(marketsList)
-	var active any = nil
+	var active *bool = nil
 	if marketsCount > 0 {
-		active = anyActive
+		activeBool := anyActive
+		active = &activeBool
 	}
 	var resolved *bool = this.SafeBool(rawEvent, "resolved")
 	if (resolved == nil) && (marketsCount > 0) {
@@ -3721,7 +3723,7 @@ func (this *Kalshi) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
 	var access string = api[1]
@@ -3730,7 +3732,7 @@ func (this *Kalshi) Sign(path string, optionalArgs ...any) map[string]any {
 	var baseUrl string = *this.SafeString(baseUrls, apiGroup, baseUrlDefault)
 	var implodedPath string = this.ImplodeParams(path, params)
 	var url string = baseUrl + "/" + implodedPath
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var querystring string = this.Urlencode(query)
 	if (method == "GET") && (querystring != "") {
 		url += "?" + querystring

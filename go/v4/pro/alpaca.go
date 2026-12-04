@@ -853,7 +853,7 @@ func (this *Alpaca) authenticateBody(ch chan ccxt.AsyncResult[*string], url *str
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
 	var authenticated bool = client.SubscriptionSafe(messageHash) != nil
 	if !authenticated {
-		var request any = map[string]any{
+		var request map[string]any = map[string]any{
 			"action": "auth",
 			"key":    this.ApiKey,
 			"secret": this.Secret,

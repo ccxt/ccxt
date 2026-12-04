@@ -1116,14 +1116,16 @@ func (this *Bitrue) ParseMarket(market any) map[string]any {
 	var lowercaseId *string = this.SafeStringLower(market, "symbol")
 	var side *int64 = this.SafeInteger(market, "side") // 1 linear, 0 inverse, undefined spot
 	var typeVar string = "spot"
-	var isLinear any = nil
-	var isInverse any = nil
+	var isLinear *bool = nil
+	var isInverse *bool = nil
 	if side == nil {
 		typeVar = "spot"
 	} else {
 		typeVar = "swap"
-		isLinear = (side != nil && *side == 1)
-		isInverse = (side != nil && *side == 0)
+		isLinearBool := (side != nil && *side == 1)
+		isLinear = &isLinearBool
+		isInverseBool := (side != nil && *side == 0)
+		isInverse = &isInverseBool
 	}
 	var isContract bool = (typeVar != "spot")
 	var baseId *string = this.SafeString(market, "baseAsset")
@@ -1134,7 +1136,7 @@ func (this *Bitrue) ParseMarket(market any) map[string]any {
 		var symbolSplit []string = strings.Split(*id, "-")
 		baseId = this.SafeString(symbolSplit, 1)
 		quoteId = this.SafeString(symbolSplit, 2)
-		if isLinear == true {
+		if isLinear != nil && *isLinear == true {
 			settleId = quoteId
 		} else {
 			settleId = baseId
@@ -2455,7 +2457,7 @@ func (this *Bitrue) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	}
 	var market map[string]any = this.Market(&symbol)
 	var response map[string]any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	var uppercaseType string = strings.ToUpper(typeVar)
 	var request map[string]any = map[string]any{
 		"side": strings.ToUpper(side),
@@ -2529,7 +2531,10 @@ func (this *Bitrue) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 			}
 			response = r2.Value
 		}
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	} else if *this.SafeBool(market, "spot", false) {
 		request["symbol"] = market["id"]
 		request["quantity"] = this.AmountToPrecision(&symbol, amount)
@@ -2636,7 +2641,7 @@ func (this *Bitrue) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	var origClientOrderId *string = this.SafeString2(params, "origClientOrderId", "clientOrderId")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"origClientOrderId", "clientOrderId"})
 	var response map[string]any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	var request map[string]any = map[string]any{}
 	if origClientOrderId == nil {
 		request["orderId"] = id
@@ -2664,7 +2669,10 @@ func (this *Bitrue) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 			}
 			response = r2.Value
 		}
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	} else if *this.SafeBool(market, "spot", false) {
 		request["orderId"] = id // spot market id is mandatory
 		request["symbol"] = market["id"]
@@ -2960,7 +2968,7 @@ func (this *Bitrue) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	var origClientOrderId *string = this.SafeString2(params, "origClientOrderId", "clientOrderId")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"origClientOrderId", "clientOrderId"})
 	var response map[string]any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	var request map[string]any = map[string]any{}
 	if origClientOrderId == nil {
 		request["orderId"] = id
@@ -2988,7 +2996,10 @@ func (this *Bitrue) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 			}
 			response = r2.Value
 		}
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	} else if *this.SafeBool(market, "spot", false) {
 		request["symbol"] = market["id"]
 
@@ -4110,7 +4121,7 @@ func (this *Bitrue) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestBody any = nil
 	var requestHeaders map[string]any = nil
@@ -4126,7 +4137,7 @@ func (this *Bitrue) Sign(path string, optionalArgs ...any) map[string]any {
 	if !(((typeVar == "api") && (version == "kline")) || ((typeVar == "open") && (strings.Index(path, "listenKey") >= 0))) {
 		url = *apiUrl + "/" + version + "/" + endpointPath
 	}
-	var paramsOmitted any = this.Omit(params, this.ExtractParams(path))
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if access == "private" {
 		this.CheckRequiredCredentials(true)
 		var recvWindow *int64 = this.SafeInteger(this.Options, "recvWindow", 5000)
@@ -4159,7 +4170,7 @@ func (this *Bitrue) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 			var signMessage string = timestamp + method + (signPrefix + "/" + version + "/" + path)
 			if method == "GET" {
-				if paramsOmittedMap, _ := paramsOmitted.(map[string]any); len(paramsOmittedMap) > 0 {
+				if len(paramsOmitted) > 0 {
 					signMessage += "?" + this.Urlencode(paramsOmitted)
 				}
 				var signature string = this.Hmac(this.Encode(signMessage), this.Encode(this.Secret), sha256)
@@ -4186,7 +4197,7 @@ func (this *Bitrue) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 	} else {
-		if paramsOmittedMap, _ := paramsOmitted.(map[string]any); len(paramsOmittedMap) > 0 {
+		if len(paramsOmitted) > 0 {
 			url += "?" + this.Urlencode(paramsOmitted)
 		}
 	}

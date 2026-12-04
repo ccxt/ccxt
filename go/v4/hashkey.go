@@ -1209,16 +1209,18 @@ func (this *Hashkey) ParseMarket(market any) map[string]any {
 	var symbol string = *base + "/" + *quote + suffix
 	var status *string = this.SafeString(market, "status")
 	var active bool = (status != nil && *status == "TRADING")
-	var isLinear any = nil
+	var isLinear *bool = nil
 	var subType *string = nil
 	var isInverse *bool = this.SafeBool(market, "inverse")
 	if isInverse != nil {
 		if isInverse != nil && *isInverse {
-			isLinear = false
+			isLinearBool := false
+			isLinear = &isLinearBool
 			subTypeStr := "inverse"
 			subType = &subTypeStr
 		} else {
-			isLinear = true
+			isLinearBool2 := true
+			isLinear = &isLinearBool2
 			subTypeStr2 := "linear"
 			subType = &subTypeStr2
 		}
@@ -5529,7 +5531,7 @@ func (this *Hashkey) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)

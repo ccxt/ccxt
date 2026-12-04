@@ -914,26 +914,31 @@ func (this *Hitbtc) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 		var feeCurrency *string = this.SafeCurrencyCode(feeCurrencyId)
 		var settleId *string = nil
 		var settle *string = nil
-		var symbol any = *base + "/" + *quote
+		symbolStr := *base + "/" + *quote
+		var symbol *string = &symbolStr
 		var typeVar string = "spot"
 		var contractSize *float64 = nil
-		var linear any = nil
-		var inverse any = nil
+		var linear *bool = nil
+		var inverse *bool = nil
 		if contract {
 			contractSize = this.ParseNumber("1")
 			settleId = feeCurrencyId
 			var settleCode *string = this.SafeCurrencyCode(settleId)
 			settle = settleCode
-			linear = (quote == settleCode || (quote != nil && settleCode != nil && *quote == *settleCode))
-			inverse = !(linear == true)
+			linearBool := (quote == settleCode || (quote != nil && settleCode != nil && *quote == *settleCode))
+			linear = &linearBool
+			inverseBool := !(linear != nil && *linear)
+			inverse = &inverseBool
 			if settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle
+				symbolStr2 := *base + "/" + *quote + ":" + *settle
+				symbol = &symbolStr2
 			} else {
 				symbol = nil
 			}
 			if future {
 				if symbolPiece := this.SafeString(market, "expiry", ""); symbolPiece != nil && settle != nil {
-					symbol = *base + "/" + *quote + ":" + *settle + "-" + *symbolPiece
+					symbolStr3 := *base + "/" + *quote + ":" + *settle + "-" + *symbolPiece
+					symbol = &symbolStr3
 				} else {
 					symbol = nil
 				}
@@ -5304,10 +5309,10 @@ func (this *Hitbtc) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var implodedPath string = this.ImplodeParams(path, params)
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {

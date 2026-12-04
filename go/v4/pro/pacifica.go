@@ -1475,12 +1475,14 @@ func (this *Pacifica) ParseWsTrade(trade any, optionalArgs ...any) map[string]an
 		side = &sideStr4
 	}
 	var eventType *string = this.SafeString(trade, "te")
-	var takerOrMaker any = nil
+	var takerOrMaker *string = nil
 	if eventType != nil {
 		if eventType != nil && *eventType == "fulfill_maker" {
-			takerOrMaker = "maker"
+			takerOrMakerStr := "maker"
+			takerOrMaker = &takerOrMakerStr
 		} else {
-			takerOrMaker = "taker"
+			takerOrMakerStr2 := "taker"
+			takerOrMaker = &takerOrMakerStr2
 		}
 	}
 	var orderId *string = this.SafeString(trade, "i")

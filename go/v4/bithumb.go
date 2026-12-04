@@ -2837,12 +2837,13 @@ func (this *Bithumb) ParseOrder(order map[string]any, optionalArgs ...any) Order
 			"rate":     nil,
 		}
 	}
-	var postOnly any = nil
+	var postOnly *bool = nil
 	var timeInForce *string = this.SafeStringUpper(order, "time_in_force")
 	if timeInForce != nil && *timeInForce == "POST_ONLY" {
 		timeInForceStr := "PO"
 		timeInForce = &timeInForceStr
-		postOnly = true
+		postOnlyBool := true
+		postOnly = &postOnlyBool
 	}
 	var literal229031 map[string]any = map[string]any{
 		"info":               order,
@@ -4271,7 +4272,7 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var requestHeaders map[string]any = map[string]any{}

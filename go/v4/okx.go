@@ -6306,10 +6306,11 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var lastTradeTimestamp *int64 = this.SafeInteger(order, "fillTime")
 	var side *string = this.SafeString(order, "side")
 	var typeVar *string = this.SafeString(order, "ordType")
-	var postOnly any = nil
+	var postOnly *bool = nil
 	var timeInForce *string = nil
 	if typeVar != nil && *typeVar == "post_only" {
-		postOnly = true
+		postOnlyBool := true
+		postOnly = &postOnlyBool
 		typeVarStr := "limit"
 		typeVar = &typeVarStr
 	} else if typeVar != nil && *typeVar == "fok" {
@@ -6324,7 +6325,8 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		typeVar = &typeVarStr3
 	} else if typeVar != nil && *typeVar == "rpi" {
 		// retail price improvement orders are maker-only limit orders
-		postOnly = true
+		postOnlyBool2 := true
+		postOnly = &postOnlyBool2
 		typeVarStr4 := "limit"
 		typeVar = &typeVarStr4
 	}

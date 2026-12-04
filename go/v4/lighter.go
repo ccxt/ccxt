@@ -1199,10 +1199,11 @@ func (this *Lighter) CreateOrderRequest(symbol *string, typeVar string, side str
 	var postOnly bool = this.IsPostOnly(isMarketOrder, false, paramsOrderExpiry)
 	var paramsOmitted map[string]any = this.OmitDict(paramsOrderExpiry, []any{"stopLoss", "takeProfit", "timeInForce"})
 	var orderTypeNum int
-	var timeInForceNum any = nil
+	var timeInForceNum *int64 = nil
 	if isMarketOrder {
 		orderTypeNum = 1
-		timeInForceNum = 0
+		timeInForceNumVal := int64(0)
+		timeInForceNum = &timeInForceNumVal
 	} else {
 		orderTypeNum = 0
 	}
@@ -1212,15 +1213,18 @@ func (this *Lighter) CreateOrderRequest(symbol *string, typeVar string, side str
 		request["is_ask"] = 1
 	}
 	if postOnly {
-		timeInForceNum = 2
+		timeInForceNumVal2 := int64(2)
+		timeInForceNum = &timeInForceNumVal2
 		orderExpiry = int64(-1)
 	} else {
 		if !isMarketOrder {
 			if timeInForce == "ioc" {
-				timeInForceNum = 0
+				timeInForceNumVal3 := int64(0)
+				timeInForceNum = &timeInForceNumVal3
 				orderExpiry = 0
 			} else if timeInForce == "gtt" {
-				timeInForceNum = 1
+				timeInForceNumVal4 := int64(1)
+				timeInForceNum = &timeInForceNumVal4
 				orderExpiry = int64(-1)
 			}
 		}
@@ -5187,7 +5191,7 @@ func (this *Lighter) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var url string

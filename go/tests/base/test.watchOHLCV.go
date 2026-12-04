@@ -79,7 +79,7 @@ func testWatchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchan
 		if (success) && (response != nil) {
 			AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
 			for i := 0; i < len(response); i++ {
-				TestOHLCV(exchange, skippedProperties, method, exchange.SafeValue(response, i), symbol, now)
+				TestOHLCV(exchange, skippedProperties, method, exchange.SafeList(response, i, []any{}), symbol, now)
 			}
 			if (now - startTime) > int64(maxIdleTime) {
 				idle = true

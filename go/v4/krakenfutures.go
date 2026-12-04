@@ -553,12 +553,14 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 		var marketType *string = this.SafeString(market, "type")
 		var typeVar string
 		var index bool = (strings.Index(*marketType, " index") >= 0)
-		var linear any = nil
-		var inverse any = nil
+		var linear *bool = nil
+		var inverse *bool = nil
 		var expiry *int64 = nil
 		if !index {
-			linear = (strings.Index(*marketType, "_vanilla") >= 0)
-			inverse = !(linear == true)
+			linearBool := (strings.Index(*marketType, "_vanilla") >= 0)
+			linear = &linearBool
+			inverseBool := !(linear != nil && *linear)
+			inverse = &inverseBool
 			var settleTime *string = this.SafeString(market, "lastTradingTime")
 			if settleTime == nil {
 				typeVar = "swap"
@@ -596,14 +598,17 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 				settle = base
 				settleIdStr := baseId
 				settleId = &settleIdStr
-				inverse = true
+				inverseBool2 := true
+				inverse = &inverseBool2
 			} else {
 				settle = quote
 				settleIdStr2 := quoteId
 				settleId = &settleIdStr2
-				inverse = false
+				inverseBool3 := false
+				inverse = &inverseBool3
 			}
-			linear = !(inverse == true)
+			linearBool2 := !(inverse != nil && *inverse)
+			linear = &linearBool2
 			symbolStr := *base + "/" + *quote + ":" + *settle
 			symbol = &symbolStr
 			if future {
@@ -5014,7 +5019,7 @@ func (this *Krakenfutures) Sign(path string, optionalArgs ...any) map[string]any
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiVersions map[string]any
@@ -5025,7 +5030,7 @@ func (this *Krakenfutures) Sign(path string, optionalArgs ...any) map[string]any
 	methodVersions, _ = apiVersions[method].(map[string]any)
 	var defaultVersion *string = this.SafeString(methodVersions, path, this.Version)
 	var version *string = this.SafeString(params, "version", defaultVersion)
-	var paramsOmitted any = this.Omit(params, "version")
+	var paramsOmitted map[string]any = this.OmitDict(params, "version")
 	var apiAccess map[string]any
 	if m1, ok1 := this.Options["access"].(map[string]any); ok1 {
 		apiAccess, _ = m1[apiName].(map[string]any)
@@ -5034,15 +5039,13 @@ func (this *Krakenfutures) Sign(path string, optionalArgs ...any) map[string]any
 	methodAccess, _ = apiAccess[method].(map[string]any)
 	var access string = *this.SafeString(methodAccess, path, "public")
 	var endpoint string = *version + "/" + this.ImplodeParams(path, paramsOmitted)
-	var paramsOmitted2 any = this.Omit(paramsOmitted, this.ExtractParams(path))
+	var paramsOmitted2 map[string]any = this.OmitDict(paramsOmitted, this.ExtractParams(path))
 	var query string = endpoint
 	var postData string = ""
 	if path == "batchorder" {
 		postData = "json=" + this.Json(paramsOmitted2)
-	} else if paramsOmitted2Map, _ := paramsOmitted2.(map[string]any); len(paramsOmitted2Map) > 0 {
-		has1Map, _ := paramsOmitted2.(map[string]any)
-		_, has1 := has1Map["orderIds"]
-		if has1 {
+	} else if len(paramsOmitted2) > 0 {
+		if _, ok := paramsOmitted2["orderIds"]; ok {
 			postData = this.UrlencodeWithArrayRepeat(paramsOmitted2)
 		} else {
 			postData = this.Urlencode(paramsOmitted2)
@@ -5069,7 +5072,7 @@ func (this *Krakenfutures) Sign(path string, optionalArgs ...any) map[string]any
 			auth += apiName + "/"
 		}
 		auth += endpoint                                                 // 1
-		var hash any = this.Hash(this.Encode(auth), sha256, "binary")    // 2
+		var hash []byte = this.HashBinary(this.Encode(auth), sha256)     // 2
 		var secret []byte = this.Base64ToBinary(this.Secret)             // 3
 		var signature string = this.Hmac(hash, secret, sha512, "base64") // 4-5
 		privateHeaders = map[string]any{

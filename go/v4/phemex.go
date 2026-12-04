@@ -6027,14 +6027,15 @@ func (this *Phemex) ParseMarketLeverageTiers(info any, optionalArgs ...any) []an
 		riskLimits, _ = riskLimitsDict["riskLimits"].([]any)
 	}
 	var tiers []any = []any{}
-	var minNotional any = 0
+	minNotionalInit := int64(0)
+	var minNotional *int64 = &minNotionalInit
 	for i := 0; i < len(riskLimits); i++ {
 		var tier, _ = riskLimits[i].(map[string]any)
 		if tier == nil {
 			tier = map[string]any{}
 		}
 		var maxNotional *int64 = this.SafeInteger(tier, "limit")
-		var minNotionalResponse any = minNotional // java req
+		var minNotionalResponse *int64 = minNotional // java req
 		tiers = append(tiers, map[string]any{
 			"tier":                  this.Sum(i, 1),
 			"symbol":                this.SafeSymbol(marketId, marketResolved),
@@ -6054,15 +6055,15 @@ func (this *Phemex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var requestPath string = "/" + this.ImplodeParams(path, params)
 	var url string = requestPath
 	var queryString string = ""
 	if (method == "GET") || (method == "DELETE") || (method == "PUT") || (url == "/positions/assign") {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			queryString = this.UrlencodeWithArrayRepeat(query)
 			url += "?" + queryString
 		}
@@ -6671,7 +6672,11 @@ func (this *Phemex) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	if networkCode != nil {
 		networkId = this.NetworkCodeToId(networkCode, code)
 	}
-	var stableCoins any = this.SafeList(this.Options, "stableCoins", []any{})
+	var stableCoins []any
+	stableCoins, _ = this.Options["stableCoins"].([]any)
+	if stableCoins == nil {
+		stableCoins = []any{}
+	}
 	if networkId == nil {
 		if !(this.InArray(code, stableCoins)) {
 			networkId = this.SafeString(currency, "id", currency["id"])

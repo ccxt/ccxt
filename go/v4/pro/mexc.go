@@ -213,7 +213,13 @@ func (this *Mexc) HandleTicker(client ccxt.ClientInterface, message map[string]a
 	//         "s": "BTCUSDT"
 	//     }
 	//
-	var rawTicker any = this.SafeDictN(message, []any{"d", "data", "publicAggreBookTicker"})
+	var rawTicker map[string]any
+	for _, k := range []string{"d", "data", "publicAggreBookTicker"} {
+		if v1, ok := message[k]; ok && v1 != nil && v1 != "" {
+			rawTicker, _ = v1.(map[string]any)
+			break
+		}
+	}
 	var marketId *string = this.SafeString2(message, "s", "symbol")
 	var timestamp *int64 = this.SafeInteger2(message, "t", "sendTime")
 	var market map[string]any = this.SafeMarket(marketId)
@@ -591,7 +597,13 @@ func (this *Mexc) HandleBidAsk(client ccxt.ClientInterface, message map[string]a
 func (this *Mexc) ParseWsBidAsk(ticker map[string]any, optionalArgs ...any) map[string]any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var data any = this.SafeDictN(ticker, []any{"d", "data", "publicAggreBookTicker"})
+	var data map[string]any
+	for _, k := range []string{"d", "data", "publicAggreBookTicker"} {
+		if v, ok := ticker[k]; ok && v != nil && v != "" {
+			data, _ = v.(map[string]any)
+			break
+		}
+	}
 	var marketId *string = this.SafeString2(ticker, "s", "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var symbol *string = this.SafeString(marketResolved, "symbol")
@@ -1525,7 +1537,13 @@ func (this *Mexc) HandleMyTrade(client ccxt.ClientInterface, message map[string]
 	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = subscription
 	var messageHash string = "myTrades"
-	var data any = this.SafeDictN(message, []any{"d", "data", "privateDeals"})
+	var data map[string]any
+	for _, k := range []string{"d", "data", "privateDeals"} {
+		if v1, ok := message[k]; ok && v1 != nil && v1 != "" {
+			data, _ = v1.(map[string]any)
+			break
+		}
+	}
 	var futuresMarketId *string = this.SafeString(data, "symbol")
 	var marketId *string = this.SafeString2(message, "s", "symbol", futuresMarketId)
 	var market map[string]any = this.SafeMarket(marketId)
@@ -1792,7 +1810,13 @@ func (this *Mexc) HandleOrder(client ccxt.ClientInterface, message map[string]an
 	//   }
 	//
 	var messageHash string = "orders"
-	var data any = this.SafeDictN(message, []any{"d", "data", "privateOrders"})
+	var data map[string]any
+	for _, k := range []string{"d", "data", "privateOrders"} {
+		if v1, ok := message[k]; ok && v1 != nil && v1 != "" {
+			data, _ = v1.(map[string]any)
+			break
+		}
+	}
 	var futuresMarketId *string = this.SafeString(data, "symbol")
 	var marketId *string = this.SafeString2(message, "s", "symbol", futuresMarketId)
 	var market map[string]any = this.SafeMarket(marketId)

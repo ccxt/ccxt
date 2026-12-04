@@ -1269,16 +1269,19 @@ func (this *Poloniex) ParseSwapMarket(market any) map[string]any {
 	var status *string = this.SafeString(market, "status")
 	var active bool = (status != nil && *status == "OPEN")
 	var linear bool = (this.SafeString(market, "ctType") != nil && *this.SafeString(market, "ctType") == "LINEAR")
-	var symbol any = *base + "/" + *quote
+	symbolStr := *base + "/" + *quote
+	var symbol *string = &symbolStr
 	if linear {
 		if settle != nil {
-			symbol = *base + "/" + *quote + ":" + *settle
+			symbolStr2 := *base + "/" + *quote + ":" + *settle
+			symbol = &symbolStr2
 		} else {
 			symbol = nil
 		}
 	} else {
 		// actually, exchange does not have any inverse future now
-		symbol = *base + "/" + *quote + ":" + *base
+		symbolStr3 := *base + "/" + *quote + ":" + *base
+		symbol = &symbolStr3
 	}
 	var alias *string = this.SafeString(market, "alias")
 	var typeVar string = "swap"

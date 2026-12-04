@@ -1404,7 +1404,7 @@ func (this *Xt) HandlePosition(client ccxt.ClientInterface, message map[string]a
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var positions any = this.FilterByArray([]any{position}, "symbol", symbols, false)
+		var positions []any = this.FilterByArrayList([]any{position}, "symbol", symbols)
 		if !this.IsEmpty(positions) {
 			client.Resolve(positions, messageHash)
 		}

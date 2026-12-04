@@ -1200,8 +1200,8 @@ func (this *Derive) ParseMarket(market any) map[string]any {
 	var margin bool = true
 	var swap bool = false
 	var option bool = false
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var baseId *string = this.SafeString(market, "base_currency")
 	var quoteId *string = this.SafeString(market, "quote_currency")
 	var base *string = this.SafeCurrencyCode(baseId)
@@ -1210,7 +1210,8 @@ func (this *Derive) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var marketId *string = this.SafeString(market, "instrument_name")
-	var symbol any = *base + "/" + *quote
+	symbolStr := *base + "/" + *quote
+	var symbol *string = &symbolStr
 	var settleId *string = nil
 	var settle *string = nil
 	var expiry *int64 = nil
@@ -1227,11 +1228,14 @@ func (this *Derive) ParseMarket(market any) map[string]any {
 		settleId = &settleIdStr
 		settle = this.SafeCurrencyCode(settleId)
 		if settle != nil {
-			symbol = *base + "/" + *quote + ":" + *settle
+			symbolStr2 := *base + "/" + *quote + ":" + *settle
+			symbol = &symbolStr2
 		}
 		swap = true
-		linear = true
-		inverse = false
+		linearBool := true
+		linear = &linearBool
+		inverseBool := false
+		inverse = &inverseBool
 		marketTypeStr2 := "swap"
 		marketType = &marketTypeStr2
 	} else if typeVar != nil && *typeVar == "option" {
@@ -1251,7 +1255,8 @@ func (this *Derive) ParseMarket(market any) map[string]any {
 		optionLetter = this.SafeString(optionDetails, "option_type")
 		if settle != nil {
 			if symbolPiece := this.NumberToString(strike); symbolPiece != nil && optionLetter != nil {
-				symbol = *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry) + "-" + *symbolPiece + "-" + *optionLetter
+				symbolStr3 := *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry) + "-" + *symbolPiece + "-" + *optionLetter
+				symbol = &symbolStr3
 			} else {
 				symbol = nil
 			}
@@ -1263,8 +1268,10 @@ func (this *Derive) ParseMarket(market any) map[string]any {
 			optionTypeStr2 := "call"
 			optionType = &optionTypeStr2
 		}
-		linear = true
-		inverse = false
+		linearBool2 := true
+		linear = &linearBool2
+		inverseBool2 := false
+		inverse = &inverseBool2
 	}
 	var contractSize any
 	if spot {
@@ -2610,7 +2617,7 @@ func (this *Derive) ParseFundingRate(contract map[string]any, optionalArgs ...an
 	})
 }
 func (this *Derive) HashOrderMessage(order []any) string {
-	var accountHash any = this.Hash(this.EthAbiEncode([]any{"bytes32", "uint256", "uint256", "address", "bytes32", "uint256", "address", "address"}, order), keccak, "binary")
+	var accountHash []byte = this.HashBinary(this.EthAbiEncode([]any{"bytes32", "uint256", "uint256", "address", "bytes32", "uint256", "address", "address"}, order), keccak)
 	var sandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	// EIP712Domain (name "Matching", version "1.0", verifyingContract 0xeB8d770ec18DB98Db922E9D83260A585b9F0DeAD) precomputed for chainId 1 (mainnet) and 11155111 (sepolia testnet)
 	var DOMAIN_SEPARATOR string = "da616dfabb88681b08e1592820a41d55ddc62d68de110e327ae99d734506fe19"
@@ -2740,7 +2747,7 @@ func (this *Derive) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	}
 	var amountString *string = this.NumberToString(amount)
 	var marketInfo, _ = market["info"].(map[string]any)
-	var tradeModuleDataHash any = this.Hash(this.EthAbiEncode([]any{"address", "uint", "int", "int", "uint", "uint", "bool"}, []any{marketInfo["base_asset_address"], this.ConvertToBigInt(marketInfo["base_asset_sub_id"]), this.ConvertToBigInt(this.ParseUnits(priceString)), this.ConvertToBigInt(this.ParseUnits(this.AmountToPrecision(&symbol, amountString))), this.ConvertToBigInt(this.ParseUnits(maxFeeString)), subaccountId, orderSideIsBuy}), keccak, "binary")
+	var tradeModuleDataHash []byte = this.HashBinary(this.EthAbiEncode([]any{"address", "uint", "int", "int", "uint", "uint", "bool"}, []any{marketInfo["base_asset_address"], this.ConvertToBigInt(marketInfo["base_asset_sub_id"]), this.ConvertToBigInt(this.ParseUnits(priceString)), this.ConvertToBigInt(this.ParseUnits(this.AmountToPrecision(&symbol, amountString))), this.ConvertToBigInt(this.ParseUnits(maxFeeString)), subaccountId, orderSideIsBuy}), keccak)
 	deriveWalletAddress, paramsDeriveWalletAddress := this.HandleDeriveWalletAddress("createOrder", paramsMaxFee)
 	var signature string = this.SignOrder([]any{ACTION_TYPEHASH, subaccountId, this.ConvertToBigInt(nonce), TRADE_MODULE_ADDRESS, tradeModuleDataHash, signatureExpiry, deriveWalletAddress, this.WalletAddress}, this.PrivateKey)
 	var request map[string]any = map[string]any{
@@ -2924,7 +2931,7 @@ func (this *Derive) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	var maxFeeString *string = this.SafeString(paramsDeriveSubaccountId, "max_fee", "0")
 	var amountString *string = this.NumberToString(amount)
 	var marketInfo, _ = market["info"].(map[string]any)
-	var tradeModuleDataHash any = this.Hash(this.EthAbiEncode([]any{"address", "uint", "int", "int", "uint", "uint", "bool"}, []any{marketInfo["base_asset_address"], this.ConvertToBigInt(marketInfo["base_asset_sub_id"]), this.ConvertToBigInt(this.ParseUnits(priceString)), this.ConvertToBigInt(this.ParseUnits(this.AmountToPrecision(&symbol, amountString))), this.ConvertToBigInt(this.ParseUnits(maxFeeString)), subaccountId, orderSideIsBuy}), keccak, "binary")
+	var tradeModuleDataHash []byte = this.HashBinary(this.EthAbiEncode([]any{"address", "uint", "int", "int", "uint", "uint", "bool"}, []any{marketInfo["base_asset_address"], this.ConvertToBigInt(marketInfo["base_asset_sub_id"]), this.ConvertToBigInt(this.ParseUnits(priceString)), this.ConvertToBigInt(this.ParseUnits(this.AmountToPrecision(&symbol, amountString))), this.ConvertToBigInt(this.ParseUnits(maxFeeString)), subaccountId, orderSideIsBuy}), keccak)
 	deriveWalletAddress, paramsDeriveWalletAddress := this.HandleDeriveWalletAddress("editOrder", paramsDeriveSubaccountId)
 	var signature string = this.SignOrder([]any{ACTION_TYPEHASH, subaccountId, this.ConvertToBigInt(nonce), TRADE_MODULE_ADDRESS, tradeModuleDataHash, signatureExpiry, deriveWalletAddress, this.WalletAddress}, this.PrivateKey)
 	var request map[string]any = map[string]any{
@@ -4831,7 +4838,7 @@ func (this *Derive) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var signatureExpiry *int64 = this.SafeInteger(paramsOmitted, "signature_expiry_sec", this.Seconds()+7776000)
 	var ACTION_TYPEHASH []byte = this.Base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17")
 	var TRANSFER_MODULE_ADDRESS string = "0x01259207A40925b794C8ac320456F7F6c8FE2636" // shared across mainnet and testnet in v3
-	var transferModuleDataHash any = this.Hash(this.EthAbiEncode([]any{"uint", "uint", "address", "uint", "uint", "uint"}, []any{toId, newSubaccountManager, assetAddress, 0, this.ConvertToBigInt(this.ParseUnits(amountString)), this.ConvertToBigInt(this.ParseUnits(maxFeeUsd))}), keccak, "binary")
+	var transferModuleDataHash []byte = this.HashBinary(this.EthAbiEncode([]any{"uint", "uint", "address", "uint", "uint", "uint"}, []any{toId, newSubaccountManager, assetAddress, 0, this.ConvertToBigInt(this.ParseUnits(amountString)), this.ConvertToBigInt(this.ParseUnits(maxFeeUsd))}), keccak)
 	deriveWalletAddress, paramsDeriveWalletAddress := this.HandleDeriveWalletAddress("transfer", paramsOmitted)
 	var signature string = this.SignOrder([]any{ACTION_TYPEHASH, fromId, this.ConvertToBigInt(nonce), TRANSFER_MODULE_ADDRESS, transferModuleDataHash, signatureExpiry, deriveWalletAddress, this.WalletAddress}, this.PrivateKey)
 	var request map[string]any = map[string]any{
@@ -5282,7 +5289,7 @@ func (this *Derive) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	var signatureExpiry *int64 = this.SafeInteger(paramsOmitted, "signature_expiry_sec", this.Seconds()+7776000)
 	var ACTION_TYPEHASH []byte = this.Base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17")
 	var WITHDRAWAL_MODULE_ADDRESS string = "0x9d0E8f5b25384C7310CB8C6aE32C8fbeb645d083" // shared across mainnet and testnet in v3
-	var withdrawalModuleDataHash any = this.Hash(this.EthAbiEncode([]any{"address", "uint", "address", "uint", "bool"}, []any{assetAddress, this.ConvertToBigInt(this.ParseUnits(maxFeeUsd)), address, this.ConvertToBigInt(amountScaled), forceBatch}), keccak, "binary")
+	var withdrawalModuleDataHash []byte = this.HashBinary(this.EthAbiEncode([]any{"address", "uint", "address", "uint", "bool"}, []any{assetAddress, this.ConvertToBigInt(this.ParseUnits(maxFeeUsd)), address, this.ConvertToBigInt(amountScaled), forceBatch}), keccak)
 	deriveWalletAddress, paramsDeriveWalletAddress := this.HandleDeriveWalletAddress("withdraw", paramsOmitted)
 	var signature string = this.SignOrder([]any{ACTION_TYPEHASH, subaccountId, this.ConvertToBigInt(nonce), WITHDRAWAL_MODULE_ADDRESS, withdrawalModuleDataHash, signatureExpiry, deriveWalletAddress, this.WalletAddress}, this.PrivateKey)
 	var request map[string]any = map[string]any{
@@ -5643,7 +5650,7 @@ func (this *Derive) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)

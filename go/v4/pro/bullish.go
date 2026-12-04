@@ -1497,7 +1497,7 @@ func (this *Bullish) HandlePositions(client ccxt.ClientInterface, message map[st
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var symbolPositions any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var symbolPositions []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(symbolPositions) {
 			client.Resolve(symbolPositions, messageHash)
 		}

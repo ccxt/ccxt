@@ -831,16 +831,18 @@ func (this *Whitebit) ParseMarket(market any) map[string]any {
 	var swap bool = (typeId != nil && *typeId == "futures") || (typeId != nil && *typeId == "tradfiFutures")
 	var margin bool = (isCollateral != nil && *isCollateral) && !swap
 	var contract bool = false
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	if swap {
 		settleId = quoteId
 		settle = this.SafeCurrencyCode(settleId)
 		symbol = *base + "/" + *quote + ":" + *quote
 		typeVar = "swap"
 		contract = true
-		linear = true
-		inverse = false
+		linearBool := true
+		linear = &linearBool
+		inverseBool := false
+		inverse = &inverseBool
 	} else {
 		typeVar = "spot"
 	}
@@ -1593,7 +1595,8 @@ func (this *Whitebit) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any]
 	}
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
-		var market, _ = this.Markets[marketId].(map[string]any)
+		var market map[string]any
+		market, _ = this.Markets[marketId].(map[string]any)
 		var marketSymbol *string = this.SafeString(market, "symbol")
 		if (market == nil) || (marketSymbol == nil) || (marketSymbol != nil && *marketSymbol == "") {
 			continue
@@ -6002,7 +6005,11 @@ func (this *Whitebit) ParsePosition(position map[string]any, optionalArgs ...any
 	})
 }
 func (this *Whitebit) IsFiat(currency string) bool {
-	var fiatCurrencies any = this.SafeList(this.Options, "fiatCurrencies", []any{})
+	var fiatCurrencies []any
+	fiatCurrencies, _ = this.Options["fiatCurrencies"].([]any)
+	if fiatCurrencies == nil {
+		fiatCurrencies = []any{}
+	}
 	return this.InArray(currency, fiatCurrencies)
 }
 
@@ -6114,9 +6121,9 @@ func (this *Whitebit) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var version string = api[0]
 	var accessibility string = api[1]
 	var publicHeaders map[string]any = map[string]any{}
@@ -6128,7 +6135,7 @@ func (this *Whitebit) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var url string = *apiUrl + pathWithParams
 	if accessibility == "public" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			url += "?" + this.Urlencode(query)
 		}
 	}

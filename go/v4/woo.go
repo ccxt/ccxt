@@ -1101,10 +1101,11 @@ func (this *Woo) ParseMarket(market any) map[string]any {
 	}
 	var settleId *string = nil
 	var settle *string = nil
-	var symbol any = *base + "/" + *quote
+	symbolStr := *base + "/" + *quote
+	var symbol *string = &symbolStr
 	var contractSize *float64 = nil
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var margin bool = true
 	var contract bool = swap
 	if contract {
@@ -1112,13 +1113,16 @@ func (this *Woo) ParseMarket(market any) map[string]any {
 		settleId = this.SafeString(parts, 2)
 		settle = this.SafeCurrencyCode(settleId)
 		if settle != nil {
-			symbol = *base + "/" + *quote + ":" + *settle
+			symbolStr2 := *base + "/" + *quote + ":" + *settle
+			symbol = &symbolStr2
 		} else {
 			symbol = nil
 		}
 		contractSize = this.ParseNumber("1")
-		linear = true
-		inverse = false
+		linearBool := true
+		linear = &linearBool
+		inverseBool := false
+		inverse = &inverseBool
 	}
 	var active bool = (this.SafeString(market, "status") != nil && *this.SafeString(market, "status") == "TRADING")
 	var literal79741 map[string]any = map[string]any{
@@ -2860,9 +2864,10 @@ func (this *Woo) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 			lastUpdateTimestamp = this.SafeInteger(order, "updatedTime") // regular orders
 		}
 	}
-	var postOnly any = nil
+	var postOnly *bool = nil
 	if orderType != nil {
-		postOnly = (orderType != nil && *orderType == "post_only")
+		postOnlyBool := (orderType != nil && *orderType == "post_only")
+		postOnly = &postOnlyBool
 	}
 	return this.SafeOrder(map[string]any{
 		"id":                  orderId,
@@ -4431,12 +4436,14 @@ func (this *Woo) ParseTransfer(transfer map[string]any, optionalArgs ...any) Tra
 	var code *string = this.SafeCurrencyCode(this.SafeString(transfer, "token"), currency)
 	var timestamp *int64 = this.SafeTimestamp2(transfer, "createdTime", "timestamp")
 	var success *bool = this.SafeBool(transfer, "success")
-	var status any = nil
+	var status *string = nil
 	if success != nil {
 		if success != nil && *success {
-			status = "ok"
+			statusStr := "ok"
+			status = &statusStr
 		} else {
-			status = "failed"
+			statusStr2 := "failed"
+			status = &statusStr2
 		}
 	}
 	var fromAccount, _ = transfer["from"].(map[string]any)
@@ -4623,7 +4630,7 @@ func (this *Woo) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = section
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil

@@ -3559,7 +3559,7 @@ func (this *Binance) watchMultiTickerHelperBody(ch chan ccxt.AsyncResult[any], m
 		return nil
 	}
 }
-func (this *Binance) ParseWsTicker(message any, marketType any) map[string]any {
+func (this *Binance) ParseWsTicker(message map[string]any, marketType any) map[string]any {
 	// markPrice
 	//   {
 	//       "e": "markPriceUpdate",   // Event type
@@ -3803,7 +3803,8 @@ func (this *Binance) HandleTickersAndBidsAsks(client ccxt.ClientInterface, messa
 		rawTickers = append(rawTickers, message)
 	}
 	for i := 0; i < len(rawTickers); i++ {
-		var ticker any = this.SafeDict(rawTickers, i)
+		var ticker map[string]any
+		ticker, _ = rawTickers[i].(map[string]any)
 		var event *string = this.SafeString(ticker, "e")
 		if isBidAsk {
 			eventStr := "bookTicker"
@@ -5498,7 +5499,7 @@ func (this *Binance) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id st
 	var requestId int64 = this.RequestId(*url)
 	var messageHash string = strconv.FormatInt(requestId, 10)
 	var isSwap bool = ((marketType != nil && *marketType == "linear") || (marketType != nil && *marketType == "inverse"))
-	var payload any = map[string]any{}
+	var payload map[string]any = map[string]any{}
 	if marketType != nil && *marketType == "spot" {
 		payload = this.EditSpotOrderRequest(id, symbol, typeVar, side, amount, price, params)
 	} else {
@@ -7119,7 +7120,7 @@ func (this *Binance) HandlePositions(client ccxt.ClientInterface, message map[st
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var positions any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var positions []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(positions) {
 			client.Resolve(positions, messageHash)
 		}
@@ -7824,7 +7825,7 @@ func (this *Binance) HandleOptionsAccountUpdate(client ccxt.ClientInterface, mes
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var positions any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var positions []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(positions) {
 			client.Resolve(positions, messageHash)
 		}

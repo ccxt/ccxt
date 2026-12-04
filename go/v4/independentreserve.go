@@ -1124,9 +1124,10 @@ func (this *Independentreserve) ParseTrade(trade any, optionalArgs ...any) Trade
 	var cost *float64 = this.ParseNumber(Precise.StringMul(priceString, amountString))
 	var baseId *string = this.SafeString(trade, "PrimaryCurrencyCode")
 	var quoteId *string = this.SafeString(trade, "SecondaryCurrencyCode")
-	var marketId any = nil
+	var marketId *string = nil
 	if (baseId != nil) && (quoteId != nil) {
-		marketId = *baseId + "/" + *quoteId
+		marketIdStr := *baseId + "/" + *quoteId
+		marketId = &marketIdStr
 	}
 	var symbol *string = this.SafeSymbol(marketId, market, "/")
 	var side *string = this.SafeString(trade, "OrderType")
@@ -1619,7 +1620,7 @@ func (this *Independentreserve) Sign(path string, optionalArgs ...any) map[strin
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -1628,7 +1629,7 @@ func (this *Independentreserve) Sign(path string, optionalArgs ...any) map[strin
 	}
 	var url string = *apiUrl + "/" + path
 	if apiName == "public" {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			url += "?" + this.Urlencode(params)
 		}
 	} else {

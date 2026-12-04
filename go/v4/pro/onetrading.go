@@ -1182,10 +1182,10 @@ func (this *Onetrading) HandleAccountUpdate(client ccxt.ClientInterface, message
 	if (updateType != nil && *updateType == "ORDER_REJECTED") || (updateType != nil && *updateType == "ORDER_CLOSED") || (updateType != nil && *updateType == "STOP_ORDER_TRIGGERED") {
 		var orderId *string = this.SafeString(update, "order_id")
 		var datetime *string = this.SafeString2(update, "time", "timestamp")
-		var previousOrderArray any = this.FilterByArray(this.Orders, "id", orderId, false)
+		var previousOrderArray []any = this.FilterByArrayList(this.Orders, "id", orderId)
 		var previousOrder map[string]any
-		if previousOrderArrayList, ok := previousOrderArray.([]any); ok && 0 < len(previousOrderArrayList) {
-			previousOrder, _ = previousOrderArrayList[0].(map[string]any)
+		if 0 < len(previousOrderArray) {
+			previousOrder, _ = previousOrderArray[0].(map[string]any)
 		}
 		symbol = this.SafeString(previousOrder, "symbol")
 		var filled *string = this.SafeString(update, "filled_amount")

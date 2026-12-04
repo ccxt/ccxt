@@ -753,7 +753,7 @@ func (this *Binance) ParseEvent(rawTopic map[string]any) map[string]any {
 	var anyActive bool = false
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var parsed any = this.ParseTopicMarket(rawMarkets[i], rawTopic)
+		var parsed map[string]any = this.ParseTopicMarket(rawMarkets[i], rawTopic)
 		marketsList = append(marketsList, parsed)
 		if *this.SafeBool(parsed, "active", false) {
 			anyActive = true
@@ -870,15 +870,16 @@ func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic map[string]any) ma
 		}
 		var price *string = this.SafeString(rawOutcome, "price")
 		var winnerRaw any = nil
-		var settleFractionRaw any = nil
+		var settleFractionRaw *int = nil
 		if resolved && (price != nil) {
 			winnerRaw = ccxt.Precise.StringEq(price, "1")
-			settleFractionRaw = func() int {
+			settleFractionRawVal := func() int {
 				if winnerRaw == true {
 					return 1
 				}
 				return 0
 			}()
+			settleFractionRaw = &settleFractionRawVal
 			if winnerRaw == true {
 				resolvedOutcomeRaw = outcomeHandle
 			}
@@ -2586,7 +2587,7 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
 	var baseUrls map[string]any = this.UrlsApi
@@ -2595,7 +2596,7 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 		baseUrl = *this.SafeString(baseUrls, "sapi", "")
 	}
 	var url string = baseUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	this.CheckRequiredCredentials(true)
 	var extendedParams map[string]any = this.Extend(map[string]any{
 		"timestamp": this.Nonce(),

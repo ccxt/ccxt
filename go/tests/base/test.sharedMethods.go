@@ -41,7 +41,7 @@ func StringValue(value any) string {
 	} else if IsEqual(value, nil) {
 		stringVal = "undefined"
 	} else {
-		stringVal = ToString(value)
+		stringVal = fmt.Sprint(value)
 	}
 	return stringVal
 }
@@ -59,7 +59,7 @@ func AssertType(exchange ccxt.ICoreExchange, skippedProperties map[string]any, e
 	_, isStr := entryKeyVal.(string)
 	_, isStr2 := formatKeyVal.(string)
 	var same_string bool = (isStr) && (isStr2)
-	var same_numeric bool = (IsNumber(entryKeyVal)) && (IsNumber(formatKeyVal))
+	var same_numeric bool = (reflect.ValueOf(entryKeyVal).CanInt() || reflect.ValueOf(entryKeyVal).CanUint() || reflect.ValueOf(entryKeyVal).CanFloat()) && (reflect.ValueOf(formatKeyVal).CanInt() || reflect.ValueOf(formatKeyVal).CanUint() || reflect.ValueOf(formatKeyVal).CanFloat())
 	var same_boolean bool = ((entryKeyVal == true) || (entryKeyVal == false)) && ((formatKeyVal == true) || (formatKeyVal == false))
 	var same_array bool = (entryKeyVal != nil && reflect.TypeOf(entryKeyVal).Kind() == reflect.Slice) && (formatKeyVal != nil && reflect.TypeOf(formatKeyVal).Kind() == reflect.Slice)
 	// PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
@@ -167,8 +167,8 @@ func AssertTimestamp(exchange ccxt.ICoreExchange, skippedProperties map[string]a
 	var ts any = exchange.SafeValue(entry, keyNameOrIndex)
 	Assert(!IsEqual(ts, nil) || allowNull, "timestamp is null"+logText)
 	if !IsEqual(ts, nil) {
-		Assert(IsNumber(ts), "timestamp is not numeric"+logText)
-		Assert(IsInt(ts), "timestamp should be an integer"+logText)
+		Assert(reflect.ValueOf(ts).CanInt() || reflect.ValueOf(ts).CanUint() || reflect.ValueOf(ts).CanFloat(), "timestamp is not numeric"+logText)
+		Assert(reflect.ValueOf(ts).CanInt() || reflect.ValueOf(ts).CanUint(), "timestamp should be an integer"+logText)
 		var tsInt int64 = exchange.ParseToInt(ts)
 		var minTs int64 = 1230940800000                                                                                       // 03 Jan 2009 - first block
 		var maxTs int64 = 2147483648000                                                                                       // 19 Jan 2038 - max int
@@ -428,7 +428,7 @@ func AssertFeeStructure(exchange ccxt.ICoreExchange, skippedProperties map[strin
 		if IsEqual(feeObject["cost"], nil) {
 			return // todo: remove undefined check to make stricter
 		}
-		Assert(IsNumber(feeObject["cost"]), keyString+" \"cost\" must be numeric type"+logText)
+		Assert(reflect.ValueOf(feeObject["cost"]).CanInt() || reflect.ValueOf(feeObject["cost"]).CanUint() || reflect.ValueOf(feeObject["cost"]).CanFloat(), keyString+" \"cost\" must be numeric type"+logText)
 		// AssertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
 		_, hasIn3 := feeObject["currency"]
 		Assert(hasIn3, "\""+keyString+"\" fee object should contain \"currency\" key"+logText)
@@ -469,7 +469,7 @@ func AssertInteger(exchange ccxt.ICoreExchange, skippedProperties map[string]any
 		var value any = exchange.SafeValue(entry, key)
 		Assert(!IsEqual(value, nil) || allowNull, "value is null"+logText)
 		if !IsEqual(value, nil) {
-			var isInteger bool = IsInt(value)
+			var isInteger bool = reflect.ValueOf(value).CanInt() || reflect.ValueOf(value).CanUint()
 			Assert(isInteger, "\""+StringValue(key)+"\" key (value \""+StringValue(value)+"\") is not an integer"+logText)
 		}
 	}
@@ -635,7 +635,7 @@ func fetchOrderBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, 
 				}
 				var found bool = false
 				for j := 0; j < len(orders); j++ {
-					var currentOrder any = exchange.SafeValue(orders, j)
+					var currentOrder any = exchange.SafeDict(orders, j)
 					if IsEqual(exchange.SafeString(currentOrder, "id"), originalId) {
 						fetchedOrder = currentOrder
 						found = true

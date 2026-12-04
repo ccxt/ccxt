@@ -40,8 +40,9 @@ type testMainClass struct {
 }
 
 func NewTestMainClass() *testMainClass {
-	p := &testMainClass{}
-	setDefaults(p)
+	p := &testMainClass{
+		ProxyTestFileName: "proxies",
+	}
 	return p
 }
 
@@ -1931,11 +1932,11 @@ func (this *testMainClass) CheckConstructor(exchange ccxt.ICoreExchange) {
 	// todo: this might be moved in base tests later
 	if IsEqual(exchange.GetId(), "binance") {
 		Assert(IsEqual(exchange.GetHostname(), nil) || IsEqual(exchange.GetHostname(), ""), "binance.com hostname should be empty")
-		urlsMap1, _ := (exchange.GetUrls()).(map[string]any)
-		nestedMap1, _ := urlsMap1["api"].(map[string]any)
-		urlsMap2, _ := (exchange.GetUrls()).(map[string]any)
-		nestedMap2, _ := urlsMap2["api"].(map[string]any)
-		Assert(IsEqual(nestedMap1["public"], "https://api.binance.com/api/v3"), "https://api.binance.com/api/v3 does not match: "+fmt.Sprint(nestedMap2["public"]))
+		apiUrls, _ := exchange.SafeDict(exchange.GetUrls(), "api", map[string]any{}).(map[string]any)
+		if apiUrls == nil {
+			apiUrls = map[string]any{}
+		}
+		Assert(IsEqual(apiUrls["public"], "https://api.binance.com/api/v3"), "https://api.binance.com/api/v3 does not match: "+fmt.Sprint(apiUrls["public"]))
 		var sapiApi any = exchange.SafeDict(exchange.GetApi(), "sapi", map[string]any{})
 		sapiGet, _ := exchange.SafeDict(sapiApi, "get", map[string]any{}).(map[string]any)
 		if sapiGet == nil {
@@ -1945,11 +1946,11 @@ func (this *testMainClass) CheckConstructor(exchange ccxt.ICoreExchange) {
 		Assert(hasIn1, "SAPI should contain the endpoint lending/union/account, "+exchange.Json(sapiGet))
 	} else if IsEqual(exchange.GetId(), "binanceus") {
 		Assert(IsEqual(exchange.GetHostname(), "binance.us"), "binance.us hostname does not match "+exchange.GetHostname())
-		urlsMap3, _ := (exchange.GetUrls()).(map[string]any)
-		nestedMap3, _ := urlsMap3["api"].(map[string]any)
-		urlsMap4, _ := (exchange.GetUrls()).(map[string]any)
-		nestedMap4, _ := urlsMap4["api"].(map[string]any)
-		Assert(IsEqual(nestedMap3["public"], "https://api.binance.us/api/v3"), "https://api.binance.us/api/v3 does not match: "+fmt.Sprint(nestedMap4["public"]))
+		apiUrlsUs, _ := exchange.SafeDict(exchange.GetUrls(), "api", map[string]any{}).(map[string]any)
+		if apiUrlsUs == nil {
+			apiUrlsUs = map[string]any{}
+		}
+		Assert(IsEqual(apiUrlsUs["public"], "https://api.binance.us/api/v3"), "https://api.binance.us/api/v3 does not match: "+fmt.Sprint(apiUrlsUs["public"]))
 	}
 }
 func (this *testMainClass) TestReturnResponseHeadersAsync(exchange ccxt.ICoreExchange) <-chan ccxt.AsyncResult[any] {
@@ -2416,13 +2417,21 @@ func (this *testMainClass) AssertNewAndStoredOutputInner(exchange ccxt.ICoreExch
 		// cost arrives as 0.0 rather than as a string). Test for undefined instead.
 		var newOutputString string
 		if !IsEqual(sanitizedNewOutput, nil) {
-			newOutputString = ToString(sanitizedNewOutput)
+			if floatVal, isFloat := sanitizedNewOutput.(float64); isFloat {
+				newOutputString = strconv.FormatFloat(floatVal, 'f', -1, 64)
+			} else {
+				newOutputString = fmt.Sprint(sanitizedNewOutput)
+			}
 		} else {
 			newOutputString = "undefined"
 		}
 		var storedOutputString string
 		if !IsEqual(sanitizedStoredOutput, nil) {
-			storedOutputString = ToString(sanitizedStoredOutput)
+			if floatVal, isFloat := sanitizedStoredOutput.(float64); isFloat {
+				storedOutputString = strconv.FormatFloat(floatVal, 'f', -1, 64)
+			} else {
+				storedOutputString = fmt.Sprint(sanitizedStoredOutput)
+			}
 		} else {
 			storedOutputString = "undefined"
 		}
@@ -3420,7 +3429,7 @@ func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncR
 			results = []any{}
 		}
 		for j := 0; j < len(results); j++ {
-			var result any = results[j]
+			var result any = exchange.SafeDict(results, j, map[string]any{})
 			var oldExchangeOptions map[string]any = exchange.GetOptions() // snapshot options;
 			var testExchangeOptions any = exchange.SafeValue(result, "options", map[string]any{})
 			// exchange.Setoptions(exchange.GetdeepExtend() (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests)
@@ -3520,7 +3529,7 @@ func (this *testMainClass) testExchangeResponseStaticallyBody(ch chan ccxt.Async
 			results = []any{}
 		}
 		for j := 0; j < len(results); j++ {
-			var result any = results[j]
+			var result any = exchange.SafeDict(results, j, map[string]any{})
 			var description any = exchange.SafeValue(result, "description")
 			var oldExchangeOptions map[string]any = exchange.GetOptions() // snapshot options;
 			var testExchangeOptions any = exchange.SafeValue(result, "options", map[string]any{})

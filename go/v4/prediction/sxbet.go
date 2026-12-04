@@ -2501,14 +2501,15 @@ func (this *Sxbet) ParseSettlement(trade map[string]any, optionalArgs ...any) an
 		resultLabel = this.SafeString(info, labelKey, this.NumberToString(winner))
 	}
 	var timestamp *int64 = this.Parse8601(this.SafeString(settlement, "settleDate"))
-	var settlePrice any = nil
+	var settlePrice *int = nil
 	if won != nil {
-		settlePrice = func() int {
+		settlePriceVal := func() int {
 			if won == true {
 				return 1
 			}
 			return 0
 		}()
+		settlePrice = &settlePriceVal
 	}
 	var literal178915 map[string]any = map[string]any{
 		"info":      trade,
@@ -3956,7 +3957,7 @@ func (this *Sxbet) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
 	var accessLevel string = api[1]

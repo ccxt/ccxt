@@ -1837,7 +1837,7 @@ func (this *Bitstamp) ParseTrade(trade any, optionalArgs ...any) Trade {
 	_ = market
 	var id *string = this.SafeString2(trade, "id", "tid")
 	var symbol *string = nil
-	var side any = nil
+	var side *string = nil
 	var priceString *string = this.SafeString(trade, "price")
 	var amountString *string = this.SafeString(trade, "amount")
 	var costString *string = this.SafeString(trade, "cost")
@@ -1914,18 +1914,22 @@ func (this *Bitstamp) ParseTrade(trade any, optionalArgs ...any) Trade {
 		if amountString != nil {
 			var isAmountNeg bool = Precise.StringLt(amountString, "0")
 			if isAmountNeg {
-				side = "sell"
+				sideStr2 := "sell"
+				side = &sideStr2
 				amountString = Precise.StringNeg(amountString)
 			} else {
-				side = "buy"
+				sideStr3 := "buy"
+				side = &sideStr3
 			}
 		}
 	} else {
 		var sideRaw *string = this.SafeString(trade, "type")
 		if sideRaw != nil && *sideRaw == "1" {
-			side = "sell"
+			sideStr4 := "sell"
+			side = &sideStr4
 		} else if sideRaw != nil && *sideRaw == "0" {
-			side = "buy"
+			sideStr5 := "buy"
+			side = &sideStr5
 		} else {
 			side = nil
 		}
@@ -3235,7 +3239,7 @@ func (this *Bitstamp) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	if code != nil {
 		currency = this.Currency(code)
 	}
-	var transactions any = this.FilterByArray(response, "type", []any{"0", "1"}, false)
+	var transactions []any = this.FilterByArrayList(response, "type", []any{"0", "1"})
 
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(transactions, currency, since, limit))}
 	return nil
@@ -4136,7 +4140,7 @@ func (this *Bitstamp) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -4146,7 +4150,7 @@ func (this *Bitstamp) Sign(path string, optionalArgs ...any) map[string]any {
 	var url string = *apiUrl + "/"
 	url += this.Version + "/"
 	url += this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var isPrivatePost bool = (apiName != "public") && (method == "POST")
 	// an empty POST triggers an API0020 error, so empty requests send a dummy object
 	// https://github.com/ccxt/ccxt/issues/6846

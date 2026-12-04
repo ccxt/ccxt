@@ -1826,7 +1826,7 @@ func (this *Poloniex) HandleTicker(client ccxt.ClientInterface, message map[stri
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var tickers any = this.FilterByArray(newTickers, "symbol", symbols, true)
+		var tickers map[string]any = this.FilterByArrayDict(newTickers, "symbol", symbols)
 		if !this.IsEmpty(tickers) {
 			client.Resolve(tickers, messageHash)
 		}

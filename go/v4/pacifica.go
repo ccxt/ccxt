@@ -965,13 +965,13 @@ func (this *Pacifica) ParseMarket(market any) map[string]any {
 	var quoteId string = "USDC"
 	var settleId *string = nil
 	var typeVar string = "spot"
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var contractSize *float64 = nil
-	var minLeverage any = nil
+	var minLeverage *int64 = nil
 	var maxLeverage *int64 = nil
-	var crossMargin any = nil
-	var isolatedMargin any = nil
+	var crossMargin *bool = nil
+	var isolatedMargin *bool = nil
 	if id == nil {
 		panic(ExchangeError(this.Id + " parseMarket() missing id"))
 	}
@@ -984,13 +984,18 @@ func (this *Pacifica) ParseMarket(market any) map[string]any {
 		settleIdStr := quoteId
 		settleId = &settleIdStr
 		typeVar = "swap"
-		linear = true
-		inverse = false
+		linearBool := true
+		linear = &linearBool
+		inverseBool := false
+		inverse = &inverseBool
 		contractSize = this.ParseNumber("1")
-		minLeverage = 1
+		minLeverageVal := int64(1)
+		minLeverage = &minLeverageVal
 		maxLeverage = this.SafeInteger(market, "max_leverage")
-		crossMargin = !(isolatedOnly != nil && *isolatedOnly)
-		isolatedMargin = true
+		crossMarginBool := !(isolatedOnly != nil && *isolatedOnly)
+		crossMargin = &crossMarginBool
+		isolatedMarginBool := true
+		isolatedMargin = &isolatedMarginBool
 	}
 	var base *string = this.SafeCurrencyCode(baseId)
 	quoteIdStr := quoteId
@@ -2030,12 +2035,14 @@ func (this *Pacifica) ParseTrade(trade any, optionalArgs ...any) Trade {
 	}
 	var fee *string = this.SafeString(trade, "fee")
 	var orderId *string = this.SafeString(trade, "order_id")
-	var takerOrMaker any = nil
+	var takerOrMaker *string = nil
 	if eventType != nil {
 		if eventType != nil && *eventType == "fulfill_maker" {
-			takerOrMaker = "maker"
+			takerOrMakerStr := "maker"
+			takerOrMaker = &takerOrMakerStr
 		} else {
-			takerOrMaker = "taker"
+			takerOrMakerStr2 := "taker"
+			takerOrMaker = &takerOrMakerStr2
 		}
 	}
 	// public trades have no orderId
@@ -3106,7 +3113,7 @@ func (this *Pacifica) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 		panic(r1.Err)
 	}
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"closed"}, false)
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"closed"})
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
@@ -3153,7 +3160,7 @@ func (this *Pacifica) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], opti
 		panic(r1.Err)
 	}
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled"}, false)
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"canceled"})
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
@@ -3200,7 +3207,7 @@ func (this *Pacifica) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Ord
 		panic(r1.Err)
 	}
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled", "closed", "rejected"}, false)
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"canceled", "closed", "rejected"})
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
@@ -5229,7 +5236,7 @@ func (this *Pacifica) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestBody *string = nil
 	var isTestnet bool = this.IsSandboxModeEnabled
@@ -5244,11 +5251,11 @@ func (this *Pacifica) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var host string = this.ImplodeHostname(baseApiUrl)
 	var url string = host + "/api/" + this.Version + "/" + this.ImplodeParams(path, params)
-	var paramsOmitted any = this.Omit(params, this.ExtractParams(path))
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var headersValue map[string]any = map[string]any{
 		"Content-Type": "application/json",
 	}
-	if paramsOmittedMap, _ := paramsOmitted.(map[string]any); (method == "GET") && (len(paramsOmittedMap) > 0) {
+	if (method == "GET") && (len(paramsOmitted) > 0) {
 		url += "?" + this.Urlencode(paramsOmitted)
 		headersValue["Accept"] = "*/*"
 	}

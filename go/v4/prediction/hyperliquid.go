@@ -2753,7 +2753,7 @@ func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string,
 		data += "01"
 		data += vaultHex
 	}
-	return this.Hash(this.Base16ToBinary(data), ccxt.Keccak, "binary")
+	return this.HashBinary(this.Base16ToBinary(data), ccxt.Keccak)
 }
 func (this *Hyperliquid) SignL1Action(action map[string]any, nonce int64, optionalArgs ...any) map[string]any {
 	var vaultAddress *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2953,7 +2953,7 @@ func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "POST")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
 	var sandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)

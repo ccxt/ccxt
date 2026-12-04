@@ -2888,12 +2888,12 @@ func (this *Hollaex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var requestPath string = "/" + this.Version + "/" + this.ImplodeParams(path, params)
 	if (method == "GET") || (method == "DELETE") {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			requestPath += "?" + this.Urlencode(query)
 		}
 	}
@@ -2917,7 +2917,7 @@ func (this *Hollaex) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 		if method == "POST" {
 			requestHeaders["Content-type"] = "application/json"
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				var requestBodyText string = this.Json(query)
 				requestBody = requestBodyText
 				auth += requestBodyText

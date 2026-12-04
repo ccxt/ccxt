@@ -2257,7 +2257,7 @@ func (this *PredictionExchange) FilterByOutcomeSinceLimit(array any, outcome *st
 	return this.FilterByValueSinceLimit(array, "outcome", outcome, since, limit, "timestamp", tail)
 }
 func (this *PredictionExchange) FilterByOutcomesSinceLimit(array any, outcomes []string, since *int64, limit *int64, tail bool) any {
-	var result any = this.FilterByArray(array, "outcome", outcomes, false)
+	var result []any = this.FilterByArrayList(array, "outcome", outcomes)
 	return this.FilterBySinceLimit(result, since, limit, "timestamp", tail)
 }
 func (this *PredictionExchange) AmountToPredictionPrecision(outcome *string, amount any) any {

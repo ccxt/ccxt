@@ -1407,7 +1407,7 @@ func (this *Coincheck) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var bodySigned *string = nil
@@ -1417,9 +1417,8 @@ func (this *Coincheck) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
-	queryMap, _ := query.(map[string]any)
-	var hasQuery bool = (len(queryMap) > 0)
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
+	var hasQuery bool = (len(query) > 0)
 	if apiName == "public" {
 		if hasQuery {
 			url += "?" + this.Urlencode(query)

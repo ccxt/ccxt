@@ -517,7 +517,7 @@ func (this *Bitso) ParseLedgerEntry(item map[string]any, optionalArgs ...any) Le
 	if 0 < len(balanceUpdates) {
 		firstBalance, _ = balanceUpdates[0].(map[string]any)
 	}
-	var direction any = nil
+	var direction *string = nil
 	var fee map[string]any = nil
 	var amount *string = this.SafeString(firstBalance, "amount")
 	var currencyId *string = this.SafeString(firstBalance, "currency")
@@ -529,13 +529,16 @@ func (this *Bitso) ParseLedgerEntry(item map[string]any, optionalArgs ...any) Le
 		referenceId = this.SafeString(details, "tid")
 	}
 	if operation != nil && *operation == "funding" {
-		direction = "in"
+		directionStr := "in"
+		direction = &directionStr
 	} else if operation != nil && *operation == "withdrawal" {
-		direction = "out"
+		directionStr2 := "out"
+		direction = &directionStr2
 	} else if operation != nil && *operation == "trade" {
 		direction = nil
 	} else if operation != nil && *operation == "fee" {
-		direction = "out"
+		directionStr3 := "out"
+		direction = &directionStr3
 		var cost *string = Precise.StringAbs(amount)
 		fee = map[string]any{
 			"cost":     cost,
@@ -2724,14 +2727,14 @@ func (this *Bitso) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var requestHeaders map[string]any = nil
 	var requestBody *string = nil
 	var endpoint string = "/" + this.Version + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if (method == "GET") || (method == "DELETE") {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			endpoint += "?" + this.Urlencode(query)
 		}
 	}
@@ -2747,7 +2750,7 @@ func (this *Bitso) Sign(path string, optionalArgs ...any) map[string]any {
 		endpoint = "/api" + endpoint
 		var request string = nonce + method + endpoint
 		if (method != "GET") && (method != "DELETE") {
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+			if len(query) > 0 {
 				var jsonBody string = this.Json(query)
 				requestBodyStr := jsonBody
 				requestBody = &requestBodyStr

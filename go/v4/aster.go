@@ -1379,12 +1379,12 @@ func (this *Aster) ParseMarket(market any) map[string]any {
 	var tradingFees map[string]any
 	tradingFees, _ = this.Fees["trading"].(map[string]any)
 	var spot bool
-	var symbol any = nil
+	var symbol *string = nil
 	var settle *string = nil
 	var settleId *string = nil
 	var swap bool
-	var linear any = nil
-	var inverse any = nil
+	var linear *bool = nil
+	var inverse *bool = nil
 	var contractSize *float64 = nil
 	var contractType *string = this.SafeString(market, "contractType")
 	var isContract bool = (contractType != nil)
@@ -1396,17 +1396,21 @@ func (this *Aster) ParseMarket(market any) map[string]any {
 		var settleCode *string = this.SafeCurrencyCode(settleId)
 		settle = settleCode
 		if settleCode != nil {
-			symbol = *base + "/" + *quote + ":" + *settleCode
+			symbolStr := *base + "/" + *quote + ":" + *settleCode
+			symbol = &symbolStr
 		} else {
 			symbol = nil
 		}
-		linear = (settleCode == quote || (settleCode != nil && quote != nil && *settleCode == *quote))
-		inverse = (settleCode == base || (settleCode != nil && base != nil && *settleCode == *base))
+		linearBool := (settleCode == quote || (settleCode != nil && quote != nil && *settleCode == *quote))
+		linear = &linearBool
+		inverseBool := (settleCode == base || (settleCode != nil && base != nil && *settleCode == *base))
+		inverse = &inverseBool
 		contractSize = this.SafeNumber2(market, "contractSize", "unit", this.ParseNumber("1"))
 	} else {
 		spot = true
 		swap = false
-		symbol = *base + "/" + *quote
+		symbolStr2 := *base + "/" + *quote
+		symbol = &symbolStr2
 	}
 	// filters
 	var filters []any
@@ -5788,7 +5792,7 @@ func (this *Aster) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var baseApiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -5797,7 +5801,7 @@ func (this *Aster) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var url string = *baseApiUrl + "/" + path
 	if (apiName == "fapiPublic") || (apiName == "sapiPublic") {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			url += "?" + this.Rawencode(params)
 		}
 	} else if (apiName == "fapiPrivate") || (apiName == "sapiPrivate") {

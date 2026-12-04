@@ -354,7 +354,7 @@ func (this *Zebpay) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchStatus", nil, params)
 	var isSpot bool = (typeVar != nil && *typeVar == "spot")
 	var response map[string]any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	if isSpot {
 
 		r := <-this.PublicSpotGetV2SystemStatus(paramsMarketType)
@@ -370,7 +370,10 @@ func (this *Zebpay) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 			panic(r1.Err)
 		}
 		response = r1.Value
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	}
 	//
 	// {
@@ -417,7 +420,7 @@ func (this *Zebpay) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchTime", nil, params)
 	var isSpot bool = (typeVar != nil && *typeVar == "spot")
 	var response map[string]any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	if isSpot {
 
 		r := <-this.PublicSpotGetV2SystemTime(paramsMarketType)
@@ -433,7 +436,10 @@ func (this *Zebpay) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
 			panic(r1.Err)
 		}
 		response = r1.Value
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	}
 	//
 	// {
@@ -2804,11 +2810,11 @@ func (this *Zebpay) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var bodySigned any = nil
+	var bodySigned *string = nil
 	var headersSigned map[string]any = nil
-	var paramsOmitted any = this.Omit(params, "defaultType")
+	var paramsOmitted map[string]any = this.OmitDict(params, "defaultType")
 	var isV1 bool = (strings.Index(path, "v1/") > -1)
 	var marketType string = "spot"
 	if isV1 {
@@ -2822,22 +2828,23 @@ func (this *Zebpay) Sign(path string, optionalArgs ...any) map[string]any {
 	var suffix string = ""
 	var timestamp string = strconv.FormatInt(this.Milliseconds(), 10)
 	var signature string = ""
-	var query any = this.Omit(paramsOmitted, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(paramsOmitted, this.ExtractParams(path))
 	var access string = api[0]
 	if access == "public" {
 		if (method == "GET") || (method == "DELETE") {
-			if queryMap, _ := query.(map[string]any); len(queryMap) != 0 {
+			if len(query) != 0 {
 				suffix = "?" + this.Urlencode(query)
 			}
 		} else {
 			var priceType *string = this.SafeString(paramsOmitted, "priceType")
-			var paramsBody any = this.Omit(paramsOmitted, "priceType")
+			var paramsBody map[string]any = this.OmitDict(paramsOmitted, "priceType")
 			if priceType != nil {
 				suffix = "?" + this.Urlencode(map[string]any{
 					"priceType": priceType,
 				})
 			}
-			bodySigned = this.Json(paramsBody)
+			bodySignedStr := this.Json(paramsBody)
+			bodySigned = &bodySignedStr
 			headersSigned = map[string]any{
 				"Referrer":     "ccxt",
 				"Content-Type": "application/json",
@@ -2856,7 +2863,8 @@ func (this *Zebpay) Sign(path string, optionalArgs ...any) map[string]any {
 			suffix = "?" + queryString
 		} else {
 			// For POST/PUT: Convert body to JSON and sign the stringified payload
-			bodySigned = this.Json(paramsSigned)
+			bodySignedStr2 := this.Json(paramsSigned)
+			bodySigned = &bodySignedStr2
 			signature = this.Hmac(this.Encode(bodySigned), this.Encode(this.Secret), sha256, "hex")
 		}
 		headersSigned = map[string]any{

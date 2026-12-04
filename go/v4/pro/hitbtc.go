@@ -712,7 +712,7 @@ func (this *Hitbtc) HandleTicker(client ccxt.ClientInterface, message map[string
 			marketIds = append(marketIds, objectKey)
 		}
 	}
-	var result []any = []any{}
+	var result map[string]any = map[string]any{}
 	var topic string = "tickers"
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
@@ -726,7 +726,9 @@ func (this *Hitbtc) HandleTicker(client ccxt.ClientInterface, message map[string
 		if symbol != nil {
 			this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
 		}
-		result = append(result, ticker)
+		if symbol != nil {
+			result[*symbol] = ticker
+		}
 		var messageHash string = topic + "::" + *symbol
 		client.Resolve(ticker, messageHash)
 	}
@@ -882,7 +884,7 @@ func (this *Hitbtc) HandleBidAsk(client ccxt.ClientInterface, message map[string
 			marketIds = append(marketIds, objectKey)
 		}
 	}
-	var result []any = []any{}
+	var result map[string]any = map[string]any{}
 	var topic string = "bidask"
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
@@ -896,7 +898,9 @@ func (this *Hitbtc) HandleBidAsk(client ccxt.ClientInterface, message map[string
 		if symbol != nil {
 			this.Bidsasks[*symbol] = ccxt.TickerFromMap(ticker)
 		}
-		result = append(result, ticker)
+		if symbol != nil {
+			result[*symbol] = ticker
+		}
 		var messageHash string = topic + "::" + *symbol
 		client.Resolve(ticker, messageHash)
 	}

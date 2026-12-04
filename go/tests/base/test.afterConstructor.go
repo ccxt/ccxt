@@ -33,16 +33,12 @@ func HelperTestSandboxState(exchange *ccxt.Exchange, expectEnabled bool) {
 	var isSandboxModeEnabled any = ExchangeProp(exchange, "isSandboxModeEnabled", nil)
 	if expectEnabled {
 		Assert((isSandboxModeEnabled == true))
-		nestedMap1, _ := exchange.Urls["api"].(map[string]any)
-		Assert(IsEqual(nestedMap1["public"], "https://testnet.org"))
-		nestedMap2, _ := exchange.Urls["apiBackup"].(map[string]any)
-		Assert(IsEqual(nestedMap2["public"], "https://example.com"))
+		Assert(IsEqual(exchange.SafeString(exchange.SafeValue(exchange.Urls, "api"), "public"), "https://testnet.org"))
+		Assert(IsEqual(exchange.SafeString(exchange.SafeValue(exchange.Urls, "apiBackup"), "public"), "https://example.com"))
 	} else {
 		Assert((isSandboxModeEnabled != true))
-		nestedMap3, _ := exchange.Urls["api"].(map[string]any)
-		Assert(IsEqual(nestedMap3["public"], "https://example.com"))
-		nestedMap4, _ := exchange.Urls["test"].(map[string]any)
-		Assert(IsEqual(nestedMap4["public"], "https://testnet.org"))
+		Assert(IsEqual(exchange.SafeString(exchange.SafeValue(exchange.Urls, "api"), "public"), "https://example.com"))
+		Assert(IsEqual(exchange.SafeString(exchange.SafeValue(exchange.Urls, "test"), "public"), "https://testnet.org"))
 	}
 }
 func HelperTestInitSandbox() {

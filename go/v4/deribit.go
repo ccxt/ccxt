@@ -1395,8 +1395,8 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			} else if isSpot {
 				typeVar = "spot"
 			}
-			var inverse any = nil
-			var linear any = nil
+			var inverse *bool = nil
+			var linear *bool = nil
 			if isSpot {
 				symbolStr := *base + "/" + *quote
 				symbol = &symbolStr
@@ -1425,8 +1425,10 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 				} else {
 					symbol = nil
 				}
-				inverse = (quote != settle && (quote == nil || settle == nil || *quote != *settle))
-				linear = (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+				inverseBool := (quote != settle && (quote == nil || settle == nil || *quote != *settle))
+				inverse = &inverseBool
+				linearBool := (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+				linear = &linearBool
 			}
 			var parsedMarketValue *bool = this.SafeBool(parsedMarkets, symbol)
 			if parsedMarketValue != nil {
@@ -5492,12 +5494,12 @@ func (this *Deribit) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var request string = "/" + "api/" + this.Version + "/" + apiName + "/" + path
 	if apiName == "public" {
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			request += "?" + this.Urlencode(params)
 		}
 	}
@@ -5506,7 +5508,7 @@ func (this *Deribit) Sign(path string, optionalArgs ...any) map[string]any {
 		var nonce string = strconv.FormatInt(this.Nonce(), 10)
 		var timestamp string = strconv.FormatInt(this.Milliseconds(), 10)
 		var requestBody string = ""
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			request += "?" + this.Urlencode(params)
 		}
 		var requestData string = method + "\n" + request + "\n" + requestBody + "\n" // eslint-disable-line quotes

@@ -3231,7 +3231,7 @@ func (this *Upbit) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var baseApiUrl *string = this.SafeString(this.Urls["api"], apiName)
@@ -3242,9 +3242,8 @@ func (this *Upbit) Sign(path string, optionalArgs ...any) map[string]any {
 		"hostname": this.Hostname,
 	})
 	url += "/" + this.Version + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
-	queryMap, _ := query.(map[string]any)
-	var numQueryKeys int = len(queryMap)
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
+	var numQueryKeys int = len(query)
 	if method != "POST" {
 		if numQueryKeys > 0 {
 			url += "?" + this.Urlencode(query)
@@ -3264,12 +3263,13 @@ func (this *Upbit) Sign(path string, optionalArgs ...any) map[string]any {
 			"access_key": this.ApiKey,
 			"nonce":      nonce,
 		}
-		var auth any = nil
+		var auth *string = nil
 		if hasBody {
 			headers["Content-Type"] = "application/json"
 		}
 		if numQueryKeys != 0 {
-			auth = this.Rawencode(query)
+			authStr := this.Rawencode(query)
+			auth = &authStr
 		}
 		if auth != nil {
 			var hash string = this.HashString(this.Encode(auth), sha512, "hex")

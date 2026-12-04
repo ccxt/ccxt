@@ -324,7 +324,7 @@ func (this *Myriad) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInter
 	var eventsDict map[string]any = map[string]any{}
 	for i := 0; i < len(rawMarkets); i++ {
 		var raw any = rawMarkets[i]
-		var m any = this.ParseMyriadMarket(raw)
+		var m map[string]any = this.ParseMyriadMarket(raw)
 		flatMarkets = append(flatMarkets, m)
 		var ev map[string]any = this.ParseMarketToEvent(raw, m)
 		var evKey *string = this.SafeString(ev, "event")
@@ -501,7 +501,7 @@ func (this *Myriad) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent
 	if r1.Value != nil {
 		response = r1.Value
 	}
-	var market any = this.ParseMyriadMarket(response)
+	var market map[string]any = this.ParseMyriadMarket(response)
 	var event map[string]any = this.ParseMarketToEvent(response, market)
 	this.IndexEventOutcomes(event)
 
@@ -2980,7 +2980,7 @@ func (this *Myriad) ParseTradeTx(txHash *string, quote any, market map[string]an
  * @param {object} market the parsed ccxt market
  * @returns {object} an event structure
  */
-func (this *Myriad) ParseMarketToEvent(raw any, market any) map[string]any {
+func (this *Myriad) ParseMarketToEvent(raw any, market map[string]any) map[string]any {
 	var slug *string = this.SafeString(raw, "slug", this.SafeString(raw, "id"))
 	var state string = *this.SafeString(raw, "state", "open")
 	var endDate *string = this.SafeString(raw, "expiresAt")
@@ -3077,15 +3077,16 @@ func (this *Myriad) ParseMyriadMarket(raw any, optionalArgs ...any) map[string]a
 			outcomeCompositeId = &outcomeCompositeIdValue
 		}
 		var winnerRaw any = nil
-		var settleFractionRaw any = nil
+		var settleFractionRaw *int = nil
 		if hasResolution {
 			winnerRaw = (outcomeId == resolvedOutcomeId || (outcomeId != nil && resolvedOutcomeId != nil && *outcomeId == *resolvedOutcomeId))
-			settleFractionRaw = func() int {
+			settleFractionRawVal := func() int {
 				if winnerRaw == true {
 					return 1
 				}
 				return 0
 			}()
+			settleFractionRaw = &settleFractionRawVal
 			if winnerRaw == true {
 				resolvedOutcomeStr := outcomeHandle
 				resolvedOutcome = &resolvedOutcomeStr
@@ -3233,10 +3234,7 @@ func (this *Myriad) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
-	}
+	var outcomeObj map[string]any = ccxt.StructResultMap(r.Value, ccxt.PredictionOutcomeToMap)
 	var networkId *string = this.SafeString(r.Value.Info, "networkId")
 	var marketId *string = this.SafeString(r.Value.Info, "marketId")
 	var request map[string]any = map[string]any{
@@ -4086,10 +4084,7 @@ func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
-	}
+	var outcomeObj map[string]any = ccxt.StructResultMap(r.Value, ccxt.PredictionOutcomeToMap)
 	var info map[string]any = r.Value.Info
 	var networkId *string = this.SafeString(info, "networkId")
 	var marketId *string = this.SafeString(info, "marketId")
@@ -4348,7 +4343,7 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
 		var raw any = rawMarkets[i]
-		var m any = this.ParseMyriadMarket(raw)
+		var m map[string]any = this.ParseMyriadMarket(raw)
 		var marketHandle *string = this.SafeString(m, "market")
 		if marketHandle != nil {
 			if _, ok := seenMarketHandles[*marketHandle]; ok {
@@ -5583,13 +5578,13 @@ func (this *Myriad) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
 	var baseUrls map[string]any = this.UrlsApi
 	var baseUrl *string = this.SafeString(baseUrls, apiGroup, baseUrls["myriad"])
 	var url string = *baseUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	if method == "GET" {
 		var querystring string = this.Urlencode(query)
 		if querystring != "" {
@@ -5605,7 +5600,7 @@ func (this *Myriad) Sign(path string, optionalArgs ...any) map[string]any {
 	// included — the previous logic only sent a body for authenticated requests)
 	var bodyValue *string = nil
 	if method != "GET" {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			jsonText := this.Json(query)
 			bodyValue = &jsonText
 		}

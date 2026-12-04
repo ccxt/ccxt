@@ -80,7 +80,7 @@ func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 	}
 	for i := 0; i < len(values); i++ {
 		// todo: symbol check here
-		ticker, _ := values[i].(map[string]any)
+		var ticker any = exchange.SafeDict(values, i, map[string]any{})
 
 		{
 			func() (ret_ any) {

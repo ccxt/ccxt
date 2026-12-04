@@ -561,7 +561,7 @@ func (this *Coinbaseinternational) watchOrdersForSymbolsBody(ch chan ccxt.AsyncR
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(orders).GetLimit(nil, limit)
 	}
-	var ordersForSymbols any = this.FilterByArray(orders, "symbol", symbolsResolved, false)
+	var ordersForSymbols []any = this.FilterByArrayList(orders, "symbol", symbolsResolved)
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySinceLimit(ordersForSymbols, since, limitResolved, "timestamp", true))}
 	return nil

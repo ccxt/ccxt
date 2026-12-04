@@ -1556,7 +1556,7 @@ func (this *Toobit) HandlePositions(client ccxt.ClientInterface, message map[str
 		var parts []string = strings.Split(messageHash, "::")
 		var symbolsString *string = &parts[1]
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var filtered any = this.FilterByArray(newPositions, "symbol", symbols, false)
+		var filtered []any = this.FilterByArrayList(newPositions, "symbol", symbols)
 		if !this.IsEmpty(filtered) {
 			client.Resolve(filtered, messageHash)
 		}
