@@ -1,6 +1,7 @@
 import { Transpiler } from 'ast-transpiler';
 import { getProgramBatch } from './worker-program-batch.js';
 import { ts, csharpTypeOfValue, installCsharpAsyncCoreReturns, installCsharpCollectionReturns, installCsharpConditionOperands, installCsharpLocalTypes, installCsharpNativeArithmetic, installCsharpNumericComparisons, installCsharpNumericReturns, installCsharpParameterDeclarations, installCsharpBooleanParams, installCsharpGuardedMinMax, installCsharpDictIdentKeyReads, installCsharpNativeComparisons, installCsharpNativeIntProducts, installCsharpOrderBookSideReads, installCsharpStringParams, installCsharpParameterTypes, installCsharpReceiverTypes, installCsharpStringReceivers, installCsharpStringReturns, installCsharpDeclaredCollectionLocals, installCsharpNativeInt64Add, installCsharpNonNullConcat, installCsharpProPresenceFlags, installH105C01ProToArrayTyping, installH131C05LighterTupleReturns, installH140C03TypedCoreLocals, installCsharpPromiseAllTaskTypes, installH141C01TestTyping, installH141C02TestTyping, installH142C01TestTyping, installH142C02TestTyping, installH143C04ToArrayTyping, installH143C05TestTyping, installH143C06TestTyping } from './csharp-local-types.js';
+import { installH144C03NullAndZeroLocals } from './csharp-local-types.js';
 import log from 'ololog'
 // task payload posted by csharpTranspiler.ts#webworkerTranspile (structured clone)
 interface CsharpWorkerTask {
@@ -122,6 +123,7 @@ export function setupCsharpPrinter (transpiler: Transpiler) {
     installH143C04ToArrayTyping (transpiler); // concrete typing for aster fetchFundingRates & pro filterByArray* locals
     installH143C05TestTyping (transpiler); // crypto static lowering, JsonNode deep equals, and final getArrayLength typing
     installH143C06TestTyping (transpiler); // concrete test-harness typing to eliminate BaseTest.getValue
+    installH144C03NullAndZeroLocals (transpiler); // concrete typing for null-init, 0-init & parameters locals
 }
 // bare helper calls whose hand-written C# signature returns `bool` and whose printed form IS that call: `static bool isEqual / isTrue` (Exchange.TranspileHelpers.cs), `bool inOp` ...
 const CSHARP_BOOLEAN_RETURN_CALLS = new Set ([ 'isEqual', 'isTrue', 'inOp' ]);

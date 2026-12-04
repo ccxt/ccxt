@@ -224,7 +224,7 @@ public partial class BaseExchange
         return results;
     }
 
-    public string? selectNetworkKeyFromNetworks<T>(object currencyCode, object networkCode, IDictionary<string, T> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null) where T : struct
+    public string? selectNetworkKeyFromNetworks<T>(object currencyCode, string? networkCode, IDictionary<string, T> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null) where T : struct
     {
         var keysOnly = new Dictionary<string, object>();
         if (indexedNetworkEntries != null)
@@ -611,6 +611,12 @@ public partial class BaseExchange
     public virtual Int64 sum(Int64? a, Int64? b)
     {
         return Convert.ToInt64(sum((object)a, (object)b));
+    }
+
+    // typed twin for double accumulators summed with nullable safeNumber results
+    public virtual double sum(double a, double? b)
+    {
+        return a + (b ?? 0.0);
     }
 
     // typed twin of requireValue so proven non-object locals (e.g. ws caches) keep their concrete type
