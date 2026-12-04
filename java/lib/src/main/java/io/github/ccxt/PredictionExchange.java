@@ -45,6 +45,12 @@ public class PredictionExchange extends BaseExchange implements PredictionTypedS
         return CompletableFuture.failedFuture(new NotSupported(this.id + " redeem() is not supported yet"));
     }
 
+    // Typed companion for ethRpc so callers bind String or Map without call-site casts.
+    @SuppressWarnings("unchecked")
+    protected <T> CompletableFuture<T> ethRpcTyped(String rpcUrl, Object method, Object rpcParams) {
+        return this.ethRpc(rpcUrl, method, rpcParams).thenApply(res -> (T) res);
+    }
+
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
 public Map<String, Object> describe()
