@@ -10,11 +10,6 @@ using System.Numerics;
 public partial class BaseExchange
 {
 
-    public bool isLighterLibraryPathRequired()
-    {
-        return true; // not supported for now
-    }
-
     public async Task<LighterSigner.Signer> loadLighterLibrary(object path, object chainId, object privateKey, object apiKeyIndex, object accountIndex, bool createClient = false)
     {
         if (path == null || path.ToString() == "")

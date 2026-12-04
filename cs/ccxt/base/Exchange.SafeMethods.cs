@@ -10,7 +10,7 @@ public partial class BaseExchange
 {
 
     // aux method
-    public static IDictionary<string, object> ConvertToDictionaryOfStringObject(object potentialDictionary)
+    private static IDictionary<string, object> ConvertToDictionaryOfStringObject(object potentialDictionary)
     {
         // First, check if the object is a dictionary
         if (potentialDictionary is IDictionary && potentialDictionary.GetType().IsGenericType)

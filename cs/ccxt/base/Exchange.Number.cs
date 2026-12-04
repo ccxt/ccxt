@@ -339,7 +339,7 @@ public partial class BaseExchange
         return ((nextDotIndex < 0) ? value.Length : nextDotIndex) - dotIndex - 1;
     }
 
-    public static string TruncateToString(object num, int precision = 0)
+    private static string TruncateToString(object num, int precision = 0)
     {
         var numStr = NumberToString(num);
         if (numStr == null) return null;
@@ -460,7 +460,7 @@ public partial class BaseExchange
     }
 
 
-    public static string NumberToString2(object number)
+    private static string NumberToString2(object number)
 {
     if (number == null)
         return null;
