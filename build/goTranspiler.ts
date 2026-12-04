@@ -12575,7 +12575,13 @@ func (this *${className}) Init(userConfig map[string]any) {
             const splitParts = content.split(separator);
             splitParts.shift();
             const body = this.regexAll (this.normalizeSectionSeparators (splitParts.join('\n' + separator + '\n'), separator), regexes);
-            const stdImports = [ /\bfmt\./.test (body) ? 'import "fmt"' : '', /\bstrconv\./.test (body) ? 'import "strconv"' : '' ].filter (Boolean);
+            const stdImports = [
+                /\bbytes\./.test (body) ? 'import "bytes"' : '',
+                /\bjson\./.test (body) ? 'import "encoding/json"' : '',
+                /\bfmt\./.test (body) ? 'import "fmt"' : '',
+                /\breflect\./.test (body) ? 'import "reflect"' : '',
+                /\bstrconv\./.test (body) ? 'import "strconv"' : '',
+            ].filter (Boolean);
             return stdImports.length ? (stdImports.join ('\n') + '\n\n' + body) : body;
         });
     }
