@@ -6,111 +6,9 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	ccxt "github.com/ccxt/ccxt/go/v4"
 )
-
-// snapshotOrderBook serves reads of a live orderbook from one consistent
-// frozen view so that assertions in generated test code never see data a ws
-// goroutine is concurrently mutating, and never mix two moments across keys.
-// In js, python and php the runtime cannot mutate the book during a
-// synchronous assertion, Go can, so the test lane snapshots at this boundary.
-// The snapshot struct replicates the ccxt orderbook structure field for
-// field, asks, bids, timestamp, datetime, nonce, symbol and the prediction
-// identity, filled from one ToMap call. Cached briefly
-// per book, so one assertion cycle sees one moment and the next watch loop
-// iteration gets a fresh view.
-type bookSnapshot struct {
-	Asks      [][]interface{}
-	Bids      [][]interface{}
-	Timestamp interface{}
-	Datetime  interface{}
-	Nonce     interface{}
-	Symbol    interface{}
-	// prediction identity, nil on regular books
-	Outcome   interface{}
-	OutcomeId interface{}
-	Market    interface{}
-}
-
-type bookSnapshotEntry struct {
-	snap bookSnapshot
-	at   time.Time
-}
-
-func newBookSnapshot(book ccxt.OrderBookInterface) bookSnapshot {
-	// one ToMap call captures the whole book, both sides copied lock
-	// correct back to back together with the scalars
-	m := book.ToMap()
-	asks, _ := m["asks"].([][]interface{})
-	bids, _ := m["bids"].([][]interface{})
-	return bookSnapshot{
-		Asks:      asks,
-		Bids:      bids,
-		Timestamp: m["timestamp"],
-		Datetime:  m["datetime"],
-		Nonce:     m["nonce"],
-		Symbol:    m["symbol"],
-		Outcome:   m["outcome"],
-		OutcomeId: m["outcomeId"],
-		Market:    m["market"],
-	}
-}
-
-var bookSnapshotMutex sync.Mutex
-var bookSnapshots = map[interface{}]bookSnapshotEntry{}
-
-// one assertion cycle over a book completes well within the ttl, while
-// consecutive watch loop iterations are network spaced and get a fresh view
-const bookSnapshotTtl = 50 * time.Millisecond
-const bookSnapshotPrune = time.Second
-
-func snapshotOrderBook(collection interface{}, key interface{}, value interface{}) interface{} {
-	book, isBook := collection.(ccxt.OrderBookInterface)
-	if !isBook {
-		return value
-	}
-	k, isString := key.(string)
-	if !isString {
-		return value
-	}
-	now := time.Now()
-	bookSnapshotMutex.Lock()
-	defer bookSnapshotMutex.Unlock()
-	for cached, entry := range bookSnapshots {
-		if now.Sub(entry.at) > bookSnapshotPrune {
-			delete(bookSnapshots, cached)
-		}
-	}
-	entry, found := bookSnapshots[collection]
-	if !found || now.Sub(entry.at) > bookSnapshotTtl {
-		entry = bookSnapshotEntry{snap: newBookSnapshot(book), at: now}
-		bookSnapshots[collection] = entry
-	}
-	switch k {
-	case "asks":
-		return entry.snap.Asks
-	case "bids":
-		return entry.snap.Bids
-	case "timestamp":
-		return entry.snap.Timestamp
-	case "datetime":
-		return entry.snap.Datetime
-	case "nonce":
-		return entry.snap.Nonce
-	case "symbol":
-		return entry.snap.Symbol
-	case "outcome":
-		return entry.snap.Outcome
-	case "outcomeId":
-		return entry.snap.OutcomeId
-	case "market":
-		return entry.snap.Market
-	}
-	return value
-}
 
 func Add(a interface{}, b interface{}) interface{} {
 	a = DerefScalar(a)
@@ -376,7 +274,7 @@ func getValue(collection any, key any) any {
 }
 
 func GetValue(collection interface{}, key interface{}) interface{} {
-	return snapshotOrderBook(collection, key, DerefScalar(getValue(collection, key)))
+	return DerefScalar(getValue(collection, key))
 }
 
 func GetArrayLength(value interface{}) int {
@@ -603,15 +501,6 @@ func InOp(dict interface{}, key interface{}) bool {
 	return false
 }
 
-func IsBool(v interface{}) bool {
-	v = DerefScalar(v)
-	if v == nil {
-		return false
-	}
-	_, ok := v.(bool)
-	return ok
-}
-
 func IsString(v interface{}) bool {
 	switch s := v.(type) {
 	case string:
@@ -721,17 +610,6 @@ func IsArray(v interface{}) bool {
 	}
 }
 
-func GetArg(v []interface{}, index int, def interface{}) interface{} {
-	return ccxt.GetArg(v, index, def)
-}
-
-func SafeStringPtr(v any) *string {
-	if s, ok := DerefScalar(v).(string); ok {
-		return &s
-	}
-	return nil
-}
-
 func setDefaults(p interface{}) {
 	val := reflect.ValueOf(p).Elem()
 	typ := val.Type()
@@ -753,10 +631,6 @@ func setDefaults(p interface{}) {
 			}
 		}
 	}
-}
-
-func Print(v ...interface{}) {
-	fmt.Println(v...)
 }
 
 func ReturnPanicError[T any](ch chan ccxt.AsyncResult[T]) {

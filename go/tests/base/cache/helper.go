@@ -2,6 +2,7 @@ package cache
 
 import (
 	"encoding/json"
+	"fmt"
 
 	ccxt "github.com/ccxt/ccxt/go/v4"
 	"github.com/ccxt/tests/base"
@@ -89,7 +90,7 @@ func Equals(a any, b any) bool {
 	strB := string(normalize(jsonB))
 	res := strA == strB
 	if !res {
-		base.Print("[Error] Not equal: " + strA + " != " + strB)
+		fmt.Println("[Error] Not equal: " + strA + " != " + strB)
 	}
 	return res
 
@@ -118,17 +119,26 @@ func GetArrayLength(value any) int {
 }
 
 func NewOrderBook(ob any, params ...any) *ccxt.WsOrderBook {
-	depth := ccxt.GetArg(params, 0, nil)
+	var depth any
+	if len(params) > 0 {
+		depth = params[0]
+	}
 	return ccxt.NewWsOrderBook(ob, depth)
 }
 
 func NewIndexedOrderBook(ob any, params ...any) *ccxt.IndexedOrderBook {
-	depth := ccxt.GetArg(params, 0, nil)
+	var depth any
+	if len(params) > 0 {
+		depth = params[0]
+	}
 	return ccxt.NewIndexedOrderBook(ob, depth)
 }
 
 func NewCountedOrderBook(ob any, params ...any) *ccxt.CountedOrderBook {
-	depth := ccxt.GetArg(params, 0, nil)
+	var depth any
+	if len(params) > 0 {
+		depth = params[0]
+	}
 	return ccxt.NewCountedOrderBook(ob, depth)
 }
 
@@ -149,7 +159,11 @@ func NewArrayCache(size any) *ccxt.ArrayCache {
 // ccxt.NewArrayCacheByTimestamp itself takes exactly one arg and is called that way
 // from every generated pro exchange, so the optionality is absorbed here.
 func NewArrayCacheByTimestamp(params ...any) *ccxt.ArrayCacheByTimestamp {
-	return ccxt.NewArrayCacheByTimestamp(ccxt.GetArg(params, 0, nil))
+	var maxSize any
+	if len(params) > 0 {
+		maxSize = params[0]
+	}
+	return ccxt.NewArrayCacheByTimestamp(maxSize)
 }
 
 func NewArrayCacheBySymbolBySide() *ccxt.ArrayCacheBySymbolBySide {

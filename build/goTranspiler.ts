@@ -12593,8 +12593,6 @@ func (this *${className}) Init(userConfig map[string]any) {
             GO_TEST_ANY_RECEIVE_REGEX,
             // SafeBool* return `*bool`: an `any` local capturing the call must hold the plain value (test code compares it to bool constants)
             [/(var \w+ any = )(exchange\.Safe(?:Bool|String(?:Lower|Upper)?|Integer(?:Product)?|Timestamp|Float|Number)(?:2|N)?\((?:[^()]|\([^()]*\))*\))/g, '$1DerefScalar($2)'],
-            // currency (code: Str) takes the nullable string like market (symbol: Str)
-            [/exchange\.Currency\((?!SafeStringPtr\()([^)]+)\)/g, 'exchange.Currency(SafeStringPtr($1))'],
         ];
     }
 
@@ -12812,7 +12810,7 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/Precise\./gm, 'ccxt.Precise.'],
                 // the spawned helper is an async test function, i.e. a suffixed channel trampoline
                 [/Spawn\(createOrderAfterDelay/g, `Spawn(CreateOrderAfterDelay${GO_ASYNC_SUFFIX}`],
-                [/(<-exchange.Watch\w+\(.+\))/g, 'UnWrapType($1)'],
+                [/(<-exchange\.(?:\(ccxt\.IWatchOrderBookForSymbols\)\.)?Watch\w+\(.+\))/g, 'UnWrapType($1)'],
                 [/(any\sfunc\sEquals.+\n.*\n.+\n.+|func Equals\(.+\n.*\n.*\n.*\})/gm, ''],
                 [/(\s+)(if IsTrue\(IsEqual\(success, true\)\) \{\s*\n[\s\S]*?)(\s+now = exchange\.Milliseconds\(\)\s*\n\s*\})/gm, '$1$2$1now = exchange.Milliseconds()$3'],
                 // apply 'getPreTranspilationRegexes' here, bcz in GO we don't have pre-transpilation regexes
