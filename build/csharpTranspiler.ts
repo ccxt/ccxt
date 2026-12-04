@@ -4873,8 +4873,8 @@ class NewTranspiler {
                 regexes = regexes.concat([
                     [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchClosedOrders|fetchTransactions|fetchDeposits|fetchFundingRateHistory|fetchLedger|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades|fetchTransfers|fetchWithdrawals)\(\s*\)/g, 'await invokeExchangeDynamicallyList(exchange, "$1")' ],
                     [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchClosedOrders|fetchTransactions|fetchDeposits|fetchFundingRateHistory|fetchLedger|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades|fetchTransfers|fetchWithdrawals)\(/g, 'await invokeExchangeDynamicallyList(exchange, "$1", ' ],
-                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
-                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
+                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
+                    [ /await exchange\.(createOrder|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
                     [ /await exchange\.(\w+)\(\s*\)/g, 'await invokeExchangeDynamically(exchange, "$1")' ],
                     [ /await exchange\.(\w+)\(/g, 'await invokeExchangeDynamically(exchange, "$1", ' ],
                 ]);

@@ -19153,6 +19153,9 @@ const H142C02_TEST_PARAM_TYPES = {
     'tcoMininumCost': { 1: 'IDictionary<string, object>' },
     'tcoGetMinimumAmountForLimitPrice': { 1: 'IDictionary<string, object>' },
     'helperFetchOHLCVChecker': { 3: 'IList<object>' },
+    'helperTestFetchTradesSideSequence': { 4: 'IList<object>' },
+    'detectMarketConflicts': { 1: 'IDictionary<string, object>' },
+    'getMostActiveSymbols': { 1: 'IList<object>' },
 };
 const H142C02_TEST_RETURN_TYPES = {
     'isTemporaryFailure': 'bool',
@@ -19166,6 +19169,7 @@ const H142C02_TEST_RETURN_TYPES = {
     'testSafe': 'Task<bool?>',
     'loadExchange': 'Task<bool>',
     'tcoCreateOrderSafe': 'Task<Dictionary<string, object>>',
+    'getMostActiveSymbols': 'Task<IList<object>>',
 };
 const H142C02_BOOL_BARE_CALLS = new Set ([
     'isSync',
@@ -19212,7 +19216,7 @@ const H142C02_REST_LIST_FETCH_METHODS = new Set ([
     'fetchTrades', 'fetchTransfers', 'fetchWithdrawals',
 ]);
 const H142C02_REST_DICT_FETCH_METHODS = new Set ([
-    'createOrder', 'fetchBalance', 'fetchTicker', 'fetchLedgerEntry',
+    'createOrder', 'fetchBalance', 'fetchTicker', 'fetchLedgerEntry', 'fetchMarkets',
 ]);
 const H142C02_CACHE_CLASSES = new Set ([
     'ArrayCache', 'ArrayCacheByTimestamp', 'ArrayCacheBySymbolById', 'ArrayCacheBySymbolBySide',
@@ -19507,9 +19511,9 @@ function h142C02BlockUsesAsArrayAfter (block, name, afterPos) {
                 }
             }
         }
-        ts.forEachChild (n, visit);
+        n?.forEachChild (visit);
     };
-    ts.forEachChild (block, visit);
+    block?.forEachChild (visit);
     return used && !written;
 }
 export function installH142C02TestTyping (transpiler) {
@@ -19676,7 +19680,7 @@ export function installH142C02TestTyping (transpiler) {
             const native = upstreamNativeLen (node);
             if (native !== undefined || !h141C02IsTestFile (csharp, node)) { return native; }
             const t = h142C02ExprType (csharp, node);
-            if (t !== undefined && H141C02_LIST_TYPES.has (t)) {
+            if (t !== undefined && (H141C02_LIST_TYPES.has (t) || H141C02_DICT_TYPES.has (t))) {
                 const text = csharp.printNode (node, 0).trim ();
                 return `(${text}?.Count ?? 0)`;
             }
@@ -19735,6 +19739,10 @@ export function installH142C02TestTyping (transpiler) {
                 if (kt === 'string' || kt === 'string?') {
                     return `(${recvText} != null && ${keyText} != null && ${recvText}.ContainsKey(${keyText}) ? ${recvText}[${keyText}] : null)`;
                 }
+                if (kt === 'int' || kt === 'Int64') {
+                    return `(${recvText} != null && ${recvText}.ContainsKey(${keyText}.ToString()) ? ${recvText}[${keyText}.ToString()] : null)`;
+                }
+                if (kt !== undefined && kt !== 'object') { return undefined; }
                 const v = nextKeyVar (arg);
                 return `(${recvText} != null && ${keyText} is string ${v} && ${recvText}.ContainsKey(${v}) ? ${recvText}[${v}] : null)`;
             }
