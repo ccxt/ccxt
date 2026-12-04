@@ -7820,30 +7820,33 @@ export class BaseExchange {
             return this.createExpiredOptionMarket (symbol);
         } else {
             // temporary support for old future formats
-            const possibleFutureMarket = this.futureMarketBySymbol (symbol);
-            if (possibleFutureMarket !== undefined) {
-                return possibleFutureMarket as MarketInterface;
+            const futureSymbol = this.futureSymbolByLegacySymbol (symbol);
+            if (futureSymbol !== undefined) {
+                return markets[futureSymbol];
             }
-        } 
+        }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
     }
 
-    futureMarketBySymbol (symbol: string): any {
+    futureSymbolByLegacySymbol (symbol: string): Str {
         if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        if (symbol.indexOf ('-2') >= 0) {
+        const datePosition = symbol.indexOf ('-2');
+        if (datePosition >= 0) {
             // temporary support for old future format (eg. -260101)
+            const symbolPrefix = symbol.slice (0, datePosition); // X/Y:Z
+            const symbolSuffix = symbol.slice (datePosition + 2); // 60101
             const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
             for (let j = 0; j < futureTypes.length; j++) {
                 const typeString = '-' + futureTypes[j] + '2'; // eg. -W20260101
                 // only continue if requested symbol does not have that format
                 if (symbol.indexOf (typeString) < 0) {
-                    // replace X/Y:Z-2.....  into X/Y:Z-W2.....
-                    const symbolToCheck = symbol.replace ('-2', typeString);
+                    // convert X/Y:Z-2.....  into X/Y:Z-W2.....
+                    const symbolToCheck = symbolPrefix + typeString + symbolSuffix;
                     // check if X/Y:Z-W2..... exists
                     if (symbolToCheck in this.markets) {
-                        return this.markets[symbolToCheck];
+                        return symbolToCheck;
                     }
                 }
             }

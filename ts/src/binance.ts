@@ -2962,9 +2962,9 @@ export default class binance extends Exchange {
                 return this.createExpiredOptionMarket (symbol);
             } else {
                 // temporary support for old future formats
-                const possibleFutureMarket = this.futureMarketBySymbol (symbol);
-                if (possibleFutureMarket !== undefined) {
-                    return possibleFutureMarket as MarketInterface;
+                const futureSymbol = this.futureSymbolByLegacySymbol (symbol);
+                if (futureSymbol !== undefined) {
+                    return this.markets[futureSymbol];
                 }
             }
         }
