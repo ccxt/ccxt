@@ -15505,7 +15505,8 @@ function h144r03BorrowedVenueParams(content: string): string {
                 const dOps = new RegExp(`self\\.safe_\\w+\\(&?${pn}(?:\\.clone\\(\\))?,\\s*"|\\b${pn}\\.as_map\\(\\)|matches!\\(&?${pn},\\s*Value::Dict|if let Value::Dict\\([^)]*\\) = &?${pn}\\b`).test(bodySlice);
                 const aOps = new RegExp(`self\\.safe_\\w+\\(&?${pn}(?:\\.clone\\(\\))?,\\s*Value::Int|\\b${pn}\\.as_array\\(\\)|matches!\\(&?${pn},\\s*Value::Arr|if let Value::Arr\\([^)]*\\) = &?${pn}\\b|\\b${pn}\\.len\\(\\)`).test(bodySlice);
                 const sOps = new RegExp(`\\b${pn}\\.as_(?:str|i64|f64|bool)\\(\\)|matches!\\(&?${pn},\\s*Value::(?:Str|Int|Float|Bool)|if let Value::(?:Str|Int|Float|Bool)\\([^)]*\\) = &?${pn}\\b`).test(bodySlice);
-                if (sOps || (dOps && aOps)) continue;
+                const fallbackMixed = new RegExp(`self\\.safe_(?:list|dict|value)[a-z0-9_]*\\(&?${pn}(?:\\.clone\\(\\))?,[^;\\n]*&?${pn}\\b`).test(bodySlice);
+                if (sOps || fallbackMixed || (dOps && aOps)) continue;
                 const kinds: Array<'dict' | 'list'> = dOps ? ['dict'] : aOps ? ['list'] : ['dict', 'list'];
                 for (const kind of kinds) {
                     const targetType = kind === 'dict' ? 'Option<&crate::value::Dict>' : 'Option<&crate::value::List>';
@@ -15645,5 +15646,15 @@ function h144r03SelfTest(): string[] {
         '    }\n}\n';
     const matchArgOut = h144r03BorrowedVenueParams(matchArgSample);
     ok(matchArgOut.includes('_ => Default::default() }, <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()'), 'borrowedVenueParams: match arm => in preceding dispatch arg');
+    const polyFallback = hdr +
+        '    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> Value {\n' +
+        '        let response: Value = response.into();\n' +
+        '        let balances = self.safe_list_k_or(&response, "balances", &response);\n' +
+        '        Value::Arr(balances)\n' +
+        '    }\n' +
+        '    pub fn caller(&self, r: Value) -> Value {\n' +
+        '        self.parse_balance_list(r)\n' +
+        '    }\n}\n';
+    ok(h144r03BorrowedVenueParams(polyFallback) === polyFallback, 'borrowedVenueParams: polymorphic safe_list_k_or(&x, k, &x) kept');
     return problems;
 }
