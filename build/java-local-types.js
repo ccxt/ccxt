@@ -879,7 +879,7 @@ function awaitedThisCallType (node) {
 const JAVA_CORE_METHOD = /^\s*(?:public|protected)\s+(?:java\.util\.concurrent\.)?CompletableFuture<(.+?)>\s+(\w+)\s*\(/;
 const JAVA_CORE_TYPE_OK = /^(?:java\.util\.)?(?:List|Map)<[A-Za-z0-9_$<>,. ]+>$|^(?:io\.github\.ccxt\.types\.)?[A-Z][A-Za-z0-9_]*$|^String$|^Long$|^Double$|^Boolean$|^Void$/;
 const JAVA_CORE_ANY_METHOD = /^\s*(?:public|protected)\s+(?:static\s+final\s+|static\s+|final\s+|abstract\s+|synchronized\s+)*([\w.$]+(?:<[^()]*>)?)\s+(\w+)\s*\(/;
-const JAVA_CORE_SYNC_DECLINED = new Set ([ 'omit', 'omitZero', 'clone', 'sort' ]);
+const JAVA_CORE_SYNC_DECLINED = new Set ([ 'omit', 'omitZero', 'clone', 'sort', 'extend' ]);
 const JAVA_CORE_FUTURE = /^(?:java\.util\.concurrent\.)?CompletableFuture</;
 const JAVA_CORE_TS_ROOT = path.resolve (path.dirname (fileURLToPath (import.meta.url)), '..', 'ts', 'src');
 const JAVA_CORE_LIB_DIR = path.resolve (path.dirname (fileURLToPath (import.meta.url)), '..', 'java', 'lib', 'src', 'main', 'java', 'io', 'github', 'ccxt');
@@ -20687,8 +20687,8 @@ function h143j04MapDestructureOk (printer, assignment, at) {
     return types !== undefined && (at === 0 || at === 1) && pairSameType (types[at], PAIR_MAP);
 }
 function h143j04ChooseMapLocal (printer, declaration, typed) {
-    if (declaration.initializer === undefined || !ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return false; }
-    const initKind = h143j04MapExpr (printer, declaration.initializer, declaration, typed);
+    if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return false; }
+    const initKind = declaration.initializer === undefined ? 'NULL' : h143j04MapExpr (printer, declaration.initializer, declaration, typed);
     if (!initKind) { return false; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -20910,7 +20910,7 @@ export function installJavaH143J04ContainerLocals (transpiler) {
             const targets = elements.map ((e) => ((ts.isOmittedExpression (e) || e.name === undefined) ? undefined : { binding: e }));
             return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
         }
-        if (!ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
+        if (!ts.isIdentifier (declaration.name)) { return printed; }
         const fileName = String (declaration.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
         if (fileName.includes ('/ts/src/test/')) { return printed; }
         const iden = printer.getIden (identation);
