@@ -30,21 +30,6 @@ impl KeyDictRead for HashMap<String, Value> {
     fn key_list(&self, key: &str) -> crate::value::List { if let Some(Value::Arr(a)) = self.get(key) { Arc::clone(a) } else { Arc::default() } }
 }
 
-/// Parse a transpiled error payload (`"[Kind] message"`) into a typed
-/// `ExchangeError`. Falls back to the generic `ExchangeError` kind when
-/// the payload doesn't carry a leading `[Kind]` marker.
-pub fn panic_msg_to_error(msg: &str) -> crate::ExchangeError {
-    if let Some(start) = msg.find('[') {
-        let after = &msg[start + 1..];
-        if let Some(end) = after.find(']') {
-            let kind = &after[..end];
-            let rest = after[end + 1..].trim_start_matches(|c: char| c == ' ' || c == ':');
-            return crate::ExchangeError::new(kind, rest);
-        }
-    }
-    crate::ExchangeError::new("ExchangeError", msg)
-}
-
 /// Bridge an async exchange call's panic-based error convention onto Rust's
 /// `Result`. The transpiled bodies use `panic!("[Kind] message")` (mirroring
 /// the TS `throw new <Kind>(message)` pattern); the typed-wrapper layer
@@ -60,12 +45,7 @@ where
     // would otherwise nest both state machines on the stack
     match AssertUnwindSafe(Box::pin(fut)).catch_unwind().await {
         Ok(v) => Ok(v),
-        Err(payload) => {
-            let msg = payload.downcast_ref::<String>().cloned()
-                .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
-                .unwrap_or_else(|| "panic".to_string());
-            Err(panic_msg_to_error(&msg))
-        }
+        Err(payload) => Err(crate::CaughtError::from_panic(payload).to_exchange_error()),
     }
 }
 
@@ -95,46 +75,6 @@ pub unsafe fn coerce_value_to_mut<T>(v: &T) -> &mut T {
 
 
 // ── JSON ────────────────────────────────────────────────────────────────────
-
-/// Wraps every JSON object number VALUE in quotes, replicating CCXT's
-/// `onJsonResponse` transform `responseBody.replace(/":([+.0-9eE-]+)([,}])/g, '":"$1"$2')`
-/// used when `quoteJsonNumbers` is on (the default). This preserves big
-/// integer ids and high-precision decimals as strings through parsing,
-/// matching how the unified parsers (safeString/safeNumber/Precise)
-/// expect to read them. Only object values (a number right after `":`
-/// and right before `,` or `}`) are quoted — array elements are left
-/// alone, mirroring the upstream regex. Byte-oriented so multi-byte
-/// UTF-8 in the surrounding text is preserved.
-pub fn quote_json_numbers(s: &str) -> String {
-    let b = s.as_bytes();
-    let n = b.len();
-    let mut out: Vec<u8> = Vec::with_capacity(n + 16);
-    let mut i = 0;
-    while i < n {
-        if b[i] == b'"' && i + 1 < n && b[i + 1] == b':' {
-            out.push(b'"');
-            out.push(b':');
-            let start = i + 2;
-            let mut j = start;
-            while j < n && matches!(b[j], b'+' | b'.' | b'0'..=b'9' | b'e' | b'E' | b'-') {
-                j += 1;
-            }
-            if j > start && j < n && (b[j] == b',' || b[j] == b'}') {
-                out.push(b'"');
-                out.extend_from_slice(&b[start..j]);
-                out.push(b'"');
-                out.push(b[j]);
-                i = j + 1;
-                continue;
-            }
-            i += 2;
-            continue;
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
-}
 
 /// The operand of `json_stringify`: a `Value`, or a dict / list local (optional or not) lent by reference.
 pub trait JsonOperand { fn into_json(self) -> serde_json::Value; }
