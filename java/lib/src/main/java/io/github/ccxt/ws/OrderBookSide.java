@@ -37,7 +37,7 @@ public class OrderBookSide extends ArrayList<Object> implements io.github.ccxt.I
     /**
      * Binary search for insertion point (left-biased).
      */
-    public static int bisectLeft(ArrayList<BigDecimal> arr, BigDecimal x) {
+    static int bisectLeft(ArrayList<BigDecimal> arr, BigDecimal x) {
         int low = 0;
         int high = arr.size() - 1;
         while (low <= high) {

@@ -61,7 +61,7 @@ public final class Encode {
     }
 
     public static String binaryToBase64(byte[] buff) { return BinaryToBase64(buff); }
-    public static String BinaryToBase64(byte[] buff) {
+    static String BinaryToBase64(byte[] buff) {
         return Base64.getEncoder().encodeToString(buff);
     }
 

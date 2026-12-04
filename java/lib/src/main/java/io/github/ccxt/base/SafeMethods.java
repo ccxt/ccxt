@@ -210,7 +210,7 @@ public final class SafeMethods {
         return SafeStringTyped(obj, key, defaultValue);
     }
 
-    public static String safeString(Object obj, Object key, Object... defaultValue) {
+    static String safeString(Object obj, Object key, Object... defaultValue) {
         return SafeStringTyped(obj, key, defaultValue);
     }
 
@@ -223,17 +223,13 @@ public final class SafeMethods {
         return coerceOrDefault(second, defaultValue);
     }
 
-    public static String safeStringN(Object obj, Object keys, Object... defaultValue) {
-        return SafeStringN(obj, (List<Object>) keys, defaultValue);
+    static String safeStringN(Object obj, Object keys, Object... defaultValue) {
+        return SafeStringN(obj, keys, defaultValue);
     }
 
     public static String SafeStringN(Object obj, Object keys, Object... defaultValue) {
-        return SafeStringN(obj, (List<Object>) keys, defaultValue);
-    }
-
-    public static String SafeStringN(Object obj, List<Object> keys, Object... defaultValue2) {
         Object result = SafeValueN(obj, keys);
-        return coerceOrDefault(result, defaultValue2);
+        return coerceOrDefault(result, defaultValue);
     }
 
     // ----------------------------
@@ -436,13 +432,5 @@ public final class SafeMethods {
         } catch (Exception ignored) {
         }
         return (parsedValue == null) ? convertedDefault : parsedValue;
-    }
-
-    // ----------------------------
-
-    public static Boolean SafeBool(Object obj, Object key1, Boolean defaultValue) {
-        Object value = SafeValue(obj, key1);
-        if (value instanceof Boolean b) return b;
-        return defaultValue;
     }
 }

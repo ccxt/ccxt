@@ -14,7 +14,7 @@ public class Misc {
     public static int ROUND_UP = Exchange.ROUND_UP;
     public static int ROUND_DOWN = Exchange.ROUND_DOWN;
 
-    public static int parseTimeframe(Object timeframe2) {
+    private static int parseTimeframe(Object timeframe2) {
         if (!(timeframe2 instanceof String)) {
             throw new IllegalArgumentException("Invalid timeframe: " + timeframe2);
         }
