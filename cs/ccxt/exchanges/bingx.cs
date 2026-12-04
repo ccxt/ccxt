@@ -4148,7 +4148,7 @@ public partial class bingx : Exchange
             // and JSON.parse can not handle them in JS, so we have to use .parseJson
             // however, when order has an attached SL/TP, their value types need extra parsing
             hxStr175371 = this.fixStringifiedJsonMembers(hxStr175371);
-            object parsedResponse = JsonHelper.Deserialize(hxStr175371);
+            Dictionary<string, object> parsedResponse = JsonHelper.DeserializeDict(hxStr175371);
             response = parsedResponse;
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
@@ -4295,7 +4295,7 @@ public partial class bingx : Exchange
             // and JSON.parse can not handle them in JS, so we have to use .parseJson
             // however, when order has an attached SL/TP, their value types need extra parsing
             hxStr181707 = this.fixStringifiedJsonMembers(hxStr181707);
-            object parsedResponse = JsonHelper.Deserialize(hxStr181707);
+            Dictionary<string, object> parsedResponse = JsonHelper.DeserializeDict(hxStr181707);
             response = parsedResponse;
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
@@ -4665,7 +4665,7 @@ public partial class bingx : Exchange
         // the venue sends stopLoss as a dict, as stringified json or as a number (no price)
         string? stopLossString = this.safeString(orderData, "stopLoss");
         bool stopLossIsDict = (this.safeDict(orderData, "stopLoss") != null);
-        object stopLossPrice = this.omitZero(this.safeString(this.safeDict(orderData, "stopLoss", new Dictionary<string, object>() {}), "stopPrice"));
+        string? stopLossPrice = this.omitZero(this.safeString(this.safeDict(orderData, "stopLoss", new Dictionary<string, object>() {}), "stopPrice"));
         if (!stopLossIsDict && ((stopLossString != null)) && ((stopLossString.IndexOf("{", StringComparison.Ordinal) == 0)))
         {
             stopLossPrice = this.omitZero(this.safeString(JsonHelper.Deserialize(stopLossString), "stopPrice"));
@@ -4673,7 +4673,7 @@ public partial class bingx : Exchange
         // the venue sends takeProfit as a dict, as stringified json or as a number (no price)
         string? takeProfitString = this.safeString(orderData, "takeProfit");
         bool takeProfitIsDict = (this.safeDict(orderData, "takeProfit") != null);
-        object takeProfitPrice = this.omitZero(this.safeString(this.safeDict(orderData, "takeProfit", new Dictionary<string, object>() {}), "stopPrice"));
+        string? takeProfitPrice = this.omitZero(this.safeString(this.safeDict(orderData, "takeProfit", new Dictionary<string, object>() {}), "stopPrice"));
         if (!takeProfitIsDict && ((takeProfitString != null)) && ((takeProfitString.IndexOf("{", StringComparison.Ordinal) == 0)))
         {
             takeProfitPrice = this.omitZero(this.safeString(JsonHelper.Deserialize(takeProfitString), "stopPrice"));
@@ -5706,7 +5706,17 @@ public partial class bingx : Exchange
         //         }
         //     }
         //
-        return new ccxt.TransferEntry(new Dictionary<string, object>() {             { "info", response },             { "id", this.safeString2(data, "transferId", "tranId") },             { "timestamp", timestamp },             { "datetime", this.iso8601(timestamp) },             { "currency", code },             { "amount", amount },             { "fromAccount", fromAccount },             { "toAccount", toAccount },             { "status", null },         });
+        return new ccxt.TransferEntry(new Dictionary<string, object>() {
+            { "info", response },
+            { "id", this.safeString2(data, "transferId", "tranId") },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "currency", code },
+            { "amount", amount },
+            { "fromAccount", fromAccount },
+            { "toAccount", toAccount },
+            { "status", null },
+        });
     }
 
     /**
@@ -6556,7 +6566,7 @@ public partial class bingx : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         List<object> fills = null;
         Dictionary<string, object> response = null;
-        object paramsTrades = null;
+        Dictionary<string, object> paramsTrades = null;
         IList<object> subTypeparamsSubTypeVariable = (IList<object>)this.handleSubTypeAndParams("fetchMyTrades", market, parameters);
         string? subType = (string)subTypeparamsSubTypeVariable[0];
         IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)subTypeparamsSubTypeVariable[1]);

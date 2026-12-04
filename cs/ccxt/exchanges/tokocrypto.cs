@@ -1996,7 +1996,7 @@ public partial class tokocrypto : Exchange
         }
         string initialUppercaseType = typeResolved.ToUpper();
         string uppercaseType = initialUppercaseType;
-        object triggerPrice = this.safeValue2(parameters, "triggerPrice", "stopPrice");
+        string? triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
         IDictionary<string, object> paramsRequest = this.omit(paramsPostOnly, new List<object>() {"clientId", "clientOrderId", "timeInForce"});
         if ((triggerPrice != null))
         {
@@ -2013,7 +2013,7 @@ public partial class tokocrypto : Exchange
                 uppercaseType = "STOP_LOSS_LIMIT";
             }
         }
-        object validOrderTypes = this.safeValue((market.ContainsKey("info") ? market["info"] : null), "orderTypes");
+        List<object> validOrderTypes = this.safeList((market.ContainsKey("info") ? market["info"] : null), "orderTypes");
         if (!this.inArray(uppercaseType, validOrderTypes))
         {
             if ((initialUppercaseType != uppercaseType))
@@ -2883,9 +2883,9 @@ public partial class tokocrypto : Exchange
         {
             request["addressTag"] = tagWithdrawTag;
         }
-        (string?, object) networkCodequeryVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodequeryVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodequeryVariable.Item1;
-        IDictionary<string, object> query = ((IDictionary<string, object>)networkCodequeryVariable.Item2);
+        IDictionary<string, object> query = (networkCodequeryVariable.Item2);
         string? networkId = this.networkCodeToId(networkCode, code);
         if ((networkId != null))
         {

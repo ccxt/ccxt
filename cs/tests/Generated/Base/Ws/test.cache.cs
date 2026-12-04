@@ -336,7 +336,7 @@ public partial class BaseTest
                 });
             }
             Int64? limited = cacheSymbolId2.getLimit(symbol, null);
-            Assert(isEqual(initialLength, limited));
+            Assert((initialLength == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -352,10 +352,10 @@ public partial class BaseTest
             }
             int outsideLimit = 5;
             limited = cacheSymbolId3.getLimit(symbol, outsideLimit);
-            Assert(isEqual(appendItemsLength, limited));
+            Assert((appendItemsLength == limited));
             outsideLimit = 2; // if limit < newsUpdate that should be returned
             limited = cacheSymbolId3.getLimit(symbol, outsideLimit);
-            Assert(isEqual(outsideLimit, limited));
+            Assert((outsideLimit == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -372,7 +372,7 @@ public partial class BaseTest
                 });
             }
             limited = cacheSymbolId4.getLimit(null, null);
-            Assert(isEqual(initialLength, limited));
+            Assert((initialLength == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -388,10 +388,10 @@ public partial class BaseTest
             }
             outsideLimit = 5;
             limited = cacheSymbolId6.getLimit(symbol, outsideLimit);
-            Assert(isEqual(appendItemsLength, limited));
+            Assert((appendItemsLength == limited));
             outsideLimit = 2; // if limit < newsUpdate that should be returned
             limited = cacheSymbolId6.getLimit(symbol, outsideLimit);
-            Assert(isEqual(outsideLimit, limited));
+            Assert((outsideLimit == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -430,7 +430,7 @@ public partial class BaseTest
                 timestampCache2.append(new List<object>() {(i * 10L), (i * 10L), (i * 10L), (i * 10L)});
             }
             limited = timestampCache2.getLimit(null, null);
-            Assert(isEqual(initialLength, limited));
+            Assert((initialLength == limited));
             appendItemsLength = 3;
             for (int i = 0; i < appendItemsLength; i++)
             {
@@ -438,10 +438,10 @@ public partial class BaseTest
             }
             outsideLimit = 5;
             limited = timestampCache2.getLimit(null, outsideLimit);
-            Assert(isEqual(appendItemsLength, limited));
+            Assert((appendItemsLength == limited));
             outsideLimit = 2; // if limit < newsUpdate that should be returned
             limited = timestampCache2.getLimit(null, outsideLimit);
-            Assert(isEqual(outsideLimit, limited));
+            Assert((outsideLimit == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -492,8 +492,8 @@ public partial class BaseTest
                 { "id", "two" },
                 { "i", 1 },
             }); // create second order
-            Assert(isEqual(cacheSymbolId9.getLimit(null, outsideLimit), 2)); // watch all orders
-            Assert(isEqual(cacheSymbolId9.getLimit(symbol, outsideLimit), 1)); // watch by symbol
+            Assert((cacheSymbolId9.getLimit(null, outsideLimit) == 2)); // watch all orders
+            Assert((cacheSymbolId9.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
             cacheSymbolId9.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "id", "one" },
@@ -504,8 +504,8 @@ public partial class BaseTest
                 { "id", "two" },
                 { "i", 2 },
             }); // update second order
-            Assert(isEqual(cacheSymbolId9.getLimit(symbol, outsideLimit), 1)); // watch by symbol
-            Assert(isEqual(cacheSymbolId9.getLimit(null, outsideLimit), 2)); // watch all orders
+            Assert((cacheSymbolId9.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
+            Assert((cacheSymbolId9.getLimit(null, outsideLimit) == 2)); // watch all orders
             cacheSymbolId9.append(new Dictionary<string, object>() {
                 { "symbol", symbol2 },
                 { "id", "two" },
@@ -516,7 +516,7 @@ public partial class BaseTest
                 { "id", "three" },
                 { "i", 3 },
             }); // create third order
-            Assert(isEqual(cacheSymbolId9.getLimit(null, outsideLimit), 2)); // watch all orders
+            Assert((cacheSymbolId9.getLimit(null, outsideLimit) == 2)); // watch all orders
             
         // ----------------------------------------------------------------------------
         
@@ -534,13 +534,13 @@ public partial class BaseTest
                 { "side", "short" },
                 { "contracts", 0 },
             }); // first position is closed
-            Assert(isEqual(cacheSymbolSide.getLimit(symbol, outsideLimit), 1)); // limit position
+            Assert((cacheSymbolSide.getLimit(symbol, outsideLimit) == 1)); // limit position
             cacheSymbolSide.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "short" },
                 { "contracts", 1 },
             }); // create first position
-            Assert(isEqual(cacheSymbolSide.getLimit(symbol, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide.getLimit(symbol, outsideLimit) == 1)); // watch all positions
             
         // ----------------------------------------------------------------------------
         
@@ -553,19 +553,19 @@ public partial class BaseTest
                 { "side", "short" },
                 { "contracts", 1 },
             }); // create first position
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all positions
             cacheSymbolSide2.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "short" },
                 { "contracts", 0 },
             }); // first position is closed
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all positions
             cacheSymbolSide2.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "long" },
                 { "contracts", 3 },
             }); // create second position
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all positions
             cacheSymbolSide2.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "long" },
@@ -576,7 +576,7 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 1 },
             }); // second position is reduced
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all orders
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all orders
             
         // ----------------------------------------------------------------------------
         
@@ -594,8 +594,8 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 1 },
             }); // create second position
-            Assert(isEqual(cacheSymbolSide3.getLimit(null, outsideLimit), 2)); // watch all positions
-            Assert(isEqual(cacheSymbolSide3.getLimit(symbol, outsideLimit), 1)); // watch by symbol
+            Assert((cacheSymbolSide3.getLimit(null, outsideLimit) == 2)); // watch all positions
+            Assert((cacheSymbolSide3.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
             cacheSymbolSide3.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "short" },
@@ -606,14 +606,14 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 2 },
             }); // update second position
-            Assert(isEqual(cacheSymbolSide3.getLimit(symbol, outsideLimit), 1)); // watch by symbol
-            Assert(isEqual(cacheSymbolSide3.getLimit(null, outsideLimit), 2)); // watch all positions
+            Assert((cacheSymbolSide3.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
+            Assert((cacheSymbolSide3.getLimit(null, outsideLimit) == 2)); // watch all positions
             cacheSymbolSide3.append(new Dictionary<string, object>() {
                 { "symbol", symbol2 },
                 { "side", "long" },
                 { "contracts", 3 },
             }); // update second position
-            Assert(isEqual(cacheSymbolSide3.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide3.getLimit(null, outsideLimit) == 1)); // watch all positions
             
         // ----------------------------------------------------------------------------
         
@@ -689,7 +689,7 @@ public partial class BaseTest
             });
             cacheClearById.clear();
             Assert((cacheClearById.Count == 0));
-            Assert(isEqual(cacheClearById.getLimit(null, 10), 0)); // no phantom updates
+            Assert((cacheClearById.getLimit(null, 10) == 0)); // no phantom updates
             cacheClearById.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "a" },
@@ -720,7 +720,7 @@ public partial class BaseTest
             cacheClearTimestamp.append(new List<object>() {200, 4, 5, 6});
             cacheClearTimestamp.clear();
             Assert((cacheClearTimestamp.Count == 0));
-            Assert(isEqual(cacheClearTimestamp.getLimit(null, 10), 0)); // no phantom updates
+            Assert((cacheClearTimestamp.getLimit(null, 10) == 0)); // no phantom updates
             cacheClearTimestamp.append(new List<object>() {100, 7, 8, 9});
             Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheClearTimestamp), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new List<object>() {100, 7, 8, 9}})));
             

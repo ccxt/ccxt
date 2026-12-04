@@ -1731,7 +1731,7 @@ public partial class polymarket : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        object deadline = 0;
+        Int64 deadline = 0;
         if (((timeout != null)) && (timeout > 0))
         {
             deadline = this.sum(this.milliseconds(), timeout);

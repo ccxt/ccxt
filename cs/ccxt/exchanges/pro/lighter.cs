@@ -1378,7 +1378,7 @@ public partial class lighter : ccxt.lighter
         string? txInfo = txTypetxInfoorderVariable.Item2;
         Dictionary<string, object> order = txTypetxInfoorderVariable.Item3;
         Dictionary<string, object> market = this.market(symbol);
-        object parsedTx = JsonHelper.Deserialize(txInfo);
+        Dictionary<string, object> parsedTx = JsonHelper.DeserializeDict(txInfo);
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "type", "jsonapi/sendtx" },
             { "data", new Dictionary<string, object>() {
@@ -1390,7 +1390,7 @@ public partial class lighter : ccxt.lighter
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "id", requestId },
         };
-        object rawMessage = await this.watch(url, messageHash, message, messageHash, subscription);
+        Dictionary<string, object> rawMessage = await this.watch<Dictionary<string, object>>(url, messageHash, message, messageHash, subscription);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, this.deepExtend(rawMessage, order)), market);
     }
 
@@ -1418,7 +1418,7 @@ public partial class lighter : ccxt.lighter
         byte txType = txTypetxInfoVariable.Item1;
         string txInfo = txTypetxInfoVariable.Item2;
         Dictionary<string, object> market = this.market(symbol);
-        object parsedTx = JsonHelper.Deserialize(txInfo);
+        Dictionary<string, object> parsedTx = JsonHelper.DeserializeDict(txInfo);
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "type", "jsonapi/sendtx" },
             { "data", new Dictionary<string, object>() {
@@ -1430,7 +1430,7 @@ public partial class lighter : ccxt.lighter
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "id", requestId },
         };
-        object rawMessage = await this.watch(url, messageHash, message, messageHash, subscription);
+        Dictionary<string, object> rawMessage = await this.watch<Dictionary<string, object>>(url, messageHash, message, messageHash, subscription);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, rawMessage), market);
     }
 
@@ -1456,7 +1456,7 @@ public partial class lighter : ccxt.lighter
         (byte, string) txTypetxInfoVariable = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
         byte txType = txTypetxInfoVariable.Item1;
         string txInfo = txTypetxInfoVariable.Item2;
-        object parsedTx = JsonHelper.Deserialize(txInfo);
+        Dictionary<string, object> parsedTx = JsonHelper.DeserializeDict(txInfo);
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "type", "jsonapi/sendtx" },
             { "data", new Dictionary<string, object>() {
@@ -1468,7 +1468,7 @@ public partial class lighter : ccxt.lighter
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "id", requestId },
         };
-        object rawMessage = await this.watch(url, messageHash, message, messageHash, subscription);
+        Dictionary<string, object> rawMessage = await this.watch<Dictionary<string, object>>(url, messageHash, message, messageHash, subscription);
         return this.parseOrders(new List<object>() {rawMessage});
     }
 

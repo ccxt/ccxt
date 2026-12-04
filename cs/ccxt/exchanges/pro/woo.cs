@@ -1399,7 +1399,7 @@ public partial class woo : ccxt.woo
             IDictionary<string, object> order = this.safeDict(orders, orderId);
             if ((order != null))
             {
-                object fee = this.safeValue(order, "fee");
+                IDictionary<string, object> fee = this.safeDict(order, "fee");
                 if ((fee != null))
                 {
                     parsed["fee"] = fee;
@@ -1844,7 +1844,7 @@ public partial class woo : ccxt.woo
             { "estfundingrate", this.handleFundingRate },
         };
         string? eventVar = this.safeString(message, "event");
-        object method = this.safeValue(methods, eventVar);
+        Delegate method = this.safeValue<Delegate>(methods, eventVar);
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});
@@ -1853,7 +1853,7 @@ public partial class woo : ccxt.woo
         string? topic = this.safeString(message, "topic");
         if ((topic != null))
         {
-            method = this.safeValue(methods, topic);
+            method = this.safeValue<Delegate>(methods, topic);
             if ((method != null))
             {
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message});
@@ -1868,7 +1868,7 @@ public partial class woo : ccxt.woo
                 {
                     return;
                 }
-                method = this.safeValue(methods, name);
+                method = this.safeValue<Delegate>(methods, name);
                 if ((method != null))
                 {
                     DynamicInvoker.InvokeMethod(method, new object[] { client, message});
@@ -1878,7 +1878,7 @@ public partial class woo : ccxt.woo
                 int splitNameLength = splitTopic.Count;
                 if ((splitNameLength == 2))
                 {
-                    method = this.safeValue(methods, this.safeString(splitName, 0));
+                    method = this.safeValue<Delegate>(methods, this.safeString(splitName, 0));
                     if ((method != null))
                     {
                         DynamicInvoker.InvokeMethod(method, new object[] { client, message});

@@ -3671,7 +3671,7 @@ public partial class coinbaseinternational : Exchange
         }
         double? ratio = this.safeNumber(this.options, "accessTokenRefreshRatio");
         double? refreshRatio = ((ratio == null)) ? 0.8 : ratio;
-        Int64? tokenRefreshInMilliseconds = this.parseToInt(((double?)(expiresIn * 1000) * refreshRatio));
+        Int64? tokenRefreshInMilliseconds = this.parseToInt(((expiresIn * 1000) * refreshRatio));
         this.token = accessToken;
         this.options["v2AccessToken"] = accessToken;
         this.options["v2TokenExpires"] = this.sum(now, tokenRefreshInMilliseconds);

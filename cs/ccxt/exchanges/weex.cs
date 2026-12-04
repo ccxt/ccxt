@@ -2696,11 +2696,11 @@ public partial class weex : Exchange
         {
             request["price"] = this.priceToPrecision(symbol, price);
         }
-        IList<object> triggerPricestopLossPricetakeProfitPricequeryVariable = (IList<object>)this.handleTriggerPricesAndParams(symbol, parameters);
-        var triggerPrice = triggerPricestopLossPricetakeProfitPricequeryVariable[0];
-        var stopLossPrice = triggerPricestopLossPricetakeProfitPricequeryVariable[1];
-        var takeProfitPrice = triggerPricestopLossPricetakeProfitPricequeryVariable[2];
-        var query = triggerPricestopLossPricetakeProfitPricequeryVariable[3];
+        (string?, string?, string?, IDictionary<string, object>) triggerPricestopLossPricetakeProfitPricequeryVariable = this.handleTriggerPricesAndParams(symbol, parameters);
+        string? triggerPrice = triggerPricestopLossPricetakeProfitPricequeryVariable.Item1;
+        string? stopLossPrice = triggerPricestopLossPricetakeProfitPricequeryVariable.Item2;
+        string? takeProfitPrice = triggerPricestopLossPricetakeProfitPricequeryVariable.Item3;
+        IDictionary<string, object> query = triggerPricestopLossPricetakeProfitPricequeryVariable.Item4;
         bool isTrigger = ((triggerPrice != null));
         bool isStopLoss = ((stopLossPrice != null));
         bool isTakeProfit = ((takeProfitPrice != null));

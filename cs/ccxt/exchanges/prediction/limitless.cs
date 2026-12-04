@@ -986,7 +986,7 @@ public partial class limitless : PredictionExchange
         List<object> markets = new List<object>() {};
         List<object> rawMarkets = this.safeList(eventVar, "markets", new List<object>() {});
         // aggregate 24h volume across the markets so sort by volume works
-        object totalVolume = 0;
+        double totalVolume = 0;
         for (int i = 0; i < rawMarkets.Count; i++)
         {
             object rawMarket = rawMarkets[i];

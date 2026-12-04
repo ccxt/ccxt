@@ -251,7 +251,7 @@ public partial class deribit : ccxt.deribit
             { "id", this.requestId() },
         };
         Dictionary<string, object> request = this.deepExtend(message, paramsOmitted);
-        object newTickers = await this.watchMultiple(url, channels, request, channels, request);
+        Dictionary<string, object> newTickers = await this.watchMultiple<Dictionary<string, object>>(url, channels, request, channels, request);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -339,7 +339,7 @@ public partial class deribit : ccxt.deribit
             { "id", this.requestId() },
         };
         Dictionary<string, object> request = this.deepExtend(message, parameters);
-        object newTickers = await this.watchMultiple(url, channels, request, channels, request);
+        Dictionary<string, object> newTickers = await this.watchMultiple<Dictionary<string, object>>(url, channels, request, channels, request);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -1152,7 +1152,7 @@ public partial class deribit : ccxt.deribit
                 { "chart", this.handleOHLCV },
                 { "user", this.safeValue(userHandlers, this.safeString(parts, 1)) },
             };
-            object handler = this.safeValue(handlers, channelId);
+            Delegate handler = this.safeValue<Delegate>(handlers, channelId);
             if ((handler != null))
             {
                 DynamicInvoker.InvokeMethod(handler, new object[] { client, message});

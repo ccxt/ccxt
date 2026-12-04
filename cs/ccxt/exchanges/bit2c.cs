@@ -819,7 +819,7 @@ public partial class bit2c : Exchange
         //
         object orderUnified = null;
         bool isNewOrder = false;
-        object newOrder = this.safeValue(order, "NewOrder");
+        IDictionary<string, object> newOrder = this.safeDict(order, "NewOrder");
         if ((newOrder != null))
         {
             orderUnified = newOrder;

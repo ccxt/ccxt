@@ -4459,7 +4459,7 @@ public partial class bitget : Exchange
 
     public override Dictionary<string, object> parseCurrency(object rawCurrency)
     {
-        object fiatCurrencies = this.handleOption("fetchCurrencies", "fiatCurrencies", new List<object>() {});
+        List<object> fiatCurrencies = this.handleOptionList("fetchCurrencies", "fiatCurrencies", new List<object>() {});
         object entry = rawCurrency;
         string? id = this.safeString(entry, "coin"); // we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
         string? code = this.safeCurrencyCode(id);
@@ -4741,7 +4741,7 @@ public partial class bitget : Exchange
         //     }
         //
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
-        object minNotional = 0;
+        double? minNotional = 0;
         for (int i = 0; i < (info?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i, new Dictionary<string, object>() {});
@@ -4934,9 +4934,9 @@ public partial class bitget : Exchange
         string? tag = (string)tagparamsWithdrawTagVariable[0];
         IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagparamsWithdrawTagVariable[1]);
         this.checkAddress(address);
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " withdraw() requires a \"network\" parameter")) ;
@@ -5295,9 +5295,9 @@ public partial class bitget : Exchange
         (bool?, IDictionary<string, object>) utaparamsUTAVariable = await this.handleUTAAndParams(parameters, "fetchDepositAddress", false);
         bool? uta = utaparamsUTAVariable.Item1;
         IDictionary<string, object> paramsUTA = utaparamsUTAVariable.Item2;
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsUTA);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsUTA);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "coin", (currency.ContainsKey("id") ? currency["id"] : null) },
@@ -6779,7 +6779,7 @@ public partial class bitget : Exchange
         Dictionary<string, object> paramsStock = this.omit(paramsUTA, "stock");
         string? marketType = null;
         IDictionary<string, object> timeframes = null;
-        object timeframesOption = this.handleOption("fetchOHLCV", "timeframes");
+        IDictionary<string, object> timeframesOption = this.handleOptionDict("fetchOHLCV", "timeframes");
         bool isStockOrUta = (isStockSpot || ((uta is true)));
         if (isStockOrUta)
         {
@@ -7569,7 +7569,7 @@ public partial class bitget : Exchange
         bool uta = ((category != null));
         if (uta)
         {
-            object feeDetail = this.safeValue(order, "feeDetail");
+            List<object> feeDetail = this.safeList(order, "feeDetail");
             IDictionary<string, object> feeResult = this.safeDict(feeDetail, 0, new Dictionary<string, object>() {});
             string? utaFee = this.safeString(feeResult, "fee");
             fee = new Dictionary<string, object>() {

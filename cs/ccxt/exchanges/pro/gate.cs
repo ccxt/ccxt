@@ -460,10 +460,10 @@ public partial class gate : ccxt.gate
                 throw new NotSupported ((this.id + " fetchOrdersByStatusWs is only supported by swap markets. Use rest API for other markets")) ;
             }
         }
-        var requestrequestParamsVariable = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
-        var request = ((IList<object>) requestrequestParamsVariable)[0];
-        var requestParams = ((IList<object>) requestrequestParamsVariable)[1];
-        object newRequest = this.omit(request, new List<object>() {"settle"});
+        (Dictionary<string, object>, IDictionary<string, object>) requestrequestParamsVariable = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
+        Dictionary<string, object> request = requestrequestParamsVariable.Item1;
+        IDictionary<string, object> requestParams = requestrequestParamsVariable.Item2;
+        Dictionary<string, object> newRequest = this.omit(request, new List<object>() {"settle"});
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_list");
         string? url = this.getUrlByMarket(market);
@@ -2724,7 +2724,7 @@ public partial class gate : ccxt.gate
             { "balances", this.handleBalance },
             { "liquidates", this.handleLiquidation },
         };
-        object method = this.safeValue(v4Methods, channelType);
+        Delegate method = this.safeValue<Delegate>(v4Methods, channelType);
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});

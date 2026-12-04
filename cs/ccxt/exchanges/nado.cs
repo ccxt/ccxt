@@ -1996,7 +1996,7 @@ public partial class nado : Exchange
         List<object> assets = response;
         for (int i = 0; i < (assets?.Count ?? 0); i++)
         {
-            object currency = this.safeValue(assets, i);
+            IDictionary<string, object> currency = this.safeDict(assets, i);
             Dictionary<string, object> parsed = this.parseCurrency(currency);
             string? code = this.safeString(parsed, "code");
             if ((code == null))
@@ -2750,7 +2750,7 @@ public partial class nado : Exchange
     {
         string? marketId = this.safeString(ticker, "product_id");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        object timestamp = null;
+        Int64? timestamp = null;
         string? last = this.safeString(ticker, "last_price");
         return this.safeTicker(new Dictionary<string, object>() {
             { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },

@@ -350,7 +350,7 @@ public partial class cex : ccxt.cex
             { "rooms", new List<object>() {"tickers"} },
         };
         Dictionary<string, object> request = this.deepExtend(message, parameters);
-        object ticker = await this.watch(url, messageHash, request, messageHash);
+        Dictionary<string, object> ticker = await this.watch<Dictionary<string, object>>(url, messageHash, request, messageHash);
         string? tickerSymbol = this.safeString(ticker, "symbol");
         if ((symbolsNormalized != null) && !this.inArray(tickerSymbol, symbolsNormalized))
         {
@@ -1438,7 +1438,7 @@ public partial class cex : ccxt.cex
             { "oid", messageHash },
             { "data", data },
         };
-        object response = await this.watch(url, messageHash, request, messageHash);
+        List<object> response = await this.watch<List<object>>(url, messageHash, request, messageHash);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
     }
 
@@ -1476,7 +1476,7 @@ public partial class cex : ccxt.cex
             { "oid", messageHash },
             { "data", data },
         };
-        object response = await this.watch(url, messageHash, request, messageHash);
+        List<object> response = await this.watch<List<object>>(url, messageHash, request, messageHash);
         return this.parseOrders(response, market, since, limit, parameters);
     }
 
@@ -1520,7 +1520,7 @@ public partial class cex : ccxt.cex
             { "oid", messageHash },
             { "data", data },
         };
-        object rawOrder = await this.watch(url, messageHash, request, messageHash);
+        List<object> rawOrder = await this.watch<List<object>>(url, messageHash, request, messageHash);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, rawOrder), market);
     }
 
@@ -1569,7 +1569,7 @@ public partial class cex : ccxt.cex
             { "oid", messageHash },
             { "data", data },
         };
-        object response = await this.watch(url, messageHash, request, messageHash, messageHash);
+        List<object> response = await this.watch<List<object>>(url, messageHash, request, messageHash, messageHash);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
     }
 
@@ -1606,7 +1606,7 @@ public partial class cex : ccxt.cex
             { "oid", messageHash },
             { "data", data },
         };
-        object response = await this.watch(url, messageHash, request, messageHash, messageHash);
+        List<object> response = await this.watch<List<object>>(url, messageHash, request, messageHash, messageHash);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
     }
 
@@ -1642,7 +1642,7 @@ public partial class cex : ccxt.cex
             { "oid", messageHash },
             { "data", data },
         };
-        object response = await this.watch(url, messageHash, request, messageHash, messageHash);
+        List<object> response = await this.watch<List<object>>(url, messageHash, request, messageHash, messageHash);
         //
         //    {
         //        "cancel-orders": [{

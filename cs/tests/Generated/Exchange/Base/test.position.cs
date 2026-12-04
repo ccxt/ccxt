@@ -135,7 +135,7 @@ public partial class testMainClass : BaseTest
             {
                 object symbolForMarket = ((symbol != null)) ? symbol : exchange.safeString(entry, "symbol");
                 IDictionary<string, object> market = null;
-                if (((symbolForMarket != null)) && (!isEqual(exchange.markets, null)) && ((exchange.markets != null && symbolForMarket is string inOpKey0 && exchange.markets.ContainsKey(inOpKey0))))
+                if (((symbolForMarket != null)) && ((exchange.markets != null)) && ((exchange.markets != null && symbolForMarket is string inOpKey0 && exchange.markets.ContainsKey(inOpKey0))))
                 {
                     market = exchange.market(symbolForMarket);
                 }

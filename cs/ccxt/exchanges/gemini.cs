@@ -1311,7 +1311,15 @@ public partial class gemini : Exchange
         ccxt.Ticker[] tickerAtickerBVariable = await Task.WhenAll(new List<Task<ccxt.Ticker>>() {tickerPromiseA, tickerPromiseB});
         var tickerA = ccxt.BaseExchange.FromTicker(tickerAtickerBVariable[0]);
         var tickerB = ccxt.BaseExchange.FromTicker(tickerAtickerBVariable[1]);
-        return ccxt.BaseExchange.ToTicker(this.deepExtend(tickerA, new Dictionary<string, object>() {             { "open", this.safeString(tickerB, "open") },             { "high", this.safeString(tickerB, "high") },             { "low", this.safeString(tickerB, "low") },             { "change", this.safeString(tickerB, "change") },             { "percentage", this.safeString(tickerB, "percentage") },             { "average", this.safeString(tickerB, "average") },             { "info", this.safeDict(tickerB, "info") },         }));
+        return ccxt.BaseExchange.ToTicker(this.deepExtend(tickerA, new Dictionary<string, object>() {
+            { "open", this.safeString(tickerB, "open") },
+            { "high", this.safeString(tickerB, "high") },
+            { "low", this.safeString(tickerB, "low") },
+            { "change", this.safeString(tickerB, "change") },
+            { "percentage", this.safeString(tickerB, "percentage") },
+            { "average", this.safeString(tickerB, "average") },
+            { "info", this.safeDict(tickerB, "info") },
+        }));
     }
 
     /**
@@ -2402,9 +2410,9 @@ public partial class gemini : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         string? codeValue = this.safeString(currency, "code", "");
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " fetchDepositAddresses() requires a network parameter")) ;

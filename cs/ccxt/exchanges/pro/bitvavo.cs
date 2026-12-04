@@ -1011,7 +1011,7 @@ public partial class bitvavo : ccxt.bitvavo
             if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
-                object method = this.safeValue(subscription, "method");
+                Delegate method = this.safeValue<Delegate>(subscription, "method");
                 if ((method != null))
                 {
                     DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
@@ -1985,7 +1985,7 @@ public partial class bitvavo : ccxt.bitvavo
             Delegate method = ((Delegate)this.safeValue(methods, name));
             if ((method != null))
             {
-                object subscription = this.safeValue(subscriptions, name);
+                List<object> subscription = this.safeList(subscriptions, name);
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
             }
         }
@@ -2151,7 +2151,7 @@ public partial class bitvavo : ccxt.bitvavo
             { "fill", this.handleMyTrade },
         };
         string? eventVar = this.safeString(message, "event");
-        object method = this.safeValue(eventMethods, eventVar);
+        Delegate method = this.safeValue<Delegate>(eventMethods, eventVar);
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});
@@ -2177,7 +2177,7 @@ public partial class bitvavo : ccxt.bitvavo
             { "getMarkets", this.handleMarkets },
         };
         string? action = this.safeString(message, "action");
-        method = this.safeValue(actionMethods, action);
+        method = this.safeValue<Delegate>(actionMethods, action);
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});

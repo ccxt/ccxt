@@ -17,50 +17,50 @@ public partial class BaseTest
             {
                 return;
             }
-            Assert(isEqual(exchange.roundTimeframe("5m", testDate, ROUND_DOWN), exchange.parse8601("2019-08-12 13:20:00")));
-            Assert(isEqual(exchange.roundTimeframe("10m", testDate, ROUND_DOWN), exchange.parse8601("2019-08-12 13:20:00")));
-            Assert(isEqual(exchange.roundTimeframe("30m", testDate, ROUND_DOWN), exchange.parse8601("2019-08-12 13:00:00")));
-            Assert(isEqual(exchange.roundTimeframe("1d", testDate, ROUND_DOWN), exchange.parse8601("2019-08-12 00:00:00")));
-            Assert(isEqual(exchange.roundTimeframe("5m", testDate, ROUND_UP), exchange.parse8601("2019-08-12 13:25:00")));
-            Assert(isEqual(exchange.roundTimeframe("10m", testDate, ROUND_UP), exchange.parse8601("2019-08-12 13:30:00")));
-            Assert(isEqual(exchange.roundTimeframe("30m", testDate, ROUND_UP), exchange.parse8601("2019-08-12 13:30:00")));
-            Assert(isEqual(exchange.roundTimeframe("1h", testDate, ROUND_UP), exchange.parse8601("2019-08-12 14:00:00")));
-            Assert(isEqual(exchange.roundTimeframe("1d", testDate, ROUND_UP), exchange.parse8601("2019-08-13 00:00:00")));
+            Assert((exchange.roundTimeframe("5m", testDate, ROUND_DOWN) == exchange.parse8601("2019-08-12 13:20:00")));
+            Assert((exchange.roundTimeframe("10m", testDate, ROUND_DOWN) == exchange.parse8601("2019-08-12 13:20:00")));
+            Assert((exchange.roundTimeframe("30m", testDate, ROUND_DOWN) == exchange.parse8601("2019-08-12 13:00:00")));
+            Assert((exchange.roundTimeframe("1d", testDate, ROUND_DOWN) == exchange.parse8601("2019-08-12 00:00:00")));
+            Assert((exchange.roundTimeframe("5m", testDate, ROUND_UP) == exchange.parse8601("2019-08-12 13:25:00")));
+            Assert((exchange.roundTimeframe("10m", testDate, ROUND_UP) == exchange.parse8601("2019-08-12 13:30:00")));
+            Assert((exchange.roundTimeframe("30m", testDate, ROUND_UP) == exchange.parse8601("2019-08-12 13:30:00")));
+            Assert((exchange.roundTimeframe("1h", testDate, ROUND_UP) == exchange.parse8601("2019-08-12 14:00:00")));
+            Assert((exchange.roundTimeframe("1d", testDate, ROUND_UP) == exchange.parse8601("2019-08-13 00:00:00")));
             Int64? calendarDate = exchange.parse8601("2026-09-02T00:00:00Z");
             if ((calendarDate == null))
             {
                 return;
             }
-            Assert(isEqual(exchange.roundTimeframe("1w", calendarDate, ROUND_DOWN), exchange.parse8601("2026-08-31T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("1M", calendarDate, ROUND_DOWN), exchange.parse8601("2026-09-01T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("1y", calendarDate, ROUND_DOWN), exchange.parse8601("2026-01-01T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("1w", calendarDate, ROUND_UP), exchange.parse8601("2026-09-07T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("1M", calendarDate, ROUND_UP), exchange.parse8601("2026-10-01T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("1y", calendarDate, ROUND_UP), exchange.parse8601("2027-01-01T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("2w", calendarDate, ROUND_DOWN), exchange.parse8601("2026-08-31T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("3M", calendarDate, ROUND_DOWN), exchange.parse8601("2026-07-01T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("2w", calendarDate, ROUND_UP), exchange.parse8601("2026-09-14T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("3M", calendarDate, ROUND_UP), exchange.parse8601("2026-10-01T00:00:00Z")));
+            Assert((exchange.roundTimeframe("1w", calendarDate, ROUND_DOWN) == exchange.parse8601("2026-08-31T00:00:00Z")));
+            Assert((exchange.roundTimeframe("1M", calendarDate, ROUND_DOWN) == exchange.parse8601("2026-09-01T00:00:00Z")));
+            Assert((exchange.roundTimeframe("1y", calendarDate, ROUND_DOWN) == exchange.parse8601("2026-01-01T00:00:00Z")));
+            Assert((exchange.roundTimeframe("1w", calendarDate, ROUND_UP) == exchange.parse8601("2026-09-07T00:00:00Z")));
+            Assert((exchange.roundTimeframe("1M", calendarDate, ROUND_UP) == exchange.parse8601("2026-10-01T00:00:00Z")));
+            Assert((exchange.roundTimeframe("1y", calendarDate, ROUND_UP) == exchange.parse8601("2027-01-01T00:00:00Z")));
+            Assert((exchange.roundTimeframe("2w", calendarDate, ROUND_DOWN) == exchange.parse8601("2026-08-31T00:00:00Z")));
+            Assert((exchange.roundTimeframe("3M", calendarDate, ROUND_DOWN) == exchange.parse8601("2026-07-01T00:00:00Z")));
+            Assert((exchange.roundTimeframe("2w", calendarDate, ROUND_UP) == exchange.parse8601("2026-09-14T00:00:00Z")));
+            Assert((exchange.roundTimeframe("3M", calendarDate, ROUND_UP) == exchange.parse8601("2026-10-01T00:00:00Z")));
             Int64? preEpochDate = exchange.parse8601("1960-06-15T00:00:00Z");
             if ((preEpochDate == null))
             {
                 return;
             }
-            Assert(isEqual(exchange.roundTimeframe("2w", preEpochDate, ROUND_DOWN), exchange.parse8601("1960-06-06T00:00:00Z")));
-            Assert(isEqual(exchange.roundTimeframe("2w", preEpochDate, ROUND_UP), exchange.parse8601("1960-06-20T00:00:00Z")));
+            Assert((exchange.roundTimeframe("2w", preEpochDate, ROUND_DOWN) == exchange.parse8601("1960-06-06T00:00:00Z")));
+            Assert((exchange.roundTimeframe("2w", preEpochDate, ROUND_UP) == exchange.parse8601("1960-06-20T00:00:00Z")));
         }
         public void testParseTimeframe()
         {
             var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "sampleexchange" },
             });
-            Assert(isEqual(exchange.parseTimeframe("1m"), 60));
-            Assert(isEqual(exchange.parseTimeframe("5m"), 300));
-            Assert(isEqual(exchange.parseTimeframe("1h"), 3600));
-            Assert(isEqual(exchange.parseTimeframe("1d"), 86400));
-            Assert(isEqual(exchange.parseTimeframe("1w"), 604800));
-            Assert(isEqual(exchange.parseTimeframe("1M"), 2592000)); // todo: just approx
-            Assert(isEqual(exchange.parseTimeframe("1y"), 31536000)); // todo: just approx
+            Assert((exchange.parseTimeframe("1m") == 60));
+            Assert((exchange.parseTimeframe("5m") == 300));
+            Assert((exchange.parseTimeframe("1h") == 3600));
+            Assert((exchange.parseTimeframe("1d") == 86400));
+            Assert((exchange.parseTimeframe("1w") == 604800));
+            Assert((exchange.parseTimeframe("1M") == 2592000)); // todo: just approx
+            Assert((exchange.parseTimeframe("1y") == 31536000)); // todo: just approx
         }
         public void testTimeframes()
         {

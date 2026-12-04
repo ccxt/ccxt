@@ -624,7 +624,7 @@ public partial class cryptocom : ccxt.cryptocom
             } },
             { "nonce", id },
         };
-        object ticker = await this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -792,7 +792,7 @@ public partial class cryptocom : ccxt.cryptocom
             } },
             { "nonce", id },
         };
-        object newTickers = await this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes);
+        Dictionary<string, object> newTickers = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -1080,7 +1080,7 @@ public partial class cryptocom : ccxt.cryptocom
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future("fetchPositionsSnapshot"));
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
-        object newPositions = await this.watch(url, messageHash, this.extend(request, parameters));
+        IList<object> newPositions = await this.watch<IList<object>>(url, messageHash, this.extend(request, parameters));
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);

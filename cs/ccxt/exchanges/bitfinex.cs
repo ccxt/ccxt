@@ -3340,7 +3340,7 @@ public partial class bitfinex : Exchange
             throw new ArgumentsRequired ((((this.id + " withdraw() could not find a network for '") + code) + "'. You can specify it by providing the 'network' value inside params")) ;
         }
         string? wallet = this.safeString(paramsOmitted, "wallet", "exchange"); // 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
-        object paramsOmitted2 = this.omit(paramsOmitted, "network", "wallet");
+        Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, "network", "wallet");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "method", networkId },
             { "wallet", wallet },
@@ -4484,7 +4484,7 @@ public partial class bitfinex : Exchange
         //         ]
         //     ]
         //
-        object data = this.safeValue(response, 0);
+        List<object> data = this.safeList(response, 0);
         return new ccxt.MarginModification(this.parseMarginModificationRow(data, market));
     }
 

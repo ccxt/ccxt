@@ -35,8 +35,8 @@ public partial class testMainClass : BaseTest
                 ids[(string)symbol] = (market.ContainsKey("id") ? market["id"] : null);
             } else
             {
-                bool isDifferent = !isEqual((ids != null && symbol is string gvKey0 && ids.ContainsKey(gvKey0) ? ids[gvKey0] : null), (market.ContainsKey("id") ? market["id"] : null));
-                assert(!isDifferent, ((((((exchange.id + " fetchMarkets() has different ids for the same symbol: ") + symbol) + " ") + (ids != null && symbol is string gvKey1 && ids.ContainsKey(gvKey1) ? ids[gvKey1] : null)) + " ") + (market.ContainsKey("id") ? market["id"] : null)));
+                bool isDifferent = !object.Equals((ids != null && symbol is string gvKey1 && ids.ContainsKey(gvKey1) ? ids[gvKey1] : null), (market.ContainsKey("id") ? market["id"] : null));
+                assert(!isDifferent, ((((((exchange.id + " fetchMarkets() has different ids for the same symbol: ") + symbol) + " ") + (ids != null && symbol is string gvKey2 && ids.ContainsKey(gvKey2) ? ids[gvKey2] : null)) + " ") + (market.ContainsKey("id") ? market["id"] : null)));
             }
         }
         return true;

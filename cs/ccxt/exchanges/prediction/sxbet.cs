@@ -811,7 +811,7 @@ public partial class sxbet : PredictionExchange
     public async virtual Task<string?> fetchErc20Name(string? rpcUrl, string? tokenAddress)
     {
         string nameCallData = "0x06fdde03"; // name()
-        object result = await this.ethRpc(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
+        string? result = await this.ethRpcTyped<string?>(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
     { "to", tokenAddress },
     { "data", nameCallData },
 }, "latest"});
@@ -929,7 +929,7 @@ public partial class sxbet : PredictionExchange
         }
         string owner = this.walletAddress;
         string nonceCallData = ("0x7ecebe00" + this.padHexAddress(owner)); // nonces(address)
-        object nonceResult = await this.ethRpc(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
+        string? nonceResult = await this.ethRpcTyped<string?>(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
     { "to", tokenAddress },
     { "data", nonceCallData },
 }, "latest"});
@@ -1207,7 +1207,28 @@ public partial class sxbet : PredictionExchange
             }
         }
         Int64 now = this.milliseconds();
-        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", this.safeString2(first, "orderId", "orderHash") },             { "clientOrderId", this.safeString(first, "clientOrderId", clientOrderId) },             { "info", response },             { "timestamp", now },             { "datetime", this.iso8601(now) },             { "status", orderStatus },             { "filled", filled },             { "remaining", remaining },             { "cost", filled },             { "outcome", this.safeString(outcomeObj, "outcome") },             { "outcomeId", outcomeId },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "timeInForce", timeInForce },             { "side", side },             { "price", this.parseNumber(roundedProbability) },             { "amount", amount },             { "fee", null },             { "trades", new List<object>() {} },         }, outcomeObj));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
+            { "id", this.safeString2(first, "orderId", "orderHash") },
+            { "clientOrderId", this.safeString(first, "clientOrderId", clientOrderId) },
+            { "info", response },
+            { "timestamp", now },
+            { "datetime", this.iso8601(now) },
+            { "status", orderStatus },
+            { "filled", filled },
+            { "remaining", remaining },
+            { "cost", filled },
+            { "outcome", this.safeString(outcomeObj, "outcome") },
+            { "outcomeId", outcomeId },
+            { "label", this.safeString(outcomeObj, "label") },
+            { "market", this.safeString(outcomeObj, "market") },
+            { "type", type },
+            { "timeInForce", timeInForce },
+            { "side", side },
+            { "price", this.parseNumber(roundedProbability) },
+            { "amount", amount },
+            { "fee", null },
+            { "trades", new List<object>() {} },
+        }, outcomeObj));
     }
 
     /**
@@ -2364,7 +2385,14 @@ public partial class sxbet : PredictionExchange
             }
         }
         Int64 timestamp = this.milliseconds();
-        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(new Dictionary<string, object>() {             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "bids", sortedBids },             { "asks", sortedAsks },             { "timestamp", timestamp },             { "datetime", this.iso8601(timestamp) },             { "nonce", null },         }, outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(new Dictionary<string, object>() {
+            { "outcome", this.safeString(outcomeObj, "outcome", outcome) },
+            { "bids", sortedBids },
+            { "asks", sortedAsks },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "nonce", null },
+        }, outcomeObj));
     }
 
     /**
@@ -2423,8 +2451,8 @@ public partial class sxbet : PredictionExchange
 
     public virtual Int64 requestId(string? url)
     {
-        object existing = this.safeValue(this.options, "requestId");
-        if ((existing == null))
+        bool existing = (this.safeValue(this.options, "requestId")) != null;
+        if (!existing)
         {
             this.options["requestId"] = this.createSafeDictionary();
         }
@@ -2482,8 +2510,8 @@ public partial class sxbet : PredictionExchange
         // per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         // clears ((WebSocketClient)client).subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
         var client = this.client(url);
-        object connectSent = this.safeValue(client.subscriptions, "connect");
-        if ((connectSent == null))
+        bool connectSent = (this.safeValue(client.subscriptions, "connect")) != null;
+        if (!connectSent)
         {
             this.options["wsConnected"] = false;
             string? token = await this.fetchSxbetRealtimeToken();

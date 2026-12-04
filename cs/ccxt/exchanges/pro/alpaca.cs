@@ -683,7 +683,7 @@ public partial class alpaca : ccxt.alpaca
         bool authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
         if (!authenticated)
         {
-            object request = new Dictionary<string, object>() {
+            Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "action", "auth" },
                 { "key", this.apiKey },
                 { "secret", this.secret },
@@ -692,13 +692,13 @@ public partial class alpaca : ccxt.alpaca
             if ((url == tradingUrl))
             {
                 // this auth request is being deprecated in test environment
-                request = ((object)new Dictionary<string, object>() {
+                request = new Dictionary<string, object>() {
                     { "action", "authenticate" },
                     { "data", new Dictionary<string, object>() {
                         { "key_id", this.apiKey },
                         { "secret_key", this.secret },
                     } },
-                });
+                };
             }
             this.watch(url, messageHash, request, messageHash, future);
         }

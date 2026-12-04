@@ -990,13 +990,13 @@ public partial class interactivebrokers : Exchange
         this.ibkrCheckOauthCredentials();
         await this.initFileSystem();
         string encryptionKey = ((string)this.readFile(encryptionPemPath));
-        object dhPrime = this.convertToBigInt(("0x" + (this.readDhParam(dhParamPemPath))));
+        System.Numerics.BigInteger dhPrime = this.convertToBigInt(("0x" + (this.readDhParam(dhParamPemPath))));
         // the access token secret is encrypted with the consumer's public encryption key
         byte[] decrypted = this.decryptPrivateKey(encryptionKey, this.secret);
         object accessTokenSecretHex = this.binaryToBase16(decrypted);
         this.options["accessTokenSecretHex"] = accessTokenSecretHex; // prepended to the signature base string in sign ()
         this.options["serviceAccountsLoaded"] = false; // a new brokerage session needs iserver/accounts again
-        object dhRandom = this.convertToBigInt(("0x" + this.randomBytes(32)));
+        System.Numerics.BigInteger dhRandom = this.convertToBigInt(("0x" + this.randomBytes(32)));
         System.Numerics.BigInteger dhChallenge = this.modPow((this.options != null && this.options.ContainsKey("dhGen") ? this.options["dhGen"] : null), dhRandom, dhPrime);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "diffie_hellman_challenge", this.intToBase16(dhChallenge) },
@@ -1051,7 +1051,7 @@ public partial class interactivebrokers : Exchange
             Int64? pollInterval = this.safeInteger(this.options, "signInPollInterval", 100);
             Int64? maxWait = this.safeInteger(this.options, "signInMaxWait", 60000);
             Int64 waited = 0;
-            while ((this.safeBool(this.options, "signInInProgress", false) == true) && ((waited < maxWait)))
+            while ((this.safeBool(this.options, "signInInProgress", false) == true) && (waited < maxWait.GetValueOrDefault()))
             {
                 await this.sleep(pollInterval);
                 waited = this.sum(waited, pollInterval);
@@ -1216,7 +1216,7 @@ public partial class interactivebrokers : Exchange
         {
             return 0;
         }
-        return this.parseToInt(((double?)seconds * 1000));
+        return this.parseToInt((seconds * 1000));
     }
 
     /**

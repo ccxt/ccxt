@@ -52,7 +52,7 @@ public partial class testMainClass : BaseTest
         int barsLength = (ohlcvs?.Count ?? 0);
         // check bars amounts, to be between 0 and limit
         // less then limit
-        if (!(limit == null))
+        if ((limit != null))
         {
             assert((barsLength <= limit), ((((((("Returned bars amount (" + ((object)barsLength).ToString()) + ") is more than requested (") + ((object)limit).ToString()) + ")") + (logText)) + "") + exchange.json(ohlcvs)));
         }
@@ -78,7 +78,7 @@ public partial class testMainClass : BaseTest
                 // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
                 if (!((skippedProperties != null && skippedProperties.ContainsKey("compareTimestampToSince"))))
                 {
-                    if (isEqual(i, 0) && !(since == null))
+                    if ((i == 0) && (since != null))
                     {
                         assert((barTs >= since), ((((("Returned bars earliest timestamp (" + ((object)barTs).ToString()) + ") is before than requested since (") + ((object)since).ToString()) + ")") + (logText)));
                     }
@@ -93,7 +93,7 @@ public partial class testMainClass : BaseTest
                     // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
                     if (!((skippedProperties != null && skippedProperties.ContainsKey("compareTimestampToLimit"))))
                     {
-                        if (!(since == null) && !(limit == null))
+                        if ((since != null) && (limit != null))
                         {
                             Int64? maxExpectedTs = (since + ((limit * durationMs)));
                             assert((barTs <= maxExpectedTs), ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than requested since + limit * duration (") + ((object)maxExpectedTs).ToString()) + ")") + (logText)));

@@ -1274,7 +1274,7 @@ public partial class btcmarkets : Exchange
             currency = this.safeString(market, "base");
             cost = this.amountToPrecision(symbol, amount);
         }
-        object rate = this.safeValue(market, takerOrMaker);
+        double? rate = this.safeNumber(market, takerOrMaker);
         string? rateCost = Precise.stringMul(this.numberToString(rate), cost);
         string? feeCost = this.feeToPrecision(symbol, rateCost);
         if ((feeCost == null))

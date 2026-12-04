@@ -74,8 +74,8 @@ public partial class testMainClass : BaseTest
                 ids[(string)code] = (currency.ContainsKey("id") ? currency["id"] : null);
             } else
             {
-                bool isDifferent = !isEqual((ids != null && code is string gvKey0 && ids.ContainsKey(gvKey0) ? ids[gvKey0] : null), (currency.ContainsKey("id") ? currency["id"] : null));
-                assert(!isDifferent, ((((((exchange.id + " fetchCurrencies() has different ids for the same code: ") + code) + " ") + (ids != null && code is string gvKey1 && ids.ContainsKey(gvKey1) ? ids[gvKey1] : null)) + " ") + (currency.ContainsKey("id") ? currency["id"] : null)));
+                bool isDifferent = !object.Equals((ids != null && code is string gvKey1 && ids.ContainsKey(gvKey1) ? ids[gvKey1] : null), (currency.ContainsKey("id") ? currency["id"] : null));
+                assert(!isDifferent, ((((((exchange.id + " fetchCurrencies() has different ids for the same code: ") + code) + " ") + (ids != null && code is string gvKey2 && ids.ContainsKey(gvKey2) ? ids[gvKey2] : null)) + " ") + (currency.ContainsKey("id") ? currency["id"] : null)));
             }
         }
         return true;

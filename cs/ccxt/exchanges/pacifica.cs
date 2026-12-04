@@ -1179,7 +1179,7 @@ public partial class pacifica : Exchange
     {
         refresh ??= false;
         parameters ??= new Dictionary<string, object>();
-        object settings = this.handleOption("loadAccountSettings", "settings");
+        IDictionary<string, object> settings = this.handleOptionDict("loadAccountSettings", "settings");
         if (((settings == null)) || (refresh == true))
         {
             this.options["settings"] = this.createSafeDictionary();
@@ -1885,7 +1885,7 @@ public partial class pacifica : Exchange
         {
             operationType = "create_market_order";
             sigPayload["reduce_only"] = reduceOnly;
-            object defaultSlippage = this.handleOption("createOrder", "defaultSlippage", "0.5");
+            string? defaultSlippage = this.handleOptionString("createOrder", "defaultSlippage", "0.5");
             string? slippage = this.safeString2(parameters, "slippage", "slippage_percent", defaultSlippage);
             sigPayload["slippage_percent"] = slippage;
         } else if ((isTakeProfitOrder || isStopLossOrder) && ((price == null)))
@@ -1992,7 +1992,7 @@ public partial class pacifica : Exchange
         //  Cancel (Only common (limit) orders)
         //
         int lenActions = (actions?.Count ?? 0);
-        object maxLenOption = this.handleOption("batchOrdersRequest", "batchOrdersMax");
+        Int64? maxLenOption = this.handleOptionInteger("batchOrdersRequest", "batchOrdersMax");
         if ((maxLenOption != null))
         {
             Int64? maxLen = this.parseToInt(maxLenOption);
@@ -4259,7 +4259,7 @@ public partial class pacifica : Exchange
         {
             if (!(this.handleOption(method, "apiKey") == null))
             {
-                object costWithKey = this.handleOption(method, "maxCostHugeWithApiKey", 3);
+                Int64? costWithKey = this.handleOptionInteger(method, "maxCostHugeWithApiKey", 3);
                 return costWithKey;
             }
         }

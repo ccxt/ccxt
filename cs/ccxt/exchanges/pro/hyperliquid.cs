@@ -90,7 +90,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> wrapped = this.wrapAsPostAction(ordersRequest);
         IDictionary<string, object> request = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string? requestId = this.safeString(wrapped, "requestId");
-        object response = await this.watch(url, requestId, request, requestId);
+        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, requestId, request, requestId);
         IDictionary<string, object> responseOjb = this.safeDict(response, "response", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(responseOjb, "data", new Dictionary<string, object>() {});
         List<object> statuses = this.safeList(data, "statuses", new List<object>() {});
@@ -174,7 +174,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> wrapped = this.wrapAsPostAction(postRequest);
         IDictionary<string, object> request = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string? requestId = this.safeString(wrapped, "requestId");
-        object response = await this.watch(url, requestId, request, requestId);
+        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, requestId, request, requestId);
         // response is the same as in this.editOrder
         IDictionary<string, object> responseObject = this.safeDict(response, "response", new Dictionary<string, object>() {});
         IDictionary<string, object> dataObject = this.safeDict(responseObject, "data", new Dictionary<string, object>() {});
@@ -209,7 +209,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> wrapped = this.wrapAsPostAction(request);
         IDictionary<string, object> wsRequest = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string? requestId = this.safeString(wrapped, "requestId");
-        object response = await this.watch(url, requestId, wsRequest, requestId);
+        IDictionary<string, object> response = await this.watch<IDictionary<string, object>>(url, requestId, wsRequest, requestId);
         IDictionary<string, object> responseObj = this.safeDict(response, "response", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(responseObj, "data", new Dictionary<string, object>() {});
         List<object> statuses = this.safeList(data, "statuses", new List<object>() {});
@@ -413,7 +413,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         await this.waitForPendingUnsubscribe(url, messageHash);
-        object ticker = await this.watch(url, messageHash, message, messageHash);
+        Dictionary<string, object> ticker = await this.watch<Dictionary<string, object>>(url, messageHash, message, messageHash);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1740,7 +1740,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         var client = this.client(url);
         this.setPositionsCache(client, symbolsNormalized);
         ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.positions);
-        object newPositions = await this.watch(url, messageHash, message, topic);
+        IList<object> newPositions = await this.watch<IList<object>>(url, messageHash, message, topic);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -2031,7 +2031,7 @@ public partial class hyperliquid : ccxt.hyperliquid
                 // the requested state is already reached, so the unWatch call resolves through the
                 // regular unsubscription handler, the subscription is echoed only inside the text
                 int subscriptionStart = (ret_msg?.IndexOf("{", StringComparison.Ordinal) ?? -1);
-                object subscription = JsonHelper.Deserialize(((ret_msg == null) ? null : ret_msg.Substring(Math.Max(Math.Min((subscriptionStart < 0 ? ret_msg.Length + (subscriptionStart) : subscriptionStart), ret_msg.Length), 0))));
+                Dictionary<string, object> subscription = JsonHelper.DeserializeDict(((ret_msg == null) ? null : ret_msg.Substring(Math.Max(Math.Min((subscriptionStart < 0 ? ret_msg.Length + (subscriptionStart) : subscriptionStart), ret_msg.Length), 0))));
                 if ((subscription != null))
                 {
                     this.handleUnsubscription(client, subscription);

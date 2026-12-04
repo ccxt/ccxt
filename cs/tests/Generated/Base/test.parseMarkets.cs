@@ -33,6 +33,6 @@ public partial class BaseTest
             IList<object> parsedMarkets = exchange.parseMarkets(markets);
             Assert(((parsedMarkets?.Count ?? 0) == 2), "Expected 3 parsed markets");
             IDictionary<string, object> firstMarket = exchange.safeDict(parsedMarkets, 0);
-            Assert((firstMarket != null) && isEqual((firstMarket != null && firstMarket.ContainsKey("base") ? firstMarket["base"] : null), "BTC"), "Expected BTC as base for the first market");
+            Assert((firstMarket != null) && ((firstMarket != null && firstMarket.ContainsKey("base") ? firstMarket["base"] : null) is "BTC"), "Expected BTC as base for the first market");
         }
 }

@@ -1036,8 +1036,8 @@ public partial class polymarket : ccxt.polymarket
         var client = this.client(url);
         this.setBalanceCache(client);
         bool fetchBalanceSnapshot = ((bool)this.handleOption("watchBalance", "fetchBalanceSnapshot", true));
-        object awaitBalanceSnapshot = this.handleOption("watchBalance", "awaitBalanceSnapshot", true);
-        if (((fetchBalanceSnapshot == true)) && ((awaitBalanceSnapshot is true)) && !((this.balance != null && this.balance.ContainsKey("info"))))
+        bool? awaitBalanceSnapshot = this.handleOptionBool("watchBalance", "awaitBalanceSnapshot", true);
+        if (((fetchBalanceSnapshot == true)) && ((awaitBalanceSnapshot == true)) && !((this.balance != null && this.balance.ContainsKey("info"))))
         {
             // the portfolio channel pushes one snapshot at subscribe time and
             // then only on changes, so the first call hydrates over rest

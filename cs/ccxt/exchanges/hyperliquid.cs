@@ -413,7 +413,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "exchangeStatus" },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "status": "ok"
@@ -436,7 +436,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "exchangeStatus" },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         // { specialStatuses: null, time: '1764617438643' }
         //
@@ -461,7 +461,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "spotMeta" },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     [
         //         {
@@ -590,7 +590,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<List<ccxt.MarketInterface>> FetchHip3Markets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object fetchDexesResponse = await this.publicPostInfo(new Dictionary<string, object>() {
+        List<object> fetchDexesResponse = await this.callAsync<List<object>>("publicPostInfo", new Dictionary<string, object>() {
             { "type", "perpDexs" },
         });
         List<object> fetchDexes = this.infoList(fetchDexesResponse);
@@ -755,7 +755,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "metaAndAssetCtxs" },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     [
         //         {
@@ -871,7 +871,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "spotMetaAndAssetCtxs" },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, parameters));
         //
         // [
         //     {
@@ -1217,7 +1217,7 @@ public partial class hyperliquid : Exchange
             { "type", isSpot ? "spotClearinghouseState" : "clearinghouseState" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsValue));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsValue));
         //
         //     {
         //         "assetPositions": [],
@@ -1319,7 +1319,7 @@ public partial class hyperliquid : Exchange
             { "type", "l2Book" },
             { "coin", (this.safeBool(market, "swap", false) == true) ? this.safeString(market, "baseName") : (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "coin": "ETH",
@@ -1465,7 +1465,7 @@ public partial class hyperliquid : Exchange
         IDictionary<string, object> paramsMethod = this.safeDict(this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs"), 1, new Dictionary<string, object>() {});
         if (method == "predictedFundings")
         {
-            object predictedResponse = await this.publicPostInfo(this.extend(new Dictionary<string, object>() {
+            List<object> predictedResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(new Dictionary<string, object>() {
                 { "type", "predictedFundings" },
             }, paramsMethod));
             //
@@ -1508,7 +1508,7 @@ public partial class hyperliquid : Exchange
         {
             request["dex"] = dexName;
         }
-        object response = await this.publicPostInfo(this.extend(request, paramsMethod));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsMethod));
         //
         //     [
         //         {
@@ -1732,7 +1732,7 @@ public partial class hyperliquid : Exchange
             { "type", "candleSnapshot" },
             { "req", req },
         };
-        object candlesResponse = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> candlesResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> candles = this.infoList(candlesResponse);
         //
         //     [
@@ -1820,7 +1820,7 @@ public partial class hyperliquid : Exchange
         {
             request["endTime"] = until;
         }
-        object fillsResponse = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> fillsResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> fills = this.infoList(fillsResponse);
         //
         //     [
@@ -2063,7 +2063,7 @@ public partial class hyperliquid : Exchange
         return this.signUserSignedAction(messageTypes, message);
     }
 
-    public virtual object buildWithdrawSig(IDictionary<string, object> message)
+    public virtual Dictionary<string, object> buildWithdrawSig(IDictionary<string, object> message)
     {
         Dictionary<string, object> messageTypes = new Dictionary<string, object>() {
             { "HyperliquidTransaction:Withdraw", new List<object>() {new Dictionary<string, object>() {
@@ -3759,7 +3759,7 @@ public partial class hyperliquid : Exchange
         {
             request["endTime"] = until;
         }
-        object fundingsResponse = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> fundingsResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> fundings = this.infoList(fundingsResponse);
         //
         //     [
@@ -3843,7 +3843,7 @@ public partial class hyperliquid : Exchange
                 request["dex"] = dexName;
             }
         }
-        object rawOrdersResponse = await this.publicPostInfo(this.extend(request, paramsMethod));
+        List<object> rawOrdersResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsMethod));
         List<object> rawOrders = this.infoList(rawOrdersResponse);
         //
         //     [
@@ -3979,7 +3979,7 @@ public partial class hyperliquid : Exchange
                 request["dex"] = dexName;
             }
         }
-        object historicalOrdersResponse = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> historicalOrdersResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         List<object> historicalOrders = this.infoList(historicalOrdersResponse);
         //
         //     [
@@ -4071,7 +4071,7 @@ public partial class hyperliquid : Exchange
             bool isClientOrderId = id.Length >= 34;
             request["oid"] = isClientOrderId ? id : this.parseToNumeric(id);
         }
-        object response = await this.publicPostInfo(this.extend(request, params2));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, params2));
         //
         //     {
         //         "order": {
@@ -4385,7 +4385,7 @@ public partial class hyperliquid : Exchange
         {
             request["endTime"] = until;
         }
-        object myFillsResponse = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> myFillsResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> myFills = this.infoList(myFillsResponse);
         //
         //     [
@@ -4559,7 +4559,7 @@ public partial class hyperliquid : Exchange
         {
             request["endTime"] = until;
         }
-        object infoResponse = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> infoResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> response = this.infoList(infoResponse);
         //
         //     [
@@ -4712,7 +4712,7 @@ public partial class hyperliquid : Exchange
         {
             request["dex"] = dexName;
         }
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     {
         //         "assetPositions": [
@@ -4957,7 +4957,7 @@ public partial class hyperliquid : Exchange
         {
             request["dex"] = dexName;
         }
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "universe": [
@@ -5093,7 +5093,7 @@ public partial class hyperliquid : Exchange
             { "user", userAddress },
             { "coin", this.safeString(market, "baseName") },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     {
         //         "user": "0xa15099a30bbf2e68942d6f4c43d70d04faeab0a0",
@@ -5562,7 +5562,7 @@ public partial class hyperliquid : Exchange
         string? vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64? nonce = this.incrementingNonce();
         Dictionary<string, object> action = new Dictionary<string, object>() {};
-        object sig = null;
+        Dictionary<string, object> sig = null;
         if ((vaultAddress != null))
         {
             action = new Dictionary<string, object>() {
@@ -5682,7 +5682,7 @@ public partial class hyperliquid : Exchange
             { "type", "userFees" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     {
         //         "dailyUserVlm": [
@@ -5811,7 +5811,7 @@ public partial class hyperliquid : Exchange
             request["endTime"] = until;
             params2 = this.omit(params2, new List<object>() {"until"});
         }
-        object response = await this.publicPostInfo(this.extend(request, params2));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, params2));
         //
         // [
         //     {
@@ -5926,7 +5926,7 @@ public partial class hyperliquid : Exchange
             request["endTime"] = until;
             params2 = this.omit(params2, new List<object>() {"until"});
         }
-        object depositLedgerResponse = await this.publicPostInfo(this.extend(request, params2));
+        List<object> depositLedgerResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, params2));
         List<object> depositLedger = this.infoList(depositLedgerResponse);
         //
         // [
@@ -6006,7 +6006,7 @@ public partial class hyperliquid : Exchange
             request["endTime"] = until;
             params2 = this.omit(params2, new List<object>() {"until"});
         }
-        object withdrawalLedgerResponse = await this.publicPostInfo(this.extend(request, params2));
+        List<object> withdrawalLedgerResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, params2));
         List<object> withdrawalLedger = this.infoList(withdrawalLedgerResponse);
         //
         // [
@@ -6172,7 +6172,7 @@ public partial class hyperliquid : Exchange
         {
             request["endTime"] = until;
         }
-        object fundingResponse = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> fundingResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> response = this.infoList(fundingResponse);
         //
         // [
@@ -6684,7 +6684,7 @@ public partial class hyperliquid : Exchange
             { "type", "approvedBuilders" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
         //
@@ -6711,14 +6711,14 @@ public partial class hyperliquid : Exchange
      * @param {string} [params.user] a user address, when provided the response includes the state of that user as a follower of the vault
      * @returns {object} the vault details as returned by the exchange
      */
-    public async virtual Task<object> fetchVaultDetails(string vaultAddress, IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, object>> fetchVaultDetails(string vaultAddress, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "vaultDetails" },
             { "vaultAddress", vaultAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "name": "Test",
@@ -6762,7 +6762,7 @@ public partial class hyperliquid : Exchange
             { "type", "delegations" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     [
         //         {
@@ -6784,7 +6784,7 @@ public partial class hyperliquid : Exchange
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object} the staking summary as returned by the exchange
      */
-    public async virtual Task<object> fetchStakingSummary(IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, object>> fetchStakingSummary(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? userAddress = this.safeString(this.handlePublicAddress("fetchStakingSummary", parameters), 0);
@@ -6793,7 +6793,7 @@ public partial class hyperliquid : Exchange
             { "type", "delegatorSummary" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     {
         //         "delegated": "12060.16529862",
@@ -6823,7 +6823,7 @@ public partial class hyperliquid : Exchange
             { "type", "delegatorHistory" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     [
         //         {
@@ -6860,7 +6860,7 @@ public partial class hyperliquid : Exchange
             { "type", "delegatorRewards" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     [
         //         {
@@ -6892,7 +6892,7 @@ public partial class hyperliquid : Exchange
             { "type", "subAccounts" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     [
         //         {
@@ -6952,7 +6952,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", "allBorrowLendReserveStates" },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     [
         //         [
@@ -7006,7 +7006,7 @@ public partial class hyperliquid : Exchange
             { "type", "borrowLendReserveState" },
             { "token", this.parseToInt((currency.ContainsKey("id") ? currency["id"] : null)) },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "borrowYearlyRate": "0.05",
@@ -7106,7 +7106,7 @@ public partial class hyperliquid : Exchange
             { "type", "borrowLendUserState" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     {
         //         "tokenToState": [
@@ -7438,7 +7438,7 @@ public partial class hyperliquid : Exchange
      */
     public virtual List<object> infoList(object response)
     {
-        object result = new List<object>() {};
+        IList<object> result = new List<object>() {};
         if ((response is IList<object> hxList311081))
         {
             result = hxList311081;

@@ -3527,12 +3527,12 @@ public partial class htx : Exchange
         string? symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeIntegerN(trade, new List<object>() {"ts", "created-at", "created_at", "create_date", "created_time"});
         string? order = this.safeString2(trade, "order-id", "order_id");
-        object side = this.safeString2(trade, "direction", "side");
+        string? side = this.safeString2(trade, "direction", "side");
         string? rawType = this.safeString(trade, "type");
-        object type = this.safeString(trade, "type");
+        string? type = this.safeString(trade, "type");
         if (((rawType != null)) && (rawType.IndexOf("-", StringComparison.Ordinal) >= 0))
         {
-            List<object> typeParts = rawType.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
+            List<string> typeParts = rawType.Split(new [] {"-"}, StringSplitOptions.None).ToList();
             side = (typeParts != null && 0 < typeParts.Count ? typeParts[0] : null);
             type = (typeParts != null && 1 < typeParts.Count ? typeParts[1] : null);
         }
@@ -4704,7 +4704,7 @@ public partial class htx : Exchange
             { "info", response },
         };
         List<object> dataRows = this.safeList(response, "data", new List<object>() {});
-        object data = this.safeValue(response, "data");
+        IDictionary<string, object> data = this.safeDict(response, "data");
         if ((isMultiAssetMode == true) || (linear && (swap || future)))
         {
             List<object> details = this.safeList(data, "details", new List<object>() {});
@@ -6870,7 +6870,26 @@ public partial class htx : Exchange
         IDictionary<string, object> result = null;
         if ((this.safeBool(market, "spot", false) == true))
         {
-            return this.safeOrder(new Dictionary<string, object>() {                 { "info", response },                 { "id", this.safeString(response, "data") },                 { "timestamp", null },                 { "datetime", null },                 { "lastTradeTimestamp", null },                 { "status", null },                 { "symbol", null },                 { "type", type },                 { "side", side },                 { "price", price },                 { "amount", amount },                 { "filled", null },                 { "remaining", null },                 { "cost", null },                 { "trades", null },                 { "fee", null },                 { "clientOrderId", null },                 { "average", null },             }, market);
+            return this.safeOrder(new Dictionary<string, object>() {
+                { "info", response },
+                { "id", this.safeString(response, "data") },
+                { "timestamp", null },
+                { "datetime", null },
+                { "lastTradeTimestamp", null },
+                { "status", null },
+                { "symbol", null },
+                { "type", type },
+                { "side", side },
+                { "price", price },
+                { "amount", amount },
+                { "filled", null },
+                { "remaining", null },
+                { "cost", null },
+                { "trades", null },
+                { "fee", null },
+                { "clientOrderId", null },
+                { "average", null },
+            }, market);
         } else if ((this.safeBool(market, "linear", false) == true))
         {
             if (isTrigger || isTrailingPercentOrder || isStopLossTriggerOrder || isTakeProfitTriggerOrder)
@@ -6963,7 +6982,7 @@ public partial class htx : Exchange
                 }
             }
             market = this.market(symbol);
-            object orderRequest = null;
+            Dictionary<string, object> orderRequest = null;
             if ((this.safeBool(market, "spot", false) == true))
             {
                 orderRequest = await this.CreateSpotOrderRequest(marketId, type, side, amount, price, orderParams);
@@ -7832,9 +7851,9 @@ public partial class htx : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        (string?, object) networkCodeparamsOmitedVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsOmitedVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsOmitedVariable.Item1;
-        IDictionary<string, object> paramsOmited = ((IDictionary<string, object>)networkCodeparamsOmitedVariable.Item2);
+        IDictionary<string, object> paramsOmited = (networkCodeparamsOmitedVariable.Item2);
         ccxt.DepositAddresses indexedAddresses = await this.FetchDepositAddressesByNetwork(code, paramsOmited);
         string? selectedNetworkCode = this.selectNetworkKeyFromNetworks(this.safeString(currency, "code", ""), networkCode, indexedAddresses.depositAddresses, true);
         return ((selectedNetworkCode) is string _dk7834 && indexedAddresses.depositAddresses != null && indexedAddresses.depositAddresses.TryGetValue(_dk7834, out var _dv7834) ? _dv7834 : default(ccxt.DepositAddress));
@@ -8167,9 +8186,9 @@ public partial class htx : Exchange
         {
             request["addr-tag"] = tagValue; // only for XRP?
         }
-        (string?, object) networkCodeparamsNetworkVariable = this.handleNetworkCodeAndParams(paramsTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkVariable = this.handleNetworkCodeAndParams(paramsTag);
         string? networkCode = networkCodeparamsNetworkVariable.Item1;
-        IDictionary<string, object> paramsNetwork = ((IDictionary<string, object>)networkCodeparamsNetworkVariable.Item2);
+        IDictionary<string, object> paramsNetwork = (networkCodeparamsNetworkVariable.Item2);
         if ((networkCode != null))
         {
             request["chain"] = this.networkCodeToId(networkCode, code);
@@ -8651,7 +8670,7 @@ public partial class htx : Exchange
         {
             throw new NotSupported ((this.id + " fetchFundingRateHistory() supports inverse and linear swaps only")) ;
         }
-        object data = this.safeValue(response, "data");
+        IDictionary<string, object> data = this.safeDict(response, "data");
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         if ((this.safeBool(market, "linear", false) == true))
         {

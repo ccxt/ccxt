@@ -3012,8 +3012,8 @@ public partial class kalshi : PredictionExchange
         // aggregate volume/liquidity from the markets and derive the creation time so sort works;
         // kalshi event payloads carry no status/end_date_iso/resolved of their own, so active,
         // resolved and the resolution deadline are aggregated from the child markets too
-        object totalVolume = 0;
-        object totalLiquidity = 0;
+        double totalVolume = 0;
+        double totalLiquidity = 0;
         // seeded from the first market, which the loop re-reads, so the min/max stays the same
         IDictionary<string, object> firstMarket = this.safeDict(rawMarkets, 0, new Dictionary<string, object>() {});
         Int64? earliestCreated = this.parse8601(this.safeString(firstMarket, "open_time"));

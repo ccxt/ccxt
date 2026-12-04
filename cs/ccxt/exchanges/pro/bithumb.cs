@@ -187,7 +187,7 @@ public partial class bithumb : ccxt.bithumb
         {
             message = this.extend(message, paramsOmitted);
         }
-        object newTicker = await this.watchMultiple(url, messageHashes, message, messageHashes);
+        Dictionary<string, object> newTicker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, message, messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -870,7 +870,7 @@ public partial class bithumb : ccxt.bithumb
         List<object> request = this.buildGen2SubscriptionRequest(messageHash, new Dictionary<string, object>() {
             { "type", messageHash },
         });
-        object balance = await this.watch(url, messageHash, request, messageHash);
+        Dictionary<string, object> balance = await this.watch<Dictionary<string, object>>(url, messageHash, request, messageHash);
         return ccxt.BaseExchange.ToBalances(balance);
     }
 

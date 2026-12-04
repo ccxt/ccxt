@@ -251,7 +251,7 @@ public partial class derive : ccxt.derive
             { "id", requestId },
             { "method", "subscribe" },
         };
-        object ticker = await this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscription);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.extend(request, parameters), messageHashes, subscription);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};

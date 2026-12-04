@@ -5804,7 +5804,7 @@ public partial class binance : Exchange
         isPortfolioMargin = isPortfolioMarginparamsSubTypeVariable.Item1;
         paramsSubType = isPortfolioMarginparamsSubTypeVariable.Item2;
         string? marginMode = null;
-        object query = null;
+        IDictionary<string, object> query = null;
         (string?, IDictionary<string, object>) marginModequeryVariable = this.handleMarginModeAndParams("fetchBalance", paramsSubType);
         marginMode = marginModequeryVariable.Item1;
         query = marginModequeryVariable.Item2;
@@ -7698,7 +7698,7 @@ public partial class binance : Exchange
             if ((quoteOrderQty == true))
             {
                 string? quoteOrderQtyNew = this.safeString2(parameters, "quoteOrderQty", "cost");
-                object precision = this.safeValue((market.ContainsKey("precision") ? market["precision"] : null), "price");
+                double? precision = this.safeNumber((market.ContainsKey("precision") ? market["precision"] : null), "price");
                 if ((quoteOrderQtyNew != null))
                 {
                     request["quoteOrderQty"] = this.decimalToPrecision(quoteOrderQtyNew, TRUNCATE, precision, this.precisionMode);
@@ -9736,8 +9736,8 @@ public partial class binance : Exchange
         IDictionary<string, object> paramsStp = (selfTradePreventionparamsStpVariable.Item2);
         if ((selfTradePrevention != null))
         {
-            object warnOnStpForInverse = this.handleOption("createOrder", "warnOnSTPForInverse");
-            if ((this.safeBool(market, "inverse", false) == true) && ((warnOnStpForInverse is true)))
+            bool? warnOnStpForInverse = this.handleOptionBool("createOrder", "warnOnSTPForInverse");
+            if ((this.safeBool(market, "inverse", false) == true) && ((warnOnStpForInverse == true)))
             {
                 throw new NotSupported ((this.id + " createOrder() selfTradePrevention is not supported for inverse markets. selfTradePrevention for inverse markets is taken from linear market. To disable this warning set the .options[\"createOrder\"][\"warnOnSTPForInverse\"] to false.")) ;
             }
@@ -12626,7 +12626,7 @@ public partial class binance : Exchange
                 defaultTo = "spot";
             }
             string? toAccount = this.safeString(paramsOmitted, "toAccount", defaultTo);
-            object type = this.safeString(paramsOmitted, "type");
+            string? type = this.safeString(paramsOmitted, "type");
             IDictionary<string, object> accountsByType = this.safeDict(this.options, "accountsByType", new Dictionary<string, object>() {});
             string? fromId = this.safeString(accountsByType, fromAccount);
             string? toId = this.safeString(accountsByType, toAccount);
@@ -12694,9 +12694,9 @@ public partial class binance : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "coin", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             request["network"] = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
@@ -13054,9 +13054,9 @@ public partial class binance : Exchange
         {
             request["addressTag"] = tagWithdrawTag;
         }
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             request["network"] = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
@@ -13336,7 +13336,7 @@ public partial class binance : Exchange
             List<object> symbols = new List<object>(markets.Keys);
             Dictionary<string, object> linearFees = new Dictionary<string, object>() {};
             Int64? feeTier = this.safeInteger(response, "feeTier");
-            object feeTiers = this.safeValue(this.safeValue(this.safeValue(this.fees, "linear"), "trading"), "tiers");
+            IDictionary<string, object> feeTiers = this.safeDict(this.safeValue(this.safeValue(this.fees, "linear"), "trading"), "tiers");
             double? maker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "maker"), feeTier), 1);
             double? taker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "taker"), feeTier), 1);
             for (int i = 0; i < symbols.Count; i++)
@@ -13375,7 +13375,7 @@ public partial class binance : Exchange
             List<object> symbols = new List<object>(markets.Keys);
             Dictionary<string, object> inverseFees = new Dictionary<string, object>() {};
             Int64? feeTier = this.safeInteger(response, "feeTier");
-            object feeTiers = this.safeValue(this.safeValue(this.safeValue(this.fees, "inverse"), "trading"), "tiers");
+            IDictionary<string, object> feeTiers = this.safeDict(this.safeValue(this.safeValue(this.fees, "inverse"), "trading"), "tiers");
             double? maker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "maker"), feeTier), 1);
             double? taker = this.safeNumber(this.safeValue(this.safeValue(feeTiers, "taker"), feeTier), 1);
             for (int i = 0; i < symbols.Count; i++)
@@ -17744,7 +17744,7 @@ public partial class binance : Exchange
         Dictionary<string, object> tradingLimits = new Dictionary<string, object>() {};
         for (int i = 0; i < (markets?.Count ?? 0); i++)
         {
-            object market = this.safeValue(markets, i);
+            IDictionary<string, object> market = this.safeDict(markets, i);
             string? symbol = this.safeString(market, "symbol");
             if ((market == null))
             {

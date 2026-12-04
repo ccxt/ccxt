@@ -418,7 +418,7 @@ public partial class blofin : ccxt.blofin
             });
         }
         Dictionary<string, object> request = this.getSubscriptionRequest(args);
-        object ticker = await this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};

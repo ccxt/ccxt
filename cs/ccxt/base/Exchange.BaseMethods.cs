@@ -2399,9 +2399,9 @@ public partial class BaseExchange
         {
             orderDict = new Dictionary<string, object>() {};
         }
-        object amount = this.omitZero(this.safeString(orderDict, "amount"));
+        string? amount = this.omitZero(this.safeString(orderDict, "amount"));
         string? remaining = this.safeString(orderDict, "remaining");
-        object filled = this.safeString(orderDict, "filled");
+        string? filled = this.safeString(orderDict, "filled");
         string? cost = this.safeString(orderDict, "cost");
         string? average = ((string)this.omitZero(this.safeString(orderDict, "average")));
         string? price = ((string)this.omitZero(this.safeString(orderDict, "price")));
@@ -2412,7 +2412,7 @@ public partial class BaseExchange
         bool parseFilled = ((filled == null));
         bool parseCost = ((cost == null));
         bool parseLastTradeTimeTimestamp = ((lastTradeTimeTimestamp == null));
-        object fee = this.safeValue(orderDict, "fee");
+        IDictionary<string, object> fee = this.safeDict(orderDict, "fee");
         bool parseFee = ((fee == null));
         bool parseFees = (this.safeValue(orderDict, "fees") == null);
         bool parseSymbol = (symbol == null);
@@ -2510,7 +2510,7 @@ public partial class BaseExchange
                             }
                         } else
                         {
-                            object tradeFee = this.safeValue(trade, "fee");
+                            IDictionary<string, object> tradeFee = this.safeDict(trade, "fee");
                             if ((tradeFee != null))
                             {
                                 tradeFeeCopies.Add(this.extend(new Dictionary<string, object>() {}, tradeFee));
@@ -2665,7 +2665,7 @@ public partial class BaseExchange
         }
         trades = numericTrades;
         string? timeInForce = this.safeString(orderDict, "timeInForce");
-        object postOnly = this.safeValue(orderDict, "postOnly");
+        bool? postOnly = this.safeBool(orderDict, "postOnly");
         // timeInForceHandling
         if ((timeInForce == null))
         {
@@ -2674,7 +2674,7 @@ public partial class BaseExchange
                 timeInForce = "IOC";
             }
             // allow postOnly override
-            if ((postOnly is true))
+            if ((postOnly == true))
             {
                 timeInForce = "PO";
             }
@@ -3417,7 +3417,7 @@ public partial class BaseExchange
 
     public async virtual Task<object> fetchWebEndpoint<T>(string method, WebApiEndpoint<T> endpointMethod, object returnAsJson, string? startRegex = null, string? endRegex = null)
     {
-        object options = this.safeValue(this.options, method, new Dictionary<string, object>() {});
+        IDictionary<string, object> options = this.safeDict(this.options, method, new Dictionary<string, object>() {});
         bool? muteOnFailure = this.safeBool(options, "webApiMuteFailure", true);
         try
         {
@@ -3795,40 +3795,40 @@ public partial class BaseExchange
         return this.safeString(this.networkAliases, networkCode, networkCode);
     }
 
-    public virtual (string?, object) handleNetworkCodeAndParams(object parameters)
+    public virtual (string?, IDictionary<string, object>) handleNetworkCodeAndParams(IDictionary<string, object> parameters)
     {
         string? networkCodeInParams = this.safeString2(parameters, "networkCode", "network");
-        object paramsOmitted = ((networkCodeInParams != null)) ? this.omit(parameters, new List<object>() {"networkCode", "network"}) : parameters;
+        IDictionary<string, object> paramsOmitted = ((networkCodeInParams != null)) ? this.omit(parameters, new List<object>() {"networkCode", "network"}) : parameters;
         // if it was not defined by user, we should not set it from 'defaultNetworks', because handleNetworkCodeAndParams is for only request-side and thus we do not fill it with anything. We can only use 'defaultNetworks' after parsing response-side
         return (networkCodeInParams, paramsOmitted);
     }
 
-    public virtual string? selectNetworkKeyFromNetworks(object currencyCode, object networkCode, IDictionary<string, object> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null)
+    public virtual string? selectNetworkKeyFromNetworks(object currencyCode, string? networkCode, IDictionary<string, object> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null)
     {
         // this method is used against raw & unparse network entries, which are just indexed by network id
         isIndexedByUnifiedNetworkCode ??= false;
-        object chosenNetworkId = null;
+        string? chosenNetworkId = null;
         List<object> availableNetworkIds = new List<object>(indexedNetworkEntries.Keys);
         int responseNetworksLength = availableNetworkIds.Count;
         if ((networkCode != null))
         {
             if ((responseNetworksLength == 0))
             {
-                throw new NotSupported ((string)((((this.id + " - ") + (networkCode)) + " network did not return any result for ") + (currencyCode))) ;
+                throw new NotSupported ((string)((((this.id + " - ") + networkCode) + " network did not return any result for ") + (currencyCode))) ;
             } else
             {
                 // if networkCode was provided by user, we should check it after response, as the referenced exchange doesn't support network-code during request
-                object networkIdOrCode = isIndexedByUnifiedNetworkCode == true ? networkCode : this.networkCodeToId(networkCode, currencyCode);
+                string? networkIdOrCode = isIndexedByUnifiedNetworkCode == true ? networkCode : this.networkCodeToId(networkCode, currencyCode);
                 if ((networkIdOrCode == null))
                 {
-                    throw new NotSupported ((string)((((this.id + " - ") + (networkCode)) + " network was not found for ") + (currencyCode))) ;
+                    throw new NotSupported ((string)((((this.id + " - ") + networkCode) + " network was not found for ") + (currencyCode))) ;
                 }
-                if ((indexedNetworkEntries != null && networkIdOrCode is string inOpKey2 && indexedNetworkEntries.ContainsKey(inOpKey2)))
+                if ((indexedNetworkEntries != null && networkIdOrCode != null && indexedNetworkEntries.ContainsKey(networkIdOrCode)))
                 {
                     chosenNetworkId = networkIdOrCode;
                 } else
                 {
-                    throw new NotSupported ((string)((((((this.id + " - ") + (networkIdOrCode)) + " network was not found for ") + (currencyCode)) + ", use one of ") + String.Join(", ", availableNetworkIds.ToArray()))) ;
+                    throw new NotSupported ((string)((((((this.id + " - ") + networkIdOrCode) + " network was not found for ") + (currencyCode)) + ", use one of ") + String.Join(", ", availableNetworkIds.ToArray()))) ;
                 }
             }
         } else
@@ -3852,7 +3852,7 @@ public partial class BaseExchange
                 throw new NotSupported (((this.id + " - can not determine the default network, please pass param[\"network\"] one from : ") + String.Join(", ", availableNetworkIds.ToArray()))) ;
             }
         }
-        return ((string?)((object)(chosenNetworkId)));
+        return chosenNetworkId;
     }
 
     public virtual double? safeNumber2(object dictionary, object key1, object key2, object d = null)
@@ -4376,8 +4376,8 @@ public partial class BaseExchange
                 }
             }
             // 5. marginRatio = maintenanceMargin / collateral
-            object marginRatio = this.safeValue(position, "marginRatio");
-            if (((marginRatio == null)) && ((maintenanceMarginString != null)) && ((collateralString != null)))
+            bool marginRatio = (this.safeValue(position, "marginRatio")) != null;
+            if ((!marginRatio) && ((maintenanceMarginString != null)) && ((collateralString != null)))
             {
                 if (Precise.stringGt(maintenanceMarginString, "0") && Precise.stringGt(collateralString, "0"))
                 {
@@ -4392,8 +4392,8 @@ public partial class BaseExchange
         //
         // PERCENTAGE
         //
-        object percentage = this.safeValue(position, "percentage");
-        if (((percentage == null)) && ((unrealizedPnlString != null)) && ((initialMarginString != null)))
+        bool percentage = (this.safeValue(position, "percentage")) != null;
+        if ((!percentage) && ((unrealizedPnlString != null)) && ((initialMarginString != null)))
         {
             // as it was done in all implementations ( aax, btcex, bybit, deribit, gate, kucoinfutures, phemex )
             string? percentageString = Precise.stringMul(Precise.stringDiv(unrealizedPnlString, initialMarginString, 4), "100");
@@ -4618,10 +4618,10 @@ public partial class BaseExchange
 
     /* eslint-disable no-unused-vars */
     /* eslint-enable no-unused-vars */
-    public virtual List<object> handleParamString2(object parameters, string paramName1, string paramName2, string? defaultValue = null)
+    public virtual List<object> handleParamString2(IDictionary<string, object> parameters, string paramName1, string paramName2, string? defaultValue = null)
     {
         string? value = this.safeString2(parameters, paramName1, paramName2, defaultValue);
-        object paramsOmitted = parameters;
+        IDictionary<string, object> paramsOmitted = parameters;
         if ((value != null))
         {
             paramsOmitted = this.omit(parameters, new List<object>() {paramName1, paramName2});
@@ -4629,10 +4629,10 @@ public partial class BaseExchange
         return new List<object>() {value, paramsOmitted};
     }
 
-    public virtual List<object> handleParamInteger(object parameters, string paramName, object defaultValue = null)
+    public virtual List<object> handleParamInteger(IDictionary<string, object> parameters, string paramName, object defaultValue = null)
     {
         Int64? value = this.safeInteger(parameters, paramName, defaultValue);
-        object paramsOmitted = parameters;
+        IDictionary<string, object> paramsOmitted = parameters;
         if ((value != null))
         {
             paramsOmitted = this.omit(parameters, paramName);
@@ -4640,10 +4640,10 @@ public partial class BaseExchange
         return new List<object>() {value, paramsOmitted};
     }
 
-    public virtual List<object> handleParamInteger2(object parameters, string paramName1, string paramName2, object defaultValue = null)
+    public virtual List<object> handleParamInteger2(IDictionary<string, object> parameters, string paramName1, string paramName2, object defaultValue = null)
     {
         Int64? value = this.safeInteger2(parameters, paramName1, paramName2, defaultValue);
-        object paramsOmitted = parameters;
+        IDictionary<string, object> paramsOmitted = parameters;
         if ((value != null))
         {
             paramsOmitted = this.omit(parameters, new List<object>() {paramName1, paramName2});
@@ -5062,7 +5062,7 @@ public partial class BaseExchange
         {
             return ccxt.BaseExchange.ToDict(currency);
         }
-        if (((currencyId != null)) && ((this.currencies_by_id != null)) && ((this.currencies_by_id != null && currencyId is string inOpKey3 && this.currencies_by_id.ContainsKey(inOpKey3))))
+        if (((currencyId != null)) && ((this.currencies_by_id != null)) && ((this.currencies_by_id != null && currencyId is string inOpKey2 && this.currencies_by_id.ContainsKey(inOpKey2))))
         {
             if (!((this.currencies_by_id != null && currencyId != null && this.currencies_by_id.ContainsKey((string)currencyId) ? this.currencies_by_id[(string)currencyId] : null) == null))
             {
@@ -5275,7 +5275,7 @@ public partial class BaseExchange
         {
             throw new ArgumentsRequired ((this.id + " getSupportedMapping() requires a key argument")) ;
         }
-        if ((key is string inOpKey4 && mapping.ContainsKey(inOpKey4)))
+        if ((key is string inOpKey3 && mapping.ContainsKey(inOpKey3)))
         {
             return ((string)((object)(this.safeString(mapping, key, key))));
         } else
@@ -5350,7 +5350,7 @@ public partial class BaseExchange
             string? callerMethodName = (string)callerMethodNameparamsCallerMethodNameVariable[0];
             var paramsCallerMethodName = callerMethodNameparamsCallerMethodNameVariable[1];
             // check if exchange has properties for this method
-            object exchangeWideMethodOptions = this.safeValue(this.options, callerMethodName);
+            IDictionary<string, object> exchangeWideMethodOptions = this.safeDict(this.options, callerMethodName);
             if ((exchangeWideMethodOptions != null))
             {
                 // check if the option is defined inside this method's props
@@ -6016,10 +6016,10 @@ public partial class BaseExchange
             throw new ExchangeError ((this.id + " markets not loaded")) ;
         }
         IDictionary<string, List<object>> marketsById = this.markets_by_id;
-        if ((markets != null && symbol is string inOpKey5 && markets.ContainsKey(inOpKey5)))
+        if ((markets != null && symbol is string inOpKey4 && markets.ContainsKey(inOpKey4)))
         {
             return ccxt.BaseExchange.ToDict((markets != null && symbol != null && markets.ContainsKey((string)symbol) ? markets[(string)symbol] : null));
-        } else if (((marketsById != null)) && ((marketsById != null && symbol is string inOpKey6 && marketsById.ContainsKey(inOpKey6))))
+        } else if (((marketsById != null)) && ((marketsById != null && symbol is string inOpKey5 && marketsById.ContainsKey(inOpKey5))))
         {
             List<object> marketsList = (marketsById != null && symbol != null && marketsById.ContainsKey((string)symbol) ? marketsById[(string)symbol] : null);
             string? defaultType = this.safeString2(this.options, "defaultType", "defaultSubType", "spot");
@@ -6143,12 +6143,12 @@ public partial class BaseExchange
             throw new ArgumentsRequired ((this.id + " currencyToPrecision() requires a code argument")) ;
         }
         object currency = (this.currenciesDict != null && code != null && this.currenciesDict.ContainsKey(code) ? this.currenciesDict[(string)code] : null);
-        object precision = this.safeValue(currency, "precision");
+        double? precision = this.safeNumber(currency, "precision");
         if ((networkCode != null))
         {
             IDictionary<string, object> networks = this.safeDict(currency, "networks", new Dictionary<string, object>() {});
             IDictionary<string, object> networkItem = this.safeDict(networks, networkCode, new Dictionary<string, object>() {});
-            precision = this.safeValue(networkItem, "precision", precision);
+            precision = this.safeNumber(networkItem, "precision", precision);
         }
         if ((precision == null))
         {
@@ -6570,7 +6570,7 @@ public partial class BaseExchange
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
-    public virtual List<object> handleTriggerPricesAndParams(object symbol, object parameters, bool? omitParams = null)
+    public virtual (string?, string?, string?, IDictionary<string, object>) handleTriggerPricesAndParams(object symbol, IDictionary<string, object> parameters, bool? omitParams = null)
     {
         //
         omitParams ??= true;
@@ -6608,8 +6608,8 @@ public partial class BaseExchange
             takeProfitPriceStr = this.priceToPrecision(((string)symbol), takeProfitPrice);
         }
         int keysToOmitLength = (keysToOmit?.Count ?? 0);
-        object paramsOmitted = (keysToOmitLength > 0) ? this.omit(parameters, keysToOmit) : parameters;
-        return new List<object>() {triggerPriceStr, stopLossPriceStr, takeProfitPriceStr, paramsOmitted};
+        IDictionary<string, object> paramsOmitted = (keysToOmitLength > 0) ? this.omit(parameters, keysToOmit) : parameters;
+        return (triggerPriceStr, stopLossPriceStr, takeProfitPriceStr, paramsOmitted);
     }
 
     public virtual List<object> handleTriggerDirectionAndParams(IDictionary<string, object> parameters, object exchangeSpecificKey = null, bool? allowEmpty = null)
@@ -6621,7 +6621,7 @@ public partial class BaseExchange
         */
         allowEmpty ??= false;
         string? triggerDirection = this.safeString(parameters, "triggerDirection");
-        bool exchangeSpecificDefined = ((exchangeSpecificKey != null)) && ((parameters != null && exchangeSpecificKey is string inOpKey7 && parameters.ContainsKey(inOpKey7)));
+        bool exchangeSpecificDefined = ((exchangeSpecificKey != null)) && ((parameters != null && exchangeSpecificKey is string inOpKey6 && parameters.ContainsKey(inOpKey6)));
         IDictionary<string, object> paramsOmitted = ((triggerDirection != null)) ? this.omit(parameters, "triggerDirection") : parameters;
         // throw exception if:
         // A) if provided value is not unified (support old "up/down" strings too)
@@ -6641,14 +6641,14 @@ public partial class BaseExchange
         return new List<object>() {triggerDirection, paramsOmitted};
     }
 
-    public virtual List<object> handleTriggerAndParams(object parameters)
+    public virtual List<object> handleTriggerAndParams(IDictionary<string, object> parameters)
     {
         bool? isTrigger = this.safeBool2(parameters, "trigger", "stop");
-        object paramsOmitted = ((isTrigger == true)) ? this.omit(parameters, new List<object>() {"trigger", "stop"}) : parameters;
+        IDictionary<string, object> paramsOmitted = ((isTrigger == true)) ? this.omit(parameters, new List<object>() {"trigger", "stop"}) : parameters;
         return new List<object>() {isTrigger, paramsOmitted};
     }
 
-    public virtual object isTriggerOrder(object parameters)
+    public virtual object isTriggerOrder(IDictionary<string, object> parameters)
     {
         // for backwards compatibility
         return this.handleTriggerAndParams(parameters);
@@ -6963,7 +6963,7 @@ public partial class BaseExchange
         }
         IDictionary<string, object> markets = this.markets;
         IDictionary<string, List<object>> marketsById = this.markets_by_id;
-        if ((((markets != null)) && ((markets != null && account is string inOpKey8 && markets.ContainsKey(inOpKey8)))) || (((marketsById != null)) && ((marketsById != null && account is string inOpKey9 && marketsById.ContainsKey(inOpKey9)))))
+        if ((((markets != null)) && ((markets != null && account is string inOpKey7 && markets.ContainsKey(inOpKey7)))) || (((marketsById != null)) && ((marketsById != null && account is string inOpKey8 && marketsById.ContainsKey(inOpKey8)))))
         {
             Dictionary<string, object> market = this.market(account);
             return ((string?)((object)(this.safeString(market, "id", account))));
@@ -7793,7 +7793,7 @@ public partial class BaseExchange
         Int64? until = this.safeInteger2(parameters, "until", "till");
         if ((until != null))
         {
-            ((IDictionary<string,object>)request)[(string)key] = this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(until, multiplier));
+            ((IDictionary<string,object>)request)[(string)key] = this.parseToInt((until * multiplier));
         }
         object paramsOmitted = ((until != null)) ? this.omit(parameters, new List<object>() {"until", "till"}) : parameters;
         return new List<object>() {request, paramsOmitted};
@@ -8193,7 +8193,7 @@ public partial class BaseExchange
     public virtual void cleanUnsubscription(WebSocketClient client, object subHash, object unsubHash, bool? subHashIsPrefix = null)
     {
         subHashIsPrefix ??= false;
-        if (((unsubHash != null)) && ((client.subscriptions != null && unsubHash is string inOpKey10 && client.subscriptions.ContainsKey(inOpKey10))))
+        if (((unsubHash != null)) && ((client.subscriptions != null && unsubHash is string inOpKey9 && client.subscriptions.ContainsKey(inOpKey9))))
         {
             ((IDictionary<string,object>)client.subscriptions).Remove((string)unsubHash);
         }
@@ -8201,7 +8201,7 @@ public partial class BaseExchange
         {
             if (subHashIsPrefix != true)
             {
-                if ((client.subscriptions != null && subHash is string inOpKey11 && client.subscriptions.ContainsKey(inOpKey11)))
+                if ((client.subscriptions != null && subHash is string inOpKey10 && client.subscriptions.ContainsKey(inOpKey10)))
                 {
                     ((IDictionary<string,object>)client.subscriptions).Remove((string)subHash);
                 }

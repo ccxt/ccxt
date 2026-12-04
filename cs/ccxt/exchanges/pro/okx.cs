@@ -449,7 +449,7 @@ public partial class okx : ccxt.okx
             { "args", topics },
         };
         string? url = this.getUrl(channel, "public");
-        object fundingRate = await this.watchMultiple(url, messageHashes, request, messageHashes);
+        Dictionary<string, object> fundingRate = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, request, messageHashes);
         if (this.newUpdates)
         {
             string? fundingSymbol = this.safeString(fundingRate, "symbol");
@@ -812,7 +812,7 @@ public partial class okx : ccxt.okx
             { "op", "subscribe" },
             { "args", args },
         };
-        object newTickers = await this.watchMultiple(url, messageHashes, request, messageHashes);
+        Dictionary<string, object> newTickers = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, request, messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -3015,7 +3015,7 @@ public partial class okx : ccxt.okx
                 if ((msg != null) && msg.StartsWith("Illegal request: {"))
                 {
                     string stringifiedJson = msg.Replace("Illegal request: ", (string)"");
-                    object parsedJson = JsonHelper.Deserialize(stringifiedJson);
+                    Dictionary<string, object> parsedJson = JsonHelper.DeserializeDict(stringifiedJson);
                     id = this.safeString(parsedJson, "id");
                 }
             }

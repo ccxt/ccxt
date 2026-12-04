@@ -3069,9 +3069,9 @@ public partial class blofin : Exchange
         // consume the unified network key unconditionally so it never leaks
         // onto the wire; an explicit raw params['chain'] takes precedence
         string? networkCode = null;
-        (string?, object) networkCodequeryVariable = this.handleNetworkCodeAndParams(query);
+        (string?, IDictionary<string, object>) networkCodequeryVariable = this.handleNetworkCodeAndParams(query);
         networkCode = networkCodequeryVariable.Item1;
-        query = (IDictionary<string, object>)networkCodequeryVariable.Item2;
+        query = networkCodequeryVariable.Item2;
         string? chain = this.safeString(query, "chain");
         if ((chain == null))
         {

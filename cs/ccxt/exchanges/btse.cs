@@ -1065,7 +1065,7 @@ public partial class btse : Exchange
             throw new BadRequest ((this.id + " fetchFundingRateHistory() supports contract markets only")) ;
         }
         string? period = null;
-        object paramsPeriod = null;
+        IDictionary<string, object> paramsPeriod = null;
         (string?, IDictionary<string, object>) periodparamsPeriodVariable = this.handleOptionStringAndParams(parameters, "fetchFundingRateHistory", "period");
         period = periodparamsPeriodVariable.Item1;
         paramsPeriod = periodparamsPeriodVariable.Item2;
@@ -4127,7 +4127,7 @@ public partial class btse : Exchange
             if ((status != null))
             {
                 string? rowMessage = this.safeString(row, "message");
-                object embedded = JsonHelper.Deserialize(rowMessage);
+                Dictionary<string, object> embedded = JsonHelper.DeserializeDict(rowMessage);
                 if ((embedded != null))
                 {
                     rowMessage = this.safeString(embedded, "default_msg", rowMessage);

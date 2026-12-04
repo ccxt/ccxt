@@ -325,7 +325,7 @@ public partial class ndax : ccxt.ndax
                     (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
                 }
                 int length = (stored?.Count ?? 0);
-                object previous = this.safeValue(stored, (length - 1));
+                List<object> previous = this.safeList(stored, (length - 1));
                 Int64? previousTimestamp = this.safeInteger(previous, 0);
                 if ((length > 0) && ((previousTimestamp != null)) && ((previousTimestamp == candleTimestamp)))
                 {

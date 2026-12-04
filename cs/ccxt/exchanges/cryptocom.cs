@@ -2497,9 +2497,9 @@ public partial class cryptocom : Exchange
         {
             request["address_tag"] = tagWithdrawTag;
         }
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         string? networkId = this.networkCodeToId(networkCode, code);
         if ((networkId != null))
         {
@@ -3169,7 +3169,7 @@ public partial class cryptocom : Exchange
         bool? isMargin = this.safeBool(parameters, "margin", false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "margin");
         string? marginMode = null;
-        object paramsMarginMode = null;
+        IDictionary<string, object> paramsMarginMode = null;
         (string?, IDictionary<string, object>) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams(methodName, paramsOmitted);
         marginMode = marginModeparamsMarginModeVariable.Item1;
         paramsMarginMode = marginModeparamsMarginModeVariable.Item2;

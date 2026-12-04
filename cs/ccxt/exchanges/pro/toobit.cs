@@ -509,7 +509,7 @@ public partial class toobit : ccxt.toobit
             { "topic", "realtimes" },
             { "event", "sub" },
         };
-        object ticker = await this.watchMultiple((this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "common", "") + "/quote/ws/v1"), messageHashes, this.extend(request, parameters), messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>((this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "common", "") + "/quote/ws/v1"), messageHashes, this.extend(request, parameters), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1191,7 +1191,7 @@ public partial class toobit : ccxt.toobit
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future((type + ":fetchPositionsSnapshot")));
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
-        object newPositions = await this.watch(url, messageHash, null, messageHash);
+        IList<object> newPositions = await this.watch<IList<object>>(url, messageHash, null, messageHash);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);

@@ -20,13 +20,13 @@ public partial class BaseTest
             Assert(smallHex == "1bd", ("modPow small failed, expected: 1bd, got: " + smallHex));
             // results above 2^64 must survive intToBase16 (the interactivebrokers diffie-hellman challenge is 2048-bit)
             // 2 ^ 100 mod (2 ^ 127 - 1) = 2 ^ 100
-            object modulus = exchange.convertToBigInt("0x7fffffffffffffffffffffffffffffff");
+            System.Numerics.BigInteger modulus = exchange.convertToBigInt("0x7fffffffffffffffffffffffffffffff");
             System.Numerics.BigInteger big = exchange.modPow(exchange.convertToBigInt("2"), exchange.convertToBigInt("100"), modulus);
             string bigHexRaw = exchange.intToBase16(big);
             string bigHex = bigHexRaw.ToLower();
             Assert(bigHex == "10000000000000000000000000", ("modPow big failed, expected: 10000000000000000000000000, got: " + bigHex));
             // 0xffffffffffffffffffff ^ 3 mod (2 ^ 127 - 1)
-            object bs = exchange.convertToBigInt("0xffffffffffffffffffff");
+            System.Numerics.BigInteger bs = exchange.convertToBigInt("0xffffffffffffffffffff");
             System.Numerics.BigInteger cubed = exchange.modPow(bs, exchange.convertToBigInt("3"), modulus);
             string cubedHexRaw = exchange.intToBase16(cubed);
             string cubedHex = cubedHexRaw.ToLower();

@@ -4267,7 +4267,7 @@ public partial class okx : Exchange
         return await this.CreateOrder(symbol, "market", "sell", cost, null, this.extend(req, parameters));
     }
 
-    public virtual Dictionary<string, object> createOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, object parameters = null)
+    public virtual Dictionary<string, object> createOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
@@ -4329,7 +4329,7 @@ public partial class okx : Exchange
         (string?, IDictionary<string, object>) positionSideparamsPositionSideVariable = this.handleOptionStringAndParams(parameters, "createOrder", "positionSide");
         string? positionSide = positionSideparamsPositionSideVariable.Item1;
         IDictionary<string, object> paramsPositionSide = (positionSideparamsPositionSideVariable.Item2);
-        object paramsSwapOrFuture = parameters;
+        IDictionary<string, object> paramsSwapOrFuture = parameters;
         if (isSwapOrFuture)
         {
             paramsSwapOrFuture = paramsPositionSide;
@@ -4338,13 +4338,13 @@ public partial class okx : Exchange
         (bool?, IDictionary<string, object>) hedgedparamsHedgedOptionVariable = this.handleOptionBoolAndParams(paramsSwapOrFuture, "createOrder", "hedged");
         bool? hedged = hedgedparamsHedgedOptionVariable.Item1;
         IDictionary<string, object> paramsHedgedOption = (hedgedparamsHedgedOptionVariable.Item2);
-        object paramsHedged = paramsSwapOrFuture;
+        IDictionary<string, object> paramsHedged = paramsSwapOrFuture;
         if (usesHedged)
         {
             paramsHedged = paramsHedgedOption;
         }
         bool omitReduceOnly = usesHedged && ((hedged == true)) && isReduceOnly;
-        object paramsReduceOnly = paramsHedged;
+        IDictionary<string, object> paramsReduceOnly = paramsHedged;
         if (omitReduceOnly)
         {
             paramsReduceOnly = this.omit(paramsHedged, "reduceOnly");
@@ -4416,7 +4416,7 @@ public partial class okx : Exchange
                     bool? createMarketBuyOrderRequiresPrice = createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable.Item1;
                     IDictionary<string, object> paramsRequiresPrice = (createMarketBuyOrderRequiresPriceparamsRequiresPriceVariable.Item2);
                     double? notionalParam = this.safeNumber2(paramsRequiresPrice, "cost", "sz");
-                    object notional = notionalParam;
+                    double? notional = notionalParam;
                     orderParams = this.omit(paramsRequiresPrice, new List<object>() {"cost", "sz"});
                     if ((createMarketBuyOrderRequiresPrice == true))
                     {
@@ -7460,7 +7460,7 @@ public partial class okx : Exchange
         string? status = this.parseTransactionStatus(this.safeString(transaction, "state"));
         string? txid = this.safeString(transaction, "txId");
         Int64? timestamp = this.safeInteger(transaction, "ts");
-        object feeCost = null;
+        double? feeCost = null;
         if (type == "deposit")
         {
             feeCost = 0;
@@ -9971,7 +9971,7 @@ public partial class okx : Exchange
             // okx periods are 5m, 1H, 2D, 1W, 1M, 3M and so on, optionally with a utc suffix that only moves the opening time
             string? unitPeriod = period.EndsWith("utc") ? ((period == null) ? null : period.Substring(0, Math.Max(period.Length - 3, 0))) : period;
             string? unit = ((unitPeriod == null) ? null : unitPeriod.Substring(Math.Max(unitPeriod.Length - 1, 0)));
-            object windowDuration = null;
+            Int64? windowDuration = null;
             if (unit == "M")
             {
                 // calendar months last 28 to 31 days: the window spans limit of the longest months, but no more than 100 of the shortest,

@@ -351,7 +351,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
     public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object ticker = await this.ibkrWatchMarketData("ticker", symbols, parameters);
+        Dictionary<string, object> ticker = await this.ibkrWatchMarketData("ticker", symbols, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -374,7 +374,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
     public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object ticker = await this.ibkrWatchMarketData("bidask", symbols, parameters);
+        Dictionary<string, object> ticker = await this.ibkrWatchMarketData("bidask", symbols, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -395,7 +395,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the updated ticker
      */
-    public async virtual Task<object> ibkrWatchMarketData(string topic, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, object>> ibkrWatchMarketData(string topic, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -426,7 +426,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             }, query);
             await this.ibkrSubscribe(client, (messageHashes != null && i < messageHashes.Count ? messageHashes[i] : null), request, subscription);
         }
-        object ticker = await this.watchMultiple(url, messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes);
         return ticker;
     }
 
@@ -856,7 +856,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         }
         double? price = this.parseNumber(lastString);
         string? sizeString = this.ibkrParseValue(this.safeString(delta, "7059"));
-        object size = 0;
+        double? size = 0;
         if ((sizeString != null))
         {
             size = this.parseNumber(sizeString);

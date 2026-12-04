@@ -2226,9 +2226,9 @@ public partial class bigone : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "asset_symbol", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsOmittedVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsOmittedVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsOmittedVariable.Item1;
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)networkCodeparamsOmittedVariable.Item2);
+        IDictionary<string, object> paramsOmitted = (networkCodeparamsOmittedVariable.Item2);
         Dictionary<string, object> response = await this.privateGetAssetsAssetSymbolAddress(this.extend(request, paramsOmitted));
         //
         // the actual response format is not the same as the documented one
@@ -2591,9 +2591,9 @@ public partial class bigone : Exchange
         {
             request["memo"] = tagWithdrawTag;
         }
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             request["gateway_name"] = this.networkCodeToId(networkCode, this.safeString(currency, "code"));

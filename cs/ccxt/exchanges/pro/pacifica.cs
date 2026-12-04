@@ -141,7 +141,7 @@ public partial class pacifica : ccxt.pacifica
         {
             throw new NotSupported ((this.id + " createOrderWs() do not support set position tpsl type of order. Check provided arguments correctly!")) ;
         }
-        object response = await this.watch(url, requestId, wsRequest, requestId);
+        Dictionary<string, object> response = await this.watch<Dictionary<string, object>>(url, requestId, wsRequest, requestId);
         //
         // market order
         // {
@@ -232,7 +232,7 @@ public partial class pacifica : ccxt.pacifica
         }
         Dictionary<string, object> wsRequest = this.wrapAsPostAction(batchOperationType, request);
         string? requestId = this.safeString(wsRequest, "id");
-        object response = await this.watch(url, requestId, wsRequest, requestId);
+        Dictionary<string, object> response = await this.watch<Dictionary<string, object>>(url, requestId, wsRequest, requestId);
         // {
         //   "code": 200,
         //   "data": {
@@ -307,7 +307,7 @@ public partial class pacifica : ccxt.pacifica
         }
         Dictionary<string, object> wsRequest = this.wrapAsPostAction(batchOperationType, request);
         string? requestId = this.safeString(wsRequest, "id");
-        object response = await this.watch(url, requestId, wsRequest, requestId);
+        Dictionary<string, object> response = await this.watch<Dictionary<string, object>>(url, requestId, wsRequest, requestId);
         //
         // {
         //   "code": 200,
@@ -405,7 +405,7 @@ public partial class pacifica : ccxt.pacifica
         }
         Dictionary<string, object> wsRequest = this.wrapAsPostAction(operationType, request);
         string? requestId = this.safeString(wsRequest, "id");
-        object response = await this.watch(url, requestId, wsRequest, requestId);
+        Dictionary<string, object> response = await this.watch<Dictionary<string, object>>(url, requestId, wsRequest, requestId);
         //
         //  {
         //   "code": 200,
@@ -476,7 +476,7 @@ public partial class pacifica : ccxt.pacifica
         }
         Dictionary<string, object> wsRequest = this.wrapAsPostAction(operationType, request);
         string? requestId = this.safeString(wsRequest, "id");
-        object response = await this.watch(url, requestId, wsRequest, requestId);
+        Dictionary<string, object> response = await this.watch<Dictionary<string, object>>(url, requestId, wsRequest, requestId);
         //  {
         //   "code": 200,
         //   "data": {

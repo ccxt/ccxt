@@ -1056,7 +1056,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
                 string? side = this.safeString(sides, key);
                 double? price = this.safeNumber(change, 1);
                 double? amount = this.safeNumber(change, 2);
-                object bookside = this.safeValue(orderbook, side);
+                ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, side);
                 (bookside as IOrderBookSide).store(price, amount);
             }
             orderbook["timestamp"] = timestamp;

@@ -106,7 +106,7 @@ public partial class hollaex : ccxt.hollaex
             string? timestamp = this.safeString(data, "timestamp");
             Int64? timestampMs = this.parse8601(timestamp);
             ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol, timestampMs);
-            object orderbook = null;
+            ccxt.pro.IOrderBook orderbook = null;
             if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
             {
                 orderbook = this.orderBook(ccxt.BaseExchange.FromOrderBook(snapshot));

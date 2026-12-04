@@ -2765,7 +2765,7 @@ public partial class delta : Exchange
         type = this.parseLedgerEntryType(type);
         string? currencyId = this.safeString(item, "asset_id");
         IDictionary<string, object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId");
-        object currencyValue = this.safeValue(currenciesByNumericId, currencyId, currency);
+        IDictionary<string, object> currencyValue = this.safeDict(currenciesByNumericId, currencyId, currency);
         string? code = this.safeString(currencyValue, "code");
         string? amount = this.safeString(item, "amount");
         Int64? timestamp = this.parse8601(this.safeString(item, "created_at"));

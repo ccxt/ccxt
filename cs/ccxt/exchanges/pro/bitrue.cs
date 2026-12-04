@@ -473,7 +473,7 @@ public partial class bitrue : ccxt.bitrue
         for (int i = 0; i < symbols.Count; i++)
         {
             string? symbolId = ((string)symbols[i]);
-            object candidate = this.safeValue(markets, symbolId);
+            IDictionary<string, object> candidate = this.safeDict(markets, symbolId);
             if (!(this.safeBool(candidate, "swap", false) == true))
             {
                 continue;

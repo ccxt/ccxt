@@ -484,15 +484,15 @@ public partial class lighter : Exchange
         });
     }
 
-    public async virtual Task<object> loadAccount(object chainId, object privateKey, object apiKeyIndex, object accountIndex, object parameters = null)
+    public async virtual Task<LighterSigner.Signer> loadAccount(object chainId, object privateKey, object apiKeyIndex, object accountIndex, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.initAuthObject(accountIndex, apiKeyIndex);
         IDictionary<string, object> cachedAuths = this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new Dictionary<string, object>() {}), accountIndex, new Dictionary<string, object>() {}), apiKeyIndex);
-        object signer = this.safeValue(cachedAuths, "signer");
+        LighterSigner.Signer signer = this.safeValue<LighterSigner.Signer>(cachedAuths, "signer");
         if ((signer != null))
         {
-            return signer;
+            return ((LighterSigner.Signer)((object)(signer)));
         }
         string? libraryPath = this.handleOptionStringAndParams(parameters, "loadAccount", "libraryPath").Item1;
         bool lighterPrivateKeyIsSet = ((privateKey != null)) && (!(privateKey is ""));
@@ -503,7 +503,7 @@ public partial class lighter : Exchange
             this.setAuthEntry(accountIndex, apiKeyIndex, new Dictionary<string, object>() {
                 { "signer", signer },
             });
-            return signer;
+            return ((LighterSigner.Signer)((object)(signer)));
         }
         bool privateKeyIsSet = ((this.privateKey != null)) && (!(this.privateKey == ""));
         if (privateKeyIsSet && ((apiKeyIndex != null)) && ((accountIndex != null)))
@@ -517,11 +517,11 @@ public partial class lighter : Exchange
             this.setAuthEntry(accountIndex, apiKeyIndex, new Dictionary<string, object>() {
                 { "signer", signer },
             });
-            object res = await this.changeApiKey();
+            LighterSigner.Signer res = await this.changeApiKey();
             await this.handleBuilderFeeApproval(this.parseToInt(accountIndex), this.parseToInt(apiKeyIndex));
             return res;
         }
-        return signer;
+        return ((LighterSigner.Signer)((object)(signer)));
     }
 
     public virtual void setAuthEntry(object accIdx, object keyIdx, IDictionary<string, object> entry)
@@ -581,9 +581,9 @@ public partial class lighter : Exchange
         {
             return true;
         }
-        bool signer = (await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex)) != null;
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex);
         await this.handleBuilderFeeApproval(accountIndex, apiKeyIndex);
-        bool loaded = (signer);
+        bool loaded = ((signer != null));
         return loaded;
     }
 
@@ -682,7 +682,7 @@ public partial class lighter : Exchange
         };
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         var txTypetxInfoVariable = this.lighterSignCreateSubAccount(signer, this.extend(signRaw, paramsAccountIndex));
         var txType = ((IList<object>) txTypetxInfoVariable)[0];
         var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
@@ -724,7 +724,7 @@ public partial class lighter : Exchange
             { "api_key_index", this.parseToInt(apiKeyIndex) },
             { "account_index", this.parseToInt(accountIndex) },
         };
-        object signer = this.safeValue(cachedAuth, "signer");
+        LighterSigner.Signer signer = this.safeValue<LighterSigner.Signer>(cachedAuth, "signer");
         if ((signer == null))
         {
             this.checkRequiredCredentials();
@@ -872,7 +872,7 @@ public partial class lighter : Exchange
         parameters ??= new Dictionary<string, object>();
         string? strAccountIndex = this.numberToString(accountIndex);
         string? strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, parameters);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, parameters);
         Int64? accountIndexInt = this.parseToInt(accountIndex);
         Int64? apiKeyIndexInt = this.parseToInt(apiKeyIndex);
         Int64 nonce = await this.FetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(parameters, new Dictionary<string, object>() {
@@ -901,7 +901,7 @@ public partial class lighter : Exchange
         return response;
     }
 
-    public async virtual Task<object> changeApiKey(IDictionary<string, object>? parameters = null)
+    public async virtual Task<LighterSigner.Signer> changeApiKey(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> apiKeyIndexparamsApiKeyIndexVariable = (IList<object>)this.handleApiKeyIndex(parameters, "changeApiKey", "apiKeyIndex", "api_key_index");
@@ -912,7 +912,7 @@ public partial class lighter : Exchange
         var paramsAccountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[1];
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signerNotLoad = this.safeValue(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new Dictionary<string, object>() {}), strAccountIndex, new Dictionary<string, object>() {}), strApiKeyIndex, new Dictionary<string, object>() {}), "signer");
+        LighterSigner.Signer signerNotLoad = this.safeValue<LighterSigner.Signer>(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new Dictionary<string, object>() {}), strAccountIndex, new Dictionary<string, object>() {}), strApiKeyIndex, new Dictionary<string, object>() {}), "signer");
         List<string> privateKeypublicKeyVariable = this.lighterGenerateApiKey(signerNotLoad);
         string privateKey = privateKeypublicKeyVariable[0];
         string publicKey = privateKeypublicKeyVariable[1];
@@ -1197,7 +1197,7 @@ public partial class lighter : Exchange
         // before order-req creation, we need to know account status
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, parameters);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, parameters);
         try
         {
             bool isStandardTier = await this.checkIfStandardTier(accountIndex);
@@ -1341,7 +1341,7 @@ public partial class lighter : Exchange
         var paramsAccountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[1];
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> marketInfo = this.safeDict(market, "info", new Dictionary<string, object>() {});
         string? amountScale = this.pow("10", (marketInfo != null && marketInfo.ContainsKey("size_decimals") ? marketInfo["size_decimals"] : null));
@@ -2941,7 +2941,7 @@ public partial class lighter : Exchange
         IDictionary<string, object> paramsToAccountIndex = ((IDictionary<string, object>)toAccountIndexparamsToAccountIndexVariable[1]);
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsToAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsToAccountIndex);
         Dictionary<string, object> currency = this.currency(code);
         string? currencyCode = this.safeString(currency, "code", "");
         if ((currencyCode != "USDC") && (currencyCode != "ETH"))
@@ -3344,7 +3344,7 @@ public partial class lighter : Exchange
         var paramsAccountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[1];
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         Dictionary<string, object> currency = this.currency(code);
         string? currencyCode = this.safeString(currency, "code", "");
         if ((currencyCode != "USDC") && (currencyCode != "ETH"))
@@ -3691,7 +3691,7 @@ public partial class lighter : Exchange
         var paramsAccountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[1];
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         Dictionary<string, object> market = this.market(symbol);
         Int64 nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         double? leverageNum = this.parseNumber(leverage);
@@ -3739,7 +3739,7 @@ public partial class lighter : Exchange
         object paramsOmitted = this.omit(paramsAccountIndex, new List<object>() {"client_order_index", "clientOrderId"});
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsOmitted);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsOmitted);
         Int64 nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsOmitted);
         Dictionary<string, object> signRaw = new Dictionary<string, object>() {
             { "market_index", this.parseToInt((market.ContainsKey("id") ? market["id"] : null)) },
@@ -3804,7 +3804,7 @@ public partial class lighter : Exchange
         var paramsAccountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[1];
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         Int64 nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         Dictionary<string, object> signRaw = new Dictionary<string, object>() {
             { "time_in_force", 0 },
@@ -3880,10 +3880,10 @@ public partial class lighter : Exchange
         var paramsAccountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[1];
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         Int64 nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         int timeInForce = 2; // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
-        object cancelTime = 0;
+        Int64 cancelTime = 0;
         if (isScheduled)
         {
             timeInForce = 1;
@@ -3982,7 +3982,7 @@ public partial class lighter : Exchange
         var paramsAccountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[1];
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        LighterSigner.Signer signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         Dictionary<string, object> market = this.market(symbol);
         Int64 nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         string usdcCode = "USDC";

@@ -1062,7 +1062,7 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "method", this.handleFetchOrderBook },
         };
-        object snapshot = await this.watch(url, messageHash, message, messageHash, subscription);
+        Dictionary<string, object> snapshot = await this.watch<Dictionary<string, object>>(url, messageHash, message, messageHash, subscription);
         Dictionary<string, object> symbolEntry = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
         };
@@ -1392,7 +1392,7 @@ public partial class binance : ccxt.binance
         string? id = this.safeString(message, "id");
         Dictionary<string, object> subscriptionsById = this.indexBy(client.subscriptions, "id");
         IDictionary<string, object> subscription = this.safeDict(subscriptionsById, id, new Dictionary<string, object>() {});
-        object method = this.safeValue(subscription, "method");
+        Delegate method = this.safeValue<Delegate>(subscription, "method");
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
@@ -2321,7 +2321,7 @@ public partial class binance : ccxt.binance
             { "method", method },
             { "params", this.signParams(this.extend(payload, paramsMethod)) },
         };
-        object ticker = await this.watch(url, messageHash, message, messageHash, subscription);
+        Dictionary<string, object> ticker = await this.watch<Dictionary<string, object>>(url, messageHash, message, messageHash, subscription);
         return ccxt.BaseExchange.ToTicker(ticker);
     }
 
@@ -5960,7 +5960,7 @@ public partial class binance : ccxt.binance
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future((type == null ? null : type + ":fetchPositionsSnapshot")));
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
-        object newPositions = await this.watch(url, messageHash, null, type);
+        IList<object> newPositions = await this.watch<IList<object>>(url, messageHash, null, type);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -6823,7 +6823,7 @@ public partial class binance : ccxt.binance
         // user subscription wraps message in subscriptionId and event
         string? id = this.safeString(messageValue, "id");
         IDictionary<string, object> subscriptions = this.safeDict(client.subscriptions, id);
-        object method = this.safeValue(subscriptions, "method");
+        Delegate method = this.safeValue<Delegate>(subscriptions, "method");
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, messageValue});
@@ -6874,7 +6874,7 @@ public partial class binance : ccxt.binance
             string arrayEvent = this.safeString(arrayMessage, "e", "");
             eventVar = (arrayEvent + "@arr");
         }
-        method = this.safeValue(methods, eventVar);
+        method = this.safeValue<Delegate>(methods, eventVar);
         if ((method == null))
         {
             string? requestId = this.safeString(messageValue, "id");

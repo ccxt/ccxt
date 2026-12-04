@@ -2482,9 +2482,9 @@ public partial class bullish : Exchange
                 { "quantity", this.currencyToPrecision(code, amount) },
             } },
         };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             request["network"] = this.networkCodeToId(networkCode, code);
@@ -2771,7 +2771,7 @@ public partial class bullish : Exchange
         List<object> safeResponse = response;
         int length = (safeResponse?.Count ?? 0);
         IDictionary<string, object> data = this.safeDict(safeResponse, 0, new Dictionary<string, object>() {});
-        (string?, object) networkAndParams = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkAndParams = this.handleNetworkCodeAndParams(parameters);
         string? networkParam = networkAndParams.Item1;
         bool networkDefinedByUser = (networkParam != null);
         string? network = networkParam;

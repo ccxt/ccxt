@@ -518,7 +518,7 @@ public partial class bitteam : Exchange
         string? timeStart = this.safeString(market, "timeStart");
         Int64? created = this.parse8601(timeStart);
         double? minCost = null;
-        object currenciesValuedInUsd = this.handleOption("fetchMarkets", "currenciesValuedInUsd", new Dictionary<string, object>() {});
+        IDictionary<string, object> currenciesValuedInUsd = this.handleOptionDict("fetchMarkets", "currenciesValuedInUsd", new Dictionary<string, object>() {});
         bool? quoteInUsd = this.safeBool(currenciesValuedInUsd, quote, false);
         if ((quoteInUsd == true))
         {

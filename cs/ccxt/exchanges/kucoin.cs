@@ -2814,7 +2814,7 @@ public partial class kucoin : Exchange
             //
             response = await this.publicGetCurrencies(paramsUta);
         }
-        object brokenCurrencies = this.handleOption("fetchCurrencies", "brokenCurrencies", new List<object>() {});
+        List<object> brokenCurrencies = this.handleOptionList("fetchCurrencies", "brokenCurrencies", new List<object>() {});
         Dictionary<string, object> filteredCurrencies = this.filterOutByArray(this.safeList(response, "data", new List<object>() {}), "currency", brokenCurrencies); // remove broken entries
         return this.parseCurrencies((filteredCurrencies == null ? null : new List<object>(filteredCurrencies.Values)));
     }
@@ -2982,9 +2982,9 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             string? _netIdTmp = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
@@ -3025,9 +3025,9 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             string? _netIdTmp = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
@@ -4140,9 +4140,9 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             request["chain"] = this.networkCodeToId(networkCode, this.safeString(currency, "code")); // docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
@@ -4188,7 +4188,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         string? accountType = "main";
-        object paramsRequest = null;
+        IDictionary<string, object> paramsRequest = null;
         (string?, IDictionary<string, object>) accountTypeparamsRequestVariable = this.handleOptionStringAndParams(parameters, "fetchDepositAddress", "accountType", accountType);
         accountType = accountTypeparamsRequestVariable.Item1;
         paramsRequest = accountTypeparamsRequestVariable.Item2;
@@ -4210,7 +4210,7 @@ public partial class kucoin : Exchange
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
         string? networkCode = null;
-        (string?, object) networkCodeparamsRequestVariable = this.handleNetworkCodeAndParams(paramsRequest);
+        (string?, IDictionary<string, object>) networkCodeparamsRequestVariable = this.handleNetworkCodeAndParams(paramsRequest);
         networkCode = networkCodeparamsRequestVariable.Item1;
         paramsRequest = networkCodeparamsRequestVariable.Item2;
         if ((networkCode != null))
@@ -4328,7 +4328,7 @@ public partial class kucoin : Exchange
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
         bool? uta = await this.isUTAEnabled();
-        object paramsRequest = null;
+        IDictionary<string, object> paramsRequest = null;
         (bool?, IDictionary<string, object>) utaparamsRequestVariable = this.handleOptionBoolAndParams(parameters, "fetchDepositAddressesByNetwork", "uta", uta);
         uta = utaparamsRequestVariable.Item1;
         paramsRequest = utaparamsRequestVariable.Item2;
@@ -4336,7 +4336,7 @@ public partial class kucoin : Exchange
         if ((uta == true))
         {
             string? networkCode = null;
-            (string?, object) networkCodeparamsRequestVariable = this.handleNetworkCodeAndParams(paramsRequest);
+            (string?, IDictionary<string, object>) networkCodeparamsRequestVariable = this.handleNetworkCodeAndParams(paramsRequest);
             networkCode = networkCodeparamsRequestVariable.Item1;
             paramsRequest = networkCodeparamsRequestVariable.Item2;
             if ((networkCode != null))
@@ -8784,9 +8784,9 @@ public partial class kucoin : Exchange
         {
             request["memo"] = tagWithdrawTag;
         }
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             string? _netIdTmp = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
@@ -10316,7 +10316,7 @@ public partial class kucoin : Exchange
         {
             try
             {
-                object parsed = JsonHelper.Deserialize(context);
+                Dictionary<string, object> parsed = JsonHelper.DeserializeDict(context);
                 string? orderId = this.safeString(parsed, "orderId");
                 string? tradeId = this.safeString(parsed, "tradeId");
                 // transactions only have an orderId but for trades we wish to use tradeId

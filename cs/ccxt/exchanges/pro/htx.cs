@@ -1828,7 +1828,7 @@ public partial class htx : ccxt.htx
             type = "future";
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        object paramsPositions = this.extend(new Dictionary<string, object>() {}, parameters);
+        IDictionary<string, object> paramsPositions = this.extend(new Dictionary<string, object>() {}, parameters);
         if (!hasMarket)
         {
             paramsPositions = paramsSubType;
@@ -2062,8 +2062,8 @@ public partial class htx : ccxt.htx
         {
             await this.loadMarkets();
         }
-        object messageHash = null;
-        object channel = null;
+        string? messageHash = null;
+        string? channel = null;
         string? marginMode = null;
         bool linear = ((subType == "linear"));
         bool swap = ((type == "swap"));
@@ -2481,7 +2481,7 @@ public partial class htx : ccxt.htx
         IDictionary<string, object> subscription = this.safeDict(subscriptionsById, id);
         if ((subscription != null))
         {
-            object method = this.safeValue(subscription, "method");
+            Delegate method = this.safeValue<Delegate>(subscription, "method");
             if ((method != null))
             {
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});

@@ -1886,7 +1886,7 @@ public partial class opinion : PredictionExchange
         {
             throw new AuthenticationError ((this.id + " private endpoints require an apiKey, or a walletAddress and privateKey to self-issue one")) ;
         }
-        object creds = null;
+        Dictionary<string, object> creds = null;
         try
         {
             creds = await this.FetchApiKey();

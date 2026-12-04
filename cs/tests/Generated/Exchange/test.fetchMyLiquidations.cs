@@ -10,7 +10,7 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testFetchMyLiquidations(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchMyLiquidations";
-        if (isEqual((exchange.has != null && exchange.has.ContainsKey("fetchMyLiquidations") ? exchange.has["fetchMyLiquidations"] : null), null) || isEqual((exchange.has != null && exchange.has.ContainsKey("fetchMyLiquidations") ? exchange.has["fetchMyLiquidations"] : null), false))
+        if (((exchange.has != null && exchange.has.ContainsKey("fetchMyLiquidations") ? exchange.has["fetchMyLiquidations"] : null) == null) || ((exchange.has != null && exchange.has.ContainsKey("fetchMyLiquidations") ? exchange.has["fetchMyLiquidations"] : null) is false))
         {
             return true;
         }

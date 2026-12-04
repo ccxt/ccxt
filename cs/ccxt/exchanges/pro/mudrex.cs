@@ -125,7 +125,7 @@ public partial class mudrex : ccxt.mudrex
             { "assets", assets },
         };
         Dictionary<string, object> request = this.extend(subscribe, parameters);
-        object ticker = await this.watchMultiple(url, messageHashes, request, messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, request, messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};

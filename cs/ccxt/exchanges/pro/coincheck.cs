@@ -167,7 +167,7 @@ public partial class coincheck : ccxt.coincheck
         }
         for (int i = 0; i < (message?.Count ?? 0); i++)
         {
-            object data = this.safeValue(message, i);
+            List<object> data = this.safeList(message, i);
             ccxt.Trade trade = this.parseWsTrade(data);
             stored.append(ccxt.BaseExchange.FromTrade(trade));
         }

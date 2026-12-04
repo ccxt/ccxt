@@ -708,7 +708,7 @@ public partial class hashkey : ccxt.hashkey
             }
         }
         string? url = this.getPrivateUrl(listenKey);
-        object positions = await this.watchMultiple(url, messageHashes, null, messageHashes);
+        Dictionary<string, object> positions = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, null, messageHashes);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);

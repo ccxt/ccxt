@@ -19,7 +19,7 @@ public partial class testMainClass : BaseTest
             Console.WriteLine(m1);
             return false;
         }
-        if (isEqual((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null), null) || isEqual((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null), false))
+        if (((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) == null) || ((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) is false))
         {
             string m2 = ((((exchange.id + " does not support ") + method) + "() method"));
             Console.WriteLine(m2);

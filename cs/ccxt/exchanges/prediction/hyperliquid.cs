@@ -454,7 +454,7 @@ public partial class hyperliquid : PredictionExchange
         // }
         //
         parameters ??= new Dictionary<string, object>();
-        object response = await this.publicPostInfo(this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(new Dictionary<string, object>() {
             { "type", "outcomeMeta" },
         }, parameters));
         List<object> outcomesList = this.safeList(response, "outcomes", new List<object>() {});
@@ -733,7 +733,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "l2Book" },
             { "coin", coin },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "coin": "#10",
@@ -781,7 +781,7 @@ public partial class hyperliquid : PredictionExchange
             // no filter — warm the whole outcome set so identities resolve from the cache
             await this.loadOutcomes();
         }
-        object allMidsResponse = await this.publicPostInfo(this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> allMidsResponse = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(new Dictionary<string, object>() {
             { "type", "allMids" },
         }, parameters));
         object allMids = this.infoDict(allMidsResponse);
@@ -913,7 +913,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "l2Book" },
             { "coin", this.safeString(info, "coinName") },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "coin": "#10",
@@ -998,7 +998,7 @@ public partial class hyperliquid : PredictionExchange
             } },
         };
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "until");
-        object candlesResponse = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> candlesResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> candles = this.infoList(candlesResponse);
         //
         //     [
@@ -1066,7 +1066,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "spotClearinghouseState" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     {
         //         "balances": [
@@ -1511,7 +1511,27 @@ public partial class hyperliquid : PredictionExchange
         {
             orderStatus = "open";
         }
-        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", oid },             { "clientOrderId", clientOrderId },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", orderStatus },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "id") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "side", side },             { "price", price },             { "amount", amount },             { "filled", this.safeNumber(filled, "totalSz") },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }, market));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
+            { "id", oid },
+            { "clientOrderId", clientOrderId },
+            { "info", response },
+            { "timestamp", null },
+            { "datetime", null },
+            { "status", orderStatus },
+            { "outcome", this.safeString(outcomeObj, "outcome", outcome) },
+            { "outcomeId", this.safeString(outcomeObj, "id") },
+            { "label", this.safeString(outcomeObj, "label") },
+            { "market", this.safeString(outcomeObj, "market") },
+            { "type", type },
+            { "side", side },
+            { "price", price },
+            { "amount", amount },
+            { "filled", this.safeNumber(filled, "totalSz") },
+            { "remaining", null },
+            { "cost", null },
+            { "fee", null },
+            { "trades", new List<object>() {} },
+        }, market));
     }
 
     /**
@@ -1667,7 +1687,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", method },
             { "user", userAddress },
         };
-        object rawOrdersResponse = await this.publicPostInfo(this.extend(request, paramsMethod));
+        List<object> rawOrdersResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsMethod));
         List<object> rawOrders = this.infoList(rawOrdersResponse);
         List<object> ordersWithStatus = new List<object>() {};
         for (int i = 0; i < (rawOrders?.Count ?? 0); i++)
@@ -1710,7 +1730,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "historicalOrders" },
             { "user", userAddress },
         };
-        object historicalOrdersResponse = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> historicalOrdersResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         List<object> historicalOrders = this.infoList(historicalOrdersResponse);
         // Deduplicate by oid keeping most recent statusTimestamp
         Dictionary<string, object> deduped = new Dictionary<string, object>() {};
@@ -1784,7 +1804,7 @@ public partial class hyperliquid : PredictionExchange
             bool isCloid = id.Length >= 34;
             request["oid"] = isCloid ? id : this.parseToNumeric(id);
         }
-        object orderStatusResponse = await this.publicPostInfo(this.extend(request, paramsValue));
+        Dictionary<string, object> orderStatusResponse = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsValue));
         object orderStatus = this.infoDict(orderStatusResponse);
         IDictionary<string, object> orderWrapper = this.safeDict(orderStatus, "order", orderStatus);
         Dictionary<string, object> parsed = this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, orderWrapper), null);
@@ -1958,7 +1978,7 @@ public partial class hyperliquid : PredictionExchange
             { "coin", this.safeString(info, "coinName") },
         };
         // recentTrades returns the coin's most recent public trades (newest first)
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, parameters));
         List<object> trades = this.infoList(response);
         return this.parsePredictionTrades(trades, outcomeObj, since, limit);
     }
@@ -2010,7 +2030,7 @@ public partial class hyperliquid : PredictionExchange
         {
             request["endTime"] = until;
         }
-        object response = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
         List<object> fills = this.infoList(response);
         // parse without an outcome fallback — fills span every market the wallet traded, so a
         // requested-outcome fallback would mislabel fills whose market is no longer listed
@@ -2644,7 +2664,7 @@ public partial class hyperliquid : PredictionExchange
      */
     public virtual List<object> infoList(object response)
     {
-        object result = new List<object>() {};
+        IList<object> result = new List<object>() {};
         if ((response is IList<object> hxList108472))
         {
             result = hxList108472;

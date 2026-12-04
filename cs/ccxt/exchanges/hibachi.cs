@@ -1237,7 +1237,7 @@ public partial class hibachi : Exchange
 
     public virtual Dictionary<string, object> cancelOrderRequest(object id)
     {
-        object bigid = this.convertToBigInt(id);
+        System.Numerics.BigInteger bigid = this.convertToBigInt(id);
         string idbase16 = this.intToBase16(bigid);
         string idPadded = (idbase16 as String).PadLeft(Convert.ToInt32(16), Convert.ToChar("0"));
         byte[] message = this.base16ToBinary(idPadded);
@@ -1427,7 +1427,31 @@ public partial class hibachi : Exchange
         //
         // {}
         //
-        return ccxt.BaseExchange.ToTransaction(new Dictionary<string, object>() {             { "info", null },             { "id", null },             { "txid", null },             { "timestamp", this.milliseconds() },             { "datetime", null },             { "address", null },             { "addressFrom", null },             { "addressTo", withdrawAddress },             { "tag", null },             { "tagFrom", null },             { "tagTo", null },             { "type", "withdrawal" },             { "amount", amount },             { "currency", code },             { "status", "pending" },             { "fee", new Dictionary<string, object>() {                 { "currency", "USDT" },                 { "cost", maxFees },             } },             { "network", "ARBITRUM" },             { "updated", null },             { "comment", null },             { "internal", null },         });
+        return ccxt.BaseExchange.ToTransaction(new Dictionary<string, object>() {
+            { "info", null },
+            { "id", null },
+            { "txid", null },
+            { "timestamp", this.milliseconds() },
+            { "datetime", null },
+            { "address", null },
+            { "addressFrom", null },
+            { "addressTo", withdrawAddress },
+            { "tag", null },
+            { "tagFrom", null },
+            { "tagTo", null },
+            { "type", "withdrawal" },
+            { "amount", amount },
+            { "currency", code },
+            { "status", "pending" },
+            { "fee", new Dictionary<string, object>() {
+                { "currency", "USDT" },
+                { "cost", maxFees },
+            } },
+            { "network", "ARBITRUM" },
+            { "updated", null },
+            { "comment", null },
+            { "internal", null },
+        });
     }
 
     public override Int64 nonce()
@@ -2549,7 +2573,26 @@ public partial class hibachi : Exchange
         IDictionary<string, object> funding = this.safeDict(response, "fundingRateEstimation", new Dictionary<string, object>() {});
         Int64 timestamp = this.milliseconds();
         Int64? nextFundingTimestamp = this.safeIntegerProduct(funding, "nextFundingTimestamp", 1000);
-        return new ccxt.FundingRate(new Dictionary<string, object>() {             { "info", funding },             { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },             { "markPrice", null },             { "indexPrice", null },             { "interestRate", this.parseNumber("0") },             { "estimatedSettlePrice", null },             { "timestamp", timestamp },             { "datetime", this.iso8601(timestamp) },             { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") },             { "fundingTimestamp", nextFundingTimestamp },             { "fundingDatetime", this.iso8601(nextFundingTimestamp) },             { "nextFundingRate", null },             { "nextFundingTimestamp", null },             { "nextFundingDatetime", null },             { "previousFundingRate", null },             { "previousFundingTimestamp", null },             { "previousFundingDatetime", null },             { "interval", "8h" },         });
+        return new ccxt.FundingRate(new Dictionary<string, object>() {
+            { "info", funding },
+            { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
+            { "markPrice", null },
+            { "indexPrice", null },
+            { "interestRate", this.parseNumber("0") },
+            { "estimatedSettlePrice", null },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") },
+            { "fundingTimestamp", nextFundingTimestamp },
+            { "fundingDatetime", this.iso8601(nextFundingTimestamp) },
+            { "nextFundingRate", null },
+            { "nextFundingTimestamp", null },
+            { "nextFundingDatetime", null },
+            { "previousFundingRate", null },
+            { "previousFundingTimestamp", null },
+            { "previousFundingDatetime", null },
+            { "interval", "8h" },
+        });
     }
 
     /**

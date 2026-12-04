@@ -2173,7 +2173,7 @@ public partial class digifinex : Exchange
         request[(string)marketIdRequest] = (market.ContainsKey("id") ? market["id"] : null);
         bool postOnly = this.isPostOnly(isMarketOrder, false, paramsMarginMode);
         int postOnlyParsed = 0;
-        object paramsRequest = null;
+        Dictionary<string, object> paramsRequest = null;
         if (swap)
         {
             bool? reduceOnly = this.safeBool(paramsMarginMode, "reduceOnly", false);
@@ -2695,7 +2695,7 @@ public partial class digifinex : Exchange
         string? timeInForce = null;
         string? type = null;
         bool? reduceOnly = null;
-        object side = this.safeString(order, "type");
+        string? side = this.safeString(order, "type");
         string? sideRaw = this.safeString(order, "type");
         string? marketId = this.safeString2(order, "symbol", "instrument_id");
         string? symbol = this.safeSymbol(marketId, market);
@@ -2749,7 +2749,7 @@ public partial class digifinex : Exchange
             lastTradeTimestamp = this.safeTimestamp(order, "finished_date");
             if ((sideRaw != null))
             {
-                List<object> parts = sideRaw.Split(new [] {"_"}, StringSplitOptions.None).ToList<object>();
+                List<string> parts = sideRaw.Split(new [] {"_"}, StringSplitOptions.None).ToList();
                 int numParts = parts.Count;
                 if (numParts > 1)
                 {

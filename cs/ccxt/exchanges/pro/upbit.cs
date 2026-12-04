@@ -717,7 +717,7 @@ public partial class upbit : ccxt.upbit
             IDictionary<string, object> parsedFee = this.safeDict(parsed, "fee");
             if ((parsedFee == null))
             {
-                object fee = this.safeValue(order, "fee");
+                IDictionary<string, object> fee = this.safeDict(order, "fee");
                 if ((fee != null))
                 {
                     parsed["fee"] = fee;

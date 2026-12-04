@@ -67,14 +67,14 @@ public partial class testMainClass : BaseTest
                 object networkId = (networks != null && networkCode != null && networks.ContainsKey(networkCode) ? networks[networkCode] : null);
                 // check networkCodeToId
                 string? networkIdConverted = exchange.networkCodeToId(networkCode);
-                assert(isEqual(networkId, networkIdConverted), (((((((("exchange.networkCodeToId (\"" + networkCode) + "\")=\"") + networkIdConverted) + "\" does not match exchange.options[\"networks\"][\"") + networkCode) + "\"]=\"") + (networkId)) + "\""));
+                assert(object.Equals(networkId, networkIdConverted), (((((((("exchange.networkCodeToId (\"" + networkCode) + "\")=\"") + networkIdConverted) + "\" does not match exchange.options[\"networks\"][\"") + networkCode) + "\"]=\"") + (networkId)) + "\""));
                 // ensure it exists in networksById
                 IDictionary<string, object> networksById = exchange.safeDict(exchange.options, "networksById", new Dictionary<string, object>() {});
                 assert((networksById != null && networkId is string inOpKey0 && networksById.ContainsKey(inOpKey0)), (("exchange.options[\"networksById\"] does not contain networkId \"" + (networkId)) + "\""));
                 // ensure networkCode matches for networksById (however, it only works if one mapping is set)
                 if (!exchange.inArray(networkCode, allowedUnifiedAliases))
                 {
-                    assert(isEqual((networksById != null && networkId is string gvKey0 && networksById.ContainsKey(gvKey0) ? networksById[gvKey0] : null), networkCode), (((((("exchange.options[\"networksById\"][\"" + (networkId)) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + ((networksById != null && networkId is string gvKey1 && networksById.ContainsKey(gvKey1) ? networksById[gvKey1] : null))) + "\""));
+                    assert(object.Equals((networksById != null && networkId is string gvKey1 && networksById.ContainsKey(gvKey1) ? networksById[gvKey1] : null), networkCode), (((((("exchange.options[\"networksById\"][\"" + (networkId)) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + ((networksById != null && networkId is string gvKey2 && networksById.ContainsKey(gvKey2) ? networksById[gvKey2] : null))) + "\""));
                     // check networkIdToCode conversion back
                     string? networkCodeConverted = exchange.networkIdToCode(networkIdConverted);
                     assert((networkCode == networkCodeConverted), (((((("exchange.networkIdToCode (\"" + (networkId)) + "\")=\"") + networkCodeConverted) + "\" does not match key \"") + networkCode) + "\" of exchange.options[\"networks\"]"));

@@ -459,7 +459,7 @@ public partial class bit2me : Exchange
         string? bs = this.safeCurrencyCode(baseId);
         string? quote = this.safeCurrencyCode(quoteId);
         string? status = this.safeString(market, "marketEnabled");
-        object tradingFees = this.safeValue(this.fees, "trading");
+        IDictionary<string, object> tradingFees = this.safeDict(this.fees, "trading");
         return this.safeMarketStructure(new Dictionary<string, object>() {
             { "id", id },
             { "symbol", (bs == null ? null : bs + "/" + quote) },

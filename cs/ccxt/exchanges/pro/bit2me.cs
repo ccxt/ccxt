@@ -875,7 +875,7 @@ public partial class bit2me : ccxt.bit2me
         string? code = this.safeString(error, "code");
         string? errorMessage = this.safeString(error, "message");
         string feedback = ((this.id + " ") + this.json(message));
-        object exception = null;
+        Exception exception = null;
         try
         {
             this.throwExactlyMatchedException(this.exceptionsExact, code, feedback);

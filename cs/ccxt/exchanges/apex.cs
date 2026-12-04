@@ -1786,7 +1786,7 @@ public partial class apex : Exchange
         double mathPowResult = (Math.Pow(Convert.ToDouble(10), Convert.ToDouble(decimalsNumber)));
         double? amountNum = this.parseNumber(amount);
         double? amountValue = ((amountNum == null)) ? 0 : amountNum;
-        Int64? amountNumber = this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(amountValue, mathPowResult));
+        Int64? amountNumber = this.parseToInt((amountValue * mathPowResult));
         Int64? timestampSeconds = this.parseToInt(((double)this.milliseconds() / 1000));
         string? clientOrderId = this.safeStringN(parameters, new List<object>() {"clientId", "clientOrderId", "client_order_id"});
         string? finalClientOrderId = ((clientOrderId != null)) ? clientOrderId : this.generateRandomClientIdOmni(this.safeString(this.options, "accountId"));
@@ -1856,7 +1856,13 @@ public partial class apex : Exchange
             Dictionary<string, object> response = await this.privatePostV3TransferOut(this.extend(request, paramsOmitted));
             IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
             Int64 currentTime = this.milliseconds();
-            return new ccxt.TransferEntry(this.extend(this.parseTransfer(data, this.currency(code)), new Dictionary<string, object>() {                 { "timestamp", currentTime },                 { "datetime", this.iso8601(currentTime) },                 { "amount", this.parseNumber(amount) },                 { "fromAccount", "spot" },                 { "toAccount", "contract" },             }));
+            return new ccxt.TransferEntry(this.extend(this.parseTransfer(data, this.currency(code)), new Dictionary<string, object>() {
+                { "timestamp", currentTime },
+                { "datetime", this.iso8601(currentTime) },
+                { "amount", this.parseNumber(amount) },
+                { "fromAccount", "spot" },
+                { "toAccount", "contract" },
+            }));
         }
     }
 

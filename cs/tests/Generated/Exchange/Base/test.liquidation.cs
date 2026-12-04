@@ -34,10 +34,10 @@ public partial class testMainClass : BaseTest
         string? contractSize = exchange.safeString(entry, "contractSize");
         string? price = exchange.safeString(entry, "price");
         string? baseValue = exchange.safeString(entry, "baseValue");
-        if (((contracts != null)) && (!(contracts == "")) && ((contractSize != null)) && (!(contractSize == "")))
+        if (((contracts != null)) && ((contracts != "")) && ((contractSize != null)) && ((contractSize != "")))
         {
             assert(Precise.stringEq(baseValue, Precise.stringMul(contracts, contractSize)), ("baseValue == contracts * contractSize" + (logText)));
-            if (((price != null)) && (!(price == "")))
+            if (((price != null)) && ((price != "")))
             {
                 assert(Precise.stringEq(baseValue, Precise.stringMul(Precise.stringMul(contracts, contractSize), price)), ("quoteValue == contracts * contractSize * price" + (logText)));
             }

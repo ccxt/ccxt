@@ -3283,8 +3283,8 @@ public partial class bybit : Exchange
         }
         IDictionary<string, object> data = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> markets = this.safeList(data, "list", new List<object>() {});
-        object loadAllOptions = this.handleOption("fetchMarkets", "loadAllOptions");
-        if ((loadAllOptions is true))
+        bool? loadAllOptions = this.handleOptionBool("fetchMarkets", "loadAllOptions");
+        if ((loadAllOptions == true))
         {
             request["limit"] = 1000;
             string? paginationCursor = this.safeString(data, "nextPageCursor");
@@ -3376,8 +3376,8 @@ public partial class bybit : Exchange
             string? optionLetter = this.safeString(splitId, 3, "");
             bool isActive = (status == "Trading");
             bool isInverse = (bs == settle);
-            object loadExpiredOptions = this.handleOption("fetchMarkets", "loadExpiredOptions");
-            if (isActive || ((loadAllOptions is true)) || ((loadExpiredOptions is true)))
+            bool? loadExpiredOptions = this.handleOptionBool("fetchMarkets", "loadExpiredOptions");
+            if (isActive || ((loadAllOptions == true)) || ((loadExpiredOptions == true)))
             {
                 result.Add(this.safeMarketStructure(new Dictionary<string, object>() {
                     { "id", id },
@@ -7438,9 +7438,9 @@ public partial class bybit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "coin", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             request["chainType"] = this.networkCodeToId(networkCode, code);
@@ -7492,9 +7492,9 @@ public partial class bybit : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        (string?, object) networkCodeparamsOmitedVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsOmitedVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsOmitedVariable.Item1;
-        IDictionary<string, object> paramsOmited = ((IDictionary<string, object>)networkCodeparamsOmitedVariable.Item2);
+        IDictionary<string, object> paramsOmited = (networkCodeparamsOmitedVariable.Item2);
         ccxt.DepositAddresses indexedAddresses = await this.FetchDepositAddressesByNetwork(code, paramsOmited);
         string? selectedNetworkCode = this.selectNetworkKeyFromNetworks(this.safeString(currency, "code", ""), networkCode, indexedAddresses.depositAddresses, true);
         return ((selectedNetworkCode) is string _dk7494 && indexedAddresses.depositAddresses != null && indexedAddresses.depositAddresses.TryGetValue(_dk7494, out var _dv7494) ? _dv7494 : default(ccxt.DepositAddress));
@@ -8117,9 +8117,9 @@ public partial class bybit : Exchange
         {
             request["tag"] = tagWithdrawTag;
         }
-        (string?, object) networkCodequeryVariable = this.handleNetworkCodeAndParams(paramsAccountType);
+        (string?, IDictionary<string, object>) networkCodequeryVariable = this.handleNetworkCodeAndParams(paramsAccountType);
         string? networkCode = networkCodequeryVariable.Item1;
-        IDictionary<string, object> query = ((IDictionary<string, object>)networkCodequeryVariable.Item2);
+        IDictionary<string, object> query = (networkCodequeryVariable.Item2);
         string? networkId = this.networkCodeToId(networkCode, code);
         if ((networkId != null))
         {
@@ -9432,7 +9432,14 @@ public partial class bybit : Exchange
         IDictionary<string, object> transfer = this.safeDict(response, "result", new Dictionary<string, object>() {});
         string? statusRaw = this.safeString2(response, "retCode", "retMsg");
         string? status = this.parseTransferStatus(statusRaw);
-        return new ccxt.TransferEntry(this.extend(this.parseTransfer(transfer, currency), new Dictionary<string, object>() {             { "timestamp", timestamp },             { "datetime", this.iso8601(timestamp) },             { "amount", this.parseNumber(amountToPrecision) },             { "fromAccount", fromAccount },             { "toAccount", toAccount },             { "status", status },         }));
+        return new ccxt.TransferEntry(this.extend(this.parseTransfer(transfer, currency), new Dictionary<string, object>() {
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "amount", this.parseNumber(amountToPrecision) },
+            { "fromAccount", fromAccount },
+            { "toAccount", toAccount },
+            { "status", status },
+        }));
     }
 
     /**

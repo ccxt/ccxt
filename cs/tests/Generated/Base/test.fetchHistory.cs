@@ -14,8 +14,8 @@ public partial class BaseTest
                 { "fetchHistoryCacheSize", 2 },
                 { "enableRateLimit", false },
             });
-            Assert(isEqual(exchangeProp(exchange, "fetchHistoryCacheSize"), 2), "fetchHistoryCacheSize should be 2");
-            bool trueAssertion = isEqual(exchange.parseNumber(null), null);
+            Assert((exchange.fetchHistoryCacheSize == 2), "fetchHistoryCacheSize should be 2");
+            bool trueAssertion = (exchange.parseNumber(null) == null);
             try
             {
                 await exchange.fetch2("sample1");

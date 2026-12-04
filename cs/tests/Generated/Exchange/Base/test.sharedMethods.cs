@@ -157,7 +157,7 @@ public partial class testMainClass : BaseTest
             } else
             {
                 // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-                assert(!(isEqual(exchange.safeValue(entry, keyNameOrIndex), null)), ((("timestamp index " + (stringValue(keyNameOrIndex))) + " is undefined") + (logText)));
+                assert(!((exchange.safeValue(entry, keyNameOrIndex) == null)), ((("timestamp index " + (stringValue(keyNameOrIndex))) + " is undefined") + (logText)));
             }
             object ts = exchange.safeValue(entry, keyNameOrIndex);
             assert((ts != null) || (allowNull == true), ("timestamp is null" + (logText)));
@@ -238,7 +238,7 @@ public partial class testMainClass : BaseTest
                 assert(((exchange.currenciesDict != null && actualCode is string inOpKey2 && exchange.currenciesDict.ContainsKey(inOpKey2))), ((("currency code (\"" + (actualCode)) + "\") should be present in exchange.currencies") + (logText)));
                 if ((expectedCode != null))
                 {
-                    assert(isEqual(actualCode, expectedCode), ((((("currency code in response (\"" + (stringValue(actualCode))) + "\") should be equal to expected code (\"") + (stringValue(expectedCode))) + "\")") + (logText)));
+                    assert(object.Equals(actualCode, expectedCode), ((((("currency code in response (\"" + (stringValue(actualCode))) + "\") should be equal to expected code (\"") + (stringValue(expectedCode))) + "\")") + (logText)));
                 }
             }
         }
@@ -259,10 +259,10 @@ public partial class testMainClass : BaseTest
             {
                 // check by code
                 Dictionary<string, object> currencyByCode = exchange.currency(((string)currencyCode));
-                assert(isEqual((currencyByCode != null && currencyByCode.ContainsKey("id") ? currencyByCode["id"] : null), currencyId), ((((("currencyId \"" + (stringValue(currencyId))) + "\" does not match currency id from instance: \"") + (stringValue((currencyByCode != null && currencyByCode.ContainsKey("id") ? currencyByCode["id"] : null)))) + "\"") + (logText)));
+                assert(object.Equals((currencyByCode != null && currencyByCode.ContainsKey("id") ? currencyByCode["id"] : null), currencyId), ((((("currencyId \"" + (stringValue(currencyId))) + "\" does not match currency id from instance: \"") + (stringValue((currencyByCode != null && currencyByCode.ContainsKey("id") ? currencyByCode["id"] : null)))) + "\"") + (logText)));
                 // check by id
                 Dictionary<string, object> currencyById = exchange.safeCurrency(currencyId);
-                assert(isEqual((currencyById != null && currencyById.ContainsKey("code") ? currencyById["code"] : null), currencyCode), (((("currencyCode " + (stringValue(currencyCode))) + " does not match currency of id: ") + (stringValue(currencyId))) + (logText)));
+                assert(object.Equals((currencyById != null && currencyById.ContainsKey("code") ? currencyById["code"] : null), currencyCode), (((("currencyCode " + (stringValue(currencyCode))) + " does not match currency of id: ") + (stringValue(currencyId))) + (logText)));
             }
         }
         public void assertSymbol(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object expectedSymbol = null, bool? allowNull = null)
@@ -280,7 +280,7 @@ public partial class testMainClass : BaseTest
             }
             if ((expectedSymbol != null))
             {
-                assert(isEqual(actualSymbol, expectedSymbol), ((((("symbol in response (\"" + (stringValue(actualSymbol))) + "\") should be equal to expected symbol (\"") + (stringValue(expectedSymbol))) + "\")") + (logText)));
+                assert(object.Equals(actualSymbol, expectedSymbol), ((((("symbol in response (\"" + (stringValue(actualSymbol))) + "\") should be equal to expected symbol (\"") + (stringValue(expectedSymbol))) + "\")") + (logText)));
             }
             bool definedValues = (actualSymbol != null) && (expectedSymbol != null);
             assert(definedValues || (allowNull == true), ("symbols are not defined" + (logText)));
@@ -288,7 +288,7 @@ public partial class testMainClass : BaseTest
         public void assertSymbolInMarkets(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object symbol)
         {
             string logText = logTemplate(exchange, method, new Dictionary<string, object>() {});
-            assert((!isEqual(exchange.markets, null)) && ((exchange.markets != null && symbol is string inOpKey4 && exchange.markets.ContainsKey(inOpKey4))), ("symbol should be present in exchange.symbols" + (logText)));
+            assert(((exchange.markets != null)) && ((exchange.markets != null && symbol is string inOpKey4 && exchange.markets.ContainsKey(inOpKey4))), ("symbol should be present in exchange.symbols" + (logText)));
         }
         public void assertGreater(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
@@ -374,7 +374,7 @@ public partial class testMainClass : BaseTest
             }
             string logText = logTemplate(exchange, method, entry);
             string? unifiedCode = exchange.safeString(exchange.networkAliases, networkCode, networkCode);
-            assert(isEqual(unifiedCode, networkCode), (((("network code " + (networkCode)) + " is an alias, expected the unified code ") + unifiedCode) + (logText)));
+            assert(object.Equals(unifiedCode, networkCode), (((("network code " + (networkCode)) + " is an alias, expected the unified code ") + unifiedCode) + (logText)));
         }
         public void assertNonEqual(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
@@ -520,7 +520,7 @@ public partial class testMainClass : BaseTest
             double? bestBid = null;
             double? bestAsk = null;
             string? usedMethod = null;
-            if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchOrderBook") ? exchange.has["fetchOrderBook"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchOrderBook") ? exchange.has["fetchOrderBook"] : null), false)))
+            if ((((exchange.has != null && exchange.has.ContainsKey("fetchOrderBook") ? exchange.has["fetchOrderBook"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchOrderBook") ? exchange.has["fetchOrderBook"] : null) is false)))
             {
                 usedMethod = "fetchOrderBook";
                 object orderbook = await invokeExchangeDynamically(exchange, "fetchOrderBook", symbol);
@@ -530,20 +530,20 @@ public partial class testMainClass : BaseTest
                 List<object> bestAskArray = exchange.safeList(asks, 0);
                 bestBid = exchange.safeNumber(bestBidArray, 0);
                 bestAsk = exchange.safeNumber(bestAskArray, 0);
-            } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchBidsAsks") ? exchange.has["fetchBidsAsks"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchBidsAsks") ? exchange.has["fetchBidsAsks"] : null), false)))
+            } else if ((((exchange.has != null && exchange.has.ContainsKey("fetchBidsAsks") ? exchange.has["fetchBidsAsks"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchBidsAsks") ? exchange.has["fetchBidsAsks"] : null) is false)))
             {
                 usedMethod = "fetchBidsAsks";
                 object tickers = await invokeExchangeDynamically(exchange, "fetchBidsAsks", new List<object>() {symbol});
                 IDictionary<string, object> ticker = exchange.safeDict(tickers, symbol);
                 bestBid = exchange.safeNumber(ticker, "bid");
                 bestAsk = exchange.safeNumber(ticker, "ask");
-            } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchTicker") ? exchange.has["fetchTicker"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchTicker") ? exchange.has["fetchTicker"] : null), false)))
+            } else if ((((exchange.has != null && exchange.has.ContainsKey("fetchTicker") ? exchange.has["fetchTicker"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchTicker") ? exchange.has["fetchTicker"] : null) is false)))
             {
                 usedMethod = "fetchTicker";
                 object ticker = await invokeExchangeDynamicallyDict(exchange, "fetchTicker", symbol);
                 bestBid = exchange.safeNumber(ticker, "bid");
                 bestAsk = exchange.safeNumber(ticker, "ask");
-            } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchTickers") ? exchange.has["fetchTickers"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchTickers") ? exchange.has["fetchTickers"] : null), false)))
+            } else if ((((exchange.has != null && exchange.has.ContainsKey("fetchTickers") ? exchange.has["fetchTickers"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchTickers") ? exchange.has["fetchTickers"] : null) is false)))
             {
                 usedMethod = "fetchTickers";
                 object tickers = await invokeExchangeDynamically(exchange, "fetchTickers", new List<object>() {symbol});
@@ -552,7 +552,7 @@ public partial class testMainClass : BaseTest
                 bestAsk = exchange.safeNumber(ticker, "ask");
             }
             //
-            assert(!(bestBid == null) && !(bestAsk == null), ((((((((logText + " ") + exchange.id) + " could not get best bid/ask for ") + symbol) + " using ") + usedMethod) + " while testing ") + method));
+            assert((bestBid != null) && (bestAsk != null), ((((((((logText + " ") + exchange.id) + " could not get best bid/ask for ") + symbol) + " using ") + usedMethod) + " while testing ") + method));
             return new List<object>() {bestBid, bestAsk};
         }
         async public Task<IDictionary<string, object>> fetchOrder(BaseExchange exchange, object symbol, object orderId, IDictionary<string, object> skippedProperties)
@@ -566,11 +566,11 @@ public partial class testMainClass : BaseTest
             for (int i = 0; i < (methods_singular?.Count ?? 0); i++)
             {
                 string? singularFetchName = ((string)methods_singular[i]);
-                if ((!isEqual((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null), null)) && (!isEqual((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null), false)))
+                if ((((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null) != null)) && (!((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null) is false)))
                 {
                     Dictionary<string, object> currentOrder = await invokeExchangeDynamicallyDict(exchange, singularFetchName, originalId, symbol);
                     // if there is an id inside the order, it means the order was fetched successfully
-                    if (isEqual(exchange.safeString(currentOrder, "id"), originalId))
+                    if (object.Equals(exchange.safeString(currentOrder, "id"), originalId))
                     {
                         fetchedOrder = currentOrder;
                         break;
@@ -585,7 +585,7 @@ public partial class testMainClass : BaseTest
                 for (int i = 0; i < (methods_plural?.Count ?? 0); i++)
                 {
                     string? pluralFetchName = ((string)methods_plural[i]);
-                    if ((!isEqual((exchange.has != null && pluralFetchName != null && exchange.has.ContainsKey(pluralFetchName) ? exchange.has[pluralFetchName] : null), null)) && (!isEqual((exchange.has != null && pluralFetchName != null && exchange.has.ContainsKey(pluralFetchName) ? exchange.has[pluralFetchName] : null), false)))
+                    if ((((exchange.has != null && pluralFetchName != null && exchange.has.ContainsKey(pluralFetchName) ? exchange.has[pluralFetchName] : null) != null)) && (!((exchange.has != null && pluralFetchName != null && exchange.has.ContainsKey(pluralFetchName) ? exchange.has[pluralFetchName] : null) is false)))
                     {
                         object ordersRaw = await invokeExchangeDynamically(exchange, pluralFetchName, symbol, sinceTime);
                         List<object> orders = exchange.safeList(new Dictionary<string, object>() {
@@ -595,7 +595,7 @@ public partial class testMainClass : BaseTest
                         for (int j = 0; j < (orders?.Count ?? 0); j++)
                         {
                             IDictionary<string, object> currentOrder = exchange.safeDict(orders, j);
-                            if (isEqual(exchange.safeString(currentOrder, "id"), originalId))
+                            if (object.Equals(exchange.safeString(currentOrder, "id"), originalId))
                             {
                                 fetchedOrder = currentOrder;
                                 found = true;
@@ -782,7 +782,7 @@ public partial class testMainClass : BaseTest
             }
             string logText = logTemplate(exchange, method, entry);
             string? ts = exchange.safeString(entry, key);
-            assert(isEqual(Precise.stringMod(ts, "60000"), "0"), ("timestamp should be a multiple of 60 seconds (1 minute)" + (logText)));
+            assert((Precise.stringMod(ts, "60000") == "0"), ("timestamp should be a multiple of 60 seconds (1 minute)" + (logText)));
         }
         public object deepEqual(BaseExchange exchange, object a, object b)
         {
@@ -815,9 +815,9 @@ public partial class testMainClass : BaseTest
                 string? symbol = exchange.safeString(ticker, "symbol");
                 if ((symbol != null))
                 {
-                    if ((!isEqual(exchange.markets, null)) && ((exchange.markets != null && symbol != null && exchange.markets.ContainsKey(symbol))))
+                    if (((exchange.markets != null)) && ((exchange.markets != null && symbol != null && exchange.markets.ContainsKey(symbol))))
                     {
-                        if (!isEqual(exchange.featureValue(symbol, "fetchOHLCV"), null))
+                        if ((exchange.featureValue(symbol, "fetchOHLCV") != null))
                         {
                             return true;
                         }
@@ -838,7 +838,7 @@ public partial class testMainClass : BaseTest
                 if ((symbol != null))
                 {
                     // if it's not in markets, then maybe newly added symbol, so can can compromise there
-                    if ((isEqual(exchange.markets, null)) || !((exchange.markets != null && symbol != null && exchange.markets.ContainsKey(symbol))))
+                    if (((exchange.markets == null)) || !((exchange.markets != null && symbol != null && exchange.markets.ContainsKey(symbol))))
                     {
                         return;
                     }

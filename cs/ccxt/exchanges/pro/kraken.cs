@@ -1339,7 +1339,7 @@ public partial class kraken : ccxt.kraken
         string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("private") ? this.urlsApiSections["ws"]["private"] : null));
         var client = this.client(url);
         string authenticated = "authenticated";
-        object subscription = this.safeValue(client.subscriptions, authenticated);
+        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, authenticated);
         Int64 now = this.seconds();
         Int64? start = this.safeInteger(subscription, "start");
         Int64? expires = this.safeInteger(subscription, "expires", -1);

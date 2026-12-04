@@ -193,7 +193,7 @@ public partial class aster : ccxt.aster
             { "method", "SUBSCRIBE" },
             { "params", subscriptionArgs },
         };
-        object newTicker = await this.watchMultiple(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> newTicker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -360,7 +360,7 @@ public partial class aster : ccxt.aster
             { "method", "SUBSCRIBE" },
             { "params", subscriptionArgs },
         };
-        object newTicker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsOmitted), messageHashes);
+        Dictionary<string, object> newTicker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.extend(request, paramsOmitted), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -569,7 +569,7 @@ public partial class aster : ccxt.aster
             { "method", "SUBSCRIBE" },
             { "params", subscriptionArgs },
         };
-        object newTicker = await this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes);
+        Dictionary<string, object> newTicker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -1633,7 +1633,7 @@ public partial class aster : ccxt.aster
             await client.future((typeMarketType + ":fetchBalanceSnapshot"));
         }
         string messageHash = (typeMarketType + ":balance");
-        object message = null;
+        Dictionary<string, object> message = null;
         return ccxt.BaseExchange.ToBalances(await this.watch(url, messageHash, message, typeMarketType));
     }
 
@@ -2409,7 +2409,7 @@ public partial class aster : ccxt.aster
             { "executionReport", this.handleOrderUpdate },
             { "ORDER_TRADE_UPDATE", this.handleOrderUpdate },
         };
-        object method = ((eventVar == null)) ? null : this.safeValue(methods, eventVar);
+        Delegate method = ((eventVar == null)) ? null : this.safeValue<Delegate>(methods, eventVar);
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, messageInner});

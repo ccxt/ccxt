@@ -127,7 +127,7 @@ public partial class BaseTest
             Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "previousClose", "4.9"));
             Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "indexPrice", "5.8"));
             Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "markPrice", "5.9"));
-            Assert(!isEqual((((object)result8.info)), null));
+            Assert(((((object)result8.info)) != null));
             // CASE 9 - flat day, a legitimate zero change must be preserved, see https://github.com/ccxt/ccxt/issues/25971
             Dictionary<string, object> ticker9 = new Dictionary<string, object>() {
                 { "open", 6 },
@@ -152,7 +152,7 @@ public partial class BaseTest
             // the supplied average must survive untouched, and this path deliberately
             // leaves change and percentage underived - pin that boundary
             Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result10), "average", "5.5"));
-            Assert(isEqual((((object)result10.change)), null));
-            Assert(isEqual((((object)result10.percentage)), null));
+            Assert(((((object)result10.change)) == null));
+            Assert(((((object)result10.percentage)) == null));
         }
 }

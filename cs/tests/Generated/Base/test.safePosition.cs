@@ -124,7 +124,7 @@ public partial class BaseTest
                 { "initialMargin", 100 },
             };
             Dictionary<string, object> res8 = exchange.safePosition(pos8);
-            Assert(isEqual(exchange.safeValue(res8, "maintenanceMargin"), null));
+            Assert((exchange.safeValue(res8, "maintenanceMargin") == null));
             // CASE 9 - cross margin linear position derives notional, unrealizedPnl, initialMarginPercentage, initialMargin, maintenanceMargin, marginRatio, percentage
             Dictionary<string, object> pos9 = new Dictionary<string, object>() {
                 { "marginMode", "cross" },
@@ -175,9 +175,9 @@ public partial class BaseTest
                 { "unrealizedPnl", 0.008 },
             };
             Dictionary<string, object> res11 = exchange.safePosition(pos11);
-            Assert(isEqual(exchange.safeValue(res11, "initialMargin"), null));
-            Assert(isEqual(exchange.safeValue(res11, "maintenanceMargin"), null));
-            Assert(isEqual(exchange.safeValue(res11, "positionMargin"), null));
+            Assert((exchange.safeValue(res11, "initialMargin") == null));
+            Assert((exchange.safeValue(res11, "maintenanceMargin") == null));
+            Assert((exchange.safeValue(res11, "positionMargin") == null));
             // CASE 12 - margin given: collateral = margin + unrealizedPnl, and margin drives the liquidation equation
             Dictionary<string, object> pos12 = new Dictionary<string, object>() {
                 { "marginMode", "isolated" },

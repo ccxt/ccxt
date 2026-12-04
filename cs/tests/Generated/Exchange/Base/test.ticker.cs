@@ -64,7 +64,7 @@ public partial class testMainClass : BaseTest
         object symbolForMarket = ((symbol != null)) ? symbol : exchange.safeString(entry, "symbol");
         if ((symbolForMarket != null))
         {
-            if ((!isEqual(exchange.markets, null)) && ((exchange.markets != null && symbolForMarket is string inOpKey0 && exchange.markets.ContainsKey(inOpKey0))))
+            if (((exchange.markets != null)) && ((exchange.markets != null && symbolForMarket is string inOpKey0 && exchange.markets.ContainsKey(inOpKey0))))
             {
                 market = exchange.market(symbolForMarket);
             } else

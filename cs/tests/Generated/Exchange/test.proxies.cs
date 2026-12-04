@@ -29,7 +29,7 @@ public partial class testMainClass : BaseTest
         string encodedSlash = "%2F";
         string ipCheckUrl = (((("https" + encodedColon) + encodedSlash) + encodedSlash) + "api.ipify.org");
         object response = await invokeExchangeDynamically(exchange, "fetch", ipCheckUrl);
-        assert(isEqual(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
+        assert(object.Equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         testSharedMethods.setProxyOptions(exchange, skippedProperties, proxyUrl, httpProxy, httpsProxy, socksProxy);
         return true;
@@ -46,7 +46,7 @@ public partial class testMainClass : BaseTest
         exchange.httpProxy = (("http://" + proxyServerIp) + ":8911");
         string ipCheckUrl = "https://api.ipify.org/";
         object response = await invokeExchangeDynamically(exchange, "fetch", ipCheckUrl);
-        assert(isEqual(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
+        assert(object.Equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         testSharedMethods.setProxyOptions(exchange, skippedProperties, proxyUrl, httpProxy, httpsProxy, socksProxy);
         return true;

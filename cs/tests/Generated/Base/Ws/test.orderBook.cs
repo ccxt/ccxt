@@ -270,9 +270,9 @@ public partial class BaseTest
             }, 2);
             Assert((noopDeltas.bids.Count == 2));
             Assert((noopDeltas.asks.Count == 1));
-            Assert(!isEqual((noopDeltas.bids != null && 0 < noopDeltas.bids.Count ? noopDeltas.bids[0] : null), null));
-            Assert(!isEqual((noopDeltas.bids != null && 1 < noopDeltas.bids.Count ? noopDeltas.bids[1] : null), null));
-            Assert(!isEqual((noopDeltas.asks != null && 0 < noopDeltas.asks.Count ? noopDeltas.asks[0] : null), null));
+            Assert(((noopDeltas.bids != null && 0 < noopDeltas.bids.Count ? noopDeltas.bids[0] : null) != null));
+            Assert(((noopDeltas.bids != null && 1 < noopDeltas.bids.Count ? noopDeltas.bids[1] : null) != null));
+            Assert(((noopDeltas.asks != null && 0 < noopDeltas.asks.Count ? noopDeltas.asks[0] : null) != null));
             noopDeltas.limit();
             Assert((noopDeltas.bids.Count == 2));
             Assert((noopDeltas.asks.Count == 1));
@@ -397,7 +397,7 @@ public partial class BaseTest
                 {
                     IList<object> row = (side != null && k >= 0 && k < side.Count ? side[k] : null);
                     Assert((row?.Count ?? 0) >= 2);
-                    Assert(!isEqual((row != null && 0 < row.Count ? row[0] : null), null));
+                    Assert(((row != null && 0 < row.Count ? row[0] : null) != null));
                 }
             }
             

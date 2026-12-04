@@ -397,7 +397,7 @@ public partial class bitopro : Exchange
 
     public override Dictionary<string, object> parseCurrency(object rawCurrency)
     {
-        object fiatCurrencies = this.handleOption("fetchCurrencies", "fiatCurrencies", new List<object>() {});
+        List<object> fiatCurrencies = this.handleOptionList("fetchCurrencies", "fiatCurrencies", new List<object>() {});
         string? currencyId = this.safeString(rawCurrency, "currency");
         string? code = this.safeCurrencyCode(currencyId);
         bool? deposit = this.safeBool(rawCurrency, "deposit");
@@ -1045,7 +1045,7 @@ public partial class bitopro : Exchange
             } else
             {
                 // set open, high, low to close
-                object closeValue = this.safeValue(copyFrom, 4);
+                double? closeValue = this.safeNumber(copyFrom, 4);
                 result.Add(new List<object>() {timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber("0")});
             }
             timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));

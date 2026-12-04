@@ -458,7 +458,7 @@ public partial class mexc : ccxt.mexc
             { "method", "SUBSCRIPTION" },
             { "params", topics },
         };
-        object ticker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};

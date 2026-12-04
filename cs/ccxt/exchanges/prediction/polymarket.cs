@@ -1024,9 +1024,9 @@ public partial class polymarket : PredictionExchange
             IList<object> outcomeLabels = new List<object>() {};
             IList<object> clobTokenIds = new List<object>() {};
             object outcomePrices = new List<object>() {};
-            object parsedOutcomes = JsonHelper.Deserialize(this.safeString(market, "outcomes", "[]"));
-            object parsedTokenIds = JsonHelper.Deserialize(this.safeString(market, "clobTokenIds", "[]"));
-            object parsedPrices = JsonHelper.Deserialize(this.safeString(market, "outcomePrices", "[]"));
+            List<object> parsedOutcomes = JsonHelper.DeserializeList(this.safeString(market, "outcomes", "[]"));
+            List<object> parsedTokenIds = JsonHelper.DeserializeList(this.safeString(market, "clobTokenIds", "[]"));
+            List<object> parsedPrices = JsonHelper.DeserializeList(this.safeString(market, "outcomePrices", "[]"));
             if ((parsedOutcomes != null))
             {
                 outcomeLabels = (IList<object>)(parsedOutcomes);
@@ -1261,7 +1261,7 @@ public partial class polymarket : PredictionExchange
             // token ids are ~78 chars each, so cap the batch to keep the URL under common limits
             Int64? chunkSize = this.safeInteger(this.options, "fetchOutcomesBatchSize", 50);
             Int64 startIndex = 0;
-            while ((startIndex < tokenIdsLength))
+            while (startIndex < tokenIdsLength)
             {
                 Int64 endIndex = this.sum(startIndex, chunkSize);
                 if (endIndex > tokenIdsLength)
@@ -1412,7 +1412,7 @@ public partial class polymarket : PredictionExchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         int tokenIdsLength = (tokenIds?.Count ?? 0);
         Int64 startIndex = 0;
-        while ((startIndex < tokenIdsLength))
+        while (startIndex < tokenIdsLength)
         {
             Int64 endIndex = this.sum(startIndex, chunkSize);
             if (endIndex > tokenIdsLength)
@@ -1886,7 +1886,16 @@ public partial class polymarket : PredictionExchange
         //
         string? baseFeeBps = this.safeString(response, "base_fee");
         double? rate = ((baseFeeBps != null)) ? this.parseNumber(Precise.stringDiv(baseFeeBps, "10000")) : null;
-        return new ccxt.PredictionTradingFee(new Dictionary<string, object>() {             { "info", response },             { "outcome", this.safeOutcomeSymbol(null, ((object)outcomeObj)) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "market", this.safeString(outcomeObj, "market") },             { "maker", rate },             { "taker", rate },             { "percentage", true },             { "tierBased", false },         });
+        return new ccxt.PredictionTradingFee(new Dictionary<string, object>() {
+            { "info", response },
+            { "outcome", this.safeOutcomeSymbol(null, ((object)outcomeObj)) },
+            { "outcomeId", this.safeString(outcomeObj, "outcomeId") },
+            { "market", this.safeString(outcomeObj, "market") },
+            { "maker", rate },
+            { "taker", rate },
+            { "percentage", true },
+            { "tierBased", false },
+        });
     }
 
     /**
@@ -3956,7 +3965,31 @@ public partial class polymarket : PredictionExchange
             mid = bestAsk;
         }
         IDictionary<string, object> market = this.safeOutcome(outcomeValue);
-        return ccxt.BaseExchange.ToTicker(this.safePredictionTicker(new Dictionary<string, object>() {             { "outcome", outcomeValue },             { "outcomeId", this.safeString(market, "outcomeId") },             { "label", this.safeString(market, "label") },             { "market", this.safeString(market, "market") },             { "timestamp", this.safeInteger(orderbook, "timestamp") },             { "datetime", this.safeString(orderbook, "datetime") },             { "high", null },             { "low", null },             { "bid", bestBid },             { "bidVolume", bestBidVolume },             { "ask", bestAsk },             { "askVolume", bestAskVolume },             { "vwap", null },             { "open", null },             { "close", mid },             { "last", mid },             { "previousClose", null },             { "change", null },             { "percentage", null },             { "average", mid },             { "baseVolume", null },             { "quoteVolume", null },             { "info", orderbook },         }, market));
+        return ccxt.BaseExchange.ToTicker(this.safePredictionTicker(new Dictionary<string, object>() {
+            { "outcome", outcomeValue },
+            { "outcomeId", this.safeString(market, "outcomeId") },
+            { "label", this.safeString(market, "label") },
+            { "market", this.safeString(market, "market") },
+            { "timestamp", this.safeInteger(orderbook, "timestamp") },
+            { "datetime", this.safeString(orderbook, "datetime") },
+            { "high", null },
+            { "low", null },
+            { "bid", bestBid },
+            { "bidVolume", bestBidVolume },
+            { "ask", bestAsk },
+            { "askVolume", bestAskVolume },
+            { "vwap", null },
+            { "open", null },
+            { "close", mid },
+            { "last", mid },
+            { "previousClose", null },
+            { "change", null },
+            { "percentage", null },
+            { "average", mid },
+            { "baseVolume", null },
+            { "quoteVolume", null },
+            { "info", orderbook },
+        }, market));
     }
 
     /**

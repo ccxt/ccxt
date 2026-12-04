@@ -1062,7 +1062,7 @@ public partial class modetrade : ccxt.modetrade
             IDictionary<string, object> order = ((orderId == null)) ? null : this.safeDict(orders, orderId);
             if ((order != null))
             {
-                object fee = this.safeValue(order, "fee");
+                IDictionary<string, object> fee = this.safeDict(order, "fee");
                 if ((fee != null))
                 {
                     parsed["fee"] = fee;

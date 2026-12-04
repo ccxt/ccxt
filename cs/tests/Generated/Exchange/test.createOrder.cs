@@ -24,15 +24,15 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testCreateOrder(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string logPrefix = testSharedMethods.logTemplate(exchange, "createOrder", new List<object>() {symbol});
-        bool hasCancelOrder = (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), false));
-        bool hasCancelOrders = (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), false));
-        bool hasCancelAllOrders = (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), false));
+        bool hasCancelOrder = (((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null) is false));
+        bool hasCancelOrders = (((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null) is false));
+        bool hasCancelAllOrders = (((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null) is false));
         assert(hasCancelOrder || hasCancelOrders || hasCancelAllOrders, (logPrefix + " does not have cancelOrder|cancelOrders|canelAllOrders method, which is needed to make tests for `createOrder` method. Skipping the test..."));
         // pre-define some coefficients, which will be used down below
         double limitPriceSafetyMultiplierFromMedian = 1.045; // todo: when this https://github.com/ccxt/ccxt/issues/22442 is implemented, we'll remove hardcoded value. atm 5% is enough
         Dictionary<string, object> market = exchange.market(symbol);
         bool isSwapFuture = (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true)) || (((market != null && market.ContainsKey("future") ? market["future"] : null) is true));
-        bool hasFetchBalance = (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchBalance") ? exchange.has["fetchBalance"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("fetchBalance") ? exchange.has["fetchBalance"] : null), false));
+        bool hasFetchBalance = (((exchange.has != null && exchange.has.ContainsKey("fetchBalance") ? exchange.has["fetchBalance"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchBalance") ? exchange.has["fetchBalance"] : null) is false));
         assert(hasFetchBalance, (logPrefix + " does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test..."));
         Dictionary<string, object> balance = await invokeExchangeDynamicallyDict(exchange, "fetchBalance");
         IDictionary<string, object> baseBalance = exchange.safeDict(balance, (market != null && market.ContainsKey("base") ? market["base"] : null), new Dictionary<string, object>() {});
@@ -186,15 +186,15 @@ public partial class testMainClass : BaseTest
         string logPrefix = testSharedMethods.logTemplate(exchange, "createOrder", new List<object>() {symbol});
         string usedMethod = "";
         Dictionary<string, object> cancelResult = null;
-        if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null), false)) && ((orderId != null)))
+        if ((((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("cancelOrder") ? exchange.has["cancelOrder"] : null) is false)) && ((orderId != null)))
         {
             usedMethod = "cancelOrder";
             cancelResult = await invokeExchangeDynamicallyDict(exchange, "cancelOrder", orderId, symbol);
-        } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null), false)))
+        } else if ((((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("cancelAllOrders") ? exchange.has["cancelAllOrders"] : null) is false)))
         {
             usedMethod = "cancelAllOrders";
             cancelResult = await invokeExchangeDynamicallyDict(exchange, "cancelAllOrders", symbol);
-        } else if ((!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), null)) && (!isEqual((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null), false)))
+        } else if ((((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("cancelOrders") ? exchange.has["cancelOrders"] : null) is false)))
         {
             throw new Exception ((logPrefix + " cancelOrders method is not unified yet, coming soon...")) ;
         }
@@ -260,7 +260,7 @@ public partial class testMainClass : BaseTest
         }
         // because it's possible that calculated value might get truncated down in "createOrder" (i.e. 0.129 -> 0.12), we should ensure that final amount * price would bypass minimum cost requirements, by adding the "minimum precision"
         double? amountPrecision = exchange.safeNumber((market != null && market.ContainsKey("precision") ? market["precision"] : null), "amount");
-        bool isTickSizePrecision = isEqual(exchange.precisionMode, 4);
+        bool isTickSizePrecision = (exchange.precisionMode == 4);
         if ((amountPrecision == null))
         {
             amountPrecision = 1e-15; // todo: revise this for better way in future

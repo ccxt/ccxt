@@ -3294,9 +3294,9 @@ public partial class gate : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         ccxt.DepositAddresses chainsIndexedByIdRaw = await this.FetchDepositAddressesByNetwork(code, paramsNetworkCode);
         string? selectedNetworkIdOrCode = this.selectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw.depositAddresses, true);
         return ((selectedNetworkIdOrCode) is string _dk3296 && chainsIndexedByIdRaw.depositAddresses != null && chainsIndexedByIdRaw.depositAddresses.TryGetValue(_dk3296, out var _dv3296) ? _dv3296 : default(ccxt.DepositAddress));
@@ -4920,7 +4920,7 @@ public partial class gate : Exchange
         }
         string? marginMode = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        object query = null;
+        IDictionary<string, object> query = null;
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
@@ -5363,9 +5363,9 @@ public partial class gate : Exchange
         {
             request["memo"] = tagWithdrawTag;
         }
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
             request["chain"] = this.networkCodeToId(networkCode, code);
@@ -5905,7 +5905,7 @@ public partial class gate : Exchange
                 }
             } else
             {
-                object marginMode = null;
+                string? marginMode = null;
                 (string?, IDictionary<string, object>) marginModequeryVariable = this.getMarginMode(false, query);
                 marginMode = marginModequeryVariable.Item1;
                 query = marginModequeryVariable.Item2;
@@ -6056,7 +6056,7 @@ public partial class gate : Exchange
             {
                 // spot conditional order
                 IDictionary<string, object> options = this.safeDict(this.options, "createOrder", new Dictionary<string, object>() {});
-                object marginMode = null;
+                string? marginMode = null;
                 (string?, IDictionary<string, object>) marginModequeryVariable = this.getMarginMode(true, query);
                 marginMode = marginModequeryVariable.Item1;
                 query = marginModequeryVariable.Item2;
@@ -6880,7 +6880,7 @@ public partial class gate : Exchange
         return this.parseOrders(response, market, since, limit);
     }
 
-    public virtual List<object> prepareOrdersByStatusRequest(string? status, object symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public virtual (Dictionary<string, object>, IDictionary<string, object>) prepareOrdersByStatusRequest(string? status, object symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> market = null;
@@ -6934,7 +6934,7 @@ public partial class gate : Exchange
         {
             request["last_id"] = lastId;
         }
-        return new List<object>() {request, finalParams};
+        return (request, finalParams);
     }
 
     public async virtual Task<List<ccxt.Order>> FetchOrdersByStatus(string status, string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -6954,9 +6954,9 @@ public partial class gate : Exchange
         bool? trigger = this.safeBool2(parameters, "trigger", "stop");
         string? type = ((string)this.handleMarketTypeAndParams("fetchOrdersByStatus", market, parameters)[0]);
         // don't omit here, omits done in prepareOrdersByStatusRequest
-        var requestrequestParamsVariable = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
-        var request = requestrequestParamsVariable[0];
-        var requestParams = requestrequestParamsVariable[1];
+        (Dictionary<string, object>, IDictionary<string, object>) requestrequestParamsVariable = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
+        Dictionary<string, object> request = requestrequestParamsVariable.Item1;
+        IDictionary<string, object> requestParams = requestrequestParamsVariable.Item2;
         bool spot = (type == "spot") || (type == "margin");
         bool openStatus = ((status == "open"));
         bool openSpotOrders = spot && openStatus && ((trigger != true));
@@ -7154,7 +7154,7 @@ public partial class gate : Exchange
             for (int i = 0; i < (response?.Count ?? 0); i++)
             {
                 IDictionary<string, object> responseEntry = this.safeDict(response, i, new Dictionary<string, object>() {});
-                object ordersInner = this.safeValue(responseEntry, "orders");
+                List<object> ordersInner = this.safeList(responseEntry, "orders");
                 spotResult = this.arrayConcat(spotResult, ordersInner);
             }
             result = spotResult;
@@ -8310,7 +8310,7 @@ public partial class gate : Exchange
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
-        object minNotional = 0;
+        double? minNotional = 0;
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         for (int i = 0; i < hxLen339106.Count; i++)
         {

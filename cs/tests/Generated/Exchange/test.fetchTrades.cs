@@ -72,9 +72,9 @@ public partial class testMainClass : BaseTest
             string? price = exchange.safeString(trade, "price");
             object side = (trade != null && trade.ContainsKey("side") ? trade["side"] : null);
             //
-            bool isSameTs = isEqual(ts, lastTs);
+            bool isSameTs = object.Equals(ts, lastTs);
             bool isSamePrice = Precise.stringEq(price, lastPrice);
-            bool isSameSide = isEqual(side, lastSide);
+            bool isSameSide = object.Equals(side, lastSide);
             // we are only interested in trades that have: same timestamp, same side, but different(!) price
             if (isSameTs && isSameSide && !isSamePrice)
             {

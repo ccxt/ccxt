@@ -1507,7 +1507,7 @@ public partial class mudrex : Exchange
         List<object> allRows = new List<object>() {};
         Int64 transactionsCount = 0;
         Int64 calls = 0;
-        object offset = 0;
+        Int64 offset = 0;
         bool paging = true;
         while (paging)
         {
@@ -1715,6 +1715,16 @@ public partial class mudrex : Exchange
             response = await this.privatePostWalletFuturesTransfer(this.extend(body, parameters));
         }
         IDictionary<string, object> data = this.safeDict(response, "data", response);
-        return new ccxt.TransferEntry(new Dictionary<string, object>() {             { "info", response },             { "id", this.safeString(data, "id") },             { "timestamp", null },             { "datetime", null },             { "currency", code },             { "amount", amount },             { "fromAccount", fw },             { "toAccount", tw },             { "status", "ok" },         });
+        return new ccxt.TransferEntry(new Dictionary<string, object>() {
+            { "info", response },
+            { "id", this.safeString(data, "id") },
+            { "timestamp", null },
+            { "datetime", null },
+            { "currency", code },
+            { "amount", amount },
+            { "fromAccount", fw },
+            { "toAccount", tw },
+            { "status", "ok" },
+        });
     }
 }

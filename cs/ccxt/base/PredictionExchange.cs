@@ -2117,10 +2117,15 @@ public partial class PredictionExchange : BaseExchange
         return this.safeValue(response, "result");
     }
 
+    protected async Task<T> ethRpcTyped<T>(string? rpcUrl, string method, IList<object> rpcParams)
+    {
+        return (T)(await this.ethRpc(rpcUrl, method, rpcParams));
+    }
+
     public async virtual Task<string?> sendEvmTransaction(string? rpcUrl, object chainId, string? fromAddress, string? to, string? value, string? data, string? gasLimit)
     {
-        object nonce = await this.ethRpc(rpcUrl, "eth_getTransactionCount", new List<object>() {fromAddress, "pending"});
-        object gasPrice = await this.ethRpc(rpcUrl, "eth_gasPrice", new List<object>() {});
+        string? nonce = await this.ethRpcTyped<string?>(rpcUrl, "eth_getTransactionCount", new List<object>() {fromAddress, "pending"});
+        string? gasPrice = await this.ethRpcTyped<string?>(rpcUrl, "eth_gasPrice", new List<object>() {});
         Dictionary<string, object> tx = new Dictionary<string, object>() {
             { "chainId", chainId },
             { "nonce", nonce },
@@ -2145,7 +2150,7 @@ public partial class PredictionExchange : BaseExchange
         Int64 start = this.milliseconds();
         while ((((this.milliseconds() - start)) < timeout))
         {
-            object receipt = await this.ethRpc(rpcUrl, "eth_getTransactionReceipt", new List<object>() {txHash});
+            Dictionary<string, object> receipt = await this.ethRpcTyped<Dictionary<string, object>>(rpcUrl, "eth_getTransactionReceipt", new List<object>() {txHash});
             if (((receipt != null)) && ((receipt != null)))
             {
                 return receipt;

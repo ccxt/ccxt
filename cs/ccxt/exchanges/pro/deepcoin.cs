@@ -1232,7 +1232,7 @@ public partial class deepcoin : ccxt.deepcoin
             messageHashes.Add(messageHash);
         }
         string url = ((this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "private", "") + "?listenKey=") + listenKey);
-        object positions = await this.watchMultiple(url, messageHashes, parameters, new List<object>() {"private"});
+        ccxt.pro.ArrayCache positions = await this.watchMultiple<ccxt.pro.ArrayCache>(url, messageHashes, parameters, new List<object>() {"private"});
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);

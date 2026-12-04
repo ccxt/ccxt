@@ -1870,7 +1870,7 @@ public partial class paradex : ccxt.paradex
             { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
             { "messageHashes", messageHashes },
         };
-        object newPositions = await this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), new List<object>() {channel}, subscription);
+        List<object> newPositions = await this.watchMultiple<List<object>>(url, messageHashes, this.deepExtend(request, parameters), new List<object>() {channel}, subscription);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -2179,7 +2179,7 @@ public partial class paradex : ccxt.paradex
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
         };
-        object newFundingRates = await this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), messageHashes, subscription);
+        Dictionary<string, object> newFundingRates = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.deepExtend(request, parameters), messageHashes, subscription);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -2295,7 +2295,7 @@ public partial class paradex : ccxt.paradex
             return new Dictionary<string, object>() {};
         }
         string? channel = null;
-        object data = null;
+        Dictionary<string, object> data = null;
         if ((templateId == 1))
         {
             data = this.parseSbeTrade(frameHex, blockLength, frameLength);
@@ -2535,7 +2535,7 @@ public partial class paradex : ccxt.paradex
         })));
     }
 
-    public virtual object parseSbeBbo(string frameHex, Int64? blockLength, Int64? frameLength)
+    public virtual Dictionary<string, object> parseSbeBbo(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -2668,7 +2668,7 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         // appended in 1:3: null outside the pre-expiry settlement window and for undated markets
-        object settlementTwapEstimate = null;
+        string? settlementTwapEstimate = null;
         if (blockSize >= 248)
         {
             settlementTwapEstimate = this.sbeReadDecimal(frameHex, 248);

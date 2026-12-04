@@ -1981,7 +1981,7 @@ public partial class grvt : Exchange
         string? metaData = ((string)this.omitZero(this.safeString(transaction, "transfer_metadata")));
         if ((metaData != null))
         {
-            object parsedMeta = JsonHelper.Deserialize(metaData);
+            Dictionary<string, object> parsedMeta = JsonHelper.DeserializeDict(metaData);
             direction = this.safeStringLower(parsedMeta, "direction");
             txId = this.safeString(parsedMeta, "provider_tx_id");
             networkCode = this.networkIdToCode(this.safeString(parsedMeta, "chainid"), code);
@@ -2106,7 +2106,7 @@ public partial class grvt : Exchange
             if ((onlyMainAccount == true && fromAccount == "0" && toAccount == "0") || (onlyMainAccount != true && (fromAccount != "0" || toAccount != "0")))
             {
                 string? metadata = this.safeString(transfer.info ?? new Dictionary<string, object>() {}, "transfer_metadata");
-                object parsedMetadata = JsonHelper.Deserialize(metadata);
+                Dictionary<string, object> parsedMetadata = JsonHelper.DeserializeDict(metadata);
                 string? direction = this.safeString(parsedMetadata, "direction");
                 if ((direction == transferType))
                 {
@@ -2349,9 +2349,9 @@ public partial class grvt : Exchange
         await this.loadMarketsAndSignIn();
         string? defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
         Dictionary<string, object> currency = this.currency(code);
-        (string?, object) networkCodequeryVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodequeryVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodequeryVariable.Item1;
-        IDictionary<string, object> query = ((IDictionary<string, object>)networkCodequeryVariable.Item2);
+        IDictionary<string, object> query = (networkCodequeryVariable.Item2);
         string? networkId = this.networkCodeToId(networkCode, code);
         if ((networkId == null))
         {
@@ -2477,16 +2477,16 @@ public partial class grvt : Exchange
         }
         Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted3, new List<object>() {"reduceOnly", "postOnly", "timeInForce"});
         // Trigger & SL & TP
-        IList<object> triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable = (IList<object>)this.handleTriggerPricesAndParams(symbol, paramsOmitted2);
-        var triggerPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[0];
-        var stopLossPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[1];
-        var takeProfitPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[2];
-        var paramsTriggerPrices = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[3];
+        (string?, string?, string?, IDictionary<string, object>) triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable = this.handleTriggerPricesAndParams(symbol, paramsOmitted2);
+        string? triggerPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item1;
+        string? stopLossPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item2;
+        string? takeProfitPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item3;
+        IDictionary<string, object> paramsTriggerPrices = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item4;
         bool isTriggerOrder = ((triggerPrice != null) || (stopLossPrice != null) || (takeProfitPrice != null));
         if (isTriggerOrder)
         {
             // trigger price
-            object selectedPrice = null;
+            string? selectedPrice = null;
             if ((triggerPrice != null))
             {
                 selectedPrice = triggerPrice;
@@ -2536,7 +2536,7 @@ public partial class grvt : Exchange
             };
             orderRequest["metadata"] = orderMetadata;
         }
-        object paramsTrigger = paramsTriggerPrices;
+        IDictionary<string, object> paramsTrigger = paramsTriggerPrices;
         if (isTriggerOrder)
         {
             paramsTrigger = this.omit(paramsTriggerPrices, new List<object>() {"triggerDirection", "triggerPriceType", "closePosition"});
@@ -2549,7 +2549,7 @@ public partial class grvt : Exchange
             orderRequest["builder"] = this.safeString(this.options, "builder");
             orderRequest["builder_fee"] = this.safeString(this.options, "builderRate");
         }
-        object paramsOmitted = this.omit(paramsTrigger, new List<object>() {"builderFee"});
+        Dictionary<string, object> paramsOmitted = this.omit(paramsTrigger, new List<object>() {"builderFee"});
         Dictionary<string, object> signedOrderRequest = this.createSignedRequest(orderRequest, eipType);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "order", signedOrderRequest },

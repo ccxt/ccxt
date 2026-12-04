@@ -13,6 +13,6 @@ public partial class BaseTest
                 { "id", "sampleexchange" },
             });
             // todo: add single & double quotes in transpilable manner
-            Assert(isEqual(exchange.stringToBase64("hello world 123!@#$%^&*()\"-+)S"), "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT"));
+            Assert((exchange.stringToBase64("hello world 123!@#$%^&*()\"-+)S") == "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT"));
         }
 }

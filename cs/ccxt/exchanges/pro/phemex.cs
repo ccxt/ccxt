@@ -606,7 +606,7 @@ public partial class phemex : ccxt.phemex
             { "params", new List<object>() {} },
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
-        object ticker = await this.watchMultiple(url, messageHashes, request, messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, request, messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};

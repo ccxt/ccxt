@@ -1445,7 +1445,18 @@ public partial class backpack : Exchange
         double? baseAmount = this.parseNumber(amountString);
         string? fromCurrency = this.safeCurrencyCode(fromCode);
         string? toCurrency = this.safeCurrencyCode(toCode);
-        return new ccxt.Conversion(new Dictionary<string, object>() {             { "info", quote },             { "timestamp", this.safeInteger(quote, "publishedAt") },             { "datetime", this.iso8601(this.safeInteger(quote, "publishedAt")) },             { "id", null },             { "fromCurrency", fromCurrency },             { "fromAmount", fromIsBase ? baseAmount : quoteAmount },             { "toCurrency", toCurrency },             { "toAmount", fromIsBase ? quoteAmount : baseAmount },             { "price", this.safeNumber(quote, "price") },             { "fee", null },         });
+        return new ccxt.Conversion(new Dictionary<string, object>() {
+            { "info", quote },
+            { "timestamp", this.safeInteger(quote, "publishedAt") },
+            { "datetime", this.iso8601(this.safeInteger(quote, "publishedAt")) },
+            { "id", null },
+            { "fromCurrency", fromCurrency },
+            { "fromAmount", fromIsBase ? baseAmount : quoteAmount },
+            { "toCurrency", toCurrency },
+            { "toAmount", fromIsBase ? quoteAmount : baseAmount },
+            { "price", this.safeNumber(quote, "price") },
+            { "fee", null },
+        });
     }
 
     /**
@@ -1896,7 +1907,7 @@ public partial class backpack : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object requestLimit = null;
+        Int64? requestLimit = null;
         if ((limit != null))
         {
             List<object> supportedLimits = new List<object>() {5, 10, 20, 50, 100, 500};
@@ -2689,9 +2700,9 @@ public partial class backpack : Exchange
         {
             request["clientId"] = tag; // memo or tag
         }
-        (string?, object) networkCodequeryVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodequeryVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodequeryVariable.Item1;
-        IDictionary<string, object> query = ((IDictionary<string, object>)networkCodequeryVariable.Item2);
+        IDictionary<string, object> query = (networkCodequeryVariable.Item2);
         string? networkId = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
         if ((networkId == null))
         {
@@ -2854,9 +2865,9 @@ public partial class backpack : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " fetchDepositAddress() requires a network parameter, see https://docs.ccxt.com/?id=network-codes")) ;

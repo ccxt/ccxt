@@ -156,7 +156,7 @@ public partial class coinbase : ccxt.coinbase
             message = this.extend(message, this.createWSAuth(name, String.Join(",", authIds.ToArray())));
         }
         this.options["unSubscription"] = subscription;
-        object res = await this.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription);
+        bool res = await this.watch<bool>(url, unWatchMessageHash, message, unWatchMessageHash, subscription);
         this.options["unSubscriptionPending"] = false;
         this.options["unSubscription"] = null;
         return res;
@@ -265,7 +265,7 @@ public partial class coinbase : ccxt.coinbase
             { "symbols", symbolsNormalized },
         };
         this.options["unSubscription"] = subscription;
-        object res = await this.watchMultiple(url, unWatchMessageHashes, message, unWatchMessageHashes, subscription);
+        bool res = await this.watchMultiple<bool>(url, unWatchMessageHashes, message, unWatchMessageHashes, subscription);
         this.options["unSubscriptionPending"] = false;
         this.options["unSubscription"] = null;
         return res;
@@ -550,7 +550,7 @@ public partial class coinbase : ccxt.coinbase
         //     }
         //
         string? marketId = this.safeString(ticker, "product_id");
-        object timestamp = null;
+        Int64? timestamp = null;
         double? last = this.safeNumber(ticker, "price");
         return this.safeTicker(new Dictionary<string, object>() {
             { "info", ticker },
@@ -1081,7 +1081,7 @@ public partial class coinbase : ccxt.coinbase
             string? side = this.safeString((this.options != null && this.options.ContainsKey("sides") ? this.options["sides"] : null), sideId);
             double? price = this.safeNumber(trade, "price_level");
             double? amount = this.safeNumber(trade, "new_quantity");
-            object orderbookSide = this.safeValue(orderbook, side);
+            ccxt.pro.IOrderBookSide orderbookSide = this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, side);
             (orderbookSide as IOrderBookSide).store(price, amount);
         }
     }

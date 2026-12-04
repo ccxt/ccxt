@@ -10,7 +10,7 @@ public partial class testMainClass : BaseTest
     async static public Task<object> testSignIn(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "signIn";
-        if (!isEqual((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null), null) && !isEqual((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null), false))
+        if (((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) != null) && !((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) is false))
         {
             await invokeExchangeDynamically(exchange, "signIn");
         }

@@ -33,9 +33,9 @@ public partial class BaseTest
             IList<Dictionary<string, object>> res1 = exchange.removeRepeatedElementsFromArray(array1, false);
             int res1Length = (res1?.Count ?? 0);
             Assert((res1Length == 3));
-            Assert(isEqual((res1 != null && 0 < res1.Count && res1[0] != null && res1[0].ContainsKey("uniq") ? res1[0]["uniq"] : null), "x1"));
-            Assert(isEqual((res1 != null && 1 < res1.Count && res1[1] != null && res1[1].ContainsKey("uniq") ? res1[1]["uniq"] : null), "x2"));
-            Assert(isEqual((res1 != null && 2 < res1.Count && res1[2] != null && res1[2].ContainsKey("uniq") ? res1[2]["uniq"] : null), "x4"));
+            Assert(((res1 != null && 0 < res1.Count && res1[0] != null && res1[0].ContainsKey("uniq") ? res1[0]["uniq"] : null) is "x1"));
+            Assert(((res1 != null && 1 < res1.Count && res1[1] != null && res1[1].ContainsKey("uniq") ? res1[1]["uniq"] : null) is "x2"));
+            Assert(((res1 != null && 2 < res1.Count && res1[2] != null && res1[2].ContainsKey("uniq") ? res1[2]["uniq"] : null) is "x4"));
             // CASE 2: by timestamp
             List<Dictionary<string, object>> array2 = new List<Dictionary<string, object>>() {new Dictionary<string, object>() {
             { "id", null },
@@ -57,14 +57,14 @@ public partial class BaseTest
             IList<Dictionary<string, object>> res2 = exchange.removeRepeatedElementsFromArray(array2, true);
             int res2Length = (res2?.Count ?? 0);
             Assert((res2Length == 3));
-            Assert(isEqual((res2 != null && 0 < res2.Count && res2[0] != null && res2[0].ContainsKey("uniq") ? res2[0]["uniq"] : null), "x1"));
-            Assert(isEqual((res2 != null && 1 < res2.Count && res2[1] != null && res2[1].ContainsKey("uniq") ? res2[1]["uniq"] : null), "x2"));
-            Assert(isEqual((res2 != null && 2 < res2.Count && res2[2] != null && res2[2].ContainsKey("uniq") ? res2[2]["uniq"] : null), "x4"));
+            Assert(((res2 != null && 0 < res2.Count && res2[0] != null && res2[0].ContainsKey("uniq") ? res2[0]["uniq"] : null) is "x1"));
+            Assert(((res2 != null && 1 < res2.Count && res2[1] != null && res2[1].ContainsKey("uniq") ? res2[1]["uniq"] : null) is "x2"));
+            Assert(((res2 != null && 2 < res2.Count && res2[2] != null && res2[2].ContainsKey("uniq") ? res2[2]["uniq"] : null) is "x4"));
             // CASE 3: by timestamp index (used in ohlcv)
             List<List<object>> array3 = new List<List<object>>() {new List<object>() {555, 1, 1, "x1"}, new List<object>() {666, 1, 1, "x2"}, new List<object>() {555, 1, 1, "x3"}};
             IList<List<object>> res3 = exchange.removeRepeatedElementsFromArray(array3, true);
             Assert(((res3?.Count ?? 0) == 2));
-            Assert(isEqual((res3 != null && 0 < res3.Count && res3[0] != null && 3 < res3[0].Count ? res3[0][3] : null), "x1"));
-            Assert(isEqual((res3 != null && 1 < res3.Count && res3[1] != null && 3 < res3[1].Count ? res3[1][3] : null), "x2"));
+            Assert(((res3 != null && 0 < res3.Count && res3[0] != null && 3 < res3[0].Count ? res3[0][3] : null) is "x1"));
+            Assert(((res3 != null && 1 < res3.Count && res3[1] != null && 3 < res3[1].Count ? res3[1][3] : null) is "x2"));
         }
 }

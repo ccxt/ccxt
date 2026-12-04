@@ -14,7 +14,7 @@ public partial class testMainClass : BaseTest
         assert(exchange.isDictionary(exchange.markets), ".markets is not a dict");
         assert(((exchange.symbols is IList<object>) || (exchange.symbols is not null && exchange.symbols.GetType().IsGenericType && exchange.symbols.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ".symbols is not an array");
         int symbolsLength = (exchange.symbols?.Count ?? 0);
-        assert(!isEqual(exchange.markets, null), ".markets is undefined");
+        assert((exchange.markets != null), ".markets is undefined");
         List<object> marketKeys = new List<object>(((IDictionary<string,object>)exchange.markets).Keys);
         int marketKeysLength = marketKeys.Count;
         assert(symbolsLength > 0, ".symbols count <= 0 (less than or equal to zero)");
@@ -42,11 +42,11 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < (marketTypes?.Count ?? 0); i++)
         {
             string? mType = ((string)marketTypes[i]);
-            if (!isEqual((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null), null) && !isEqual((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null), false))
+            if (((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null) != null) && !((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null) is false))
             {
                 bool skipMarketTypes = ((skippedProperties != null && skippedProperties.ContainsKey("optionsNotLoadedByDefault"))) && mType == "option";
                 assert(exchange.inArray(mType, collectedTypes) || skipMarketTypes, (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
-            } else if (isEqual((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null), false))
+            } else if (((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null) is false))
             {
                 // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
                 // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange

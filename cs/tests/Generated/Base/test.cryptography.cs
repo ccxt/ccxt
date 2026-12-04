@@ -11,12 +11,12 @@ public partial class BaseTest
         {
             // const exchange = new Exchange ();
             // ---------------------------------------------------------------------------------------------------------------------
-            Assert(isEqual(Exchange.Hash("", Exchange.sha256, "hex"), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
-            Assert(isEqual(Exchange.Hash("cheese", Exchange.sha256, "hex"), "873ac9ffea4dd04fa719e8920cd6938f0c23cd678af330939cff53c3d2855f34"));
-            Assert(isEqual(Exchange.Hash("", Exchange.md5, "hex"), "d41d8cd98f00b204e9800998ecf8427e"));
-            Assert(isEqual(Exchange.Hash("sexyfish", Exchange.md5, "hex"), "c8a35464aa9d5683585786f44d5889f8"));
-            Assert(isEqual(Exchange.Hash("", Exchange.sha1, "hex"), "da39a3ee5e6b4b0d3255bfef95601890afd80709"));
-            Assert(isEqual(Exchange.Hash("nutella", Exchange.sha1, "hex"), "b3d60a34b744159793c483b067c56d8affc5111a"));
+            Assert((Exchange.Hash("", Exchange.sha256, "hex") is "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
+            Assert((Exchange.Hash("cheese", Exchange.sha256, "hex") is "873ac9ffea4dd04fa719e8920cd6938f0c23cd678af330939cff53c3d2855f34"));
+            Assert((Exchange.Hash("", Exchange.md5, "hex") is "d41d8cd98f00b204e9800998ecf8427e"));
+            Assert((Exchange.Hash("sexyfish", Exchange.md5, "hex") is "c8a35464aa9d5683585786f44d5889f8"));
+            Assert((Exchange.Hash("", Exchange.sha1, "hex") is "da39a3ee5e6b4b0d3255bfef95601890afd80709"));
+            Assert((Exchange.Hash("nutella", Exchange.sha1, "hex") is "b3d60a34b744159793c483b067c56d8affc5111a"));
             Assert((Exchange.Hmac("hello", "there", Exchange.sha256, "hex") == "551e1c1ecbce0fe9b643745a376584a6289f5f43a46861b315fac9edc8d52a26"));
             Assert((Exchange.Hmac("a message", "a secret", Exchange.md5, "hex") == "0bfa503bdbc7358185fcd49b4869e23d"));
             // ---------------------------------------------------------------------------------------------------------------------

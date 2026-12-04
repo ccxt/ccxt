@@ -3447,9 +3447,9 @@ public partial class poloniex : Exchange
             throw new BadSymbol ((((this.id + " fetchDepositAddress(): can not recognize ") + code) + " currency, you might try using unified currency-code and add provide specific \"network\" parameter, like: fetchDepositAddress(\"USDT\", { \"network\": \"TRC20\" })")) ;
         }
         Dictionary<string, object> currency = this.currency(code);
-        (string?, object) networkCodeRawqueryVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeRawqueryVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCodeRaw = networkCodeRawqueryVariable.Item1;
-        IDictionary<string, object> query = ((IDictionary<string, object>)networkCodeRawqueryVariable.Item2);
+        IDictionary<string, object> query = (networkCodeRawqueryVariable.Item2);
         if ((networkCodeRaw == null))
         {
             throw new ArgumentsRequired ((((this.id + " fetchDepositAddress requires a network parameter for ") + code) + ".")) ;
@@ -3695,9 +3695,9 @@ public partial class poloniex : Exchange
             { "amount", this.currencyToPrecision(code, amount) },
             { "address", address },
         };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((((this.id + " withdraw requires a network parameter for ") + code) + ".")) ;

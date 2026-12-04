@@ -1449,7 +1449,7 @@ public partial class bingx : ccxt.bingx
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future((type + ":fetchPositionsSnapshot")));
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
-        object newPositions = await this.watch(url, messageHash, null, subscriptionHash, subscription);
+        IList<object> newPositions = await this.watch<IList<object>>(url, messageHash, null, subscriptionHash, subscription);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);

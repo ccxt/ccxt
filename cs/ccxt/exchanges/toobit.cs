@@ -2111,9 +2111,9 @@ public partial class toobit : Exchange
         {
             request["timeInForce"] = "LIMIT_MAKER";
         }
-        List<object> values = this.handleTriggerPricesAndParams(symbol, paramsPostOnly);
-        object triggerPrice = (values != null && 0 < values.Count ? values[0] : null);
-        object paramsTrigger = (values != null && 3 < values.Count ? values[3] : null);
+        (string?, string?, string?, IDictionary<string, object>) values = this.handleTriggerPricesAndParams(symbol, paramsPostOnly);
+        string? triggerPrice = values.Item1;
+        IDictionary<string, object> paramsTrigger = values.Item4;
         if ((triggerPrice != null))
         {
             request["stopPrice"] = triggerPrice;
@@ -2156,7 +2156,7 @@ public partial class toobit : Exchange
                 request["tpTriggerBy"] = this.safeString(triggerPriceTypes, triggerPriceType, triggerPriceType);
             }
         }
-        object paramsOmitted = this.omit(paramsTrigger, new List<object>() {"stopLoss", "takeProfit"});
+        Dictionary<string, object> paramsOmitted = this.omit(paramsTrigger, new List<object>() {"stopLoss", "takeProfit"});
         if ((this.safeString(paramsOmitted, "newClientOrderId") == null))
         {
             request["newClientOrderId"] = this.uuid();
@@ -3176,9 +3176,9 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "coin", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsOmittedVariable = this.handleNetworkCodeAndParams(this.extend(request, parameters));
+        (string?, IDictionary<string, object>) networkCodeparamsOmittedVariable = this.handleNetworkCodeAndParams(this.extend(request, parameters));
         string? networkCode = networkCodeparamsOmittedVariable.Item1;
-        object paramsOmitted = networkCodeparamsOmittedVariable.Item2;
+        IDictionary<string, object> paramsOmitted = networkCodeparamsOmittedVariable.Item2;
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " fetchDepositAddress() : param[\"network\"] is required")) ;
@@ -3232,9 +3232,9 @@ public partial class toobit : Exchange
         string? tag = (string)tagparamsWithdrawTagVariable[0];
         IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagparamsWithdrawTagVariable[1]);
         this.checkAddress(address);
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " withdraw() : param[\"network\"] is required")) ;

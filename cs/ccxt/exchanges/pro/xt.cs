@@ -81,10 +81,10 @@ public partial class xt : ccxt.xt
         }
         IDictionary<string, object> urlsApi = this.safeDict(this.urls, "api", new Dictionary<string, object>() {});
         IDictionary<string, object> apiUrls = this.safeDict(urlsApi, "ws", new Dictionary<string, object>() {});
-        object url = this.safeString(apiUrls, tradeType);
+        string? url = this.safeString(apiUrls, tradeType);
         if (!isContract)
         {
-            url = ((object)(url == null ? null : url + "/private"));
+            url = (url == null ? null : url + "/private");
         }
         var client = this.client(url);
         string? token = this.safeString(client.subscriptions, "token");
@@ -286,7 +286,7 @@ public partial class xt : ccxt.xt
      * @param {object} subscriptionParams extra parameters specific to the subscription
      * @returns {object} data from the websocket stream
      */
-    public async virtual Task<object> unSubscribe(string messageHash, string? name, string access, string methodName, object topic, IDictionary<string, object> market = null, IList<object>? symbols = null, IDictionary<string, object>? parameters = null, object subscriptionParams = null)
+    public async virtual Task<object> unSubscribe(string messageHash, string? name, string access, string methodName, object topic, IDictionary<string, object> market = null, IList<object>? symbols = null, IDictionary<string, object>? parameters = null, IDictionary<string, object>? subscriptionParams = null)
     {
         parameters ??= new Dictionary<string, object>();
         subscriptionParams ??= new Dictionary<string, object>();
@@ -348,7 +348,7 @@ public partial class xt : ccxt.xt
         {
             subscription["symbolsAndTimeframes"] = symbolsAndTimeframes;
         }
-        object subscriptionParamsOmitted = this.omit(subscriptionParams, "symbolsAndTimeframes");
+        Dictionary<string, object> subscriptionParamsOmitted = this.omit(subscriptionParams, "symbolsAndTimeframes");
         return await this.watch(url, messageHash, this.extend(request, paramsMarketType), messageHash, this.extend(subscription, subscriptionParamsOmitted));
     }
 
@@ -883,8 +883,8 @@ public partial class xt : ccxt.xt
         {
             this.positions = new ArrayCacheBySymbolBySide();
         }
-        object fetchPositionsSnapshot = this.handleOption("watchPositions", "fetchPositionsSnapshot");
-        if ((fetchPositionsSnapshot is true))
+        bool? fetchPositionsSnapshot = this.handleOptionBool("watchPositions", "fetchPositionsSnapshot");
+        if ((fetchPositionsSnapshot == true))
         {
             string messageHash = "fetchPositionsSnapshot";
             if (!((client.futures != null && client.futures.ContainsKey(messageHash))))

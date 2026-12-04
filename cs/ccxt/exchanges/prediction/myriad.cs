@@ -900,7 +900,7 @@ public partial class myriad : PredictionExchange
     {
         // allowance(owner, spender)
         string allowanceData = (("0xdd62ed3e" + this.padHexAddress(owner)) + this.padHexAddress(spender));
-        object current = await this.ethRpc(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
+        string? current = await this.ethRpcTyped<string?>(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
     { "to", token },
     { "data", allowanceData },
 }, "latest"});
@@ -2262,7 +2262,7 @@ public partial class myriad : PredictionExchange
     { "to", token },
     { "data", callData },
 }, "latest"};
-        object raw = await this.ethRpc(rpcUrl, "eth_call", callParams);
+        string? raw = await this.ethRpcTyped<string?>(rpcUrl, "eth_call", callParams);
         string? balanceString = this.fromWeiWithDecimals(raw, decimals);
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {
@@ -2684,7 +2684,15 @@ public partial class myriad : PredictionExchange
         IDictionary<string, object> fees = this.safeDict(response, "fees", new Dictionary<string, object>() {});
         IDictionary<string, object> buy = this.safeDict(fees, "buy", new Dictionary<string, object>() {});
         IDictionary<string, object> sell = this.safeDict(fees, "sell", new Dictionary<string, object>() {});
-        return new ccxt.PredictionTradingFee(new Dictionary<string, object>() {             { "info", response },             { "outcome", this.safeOutcomeSymbol(null, outcomeObj) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "maker", this.safeNumber(sell, "fee") },             { "taker", this.safeNumber(buy, "fee") },             { "percentage", true },             { "tierBased", false },         });
+        return new ccxt.PredictionTradingFee(new Dictionary<string, object>() {
+            { "info", response },
+            { "outcome", this.safeOutcomeSymbol(null, outcomeObj) },
+            { "outcomeId", this.safeString(outcomeObj, "outcomeId") },
+            { "maker", this.safeNumber(sell, "fee") },
+            { "taker", this.safeNumber(buy, "fee") },
+            { "percentage", true },
+            { "tierBased", false },
+        });
     }
 
     /**
@@ -2776,8 +2784,8 @@ public partial class myriad : PredictionExchange
         double? price = null;
         double? change = null;
         // priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE percentage from it
-        object previousClose = null;
-        object percentage = null;
+        double? previousClose = null;
+        double? percentage = null;
         for (int i = 0; i < outcomes.Count; i++)
         {
             IDictionary<string, object> o = this.safeDict(outcomes, i);
@@ -2794,7 +2802,7 @@ public partial class myriad : PredictionExchange
                     previousClose = previousCloseValue;
                     if ((priceValue != changeValue))
                     {
-                        percentage = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))((changeValue / previousCloseValue), 100);
+                        percentage = ((changeValue / previousCloseValue) * 100);
                     }
                 }
                 break;
@@ -3562,8 +3570,8 @@ public partial class myriad : PredictionExchange
 
     public virtual Int64 requestId(string? url)
     {
-        object existing = this.safeValue(this.options, "requestId");
-        if ((existing == null))
+        bool existing = (this.safeValue(this.options, "requestId")) != null;
+        if (!existing)
         {
             this.options["requestId"] = this.createSafeDictionary();
         }

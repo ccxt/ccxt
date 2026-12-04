@@ -2256,7 +2256,28 @@ public partial class predictfun : PredictionExchange
         // the venue answers with an id and a hash and nothing else - no price, size, side or
         // status - so the returned order is built from what was requested and signed, with only
         // the identifiers taken from the response
-        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", this.safeString2(result, "orderHash", "hash") },             { "clientOrderId", null },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", null },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "event", this.safeString(outcomeObj, "event") },             { "type", type },             { "side", side },             { "price", this.parseNumber(priceString) },             { "amount", this.parseNumber(amountString) },             { "filled", null },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
+            { "id", this.safeString2(result, "orderHash", "hash") },
+            { "clientOrderId", null },
+            { "info", response },
+            { "timestamp", null },
+            { "datetime", null },
+            { "status", null },
+            { "outcome", this.safeString(outcomeObj, "outcome", outcome) },
+            { "outcomeId", this.safeString(outcomeObj, "outcomeId") },
+            { "label", this.safeString(outcomeObj, "label") },
+            { "market", this.safeString(outcomeObj, "market") },
+            { "event", this.safeString(outcomeObj, "event") },
+            { "type", type },
+            { "side", side },
+            { "price", this.parseNumber(priceString) },
+            { "amount", this.parseNumber(amountString) },
+            { "filled", null },
+            { "remaining", null },
+            { "cost", null },
+            { "fee", null },
+            { "trades", new List<object>() {} },
+        }));
     }
 
     /**
@@ -3122,7 +3143,7 @@ public partial class predictfun : PredictionExchange
         }
         IDictionary<string, object> collaterals = this.safeDict(this.options, "collateral", new Dictionary<string, object>() {});
         string? token = this.safeString(parameters, "token", this.safeString(collaterals, chainKey));
-        object spender = this.safeString(parameters, "spender");
+        string? spender = this.safeString(parameters, "spender");
         if ((spender == null))
         {
             if ((outcome == null))

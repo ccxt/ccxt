@@ -12,13 +12,13 @@ public partial class BaseTest
             var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "sampleexchange" },
             });
-            Assert(isEqual(exchange.strip(" asd"), "asd"));
-            Assert(isEqual(exchange.strip("    asd"), "asd"));
-            Assert(isEqual(exchange.strip("asd "), "asd"));
-            Assert(isEqual(exchange.strip("asd    "), "asd"));
-            Assert(isEqual(exchange.strip(" asd "), "asd"));
-            Assert(isEqual(exchange.strip("    asd    "), "asd"));
-            Assert(isEqual(exchange.strip("asd"), "asd"));
-            Assert(isEqual(exchange.strip(""), ""));
+            Assert((exchange.strip(" asd") == "asd"));
+            Assert((exchange.strip("    asd") == "asd"));
+            Assert((exchange.strip("asd ") == "asd"));
+            Assert((exchange.strip("asd    ") == "asd"));
+            Assert((exchange.strip(" asd ") == "asd"));
+            Assert((exchange.strip("    asd    ") == "asd"));
+            Assert((exchange.strip("asd") == "asd"));
+            Assert((exchange.strip("") == ""));
         }
 }

@@ -1672,7 +1672,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
                 { "chart", this.handleOHLCV },
                 { "user", this.safeValue(userHandlers, userChannel) },
             };
-            object handler = this.safeValue(handlers, channelId);
+            Delegate handler = this.safeValue<Delegate>(handlers, channelId);
             if ((handler == null))
             {
                 throw new NotSupported (((this.id + " no handler found for websocket channel ") + channel)) ;
@@ -1723,7 +1723,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         double? ratio = this.safeNumber(this.options, "wsAuthRefreshRatio");
         double? refreshRatio = ((ratio == null)) ? 0.8 : ratio;
         Int64 now = this.milliseconds();
-        this.options["wsAuthRefreshAt"] = this.sum(now, this.parseToInt(((double?)(expiresIn * 1000) * refreshRatio)));
+        this.options["wsAuthRefreshAt"] = this.sum(now, this.parseToInt(((expiresIn * 1000) * refreshRatio)));
         client.lastPong = now;
         client.resolve(result, "authenticated");
     }
@@ -1905,7 +1905,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             }
         }
         Dictionary<string, object> paramsRequest = this.omit(paramsResolved, new List<object>() {"clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"});
-        object result = await this.requestWs(("private/" + side), this.extend(request, paramsRequest), true);
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>(("private/" + side), this.extend(request, paramsRequest), true);
         IDictionary<string, object> order = this.safeDict(result, "order", new Dictionary<string, object>() {});
         order["trades"] = this.safeList(result, "trades", new List<object>() {});
         return this.parseOrder(order, market);
@@ -1953,7 +1953,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             request["trigger_price"] = triggerPrice;
         }
         Dictionary<string, object> paramsRequest = this.omit(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price"});
-        object result = await this.requestWs("private/edit", this.extend(request, paramsRequest), true);
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/edit", this.extend(request, paramsRequest), true);
         IDictionary<string, object> order = this.safeDict(result, "order", new Dictionary<string, object>() {});
         order["trades"] = this.safeList(result, "trades", new List<object>() {});
         return this.parseOrder(order, market);
@@ -1984,7 +1984,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             market = this.market(symbol);
         }
-        object result = await this.requestWs("private/cancel", this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/cancel", this.extend(new Dictionary<string, object>() {
             { "order_id", id },
         }, paramsResolved), true);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, result), market);
@@ -2050,7 +2050,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             }
             market = this.market(symbol);
         }
-        object result = await this.requestWs("private/get_order_state", this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/get_order_state", this.extend(new Dictionary<string, object>() {
             { "order_id", id },
         }, paramsResolved), true);
         return this.parseOrder(this.extend(new Dictionary<string, object>() {}, result), market);
@@ -2089,7 +2089,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             request["count"] = limit;
         }
-        object result = await this.requestWs("private/get_open_orders_by_instrument", this.extend(request, paramsResolved), true);
+        List<object> result = await this.requestWsTyped<List<object>>("private/get_open_orders_by_instrument", this.extend(request, paramsResolved), true);
         return this.parseOrders(result, market, since, limit);
     }
 
@@ -2146,7 +2146,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchBalanceWs", parameters);
-        object result = await this.requestWs("private/get_account_summaries", paramsResolved, true);
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/get_account_summaries", paramsResolved, true);
         List<object> summaries = this.safeList(result, "summaries", new List<object>() {});
         Dictionary<string, object> balance = new Dictionary<string, object>() {
             { "info", result },
@@ -2195,7 +2195,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             request["count"] = limit;
         }
-        object result = await this.requestWs("private/get_user_trades_by_instrument", this.extend(request, paramsResolved), true);
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/get_user_trades_by_instrument", this.extend(request, paramsResolved), true);
         List<object> trades = this.safeList(result, "trades", new List<object>() {});
         return this.parseTrades(trades, market, since, limit);
     }

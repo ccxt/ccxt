@@ -877,7 +877,7 @@ public partial class poloniex : ccxt.poloniex
         string? timeframe = this.findTimeframe(channel, timeframes);
         List<object> parsed = this.parseWsOHLCV(data, market);
         this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
-        object stored = ((timeframe == null)) ? null : this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe == null)) ? null : this.safeValue<ccxt.pro.ArrayCacheByTimestamp>(this.safeDict(this.ohlcvs, symbol), timeframe);
         if ((symbol != null))
         {
             if ((stored == null))
@@ -889,7 +889,7 @@ public partial class poloniex : ccxt.poloniex
                     (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
                 }
             }
-            ccxt.pro.BaseCache.appendTo(stored, parsed);
+            stored.append(parsed);
             if ((channel != null))
             {
                 string messageHash = ((channel + "::") + symbol);

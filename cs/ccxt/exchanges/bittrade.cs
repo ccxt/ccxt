@@ -1938,7 +1938,7 @@ public partial class bittrade : Exchange
             request["client-order-id"] = clientOrderId;
         }
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"clientOrderId", "client-order-id"});
-        object paramsOrder = paramsOmitted;
+        Dictionary<string, object> paramsOrder = paramsOmitted;
         if (((type == "market")) && ((side == "buy")))
         {
             string? quoteAmount = null;
@@ -1990,7 +1990,26 @@ public partial class bittrade : Exchange
             throw new NotSupported ((((this.id + " createOrder() does not support the ") + method) + " method")) ;
         }
         string? id = this.safeString(response, "data");
-        return this.safeOrder(new Dictionary<string, object>() {             { "info", response },             { "id", id },             { "timestamp", null },             { "datetime", null },             { "lastTradeTimestamp", null },             { "status", null },             { "symbol", symbol },             { "type", type },             { "side", side },             { "price", price },             { "amount", amount },             { "filled", null },             { "remaining", null },             { "cost", null },             { "trades", null },             { "fee", null },             { "clientOrderId", null },             { "average", null },         }, market);
+        return this.safeOrder(new Dictionary<string, object>() {
+            { "info", response },
+            { "id", id },
+            { "timestamp", null },
+            { "datetime", null },
+            { "lastTradeTimestamp", null },
+            { "status", null },
+            { "symbol", symbol },
+            { "type", type },
+            { "side", side },
+            { "price", price },
+            { "amount", amount },
+            { "filled", null },
+            { "remaining", null },
+            { "cost", null },
+            { "trades", null },
+            { "fee", null },
+            { "clientOrderId", null },
+            { "average", null },
+        }, market);
     }
 
     /**
