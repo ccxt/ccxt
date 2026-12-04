@@ -113,10 +113,6 @@ func DerefScalar(v any) any {
 	return base.DerefScalar(v)
 }
 
-func GetArrayLength(value any) int {
-	return base.GetArrayLength(value)
-}
-
 func NewOrderBook(ob any, params ...any) *ccxt.WsOrderBook {
 	depth := ccxt.GetArg(params, 0, nil)
 	return ccxt.NewWsOrderBook(ob, depth)

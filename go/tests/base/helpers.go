@@ -91,10 +91,6 @@ func ToOrderBook(ob any) map[string]any {
 // 	return ccxt.GetValue(obj, key)
 // }
 
-// func InOp(a, b any) bool {
-// 	return ccxt.InOp(a, b)
-// }
-
 // func ParseFloat(num any) any {
 // 	return ccxt.ParseFloat(num)
 // }

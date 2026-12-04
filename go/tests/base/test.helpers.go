@@ -379,60 +379,6 @@ func GetValue(collection interface{}, key interface{}) interface{} {
 	return snapshotOrderBook(collection, key, DerefScalar(getValue(collection, key)))
 }
 
-func GetArrayLength(value interface{}) int {
-	value = DerefScalar(value)
-	if value == nil {
-		return 0
-	}
-	switch v := value.(type) {
-	case [][]any:
-		return len(v)
-	case []any:
-		return len(v)
-	case []string:
-		return len(v)
-	case []int64:
-		return len(v)
-	case []float64:
-		return len(v)
-	case []bool:
-		return len(v)
-	case []int:
-		return len(v)
-	case []map[string]any:
-		return len(v)
-	case string:
-		return len(v)
-	case ccxt.IOrderBookSide:
-		return v.Len()
-	case ccxt.IArrayCache:
-		return len(v.ToArray())
-	case any:
-		if array, ok := value.([]any); ok {
-			return len(array)
-		}
-		if arrayPtr, ok := value.(*[]any); ok {
-			return len(*arrayPtr)
-		}
-		if interfacePtr, ok := value.(*any); ok {
-			if array, ok := (*interfacePtr).([]any); ok {
-				return len(array)
-			}
-			if arrayPtr, ok := (*interfacePtr).(*[]any); ok {
-				return len(*arrayPtr)
-			}
-		}
-	default:
-		if obs, ok := value.(ccxt.IOrderBookSide); ok {
-			return obs.Len()
-		}
-		if cache, ok := value.(ccxt.IArrayCache); ok {
-			return len(cache.ToArray())
-		}
-	}
-	return 0
-}
-
 func IsEqual(a, b interface{}) bool {
 	a = DerefScalar(a)
 	b = DerefScalar(b)
@@ -555,54 +501,6 @@ func DerefScalar(v any) any {
 	return v
 }
 
-func InOp(dict interface{}, key interface{}) bool {
-	dict = DerefScalar(dict)
-	key = DerefScalar(key)
-	if dict == nil || key == nil {
-		return false
-	}
-	keyStr, isString := key.(string)
-	if !isString {
-		return false
-	}
-	switch v := dict.(type) {
-	case map[string]any:
-		_, ok := v[keyStr]
-		return ok
-	case map[string]map[string]any:
-		_, ok := v[keyStr]
-		return ok
-	case map[string]*ccxt.Future:
-		_, ok := v[keyStr]
-		return ok
-	case map[string]*ccxt.WSClient:
-		_, ok := v[keyStr]
-		return ok
-	case ccxt.OrderBookInterface:
-		switch keyStr {
-		case "asks", "bids", "timestamp", "datetime", "nonce":
-			return true
-		case "outcome", "outcomeId", "market":
-			return v.GetValue("outcome", nil) != nil
-		case "symbol":
-			return v.GetValue("outcome", nil) == nil
-		}
-	case map[string]map[string]*ccxt.ArrayCacheByTimestamp:
-		_, ok := v[keyStr]
-		return ok
-	case map[string]*ccxt.ArrayCacheByTimestamp:
-		_, ok := v[keyStr]
-		return ok
-	case map[string]*ccxt.ArrayCache:
-		_, ok := v[keyStr]
-		return ok
-	case map[string]*ccxt.ArrayCacheBySymbolBySide:
-		_, ok := v[keyStr]
-		return ok
-	}
-	return false
-}
-
 func IsBool(v interface{}) bool {
 	v = DerefScalar(v)
 	if v == nil {
@@ -610,16 +508,6 @@ func IsBool(v interface{}) bool {
 	}
 	_, ok := v.(bool)
 	return ok
-}
-
-func IsString(v interface{}) bool {
-	switch s := v.(type) {
-	case string:
-		return true
-	case *string:
-		return s != nil
-	}
-	return false
 }
 
 func IsNumber(v interface{}) bool {
@@ -704,20 +592,6 @@ func ToString(v interface{}) string {
 		default:
 			return fmt.Sprintf("%v", v)
 		}
-	}
-}
-
-func IsArray(v interface{}) bool {
-	v = DerefScalar(v)
-	if v == nil {
-		return false
-	}
-	switch v.(type) {
-	case []any, [][]any, ccxt.IOrderBookSide, []map[string]any, ccxt.ListCache, []string, []bool,
-		[]int, []int8, []int16, []int32, []int64, []float32, []float64, []uint, []uint8, []uint16, []uint32, []uint64:
-		return true
-	default:
-		return false
 	}
 }
 
