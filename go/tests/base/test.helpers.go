@@ -11,8 +11,8 @@ import (
 )
 
 func Add(a interface{}, b interface{}) interface{} {
-	a = DerefScalar(a)
-	b = DerefScalar(b)
+	a = derefScalar(a)
+	b = derefScalar(b)
 	if (a == nil) || (b == nil) {
 		return nil
 	}
@@ -63,54 +63,9 @@ func Add(a interface{}, b interface{}) interface{} {
 	return nil
 }
 
-func EvalTruthy(val interface{}) bool {
-	val = DerefScalar(val)
-	if val == nil {
-		return false
-	}
-	switch v := val.(type) {
-	case int:
-		return v != 0
-	case int32:
-		return v != 0
-	case int64:
-		return v != 0
-	case uint:
-		return v != 0
-	case uint32:
-		return v != 0
-	case uint64:
-		return v != 0
-	case float32:
-		return v != 0 && v == v
-	case float64:
-		return v != 0 && v == v
-	case string:
-		return v != ""
-	case bool:
-		return v
-	case []any:
-		return len(v) > 0
-	case map[string]any:
-		return len(v) > 0
-	case []string:
-		return len(v) > 0
-	case []int64:
-		return len(v) > 0
-	case []float64:
-		return len(v) > 0
-	case []bool:
-		return len(v) > 0
-	case []int:
-		return len(v) > 0
-	default:
-		return true
-	}
-}
-
 func getValue(collection any, key any) any {
-	collection = DerefScalar(collection)
-	key = DerefScalar(key)
+	collection = derefScalar(collection)
+	key = derefScalar(key)
 	if collection == nil || key == nil {
 		return nil
 	}
@@ -274,11 +229,11 @@ func getValue(collection any, key any) any {
 }
 
 func GetValue(collection interface{}, key interface{}) interface{} {
-	return DerefScalar(getValue(collection, key))
+	return derefScalar(getValue(collection, key))
 }
 
 func GetArrayLength(value interface{}) int {
-	value = DerefScalar(value)
+	value = derefScalar(value)
 	if value == nil {
 		return 0
 	}
@@ -332,8 +287,8 @@ func GetArrayLength(value interface{}) int {
 }
 
 func IsEqual(a, b interface{}) bool {
-	a = DerefScalar(a)
-	b = DerefScalar(b)
+	a = derefScalar(a)
+	b = derefScalar(b)
 	if a == nil && b == nil {
 		return true
 	}
@@ -388,9 +343,9 @@ func IsEqual(a, b interface{}) bool {
 	return false
 }
 
-// DerefScalar gives the test code the plain value behind a maybe-undefined scalar pointer:
+// derefScalar gives the test code the plain value behind a maybe-undefined scalar pointer:
 // a nil pointer (or a typed-nil container) reads as untyped nil, a non-nil pointer as its value
-func DerefScalar(v any) any {
+func derefScalar(v any) any {
 	switch p := v.(type) {
 	case *string:
 		if p == nil {
@@ -436,7 +391,7 @@ func DerefScalar(v any) any {
 		if p == nil {
 			return nil
 		}
-		return DerefScalar(*p)
+		return derefScalar(*p)
 	case map[string]any:
 		if p == nil {
 			return nil
@@ -454,8 +409,8 @@ func DerefScalar(v any) any {
 }
 
 func InOp(dict interface{}, key interface{}) bool {
-	dict = DerefScalar(dict)
-	key = DerefScalar(key)
+	dict = derefScalar(dict)
+	key = derefScalar(key)
 	if dict == nil || key == nil {
 		return false
 	}
@@ -531,7 +486,7 @@ func IsNumber(v interface{}) bool {
 }
 
 func IsInt(v interface{}) bool {
-	v = DerefScalar(v)
+	v = derefScalar(v)
 	if v == nil {
 		return false
 	}
@@ -544,7 +499,7 @@ func IsInt(v interface{}) bool {
 }
 
 func ToString(v interface{}) string {
-	v = DerefScalar(v)
+	v = derefScalar(v)
 	switch v := v.(type) {
 	case string:
 		return v
@@ -597,7 +552,7 @@ func ToString(v interface{}) string {
 }
 
 func IsArray(v interface{}) bool {
-	v = DerefScalar(v)
+	v = derefScalar(v)
 	if v == nil {
 		return false
 	}

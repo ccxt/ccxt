@@ -96,7 +96,7 @@ func Equals(a any, b any) bool {
 
 }
 
-func Assert(a any) {
+func Assert(a bool) {
 	base.Assert(a)
 }
 
@@ -106,12 +106,6 @@ func GetValue(collection any, key any) any {
 
 func IsEqual(a any, b any) bool {
 	return base.IsEqual(a, b)
-}
-
-// the printer's bounds-checked element read wraps its result in DerefScalar(); the test
-// packages keep the emitted code free of a package qualifier through this local wrapper
-func DerefScalar(v any) any {
-	return base.DerefScalar(v)
 }
 
 func GetArrayLength(value any) int {

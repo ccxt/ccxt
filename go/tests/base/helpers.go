@@ -26,12 +26,11 @@ var NO_PADDING = 5
 var PAD_WITH_ZERO int = 6
 
 // support two arg signature
-func assert(condition2 any, message2 ...any) {
-	Assert(condition2, message2...)
+func assert(condition bool, message2 ...any) {
+	Assert(condition, message2...)
 }
 
-func Assert(condition2 any, message2 ...any) {
-	condition := EvalTruthy(condition2)
+func Assert(condition bool, message2 ...any) {
 
 	// Convert the message to string
 	message := ""

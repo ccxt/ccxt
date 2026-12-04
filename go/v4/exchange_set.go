@@ -8,7 +8,7 @@ func (this *BaseExchange) GetSymbols() []string {
 	return this.Symbols
 }
 
-func (this *BaseExchange) GetAlias() any {
+func (this *BaseExchange) GetAlias() bool {
 	return this.Alias
 }
 
