@@ -23892,10 +23892,33 @@ function h145j03ElementTypeFromContainerType (rawType) {
     if (/^(?:java\.util\.)?(?:Map|HashMap)<String,(?:io\.github\.ccxt\.ws\.)?ArrayCache>$/.test (compact)) { return 'io.github.ccxt.ws.ArrayCache'; }
     return undefined;
 }
+function h145j03HasWildcardCast (text) {
+    return text.includes ('((List<?>)') || text.includes ('((java.util.List<?>)')
+        || text.includes ('((Map<?, ?>)') || text.includes ('((java.util.Map<?, ?>)');
+}
 function h145j03IsGuardedGetRhs (trimmedRhs) {
     if (!trimmedRhs.startsWith ('(') || !trimmedRhs.includes (' ? null : ') || !trimmedRhs.includes ('.get(')) { return false; }
-    if (trimmedRhs.includes ('((List<?>)') || trimmedRhs.includes ('((Map<?, ?>)') || trimmedRhs.includes ('switch (')) { return false; }
+    if (h145j03HasWildcardCast (trimmedRhs) || trimmedRhs.includes ('switch (')) { return false; }
     return true;
+}
+function h145j03KnownConcreteListType (printer, expr, scope, narrowedContainers) {
+    if (expr === undefined || !ts.isIdentifier (expr)) { return undefined; }
+    let decl;
+    try { decl = printer.getChecker ().getSymbolAtLocation (expr)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+    if (decl !== undefined) {
+        if (narrowedContainers.has (decl)) { return narrowedContainers.get (decl); }
+        if (ts.isVariableDeclaration (decl)) {
+            const dt = h143j06NormalizeType (printer.javaDeclaredTypeOfDeclaration?. (decl) ?? printer.javaDeclaredTypeOf?. (expr));
+            if (dt === H145J03_STR_LIST_TYPE || dt === H145J03_MAP_LIST_TYPE || dt === H145J03_LIST_LIST_TYPE) { return dt; }
+        } else if (ts.isParameterDeclaration (decl) && decl.parent === scope && !parameterIsWritten (decl)) {
+            const raw = decl.initializer !== undefined
+                ? (typeof printer.hasDefaultedTail === 'function' && printer.hasDefaultedTail (scope) ? printer.javaOptionalParameterType?. (decl) : undefined)
+                : (printer.javaFixedParameterPrintedType?. (decl) ?? printer.javaNativeParameterType?. (decl));
+            const pt = h143j06NormalizeType (raw);
+            if (pt === H145J03_STR_LIST_TYPE || pt === H145J03_MAP_LIST_TYPE || pt === H145J03_LIST_LIST_TYPE) { return pt; }
+        }
+    }
+    return undefined;
 }
 function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, depth = 0) {
     if (depth > 8) { return undefined; }
@@ -23907,13 +23930,24 @@ function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, d
         if (decl !== undefined) {
             if (typed.has (decl)) { return typed.get (decl); }
             if (narrowedContainers.has (decl)) { return narrowedContainers.get (decl); }
+            if (ts.isParameterDeclaration (decl) && decl.parent === scope && !parameterIsWritten (decl)) {
+                try {
+                    const printed = printer.printNode (node, 0);
+                    if (printed === node.text) {
+                        const rawP = decl.initializer !== undefined
+                            ? printer.javaOptionalParameterType?. (decl)
+                            : (printer.javaFixedParameterPrintedType?. (decl) ?? printer.javaNativeParameterType?. (decl));
+                        const pt = h143j06NormalizeType (rawP);
+                        if (pt !== undefined) { return pt; }
+                    }
+                } catch (e) { /* fall through */ }
+            }
             const declT = printer.javaDeclaredTypeOfDeclaration?. (decl);
-            if (typeof declT === 'string' && /^(?:io\.github\.ccxt\.ws\.)?ArrayCache$/.test (declT.trim ())) { return 'io.github.ccxt.ws.ArrayCache'; }
             const normDecl = h143j06NormalizeType (declT);
             if (normDecl !== undefined) { return normDecl; }
         }
-        const rawDeclared = printer.javaDeclaredTypeOf?. (node);
-        if (typeof rawDeclared === 'string' && /^(?:io\.github\.ccxt\.ws\.)?ArrayCache$/.test (rawDeclared.trim ())) { return 'io.github.ccxt.ws.ArrayCache'; }
+        const rawDeclared = h143j06NormalizeType (printer.javaDeclaredTypeOf?. (node));
+        if (rawDeclared !== undefined) { return rawDeclared; }
     }
     if (ts.isCallExpression (node) && ts.isPropertyAccessExpression (node.expression)) {
         const recv = node.expression.expression;
@@ -23972,6 +24006,8 @@ function h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFi
         const parent = host.parent;
         if (parent === undefined) { continue; }
         if (ts.isVariableDeclaration (parent) && parent.name === host) { continue; }
+        if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
+            && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) { return false; }
         if (ts.isTypeOfExpression (parent) || ts.isSpreadElement (parent)) { return false; }
         if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) {
             const atxt = String (parent.type?.getText?. () ?? '').trim ();
@@ -24055,11 +24091,14 @@ function h145j03NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
         }
         if (ts.isPostfixUnaryExpression (parent) || ts.isPrefixUnaryExpression (parent) || ts.isSpreadElement (parent) || ts.isTypeOfExpression (parent)) { return false; }
         if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) { return false; }
+        if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
+            && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) { return false; }
         if (ts.isConditionalExpression (parent) && parent.condition !== host) {
             const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
             const ot = h145j03ExprJavaType (printer, other, scope, typed, narrowedContainers);
             // Boxed numeric paired with String in an Object-typed ternary is reference lub(Box, String) -> Object (no unboxing)
-            const okStrObjectTernary = ot === 'String' && parent.parent !== undefined && ts.isVariableDeclaration (parent.parent) && parent.parent.initializer === parent;
+            const outerCond = unwrapParensUp (parent);
+            const okStrObjectTernary = ot === 'String' && outerCond.parent !== undefined && ts.isVariableDeclaration (outerCond.parent) && outerCond.parent.initializer === outerCond;
             if (!okStrObjectTernary && ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
         }
         if (ts.isBinaryExpression (parent)) {
@@ -24110,7 +24149,7 @@ function h145j03NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
             if (ts.isPropertyAccessExpression (callee) && !argumentCastIsSafe (String (callee.name.text), argIdx, javaType)) { return false; }
             if (isThisOrSuperCall (parent)) {
                 const fnName = String (callee.name.text);
-                const isBaseObjectSlot = h144j04IsBaseCall (printer, parent)
+                const isBaseObjectSlot = (h144j04IsBaseCall (printer, parent) || h144j06IsBaseThisCall (printer, parent))
                     && (H145J03_BASE_OBJECT_ALL_ARGS.has (fnName) || (argIdx === 0 && H145J03_BASE_OBJECT_NUMERIC_ARG0.has (fnName)));
                 if (!isBaseObjectSlot) {
                     try {
@@ -24514,66 +24553,6 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
     if (safeElems.length === 0) { return undefined; }
     return { mode, listType, elemType, safeElems, stripListCast };
 }
-function h145j03ChooseMapContainer (printer, declaration, scope, rhs, typed, narrowedContainers) {
-    const init = h145j03Unwrap (declaration.initializer);
-    if (init === undefined || !ts.isObjectLiteralExpression (init) || init.properties.length !== 0) { return undefined; }
-    if (!/^new (?:java\.util\.)?HashMap<String,\s*Object>\(\)/.test (rhs)) { return undefined; }
-    const sourceName = String (declaration.name.text);
-    const index = dataflowIndex (printer, scope);
-    if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)) { return undefined; }
-    const idMap = identifierIndex (scope);
-    if (idMap.has ('java')) { return undefined; }
-    const checker = printer.getChecker ();
-    const own = checker.getSymbolAtLocation (declaration.name);
-    if (own === undefined) { return undefined; }
-    const putTypes = [];
-    const elemDecls = [];
-    for (const n of idMap.get (sourceName) ?? []) {
-        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
-        if (enclosingFunction (n) !== scope) { return undefined; }
-        const host = h145j03UnwrapUp (n);
-        const parent = host.parent;
-        if (parent === undefined) { return undefined; }
-        if (ts.isBinaryExpression (parent) && parent.operatorToken.kind === ts.SyntaxKind.InKeyword && parent.right === host) { continue; }
-        if (ts.isBinaryExpression (parent) && isNullishInitializer (parent.left === host ? parent.right : parent.left)
-            && (parent.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || parent.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
-                || parent.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken || parent.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken)) {
-            continue;
-        }
-        if (ts.isCallExpression (parent) && parent.arguments.length === 1 && parent.arguments[0] === host
-            && ts.isPropertyAccessExpression (parent.expression) && ts.isIdentifier (parent.expression.expression)
-            && parent.expression.expression.text === 'Object' && parent.expression.name.text === 'keys') {
-            continue;
-        }
-        if (ts.isElementAccessExpression (parent) && parent.expression === host) {
-            const outer = h145j03UnwrapUp (parent).parent;
-            if (outer !== undefined && ts.isBinaryExpression (outer) && outer.left === h145j03UnwrapUp (parent) && outer.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-                const vt = h145j03ExprJavaType (printer, outer.right, scope, typed, narrowedContainers);
-                if (vt !== JAVA_LIST_LOCAL_TYPE && vt !== JAVA_MAP_TYPE && vt !== 'String' && vt !== 'io.github.ccxt.ws.ArrayCache') { return undefined; }
-                putTypes.push (vt);
-                continue;
-            }
-            const ed = h145j03ElemDeclFromAccess (parent);
-            if (ed !== undefined) { elemDecls.push (ed); continue; }
-            return undefined;
-        }
-        return undefined;
-    }
-    if (putTypes.length === 0 || elemDecls.length === 0) { return undefined; }
-    const valType = putTypes[0];
-    if (putTypes.some ((vt) => vt !== valType)) { return undefined; }
-    const mapType = `java.util.Map<String, ${valType}>`;
-    if (dataflowTypeTokenCollides (index, valType) || literalTypeTokenShadowed (scope, valType)) { return undefined; }
-    const isProFile = /[\\/]pro[\\/]/.test (String (declaration.getSourceFile?. ()?.fileName ?? ''));
-    const safeElems = [];
-    for (const d of elemDecls) {
-        if (h145j03ElemUsesSafe (printer, d, scope, valType, isProFile, typed, narrowedContainers)) {
-            safeElems.push (d);
-        }
-    }
-    if (safeElems.length === 0) { return undefined; }
-    return { mapType, valType, safeElems };
-}
 function h145j03ChooseAlreadyTypedRead (printer, declaration, scope, trimmedRhs, typed, narrowedContainers) {
     const init = h145j03Unwrap (declaration.initializer);
     if (init === undefined || !h145j03IsGuardedGetRhs (trimmedRhs)) { return undefined; }
@@ -24622,6 +24601,49 @@ export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
     const typed = new WeakMap ();
     const narrowedContainers = new WeakMap ();
     const allowedElemDecls = new WeakMap ();
+    if (typeof printer.printCallExpression === 'function') {
+        const upstreamCall = printer.printCallExpression.bind (printer);
+        printer.printCallExpression = function (node, identation) {
+            const out = upstreamCall (node, identation);
+            if (typeof out !== 'string' || !node?.expression || !ts.isPropertyAccessExpression (node.expression)
+                || node.expression.name.text !== 'push' || !ts.isIdentifier (node.expression.expression)) {
+                return out;
+            }
+            try {
+                const decl = printer.getChecker ().getSymbolAtLocation (node.expression.expression)?.valueDeclaration?.resolve ();
+                if (decl === undefined || !narrowedContainers.has (decl)) { return out; }
+                const recv = printer.printNode (node.expression.expression, 0);
+                return out
+                    .split (`((java.util.List<Object>)${recv}).add(`).join (`${recv}.add(`)
+                    .split (`((java.util.List<Object>) ${recv}).add(`).join (`${recv}.add(`)
+                    .split (`((List<Object>)${recv}).add(`).join (`${recv}.add(`)
+                    .split (`((List<Object>) ${recv}).add(`).join (`${recv}.add(`);
+            } catch (e) { return out; }
+        };
+    }
+    if (typeof printer.printElementAccessExpression === 'function') {
+        const upstreamElem = printer.printElementAccessExpression.bind (printer);
+        printer.printElementAccessExpression = function (node, identation) {
+            const out = upstreamElem (node, identation);
+            if (typeof out !== 'string' || !node?.expression || !ts.isIdentifier (node.expression) || !h145j03HasWildcardCast (out)) {
+                return out;
+            }
+            const fileName = String (node.getSourceFile?. ()?.fileName ?? '');
+            if (H145J03_TEST_PATH.test (fileName)) { return out; }
+            const scope = enclosingFunction (node);
+            if (scope === undefined) { return out; }
+            try {
+                const listType = h145j03KnownConcreteListType (printer, node.expression, scope, narrowedContainers);
+                if (listType === undefined) { return out; }
+                const recv = printer.printNode (node.expression, 0);
+                return out
+                    .split (`((java.util.List<?>)${recv})`).join (recv)
+                    .split (`((java.util.List<?>) ${recv})`).join (recv)
+                    .split (`((List<?>)${recv})`).join (recv)
+                    .split (`((List<?>) ${recv})`).join (recv);
+            } catch (e) { return out; }
+        };
+    }
     const upstream = printer.printVariableDeclarationList.bind (printer);
     printer.printVariableDeclarationList = function (node, identation) {
         const printed = upstream (node, identation);
@@ -24663,29 +24685,7 @@ export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
                 return printed;
             }
         }
-        // 2. Narrow empty Map<String, Object> local maps with homogeneous concrete put values
-        for (const mapPrefix of [ JAVA_MAP_TYPE, 'Map<String, Object>' ]) {
-            const mapMarker = `${iden}${mapPrefix} ${printedName} = `;
-            const mat = printed.lastIndexOf (mapMarker);
-            if (mat !== -1 && (mat === 0 || printed[mat - 1] === '\n')) {
-                const rhs = printed.slice (mat + mapMarker.length);
-                if (rhs.indexOf ('\n') === -1) {
-                    let info;
-                    try { info = h145j03ChooseMapContainer (printer, declaration, scope, rhs, typed, narrowedContainers); } catch (e) { info = undefined; }
-                    if (info !== undefined) {
-                        const newRhs = rhs.replace (/^(new (?:java\.util\.)?HashMap)<String,\s*Object>\(\)/, `$1<String, ${info.valType}>()`);
-                        const candidate = printed.slice (0, mat) + `${iden}${info.mapType} ${printedName} = ${newRhs}`;
-                        if (h144j04FitsLineLimit (printed, candidate, mat)) {
-                            narrowedContainers.set (declaration, info.mapType);
-                            for (const d of info.safeElems) { allowedElemDecls.set (d, info.valType); }
-                            return candidate;
-                        }
-                    }
-                }
-                return printed;
-            }
-        }
-        // 3. Narrow Object locals (container-backed guarded reads, already-typed guarded reads, and concrete ternaries)
+        // 2. Narrow Object locals (container-backed guarded reads, already-typed guarded reads, and concrete ternaries)
         const objMarker = `${iden}Object ${printedName} = `;
         const at = printed.lastIndexOf (objMarker);
         if (at === -1 || (at > 0 && printed[at - 1] !== '\n')) { return printed; }
@@ -24696,7 +24696,7 @@ export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
         try {
             if (typed.has (declaration)) {
                 pick = typed.get (declaration);
-            } else if (allowedElemDecls.has (declaration) && !trimmedRhs.includes ('((List<?>)') && !trimmedRhs.includes ('((Map<?, ?>)')) {
+            } else if (allowedElemDecls.has (declaration) && !h145j03HasWildcardCast (trimmedRhs)) {
                 pick = allowedElemDecls.get (declaration);
             } else {
                 pick = h145j03ChooseAlreadyTypedRead (printer, declaration, scope, trimmedRhs, typed, narrowedContainers)
