@@ -3,7 +3,7 @@ import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
 import { createFolderRecursively, overwriteFile, checkCreateFolder } from './fsLocal.js';
-import { installCcxtGoMarketBoolReads, installH144G02 } from './go-worker.js';
+import { installCcxtGoMarketBoolReads, installH144G02, installH144G05 } from './go-worker.js';
 import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
 // import { writeFile } from 'fs/promises';
 import { platform } from 'process';
@@ -10811,6 +10811,7 @@ class NewTranspiler {
         installFmGo5OG02 (this.transpiler.goTranspiler);
         installCcxtGoMarketBoolReads (this.transpiler.goTranspiler);
         installH144G02 (this.transpiler.goTranspiler);
+        installH144G05 (this.transpiler.goTranspiler);
     }
 
     // The base files are assembled from the part of the printed body after its delimiter, which cuts

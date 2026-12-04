@@ -476,3 +476,35 @@ func (this *BaseExchange) Sum(args ...any) any {
 	}
 	return res
 }
+
+// SumInt64 is Sum narrowed to an integer result pointer (nil on nil/non-integral).
+func (this *BaseExchange) SumInt64(args ...any) *int64 {
+	switch v := this.Sum(args...).(type) {
+	case int64:
+		return &v
+	case int:
+		iv := int64(v)
+		return &iv
+	case float64:
+		if v == math.Trunc(v) {
+			iv := int64(v)
+			return &iv
+		}
+	}
+	return nil
+}
+
+// SumFloat64 is Sum narrowed to a float64 result pointer (nil on nil/non-numeric).
+func (this *BaseExchange) SumFloat64(args ...any) *float64 {
+	switch v := this.Sum(args...).(type) {
+	case float64:
+		return &v
+	case int64:
+		fv := float64(v)
+		return &fv
+	case int:
+		fv := float64(v)
+		return &fv
+	}
+	return nil
+}
