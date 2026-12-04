@@ -40,7 +40,7 @@ var PredictionFunctionsMap = map[string]any{
 
 func isPredictionExchange(exchange any) bool {
 	core, ok := exchange.(ccxt.ICoreExchange)
-	return ok && EvalTruthy(core.SafeBool(core.GetHas(), "prediction", false))
+	return ok && *core.SafeBool(core.GetHas(), "prediction", false)
 }
 
 // predictionAs asserts the per-method prediction interface; a venue that advertises the method

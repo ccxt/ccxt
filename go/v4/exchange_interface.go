@@ -160,7 +160,7 @@ type IBaseExchange interface {
 	GetSymbols() []string
 	SetWssProxy(wssProxy any)
 	SetWsProxy(wsProxy any)
-	GetAlias() any
+	GetAlias() bool
 	GetTimeframes() map[string]any
 	GetFeatures() map[string]any
 	GetCache() map[string]any
@@ -221,7 +221,7 @@ type ICoreExchange interface {
 	GetSymbols() []string
 	SetWssProxy(wssProxy any)
 	SetWsProxy(wsProxy any)
-	GetAlias() any
+	GetAlias() bool
 	GetTimeframes() map[string]any
 	GetFeatures() map[string]any
 	GetCache() map[string]any
