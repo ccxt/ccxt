@@ -22234,7 +22234,7 @@ function h143g06TypedStructBoxLocals (content: string): string {
     return edits.length ? goChan3Splice (content, edits) : content;
 }
 
-// ---- H144-G04: Go untyped indexed & container locals (struct-slice/map-slice receives, concrete slice/map indexing, map-copy SafeDict rebind) ----
+// ---- H144-G04: Go untyped indexed & container locals (struct-slice/map-slice receives, concrete indexing, OmitDict cascades, map-copy SafeDict, []string lits) ----
 const H144_G04_TOLIST_ROW_HELPERS: Record<string, string> = Object.fromEntries (
     Object.values (GO_CHAN3_STRUCT_LISTS)
         .filter ((h) => h.row.endsWith ('ToMap'))
@@ -22252,6 +22252,8 @@ const H144_G04_CONCRETE_ELEM_TYPES: Record<string, string> = {
     'map[string]string': 'string',
     'map[string]*string': '*string',
 };
+
+const H144_G04_TUPLE_MAP_HELPER_RE = /(?:^|[^\w.])this\.(?:HandlePostOnly|HandleOptionBoolAndParams|HandleOptionStringAndParams|HandleOptionIntegerAndParams|HandleProductTypeAndParams|HandleMarketTypeAndParams|HandleMarginModeAndParams|HandleDirectionAndParams|HandleParamString|HandleParamBool|HandleParamInteger)\(/;
 
 function h144g04RowIsSafe (masked: string[], fnOpen: number, fnClose: number, declLine: number, row: string, nonNillable: boolean): boolean {
     const word = new RegExp ('(?<![\\w.])' + row + '\\b');
@@ -22293,8 +22295,17 @@ function h144g04ParseParamTypes (headerLine: string): Map<string, string> {
     return out;
 }
 
+function h144g04IsNilSafeMapLine (ml: string, name: string): boolean {
+    const w = '(?<![\\w.])' + name + '\\b';
+    const stripped = ml
+        .replace (new RegExp ('this\\.(?:Safe(?:String|Integer|Float|Number|Bool|Dict|List|Value|Timestamp)\\w*|Omit(?:Dict)?|Extend|DeepExtend|IsEmpty)\\([^()]*\\b' + name + '\\b', 'g'), 'SAFE(')
+        .replace (new RegExp (w + '\\s*[!=]=\\s*nil\\b|\\bnil\\s*[!=]=\\s*' + name + '\\b', 'g'), 'CMP')
+        .replace (new RegExp ('^\\t+\\w+ = ' + name + '$'), 'COPY');
+    return !new RegExp (w).test (stripped);
+}
+
 function h144g04TypedIndexedAndContainerLocals (content: string): string {
-    if (content.startsWith ('package base\n') || (content.indexOf (' any = ') < 0)) { return content; }
+    if (content.startsWith ('package base\n') || ((content.indexOf (' any = ') < 0) && (content.indexOf (' any\n') < 0))) { return content; }
     const lines = content.split ('\n');
     const masked = goMaskGoCode (content).split ('\n');
     const blocks: any[] = goTextBlocks (masked).blocks;
@@ -22315,7 +22326,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
             const rowRx = new RegExp ('^(\\t+)var (\\w+) any = ' + name + '\\[([^\\[\\]\\n]+)\\]$');
             const lenRx = new RegExp ('\\blen\\(' + name + '\\)', 'g');
             const multiWriteRx = new RegExp (',\\s*' + name + '\\s*:?=(?!=)');
-            const rowMatches: Array<[ number, string, string, string ]> = [];
+            const rowMatches: Array<[ number, string ]> = [];
             let safe = true;
             for (let j = fn.open + 1; safe && (j < fn.close); j++) {
                 if (j === k) { continue; }
@@ -22324,19 +22335,19 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
                 if (goTextWritesName (ml, name) || multiWriteRx.test (ml)) { safe = false; break; }
                 const rm = rowRx.exec (ml);
                 if ((rm !== null) && !word.test (rm[3])) {
-                    rowMatches.push ([ j, rm[1], rm[2], rm[3] ]);
+                    rowMatches.push ([ j, rm[2] ]);
                     continue;
                 }
                 if (word.test (ml.replace (lenRx, '0'))) { safe = false; break; }
             }
             if (!safe || (rowMatches.length === 0)) { continue; }
-            if (!rowMatches.every (([ j, , row ]) => h144g04RowIsSafe (masked, fn.open, fn.close, j, row, false))) { continue; }
+            if (!rowMatches.every (([ j, row ]) => h144g04RowIsSafe (masked, fn.open, fn.close, j, row, false))) { continue; }
             const rhs = isMapSlice ? (recv + '.Value') : (q + 'StructSliceToMaps(' + recv + '.Value, ' + q + rowHelper + ')');
             lines[k] = ind + 'var ' + name + ' []map[string]any = ' + rhs;
             masked[k] = lines[k];
-            for (const [ j, rInd, row, idx ] of rowMatches) {
-                lines[j] = rInd + 'var ' + row + ' map[string]any = ' + name + '[' + idx + ']';
-                masked[j] = lines[j];
+            for (const [ j ] of rowMatches) {
+                lines[j] = lines[j].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
+                masked[j] = masked[j].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
             }
             changed = true;
         }
@@ -22354,42 +22365,40 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
             const rowRx = new RegExp ('^(\\t+)var (\\w+) any = ' + name + '\\[([^\\[\\]\\n]+)\\]$');
             const readStripRx = new RegExp ('(?:\\blen\\(' + name + '\\)|(?<![\\w.])' + name + '\\s*[!=]=\\s*nil\\b|\\bnil\\s*[!=]=\\s*' + name + '\\b)', 'g');
             const multiWriteRx = new RegExp (',\\s*' + name + '\\s*:?=(?!=)');
-            const mapWrites: Array<[ number, string, string ]> = [];
-            const emptyWrites: Array<[ number, string ]> = [];
-            const rowMatches: Array<[ number, string, string, string ]> = [];
+            const mapWriteLines: number[] = [];
+            const emptyWriteLines: number[] = [];
+            const rowMatches: Array<[ number, string ]> = [];
             let safe = true;
             for (let j = fn.open + 1; safe && (j < fn.close); j++) {
                 if (j === k) { continue; }
                 const ml = masked[j];
                 if (!word.test (ml)) { continue; }
-                const mw = mapWriteRx.exec (ml);
-                if (mw !== null) { mapWrites.push ([ j, mw[1], mw[2] ]); continue; }
+                if (mapWriteRx.test (ml)) { mapWriteLines.push (j); continue; }
                 if (nilWriteRx.test (ml)) { continue; }
-                const ew = emptyWriteRx.exec (ml);
-                if (ew !== null) { emptyWrites.push ([ j, ew[1] ]); continue; }
+                if (emptyWriteRx.test (ml)) { emptyWriteLines.push (j); continue; }
                 if (goTextWritesName (ml, name) || multiWriteRx.test (ml)) { safe = false; break; }
                 const rm = rowRx.exec (ml);
                 if ((rm !== null) && !word.test (rm[3])) {
-                    rowMatches.push ([ j, rm[1], rm[2], rm[3] ]);
+                    rowMatches.push ([ j, rm[2] ]);
                     continue;
                 }
                 if (word.test (ml.replace (readStripRx, '0'))) { safe = false; break; }
             }
-            if (!safe || (mapWrites.length === 0) || (rowMatches.length === 0)) { continue; }
-            if (!rowMatches.every (([ j, , row ]) => h144g04RowIsSafe (masked, fn.open, fn.close, j, row, false))) { continue; }
+            if (!safe || (mapWriteLines.length === 0) || (rowMatches.length === 0)) { continue; }
+            if (!rowMatches.every (([ j, row ]) => h144g04RowIsSafe (masked, fn.open, fn.close, j, row, false))) { continue; }
             lines[k] = ind + 'var ' + name + ' []map[string]any = []map[string]any{}';
             masked[k] = lines[k];
-            for (const [ j, eInd ] of emptyWrites) {
-                lines[j] = eInd + name + ' = []map[string]any{}';
-                masked[j] = lines[j];
+            for (const j of emptyWriteLines) {
+                lines[j] = lines[j].replace (' = []any{}', ' = []map[string]any{}');
+                masked[j] = masked[j].replace (' = []any{}', ' = []map[string]any{}');
             }
-            for (const [ j, mInd, expr ] of mapWrites) {
-                lines[j] = mInd + name + ' = ' + expr;
-                masked[j] = lines[j];
+            for (const j of mapWriteLines) {
+                lines[j] = lines[j].replace (/^(\t+\w+ = )(?:ccxt\.)?MapSliceToList\(([^()\n]+)\)$/, '$1$2');
+                masked[j] = masked[j].replace (/^(\t+\w+ = )(?:ccxt\.)?MapSliceToList\(([^()\n]+)\)$/, '$1$2');
             }
-            for (const [ j, rInd, row, idx ] of rowMatches) {
-                lines[j] = rInd + 'var ' + row + ' map[string]any = ' + name + '[' + idx + ']';
-                masked[j] = lines[j];
+            for (const [ j ] of rowMatches) {
+                lines[j] = lines[j].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
+                masked[j] = masked[j].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
             }
             changed = true;
         }
@@ -22416,7 +22425,7 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
                     containers.delete (vName);
                 }
             }
-            const sm = /^\t+(\w+)\s*:=/.exec (masked[k]);
+            const sm = /^\t+(?:\w+,\s*)?(\w+)\s*:=/.exec (masked[k]);
             if (sm !== null) {
                 declCounts.set (sm[1], (declCounts.get (sm[1]) ?? 0) + 1);
                 containers.delete (sm[1]);
@@ -22425,36 +22434,46 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
         for (let k = fn.open + 1; k < fn.close; k++) {
             const rm = /^(\t+)var (\w+) any = (\w+)\[([^\[\]\n]+)\]$/.exec (masked[k]);
             if (rm === null) { continue; }
-            const [ , ind, row, cont, idx ] = rm;
+            const [ , , row, cont ] = rm;
             const info = containers.get (cont);
             if ((info === undefined) || (declCounts.get (cont) !== 1) || (info.declLine >= k)) { continue; }
             const elemType = H144_G04_CONCRETE_ELEM_TYPES[info.type];
             const nonNillable = (elemType === 'string') || (elemType === 'int64') || (elemType === 'float64');
             if (!h144g04RowIsSafe (masked, fn.open, fn.close, k, row, nonNillable)) { continue; }
-            lines[k] = ind + 'var ' + row + ' ' + elemType + ' = ' + cont + '[' + idx + ']';
-            masked[k] = lines[k];
+            lines[k] = lines[k].replace (/^(\t+var \w+ )any( = )/, '$1' + elemType + '$2');
+            masked[k] = masked[k].replace (/^(\t+var \w+ )any( = )/, '$1' + elemType + '$2');
             changed = true;
         }
 
-        // 3. Post-goChan3 copy of a map[string]any local rebound only by `x = this.SafeDict(slice, N, map[string]any{})`
+        // Collect proven map[string]any and []any locals (fixed-point across Sub-passes 3, 4, 5)
         const mapLocals = new Map<string, number> ();
         const sliceLocals = new Map<string, number> ();
+        const mapPairReceives = new Set<string> ();
         for (const [ pName, pType ] of paramTypes.entries ()) {
             if (pType === 'map[string]any') { mapLocals.set (pName, fn.open); }
             if (pType === '[]any') { sliceLocals.set (pName, fn.open); }
         }
         for (let k = fn.open + 1; k < fn.close; k++) {
-            const mm = /^\t+var (\w+) map\[string\]any(?:\s*=|$)/.exec (masked[k]);
+            const ml = masked[k];
+            const mm = /^\t+var (\w+) map\[string\]any(?:\s*=|$)/.exec (ml);
             if (mm !== null) { mapLocals.set (mm[1], k); }
-            const sl1 = /^\t+var (\w+) \[\]any(?:\s*=|$)/.exec (masked[k]);
+            const mm2 = /^\t+var (\w+), _ = [^\n]+\.\(map\[string\]any\)$/.exec (ml);
+            if (mm2 !== null) { mapLocals.set (mm2[1], k); declCounts.set (mm2[1], (declCounts.get (mm2[1]) ?? 0) + 1); }
+            const tm = /^\t+\w+,\s*(\w+)\s*:=\s*(.+)$/.exec (ml);
+            if ((tm !== null) && H144_G04_TUPLE_MAP_HELPER_RE.test (tm[2])) { mapLocals.set (tm[1], k); }
+            const mp = /^\t+(\w+)\s*:=\s*<-this\.HandleUTAAndParamsAsync\(/.exec (ml);
+            if (mp !== null) { mapPairReceives.add (mp[1]); }
+            const sl1 = /^\t+var (\w+) \[\]any(?:\s*=|$)/.exec (ml);
             if (sl1 !== null) { sliceLocals.set (sl1[1], k); }
-            const sl2 = /^\t+var (\w+), _ = [^\n]+\.\(\[\]any\)$/.exec (masked[k]);
-            if (sl2 !== null) { sliceLocals.set (sl2[1], k); }
+            const sl2 = /^\t+var (\w+), _ = [^\n]+\.\(\[\]any\)$/.exec (ml);
+            if (sl2 !== null) { sliceLocals.set (sl2[1], k); declCounts.set (sl2[1], (declCounts.get (sl2[1]) ?? 0) + 1); }
         }
+
+        // 3. Post-goChan3 copy of a map[string]any local rebound only by `x = this.SafeDict(slice, N, map[string]any{})`
         for (let k = fn.open + 1; k < fn.close; k++) {
             const cm = /^(\t+)var (\w+) any = (\w+)$/.exec (masked[k]);
             if (cm === null) { continue; }
-            const [ , ind, name, src ] = cm;
+            const [ , , name, src ] = cm;
             const srcLine = mapLocals.get (src);
             if ((srcLine === undefined) || (srcLine >= k) || (declCounts.get (src) !== 1)) { continue; }
             const word = new RegExp ('(?<![\\w.])' + name + '\\b');
@@ -22485,8 +22504,9 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
                 if (goTextWritesName (ml, name)) { safe = false; break; }
             }
             if (!safe || (sdWrites.length === 0)) { continue; }
-            lines[k] = ind + 'var ' + name + ' map[string]any = ' + src;
-            masked[k] = lines[k];
+            lines[k] = lines[k].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
+            masked[k] = masked[k].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
+            mapLocals.set (name, k);
             for (const [ j, wInd, sl, idx ] of sdWrites) {
                 lines[j] = wInd + 'if ' + idx + ' < len(' + sl + ') {\n'
                     + wInd + '\t' + name + ', _ = ' + sl + '[' + idx + '].(map[string]any)\n'
@@ -22498,6 +22518,124 @@ function h144g04TypedIndexedAndContainerLocals (content: string): string {
                     + wInd + '}';
                 masked[j] = lines[j];
             }
+            changed = true;
+        }
+
+        // 4 & 5. Fixed-point map literal, nil/bare Omit/map join, and Omit -> OmitDict cascades
+        for (let round = 0; round < 3; round++) {
+            let roundChanged = false;
+            for (let k = fn.open + 1; k < fn.close; k++) {
+                const mlk = masked[k];
+                const mMapLit = /^(\t+)var (\w+) any = map\[string\]any\{\}$/.exec (mlk);
+                const mNilOrBare = /^(\t+)var (\w+) any(?: = nil)?$/.exec (mlk);
+                const mOmitDecl = /^(\t+)var (\w+) any = this\.Omit\((\w+),/.exec (mlk);
+                if ((mMapLit === null) && (mNilOrBare === null) && (mOmitDecl === null)) { continue; }
+                const name = (mMapLit ?? mNilOrBare ?? mOmitDecl)![2];
+                const isMapLit = (mMapLit !== null);
+                const isOmitDecl = (mOmitDecl !== null);
+                const isNilInit = (mNilOrBare !== null) && mlk.endsWith (' = nil');
+                const isBareDecl = (mNilOrBare !== null) && !isNilInit;
+                if (isOmitDecl) {
+                    const arg0 = mOmitDecl![3];
+                    const argLine = mapLocals.get (arg0);
+                    if ((argLine === undefined) || (argLine >= k) || (declCounts.get (arg0) !== 1)) { continue; }
+                }
+                const word = new RegExp ('(?<![\\w.])' + name + '\\b');
+                if (word.test (masked[fn.open]) || (declCounts.get (name) !== 1)) { continue; }
+                const assertRx = new RegExp ('(?<![\\w.])' + name + '\\.\\(');
+                const pairWriteRx = new RegExp ('^\\t+\\w+,\\s*' + name + ' = (.+)$');
+                const pairFieldWriteRx = new RegExp ('^\\t+' + name + ' = (\\w+)\\.Value\\.P$');
+                const omitWriteRx = new RegExp ('^\\t+' + name + ' = this\\.Omit\\((\\w+),');
+                const omitDictWriteRx = new RegExp ('^\\t+' + name + ' = this\\.(?:OmitDict|Extend|DeepExtend)\\(');
+                const simpleWriteRx = new RegExp ('^\\t+' + name + ' = (?:nil|map\\[string\\]any\\{\\}|(\\w+))$');
+                const multiWriteRx = new RegExp (',\\s*' + name + '\\s*:?=(?!=)');
+                const omitWriteLines: number[] = [];
+                let totalWrites = 0;
+                let safe = true;
+                for (let j = fn.open + 1; safe && (j < fn.close); j++) {
+                    if (j === k) { continue; }
+                    const ml = masked[j];
+                    if (!word.test (ml)) { continue; }
+                    if (assertRx.test (ml)) { safe = false; break; }
+                    const pw = pairWriteRx.exec (ml);
+                    if (pw !== null) {
+                        if (!H144_G04_TUPLE_MAP_HELPER_RE.test (pw[1])) { safe = false; break; }
+                        totalWrites += 1;
+                        continue;
+                    }
+                    if (multiWriteRx.test (ml)) { safe = false; break; }
+                    const pfw = pairFieldWriteRx.exec (ml);
+                    if (pfw !== null) {
+                        if (!mapPairReceives.has (pfw[1])) { safe = false; break; }
+                        totalWrites += 1;
+                        continue;
+                    }
+                    const ow = omitWriteRx.exec (ml);
+                    if (ow !== null) {
+                        const wArg0 = ow[1];
+                        if ((wArg0 !== name) && (!mapLocals.has (wArg0) || (declCounts.get (wArg0) !== 1))) { safe = false; break; }
+                        omitWriteLines.push (j);
+                        totalWrites += 1;
+                        continue;
+                    }
+                    if (omitDictWriteRx.test (ml)) { totalWrites += 1; continue; }
+                    const sw = simpleWriteRx.exec (ml);
+                    if (sw !== null) {
+                        if ((sw[1] !== undefined) && (sw[1] !== name) && (!mapLocals.has (sw[1]) || (declCounts.get (sw[1]) !== 1))) { safe = false; break; }
+                        totalWrites += 1;
+                        continue;
+                    }
+                    if (goTextWritesName (ml, name)) { safe = false; break; }
+                    if ((isNilInit || isBareDecl) && !h144g04IsNilSafeMapLine (ml, name)) { safe = false; break; }
+                }
+                if (!safe) { continue; }
+                if (isNilInit && (omitWriteLines.length === 0)) { continue; }
+                if (isBareDecl && (totalWrites < 2)) { continue; }
+                if (isMapLit && (totalWrites === 0)) { continue; }
+                if (isOmitDecl) {
+                    lines[k] = lines[k].replace (/^(\t+var \w+ )any( = )this\.Omit\(/, '$1map[string]any$2this.OmitDict(');
+                    masked[k] = masked[k].replace (/^(\t+var \w+ )any( = )this\.Omit\(/, '$1map[string]any$2this.OmitDict(');
+                } else if (isBareDecl) {
+                    lines[k] = lines[k].replace (/^(\t+var \w+ )any$/, '$1map[string]any');
+                    masked[k] = masked[k].replace (/^(\t+var \w+ )any$/, '$1map[string]any');
+                } else {
+                    lines[k] = lines[k].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
+                    masked[k] = masked[k].replace (/^(\t+var \w+ )any( = )/, '$1map[string]any$2');
+                }
+                for (const j of omitWriteLines) {
+                    lines[j] = lines[j].replace (/^(\t+\w+ = )this\.Omit\(/, '$1this.OmitDict(');
+                    masked[j] = masked[j].replace (/^(\t+\w+ = )this\.Omit\(/, '$1this.OmitDict(');
+                }
+                mapLocals.set (name, k);
+                changed = true;
+                roundChanged = true;
+            }
+            if (!roundChanged) { break; }
+        }
+
+        // 6. String-slice literal `var x any = []any{"lit", ...}` written only by `this.MarketIds(...)` / `this.MarketSymbols(...)`
+        for (let k = fn.open + 1; k < fn.close; k++) {
+            const sm = /^(\t+)var (\w+) any = \[\]any\{("(?:[^"\\]|\\.)*"(?:,\s*"(?:[^"\\]|\\.)*")*)\}$/.exec (lines[k]);
+            if (sm === null) { continue; }
+            const name = sm[2];
+            const word = new RegExp ('(?<![\\w.])' + name + '\\b');
+            if (word.test (masked[fn.open]) || (declCounts.get (name) !== 1)) { continue; }
+            const assertRx = new RegExp ('(?<![\\w.])' + name + '\\.\\(');
+            const strSliceWriteRx = new RegExp ('^\\t+' + name + ' = this\\.(?:MarketIds|MarketSymbols)\\(');
+            const multiWriteRx = new RegExp (',\\s*' + name + '\\s*:?=(?!=)');
+            let writes = 0;
+            let safe = true;
+            for (let j = fn.open + 1; safe && (j < fn.close); j++) {
+                if (j === k) { continue; }
+                const ml = masked[j];
+                if (!word.test (ml)) { continue; }
+                if (assertRx.test (ml) || multiWriteRx.test (ml)) { safe = false; break; }
+                if (strSliceWriteRx.test (ml)) { writes += 1; continue; }
+                if (goTextWritesName (ml, name)) { safe = false; break; }
+            }
+            if (!safe || (writes === 0)) { continue; }
+            lines[k] = lines[k].replace (/^(\t+var \w+ )any = \[\]any\{/, '$1[]string = []string{');
+            masked[k] = masked[k].replace (/^(\t+var \w+ )any = \[\]any\{/, '$1[]string = []string{');
             changed = true;
         }
     }
@@ -22525,4 +22663,16 @@ function h144g04TypedIndexedAndContainerLocalsSelfTest (ok: SelfTestOk): void {
     const respCopyFn = 'func (this *Ex) f(flag bool) {\n\tvar response map[string]any = nil\n\tvar data any = response\n\tif flag {\n\t\tvar rows, _ = response["rows"].([]any)\n\t\tdata = this.SafeDict(rows, 0, map[string]any{})\n\t}\n\tthis.Use(data)\n}\n';
     const respCopyOut = h144g04TypedIndexedAndContainerLocals (respCopyFn);
     ok (respCopyOut.includes ('var data map[string]any = response') && respCopyOut.includes ('if 0 < len(rows) {'), 'response copy SafeDict typed: ' + respCopyOut);
+    const mapLitFn = 'func (this *Ex) f(assets []any) {\n\tvar currency any = map[string]any{}\n\tfor i := 0; i < len(assets); i++ {\n\t\tvar asset, _ = assets[i].(map[string]any)\n\t\tcurrency = asset\n\t}\n\tthis.Use(currency)\n}\n';
+    ok (h144g04TypedIndexedAndContainerLocals (mapLitFn).includes ('var currency map[string]any = map[string]any{}'), 'mapLit written by safeDict local typed');
+    const omitCascadeFn = 'func (this *Ex) f(flag bool, params map[string]any) {\n\tvar paramsMarketBuy any = nil\n\tif flag {\n\t\treq, paramsReq := this.HandleOptionBoolAndParams(params, "m", "k", true)\n\t\t_ = req\n\t\tparamsMarketBuy = this.Omit(paramsReq, "cost")\n\t}\n\tvar paramsBase any\n\tif paramsMarketBuy == nil {\n\t\tparamsBase = params\n\t} else {\n\t\tparamsBase = paramsMarketBuy\n\t}\n\tvar paramsOmitted any = this.Omit(paramsBase, []any{"a"})\n\tthis.Use(paramsOmitted)\n}\n';
+    const omitCascadeOut = h144g04TypedIndexedAndContainerLocals (omitCascadeFn);
+    ok (omitCascadeOut.includes ('var paramsMarketBuy map[string]any = nil') && omitCascadeOut.includes ('paramsMarketBuy = this.OmitDict(paramsReq, "cost")') && omitCascadeOut.includes ('var paramsBase map[string]any\n') && omitCascadeOut.includes ('var paramsOmitted map[string]any = this.OmitDict(paramsBase, []any{"a"})'), 'Omit cascade typed: ' + omitCascadeOut);
+    const utaOmitFn = 'func (this *Ex) f(market map[string]any, params map[string]any) {\n\tvar paramsOmitted any = this.Omit(params, []any{"a"})\n\tvar pt *string = nil\n\tpt, paramsOmitted = this.HandleProductTypeAndParams(market, paramsOmitted)\n\tutap := <-this.HandleUTAAndParamsAsync(paramsOmitted, pt, false)\n\tparamsOmitted = utap.Value.P\n\tparamsOmitted = this.Omit(paramsOmitted, "cost")\n\tthis.Use(paramsOmitted)\n}\n';
+    const utaOmitOut = h144g04TypedIndexedAndContainerLocals (utaOmitFn);
+    ok (utaOmitOut.includes ('var paramsOmitted map[string]any = this.OmitDict(params, []any{"a"})') && utaOmitOut.includes ('paramsOmitted = this.OmitDict(paramsOmitted, "cost")'), 'UTA pair Omit typed: ' + utaOmitOut);
+    const untypedOmit = 'func (this *Ex) f(raw any) {\n\tvar query any = this.Omit(raw, "a")\n\tthis.Use(query)\n}\n';
+    ok (h144g04TypedIndexedAndContainerLocals (untypedOmit) === untypedOmit, 'Omit of any param stays any');
+    const strSliceFn = 'func (this *Ex) f(flag bool, symbols []string) {\n\tvar marketIds any = []any{"all"}\n\tif flag {\n\t\tmarketIds = this.MarketIds(symbols)\n\t}\n\tthis.Use(marketIds)\n}\n';
+    ok (h144g04TypedIndexedAndContainerLocals (strSliceFn).includes ('var marketIds []string = []string{"all"}'), '[]string lit typed');
 }
