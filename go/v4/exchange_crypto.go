@@ -31,6 +31,7 @@ func Sha384() string    { return "sha384" }
 func sha384() string    { return "sha384" }
 func Sha512() string    { return "sha512" }
 func sha512() string    { return "sha512" }
+func Md5() string       { return "md5" }
 func md5() string       { return "md5" }
 func Ed25519() string   { return "ed25519" }
 func ed25519() string   { return "ed25519" }

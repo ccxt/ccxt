@@ -631,11 +631,10 @@ function goErrFunc (fn: string, q: string, stats?: GoErrStats): string {
             rest = '';
             restEnd = Math.min (fn.length, lineEnd + 1);
         } else {
-            // `x := RECV` + `PanicOnError(x)` (including dotted targets and UnWrapType): the check is the hoisted one
-            const decl = /^\t*(?:var (\w+) [^=\n]+ = |([\w.]+) :?= (?:(\(?UnWrapType\())?)$/.exec (prefix);
+            // `x := RECV` + `PanicOnError(x)` (including dotted targets): the check is the hoisted one
+            const decl = /^\t*(?:var (\w+) [^=\n]+ = |([\w.]+) :?= )$/.exec (prefix);
             const target = (decl === null) ? undefined : (decl[1] || decl[2]);
-            const validSuffix = (decl?.[3] !== undefined) ? /^\)\)?\s*$/.test (suffix) : /^\s*$/.test (suffix);
-            if ((target !== undefined) && !wrapped && validSuffix) {
+            if ((target !== undefined) && !wrapped && /^\s*$/.test (suffix)) {
                 const next = new RegExp ('^\\n\\t*(?:ccxt\\.)?PanicOnError\\(' + target.replace (/\./g, '\\.') + '\\)([ \\t]*//[^\\n]*)?[ \\t]*(?=\\n)').exec (fn.substring (stmtEnd));
                 if (next !== null) { restEnd = stmtEnd + next[0].length; rest += (next[1] || '').replace (/\s+$/, ''); }
             }
@@ -735,8 +734,8 @@ function goErrSelfTest (): string[] {
     ok (out.includes ('\tch <- <-this.K()\n'), 'forward: ' + out);
     ok (out.includes ('\tr := <-this.G()\n' + check ('\t') + '\ty := this.F(a, r.Value)\n'), 'identifier operands hoist: ' + out);
     ok (goErrValuePass (out) === out, 'kept idempotent');
-    out = run ('\tthis.Accounts = (<-this.FetchAccountsAsync(a))\n\tPanicOnError(this.Accounts)\n\tresponse = (UnWrapType(<-exchange.WatchOrderBookAsync(a)))\n\tPanicOnError(response)\n\tthis.TestFiles = (<-GetTestFiles(a, true))\n\tPanicOnError(this.TestFiles)\n');
-    ok (!out.includes ('PanicOnError(') && out.includes ('this.Accounts = r.Value') && out.includes ('response = (UnWrapType(r1.Value))') && out.includes ('this.TestFiles = (<-GetTestFiles(a, true))'), 'dotted / UnWrapType / unchecked: ' + out);
+    out = run ('\tthis.Accounts = (<-this.FetchAccountsAsync(a))\n\tPanicOnError(this.Accounts)\n\tresponse = (<-exchange.WatchOrderBookAsync(a))\n\tPanicOnError(response)\n\tthis.TestFiles = (<-GetTestFiles(a, true))\n\tPanicOnError(this.TestFiles)\n');
+    ok (!out.includes ('PanicOnError(') && out.includes ('this.Accounts = r.Value') && out.includes ('response = r1.Value') && out.includes ('this.TestFiles = (<-GetTestFiles(a, true))'), 'dotted / direct assign / unchecked: ' + out);
     out = run ('\tPanicOnError((<-promiseAll([]any{this.L(), <-this.S()})))\n');
     ok (out.includes ('\tr := <-promiseAll([]any{this.L(), <-this.S()})\n'), 'nested receive: ' + out);
     out = run ('\tPanicOnError((<-this.G())) // note\n');
@@ -9905,6 +9904,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goTypedIsEqualNative (goGetLimitLocalRetype (goPlainMapValueIsEqual (content))) : content;
     content = path.endsWith ('.go') ? goLateNativeSafeMapTypedReads (path, goLateNativeSafeListTypedReads (path, goLateNativeSafeDictMapReads (path, h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content))))))) : content;
     content = path.endsWith ('.go') ? h141g02PromiseAllPass (path, content) : content;
+    content = path.endsWith ('.go') ? h143g02OrderBookTestReceive (content) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -12607,9 +12607,9 @@ func (this *${className}) Init(userConfig map[string]any) {
     async transpileBaseTestsToGo (force = true) {
         const outDir = BASE_TESTS_FOLDER;
         await this.transpileBaseTests(outDir, force);
-        this.transpileGoTestFile ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.go`, 'crypto test', force, '[go] Transpiling from', 'package base', (content: string) => this.regexAll (content, [
+        this.transpileGoTestFile ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.go`, 'crypto test', force, '[go] Transpiling from', 'package base\n\nimport ccxt "github.com/ccxt/ccxt/go/v4"', (content: string) => this.addPackagePrefix (this.regexAll (content, [
             [ /func Equals\(.+\n.*\n.*\n.*}/gm, '' ], // remove equals
-        ]));
+        ]), this.extractTypeAndFuncNames (EXCHANGES_FOLDER), 'ccxt'));
         this.transpileWsCacheTestFileToGo ('./ts/src/pro/test/base/test.orderBook.ts', `${outDir}/cache/orderbook.go`, 'ws orderbook test', force,
             '// --------------------------------------------------------------------------------------------------------------------', [
                 [/var (\w+) any = GetValue\((\w+), "bids"\)/gm, '$1 := $2.Bids'],
@@ -12807,7 +12807,6 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/Precise\./gm, 'ccxt.Precise.'],
                 // the spawned helper is an async test function, i.e. a suffixed channel trampoline
                 [/Spawn\(createOrderAfterDelay/g, `Spawn(CreateOrderAfterDelay${GO_ASYNC_SUFFIX}`],
-                [/(<-exchange\.(?:\(ccxt\.IWatchOrderBookForSymbols\)\.)?Watch\w+\(.+\))/g, 'UnWrapType($1)'],
                 [/(any\sfunc\sEquals.+\n.*\n.+\n.+|func Equals\(.+\n.*\n.*\n.*\})/gm, ''],
                 [/(\s+)(if IsTrue\(IsEqual\(success, true\)\) \{\s*\n[\s\S]*?)(\s+now = exchange\.Milliseconds\(\)\s*\n\s*\})/gm, '$1$2$1now = exchange.Milliseconds()$3'],
                 // apply 'getPreTranspilationRegexes' here, bcz in GO we don't have pre-transpilation regexes
@@ -12987,6 +12986,7 @@ async function runMain () {
             [ 'safe list typed zero: ', goSafeListTypedZeroSelfTest, true ],
             [ 'safe map typed zero: ', goSafeMapTypedZeroSelfTest, true ],
             [ 'h141g02 promiseAll typed: ', h141g02PromiseAllSelfTest, true ],
+            [ 'orderbook test receive: ', h143g02OrderBookTestReceiveSelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -22144,4 +22144,36 @@ function isH142G01ConcreteFetchMethod (methodName: string): boolean {
         || (methodName === 'fetchClosedOrders')
         || (methodName === 'fetchMyTrades')
         || (methodName === 'fetchTrades');
+}
+
+// ---- H143-G02: OrderBookInterface test receives -> direct ToMap() ----
+// WatchOrderBook*Async returns ccxt.OrderBookInterface; in package base tests convert non-nil
+// values directly via ToMap() so TestOrderBook receives map[string]any without UnWrapType.
+function h143g02OrderBookTestReceive (content: string): string {
+    if (!content.startsWith ('package base\n') || !/WatchOrderBook(?:ForSymbols)?Async\(/.test (content)) { return content; }
+    const masked = goMaskGoCode (content);
+    const edits: Edit[] = [];
+    const re = /\n(\t+)(r\d*) := <-exchange\.(?:\(ccxt\.IWatchOrderBookForSymbols\)\.)?WatchOrderBook(?:ForSymbols)?Async\([^\n]*\)\n\1if \2\.Err != nil \{\n\1\tpanic\(\2\.Err\)\n\1\}\n\1(\w+) = \2\.Value(?=\n)/g;
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const [ ind, r, target ] = [ m[1], m[2], m[3] ];
+        const assignLine = '\n' + ind + target + ' = ' + r + '.Value';
+        const assignStart = m.index + m[0].length - assignLine.length;
+        const replacement = '\n' + ind + 'if ' + r + '.Value == nil {\n' + ind + '\t' + target + ' = nil\n' + ind + '} else {\n' + ind + '\t' + target + ' = ' + r + '.Value.ToMap()\n' + ind + '}';
+        edits.push ({ 'start': assignStart, 'end': m.index + m[0].length, 'text': replacement });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h143g02OrderBookTestReceiveSelfTest (ok: SelfTestOk): void {
+    const single = 'package base\n\nfunc f() {\n\tr := <-exchange.WatchOrderBookAsync(symbol)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tresponse = r.Value\n}\n';
+    const out1 = h143g02OrderBookTestReceive (single);
+    ok (out1.includes ('\tif r.Value == nil {\n\t\tresponse = nil\n\t} else {\n\t\tresponse = r.Value.ToMap()\n\t}\n'), 'single watchOrderBook: ' + out1);
+    ok (h143g02OrderBookTestReceive (out1) === out1, 'idempotent');
+    const multi = 'package base\n\nfunc f() {\n\tr := <-exchange.(ccxt.IWatchOrderBookForSymbols).WatchOrderBookForSymbolsAsync(symbols)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tresponse = r.Value\n}\n';
+    const out2 = h143g02OrderBookTestReceive (multi);
+    ok (out2.includes ('\t\tresponse = r.Value.ToMap()\n'), 'watchOrderBookForSymbols: ' + out2);
+    const negPkg = single.replace ('package base', 'package ccxtpro');
+    ok (h143g02OrderBookTestReceive (negPkg) === negPkg, 'non-test package untouched');
+    const negOther = single.replace ('WatchOrderBookAsync', 'WatchBalanceAsync');
+    ok (h143g02OrderBookTestReceive (negOther) === negOther, 'non-orderbook watch untouched');
 }
