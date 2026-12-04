@@ -2958,6 +2958,11 @@ export default class binance extends Exchange {
                         return this.markets[futuresSymbol];
                     }
                 }
+            } else if (symbol in this.futuresOldSymbolsMap) {
+                const newSymbol = this.futuresOldSymbolsMap[symbol];
+                if (newSymbol in this.markets) {
+                    return this.markets[newSymbol];
+                }
             } else if ((symbol.indexOf ('-C') > -1) || (symbol.indexOf ('-P') > -1)) { // both exchange-id and unified symbols are supported this way regardless of the defaultType
                 return this.createExpiredOptionMarket (symbol);
             }

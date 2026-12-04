@@ -418,6 +418,8 @@ pub struct Exchange {
     pub myTrades:          Option<crate::pro::cache::Cache>,
     pub positions:         Option<crate::pro::cache::Cache>,
     pub positionsByType:   crate::pro::cache::CacheMap,
+    /// legacy (pre-prefix) futures symbol -> current unified symbol
+    pub futuresOldSymbolsMap: Value,
     // WS state — mirrors `ts/src/base/Exchange.ts` `newUpdates: boolean = true`.
     // Per-exchange WS code reads `self.newUpdates` to decide whether to call
     // `cache.getLimit(...)` (return only what's new since the last call) or
@@ -785,6 +787,7 @@ impl Exchange {
             myTrades:      None,
             positions:     None,
             positionsByType: crate::pro::cache::CacheMap::new(),
+            futuresOldSymbolsMap: Value::Map(HashMap::new()),
             newUpdates:    Value::Bool(true),
             tickers:       Value::Map(HashMap::new()),
             bidsasks:      Value::Map(HashMap::new()),
