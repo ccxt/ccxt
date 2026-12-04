@@ -15083,8 +15083,11 @@ function h144r05MarketStringClones(content: string): string {
         for (const u of rest.matchAll(useRe)) {
             used = true;
             const idx = u.index as number, abs = stmtEnd + idx;
-            const pre = rest.slice(Math.max(0, idx - 32), idx), after = rest.slice(idx + name.length);
-            if (pre.endsWith('&')) { ok = false; break; }
+            const pre = rest.slice(Math.max(0, idx - 40), idx), after = rest.slice(idx + name.length);
+            if (pre.endsWith('&')) {
+                if (/(?:\.(?:lookup|has|at|forget)\(|CacheStore::(?:put|at|has|lookup|forget)\([^\n;]*,\s*)&$/.test(pre) && /^[,)]/.test(after)) continue;
+                ok = false; break;
+            }
             if (after.startsWith('.as_str()')) { local.push([abs, abs + name.length + 9, name]); }
             else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
             else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
@@ -15109,8 +15112,11 @@ function h144r05MarketStringClones(content: string): string {
         for (const u of rest.matchAll(useRe)) {
             used = true;
             const idx = u.index as number, abs = stmtEnd + idx;
-            const pre = rest.slice(Math.max(0, idx - 32), idx), after = rest.slice(idx + name.length);
-            if (pre.endsWith('&')) { ok = false; break; }
+            const pre = rest.slice(Math.max(0, idx - 64), idx), after = rest.slice(idx + name.length);
+            if (pre.endsWith('&')) {
+                if (/\bself\.safe_string_k_opt\([^\n;]*&\[[^\n\]]*&$/.test(pre) && /^[,\]]/.test(after)) continue;
+                ok = false; break;
+            }
             if (after.startsWith('.as_str()')) { local.push([abs, abs + name.length + 9, name]); }
             else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
             else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
@@ -15260,6 +15266,18 @@ function h144r05AsyncOptionalScalarArgs(content: string): string {
     }
     return h143r06ApplyDisjoint(content, edits);
 }
+function h144r05EnclosingBlockOpen(code: string, pos: number, fnOpen: number): number {
+    let depth = 0;
+    for (let i = pos - 1; i >= fnOpen; i--) {
+        const c = code[i];
+        if (c === '}') depth++;
+        else if (c === '{') {
+            if (depth === 0) return i;
+            depth--;
+        }
+    }
+    return fnOpen;
+}
 function h144r05ScalarLocalClones(content: string): string {
     if (!content.includes('.clone()')) return content;
     // 1. Redundant .clone().as_deref() -> .as_deref()
@@ -15272,33 +15290,45 @@ function h144r05ScalarLocalClones(content: string): string {
         '$1let mut finalLimit: Option<i64> = limit.as_i64();\n$2if self.newUpdates.as_bool() == Some(true) {\n$3finalLimit = $4;\n$5}\n$6return Value::Arr(self.$7($8, finalLimit,');
     const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
     const fnStarts = rustFnStarts(code);
+    const fnBounds = (pos: number): [number, number, number] | undefined => {
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) return undefined;
+        const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
+        if (fnOpen < 0 || fnOpen >= pos) return undefined;
+        const fnClose = balancedCloseIndex(code, fnOpen + 1);
+        return fnClose > pos ? [fnStart, fnOpen, fnClose] : undefined;
+    };
     const edits: Array<[number, number, string]> = [];
     // 4. `load_balance_snapshot` / `load_positions_snapshot`: type `mut type_var: Value` -> `type_var: Option<&str>`
-    for (const fm of content.matchAll(/^([ \t]*)pub async fn (load_(?:balance|positions)_snapshot)\(&mut self, client: &Value, messageHash: &str, mut type_var: Value(, [^\n)]*)?\) \{/gm)) {
-        const fnPos = fm.index as number, fnName = fm[2], tailParams = fm[3] ?? '';
+    for (const fm of content.matchAll(/^([ \t]*)pub async fn (load_(?:balance|positions)_snapshot)\(&mut self, ([^,\n]+), ([^,\n]+), mut type_var: Value(, [^\n)]*)?\) \{/gm)) {
+        const fnPos = fm.index as number, fnName = fm[2], p0 = fm[3], p1 = fm[4], tailParams = fm[5] ?? '';
         const open = fnPos + fm[0].length - 1;
         const close = balancedCloseIndex(code, open + 1);
         if (close <= open) continue;
-        // Ensure no direct self.load_*_snapshot( call outside the single call_method_async dispatch arm
-        const armRe = new RegExp(`"${fnName}" => \\{ self\\.${fnName}\\(args\\.get\\(0\\)\\.unwrap_or\\(&crate::Value::Null\\), args\\.get\\(1\\)\\.and_then\\(crate::Value::as_text\\)\\.as_deref\\(\\)\\.unwrap_or_default\\(\\), args\\.get\\(2\\)\\.cloned\\(\\)\\.unwrap_or\\(crate::Value::Null\\)`);
+        // Match the single call_dynamic arm regardless of whether borrowWsHandlerParams already narrowed args 0/1
+        const armRe = new RegExp(`"${fnName}" => \\{ self\\.${fnName}\\([^\n]+args\\.get\\(2\\)\\.cloned\\(\\)\\.unwrap_or\\(crate::Value::Null\\)`);
         const armM = armRe.exec(content);
         if (armM === null) continue;
         const directCalls = [...code.matchAll(new RegExp(`\\.${fnName}\\(`, 'g'))];
         if (directCalls.length !== 1) continue;
         const body = code.slice(open + 1, close);
+        if (!/(?<![\w.])type_var\.clone\(\)/.test(body)) continue;
         if (/\blet (?:mut )?type_var\b/.test(body)) continue;
         const local: Array<[number, number, string]> = [];
         let ok = true;
         for (const u of body.matchAll(/(?<![\w.:$])type_var(?![\w$])/g)) {
             const idx = u.index as number, abs = open + 1 + idx;
-            const pre = body.slice(Math.max(0, idx - 40), idx), after = body.slice(idx + 8);
+            const pre = body.slice(Math.max(0, idx - 64), idx), after = body.slice(idx + 8);
             if (/&mut\s*$/.test(pre) || (/^\s*=(?!=)/.test(after) && !/[!<>=&|]\s*$/.test(pre))) { ok = false; break; }
             if (pre.endsWith('&')) {
-                if (/\bself\.safe_\w+\([^\n;]*&$/.test(pre) && /^[,\])]/.test(after)) continue;
+                if (/(?:\bself\.safe_\w+\([^\n;]*|\.(?:lookup|has|at|forget)\(|CacheStore::(?:put|at|has|lookup|forget)\([^\n;]*,\s*)&$/.test(pre) && /^[,\])]/.test(after)) continue;
                 if (/^[,\])]/.test(after)) { local.push([abs, abs + 8, 'Value::from(type_var)']); }
                 else { ok = false; break; }
             } else if (after.startsWith('.clone()')) {
                 local.push([abs, abs + 16, 'Value::from(type_var)']);
+            } else if (after.startsWith('.to_string().as_str()')) {
+                local.push([abs, abs + 29, 'type_var.unwrap_or("null")']);
             } else if (after.startsWith('.to_string()')) {
                 local.push([abs, abs + 20, 'type_var.unwrap_or("null").to_string()']);
             } else if (after.startsWith('.as_str()')) {
@@ -15313,7 +15343,7 @@ function h144r05ScalarLocalClones(content: string): string {
         const clonePart = 'args.get(2).cloned().unwrap_or(crate::Value::Null)';
         const cloneAt = (armM.index as number) + armM[0].length - clonePart.length;
         edits.push([cloneAt, cloneAt + clonePart.length, 'args.get(2).and_then(crate::Value::as_str)']);
-        edits.push([fnPos, open + 1, `${fm[1]}pub async fn ${fnName}(&mut self, client: &Value, messageHash: &str, type_var: Option<&str>${tailParams}) {`]);
+        edits.push([fnPos, open + 1, `${fm[1]}pub async fn ${fnName}(&mut self, ${p0}, ${p1}, type_var: Option<&str>${tailParams}) {`]);
         edits.push(...local);
     }
     // 5. `result.insert(symbol.clone(), Value::Map({ ... }));` -> hoist map so last-use `symbol` moves
@@ -15381,31 +15411,34 @@ function h144r05ScalarLocalClones(content: string): string {
         }
         if (ok) edits.push([pos, stmtEnd, `${ind}let ${dst}: &str = ${src}.as_str();`], ...local);
     }
-    // 7. `let symbol: Value = crate::value::KeyRead::key_read(&&market, "symbol");` -> `let symbol: &str = &(market).symbol;`
-    for (const m of content.matchAll(/^([ \t]*)let symbol: Value = crate::value::KeyRead::key_read\(&&([A-Za-z_]\w*), "symbol"\);$/gm)) {
-        const pos = m.index as number, ind = m[1], mkt = m[2], stmtEnd = pos + m[0].length;
-        let lo = 0, hi = fnStarts.length;
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
-        if (lo === 0) continue;
-        const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
-        if (fnOpen < 0 || fnOpen >= pos) continue;
-        const fnClose = balancedCloseIndex(code, fnOpen + 1);
+    // 7. `let symbol: Value = KeyRead::key_read(&&market, "symbol")` or `safe_string_k(&market, "symbol", &[""] )` -> `&str`
+    for (const m of content.matchAll(/^([ \t]*)let symbol: Value = (?:crate::value::KeyRead::key_read\(&&([A-Za-z_]\w*), "symbol"\)|self\.safe_string_k\(&([A-Za-z_]\w*), "symbol", &\[Value::Str\(""\.into\(\)\)\]\));$/gm)) {
+        const pos = m.index as number, ind = m[1], mkt = m[2] ?? m[3], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
         const mktTy = h143r06DeclType(code, fnStart, fnOpen, pos, mkt);
         if (mktTy !== 'crate::types::Market' && mktTy !== '&crate::types::Market') continue;
-        let blkOpen = code.lastIndexOf('{', pos);
+        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
         const blkClose = blkOpen >= fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
         const rest = code.slice(stmtEnd, blkClose);
+        const rawRest = content.slice(stmtEnd, blkClose);
         if (/\blet (?:mut )?symbol\b|(?<![\w.])symbol\s*=(?!=)|&mut\s+symbol\b/.test(rest)) continue;
         if (new RegExp(`(?<![\\w.])${mkt}\\s*=(?!=)|&mut\\s+${mkt}\\b`).test(rest)) continue;
         const local: Array<[number, number, string]> = [];
         let ok = true, hasClone = false;
         for (const u of rest.matchAll(/(?<![\w.:$])symbol(?![\w$])/g)) {
             const idx = u.index as number, abs = stmtEnd + idx;
-            const pre = rest.slice(Math.max(0, idx - 40), idx), after = rest.slice(idx + 6);
-            if (pre.endsWith('&')) { ok = false; break; }
+            const pre = rest.slice(Math.max(0, idx - 64), idx), after = rest.slice(idx + 6);
+            const rawAfter = rawRest.slice(idx + 6);
+            if (pre.endsWith('&')) {
+                if (/\bself\.safe_(?:dict_or_o|string|value|integer|number|bool)\w*\([^\n;]*,\s*&$/.test(pre) && /^[,)]/.test(after)) continue;
+                ok = false; break;
+            }
             if (after.startsWith('.clone()')) { hasClone = true; local.push([abs, abs + 14, 'Value::from(symbol)']); }
             else if (after.startsWith('.to_string()')) continue;
             else if (after.startsWith('.as_str().unwrap_or_default()')) local.push([abs, abs + 35, 'symbol']);
+            else if (rawAfter.startsWith('.as_str().unwrap_or("null")')) local.push([abs, abs + 33, 'symbol']);
             else if (after.startsWith('.as_str()')) local.push([abs, abs + 15, 'Some(symbol)']);
             else if (/^ == Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'false']);
             else if (/^ != Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'true']);
@@ -15418,12 +15451,9 @@ function h144r05ScalarLocalClones(content: string): string {
     // 8. `let symbol: Value = self.get_stock_unified_symbol(...).map(Value::from).unwrap_or(Value::Null);` -> `Option<String>`
     for (const m of content.matchAll(/^([ \t]*)let symbol: Value = (self\.get_stock_unified_symbol\([^\n;]+\))\.map\(Value::from\)\.unwrap_or\(Value::Null\);$/gm)) {
         const pos = m.index as number, ind = m[1], rhs = m[2], stmtEnd = pos + m[0].length;
-        let lo = 0, hi = fnStarts.length;
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
-        if (lo === 0) continue;
-        const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
-        if (fnOpen < 0 || fnOpen >= pos) continue;
-        const fnClose = balancedCloseIndex(code, fnOpen + 1);
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [, , fnClose] = b;
         const rest = code.slice(stmtEnd, fnClose);
         if (/\blet (?:mut )?symbol\b|(?<![\w.])symbol\s*=(?!=)|&mut\s+symbol\b/.test(rest)) continue;
         const local: Array<[number, number, string]> = [];
@@ -15444,6 +15474,153 @@ function h144r05ScalarLocalClones(content: string): string {
         }
         if (ok && hasClone) edits.push([pos, stmtEnd, `${ind}let symbol: Option<String> = ${rhs};`], ...local);
     }
+    // 9. `let [mut] dst: Option<String> = type_var.clone();` -> `Option<&str>` when `type_var` is `Option<String>` and only read
+    for (const m of content.matchAll(/^([ \t]*)let (mut )?(urlType|typeResolved): Option<String> = type_var\.clone\(\);(.*)$/gm)) {
+        const pos = m.index as number, ind = m[1], mutKw = m[2] ?? '', dst = m[3], tail = m[4], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        if (h143r06DeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
+        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
+        const blkClose = blkOpen >= fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
+        const rest = code.slice(stmtEnd, blkClose);
+        const rawRest = content.slice(stmtEnd, blkClose);
+        if (new RegExp(`\\blet (?:mut )?${dst}\\b|&mut\\s+${dst}\\b`).test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true, lastDst = -1;
+        for (const u of rest.matchAll(new RegExp(`(?<![\\w.:$])${dst}(?![\\w$])`, 'g'))) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            lastDst = Math.max(lastDst, idx);
+            const pre = rest.slice(Math.max(0, idx - 24), idx), after = rest.slice(idx + dst.length);
+            const rawAfter = rawRest.slice(idx + dst.length);
+            if (pre.endsWith('&')) { ok = false; break; }
+            const assignLit = /^ = Some\(("[^"\\]*")\.to_string\(\)\);/.exec(rawAfter);
+            if (assignLit !== null) {
+                local.push([abs + dst.length, abs + dst.length + assignLit[0].length, ` = Some(${assignLit[1]});`]);
+            } else if (/^ = None;/.test(after)) {
+                continue;
+            } else if (after.startsWith('.as_deref()')) {
+                local.push([abs, abs + dst.length + 11, dst]);
+            } else if (after.startsWith('.is_some()') || after.startsWith('.is_none()')) {
+                continue;
+            } else { ok = false; break; }
+        }
+        if (!ok || lastDst < 0) continue;
+        // Verify `type_var` is not mutated or moved before `lastDst`
+        const beforeLast = rest.slice(0, lastDst);
+        for (const u of beforeLast.matchAll(/(?<![\w.:$])type_var(?![\w$])/g)) {
+            const idx = u.index as number;
+            const pre = beforeLast.slice(Math.max(0, idx - 24), idx), after = rest.slice(idx + 8);
+            if (/&mut\s*$/.test(pre) || /^\s*=(?!=)/.test(after)) { ok = false; break; }
+            if (after.startsWith('.as_deref()') || after.startsWith('.is_some()') || after.startsWith('.is_none()') || after.startsWith('.clone()') || pre.endsWith('&')) continue;
+            ok = false; break;
+        }
+        if (ok) edits.push([pos, stmtEnd, `${ind}let ${mutKw}${dst}: Option<&str> = type_var.as_deref();${tail}`], ...local);
+    }
+    // 10. `let feesType: Option<String> = (if (type_var.is_none()) { Some("".to_string()) } else { type_var.clone() });` -> `&str`
+    for (const m of content.matchAll(/^([ \t]*)let feesType: Option<String> = \(if \(type_var\.is_none\(\)\) \{ Some\(""\.to_string\(\)\) \} else \{ type_var\.clone\(\) \}\);$/gm)) {
+        const pos = m.index as number, ind = m[1], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        if (h143r06DeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (/\blet (?:mut )?feesType\b|(?<![\w.])feesType\s*=(?!=)|&mut\s+feesType\b/.test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true, lastUse = -1;
+        for (const u of rest.matchAll(/(?<![\w.:$])feesType(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            lastUse = Math.max(lastUse, idx);
+            const after = rest.slice(idx + 8);
+            if (after.startsWith('.map(Value::from).unwrap_or(Value::Null)')) {
+                local.push([abs, abs + 48, 'Value::from(feesType)']);
+            } else { ok = false; break; }
+        }
+        if (!ok || lastUse < 0) continue;
+        if (/(?<![\w.])type_var\b/.test(rest.slice(0, lastUse))) continue;
+        edits.push([pos, stmtEnd, `${ind}let feesType: &str = type_var.as_deref().unwrap_or("");`], ...local);
+    }
+    // 11. Borrow `type_var` & `wsUrlType` as `&str` when copied across option/contract branches and only read via == / .as_str()
+    for (const m of content.matchAll(/^([ \t]*)let mut type_var: String = (self\.safe_string_k\(&[A-Za-z_]\w*, "type", &\[Value::Str\(""\.into\(\)\)\]\)\.as_str\(\)\.unwrap_or\(""\)\.to_string\(\));\n\1let mut wsUrlType: String = type_var\.clone\(\);\n\1if \(([A-Za-z_]\w*)\)\.option \{\n([ \t]*)type_var = "option"\.to_string\(\);\n\4wsUrlType = "optionMarket"\.to_string\(\);([^\n]*)\n\1\}  else if \(\3\)\.contract \{\n\4type_var = \(if \(\(\3\)\.linear == Some\(true\)\) \{ "linear"\.to_string\(\) \} else \{ "inverse"\.to_string\(\) \}\);\n\4wsUrlType = type_var\.clone\(\);\n\1\}$/gm)) {
+        const pos = m.index as number, ind = m[1], rhs = m[2], mkt = m[3], ind2 = m[4], comment = m[5], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [, , fnClose] = b;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (/\blet (?:mut )?(?:type_var|wsUrlType|__type_var_owned)\b/.test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of rest.matchAll(/(?<![\w.:$])type_var(?![\w$])/g)) {
+            const idx = u.index as number, pre = rest.slice(Math.max(0, idx - 16), idx), after = rest.slice(idx + 8);
+            if (pre.endsWith('&') || /^\s*=(?!=)/.test(after)) { ok = false; break; }
+            if (/^ == "/.test(after)) continue;
+            ok = false; break;
+        }
+        for (const u of rest.matchAll(/(?<![\w.:$])wsUrlType(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 16), idx), after = rest.slice(idx + 9);
+            if (pre.endsWith('&') || /^\s*=(?!=)/.test(after)) { ok = false; break; }
+            if (after.startsWith('.as_str()')) local.push([abs, abs + 18, 'wsUrlType']);
+            else { ok = false; break; }
+        }
+        if (!ok) continue;
+        const rep = `${ind}let __type_var_owned: String = ${rhs};\n${ind}let mut type_var: &str = __type_var_owned.as_str();\n${ind}let mut wsUrlType: &str = type_var;\n${ind}if (${mkt}).option {\n${ind2}type_var = "option";\n${ind2}wsUrlType = "optionMarket";${comment}\n${ind}}  else if (${mkt}).contract {\n${ind2}type_var = if (${mkt}).linear == Some(true) { "linear" } else { "inverse" };\n${ind2}wsUrlType = type_var;\n${ind}}`;
+        edits.push([pos, stmtEnd, rep], ...local);
+    }
+    // 12. Non-call_typed `let limit = get_arg(optional_args, K, Value::Null);` -> `Option<i64>` when only read as scalar/Value
+    for (const m of content.matchAll(/^([ \t]*)let limit = get_arg\(optional_args, (\d+), Value::Null\);$/gm)) {
+        const pos = m.index as number, ind = m[1], k = m[2], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        const sig = code.slice(fnStart, fnOpen);
+        if (!/\boptional_args: &\[&?Value\]/.test(sig)) continue;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (!/(?<![\w.])limit\.clone\(\)/.test(rest)) continue;
+        if (/\blet (?:mut )?limit\b|(?<![\w.])limit\s*=(?!=)|&mut\s+limit\b/.test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of rest.matchAll(/(?<![\w.:$])limit(?![\w$])/g)) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 32), idx), after = rest.slice(idx + 5);
+            if (pre.endsWith('&')) { ok = false; break; }
+            if (after.startsWith('.clone()')) local.push([abs, abs + 13, 'Value::from(limit)']);
+            else if (after.startsWith('.as_i64()')) local.push([abs, abs + 14, 'limit']);
+            else if (after.startsWith('.as_f64()')) local.push([abs, abs + 14, 'limit.map(|__n| __n as f64)']);
+            else if (/^ == Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 20, 'limit.is_none()']);
+            else if (/^ != Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 20, 'limit.is_some()']);
+            else { ok = false; break; }
+        }
+        if (ok) edits.push([pos, stmtEnd, `${ind}let limit: Option<i64> = optional_args.get(${k}).and_then(|__v| __v.as_i64());`], ...local);
+    }
+    // 13. Required `symbol: &str` / `type_var: &str` in `call_typed(async move { ... })`: keep `&str` instead of boxing via `__it.next()`
+    for (const m of content.matchAll(/^([ \t]*)let (symbol|type_var) = __it\.next\(\)\.unwrap_or_default\(\);$/gm)) {
+        const pos = m.index as number, ind = m[1], v = m[2], stmtEnd = pos + m[0].length;
+        const b = fnBounds(pos);
+        if (b === undefined) continue;
+        const [fnStart, fnOpen, fnClose] = b;
+        const sig = code.slice(fnStart, fnOpen);
+        if (!new RegExp(`\\b${v}: &str[,)]`).test(sig)) continue;
+        const rest = code.slice(stmtEnd, fnClose);
+        if (!new RegExp(`(?<![\\w.])${v}\\.clone\\(\\)`).test(rest)) continue;
+        if (new RegExp(`\\blet (?:mut )?${v}\\b|(?<![\\w.])${v}\\s*=(?!=)|&mut\\s+${v}\\b`).test(rest)) continue;
+        const local: Array<[number, number, string]> = [];
+        let ok = true;
+        for (const u of rest.matchAll(new RegExp(`(?<![\\w.:$])${v}(?![\\w$])`, 'g'))) {
+            const idx = u.index as number, abs = stmtEnd + idx;
+            const pre = rest.slice(Math.max(0, idx - 64), idx), after = rest.slice(idx + v.length);
+            if (pre.endsWith('&')) {
+                if (/\bRecordRows::row_dict\([^\n;]*,\s*&$/.test(pre) && /^[,)]/.test(after)) continue;
+                ok = false; break;
+            }
+            if (after.startsWith('.clone()')) local.push([abs, abs + v.length + 8, `Value::from(${v})`]);
+            else if (after.startsWith('.as_str().unwrap_or_default()')) local.push([abs, abs + v.length + 29, v]);
+            else if (after.startsWith('.as_str()')) local.push([abs, abs + v.length + 9, `Some(${v})`]);
+            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else { ok = false; break; }
+        }
+        if (ok) edits.push([pos, stmtEnd, `${ind}let _ = __it.next();`], ...local);
+    }
     return h143r06ApplyDisjoint(content, edits);
 }
 function h144r05ReduceClones(content: string): string {
@@ -15462,8 +15639,11 @@ function h144r05SelfTest(): string[] {
     const mktSrc = 'fn f(&self, market: crate::types::Market) {\n    let symbolValue: String = (market).symbol.clone();\n    let x = Value::from((market).base.clone());\n    let y = Value::from(symbolValue.as_str());\n}\n';
     const mktOut = h144r05MarketStringClones(mktSrc);
     ok(mktOut.includes('let symbolValue: &str = &(market).symbol;') && mktOut.includes('Value::from((market).base.as_str())') && mktOut.includes('Value::from(symbolValue)') && !mktOut.includes('.clone()'), 'marketStringClones: borrows market fields');
-    const optSrc = '    pub async fn fetch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>) -> Value {\n        let __args: Vec<Value> = vec![Value::from(symbol), timeframe.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit)];\n        let mut __it = __args.into_iter();\n        let symbol = __it.next().unwrap_or_default();\n        crate::runtime::call_typed(async move {\n        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));\n        let limit = get_arg(optional_args, 2, Value::Null);\n        if (limit != Value::Null) { request.insert("limit".into(), limit.clone()); }\n        request.insert("tf".into(), self.safe_string(&self.timeframes, timeframe.clone(), &[timeframe]));\n        }).await\n    }\n';
+    const optSrc = '    pub async fn fetch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>) -> Value {\n        let __args: Vec<Value> = vec![Value::from(symbol), timeframe.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit)];\n        let mut __it = __args.into_iter();\n        let symbol = __it.next().unwrap_or_default();\n        crate::runtime::call_typed(async move {\n        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));\n        let limit = get_arg(optional_args, 2, Value::Null);\n        if (limit != Value::Null) { m.insert("l".into(), limit.clone()); }\n        m.insert("tf".into(), timeframe.clone());\n        }).await\n    }\n';
     const optOut = h144r05AsyncOptionalScalarArgs(optSrc);
     ok(optOut.includes('let timeframe: &str = timeframe.unwrap_or("1m");') && optOut.includes('let limit: Option<i64> = limit;') && !optOut.includes('.clone()'), 'asyncOptionalScalarArgs: unboxes limit and timeframe');
+    const locSrc = 'fn f(&self, type_var: Option<String>) {\n    let mut urlType: Option<String> = type_var.clone();\n    urlType = Some("papi".to_string());\n    let _ = self.get_private_ws_url(urlType.as_deref());\n}\n';
+    const locOut = h144r05ScalarLocalClones(locSrc);
+    ok(locOut.includes('let mut urlType: Option<&str> = type_var.as_deref();') && locOut.includes('urlType = Some("papi");') && !locOut.includes('.clone()'), 'scalarLocalClones: borrows urlType');
     return problems;
 }
