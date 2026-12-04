@@ -328,8 +328,9 @@ public partial class BaseExchange
 
     public ccxt.pro.ArrayCache positions;
     public IDictionary<string, ccxt.pro.ArrayCache> positionsByType = new System.Collections.Concurrent.ConcurrentDictionary<string, ccxt.pro.ArrayCache>();
-    public ccxt.pro.ArrayCache liquidations;
-    public ccxt.pro.ArrayCache myLiquidations;
+    public ccxt.pro.ArrayCache<ccxt.Liquidation> liquidations;
+    public ccxt.pro.ArrayCache<ccxt.Liquidation> myLiquidations;
+    public IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>> liquidationsBySymbol = new System.Collections.Concurrent.ConcurrentDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>();
     private IDictionary<string, object> tradesState = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
     private IDictionary<string, object> orderbooksState = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
 

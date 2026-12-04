@@ -726,6 +726,8 @@ public partial class BaseExchange
                 if (k == "timestamp" && predictionOrder.timestamp != null) return predictionOrder.timestamp;
                 if (k == "status" && !string.IsNullOrEmpty(predictionOrder.status)) return predictionOrder.status;
                 if (k == "outcome" && !string.IsNullOrEmpty(predictionOrder.outcome)) return predictionOrder.outcome;
+                if (k == "outcomeId" && !string.IsNullOrEmpty(predictionOrder.outcomeId)) return predictionOrder.outcomeId;
+                if (k == "info" && predictionOrder.info != null) return predictionOrder.info;
             }
             return defaultValue;
         }
