@@ -8,7 +8,6 @@
 
 use std::process::ExitCode;
 use ccxt::Value;
-use crate::test_helpers::is_true;
 use futures::FutureExt;
 
 mod generated_cores;      // GENERATED: every dispatchable Core + the for_each_* macros
@@ -62,13 +61,13 @@ async fn main() -> ExitCode {
     // `--prediction` makes the `hyperliquid` id resolve to its prediction-market
     // Core (it also exists as a regular exchange). Prediction-only venues
     // (kalshi/…) resolve unambiguously and need no flag.
-    live_dispatch::set_prediction_mode(is_true(&getCliArgValue(Value::Str("--prediction".into()))));
-    let run_base_tests = is_true(&getCliArgValue(Value::Str("--baseTests".into())));
+    live_dispatch::set_prediction_mode(getCliArgValue(Value::Str("--prediction".into())).as_bool() == Some(true));
+    let run_base_tests = getCliArgValue(Value::Str("--baseTests".into())).as_bool() == Some(true);
     // The OrderRouter suite runs on its own flag rather than inside --baseTests,
     // so `npm run test-order-router-rust` can drive just it — the same split the
     // C# runner uses for the same reason.
     let run_order_router_tests =
-        is_true(&getCliArgValue(Value::Str("--orderRouterTests".into())));
+        getCliArgValue(Value::Str("--orderRouterTests".into())).as_bool() == Some(true);
     if run_order_router_tests {
         match ccxt::order_router_selftest::run() {
             Ok(passed) => {
@@ -82,9 +81,9 @@ async fn main() -> ExitCode {
             }
         }
     }
-    let ws_tests       = is_true(&getCliArgValue(Value::Str("--ws".into())));
-    let verbose        = is_true(&getCliArgValue(Value::Str("--verbose".into())))
-                      || is_true(&getCliArgValue(Value::Str("-v".into())));
+    let ws_tests       = getCliArgValue(Value::Str("--ws".into())).as_bool() == Some(true);
+    let verbose        = getCliArgValue(Value::Str("--verbose".into())).as_bool() == Some(true)
+                      || getCliArgValue(Value::Str("-v".into())).as_bool() == Some(true);
 
     // ── base tests ──────────────────────────────────────────────────
     // Mirrors `go/tests/main.go`: run the transpiled `baseTestsInit()`
