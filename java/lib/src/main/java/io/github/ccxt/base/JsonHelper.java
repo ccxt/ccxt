@@ -38,8 +38,20 @@ public class JsonHelper {
                             gen.writeNull();
                         } else if (d != Math.rint(d)) {
                             if (value instanceof Float f) gen.writeNumber(f.floatValue()); else gen.writeNumber(d);
+                        } else if (d == 0) {
+                            gen.writeNumber("0");
                         } else {
-                            gen.writeNumber(jsWholeNumber(d));
+                            // JavaScript Number#toString of a finite whole double: plain below 1e21, else shortest digits with e+NN.
+                            java.math.BigDecimal shortest = new java.math.BigDecimal(Double.toString(d));
+                            if (Math.abs(d) < 1e21) {
+                                gen.writeNumber(shortest.toBigInteger().toString());
+                            } else {
+                                java.math.BigDecimal norm = shortest.stripTrailingZeros();
+                                String digits = norm.unscaledValue().abs().toString();
+                                int exp = digits.length() - 1 - norm.scale();
+                                String mant = digits.length() == 1 ? digits : digits.charAt(0) + "." + digits.substring(1);
+                                gen.writeNumber((d < 0 ? "-" : "") + mant + "e+" + exp);
+                            }
                         }
                     }
                 };
@@ -48,17 +60,5 @@ public class JsonHelper {
         m.addSerializer(Float.class, ser);
         m.addSerializer(Float.TYPE, ser);
         return m;
-    }
-
-    /** JavaScript Number#toString of a finite whole double: plain below 1e21, else shortest digits with e+NN. */
-    public static String jsWholeNumber(double d) {
-        if (d == 0) return "0";
-        java.math.BigDecimal shortest = new java.math.BigDecimal(Double.toString(d));
-        if (Math.abs(d) < 1e21) return shortest.toBigInteger().toString();
-        java.math.BigDecimal norm = shortest.stripTrailingZeros();
-        String digits = norm.unscaledValue().abs().toString();
-        int exp = digits.length() - 1 - norm.scale();
-        String mant = digits.length() == 1 ? digits : digits.charAt(0) + "." + digits.substring(1);
-        return (d < 0 ? "-" : "") + mant + "e+" + exp;
     }
 }
