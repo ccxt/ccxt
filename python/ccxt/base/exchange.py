@@ -6025,19 +6025,21 @@ class BaseExchange(object):
         return results
 
     def get_symbols_for_market_type(self, marketType: Str = None, subType: Str = None, symbolWithActiveStatus: bool = True, symbolWithUnknownStatus: bool = True):
-        filteredMarkets = self.markets
+        filteredMarkets = self.to_array(self.markets)
         if marketType is not None:
             filteredMarkets = self.filter_by(filteredMarkets, 'type', marketType)
         if subType is not None:
             self.check_required_argument('getSymbolsForMarketType', subType, 'subType', ['linear', 'inverse', 'quanto'])
             filteredMarkets = self.filter_by(filteredMarkets, 'subType', subType)
-        activeStatuses = []
-        if symbolWithActiveStatus:
-            activeStatuses.append(True)
-        if symbolWithUnknownStatus:
-            activeStatuses.append(None)
-        filteredMarkets = self.filter_by_array(filteredMarkets, 'active', activeStatuses, False)
-        return self.get_list_from_object_values(filteredMarkets, 'symbol')
+        results = []
+        for i in range(0, len(filteredMarkets)):
+            market = self.safe_dict(filteredMarkets, i, {})
+            active = self.safe_bool(market, 'active')
+            if (symbolWithActiveStatus and (active is True)) or (symbolWithUnknownStatus and (active is None)):
+                symbol = self.safe_string(market, 'symbol')
+                if symbol is not None:
+                    results.append(symbol)
+        return results
 
     def filter_by_array(self, objects: dict | list[object] | None, key: str, values: object = None, indexed=True):
         objectsValue = self.to_array(objects)

@@ -1063,13 +1063,15 @@ class testMainClass:
         # todo: this might be moved in base tests later
         if exchange.id == 'binance':
             assert exchange.hostname is None or exchange.hostname == '', 'binance.com hostname should be empty'
-            assert exchange.urls['api']['public'] == 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + exchange.urls['api']['public']
+            api_urls = exchange.safe_dict(exchange.urls, 'api', {})
+            assert api_urls['public'] == 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + api_urls['public']
             sapi_api = exchange.safe_dict(exchange.api, 'sapi', {})
             sapi_get = exchange.safe_dict(sapi_api, 'get', {})
             assert ('lending/union/account' in sapi_get), 'SAPI should contain the endpoint lending/union/account, ' + json_stringify(sapi_get)
         elif exchange.id == 'binanceus':
             assert exchange.hostname == 'binance.us', 'binance.us hostname does not match ' + exchange.hostname
-            assert exchange.urls['api']['public'] == 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + exchange.urls['api']['public']
+            api_urls_us = exchange.safe_dict(exchange.urls, 'api', {})
+            assert api_urls_us['public'] == 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + api_urls_us['public']
 
     async def test_return_response_headers(self, exchange):
         if exchange.id != 'binance':
@@ -1949,7 +1951,7 @@ class testMainClass:
             method = methods_names[i]
             results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
-                result = results[j]
+                result = exchange.safe_dict(results, j, {})
                 old_exchange_options = exchange.options  # snapshot options;
                 test_exchange_options = exchange.safe_value(result, 'options', {})
                 # exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); # custom options to be used in the tests
@@ -2008,7 +2010,7 @@ class testMainClass:
             method = methods_names[i]
             results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
-                result = results[j]
+                result = exchange.safe_dict(results, j, {})
                 description = exchange.safe_value(result, 'description')
                 old_exchange_options = exchange.options  # snapshot options;
                 test_exchange_options = exchange.safe_value(result, 'options', {})

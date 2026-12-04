@@ -438,7 +438,7 @@ def fetch_order(exchange, symbol, order_id, skipped_properties):
                 }, 'orders', [])
                 found = False
                 for j in range(0, len(orders)):
-                    current_order = exchange.safe_value(orders, j)
+                    current_order = exchange.safe_dict(orders, j)
                     if exchange.safe_string(current_order, 'id') == original_id:
                         fetched_order = current_order
                         found = True

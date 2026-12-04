@@ -40,12 +40,12 @@ def helper_test_sandbox_state(exchange, expect_enabled=True):
     is_sandbox_mode_enabled = test_shared_methods.exchange_prop(exchange, 'isSandboxModeEnabled')
     if expect_enabled:
         assert is_sandbox_mode_enabled
-        assert exchange.urls['api']['public'] == 'https://testnet.org'
-        assert exchange.urls['apiBackup']['public'] == 'https://example.com'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'api'), 'public') == 'https://testnet.org'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'apiBackup'), 'public') == 'https://example.com'
     else:
         assert is_sandbox_mode_enabled is not True
-        assert exchange.urls['api']['public'] == 'https://example.com'
-        assert exchange.urls['test']['public'] == 'https://testnet.org'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'api'), 'public') == 'https://example.com'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'test'), 'public') == 'https://testnet.org'
 
 
 def helper_test_init_sandbox():

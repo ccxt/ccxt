@@ -480,7 +480,7 @@ class hitbtc(ccxt.async_support.hitbtc):
         #
         data = self.safe_dict(message, 'data', {})
         marketIds = list(data.keys())
-        result = []
+        result = {}
         topic = 'tickers'
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
@@ -488,7 +488,7 @@ class hitbtc(ccxt.async_support.hitbtc):
             symbol = self.safe_symbol(marketId, market)
             ticker = self.parse_ws_ticker(self.safe_dict(data, marketId, {}), market)
             self.tickers[symbol] = ticker
-            result.append(ticker)
+            result[symbol] = ticker
             messageHash = topic + '::' + symbol
             client.resolve(ticker, messageHash)
         client.resolve(result, topic)
@@ -604,7 +604,7 @@ class hitbtc(ccxt.async_support.hitbtc):
         #
         data = self.safe_dict(message, 'data', {})
         marketIds = list(data.keys())
-        result = []
+        result = {}
         topic = 'bidask'
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
@@ -612,7 +612,7 @@ class hitbtc(ccxt.async_support.hitbtc):
             symbol = self.safe_symbol(marketId, market)
             ticker = self.parse_ws_bid_ask(self.safe_dict(data, marketId, {}), market)
             self.bidsasks[symbol] = ticker
-            result.append(ticker)
+            result[symbol] = ticker
             messageHash = topic + '::' + symbol
             client.resolve(ticker, messageHash)
         client.resolve(result, topic)

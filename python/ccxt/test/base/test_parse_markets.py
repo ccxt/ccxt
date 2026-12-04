@@ -38,4 +38,5 @@ def test_parse_markets():
 }]
     parsed_markets = exchange.parse_markets(markets)
     assert len(parsed_markets) == 2, 'Expected 3 parsed markets'
-    assert parsed_markets[0] is not None and parsed_markets[0]['base'] == 'BTC', 'Expected BTC as base for the first market'
+    first_market = exchange.safe_dict(parsed_markets, 0)
+    assert first_market is not None and first_market['base'] == 'BTC', 'Expected BTC as base for the first market'

@@ -46,7 +46,7 @@ def helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, tim
     assert isinstance(ohlcvs, list), exchange.id + ' ' + method + ' must return an array, returned ' + log_text
     now = exchange.milliseconds()
     for i in range(0, len(ohlcvs)):
-        test_ohlcv(exchange, skipped_properties, method, ohlcvs[i], symbol, now)
+        test_ohlcv(exchange, skipped_properties, method, exchange.safe_list(ohlcvs, i, []), symbol, now)
     duration_ms = exchange.parse_timeframe(timeframe) * 1000
     bars_length = len(ohlcvs)
     # check bars amounts, to be between 0 and limit

@@ -54,7 +54,7 @@ async def test_watch_ohlcv_for_symbols(exchange, skipped_properties, symbol):
             ohlcvs = symbol_obj[chosen_timeframe_key]
             assert isinstance(ohlcvs, list), 'Response.symbol.timeframe should be an array. ' + assertion_message
             for i in range(0, len(ohlcvs)):
-                test_ohlcv(exchange, skipped_properties, method, ohlcvs[i], symbol, now)
+                test_ohlcv(exchange, skipped_properties, method, exchange.safe_list(ohlcvs, i, []), symbol, now)
             if (now - start_time) > max_idle_time:
                 idle = True
     return True

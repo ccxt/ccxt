@@ -42,12 +42,12 @@ async def fetch_tickers_helper_test(exchange, skipped_properties, arg_symbols, a
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, values, checked_symbol)
     for i in range(0, len(values)):
         # todo: symbol check here
-        ticker = values[i]
+        ticker = exchange.safe_dict(values, i, {})
         try:
             test_ticker(exchange, skipped_properties, method, ticker, checked_symbol)
         except Exception as ex:
             ohlcv = None
-            ticker_symbol = ticker['symbol']
+            ticker_symbol = exchange.safe_string(ticker, 'symbol')
             if (ticker_symbol is not None) and test_shared_methods.ticker_exception_needs_ohlcv(ex, exchange, ticker):
                 ohlcv = await exchange.fetch_ohlcv(ticker_symbol, '1d', None, 5)
             test_shared_methods.validate_ticker_exception_for_percentage(ex, exchange, ticker, ohlcv)

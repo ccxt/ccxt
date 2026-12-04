@@ -29,7 +29,8 @@ def test_load_markets(exchange, skipped_properties):
     markets_dict = exchange.extend(markets, {})
     market_values = list(markets_dict.values())
     for i in range(0, len(market_values)):
-        test_market(exchange, skipped_properties, method, market_values[i])
+        market_item = exchange.safe_dict(market_values, i, {})
+        test_market(exchange, skipped_properties, method, market_item)
     # market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
     market_types = ['spot', 'swap', 'future', 'option', 'index']
     collected_types = []
