@@ -22539,3 +22539,309 @@ export function installH144C04ContainerAndScalarLocals (transpiler) {
         return printed;
     };
 }
+// ---- H144-C05: concrete typing for awaited publicPostInfo, watch, watchMultiple, loadAccount, requestWs, and ethRpc locals ----
+const H144C05_AWAIT_LOCALS = {
+    'ts/src/hyperliquid.ts': {
+        'fetchStatus': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchTime': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchCurrencies': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchHip3Markets': { 'fetchDexesResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchSwapMarkets': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchSpotMarkets': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchBalance': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchOrderBook': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchFundingRates': {
+            'predictedResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' },
+            'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' },
+        },
+        'fetchOHLCV': { 'candlesResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchTrades': { 'fillsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchFundingRateHistory': { 'fundingsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchOpenOrders': { 'rawOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchOrders': { 'historicalOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchOrder': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchMyTrades': { 'myFillsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchMyLiquidations': { 'infoResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchPositions': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchLeverageTiers': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchLeverage': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchTradingFee': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchLedger': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchDeposits': { 'depositLedgerResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchWithdrawals': { 'withdrawalLedgerResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchFundingHistory': { 'fundingResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchApprovedBuilders': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchVaultDetails': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchStakingDelegations': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchStakingSummary': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchStakingHistory': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchStakingRewards': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchAccounts': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchCrossBorrowRates': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchCrossBorrowRate': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchBorrowInterest': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/prediction/hyperliquid.ts': {
+        'fetchMarkets': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchTicker': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchTickers': { 'allMidsResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchOrderBook': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchOHLCV': { 'candlesResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchBalance': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchOpenOrders': { 'rawOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchOrders': { 'historicalOrdersResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchOrder': { 'orderStatusResponse': { callee: 'publicPostInfo', kind: 'callAsync', type: 'Dictionary<string, object>' } },
+        'fetchTrades': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+        'fetchMyTrades': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: 'List<object>' } },
+    },
+    'ts/src/lighter.ts': {
+        'loadAccount': { 'res': { callee: 'changeApiKey', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'createSubAccount': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'approveBuilderFee': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'signAndCreateOrder': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'editOrder': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'transfer': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'withdraw': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'modifyLeverageAndMarginMode': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'signAndCancelOrder': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'signAndCancelAllOrders': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'cancelAllOrdersAfter': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+        'setMargin': { 'signer': { callee: 'loadAccount', kind: 'direct', type: 'LighterSigner.Signer' } },
+    },
+    'ts/src/base/PredictionExchange.ts': {
+        'sendEvmTransaction': {
+            'nonce': { callee: 'ethRpc', kind: 'inject', suffix: 'Typed', type: 'string?' },
+            'gasPrice': { callee: 'ethRpc', kind: 'inject', suffix: 'Typed', type: 'string?' },
+        },
+        'waitForTransactionReceipt': { 'receipt': { callee: 'ethRpc', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/prediction/myriad.ts': {
+        'ensureErc20Allowance': { 'current': { callee: 'ethRpc', kind: 'inject', suffix: 'Typed', type: 'string?' } },
+        'fetchBalance': { 'raw': { callee: 'ethRpc', kind: 'inject', suffix: 'Typed', type: 'string?' } },
+    },
+    'ts/src/prediction/sxbet.ts': {
+        'fetchErc20Name': { 'result': { callee: 'ethRpc', kind: 'inject', suffix: 'Typed', type: 'string?' } },
+        'approve': { 'nonceResult': { callee: 'ethRpc', kind: 'inject', suffix: 'Typed', type: 'string?' } },
+    },
+    'ts/src/pro/coinbaseinternational.ts': {
+        'createOrderWs': { 'result': { callee: 'requestWs', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'editOrderWs': { 'result': { callee: 'requestWs', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'cancelOrderWs': { 'result': { callee: 'requestWs', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'fetchOrderWs': { 'result': { callee: 'requestWs', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'fetchOpenOrdersWs': { 'result': { callee: 'requestWs', kind: 'inject', suffix: 'Typed', type: 'List<object>' } },
+        'fetchBalanceWs': { 'result': { callee: 'requestWs', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+        'fetchMyTradesWs': { 'result': { callee: 'requestWs', kind: 'inject', suffix: 'Typed', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/aster.ts': {
+        'watchTickers': { 'newTicker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchMarkPrices': { 'newTicker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'newTicker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/binance.ts': {
+        'fetchOrderBookWs': { 'snapshot': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'fetchTickerWs': { 'ticker': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'watch', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/bingx.ts': {
+        'watchPositions': { 'newPositions': { callee: 'watch', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/bithumb.ts': {
+        'watchTickers': { 'newTicker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBalance': { 'balance': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/blofin.ts': {
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/cex.ts': {
+        'watchTickers': { 'ticker': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'fetchOrderWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'List<object>' } },
+        'fetchOpenOrdersWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'List<object>' } },
+        'createOrderWs': { 'rawOrder': { callee: 'watch', kind: 'inject', suffix: '', type: 'List<object>' } },
+        'editOrderWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'List<object>' } },
+        'cancelOrderWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'List<object>' } },
+        'cancelOrdersWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'List<object>' } },
+    },
+    'ts/src/pro/coinbase.ts': {
+        'unSubscribe': { 'res': { callee: 'watch', kind: 'inject', suffix: '', type: 'bool' } },
+        'unSubscribeMultiple': { 'res': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'bool' } },
+    },
+    'ts/src/pro/cryptocom.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'newTickers': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'watch', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/deepcoin.ts': {
+        'watchPositions': { 'positions': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'ccxt.pro.ArrayCache' } },
+    },
+    'ts/src/pro/deribit.ts': {
+        'watchTickers': { 'newTickers': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'newTickers': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/derive.ts': {
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/hashkey.ts': {
+        'watchPositions': { 'positions': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/hyperliquid.ts': {
+        'createOrdersWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'IDictionary<string, object>' } },
+        'editOrderWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'IDictionary<string, object>' } },
+        'cancelOrdersWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'IDictionary<string, object>' } },
+        'watchBidsAsks': { 'ticker': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'watch', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+    'ts/src/pro/interactivebrokers.ts': {
+        'ibkrWatchMarketData': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/lighter.ts': {
+        'createOrderWs': { 'rawMessage': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'cancelOrderWs': { 'rawMessage': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'cancelAllOrdersWs': { 'rawMessage': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/mexc.ts': {
+        'watchBidsAsks': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/mudrex.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/okx.ts': {
+        'watchFundingRates': { 'fundingRate': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchBidsAsks': { 'newTickers': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/pacifica.ts': {
+        'createOrderWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'editOrderWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'cancelOrdersWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'cancelOrderWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'cancelAllOrdersWs': { 'response': { callee: 'watch', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/paradex.ts': {
+        'watchPositions': { 'newPositions': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'List<object>' } },
+        'watchFundingRates': { 'newFundingRates': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/phemex.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+    },
+    'ts/src/pro/toobit.ts': {
+        'watchTickers': { 'ticker': { callee: 'watchMultiple', kind: 'inject', suffix: '', type: 'Dictionary<string, object>' } },
+        'watchPositions': { 'newPositions': { callee: 'watch', kind: 'inject', suffix: '', type: 'IList<object>' } },
+    },
+};
+function h144c05AwaitSpec (decl) {
+    if (decl?.kind !== ts.SyntaxKind.VariableDeclaration || decl.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    if (decl.initializer?.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; }
+    const call = decl.initializer.expression;
+    if (call?.kind !== ts.SyntaxKind.CallExpression || call.expression?.kind !== ts.SyntaxKind.PropertyAccessExpression
+            || call.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
+    const file = h143c04NormalizedFile (decl);
+    const key = h143c04MatchKey (file, H144C05_AWAIT_LOCALS);
+    if (key === undefined) { return undefined; }
+    const fn = enclosingFunction (decl);
+    const mname = (fn?.kind === ts.SyntaxKind.MethodDeclaration) ? fn.name?.text : undefined;
+    if (mname === undefined || !Object.prototype.hasOwnProperty.call (H144C05_AWAIT_LOCALS[key], mname)) { return undefined; }
+    const varMap = H144C05_AWAIT_LOCALS[key][mname];
+    const vname = decl.name.text;
+    if (!Object.prototype.hasOwnProperty.call (varMap, vname)) { return undefined; }
+    const spec = varMap[vname];
+    return (call.expression.name?.text === spec.callee) ? spec : undefined;
+}
+function h144c05IsLighterRest (node) {
+    return h143c04NormalizedFile (node).endsWith ('ts/src/lighter.ts');
+}
+function h144c05ResolvedSpec (csharp, ident) {
+    if (ident?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    const decl = resolveReference (csharp, ident);
+    return (decl !== undefined) ? h144c05AwaitSpec (decl) : undefined;
+}
+export function installH144C05AwaitLocals (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._h144C05Patched) { return; }
+    csharp._h144C05Patched = true;
+    if (typeof csharp.csharpExpressionTypeResolver === 'function') {
+        const upstreamExpr = csharp.csharpExpressionTypeResolver.bind (csharp);
+        csharp.csharpExpressionTypeResolver = (node) => {
+            const spec = h144c05ResolvedSpec (csharp, node);
+            if (spec !== undefined) { return spec.type; }
+            return upstreamExpr (node);
+        };
+    }
+    if (typeof csharp.csharpDeclaredLocalDictType === 'function') {
+        const upstreamDict = csharp.csharpDeclaredLocalDictType.bind (csharp);
+        csharp.csharpDeclaredLocalDictType = (node) => {
+            const spec = h144c05ResolvedSpec (csharp, node);
+            if (spec !== undefined && (spec.type === 'Dictionary<string, object>' || spec.type === 'IDictionary<string, object>')) {
+                return spec.type;
+            }
+            return upstreamDict (node);
+        };
+    }
+    const upstreamFnType = csharp.printFunctionType.bind (csharp);
+    csharp.printFunctionType = (node) => {
+        if (node?.kind === ts.SyntaxKind.MethodDeclaration && h144c05IsLighterRest (node)
+                && (node.name?.text === 'loadAccount' || node.name?.text === 'changeApiKey')) {
+            return 'Task<LighterSigner.Signer>';
+        }
+        return upstreamFnType (node);
+    };
+    const upstreamRet = csharp.printReturnStatement.bind (csharp);
+    csharp.printReturnStatement = (node, identation) => {
+        if (node?.expression?.kind === ts.SyntaxKind.Identifier && node.expression.text === 'signer' && h144c05IsLighterRest (node)) {
+            const owner = enclosingFunction (node);
+            if (owner?.kind === ts.SyntaxKind.MethodDeclaration && owner.name?.text === 'loadAccount') {
+                const leadingComment = csharp.printLeadingComments (node, identation);
+                let trailingComment = csharp.printTraillingComment (node, identation);
+                trailingComment = trailingComment ? ' ' + trailingComment : trailingComment;
+                return leadingComment + csharp.getIden (identation) + csharp.RETURN_TOKEN + ' ((LighterSigner.Signer)((object)(signer)))' + csharp.LINE_TERMINATOR + trailingComment;
+            }
+        }
+        return upstreamRet (node, identation);
+    };
+    const upstreamMethod = csharp.printMethodDeclaration.bind (csharp);
+    csharp.printMethodDeclaration = (node, identation) => {
+        const printed = upstreamMethod (node, identation);
+        if (node?.kind !== ts.SyntaxKind.MethodDeclaration || typeof printed !== 'string') { return printed; }
+        if (node.name?.text === 'ethRpc' && h143c04NormalizedFile (node).endsWith ('ts/src/base/PredictionExchange.ts') && !printed.includes (' ethRpcTyped<T>(')) {
+            const sig = /^([ \t]*)public async virtual Task<object> ethRpc\(([^\n)]*)\)\s*$/m.exec (printed);
+            if (sig !== null) {
+                const lead = sig[1];
+                const paramList = sig[2];
+                const argNames = h105c01ParamNames (paramList);
+                if (!argNames.some ((a) => a === undefined)) {
+                    return printed + '\n\n' + lead + 'protected async Task<T> ethRpcTyped<T>(' + paramList + ')\n' + lead + '{\n' + lead + '    return (T)(await this.ethRpc(' + argNames.join (', ') + '));\n' + lead + '}';
+                }
+            }
+        }
+        return printed;
+    };
+    const upstreamCall = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        if (node?.parent?.kind === ts.SyntaxKind.AwaitExpression && node.parent.parent?.kind === ts.SyntaxKind.VariableDeclaration) {
+            const spec = h144c05AwaitSpec (node.parent.parent);
+            if (spec !== undefined) {
+                if (spec.kind === 'callAsync' && node.arguments?.length === 1) {
+                    const arg = csharp.printNode (node.arguments[0], identation).trim ();
+                    return 'this.callAsync<' + spec.type + '>("' + spec.callee + '", ' + arg + ')';
+                }
+                if (spec.kind === 'inject') {
+                    return h105c01InjectTypeArg (upstreamCall (node, identation), spec.type, spec.suffix);
+                }
+            }
+        }
+        return upstreamCall (node, identation);
+    };
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const declarations = node?.declarations;
+        if (declarations?.length === 1) {
+            const decl = declarations[0];
+            const spec = h144c05AwaitSpec (decl);
+            if (spec !== undefined) {
+                const iden = csharp.getIden (identation);
+                const out = iden + spec.type + ' ' + decl.name.text + ' = ' + csharp.printNode (decl.initializer, identation).trim ();
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+        }
+        return upstreamDecl (node, identation);
+    };
+}
