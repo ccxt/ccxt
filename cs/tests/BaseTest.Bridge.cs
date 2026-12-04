@@ -12,20 +12,6 @@ public class Helper
         System.Console.WriteLine(message);
         System.Console.ResetColor();
     }
-
-    public static void Red(string message)
-    {
-        System.Console.ForegroundColor = System.ConsoleColor.Red;
-        System.Console.WriteLine(message);
-        System.Console.ResetColor();
-    }
-
-    public static void Warn(string message)
-    {
-        System.Console.ForegroundColor = System.ConsoleColor.Yellow;
-        System.Console.WriteLine(message);
-        System.Console.ResetColor();
-    }
 }
 
 public partial class BaseTest
@@ -121,16 +107,6 @@ public partial class BaseTest
     }
 
 
-    public static int getArrayLength(object a)
-    {
-        if (a == null) return 0;
-        if (a is byte[] byteArray) return byteArray.Length;
-        if (a is IList<object> listObj) return listObj.Count;
-        if (a is IList<string> listStr) return listStr.Count;
-        if (a is string s) return s.Length;
-        if (a is System.Collections.ICollection col) return col.Count;
-        return 0;
-    }
     private static object normalizeIntIfNeeded(object a)
     {
         if (a == null) return null;
@@ -237,68 +213,11 @@ public partial class BaseTest
 
 
     }
-    public static string rsa(object request, object secret, Delegate alg = null) => Exchange.Rsa(request, secret, alg);
-    public static string sha1() => "sha1";
-    public static string sha256() => "sha256";
-    public static string md5() => "md5";
-    public static string secp256k1() => "secp256k1";
-    public bool equals(object a, object b)
-    {
-        a = testMainClass.detypeForComparison(a);
-        b = testMainClass.detypeForComparison(b);
-        if (a is IList<object>)
-        {
-            var list1 = (IList<object>)a;
-            var list2 = (IList<object>)b;
-            if (list1.Count != list2.Count)
-            {
-                return false;
-            }
-            for (int i = 0; i < list1.Count; i++)
-            {
-                var item1 = list1[i];
-                var item2 = list2[i];
-                // recursive comparion
-                if (!equals(item1, item2))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-        else if (a is IDictionary<string, object>)
-        {
-            var dict1 = a as IDictionary<string, object>;
-            var dict2 = b as IDictionary<string, object>;
-
-            var keysA = dict1.Keys;
-            foreach (var key in keysA)
-            {
-                if (!dict2.ContainsKey(key))
-                {
-                    return false;
-                }
-                if (!equals(dict1[key], dict2[key]))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-        return isEqual(a, b);
-
-    }
-
-    public object DeepEqual(object a, object b)
-    {
-        return Exchange.Json(testMainClass.detypeForComparison(a)) == Exchange.Json(testMainClass.detypeForComparison(b));
-    }
-
     public void AssertDeepEqual(Exchange exchange, object skippedProperties, object method, object a, object b)
     {
         a = testMainClass.detypeForComparison(a);
         b = testMainClass.detypeForComparison(b);
-        assert(DeepEqual(a, b), "two dicts do not match: " + Exchange.Json(a) + " != " + Exchange.Json(b) + method);
+        assert(Exchange.Json(a) == Exchange.Json(b), "two dicts do not match: " + Exchange.Json(a) + " != " + Exchange.Json(b) + method);
     }
 
     public object exchangeProp(Exchange exchange, object key, object defaultValue = null)

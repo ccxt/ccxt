@@ -19,6 +19,7 @@ namespace ccxt.pro;
 
 public interface IOrderBookSide : IList<object>
 {
+    new IList<object> this[int index] { get; }
     void store(object price, object size);
     void storeArray(object delta);
     void limit();
@@ -29,6 +30,7 @@ public interface IOrderBookSide : IList<object>
 
 public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
 {
+    IList<object> IOrderBookSide.this[int index] => (IList<object>)base[index];
     // Single owner: every mutator runs on the ws receive loop that owns the book.
     // Nothing here takes a lock. After each mutation PublishSide() freezes this
     // side into an immutable row array and asks the owning book to freeze the

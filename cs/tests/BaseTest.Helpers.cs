@@ -168,6 +168,16 @@ public partial class testMainClass : BaseTest
         return JsonHelper.Deserialize(text);
     }
 
+    public static List<object> ioFileReadList(string path)
+    {
+        var text = System.IO.File.ReadAllText(path);
+        using (var sr = new StringReader(text))
+        using (var jr = new Newtonsoft.Json.JsonTextReader(sr) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None })
+        {
+            return Newtonsoft.Json.Linq.JArray.Load(jr).Select(JsonHelper.ToObject).ToList();
+        }
+    }
+
     public static List<string> ioDirRead(object path2)
     {
         var path = path2 as string;
