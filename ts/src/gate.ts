@@ -7229,8 +7229,7 @@ export default class gate extends Exchange {
             const settle = this.safeDict (params, 0);
             pathImploded = this.implodeParams (path, settle as Dict);
             // remove the first element from params
-            const anyParams = this.toArray (params);
-            query = this.arraySlice (anyParams, 1);
+            query = this.arraySlice (params, 1);
         } else if (Array.isArray (params)) {
             // endpoints like createOrders use an array instead of an object
             // so we infer the settle from one of the elements

@@ -6,7 +6,7 @@ import Exchange from './abstract/digifinex.js';
 import { AccountSuspended, BadRequest, BadResponse, NetworkError, DDoSProtection, NotSupported, AuthenticationError, PermissionDenied, ExchangeError, InsufficientFunds, InvalidOrder, InvalidNonce, OrderNotFound, InvalidAddress, RateLimitExceeded, BadSymbol, ArgumentsRequired, NullResponse } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Bool, BorrowInterest, CancellationRequest, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, List, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, NullableDict, CurrencyInterface, NullableList, DepositWithdrawFees, Status, Endpoint, FundingHistory } from './base/types.js';
+import type { Balances, Bool, BorrowInterest, CancellationRequest, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, List, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, int, NullableDict, NullableList, DepositWithdrawFees, Status, Endpoint, FundingHistory } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -514,48 +514,53 @@ export default class digifinex extends Exchange {
         //
         const data = this.safeList (response, 'data', []);
         const groupedById = this.groupBy (data, 'currency');
-        const values = Object.values (groupedById);
-        return this.parseCurrencies (values);
-    }
-
-    override parseCurrency (rawCurrency: Dict): CurrencyInterface {
-        const networkEntries = this.toArray (rawCurrency) as Dict[];
-        const id = this.safeString (this.safeDict (networkEntries, 0, {}), 'currency'); // it must have at least one entry
-        const code = this.safeCurrencyCode (id);
-        const networks: Dict = {};
-        for (let j = 0; j < networkEntries.length; j++) {
-            const networkEntry = this.safeDict (networkEntries, j);
-            const networkId = this.safeString2 (networkEntry, 'chain', 'currency');
-            const networkCode = this.networkIdToCode (networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
-                    'active': undefined,
-                    'deposit': this.safeInteger (networkEntry, 'deposit_status') === 1,
-                    'withdraw': this.safeInteger (networkEntry, 'withdraw_status') === 1,
-                    'fee': this.safeNumber (networkEntry, 'min_withdraw_fee'),
-                    'precision': undefined,
-                    'limits': {
-                        'withdraw': {
-                            'min': this.safeNumber (networkEntry, 'min_withdraw_amount'),
-                            'max': undefined,
+        const keys = Object.keys (groupedById);
+        const result: Dict = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const networkEntries = this.safeList (groupedById, key, []);
+            const id = this.safeString (this.safeDict (networkEntries, 0, {}), 'currency'); // it must have at least one entry
+            const code = this.safeCurrencyCode (id);
+            const networks: Dict = {};
+            for (let j = 0; j < networkEntries.length; j++) {
+                const networkEntry = this.safeDict (networkEntries, j);
+                const networkId = this.safeString2 (networkEntry, 'chain', 'currency');
+                const networkCode = this.networkIdToCode (networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': undefined,
+                        'deposit': this.safeInteger (networkEntry, 'deposit_status') === 1,
+                        'withdraw': this.safeInteger (networkEntry, 'withdraw_status') === 1,
+                        'fee': this.safeNumber (networkEntry, 'min_withdraw_fee'),
+                        'precision': undefined,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber (networkEntry, 'min_withdraw_amount'),
+                                'max': undefined,
+                            },
+                            'deposit': {
+                                'min': this.safeNumber (networkEntry, 'min_deposit_amount'),
+                                'max': undefined,
+                            },
                         },
-                        'deposit': {
-                            'min': this.safeNumber (networkEntry, 'min_deposit_amount'),
-                            'max': undefined,
-                        },
-                    },
-                    'info': networkEntry,
-                };
+                        'info': networkEntry,
+                    };
+                }
+            }
+            const parsed = this.safeCurrencyStructure ({
+                'id': id,
+                'code': code,
+                'info': networkEntries,
+                'networks': networks,
+            });
+            const parsedCode = this.safeString (parsed, 'code');
+            if (parsedCode !== undefined) {
+                result[parsedCode] = parsed;
             }
         }
-        return this.safeCurrencyStructure ({
-            'id': id,
-            'code': code,
-            'info': networkEntries,
-            'networks': networks,
-        });
+        return result;
     }
 
     /**
