@@ -13942,9 +13942,6 @@ function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exc
     return out;
 }
 // ---- H143-R06: Rust redundant .clone() elimination ----
-const H143R06_CRED_FIELDS = 'apiKey|secret|password|uid|privateKey|walletAddress|accountId';
-const H143R06_DICT_SELF_FIELDS = 'balance|tickers|currencies|options|fees|urls|has|httpExceptions|userAgents|networkAliases';
-const H143R06_KEYREAD_SAFE = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
 function h143r06InFormatArg(body: string, idx: number): boolean {
     let depth = 0;
     for (let j = idx - 1; j >= 0; j--) {
@@ -14116,6 +14113,7 @@ function h143r06DeferDictInfoMove(content: string): string {
         const endM = /\n([ \t]*)m\s*$/.exec(content.slice(rowEnd, litClose));
         if (endM === null) continue;
         if (content.slice(rowEnd, litClose).includes('m.insert("info".to_string(),')) continue;
+        const keyReadSafe = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
         const borrowEdits: Array<[number, number, string]> = [];
         let ok = true;
         for (const u of tailCode.matchAll(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))) {
@@ -14123,7 +14121,7 @@ function h143r06DeferDictInfoMove(content: string): string {
             const pre = code.slice(Math.max(rowEnd, uPos - 48), uPos);
             const post = code.slice(uPos + name.length, uPos + name.length + 12);
             if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
-            if (H143R06_KEYREAD_SAFE.test(pre)) {
+            if (keyReadSafe.test(pre)) {
                 if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
                 if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
             }
@@ -14146,11 +14144,13 @@ function h143r06ReduceClones(content: string): string {
     // 2. Idiomatic .keys().cloned().map(Value::from).collect() instead of |k| Value::Str(__k.clone().into())
     content = content.replace(/\.keys\(\)\.map\(\|__k\| Value::Str\(__k\.clone\(\)\.into\(\)\)\)\.collect\(\)/g, '.keys().cloned().map(Value::from).collect()');
     // 3. Credential field borrows (eth_get_address_from_private_key, is_empty_string, &self.X, (self.X.clone()).as_str())
+    const credFields = 'apiKey|secret|password|uid|privateKey|walletAddress|accountId';
+    const dictSelfFields = 'balance|tickers|currencies|options|fees|urls|has|httpExceptions|userAgents|networkAliases';
     const mutFns = new Set<string>();
     for (const fm of content.matchAll(/\bfn ([A-Za-z_]\w*)(?:<[^(]*>)?\(\s*&mut self\b/g)) mutFns.add(fm[1]);
-    const credAsStrRe = new RegExp(`\\((self\\.(?:${H143R06_CRED_FIELDS}))\\.clone\\(\\)\\)\\.as_str\\(\\)`, 'g');
-    const credAmpRe = new RegExp(`(?<!&mut )&(self\\.(?:${H143R06_CRED_FIELDS}))\\.clone\\(\\)`, 'g');
-    const credEmptyRe = new RegExp(`\\bself\\.is_empty_string\\((self\\.(?:${H143R06_CRED_FIELDS}))\\.clone\\(\\)\\)`, 'g');
+    const credAsStrRe = new RegExp(`\\((self\\.(?:${credFields}))\\.clone\\(\\)\\)\\.as_str\\(\\)`, 'g');
+    const credAmpRe = new RegExp(`(?<!&mut )&(self\\.(?:${credFields}))\\.clone\\(\\)`, 'g');
+    const credEmptyRe = new RegExp(`\\bself\\.is_empty_string\\((self\\.(?:${credFields}))\\.clone\\(\\)\\)`, 'g');
     content = content.split('\n').map(line => {
         if (line.trimStart().startsWith('//') || !line.includes('.clone()')) return line;
         let l = line
@@ -14171,7 +14171,7 @@ function h143r06ReduceClones(content: string): string {
     const code = maskText(content).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
     const fnStarts = rustFnStarts(code);
     const edits: Array<[number, number, string]> = [];
-    const dictSelfRe = new RegExp(`Value::Dict\\((self\\.(?:${H143R06_DICT_SELF_FIELDS}))\\.clone\\(\\)\\)`, 'g');
+    const dictSelfRe = new RegExp(`Value::Dict\\((self\\.(?:${dictSelfFields}))\\.clone\\(\\)\\)`, 'g');
     for (const m of code.matchAll(dictSelfRe)) edits.push([m.index as number, (m.index as number) + m[0].length, `Value::from(&${m[1]})`]);
     for (const m of code.matchAll(/Value::Arr\((self\.symbols)\.clone\(\)\)/g)) edits.push([m.index as number, (m.index as number) + m[0].length, `Value::from(&${m[1]})`]);
     const fnBounds = (pos: number): [number, number] | undefined => {
