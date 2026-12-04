@@ -204,7 +204,7 @@ public class TestMain extends BaseTest
             {
                 String fullKey = ((exchangeId + "_") + credential);
                 String credentialEnvName = fullKey.toUpperCase(); // example: KRAKEN_APIKEY
-                Map<String, String> envVars = getEnvVars();
+                Map<String, String> envVars = System.getenv();
                 Object credentialValue = (((((Map<?, ?>)envVars).containsKey(credentialEnvName)))) ? (envVars == null || credentialEnvName == null ? null : envVars.get(credentialEnvName)) : null;
                 if (!java.util.Objects.equals(credentialValue, null) && !java.util.Objects.equals(credentialValue, ""))
                 {
@@ -466,7 +466,7 @@ public class TestMain extends BaseTest
                     // close the TESTING marker (pairs with the dump in `testMethod`), so on a
                     // RUNTEST_TIMED_OUT run-tests.js doesn't misreport a failed method as hung
                     dump(this.addPadding("[INFO] TESTING FAILED", 25), exchange.id, methodName);
-                    Object e = getRootException(ex);
+                    Throwable e = io.github.ccxt.Helpers.unwrap(ex);
                     Boolean isLoadMarkets = (java.util.Objects.equals(methodName, "loadMarkets"));
                     Boolean isAuthError = ((e instanceof AuthenticationError));
                     Boolean isNotSupported = ((e instanceof NotSupported));
@@ -2109,12 +2109,12 @@ public class TestMain extends BaseTest
                             return true;
                         } else
                         {
-                            this.AssertStaticError(java.util.Objects.equals(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
+                            this.AssertStaticError(java.util.Objects.equals(newOutputString, storedOutputString), messageError, storedOutput, newOutput, AssertingKey);
                             return true;
                         }
                     } else
                     {
-                        this.AssertStaticError(java.util.Objects.equals(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
+                        this.AssertStaticError(java.util.Objects.equals(newOutputString, storedOutputString), messageError, storedOutput, newOutput, AssertingKey);
                         return true;
                     }
                 } else
@@ -2784,7 +2784,7 @@ public class TestMain extends BaseTest
                 if (isWindows())
                 {
                     libraryPath = (basePath + "lighter-signer-windows-amd64.dll");
-                } else if (isLinux())
+                } else if (System.getProperty("os.name").toLowerCase().contains("linux"))
                 {
                     if (isAmd64())
                     {
