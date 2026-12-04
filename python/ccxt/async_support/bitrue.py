@@ -2467,8 +2467,8 @@ class bitrue(Exchange, ImplicitAPI):
             data = self.safe_list(response, 'data', [])
         elif self.safe_bool(market, 'spot', False):
             request['symbol'] = market['id']
-            response = await self.spotV2PrivateGetMyTrades(self.extend(request, params))
-            data = response
+            spotResponse = await self.spotV2PrivateGetMyTrades(self.extend(request, params))
+            data = spotResponse
         else:
             raise NotSupported(self.id + ' fetchMyTrades only support spot & swap markets')
         #

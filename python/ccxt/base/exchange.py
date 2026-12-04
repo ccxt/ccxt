@@ -4542,7 +4542,7 @@ class BaseExchange(object):
             # parse trades if they haven't already been parsed
             tradesAreParsed = ((firstTrade is not None) and ('info' in firstTrade) and ('id' in firstTrade))
             if not tradesAreParsed:
-                trades = self.parse_trades(self.safe_value(orderDict, 'trades', []), market)
+                trades = self.parse_trades(self.safe_list(orderDict, 'trades', []), market)
             else:
                 trades = self.safe_list(orderDict, 'trades', [])
             # this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
@@ -5494,8 +5494,8 @@ class BaseExchange(object):
         return self.parse_number(value, d)
 
     def parse_order_book(self, orderbook: object | None, symbol: Str, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
-        bids = self.parse_order_book_bids_asks(self.safe_value(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey)
-        asks = self.parse_order_book_bids_asks(self.safe_value(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey)
+        bids = self.parse_order_book_bids_asks(self.safe_list(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey)
+        asks = self.parse_order_book_bids_asks(self.safe_list(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey)
         return {
             'symbol': symbol,
             'bids': self.sort_by(bids, 0, True),
@@ -5506,8 +5506,8 @@ class BaseExchange(object):
         }
 
     def parse_order_book_l3(self, orderbook: object | None, symbol: Str, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
-        bids = self.parse_order_book_bids_asks_l3(self.safe_value(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey)
-        asks = self.parse_order_book_bids_asks_l3(self.safe_value(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey)
+        bids = self.parse_order_book_bids_asks_l3(self.safe_list(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey)
+        asks = self.parse_order_book_bids_asks_l3(self.safe_list(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey)
         return {
             'symbol': symbol,
             'bids': self.sort_by(bids, 0, True),
@@ -7098,9 +7098,8 @@ class BaseExchange(object):
         result = []
         for i in range(0, len(addresses)):
             address = self.extend(self.parse_deposit_address(self.safe_dict(addresses, i, {})), params)
-            result.append(address)
-        if codes is not None:
-            result = self.to_array(self.filter_by_array(result, 'currency', codes, False))
+            if (codes is None) or (self.in_array(self.safe_string(address, 'currency'), codes)):
+                result.append(address)
         if indexed:
             result = self.to_array(self.filter_by_array(result, 'currency', None, indexed))
         return result

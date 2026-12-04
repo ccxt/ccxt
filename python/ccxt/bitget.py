@@ -8448,7 +8448,7 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         if uta is True:
             fills = self.safe_list(data, 'list', [])
             return self.parse_trades(fills, market, since, limit)
@@ -8458,7 +8458,7 @@ class bitget(Exchange, ImplicitAPI):
         elif marginMode is not None:
             fills = self.safe_list(data, 'fills', [])
             return self.parse_trades(fills, market, since, limit)
-        return self.parse_trades(data, market, since, limit)
+        return self.parse_trades(self.safe_list(response, 'data', []), market, since, limit)
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """

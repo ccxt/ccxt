@@ -1572,34 +1572,41 @@ class bitstamp(Exchange, ImplicitAPI):
         #     ]
         #
         responseByCurrencyId = self.group_by(response, 'currency')
-        return self.parse_deposit_withdraw_fees(responseByCurrencyId, codes)
-
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
-        result = self.deposit_withdraw_fee(fee)
-        code = self.safe_string(currency, 'code')
-        feeEntries = self.to_array(fee)
-        networks = {}
-        for j in range(0, len(feeEntries)):
-            networkEntry = self.safe_dict(feeEntries, j)
-            networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'network'), code)
-            withdrawFee = self.safe_number(networkEntry, 'fee')
-            result['withdraw'] = {
-                'fee': withdrawFee,
-                'percentage': None,
-            }
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'withdraw': {
+        keys = list(responseByCurrencyId.keys())
+        depositWithdrawFees = {}
+        for i in range(0, len(keys)):
+            currencyId = keys[i]
+            currency = self.safe_currency(currencyId)
+            code = self.safe_string(currency, 'code')
+            if (codes is None) or (self.in_array(code, codes)):
+                feeEntries = self.safe_list(responseByCurrencyId, currencyId, [])
+                feeEntriesLength = len(feeEntries)
+                networks = {}
+                withdrawFee = None
+                for j in range(0, feeEntriesLength):
+                    networkEntry = self.safe_dict(feeEntries, j)
+                    networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'network'), code)
+                    withdrawFee = self.safe_number(networkEntry, 'fee')
+                    if networkCode is not None:
+                        networks[networkCode] = {
+                            'withdraw': {
+                                'fee': withdrawFee,
+                                'percentage': None,
+                            },
+                            'deposit': {
+                                'fee': None,
+                                'percentage': None,
+                            },
+                        }
+                result = self.deposit_withdraw_fee(feeEntries)
+                if feeEntriesLength > 0:
+                    result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': None,
-                    },
-                    'deposit': {
-                        'fee': None,
-                        'percentage': None,
-                    },
-                }
-        result['networks'] = networks
-        return result
+                    }
+                result['networks'] = networks
+                depositWithdrawFees[code] = result
+        return depositWithdrawFees
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """

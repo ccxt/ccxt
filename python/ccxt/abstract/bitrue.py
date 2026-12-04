@@ -28,7 +28,7 @@ class ImplicitAPI:
     spot_v1_private_post_order = spotV1PrivatePostOrder = Entry[_Dict]('order', ['spot', 'v1', 'private'], 'POST', {'cost': 5})
     spot_v1_private_post_withdraw_commit = spotV1PrivatePostWithdrawCommit = Entry[_Dict]('withdraw/commit', ['spot', 'v1', 'private'], 'POST', {'cost': 120})
     spot_v1_private_delete_order = spotV1PrivateDeleteOrder = Entry[_Dict]('order', ['spot', 'v1', 'private'], 'DELETE', {'cost': 5})
-    spot_v2_private_get_mytrades = spotV2PrivateGetMyTrades = Entry[_Dict]('myTrades', ['spot', 'v2', 'private'], 'GET', {'cost': 1.2})
+    spot_v2_private_get_mytrades = spotV2PrivateGetMyTrades = Entry[_List]('myTrades', ['spot', 'v2', 'private'], 'GET', {'cost': 1.2})
     fapi_v1_public_get_ping = fapiV1PublicGetPing = Entry[_Dict]('ping', ['fapi', 'v1', 'public'], 'GET', {'cost': 0.24})
     fapi_v1_public_get_time = fapiV1PublicGetTime = Entry[_Dict]('time', ['fapi', 'v1', 'public'], 'GET', {'cost': 0.24})
     fapi_v1_public_get_contracts = fapiV1PublicGetContracts = Entry[_List]('contracts', ['fapi', 'v1', 'public'], 'GET', {'cost': 0.24})
