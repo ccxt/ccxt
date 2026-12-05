@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class CancellationRequest extends TypedMap {
     public String id;
     public String clientOrderId;
@@ -13,9 +11,8 @@ public final class CancellationRequest extends TypedMap {
     @SuppressWarnings("unchecked")
     public CancellationRequest(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.clientOrderId = TypeHelper.safeString(data, "clientOrderId");
-        this.symbol = TypeHelper.safeString(data, "symbol");
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.clientOrderId = this.raw.get("clientOrderId") instanceof String s && !s.isEmpty() ? s : null;
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
     }
 }

@@ -1,5 +1,5 @@
 import okxRest from '../okx.js';
-import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Liquidation, Bool, Market, int } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Liquidation, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class okx extends okxRest {
@@ -130,6 +130,28 @@ export default class okx extends okxRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchMarkPrices(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    /**
+     * @method
+     * @name okx#unWatchMarkPrice
+     * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
+     * @description unWatches a mark price
+     * @param {string} symbol unified symbol of the market to stop watching the mark price for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel to unsubscribe from, mark-price by default
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    unWatchMarkPrice(symbol: string, params?: Dict): Promise<any>;
+    /**
+     * @method
+     * @name okx#unWatchMarkPrices
+     * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
+     * @description unWatches mark prices
+     * @param {string[]} [symbols] unified symbols of the markets to stop watching the mark price for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel to unsubscribe from, mark-price by default
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    unWatchMarkPrices(symbols?: Strings, params?: Dict): Promise<any>;
     /**
      * @method
      * @name okx#unWatchTickers
@@ -412,13 +434,14 @@ export default class okx extends okxRest {
     handleSubscriptionStatus(client: Client, message: Dict): Dict;
     handleAuthenticate(client: Client, message: Dict): void;
     ping(client: Client): string;
-    handlePong(client: Client, message: any): any;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handlePong(client: Client, message: any): void;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleTextMessage(client: Client, message: string): void;
     handleMessage(client: Client, message: Dict): void;
     handleUnSubscriptionTrades(client: Client, symbol: string, channel: string): void;
     handleUnsubscriptionOrderBook(client: Client, symbol: string, channel: string): void;
     handleUnsubscriptionOHLCV(client: Client, symbol: string, channel: string): void;
     handleUnsubscriptionTicker(client: Client, symbol: string, channel: string): void;
+    handleUnsubscriptionMarkPrice(client: Client, symbol: string, channel: string): void;
     handleUnsubscription(client: Client, message: Dict): void;
 }

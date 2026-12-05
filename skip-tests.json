@@ -1392,6 +1392,21 @@
             },
             "fetchOHLCV": {
                 "compareOHLCV": "api engine broken : https://github.com/ccxt/ccxt/actions/runs/21000025491/job/60367774165?pr=27676#step:10:1479"
+            },
+            "fetchLedger": {
+                "account": "not provided"
+            },
+            "fetchDeposits": {
+                "txid": "not provided for fiat deposits",
+                "updated": "not provided"
+            },
+            "fetchWithdrawals": {
+                "txid": "only set once the withdrawal is broadcast, never for fiat",
+                "updated": "not provided"
+            },
+            "fetchTransactions": {
+                "txid": "only set once the transaction is on chain, never for fiat",
+                "updated": "not provided"
             }
         }
     },
@@ -1774,6 +1789,31 @@
             "orderBook": {
                 "compareToNextItem": "sometimes bid equals to next bid",
                 "compareToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/263629640#L2165"
+            }
+        }
+    },
+    "interactivebrokers": {
+        "skip": "all methods private",
+        "skipWs": "all methods private",
+        "preferredSpotSymbol": "BTC.PAXOS/USD",
+        "preferredSwapSymbol": "BTC.NANO.COINDERIV/USD:USD",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "todo",
+                "precision": "todo"
+            },
+            "fetchOrderBook": "endpoint doesnt exist",
+            "ticker": {
+                "compareChange": "not correct values from api, todo revise"
+            },
+            "fetchPositions": {
+                "leverage": "todo check",
+                "collateral": "todo check",
+                "marginMode": "todo check",
+                "percentage": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo check"
             }
         }
     },

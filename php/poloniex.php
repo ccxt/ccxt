@@ -53,7 +53,7 @@ class poloniex extends Exchange {
                 'fetchFundingHistory' => false,
                 'fetchFundingInterval' => false,
                 'fetchFundingIntervals' => false,
-                'fetchFundingRate' => false,
+                'fetchFundingRate' => true,
                 'fetchFundingRateHistory' => false,
                 'fetchFundingRates' => null, // has but not implemented
                 'fetchGreeks' => false,
@@ -453,6 +453,7 @@ class poloniex extends Exchange {
             'exceptions' => array(
                 'exact' => array(
                     // General
+                    '401' => '\\ccxt\\PermissionDenied', // {"code":401,"message":"Illegal of ip"}
                     '500' => '\\ccxt\\ExchangeNotAvailable', // Internal System Error
                     '603' => '\\ccxt\\RequestTimeout', // Internal Request Timeout
                     '601' => '\\ccxt\\BadRequest', // Invalid Parameter
@@ -601,6 +602,10 @@ class poloniex extends Exchange {
                     '21001' => '\\ccxt\\OperationRejected', // POSITION_NOT_EXIST
                 ),
                 'broad' => array(
+                    // the spot auth failure answers with code 400, which collides with the futures ILLEGAL_PARAM, so the auth families are matched by message
+                    'Invalid Apikey or Signature' => '\\ccxt\\AuthenticationError',
+                    'ApiKey not exist' => '\\ccxt\\AuthenticationError',
+                    'Illegal of ip' => '\\ccxt\\PermissionDenied',
                 ),
             ),
         ));
@@ -643,8 +648,7 @@ class poloniex extends Exchange {
         //             "1740770099999",
         //           ],
         //
-        $ohlcvLength = count($ohlcv);
-        $isContract = $ohlcvLength === 9;
+        $isContract = $this->safe_string($ohlcv, 9) === null;
         if ($isContract) {
             return array(
                 $this->safe_integer($ohlcv, 7),
@@ -669,17 +673,17 @@ class poloniex extends Exchange {
         /**
          * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
          *
-         * @see https://api-docs.poloniex.com/spot/api/public/market-$data#$candles
+         * @see https://api-docs.poloniex.com/spot/api/public/market-$data#candles
          * @see https://api-docs.poloniex.com/v3/futures/api/market/get-kline-$data
          *
          * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {int} [$params->until] timestamp in ms
          * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $this->load_markets();
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
@@ -758,11 +762,7 @@ class poloniex extends Exchange {
         //         ]
         //     ]
         //
-        $candles = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $candles = $response;
-        }
-        return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($response, $market, $timeframe, $since, $limit);
     }
 
     public function load_markets($reload = false, $params = array()) {
@@ -1277,7 +1277,7 @@ class poloniex extends Exchange {
         $chains = $this->safe_list($currency, 'networkList', array());
         $chainsLength = count($chains);
         for ($j = 0; $j < $chainsLength; $j++) {
-            $chain = $this->safe_dict($chains, $j);
+            $chain = $this->safe_dict($chains, $j, array());
             $chainId = $this->safe_string($chain, 'blockchain');
             $networkCode = $this->network_id_to_code($chainId, $code);
             if ($networkCode !== null) {
@@ -1334,11 +1334,12 @@ class poloniex extends Exchange {
          */
         $this->load_markets();
         $market = $this->market($symbol);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
         $request = array(
             'symbol' => $market['id'],
         );
         if ($this->safe_bool($market, 'contract', false)) {
-            $tickers = $this->fetch_tickers(array( $market['symbol'] ), $params);
+            $tickers = $this->fetch_tickers(array( $marketSymbol ), $params);
             $contractTicker = $this->safe_dict($tickers, $symbol);
             return $contractTicker;
         }
@@ -2114,7 +2115,7 @@ class poloniex extends Exchange {
         //         "clientOrderId" : ""
         //     }
         //
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function create_orders(array $orders, $params = array()) {
@@ -2147,8 +2148,8 @@ class poloniex extends Exchange {
             } elseif ($marketType !== $marketInnerType) {
                 throw new BadRequest($this->id . ' createOrders() requires all orders to be of the same market type, either spot or swap');
             }
-            $type = $rawOrder['type'];
-            $side = $rawOrder['side'];
+            $type = $this->safe_string($rawOrder, 'type', '');
+            $side = $this->safe_string($rawOrder, 'side', '');
             $amount = $this->safe_number($rawOrder, 'amount');
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
@@ -2352,7 +2353,7 @@ class poloniex extends Exchange {
             'side' => $side,
             'type' => $type,
         ));
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -2410,7 +2411,7 @@ class poloniex extends Exchange {
         //       "message":""
         //   }
         //
-        return $this->parse_order($response);
+        return $this->parse_order($this->extend(array(), $response));
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
@@ -2606,7 +2607,7 @@ class poloniex extends Exchange {
         //         "updateTime": 1646196019020
         //     }
         //
-        $order = $this->parse_order($response);
+        $order = $this->parse_order($this->extend(array(), $response));
         $order['id'] = $idValue;
         return $order;
     }
@@ -2668,39 +2669,39 @@ class poloniex extends Exchange {
             'timestamp' => null,
             'datetime' => null,
         );
-        // for swap
-        if ((gettype($response) !== 'array' || array_keys($response) !== array_keys(array_keys($response)))) {
-            $ts = $this->safe_integer($response, 'uTime');
-            $result['timestamp'] = $ts;
-            $result['datetime'] = $this->iso8601($ts);
-            $details = $this->safe_list($response, 'details', array());
-            for ($i = 0; $i < count($details); $i++) {
-                $balance = $this->safe_dict($details, $i);
-                $currencyId = $this->safe_string($balance, 'ccy');
-                $code = $this->safe_currency_code($currencyId);
-                $account = $this->account();
-                $account['total'] = $this->safe_string($balance, 'avail');
-                $account['used'] = $this->safe_string($balance, 'im');
-                if ($code !== null) {
-                    $result[$code] = $account;
+        // for spot
+        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+            for ($i = 0; $i < count($response); $i++) {
+                $account = $this->safe_dict($response, $i, array());
+                $balances = $this->safe_list($account, 'balances', array());
+                for ($j = 0; $j < count($balances); $j++) {
+                    $balance = $this->safe_dict($balances, $j);
+                    $currencyId = $this->safe_string($balance, 'currency');
+                    $code = $this->safe_currency_code($currencyId);
+                    $newAccount = $this->account();
+                    $newAccount['free'] = $this->safe_string($balance, 'available');
+                    $newAccount['used'] = $this->safe_string($balance, 'hold');
+                    if ($code !== null) {
+                        $result[$code] = $newAccount;
+                    }
                 }
             }
             return $this->safe_balance($result);
         }
-        // for spot
-        for ($i = 0; $i < count($response); $i++) {
-            $account = $this->safe_dict($response, $i, array());
-            $balances = $this->safe_list($account, 'balances', array());
-            for ($j = 0; $j < count($balances); $j++) {
-                $balance = $this->safe_dict($balances, $j);
-                $currencyId = $this->safe_string($balance, 'currency');
-                $code = $this->safe_currency_code($currencyId);
-                $newAccount = $this->account();
-                $newAccount['free'] = $this->safe_string($balance, 'available');
-                $newAccount['used'] = $this->safe_string($balance, 'hold');
-                if ($code !== null) {
-                    $result[$code] = $newAccount;
-                }
+        // for swap
+        $ts = $this->safe_integer($response, 'uTime');
+        $result['timestamp'] = $ts;
+        $result['datetime'] = $this->iso8601($ts);
+        $details = $this->safe_list($response, 'details', array());
+        for ($i = 0; $i < count($details); $i++) {
+            $balance = $this->safe_dict($details, $i);
+            $currencyId = $this->safe_string($balance, 'ccy');
+            $code = $this->safe_currency_code($currencyId);
+            $account = $this->account();
+            $account['total'] = $this->safe_string($balance, 'avail');
+            $account['used'] = $this->safe_string($balance, 'im');
+            if ($code !== null) {
+                $result[$code] = $account;
             }
         }
         return $this->safe_balance($result);
@@ -2896,6 +2897,91 @@ class poloniex extends Exchange {
         );
     }
 
+    public function fetch_funding_rate(string $symbol, $params = array()): array {
+        /**
+         * fetch the current funding rate
+         *
+         * @see https://api-docs.poloniex.com/v3/futures/api/market/get-current-funding-rate
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         */
+        $this->load_markets();
+        $market = $this->market($symbol);
+        if (!$this->safe_bool($market, 'swap', false)) {
+            throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
+        }
+        $request = array(
+            'symbol' => $market['id'],
+        );
+        $response = $this->swapPublicGetV3MarketFundingRate($this->extend($request, $params));
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "fR": "0.0001",
+        //            "fT": "1795276800000",
+        //            "nFR": "0.0001",
+        //            "nFT": "1795305600000"
+        //        }
+        //    }
+        //
+        $data = $this->safe_dict($response, 'data', array());
+        return $this->parse_funding_rate($data, $market);
+    }
+
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "fR": "0.0001",
+        //        "fT": "1795276800000",
+        //        "nFR": "0.0001",
+        //        "nFT": "1795305600000"
+        //    }
+        //
+        $marketId = $this->safe_string($contract, 's');
+        // fR and fT are the funding that already settled, nFR and nFT the one about to be applied
+        $previousFundingTimestamp = $this->safe_integer($contract, 'fT');
+        $fundingTimestamp = $this->safe_integer($contract, 'nFT');
+        $intervalMilliseconds = Precise::string_sub($this->safe_string($contract, 'nFT'), $this->safe_string($contract, 'fT'));
+        return array(
+            'info' => $contract,
+            'symbol' => $this->safe_symbol($marketId, $market),
+            'markPrice' => null,
+            'indexPrice' => null,
+            'interestRate' => null,
+            'estimatedSettlePrice' => null,
+            'timestamp' => null,
+            'datetime' => null,
+            'fundingRate' => $this->safe_number($contract, 'nFR'),
+            'fundingTimestamp' => $fundingTimestamp,
+            'fundingDatetime' => $this->iso8601($fundingTimestamp),
+            'nextFundingRate' => null,
+            'nextFundingTimestamp' => null,
+            'nextFundingDatetime' => null,
+            'previousFundingRate' => $this->safe_number($contract, 'fR'),
+            'previousFundingTimestamp' => $previousFundingTimestamp,
+            'previousFundingDatetime' => $this->iso8601($previousFundingTimestamp),
+            'interval' => $this->parse_funding_interval($intervalMilliseconds),
+        );
+    }
+
+    public function parse_funding_interval(?string $interval): ?string {
+        $intervals = array(
+            '3600000' => '1h',
+            '7200000' => '2h',
+            '14400000' => '4h',
+            '28800000' => '8h',
+            '57600000' => '16h',
+            '86400000' => '24h',
+        );
+        return $this->safe_string($intervals, $interval, $interval);
+    }
+
     public function create_deposit_address(string $code, $params = array()): array {
         /**
          * create a $currency deposit address
@@ -2907,8 +2993,11 @@ class poloniex extends Exchange {
          * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
          */
         $this->load_markets();
-        list($request, $extraParams, $currency, $networkEntry) = $this->prepare_request_for_deposit_address($code, $params);
-        $paramsValue = $extraParams;
+        $prepared = $this->prepare_request_for_deposit_address($code, $params);
+        $request = $this->safe_dict($prepared, 'request');
+        $paramsValue = $this->safe_dict($prepared, 'query');
+        $currency = $this->currency($code);
+        $networkEntry = $this->safe_dict($prepared, 'networkEntry');
         $response = $this->privatePostWalletsAddress($this->extend($request, $paramsValue));
         //
         //     {
@@ -2929,8 +3018,11 @@ class poloniex extends Exchange {
          * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
          */
         $this->load_markets();
-        list($request, $extraParams, $currency, $networkEntry) = $this->prepare_request_for_deposit_address($code, $params);
-        $paramsValue = $extraParams;
+        $prepared = $this->prepare_request_for_deposit_address($code, $params);
+        $request = $this->safe_dict($prepared, 'request');
+        $paramsValue = $this->safe_dict($prepared, 'query');
+        $currency = $this->currency($code);
+        $networkEntry = $this->safe_dict($prepared, 'networkEntry');
         $response = $this->privateGetWalletsAddresses($this->extend($request, $paramsValue));
         //
         //     {
@@ -2945,20 +3037,18 @@ class poloniex extends Exchange {
         return $this->parse_deposit_address_special($response, $currency, $networkEntry);
     }
 
-    public function prepare_request_for_deposit_address(string $code, $params = array()): mixed {
+    public function prepare_request_for_deposit_address(string $code, $params = array()): array {
         if (!(is_array($this->currencies) && array_key_exists($code ?? '', $this->currencies))) {
             throw new BadSymbol($this->id . ' fetchDepositAddress() => can not recognize ' . $code . ' currency, you might try using unified currency-code and add provide specific "network" parameter, like => fetchDepositAddress("USDT", array( "network" => "TRC20" ))');
         }
         $currency = $this->currency($code);
-        $networkCode = null;
-        $query = null;
-        list($networkCode, $query) = $this->handle_network_code_and_params($params);
-        if ($networkCode === null) {
+        list($networkCodeRaw, $query) = $this->handle_network_code_and_params($params);
+        if ($networkCodeRaw === null) {
             // we need to know the network to find out the currency-junction
             throw new ArgumentsRequired($this->id . ' fetchDepositAddress requires a network parameter for ' . $code . '.');
         }
         $exchangeNetworkId = null;
-        $networkCode = $this->network_id_to_code($networkCode, $code);
+        $networkCode = $this->network_id_to_code($networkCodeRaw, $code);
         $networkEntry = ($networkCode === null) ? null : $this->safe_dict($currency['networks'], $networkCode);
         if ($networkEntry !== null) {
             $exchangeNetworkId = $this->safe_string($networkEntry, 'id');
@@ -2968,10 +3058,15 @@ class poloniex extends Exchange {
         $request = array(
             'currency' => $exchangeNetworkId,
         );
-        return array( $request, $query, $currency, $networkEntry );
+        return array(
+            'request' => $request,
+            'query' => $query,
+            'currency' => $currency,
+            'networkEntry' => $networkEntry,
+        );
     }
 
-    public function parse_deposit_address_special(array $response, array $currency, array $networkEntry): array {
+    public function parse_deposit_address_special(array $response, array $currency, ?array $networkEntry): array {
         $address = $this->safe_string($response, 'address');
         if ($address === null) {
             $address = $this->safe_string($response, $this->safe_string($networkEntry, 'id'));
@@ -3403,11 +3498,12 @@ class poloniex extends Exchange {
         //
         $depositWithdrawFees = array();
         $codesValue = $this->market_codes($codes);
-        $responseKeys = is_array($response) ? array_keys($response) : array();
+        $feesById = $this->extend(array(), $response);
+        $responseKeys = is_array($feesById) ? array_keys($feesById) : array();
         for ($i = 0; $i < count($responseKeys); $i++) {
             $currencyId = $responseKeys[$i];
             $code = $this->safe_currency_code($currencyId);
-            $feeInfo = $this->safe_dict($response, $currencyId);
+            $feeInfo = $this->safe_dict($feesById, $currencyId);
             if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
                 $currency = $this->currency($code);
                 $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($feeInfo, $currency);
@@ -3419,15 +3515,16 @@ class poloniex extends Exchange {
                         $rawNetworkId = $this->safe_string($childChains, $j, '');
                         $networkId = str_replace($code, '', $rawNetworkId);
                         $networkCode = $this->network_id_to_code($networkId, $this->safe_string($currency, 'code'));
-                        $networkInfo = $this->safe_dict($response, $networkId);
+                        $networkInfo = $this->safe_dict($feesById, $networkId);
                         $networkObject = array();
                         $withdrawFee = $this->safe_number($networkInfo, 'withdrawalFee');
+                        $withdrawObject = array( 'fee' => $withdrawFee, 'percentage' => null );
+                        if ($withdrawFee !== null) {
+                            $withdrawObject['percentage'] = false;
+                        }
                         if ($networkCode !== null) {
                             $networkObject[$networkCode] = array(
-                                'withdraw' => array(
-                                    'fee' => $withdrawFee,
-                                    'percentage' => ($withdrawFee !== null) ? false : null,
-                                ),
+                                'withdraw' => $withdrawObject,
                                 'deposit' => array(
                                     'fee' => null,
                                     'percentage' => null,
@@ -3753,7 +3850,7 @@ class poloniex extends Exchange {
         );
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
          * set $hedged to true or false for a market
          *
@@ -3996,7 +4093,7 @@ class poloniex extends Exchange {
         $apiName = $api[0];
         $isArray = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params)));
         if ($method === 'GET' && (is_array($params) && array_key_exists('symbol' ?? '', $params))) {
-            $params['symbol'] = $this->encode_uri_component($params['symbol']); // handle symbols like 索拉拉/USDT'
+            $params['symbol'] = $this->encode_uri_component($this->safe_string($params, 'symbol')); // handle symbols like 索拉拉/USDT'
         }
         $query = $this->omit($params, $this->extract_params($path));
         $implodedPath = $this->implode_params($path, $params);
@@ -4045,7 +4142,7 @@ class poloniex extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -4059,8 +4156,8 @@ class poloniex extends Exchange {
         if (($responseCode !== null) && ($responseCode !== '200')) {
             $message = $this->safe_string_2($response, 'message', 'msg');
             $feedback = $this->id . ' ' . $body;
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $responseCode, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $responseCode, $feedback);
             throw new ExchangeError($feedback); // unknown message
         }
         return null;

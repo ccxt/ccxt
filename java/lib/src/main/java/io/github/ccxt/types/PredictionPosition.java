@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend Position); holds its own copy of the base
@@ -39,30 +40,34 @@ public final class PredictionPosition extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionPosition(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.contracts = TypeHelper.safeFloat(data, "contracts");
-        this.contractSize = TypeHelper.safeFloat(data, "contractSize");
-        this.side = TypeHelper.safeString(data, "side");
-        this.notional = TypeHelper.safeFloat(data, "notional");
-        this.unrealizedPnl = TypeHelper.safeFloat(data, "unrealizedPnl");
-        this.realizedPnl = TypeHelper.safeFloat(data, "realizedPnl");
-        this.collateral = TypeHelper.safeFloat(data, "collateral");
-        this.entryPrice = TypeHelper.safeFloat(data, "entryPrice");
-        this.markPrice = TypeHelper.safeFloat(data, "markPrice");
-        this.lastPrice = TypeHelper.safeFloat(data, "lastPrice");
-        this.percentage = TypeHelper.safeFloat(data, "percentage");
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.label = TypeHelper.safeString(data, "label");
-        this.market = TypeHelper.safeString(data, "market");
-        this.eventId = TypeHelper.safeString(data, "event");
-        this.resolved = TypeHelper.safeBool(data, "resolved");
-        this.won = TypeHelper.safeBool(data, "won");
-        this.settleFraction = TypeHelper.safeFloat(data, "settleFraction");
-        this.payout = TypeHelper.safeFloat(data, "payout");
-        this.info = TypeHelper.getInfo(data);
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.contracts = TypeHelper.safeFloat(this.raw, "contracts");
+        this.contractSize = TypeHelper.safeFloat(this.raw, "contractSize");
+        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
+        this.notional = TypeHelper.safeFloat(this.raw, "notional");
+        this.unrealizedPnl = TypeHelper.safeFloat(this.raw, "unrealizedPnl");
+        this.realizedPnl = TypeHelper.safeFloat(this.raw, "realizedPnl");
+        this.collateral = TypeHelper.safeFloat(this.raw, "collateral");
+        this.entryPrice = TypeHelper.safeFloat(this.raw, "entryPrice");
+        this.markPrice = TypeHelper.safeFloat(this.raw, "markPrice");
+        this.lastPrice = TypeHelper.safeFloat(this.raw, "lastPrice");
+        this.percentage = TypeHelper.safeFloat(this.raw, "percentage");
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.label = this.raw.get("label") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.eventId = this.raw.get("event") instanceof String s && !s.isEmpty() ? s : null;
+        this.resolved = this.raw.get("resolved") instanceof Boolean b ? b : null;
+        this.won = this.raw.get("won") instanceof Boolean b ? b : null;
+        this.settleFraction = TypeHelper.safeFloat(this.raw, "settleFraction");
+        this.payout = TypeHelper.safeFloat(this.raw, "payout");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

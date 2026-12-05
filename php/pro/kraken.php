@@ -675,7 +675,7 @@ class kraken extends \ccxt\async\kraken {
         if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
             $this->ohlcvs[$symbol] = array();
         }
-        $interval = $this->safe_integer($first, 'interval');
+        $interval = $this->safe_string($first, 'interval');
         $timeframe = $this->find_timeframe($interval);
         $messageHash = $this->get_message_hash('ohlcv', null, $symbol);
         $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
@@ -869,7 +869,7 @@ class kraken extends \ccxt\async\kraken {
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true, false);
         $unsubMessageHashes = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $unsubMessageHashes[] = 'unsubscribe:' . $this->get_message_hash('trade', null, $symbolsNormalized[$i]);
+            $unsubMessageHashes[] = 'unsubscribe:' . $this->get_message_hash('trade', null, $this->symbol($symbolsNormalized[$i]));
         }
         $request = array(
             'method' => 'unsubscribe',
@@ -1168,15 +1168,17 @@ class kraken extends \ccxt\async\kraken {
             // updates after a reconnect snapshot (a new object would orphan them)
             $orderbook = $this->orderbooks[$symbol];
             $orderbook->reset(array());
-            $keys = array( 'asks', 'bids' );
-            for ($i = 0; $i < count($keys); $i++) {
-                $key = $keys[$i];
-                $bookside = $orderbook[$key];
-                $deltas = $this->safe_list($first, $key, array());
-                $deltasLength = count($deltas);
-                if ($deltasLength > 0) {
-                    $this->custom_handle_deltas($bookside, $deltas);
-                }
+            $snapshotStoredAsks = $orderbook['asks'];
+            $snapshotStoredBids = $orderbook['bids'];
+            $snapshotAsks = $this->safe_list($first, 'asks', array());
+            $snapshotAsksLength = count($snapshotAsks);
+            if ($snapshotAsksLength > 0) {
+                $this->custom_handle_deltas($snapshotStoredAsks, $snapshotAsks);
+            }
+            $snapshotBids = $this->safe_list($first, 'bids', array());
+            $snapshotBidsLength = count($snapshotBids);
+            if ($snapshotBidsLength > 0) {
+                $this->custom_handle_deltas($snapshotStoredBids, $snapshotBids);
             }
             $orderbook['symbol'] = $symbol;
         }
@@ -1195,7 +1197,7 @@ class kraken extends \ccxt\async\kraken {
                     $currentAskLength = count($currentAsk);
                     $formattedAsk = '';
                     if ($currentAskLength > 1) {
-                        $formattedAsk = $this->format_number($currentAsk[0]) . $this->format_number($currentAsk[1]);
+                        $formattedAsk = $this->format_number($this->safe_string($currentAsk, 0, '')) . $this->format_number($this->safe_string($currentAsk, 1, ''));
                     }
                     $payloadArray[] = $formattedAsk;
                 }
@@ -1204,7 +1206,7 @@ class kraken extends \ccxt\async\kraken {
                     $currentBidLength = count($currentBid);
                     $formattedBid = '';
                     if ($currentBidLength > 1) {
-                        $formattedBid = $this->format_number($currentBid[0]) . $this->format_number($currentBid[1]);
+                        $formattedBid = $this->format_number($this->safe_string($currentBid, 0, '')) . $this->format_number($this->safe_string($currentBid, 1, ''));
                     }
                     $payloadArray[] = $formattedBid;
                 }
@@ -1345,7 +1347,7 @@ class kraken extends \ccxt\async\kraken {
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             Async\await($future);
-            $subscription = $this->safe_dict($client->subscriptions, $authenticated);
+            return $this->safe_string($this->safe_dict($client->subscriptions, $authenticated), 'token');
         }
         return $this->safe_string($subscription, 'token');
     }
@@ -1450,8 +1452,10 @@ class kraken extends \ccxt\async\kraken {
                 $trade = $this->safe_dict($allTrades, $i, array());
                 $parsed = $this->parse_ws_trade($trade);
                 $stored->append($parsed);
-                $symbol = $parsed['symbol'];
-                $symbols[$symbol] = true;
+                $symbol = $this->safe_string($parsed, 'symbol');
+                if ($symbol !== null) {
+                    $symbols[$symbol] = true;
+                }
             }
             $name = 'myTrades';
             $client->resolve($this->myTrades, $name);
@@ -1493,8 +1497,8 @@ class kraken extends \ccxt\async\kraken {
             $symbol = $this->safe_string($market, 'symbol');
         }
         $fee = null;
-        if (is_array($trade) && array_key_exists('fees' ?? '', $trade)) {
-            $fees = $this->safe_list($trade, 'fees', array());
+        $fees = $this->safe_list($trade, 'fees');
+        if ($fees !== null) {
             $firstFee = $this->safe_dict($fees, 0, array());
             $fee = array(
                 'cost' => $this->safe_number($firstFee, 'qty'),
@@ -1779,7 +1783,8 @@ class kraken extends \ccxt\async\kraken {
             $this->balance = array();
         }
         $this->balance[$type] = $this->safe_dict($this->balance, $type, array());
-        $this->balance[$type]['info'] = $message;
+        $balance = $this->safe_dict($this->balance, $type, array());
+        $balance['info'] = $message;
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $currencyId = $this->safe_string($data[$i], 'asset');
@@ -1787,9 +1792,9 @@ class kraken extends \ccxt\async\kraken {
             $account = $this->account();
             $eq = $this->safe_string($data[$i], 'balance');
             $account['total'] = $eq;
-            $this->balance[$type][$code] = $account;
+            $balance[$code] = $account;
         }
-        $this->balance[$type] = $this->safe_balance($this->balance[$type]);
+        $this->balance[$type] = $this->safe_balance($balance);
         $channel = $this->safe_string($message, 'channel');
         $client->resolve($this->balance[$type], $channel);
     }
@@ -1863,19 +1868,20 @@ class kraken extends \ccxt\async\kraken {
         if ($channel === 'trade') {
             $subMessageHash = $this->get_message_hash('trade', null, $symbol);
             $this->clean_cache(array( 'topic' => 'trades', 'symbols' => array( $symbol ) ));
-            $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
+            $unsubHash = 'unsubscribe:' . $subMessageHash;
+            $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
         } elseif ($channel === 'ohlc') {
-            $interval = $this->safe_integer($result, 'interval');
+            $interval = $this->safe_string($result, 'interval');
             $timeframe = $this->find_timeframe($interval);
             $subMessageHash = $this->get_message_hash('ohlcv', null, $symbol);
-            $unsubMessageHash = 'unsubscribe:' . $this->get_message_hash('ohlcv', $this->number_to_string($interval), $symbol);
+            $unsubMessageHash = 'unsubscribe:' . $this->get_message_hash('ohlcv', $interval, $symbol);
             $this->clean_cache(array( 'topic' => 'ohlcv', 'symbolsAndTimeframes' => array( array( $symbol, $timeframe ) ) ));
             $this->clean_unsubscription($client, $subMessageHash, $unsubMessageHash);
         }
         return $message;
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "errorMessage": "Currency pair not in ISO 4217-A3 format foobar",
@@ -1898,16 +1904,14 @@ class kraken extends \ccxt\async\kraken {
         $errorMessage = $this->safe_string_2($message, 'errorMessage', 'error');
         if ($errorMessage !== null) {
             $requestId = $this->safe_string_2($message, 'reqid', 'req_id');
-            $broad = $this->exceptions['ws']['broad'];
-            $broadKey = $this->find_broadly_matched_key($broad, $errorMessage);
-            $exception = null;
-            if ($broadKey === null) {
-                $exception = new ExchangeError($errorMessage); // c# requirement to convert the errorMessage to string
-            } else {
-                $exception = new $broad[$broadKey]($errorMessage);
-            }
             if ($requestId !== null) {
-                $client->reject($exception, $requestId);
+                $broad = $this->exceptions['ws']['broad'];
+                try {
+                    $this->throw_broadly_matched_exception($broad, $errorMessage, $errorMessage);
+                    throw new ExchangeError($errorMessage);
+                } catch (Exception $e) {
+                    $client->reject($e, $requestId);
+                }
             }
             return false;
         }

@@ -1,3 +1,139 @@
+<a id="v4.5.96"></a>
+# [v4.5.96](https://github.com/ccxt/ccxt/releases/tag/v4.5.96) - 2026-12-04
+
+## What's Changed
+* feat(cli): prefer CCXT_-prefixed credential env vars by [@ttodua](https://github.com/ttodua) in [#31422](https://github.com/ccxt/ccxt/pull/31422)
+* fix(mercado): parseOrder fee currency is the base asset on buy orders by [@Amadeus-22](https://github.com/Amadeus-22) in [#31415](https://github.com/ccxt/ccxt/pull/31415)
+* chore: update example by [@carlosmiei](https://github.com/carlosmiei) in [#31426](https://github.com/ccxt/ccxt/pull/31426)
+* bitget error mapping by [@ndubel](https://github.com/ndubel) in [#31430](https://github.com/ccxt/ccxt/pull/31430)
+* fix(hyperliquid): outcome quote token and 0.00001 price tick by [@hyperodds](https://github.com/hyperodds) in [#31411](https://github.com/ccxt/ccxt/pull/31411)
+* chore(deps-dev): bump cross-spawn from 7.0.6 to 7.1.2 in /docs/website by [@dependabot](https://github.com/dependabot)[bot] in [#31427](https://github.com/ccxt/ccxt/pull/31427)
+* chore(deps): bump ws from 8.21.0 to 8.23.1 in /examples/ts/nextjs-page-router by [@dependabot](https://github.com/dependabot)[bot] in [#31434](https://github.com/ccxt/ccxt/pull/31434)
+* fix(cs): stop the throttler leaking one thread per exchange instance by [@carlosmiei](https://github.com/carlosmiei) in [#31433](https://github.com/ccxt/ccxt/pull/31433)
+* feat(hollaex): add fetchStatus by [@AresArtemius](https://github.com/AresArtemius) in [#31428](https://github.com/ccxt/ccxt/pull/31428)
+* chore(deps): bump minimatch, @typescript-eslint/eslint-plugin and @typescript-eslint/parser by [@dependabot](https://github.com/dependabot)[bot] in [#31435](https://github.com/ccxt/ccxt/pull/31435)
+* fix(biget): trading fees in UTA mode by [@carlosmiei](https://github.com/carlosmiei) in [#31436](https://github.com/ccxt/ccxt/pull/31436)
+* fix(export-exchanges): rm mexc by [@carlosmiei](https://github.com/carlosmiei) in [#31443](https://github.com/ccxt/ccxt/pull/31443)
+* fix(coinbaseinternational): use the same order / trade logic on both credential routes by [@ye-chuan](https://github.com/ye-chuan) in [#31417](https://github.com/ccxt/ccxt/pull/31417)
+* feat(base): add field in market type by [@ttodua](https://github.com/ttodua) in [#31431](https://github.com/ccxt/ccxt/pull/31431)
+* feat(mexc): add fetchFundingRates by [@olgln](https://github.com/olgln) in [#31442](https://github.com/ccxt/ccxt/pull/31442)
+* fix(bingx): forward the limit argument to the watchOrderBook cache by [@rayBastard](https://github.com/rayBastard) in [#31446](https://github.com/ccxt/ccxt/pull/31446)
+* fix(blofin): swap ticker baseVolume was in contracts by [@takinanton](https://github.com/takinanton) in [#31448](https://github.com/ccxt/ccxt/pull/31448)
+* feat(hollaex): add fetchConvertQuote by [@AresArtemius](https://github.com/AresArtemius) in [#31440](https://github.com/ccxt/ccxt/pull/31440)
+* feat(gate): add unWatchTicker, unWatchTickers and unWatchBidsAsks by [@olgln](https://github.com/olgln) in [#31441](https://github.com/ccxt/ccxt/pull/31441)
+* feat(hyperliquid): add support to expiresAfter by [@carlosmiei](https://github.com/carlosmiei) in [#31457](https://github.com/ccxt/ccxt/pull/31457)
+* test: credentials from env by [@ttodua](https://github.com/ttodua) in [#31451](https://github.com/ccxt/ccxt/pull/31451)
+* gate fetchSpotMarkets fix by [@ndubel](https://github.com/ndubel) in [#31460](https://github.com/ccxt/ccxt/pull/31460)
+* fix(foxbit): order status and cost, transactions, fetchStatus and private trades by [@matheus-alcuri-foxbit](https://github.com/matheus-alcuri-foxbit) in [#31461](https://github.com/ccxt/ccxt/pull/31461)
+* chore: try incremental build by [@carlosmiei](https://github.com/carlosmiei) in [#31466](https://github.com/ccxt/ccxt/pull/31466)
+* fix(bitget): UTA ws order market type, UTA order fee sign, ws postOnly by [@carlotestor](https://github.com/carlotestor) in [#31456](https://github.com/ccxt/ccxt/pull/31456)
+* fix(grvt): ticker volume counted only the buy side by [@takinanton](https://github.com/takinanton) in [#31464](https://github.com/ccxt/ccxt/pull/31464)
+
+## New Contributors
+* [@hyperodds](https://github.com/hyperodds) made their first contribution in [#31411](https://github.com/ccxt/ccxt/pull/31411)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.95...v4.5.96
+
+[Changes][v4.5.96]
+
+
+<a id="v4.5.95"></a>
+# [v4.5.95](https://github.com/ccxt/ccxt/releases/tag/v4.5.95) - 2026-11-30
+
+## What's Changed
+* feat(blofin): add fetchMarketLeverageTiers by [@AresArtemius](https://github.com/AresArtemius) in [#31323](https://github.com/ccxt/ccxt/pull/31323)
+* feat(apex): add fetchFundingRate and fetchFundingRates by [@anishgurjar](https://github.com/anishgurjar) in [#31316](https://github.com/ccxt/ccxt/pull/31316)
+* fix(toobit): correct the spot triggerPrice and symbolRequired features by [@rayBastard](https://github.com/rayBastard) in [#31324](https://github.com/ccxt/ccxt/pull/31324)
+* feat(blofin): add editOrder by [@AresArtemius](https://github.com/AresArtemius) in [#31306](https://github.com/ccxt/ccxt/pull/31306)
+* chore(deps): bump rustls from 0.23.45 to 0.23.46 in /examples/rust/comparison-ccxt-binance-rs by [@dependabot](https://github.com/dependabot)[bot] in [#31329](https://github.com/ccxt/ccxt/pull/31329)
+* fix(c#): randomBytes fix  by [@ttodua](https://github.com/ttodua) in [#31333](https://github.com/ccxt/ccxt/pull/31333)
+* fix(interactivebrokers): string list transpilation by [@ttodua](https://github.com/ttodua) in [#31330](https://github.com/ccxt/ccxt/pull/31330)
+* fix(hyperliquid): parse the scheduledCancel order status as canceled by [@artofbitcoin](https://github.com/artofbitcoin) in [#31346](https://github.com/ccxt/ccxt/pull/31346)
+* fix(mercado): fetchMyTrades fee read fee_rate as the fee cost by [@Amadeus-22](https://github.com/Amadeus-22) in [#31340](https://github.com/ccxt/ccxt/pull/31340)
+* bitfinex error mapping by [@ndubel](https://github.com/ndubel) in [#31337](https://github.com/ccxt/ccxt/pull/31337)
+* chore(deps): bump undici and ccxt in /mcp by [@dependabot](https://github.com/dependabot)[bot] in [#31328](https://github.com/ccxt/ccxt/pull/31328)
+* chore(java): windows build support by [@ttodua](https://github.com/ttodua) in [#31305](https://github.com/ccxt/ccxt/pull/31305)
+* fix(go): request override by [@ttodua](https://github.com/ttodua) in [#31338](https://github.com/ccxt/ccxt/pull/31338)
+* fix(php): take string lengths with the strlen idiom by [@AresArtemius](https://github.com/AresArtemius) in [#31335](https://github.com/ccxt/ccxt/pull/31335)
+* chore: decert mexc by [@carlosmiei](https://github.com/carlosmiei) in [#31347](https://github.com/ccxt/ccxt/pull/31347)
+* feat(blofin): edit trigger and tpsl orders by [@AresArtemius](https://github.com/AresArtemius) in [#31334](https://github.com/ccxt/ccxt/pull/31334)
+* chore(deps): bump zod from 3.25.76 to 4.6.7 in /mcp by [@dependabot](https://github.com/dependabot)[bot] in [#31327](https://github.com/ccxt/ccxt/pull/31327)
+* fix: java cli .json read by [@ttodua](https://github.com/ttodua) in [#31348](https://github.com/ccxt/ccxt/pull/31348)
+* chore: add bithumb banner by [@carlosmiei](https://github.com/carlosmiei) in [#31372](https://github.com/ccxt/ccxt/pull/31372)
+* chore: update bithumb banner by [@carlosmiei](https://github.com/carlosmiei) in [#31373](https://github.com/ccxt/ccxt/pull/31373)
+* chore: rearrange banners by [@carlosmiei](https://github.com/carlosmiei) in [#31374](https://github.com/ccxt/ccxt/pull/31374)
+* chore: Pop up bithumb by [@carlosmiei](https://github.com/carlosmiei) in [#31376](https://github.com/ccxt/ccxt/pull/31376)
+* feat(bullish): add unWatch methods by [@yzh-pelle](https://github.com/yzh-pelle) in [#31375](https://github.com/ccxt/ccxt/pull/31375)
+* fix(java): use request routing by [@ttodua](https://github.com/ttodua) in [#31353](https://github.com/ccxt/ccxt/pull/31353)
+* feat(hyperliquid): add trailing stop orders by [@carlosmiei](https://github.com/carlosmiei) in [#31377](https://github.com/ccxt/ccxt/pull/31377)
+* feat(hyperliquid): add priorityFees support by [@carlosmiei](https://github.com/carlosmiei) in [#31379](https://github.com/ccxt/ccxt/pull/31379)
+* feat(hyperliquid): add fetchLeverage/fetchLeverageTiers/fetchAccounts by [@carlosmiei](https://github.com/carlosmiei) in [#31380](https://github.com/ccxt/ccxt/pull/31380)
+* bitvavo error mapping by [@ndubel](https://github.com/ndubel) in [#31383](https://github.com/ccxt/ccxt/pull/31383)
+* fix(hyperliquid): send the unified PO time in force as Alo by [@artofbitcoin](https://github.com/artofbitcoin) in [#31392](https://github.com/ccxt/ccxt/pull/31392)
+* feat(docs): send docs.ccxt.com web and product analytics to PostHog by [@pcriadoperez](https://github.com/pcriadoperez) in [#31389](https://github.com/ccxt/ccxt/pull/31389)
+* fix(build): preserve C# unsubscribe acknowledgements by [@Grivn](https://github.com/Grivn) in [#30976](https://github.com/ccxt/ccxt/pull/30976)
+* feat(docs): add mcp privacy and terms by [@carlosmiei](https://github.com/carlosmiei) in [#31420](https://github.com/ccxt/ccxt/pull/31420)
+* chore(deps): bump undici and ccxt in /docs/playground by [@dependabot](https://github.com/dependabot)[bot] in [#31419](https://github.com/ccxt/ccxt/pull/31419)
+* fix(lighter): dedupe watchTrades cache by trade id  by [@carlosmiei](https://github.com/carlosmiei) in [#31421](https://github.com/ccxt/ccxt/pull/31421)
+* fix(cs): clamp negative timeout in BaseExchange.delay by [@carlotestor](https://github.com/carlotestor) in [#31343](https://github.com/ccxt/ccxt/pull/31343)
+* fix(whitebit): skip replayed trades in watchTrades by [@carlotestor](https://github.com/carlotestor) in [#31397](https://github.com/ccxt/ccxt/pull/31397)
+* fix(backpack): fetchOpenInterest returns base amount as openInterestValue by [@takinanton](https://github.com/takinanton) in [#31404](https://github.com/ccxt/ccxt/pull/31404)
+
+## New Contributors
+* [@artofbitcoin](https://github.com/artofbitcoin) made their first contribution in [#31346](https://github.com/ccxt/ccxt/pull/31346)
+* [@Amadeus-22](https://github.com/Amadeus-22) made their first contribution in [#31340](https://github.com/ccxt/ccxt/pull/31340)
+* [@takinanton](https://github.com/takinanton) made their first contribution in [#31404](https://github.com/ccxt/ccxt/pull/31404)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95
+
+[Changes][v4.5.95]
+
+
+<a id="v4.5.94"></a>
+# [v4.5.94](https://github.com/ccxt/ccxt/releases/tag/v4.5.94) - 2026-11-23
+
+## What's Changed
+* fix(hyperliquid): fix awaitOutcome in GO by [@carlosmiei](https://github.com/carlosmiei) in [#31266](https://github.com/ccxt/ccxt/pull/31266)
+* fix(pro): prevent duplicate on_close unregistering replacement WS client, without the on_close flag ([#31073](https://github.com/ccxt/ccxt/issues/31073)) by [@carlotestor](https://github.com/carlotestor) in [#31265](https://github.com/ccxt/ccxt/pull/31265)
+* fix(base): parseMarkets skip for empty markets by [@ttodua](https://github.com/ttodua) in [#31250](https://github.com/ccxt/ccxt/pull/31250)
+* chore: reenable testHyperliquid test by [@carlosmiei](https://github.com/carlosmiei) in [#31262](https://github.com/ccxt/ccxt/pull/31262)
+* fix(mexc): parse realizedPnl in parsePosition by [@olgln](https://github.com/olgln) in [#31271](https://github.com/ccxt/ccxt/pull/31271)
+* fix(gate): watchMyLiquidations resolves the parsed liquidations by [@olgln](https://github.com/olgln) in [#31260](https://github.com/ccxt/ccxt/pull/31260)
+* kraken error mapping by [@ndubel](https://github.com/ndubel) in [#31259](https://github.com/ccxt/ccxt/pull/31259)
+* refactor(tokocrypto): parseMarket implementation by [@ttodua](https://github.com/ttodua) in [#31257](https://github.com/ccxt/ccxt/pull/31257)
+* rust: typed core signatures for fetchTicker/fetchTickers/fetchOrderBook/fetchTrades by [@carlotestor](https://github.com/carlotestor) in [#31136](https://github.com/ccxt/ccxt/pull/31136)
+* fix(php): array_slice by [@ttodua](https://github.com/ttodua) in [#31283](https://github.com/ccxt/ccxt/pull/31283)
+* docs(xt): document the tag param on withdraw instead of fetchFundingInterval by [@rayBastard](https://github.com/rayBastard) in [#31281](https://github.com/ccxt/ccxt/pull/31281)
+* fix: wrong method names in error messages (pacifica, toobit, woo) by [@mikeua](https://github.com/mikeua) in [#31280](https://github.com/ccxt/ccxt/pull/31280)
+* fix(blofin): count ws symbols as an array in php by [@AresArtemius](https://github.com/AresArtemius) in [#31279](https://github.com/ccxt/ccxt/pull/31279)
+* feat(okx): add unWatchMarkPrice and unWatchMarkPrices by [@olgln](https://github.com/olgln) in [#31274](https://github.com/ccxt/ccxt/pull/31274)
+* feat(bybit): add unWatchBidsAsks by [@olgln](https://github.com/olgln) in [#31273](https://github.com/ccxt/ccxt/pull/31273)
+* feat(paradex): markets and market data parity by [@amayvs](https://github.com/amayvs) in [#31167](https://github.com/ccxt/ccxt/pull/31167)
+* fix(okx): make unWatchMarkPrice async for rust build by [@carlosmiei](https://github.com/carlosmiei) in [#31286](https://github.com/ccxt/ccxt/pull/31286)
+* perf(build): Java transpile -54% by [@carlotestor](https://github.com/carlotestor) in [#31296](https://github.com/ccxt/ccxt/pull/31296)
+* chore: ignore pnpm files by [@ttodua](https://github.com/ttodua) in [#31295](https://github.com/ccxt/ccxt/pull/31295)
+* chore: update lighter FAQ by [@carlosmiei](https://github.com/carlosmiei) in [#31292](https://github.com/ccxt/ccxt/pull/31292)
+* docs(bingx): document addMargin and reduceMargin by [@rayBastard](https://github.com/rayBastard) in [#31297](https://github.com/ccxt/ccxt/pull/31297)
+* poloniex error mapping by [@ndubel](https://github.com/ndubel) in [#31294](https://github.com/ccxt/ccxt/pull/31294)
+* fix(blofin): watchOrders misses order updates across symbols by [@hoangbn](https://github.com/hoangbn) in [#30591](https://github.com/ccxt/ccxt/pull/30591)
+* fix(poloniex): classify api key failures as authentication errors by [@rayBastard](https://github.com/rayBastard) in [#31298](https://github.com/ccxt/ccxt/pull/31298)
+* fix(blofin): parse triggerPrice and the market price placeholder on trigger orders by [@AresArtemius](https://github.com/AresArtemius) in [#31290](https://github.com/ccxt/ccxt/pull/31290)
+* test(arraySlice): extra cases & python fix by [@ttodua](https://github.com/ttodua) in [#31287](https://github.com/ccxt/ccxt/pull/31287)
+* test(blofin): add fetchOrder response fixtures for the order and tpsl routes by [@AresArtemius](https://github.com/AresArtemius) in [#31289](https://github.com/ccxt/ccxt/pull/31289)
+* feat(okx): add travel rule endpoints and error mapping by [@carlosmiei](https://github.com/carlosmiei) in [#31300](https://github.com/ccxt/ccxt/pull/31300)
+* test: disable skip when running run-tests locally by [@ttodua](https://github.com/ttodua) in [#31299](https://github.com/ccxt/ccxt/pull/31299)
+* New exchange: InteractiveBrokers by [@ttodua](https://github.com/ttodua) in [#12340](https://github.com/ccxt/ccxt/pull/12340)
+* feat(poloniex): add fetchFundingRate by [@rayBastard](https://github.com/rayBastard) in [#31313](https://github.com/ccxt/ccxt/pull/31313)
+* chore: optimize release mem by [@carlosmiei](https://github.com/carlosmiei) in [#31322](https://github.com/ccxt/ccxt/pull/31322)
+
+## New Contributors
+* [@olgln](https://github.com/olgln) made their first contribution in [#31271](https://github.com/ccxt/ccxt/pull/31271)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.93...v4.5.94
+
+[Changes][v4.5.94]
+
+
 <a id="v4.5.93"></a>
 # [v4.5.93](https://github.com/ccxt/ccxt/releases/tag/v4.5.93) - 2026-11-17
 
@@ -14831,6 +14967,9 @@
 [Changes][4.3.22]
 
 
+[v4.5.96]: https://github.com/ccxt/ccxt/compare/v4.5.95...v4.5.96
+[v4.5.95]: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95
+[v4.5.94]: https://github.com/ccxt/ccxt/compare/v4.5.93...v4.5.94
 [v4.5.93]: https://github.com/ccxt/ccxt/compare/v4.5.92...v4.5.93
 [v4.5.92]: https://github.com/ccxt/ccxt/compare/v4.5.91...v4.5.92
 [v4.5.91]: https://github.com/ccxt/ccxt/compare/v4.5.90...v4.5.91

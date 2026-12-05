@@ -108,7 +108,7 @@ export default class blofin extends blofinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const trades = await this.watchMultipleWrapper (true, 'trades', 'watchTradesForSymbols', symbols, params);
+        const trades: ArrayCache = await this.watchMultipleWrapper (true, 'trades', 'watchTradesForSymbols', symbols, params);
         const firstMarket = this.safeDict (trades, 0);
         const firstSymbol = this.safeString (firstMarket, 'symbol');
         let limitResolved = limit;
@@ -184,7 +184,7 @@ export default class blofin extends blofinRest {
     }
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
-        return this.parseTrade (trade, market);
+        return this.parseTrade (this.extend ({}, trade), market);
     }
 
     /**
@@ -314,7 +314,8 @@ export default class blofin extends blofinRest {
             }
             return tickers;
         }
-        return this.filterByArray (this.tickers, 'symbol', symbols);
+        const tickerSymbols: string[] = this.marketSymbols (symbols, undefined, true, true);
+        return this.filterByArray (this.tickers, 'symbol', tickerSymbols);
     }
 
     handleTicker (client: Client, message: Dict) {
@@ -336,7 +337,7 @@ export default class blofin extends blofinRest {
         const channelName = this.safeString (arg, 'channel');
         const data = this.safeList (message, 'data') as List;
         for (let i = 0; i < data.length; i++) {
-            const ticker = this.parseWsTicker (this.safeDict (data, i, {}));
+            const ticker = this.parseTicker (this.safeDict (data, i, {}));
             const symbol = this.safeString (ticker, 'symbol', '');
             this.tickers[(symbol as string)] = ticker;
             if (channelName !== undefined) {
@@ -344,10 +345,6 @@ export default class blofin extends blofinRest {
                 client.resolve (this.tickers[(symbol as string)], messageHash);
             }
         }
-    }
-
-    parseWsTicker (ticker: Dict, market: Market = undefined): Ticker {
-        return this.parseTicker (ticker, market);
     }
 
     /**
@@ -520,7 +517,7 @@ export default class blofin extends blofinRest {
         const data = this.safeList (message, 'data') as List;
         const marketId = this.safeString (arg, 'instId');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const interval = (channelName as string).replace ('candle', '');
         const unifiedTimeframe = this.findTimeframe (interval);
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
@@ -586,6 +583,7 @@ export default class blofin extends blofinRest {
         // the merged currencies by safeBalance
         this.balance[marketType] = this.safeDict (this.balance, marketType, {});
         const parsed = this.parseWsBalance (message);
+        const marketBalance = this.safeDict (this.balance, marketType, {});
         const reserved = [ 'free', 'used', 'total' ];
         const keys = Object.keys (parsed);
         for (let i = 0; i < keys.length; i++) {
@@ -593,9 +591,10 @@ export default class blofin extends blofinRest {
             if (this.inArray (key, reserved)) {
                 continue;
             }
-            this.balance[marketType][key] = parsed[key];
+            marketBalance[key] = parsed[key];
         }
-        this.balance[marketType] = this.safeBalance (this.balance[marketType]);
+        this.balance[marketType] = marketBalance;
+        this.balance[marketType] = this.safeBalance (marketBalance);
         const messageHash = marketType + ':balance';
         client.resolve (this.balance[marketType], messageHash);
     }
@@ -619,11 +618,11 @@ export default class blofin extends blofinRest {
      */
     override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         params['callerMethodName'] = 'watchOrders';
-        const symbolsArray: string[] = [];
         if (symbol !== undefined) {
-            symbolsArray.push (symbol);
+            await this.loadMarkets ();
+            return await this.watchOrdersForSymbols ([ this.symbol (symbol) ], since, limit, params);
         }
-        return await this.watchOrdersForSymbols (symbolsArray, since, limit, params);
+        return await this.watchOrdersForSymbols ([], since, limit, params);
     }
 
     /**
@@ -651,13 +650,39 @@ export default class blofin extends blofinRest {
             channel = 'orders-algo';
         }
         const orders = await this.watchMultipleWrapper (false, channel, 'watchOrdersForSymbols', symbols, paramsOmitted);
-        const first = this.safeDict (orders, 0);
-        const tradeSymbol = this.safeString (first, 'symbol');
+        // every symbol shares one orders cache, so filter by the requested symbols and count
+        // per symbol only when exactly one is requested
+        let requestedSymbols: Strings = undefined;
+        let countSymbol: Str = undefined;
+        const unifiedSymbols = this.marketSymbols (symbols, undefined, true);
+        if (unifiedSymbols !== undefined) {
+            const symbolsLength = unifiedSymbols.length;
+            if (symbolsLength > 0) {
+                requestedSymbols = unifiedSymbols;
+            }
+            if (symbolsLength === 1) {
+                countSymbol = unifiedSymbols[0];
+            }
+        }
+        let newest = orders;
         let limitResolved = limit;
         if (this.newUpdates) {
-            limitResolved = orders.getLimit (tradeSymbol, limit);
+            if (countSymbol !== undefined) {
+                limitResolved = orders.getLimit (countSymbol, limit);
+            } else {
+                // updated orders move to the end of the shared cache, so the newest entries across all
+                // symbols are exactly this read's updates; take them before filtering by symbol
+                const newCount: Int = orders.getLimit (undefined, undefined);
+                if (newCount === 0) {
+                    // another watcher already took the count, and a limit of 0 would return the whole cache
+                    newest = [];
+                } else {
+                    newest = this.filterBySinceLimit (orders, undefined, newCount, 'timestamp', true);
+                }
+            }
         }
-        return this.filterBySinceLimit (orders, since, limitResolved, 'timestamp', true);
+        const requested = this.filterByArray (newest, 'symbol', requestedSymbols, false);
+        return this.filterBySinceLimit (requested, since, limitResolved, 'timestamp', true);
     }
 
     handleOrders (client: Client, message: Dict) {
@@ -678,18 +703,23 @@ export default class blofin extends blofinRest {
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
         const data = this.safeList (message, 'data') as List;
+        const symbols: string[] = [];
         for (let i = 0; i < data.length; i++) {
             const order = this.parseWsOrder (this.safeDict (data, i, {}));
             orders.append (order);
+            symbols.push (this.safeString (order, 'symbol', ''));
+        }
+        // resolve only after the whole frame is stored, so a consumer that runs concurrently (go) never sees it half applied
+        for (let i = 0; i < symbols.length; i++) {
             if (channelName !== undefined) {
-                client.resolve (orders, channelName + ':' + this.safeString (order, 'symbol', ''));
+                client.resolve (orders, channelName + ':' + this.safeString (symbols, i, ''));
             }
             client.resolve (orders, channelName);
         }
     }
 
     override parseWsOrder (order: Dict, market: Market = undefined): Order {
-        return this.parseOrder (order, market);
+        return this.parseOrder (this.extend ({}, order), market);
     }
 
     /**
@@ -733,17 +763,13 @@ export default class blofin extends blofinRest {
         const data = this.safeList (message, 'data') as List;
         const newPositions: List = [];
         for (let i = 0; i < data.length; i++) {
-            const position = this.parseWsPosition (this.safeDict (data, i, {}));
+            const position = this.parsePosition (this.safeDict (data, i, {}));
             newPositions.push (position);
             cache.append (position);
             if (channelName !== undefined) {
                 client.resolve (position, channelName + ':' + this.safeString (position, 'symbol', ''));
             }
         }
-    }
-
-    parseWsPosition (position: Dict, market: Market = undefined): Position {
-        return this.parsePosition (position, market);
     }
 
     /**
@@ -805,7 +831,7 @@ export default class blofin extends blofinRest {
         const [ callerMethodNameOption, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', callerMethodName);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         const isOHLCV = (channelName === 'candle');
-        const symbolsRaw = isOHLCV ? this.getListFromObjectValues (symbolsArray, 0) : symbolsArray;
+        const symbolsRaw = isOHLCV ? this.getListFromArrayIndex (symbolsArray, 0) : symbolsArray;
         const symbols = this.marketSymbols (symbolsRaw, undefined, true, true);
         let firstMarket: Market = undefined;
         const firstSymbol = this.safeString (symbols, 0);
@@ -813,24 +839,28 @@ export default class blofin extends blofinRest {
             firstMarket = this.market (firstSymbol);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (callerMethodNameOption, firstMarket, paramsCallerMethodName);
+        if (marketType === undefined) {
+            throw new NotSupported (this.id + ' ' + callerMethodNameOption + '() could not resolve the market type');
+        }
         if (marketType !== 'swap') {
             throw new NotSupported (this.id + ' ' + callerMethodNameOption + '() does not support ' + marketType + ' markets yet');
         }
         let rawSubscriptions: List = [];
         const messageHashes: List = [];
-        if ((symbols !== undefined) && (symbols.length > 0)) {
+        const symbolsLength = (symbols === undefined) ? 0 : symbols.length;
+        if (symbolsLength > 0) {
             for (let i = 0; i < symbols.length; i++) {
                 const current = symbols[i];
                 let market: Market = undefined;
-                let channel = channelName;
+                let interval: string = '';
                 if (isOHLCV) {
                     market = this.market (current);
-                    const tf = this.safeString (this.safeList (symbolsArray, i), 1);
-                    const interval = this.safeString (this.timeframes, tf, tf);
-                    channel = channel + interval;
+                    const tf: string = this.safeString (this.safeList (symbolsArray, i), 1, '');
+                    interval = this.safeString (this.timeframes, tf, tf);
                 } else {
                     market = this.market (current);
                 }
+                const channel: string = '' + channelName + interval;
                 const topic: Dict = {
                     'channel': channel,
                     'instId': market['id'],
@@ -865,7 +895,7 @@ export default class blofin extends blofinRest {
         const isOHLCV = (channelName === 'candle');
         let symbols: string[] = [];
         if (isOHLCV) {
-            symbols = this.marketSymbols (this.getListFromObjectValues (symbolsArray, 0), undefined, false, true);
+            symbols = this.marketSymbols (this.getListFromArrayIndex (symbolsArray, 0), undefined, false, true);
         } else {
             symbols = this.marketSymbols (symbolsArray, undefined, false, true);
         }
@@ -878,12 +908,12 @@ export default class blofin extends blofinRest {
         const messageHashes: List = [];
         for (let i = 0; i < symbols.length; i++) {
             const market = this.market (this.safeString (symbols, i));
-            let channel = channelName;
+            let interval: string = '';
             if (isOHLCV) {
-                const tf = this.safeString (this.safeList (symbolsArray, i), 1);
-                const interval = this.safeString (this.timeframes, tf, tf);
-                channel = channel + interval;
+                const tf: string = this.safeString (this.safeList (symbolsArray, i), 1, '');
+                interval = this.safeString (this.timeframes, tf, tf);
             }
+            const channel: string = channelName + interval;
             const topic: Dict = {
                 'channel': channel,
                 'instId': market['id'],
@@ -895,7 +925,9 @@ export default class blofin extends blofinRest {
             'op': 'unsubscribe',
             'args': topics,
         };
-        const url = (this.urls['api'])['ws'][marketType]['public'];
+        const wsUrls = this.safeDict (this.urls['api'], 'ws');
+        const typeUrls = this.safeDict (wsUrls, 'swap');
+        const url = this.safeString (typeUrls, 'public', '');
         return await this.watchMultiple (url, messageHashes, this.deepExtend (request, paramsMarketType), messageHashes);
     }
 
@@ -917,13 +949,16 @@ export default class blofin extends blofinRest {
         const subMessageHash = channel + ':' + symbol;
         if (channel === 'trades') {
             this.cleanCache ({ 'topic': 'trades', 'symbols': [ symbol ] });
-            this.cleanUnsubscription (client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription (client, subMessageHash, unsubHash);
         } else if (channel.startsWith ('candle')) {
-            const timeframe = this.findTimeframe (channel.replace ('candle', ''));
+            const interval = channel.replace ('candle', '');
+            const timeframe = this.findTimeframe (interval);
             if (timeframe !== undefined) {
                 this.cleanCache ({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [ [ symbol, timeframe ] ] });
             }
-            this.cleanUnsubscription (client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription (client, subMessageHash, unsubHash);
         }
     }
 
@@ -994,27 +1029,33 @@ export default class blofin extends blofinRest {
 
     async authenticate (params: Dict = {}) {
         this.checkRequiredCredentials ();
-        const milliseconds = this.milliseconds ();
         const messageHash = 'authenticate_hash';
-        const timestamp = milliseconds.toString ();
-        const nonce = 'n_' + timestamp;
-        const auth = '/users/self/verify' + 'GET' + timestamp + '' + nonce;
-        const signature = this.stringToBase64 (this.hmac (this.encode (auth), this.encode (this.secret), sha256));
-        const request: Dict = {
-            'op': 'login',
-            'args': [
-                {
-                    'apiKey': this.apiKey,
-                    'passphrase': this.password,
-                    'timestamp': timestamp,
-                    'nonce': nonce,
-                    'sign': signature,
-                },
-            ],
-        };
         const marketType = 'swap'; // for now
         const typeUrls: Dict = this.safeDict (this.urls['api']['ws'], marketType, {});
         const url = this.safeString (typeUrls, 'private');
-        await this.watch (url, messageHash, this.deepExtend (request, params), messageHash);
+        const client = this.client (url);
+        const future = client.reusableFuture (messageHash);
+        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        if (authenticated === undefined) {
+            const milliseconds = this.milliseconds ();
+            const timestamp = milliseconds.toString ();
+            const nonce = 'n_' + timestamp;
+            const auth = '/users/self/verify' + 'GET' + timestamp + '' + nonce;
+            const signature = this.stringToBase64 (this.hmac (this.encode (auth), this.encode (this.secret), sha256));
+            const request: Dict = {
+                'op': 'login',
+                'args': [
+                    {
+                        'apiKey': this.apiKey,
+                        'passphrase': this.password,
+                        'timestamp': timestamp,
+                        'nonce': nonce,
+                        'sign': signature,
+                    },
+                ],
+            };
+            this.watch (url, messageHash, this.deepExtend (request, params), messageHash);
+        }
+        return await future;
     }
 }

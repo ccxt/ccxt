@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
@@ -141,7 +141,7 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('trade:' + market['symbol'])
-        trades = await self.watch_public_multiple('trade', markets, messageHashes, params)
+        trades = await self.watch_public_multiple('trade', markets, messageHashes, None, params)
         first = self.safe_dict(trades, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
         limitResolved = limit
@@ -170,7 +170,7 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('trade:' + market['symbol'])
-        return await self.un_watch_public_multiple('trade', markets, messageHashes, params)
+        return await self.un_watch_public_multiple('trade', markets, messageHashes, None, params)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -232,7 +232,7 @@ class nado(ccxt.async_support.nado):
             if not (market['symbol'] in self.orderbooks):
                 snapshot = await self.fetch_order_book(symbol, limit)
                 self.orderbooks[market['symbol']] = self.order_book(snapshot, limit)
-        orderbook = await self.watch_public_multiple('book_depth', markets, messageHashes, params)
+        orderbook = await self.watch_public_multiple('book_depth', markets, messageHashes, None, params)
         return orderbook.limit()
 
     async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
@@ -256,7 +256,7 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('orderbook:' + market['symbol'])
-        return await self.un_watch_public_multiple('book_depth', markets, messageHashes, params)
+        return await self.un_watch_public_multiple('book_depth', markets, messageHashes, None, params)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -313,7 +313,7 @@ class nado(ccxt.async_support.nado):
             subscriptionParams.append(self.extend({
                 'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
             }, params))
-        resultSymbol, resultTimeframe, stored = await self.watch_public_multiple('latest_candlestick', markets, messageHashes, params, subscriptionParams)
+        resultSymbol, resultTimeframe, stored = await self.watch_public_multiple('latest_candlestick', markets, messageHashes, subscriptionParams, params)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = stored.getLimit(resultSymbol, limit)
@@ -361,7 +361,7 @@ class nado(ccxt.async_support.nado):
             subscriptionParams.append(self.extend({
                 'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
             }, params))
-        return await self.un_watch_public_multiple('latest_candlestick', markets, messageHashes, params, subscriptionParams)
+        return await self.un_watch_public_multiple('latest_candlestick', markets, messageHashes, subscriptionParams, params)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -936,7 +936,7 @@ class nado(ccxt.async_support.nado):
         stream = {
             'type': streamType,
         }
-        if market is not None:
+        if self.safe_string(market, 'id') is not None:
             stream['product_id'] = self.parse_to_int(self.safe_string(market, 'id'))
         request = {
             'method': 'subscribe',
@@ -1062,7 +1062,7 @@ class nado(ccxt.async_support.nado):
             'id': id,
         }
 
-    async def watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], params: dict = {}, subscriptionParams: list[dict] | None = None):
+    async def watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], subscriptionParams: list[dict] | None, params: dict = {}):
         url = self.safe_string(self.urls['api']['ws'], 'subscriptions')
         client = self.client(url)
         for i in range(0, len(messageHashes)):
@@ -1102,7 +1102,7 @@ class nado(ccxt.async_support.nado):
         }
         return await self.watch(url, unsubscribeHash, request, unsubscribeHash, subscription)
 
-    async def un_watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], params: dict = {}, subscriptionParams: list[dict] | None = None) -> bool:
+    async def un_watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], subscriptionParams: list[dict] | None, params: dict = {}) -> bool:
         url = self.safe_string(self.urls['api']['ws'], 'subscriptions')
         client = self.client(url)
         for i in range(0, len(messageHashes)):
@@ -1265,7 +1265,7 @@ class nado(ccxt.async_support.nado):
         marketId = self.safe_string(message, 'product_id')
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        granularity = self.safe_integer(message, 'granularity')
+        granularity = self.safe_string(message, 'granularity')
         timeframe = self.find_timeframe(granularity)
         if timeframe is None:
             return
@@ -1500,7 +1500,7 @@ class nado(ccxt.async_support.nado):
                     'bid': self.parseX18(bid),
                     'info': bbo,
                 }, market)
-                symbol = market['symbol']
+                symbol = self.safe_string(market, 'symbol', '')
                 result[symbol] = ticker
         return result
 
@@ -1628,11 +1628,10 @@ class nado(ccxt.async_support.nado):
         subscriptions = list(client.subscriptions.keys())
         for i in range(0, len(subscriptions)):
             unsubscribeHash = subscriptions[i]
-            subscription = self.safe_dict(client.subscriptions, unsubscribeHash)
-            subscriptionId = self.safe_string(subscription, 'id')
+            subscriptionId = self.safe_string(self.safe_dict(client.subscriptions, unsubscribeHash), 'id')
             if subscriptionId != id:
                 continue
-            messageHash = self.safe_string(subscription, 'messageHash')
+            messageHash = self.safe_string(self.safe_dict(client.subscriptions, unsubscribeHash), 'messageHash')
             if messageHash is not None:
                 self.clean_unsubscription(client, messageHash, unsubscribeHash)
                 self.handle_unsubscription_cache(messageHash)
@@ -1652,8 +1651,10 @@ class nado(ccxt.async_support.nado):
             parts = messageHash.split(':')
             timeframe = self.safe_string(parts, 1)
             symbol = self.safe_string(parts, 2)
-            if (symbol is not None) and (timeframe is not None) and (symbol in self.ohlcvs) and (timeframe in self.ohlcvs[symbol]):
-                del self.ohlcvs[symbol][timeframe]
+            if (symbol is not None) and (timeframe is not None):
+                if symbol in self.ohlcvs:
+                    if timeframe in self.ohlcvs[symbol]:
+                        del self.ohlcvs[symbol][timeframe]
         elif messageHash.find('ticker:') == 0:
             symbol = messageHash.replace('ticker:', '')
             if symbol in self.tickers:
@@ -1706,7 +1707,7 @@ class nado(ccxt.async_support.nado):
         client.lastPong = self.safe_integer(result, 'server_time', self.milliseconds())
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         error = self.safe_value(message, 'error')
         status = self.safe_string(message, 'status')
         if (error is None) and (status != 'failure'):

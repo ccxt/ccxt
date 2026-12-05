@@ -7,26 +7,26 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchPositions(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchPositions(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchPositions";
         Int64 now = exchange.milliseconds();
         // without symbol
-        object positions = await invokeExchangeDynamically(exchange, "fetchPositions");
+        List<object> positions = await invokeExchangeDynamicallyList(exchange, "fetchPositions");
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, positions, symbol);
-        for (int i = 0; i < getArrayLength(positions); i++)
+        for (int i = 0; i < (positions?.Count ?? 0); i++)
         {
-            testPosition(exchange, skippedProperties, method, getValue(positions, i), null, now);
+            testPosition(exchange, skippedProperties, method, (positions != null && i >= 0 && i < positions.Count ? positions[i] : null), null, now);
         }
         // testSharedMethods.assertTimestampOrder (exchange, method, undefined, positions); // currently order of positions does not make sense
         // with symbol
-        object positionsForSymbol = await invokeExchangeDynamically(exchange, "fetchPositions", new List<object>() {symbol});
-        assert(((positionsForSymbol is IList<object>) || (positionsForSymbol.GetType().IsGenericType && positionsForSymbol.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(exchange.id, " "), method), " must return an array, returned "), exchange.json(positionsForSymbol)));
-        int positionsForSymbolLength = getArrayLength(positionsForSymbol);
-        assert(positionsForSymbolLength <= 4, add(add(add(add(exchange.id, " "), method), " positions length for particular symbol should be less than 4, returned "), exchange.json(positionsForSymbol)));
-        for (int i = 0; i < getArrayLength(positionsForSymbol); i++)
+        List<object> positionsForSymbol = await invokeExchangeDynamicallyList(exchange, "fetchPositions", new List<object>() {symbol});
+        assert(((positionsForSymbol is IList<object>) || (positionsForSymbol is not null && positionsForSymbol.GetType().IsGenericType && positionsForSymbol.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((((exchange.id + " ") + method) + " must return an array, returned ") + exchange.json(positionsForSymbol)));
+        int positionsForSymbolLength = (positionsForSymbol?.Count ?? 0);
+        assert(positionsForSymbolLength <= 4, ((((exchange.id + " ") + method) + " positions length for particular symbol should be less than 4, returned ") + exchange.json(positionsForSymbol)));
+        for (int i = 0; i < (positionsForSymbol?.Count ?? 0); i++)
         {
-            testPosition(exchange, skippedProperties, method, getValue(positionsForSymbol, i), symbol, now);
+            testPosition(exchange, skippedProperties, method, (positionsForSymbol != null && i >= 0 && i < positionsForSymbol.Count ? positionsForSymbol[i] : null), symbol, now);
         }
         // testSharedMethods.assertTimestampOrder (exchange, method, symbol, positionsForSymbol);
         return true;

@@ -85,8 +85,8 @@ function installCcxtGoCacheLocals (goTranspiler) {
     };
 }
 
-export function installCcxtGoLocalTypes (goTranspiler, unifiedInt64Params = undefined) {
-    installUpstreamGoLocalTypes (goTranspiler, unifiedInt64Params);
+export function installCcxtGoLocalTypes (goTranspiler, ...args) {
+    installUpstreamGoLocalTypes (goTranspiler, ...args);
     if (goTranspiler === undefined || goTranspiler.__ccxtGoCacheLocalsInstalled
         || typeof goTranspiler.goTypeOfInitializer !== 'function') {
         return;

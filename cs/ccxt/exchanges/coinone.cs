@@ -545,7 +545,7 @@ public partial class coinone : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < tickers.Count; i++)
         {
-            IDictionary<string, object> entry = this.safeDict(tickers, i);
+            IDictionary<string, object> entry = this.safeDict(tickers, i, new Dictionary<string, object>() {});
             string? id = this.safeString(entry, "id");
             string? baseId = this.safeStringUpper(entry, "target_currency");
             string? quoteId = this.safeStringUpper(entry, "quote_currency");
@@ -609,12 +609,12 @@ public partial class coinone : Exchange
         return ccxt.BaseExchange.ToMarketInterfaceList(result);
     }
 
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", response },
         };
-        Dictionary<string, object> balances = ((Dictionary<string, object>)this.omit(response, new List<object>() {"errorCode", "result", "normalWallets"}));
+        Dictionary<string, object> balances = this.omit(response, new List<object>() {"errorCode", "result", "normalWallets"});
         List<object> currencyIds = new List<object>(balances.Keys);
         for (int i = 0; i < currencyIds.Count; i++)
         {
@@ -722,7 +722,7 @@ public partial class coinone : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "quote_currency", "KRW" },
         };
@@ -836,7 +836,7 @@ public partial class coinone : Exchange
         return this.parseTicker(ticker, market);
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -927,7 +927,7 @@ public partial class coinone : Exchange
         //     }
         //
         Int64? timestamp = this.safeInteger(trade, "timestamp");
-        Dictionary<string, object> marketResolved = this.safeMarket(null, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(((string)null), market);
         bool? isSellerMaker = this.safeBool(trade, "is_seller_maker");
         string? side = null;
         if ((isSellerMaker != null))
@@ -1140,7 +1140,7 @@ public partial class coinone : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // createOrder
@@ -1445,7 +1445,7 @@ public partial class coinone : Exchange
         //
         IDictionary<string, object> walletAddress = this.safeDict(response, "walletAddress", new Dictionary<string, object>() {});
         List<object> keys = new List<object>(walletAddress.Keys);
-        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        Dictionary<string, ccxt.DepositAddress> result = new Dictionary<string, ccxt.DepositAddress>() {};
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
@@ -1458,14 +1458,14 @@ public partial class coinone : Exchange
             string? currencyId = this.safeString(parts, 0);
             string? secondPart = this.safeString(parts, 1);
             string? code = this.safeCurrencyCode(currencyId);
-            string? address = this.safeString(this.safeValue(result, code), "address", value);
+            string? address = ((code != null && result.ContainsKey(code) && !string.IsNullOrEmpty(result[code].address)) ? result[code].address : value);
             this.checkAddress(address);
             Dictionary<string, object> depositAddress = new Dictionary<string, object>() {
                 { "info", address },
                 { "currency", code },
                 { "network", null },
                 { "address", address },
-                { "tag", this.safeString(this.safeValue(result, code), "tag") },
+                { "tag", ((code != null && result.ContainsKey(code) && !string.IsNullOrEmpty(result[code].tag)) ? result[code].tag : null) },
             };
             if ((secondPart == "tag" || secondPart == "memo"))
             {
@@ -1474,20 +1474,20 @@ public partial class coinone : Exchange
             }
             if ((code != null))
             {
-                result[(string)code] = depositAddress;
+                result[(string)code] = new ccxt.DepositAddress(depositAddress);
             }
         }
-        return ccxt.BaseExchange.ToDepositAddressList(this.toArray(result));
+        return new List<ccxt.DepositAddress>(result.Values);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? request = this.implodeParams(path, parameters);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "rest");
         if ((apiUrl == null))
         {
@@ -1525,7 +1525,7 @@ public partial class coinone : Exchange
         if (isPublic)
         {
             url = url + request;
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }
@@ -1548,7 +1548,7 @@ public partial class coinone : Exchange
             }, parameters));
             string payload = this.stringToBase64(json);
             requestBody = payload;
-            string signature = this.hmac(this.encode(payload), this.encode(this.secret.ToUpper()), sha512);
+            string signature = this.hmac(payload, this.secret.ToUpper(), sha512);
             requestHeaders = new Dictionary<string, object>() {
                 { "Content-Type", "application/json" },
                 { "X-COINONE-PAYLOAD", payload },
@@ -1565,11 +1565,11 @@ public partial class coinone : Exchange
         };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;  // fallback to default error handler
+            return ((bool?)((object)(null)));  // fallback to default error handler
         }
         //
         //     {"result":"error","error_code":"107","error_msg":"Parameter value is wrong"}
@@ -1578,10 +1578,10 @@ public partial class coinone : Exchange
         string? errorCode = this.safeString(response, "error_code");
         if ((errorCode != null) && errorCode != "0")
         {
-            string feedback = ((this.id + " ") + (body));
+            string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptions, errorCode, feedback);
             throw new ExchangeError (feedback) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 }
