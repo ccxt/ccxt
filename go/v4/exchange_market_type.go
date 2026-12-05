@@ -104,9 +104,10 @@ func (this *BaseExchange) optionAndParamsMap(params any, methodName any, optionN
 	if callerMethodName != nil {
 		paramsCallerMethodName = this.OmitDict(paramsMap, "callerMethodName")
 	}
-	value := this.SafeValue2(this.SafeValue(this.Options, callerMethodName), optionName, defaultOptionName)
+	options := this.GetOptionsSnapshot()
+	value := this.SafeValue2(this.SafeValue(options, callerMethodName), optionName, defaultOptionName)
 	if value == nil {
-		value = this.SafeValue2(this.Options, optionName, defaultOptionName)
+		value = this.SafeValue2(options, optionName, defaultOptionName)
 	}
 	if value == nil {
 		value = defaultValue
@@ -125,9 +126,10 @@ func (this *BaseExchange) optionAndParams(params any, methodName any, optionName
 	if callerMethodName != nil {
 		paramsCallerMethodName = this.Omit(params, "callerMethodName")
 	}
-	value := this.SafeValue2(this.SafeValue(this.Options, callerMethodName), optionName, defaultOptionName)
+	options := this.GetOptionsSnapshot()
+	value := this.SafeValue2(this.SafeValue(options, callerMethodName), optionName, defaultOptionName)
 	if value == nil {
-		value = this.SafeValue2(this.Options, optionName, defaultOptionName)
+		value = this.SafeValue2(options, optionName, defaultOptionName)
 	}
 	if value == nil {
 		value = defaultValue

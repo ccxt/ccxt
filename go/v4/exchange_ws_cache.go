@@ -53,9 +53,9 @@ func (this *BaseExchange) wsFrameHandler() func(client any, message any) {
 
 // WsDispatch is the ws client's onMessage callback: it runs the venue handler for the frame.
 func (this *BaseExchange) WsDispatch(client any, message any) {
-	if this.wsHandler == nil {
+	this.wsHandlerOnce.Do(func() {
 		this.wsHandler = this.wsFrameHandler()
-	}
+	})
 	this.wsHandler(client, message)
 }
 

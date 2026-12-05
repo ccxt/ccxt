@@ -216,7 +216,13 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 
 		// strings.NewReader()
 		// Send the request
-		resp, err := this.httpClient.Do(req)
+		// UpdateProxySettings runs on every FetchAsync goroutine and swaps the
+		// published client instead of mutating a transport in place; take the
+		// pointer under the read lock, then use that immutable client.
+		this.httpMu.RLock()
+		httpClient := this.httpClient
+		this.httpMu.RUnlock()
+		resp, err := httpClient.Do(req)
 
 		// Read the response body
 		// respBody, err := ioutil.ReadAll(resp.Body)

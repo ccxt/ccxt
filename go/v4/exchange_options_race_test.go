@@ -101,18 +101,24 @@ func TestOptionDictReturnsShallowCopy(t *testing.T) {
 	}
 }
 
-func TestOptionsSnapshotIsShallowCopy(t *testing.T) {
+func TestOptionsSnapshotIsStableAcrossWrites(t *testing.T) {
 	ex := &BaseExchange{}
 	ex.SetOption("requestId", int64(1))
 
 	snapshot := ex.GetOptionsSnapshot()
-	snapshot["requestId"] = int64(99)
-	snapshot["newKey"] = true
+	ex.SetOption("requestId", int64(99))
 
-	if got := ex.GetOption("requestId"); got != int64(1) {
-		t.Fatalf("GetOptionsSnapshot returned an aliased map: requestId = %v", got)
+	if got := snapshot["requestId"]; got != int64(1) {
+		t.Fatalf("a published snapshot changed after a later write: requestId = %v", got)
 	}
-	if ex.GetOption("newKey") != nil {
-		t.Fatal("GetOptionsSnapshot copy leaked a new key back into Options")
+	if got := ex.GetOption("requestId"); got != int64(99) {
+		t.Fatalf("write did not publish: requestId = %v", got)
+	}
+
+	// The public getter returns a copy so a user cannot mutate the published table.
+	copied := ex.GetOptions()
+	copied["requestId"] = int64(100)
+	if got := ex.GetOption("requestId"); got != int64(99) {
+		t.Fatalf("GetOptions leaked a mutation back into Options: requestId = %v", got)
 	}
 }
