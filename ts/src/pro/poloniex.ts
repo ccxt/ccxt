@@ -144,23 +144,6 @@ export default class poloniex extends poloniexRest {
     /**
      * @ignore
      * @method
-     * @description throws NotSupported for non-spot markets, the websocket urls serve the spot api only
-     * @param {string[]} symbols CCXT market symbols
-     * @param {string} name name of the channel
-     */
-    checkSpotMarkets (symbols: string[], name: string): void {
-        for (let i = 0; i < symbols.length; i++) {
-            const market = this.market (symbols[i]);
-            if (!market['spot']) {
-                const marketType = this.safeString (market, 'type', '');
-                throw new NotSupported (this.id + ' ' + name + ' websocket channel does not support ' + marketType + ' markets');
-            }
-        }
-    }
-
-    /**
-     * @ignore
-     * @method
      * @description Connects to a websocket channel
      * @param {string} name name of the channel
      * @param {string} messageHash unique identifier for the message
@@ -189,7 +172,13 @@ export default class poloniex extends poloniexRest {
             if (symbols === undefined) {
                 throw new ArgumentsRequired (this.id + ' subscribe() symbols is required');
             }
-            this.checkSpotMarkets (symbols, name);
+            for (let i = 0; i < symbols.length; i++) {
+                const market = this.market (symbols[i]);
+                if (!market['spot']) {
+                    const marketType = this.safeString (market, 'type', '');
+                    throw new NotSupported (this.id + ' ' + name + ' websocket channel does not support ' + marketType + ' markets');
+                }
+            }
             marketIds = this.marketIds (symbols);
         }
         const symbolsSuffix = (symbols === undefined) ? '' : symbols.join (',');
@@ -530,7 +519,15 @@ export default class poloniex extends poloniexRest {
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true, true);
         const name = 'trades';
-        this.checkSpotMarkets (symbolsNormalized, name);
+        if (symbolsNormalized !== undefined) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                const market = this.market (symbolsNormalized[i]);
+                if (!market['spot']) {
+                    const marketType = this.safeString (market, 'type', '');
+                    throw new NotSupported (this.id + ' ' + name + ' websocket channel does not support ' + marketType + ' markets');
+                }
+            }
+        }
         const url = this.safeString (this.urls['api']['ws'], 'public', '');
         const marketIds = this.marketIds (symbolsNormalized);
         const subscribe: Dict = {
