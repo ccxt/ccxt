@@ -2613,6 +2613,12 @@
             }
         }
     },
+    "variational": {
+        "skip": "load markets is private - the omni api is allowlist-only and requires credentials",
+        "skipMethods": {
+            "fetchOrderBook": "variational does not provide an orderbook endpoint"
+        }
+    },
     "wavesexchange": {
         "skipMethods": {
             "loadMarkets": "missing key",
