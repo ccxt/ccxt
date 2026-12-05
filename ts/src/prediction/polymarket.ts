@@ -707,7 +707,7 @@ export default class polymarket extends Exchange {
     /**
      * @method
      * @name polymarket#calculateFee
-     * @description calculates the taker fee polymarket charges at match time: shares * feeRate * price * (1 - price) in USDC, makers are never charged
+     * @description calculates the taker fee polymarket charges at match time: shares * feeRate * (price * (1 - price)) ^ exponent in USDC, rounded down to 5 decimals, makers are never charged
      * @see https://docs.polymarket.com/trading/fees
      * @param {string} symbol unified market or outcome
      * @param {string} type 'market' or 'limit'
@@ -731,14 +731,22 @@ export default class polymarket extends Exchange {
         }
         // a market order always takes liquidity
         const takerOrMakerResolved = (type === 'market') ? 'taker' : takerOrMaker;
+        const info = this.safeDict (market, 'info', {});
         let rate = '0';
         if (takerOrMakerResolved === 'taker') {
-            rate = this.parseTakerFeeRate (this.safeDict (market, 'info', {}));
+            rate = this.parseTakerFeeRate (info);
         }
+        // the schedule's exponent applies to the price component, every live market uses 1
+        const feeSchedule = this.safeDict (info, 'feeSchedule', {});
+        const exponent = this.safeInteger (feeSchedule, 'exponent', 1);
         const priceString = this.numberToString (price);
+        const priceComponent = Precise.stringMul (priceString, Precise.stringSub ('1', priceString));
         let cost = Precise.stringMul (this.numberToString (amount), rate);
-        cost = Precise.stringMul (cost, priceString);
-        cost = Precise.stringMul (cost, Precise.stringSub ('1', priceString));
+        for (let i = 0; i < exponent; i++) {
+            cost = Precise.stringMul (cost, priceComponent);
+        }
+        // fees are charged in 5 decimals and anything below 0.00001 USDC rounds to zero, so the remainder is dropped
+        cost = this.decimalToPrecision (cost, TRUNCATE, 5, DECIMAL_PLACES);
         return {
             'type': takerOrMakerResolved,
             'currency': 'USDC',
@@ -1614,7 +1622,15 @@ export default class polymarket extends Exchange {
         //         }
         //     ]
         //
-        const rawMarket = this.safeDict (response, 0, {});
+        let rawMarket: Dict = this.safeDict (response, 0, {});
+        if (this.isEmpty (rawMarket)) {
+            // gamma leaves closed markets out of this listing, so use the schedule the market was loaded with
+            const market: Dict = this.safeDict (this.markets, this.safeString (outcomeObj, 'market'), {});
+            rawMarket = this.safeDict (market, 'info', {});
+        }
+        if (this.isEmpty (rawMarket)) {
+            throw new BadSymbol (this.id + ' fetchTradingFee() could not find the market of ' + outcome);
+        }
         return {
             'info': rawMarket,
             'outcome': this.safeOutcomeSymbol (undefined, outcomeObj as any),
