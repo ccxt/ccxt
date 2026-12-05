@@ -430,10 +430,10 @@
                         "change": null,
                         "percentage": null,
                         "average": null,
-                        "vwap": null,
-                        "baseVolume": null,
-                        "indexPrice": null,
-                        "markPrice": null
+                        "vwap": 63852.11747534914,
+                        "baseVolume": 26501.0297399999,
+                        "indexPrice": 64063.1,
+                        "markPrice": 64040
                     },
                     {
                         "symbol": "BTC/USDC:USDC",
@@ -468,10 +468,10 @@
                         "change": null,
                         "percentage": null,
                         "average": null,
-                        "vwap": null,
-                        "baseVolume": null,
-                        "indexPrice": null,
-                        "markPrice": null
+                        "vwap": 63852.11747534914,
+                        "baseVolume": 26501.0297399999,
+                        "indexPrice": 64063.1,
+                        "markPrice": 64040
                     }
                 ]
             }
