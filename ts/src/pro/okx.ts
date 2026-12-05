@@ -1387,7 +1387,8 @@ export default class okx extends okxRest {
             };
             await this.watchMultiple (url, resyncHashes, unsubscribeRequest, resyncHashes);
         }
-        const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, request, messageHashes);
+        const subscription: Dict = { 'limit': limit };
+        const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, request, messageHashes, subscription);
         return orderbook.limit ();
     }
 
@@ -1624,8 +1625,15 @@ export default class okx extends okxRest {
             'books-l2-tbt': 400,
             'books50-l2-tbt': 50,
         };
-        const limit = this.safeInteger (depths, channel);
+        const channelDepth = this.safeInteger (depths, channel);
         const messageHash = channel + ':' + symbol;
+        // books5 and bbo-tbt resend the whole book on every frame, so a shallower cache is lossless
+        // the incremental channels must keep the venue depth or trimmed levels can never come back
+        let limit = channelDepth;
+        if ((channel === 'books5') || (channel === 'bbo-tbt')) {
+            const subscription = this.safeDict (client.subscriptions, messageHash);
+            limit = this.safeInteger (subscription, 'limit', channelDepth);
+        }
         if (action === 'snapshot') {
             for (let i = 0; i < data.length; i++) {
                 const update = data[i];
