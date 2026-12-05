@@ -559,7 +559,7 @@ class lighter(Exchange, ImplicitAPI):
         minimumRemaining = self.safe_integer(self.options, 'authDeadlineMinimumRemaining', 60)
         if (cachedDeadline is not None) and (minimumRemaining is not None) and (cachedDeadline - minimumRemaining >= self.seconds()):
             return self.safe_string(cachedAuth, 'token')
-        deadline = self.seconds() + self.safe_integer(self.options, 'authDeadlineExpiry', 28800)
+        deadline = self.sum(self.seconds(), self.safe_integer(self.options, 'authDeadlineExpiry', 28800))
         request = {
             'deadline': deadline,
             'api_key_index': self.parse_to_int(apiKeyIndex),

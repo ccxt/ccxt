@@ -755,9 +755,8 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                 if Precise.string_gt(totalAmount, '0'):
                     previousOrder['average'] = Precise.string_div(totalCost, totalAmount)
                 previousOrder['cost'] = totalCost
-                filledString = self.number_to_string(trade['amount'])
                 stringOrderFilled = self.safe_string(previousOrder, 'filled', '0')
-                totalFilled = Precise.string_add(stringOrderFilled, filledString)
+                totalFilled = self.safe_string(order, 'filled', stringOrderFilled)
                 previousOrder['filled'] = totalFilled
                 prevAmountString = self.safe_string(previousOrder, 'amount')
                 remaining = Precise.string_sub(prevAmountString, totalFilled)

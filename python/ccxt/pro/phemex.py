@@ -1623,7 +1623,7 @@ class phemex(ccxt.async_support.phemex):
         future = self.safe_value(client.subscriptions, messageHash)
         if future is None:
             expiryDelta = self.safe_integer(self.options, 'expires', 120)
-            expiration = self.seconds() + expiryDelta
+            expiration = self.sum(self.seconds(), expiryDelta)
             payload = self.apiKey + str(expiration)
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
             method = 'user.auth'
