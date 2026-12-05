@@ -618,6 +618,74 @@ export default class polymarket extends Exchange {
         return allRawEvents;
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#parseTakerFeeRate
+     * @description reads a market's taker fee rate from gamma's feeSchedule
+     * @see https://docs.polymarket.com/trading/fees
+     * @param {object} market a raw gamma market
+     * @returns {string} the feeRate in fee = shares * feeRate * price * (1 - price), '0' when the market charges no fee
+     */
+    parseTakerFeeRate (market: Dict): string {
+        //
+        //     {
+        //         "feesEnabled": true,
+        //         "feeSchedule": { "exponent": 1, "rate": 0.01, "takerOnly": true, "rebateRate": 0.2 },
+        //         "feeType": "crypto_fees_v2"
+        //     }
+        //
+        const feesEnabled = this.safeBool (market, 'feesEnabled', false);
+        if (!feesEnabled) {
+            return '0';
+        }
+        const feeSchedule = this.safeDict (market, 'feeSchedule', {});
+        return this.safeString (feeSchedule, 'rate', '0');
+    }
+
+    /**
+     * @method
+     * @name polymarket#calculateFee
+     * @description calculates the taker fee polymarket charges at match time: shares * feeRate * price * (1 - price) in USDC, makers are never charged
+     * @see https://docs.polymarket.com/trading/fees
+     * @param {string} symbol unified market or outcome
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount number of shares
+     * @param {float} price the share price, between 0 and 1
+     * @param {string} [takerOrMaker] 'taker' or 'maker'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a fee structure, rate is the market's feeRate, not a percentage of the cost
+     */
+    override calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}) {
+        // the fee follows the price curve and peaks at 0.5, so the base percentage-of-cost formula
+        // does not apply, the feeRate comes from the market's feeSchedule
+        let market: Dict = this.safeDict (this.markets, symbol, {});
+        if (this.isEmpty (market)) {
+            const outcomeObj = this.safeOutcome (symbol);
+            market = this.safeDict (this.markets, this.safeString (outcomeObj, 'market'), {});
+        }
+        if (this.isEmpty (market)) {
+            throw new BadSymbol (this.id + ' calculateFee() could not find a market for ' + symbol);
+        }
+        // a market order always takes liquidity
+        const takerOrMakerResolved = (type === 'market') ? 'taker' : takerOrMaker;
+        let rate = '0';
+        if (takerOrMakerResolved === 'taker') {
+            rate = this.parseTakerFeeRate (this.safeDict (market, 'info', {}));
+        }
+        const priceString = this.numberToString (price);
+        let cost = Precise.stringMul (this.numberToString (amount), rate);
+        cost = Precise.stringMul (cost, priceString);
+        cost = Precise.stringMul (cost, Precise.stringSub ('1', priceString));
+        return {
+            'type': takerOrMakerResolved,
+            'currency': 'USDC',
+            'rate': this.parseNumber (rate),
+            'cost': this.parseNumber (cost),
+        };
+    }
+
     parseEventToMarkets (event: Dict): Market[] {
         const eventSlug = this.safeString (event, 'slug', this.safeString (event, 'id'));
         const rawMarkets: Dict[] = this.safeList (event, 'markets', []);
@@ -722,6 +790,7 @@ export default class polymarket extends Exchange {
             const tickSize = this.safeNumber2 (market, 'orderPriceMinTickSize', 'minimumTickSize', 0.01);
             // real per-market min order size (shares) and price tick — don't hardcode 1 / 0.01..0.99
             const orderMinSize = this.safeNumber (market, 'orderMinSize', 1);
+            const takerFeeRate = this.parseTakerFeeRate (market);
             const priceMax = this.parseNumber (Precise.stringSub ('1', this.numberToString (tickSize)));
             const negRisk = this.safeBool (market, 'negRisk', false);
             const endDate = this.safeString (market, 'endDate', this.safeString (market, 'end_date_iso'));
@@ -830,7 +899,7 @@ export default class polymarket extends Exchange {
                 'expiryDatetime': endDate,
                 'strike': undefined,
                 'optionType': undefined,
-                'taker': 0.0,
+                'taker': this.parseNumber (takerFeeRate),
                 'maker': 0.0,
                 'percentage': true,
                 'tierBased': false,
@@ -1460,8 +1529,9 @@ export default class polymarket extends Exchange {
     /**
      * @method
      * @name polymarket#fetchTradingFee
-     * @description fetches the base fee rate for a prediction market outcome token
-     * @see https://docs.polymarket.com/api-reference/market-data/get-fee-rate
+     * @description fetches the current fee rates for a prediction market outcome from the market's feeSchedule, the taker rate is the feeRate in fee = shares * feeRate * price * (1 - price), makers are never charged
+     * @see https://docs.polymarket.com/trading/fees
+     * @see https://docs.polymarket.com/market-data/market-details#trading-fees
      * @param {string} outcome unified outcome or outcome token id
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure](https://docs.ccxt.com/#/?id=fee-structure)
@@ -1469,20 +1539,28 @@ export default class polymarket extends Exchange {
     override async fetchTradingFee (outcome: string, params: Dict = {}): Promise<PredictionTradingFee> {
         const outcomeObj = await this.loadOutcome (outcome);
         const tokenId = this.safeString (outcomeObj, 'outcomeId');
-        const request: Dict = { 'token_id': tokenId };
-        const response = await this.clobPublicGetFeeRate (this.extend (request, params));
+        // the clob /fee-rate base_fee is a legacy base fee, not the rate charged at match time
+        const request: Dict = { 'clob_token_ids': tokenId };
+        const response = await this.gammaPublicGetMarkets (this.extend (request, params));
         //
-        //     { "base_fee": 30 }   // base fee in basis points
+        //     [
+        //         {
+        //             "conditionId": "0x7ad403c3508f8e3912940fd1a913f227591145ca0614074208e0b962d5fcc422",
+        //             "feesEnabled": true,
+        //             "feeSchedule": { "exponent": 1, "rate": 0.05, "takerOnly": true, "rebateRate": 0.25 },
+        //             "feeType": "politics_elections_fees",
+        //             ...
+        //         }
+        //     ]
         //
-        const baseFeeBps = this.safeString (response, 'base_fee');
-        const rate = (baseFeeBps !== undefined) ? this.parseNumber (Precise.stringDiv (baseFeeBps, '10000')) : undefined;
+        const rawMarket = this.safeDict (response, 0, {});
         return {
-            'info': response,
+            'info': rawMarket,
             'outcome': this.safeOutcomeSymbol (undefined, outcomeObj as any),
-            'outcomeId': this.safeString (outcomeObj, 'outcomeId'),
+            'outcomeId': tokenId,
             'market': this.safeString (outcomeObj, 'market'),
-            'maker': rate,
-            'taker': rate,
+            'maker': 0.0,
+            'taker': this.parseNumber (this.parseTakerFeeRate (rawMarket)),
             'percentage': true,
             'tierBased': false,
         } as any;
