@@ -15,7 +15,7 @@ export type OrderSide = 'buy' | 'sell' | string;
 export type OrderType = 'limit' | 'market' | string;
 export type MarketType = 'spot' | 'margin' | 'swap' | 'cfd' | 'future' | 'option' | 'delivery' | 'index' | 'prediction';
 export type SubType = 'linear' | 'inverse' | undefined;
-export type DefaultType = 'spot' | 'margin' | 'option' | 'swap' | 'future';
+export type DefaultType = 'spot' | 'margin' | 'option' | 'swap' | 'cfd' | 'future';
 export type DefaultSubType = 'linear' | 'inverse';
 
 export interface ExchangeOptions extends Dictionary<any> {
