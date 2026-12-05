@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 /**
@@ -64,9 +65,8 @@ type OrderBookSide struct {
 	Depth  int       `json:"-"`    // depth limit
 	Length int       `json:"-"`    // current Length
 	Side   bool      `json:"-"`    // false is asks, true is bids
-	// view carries the published side. The goroutine that mutates the book is
-	// its only owner: it copy-on-writes Data/Index and re-publishes, readers
-	// only ever read the published copy, so no critical section is needed.
+	// view carries the published side. mu serializes concurrent writers (WS reader vs snapshot).
+	mu   sync.Mutex
 	view chan sideView
 }
 
@@ -211,6 +211,8 @@ func Init(obs IOrderBookSide, deltas any, depth any) IOrderBookSide {
 }
 
 func (obs *OrderBookSide) StoreArray(delta any) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 
 	obs.ownData()
 	obs.ownIndex()
@@ -321,6 +323,8 @@ func (obs *OrderBookSide) Store(price any, size any) error {
 
 // Limit replaces stored orders with new values
 func (obs *OrderBookSide) Limit() {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 	obs.ownData()
 	obs.ownIndex()
 	defer obs.publish()
@@ -370,6 +374,8 @@ func (cobs *CountedOrderBookSide) Store(price any, size any) error {
 
 // StoreArray handles deltas with count (3 elements: price, size, count)
 func (obs *CountedOrderBookSide) StoreArray(delta any) {
+	obs.OrderBookSide.mu.Lock()
+	defer obs.OrderBookSide.mu.Unlock()
 
 	obs.OrderBookSide.ownData()
 	obs.OrderBookSide.ownIndex()

@@ -90,29 +90,44 @@ func (this *BaseExchange) wsClients() map[string]*WSClient {
 
 // wsClientGetOrCreate answers the client registered for url, building it when absent.
 func (this *BaseExchange) wsClientGetOrCreate(url string, create func() *WSClient) *WSClient {
+	this.wsClientsMu.Lock()
 	clients := this.wsClients()
 	if existing, ok := clients[url]; ok {
+		this.wsClientsMu.Unlock()
 		return existing
 	}
+	this.wsClientsMu.Unlock()
 	created := create()
 	if created == nil {
 		return nil
+	}
+	this.wsClientsMu.Lock()
+	defer this.wsClientsMu.Unlock()
+	clients = this.wsClients()
+	if existing, ok := clients[url]; ok {
+		return existing
 	}
 	clients[url] = created
 	return created
 }
 
 func (this *BaseExchange) wsClientDelete(url string) {
+	this.wsClientsMu.Lock()
+	defer this.wsClientsMu.Unlock()
 	delete(this.Clients, url)
 }
 
 func (this *BaseExchange) wsClientDeleteIfErrored(url string) {
+	this.wsClientsMu.Lock()
+	defer this.wsClientsMu.Unlock()
 	if existing, ok := this.Clients[url]; ok && existing.GetError() != nil {
 		delete(this.Clients, url)
 	}
 }
 
 func (this *BaseExchange) wsClientDeleteIfSame(url string, client any) {
+	this.wsClientsMu.Lock()
+	defer this.wsClientsMu.Unlock()
 	if existing, ok := this.Clients[url]; ok && any(existing) == client {
 		delete(this.Clients, url)
 	}
@@ -120,6 +135,8 @@ func (this *BaseExchange) wsClientDeleteIfSame(url string, client any) {
 
 // wsClientDrain empties the registry and returns the clients it held.
 func (this *BaseExchange) wsClientDrain() []*WSClient {
+	this.wsClientsMu.Lock()
+	defer this.wsClientsMu.Unlock()
 	clients := make([]*WSClient, 0, len(this.Clients))
 	for _, client := range this.Clients {
 		clients = append(clients, client)

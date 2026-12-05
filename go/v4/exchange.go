@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	starkfelt "github.com/NethermindEth/juno/core/felt"
@@ -215,8 +216,9 @@ type BaseExchange struct {
 	Positions       WsArrayCache            // one cache object, nil until a handler creates it
 	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount
 	// the ws client registry, a plain map keyed by url
-	Clients    map[string]*WSClient
-	newUpdates bool
+	Clients     map[string]*WSClient
+	wsClientsMu sync.Mutex
+	newUpdates  bool
 	streaming  map[string]any
 
 	// urls views: `urls` holds a Dict per section in the TS base (`urls: { api: Dict }`) and is

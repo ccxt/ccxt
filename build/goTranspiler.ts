@@ -12772,6 +12772,17 @@ func (this *${className}) Init(userConfig map[string]any) {
             [ /any\sfunc\sEquals.+\n.*\n.+\n.+/gm, '' ],
         ]);
 
+        // Unwrap typed scalar pointers (*string, *float64, *int64) from Go exchange maps in shared test assertions.
+        if (files.name === 'test.sharedMethods') {
+            contentIndentend = this.regexAll (contentIndentend, [
+                [/(func StringValue\(value any\) string \{\n)/, '$1    value = DerefScalar(value)\n'],
+                [/(func AssertCurrencyCode\([^\n]+\) \{\n)/, '$1    actualCode = DerefScalar(actualCode)\n    expectedCode = DerefScalar(expectedCode)\n'],
+                [/(func AssertValidCurrencyIdAndCode\([^\n]+\) \{\n)/, '$1    currencyId = DerefScalar(currencyId)\n'],
+                [/Assert\(\(currencyByCode\["id"\] == currencyId\),/, 'Assert(IsEqual(currencyByCode["id"], currencyId),'],
+                [/(var entryKeyVal any = exchange\.SafeValue\(entry, key\)\n    var formatKeyVal any = exchange\.SafeValue\(format, key\)\n)/, '$1    entryKeyVal = DerefScalar(entryKeyVal)\n    formatKeyVal = DerefScalar(formatKeyVal)\n'],
+            ]);
+        }
+
         const file = [
             'package base',
             // gofmt always separates the package clause from the import clause by one blank line
