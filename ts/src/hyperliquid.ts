@@ -4333,7 +4333,6 @@ export default class hyperliquid extends Exchange {
             size = Precise.stringAbs (size);
         }
         const rawUnrealizedPnl = this.safeString (entry, 'unrealizedPnl');
-        const absRawUnrealizedPnl = Precise.stringAbs (rawUnrealizedPnl);
         const marginUsed = this.safeString (entry, 'marginUsed');
         let initialMargin: Str = undefined;
         if (isIsolated) {
@@ -4341,7 +4340,7 @@ export default class hyperliquid extends Exchange {
         } else {
             initialMargin = marginUsed;
         }
-        const percentage = Precise.stringMul (Precise.stringDiv (absRawUnrealizedPnl, marginUsed), '100');
+        const percentage = Precise.stringMul (Precise.stringDiv (rawUnrealizedPnl, marginUsed), '100');
         const positionValueString = this.safeString (entry, 'positionValue');
         const markPriceString = Precise.stringDiv (positionValueString, size);
         let marginString: Str = undefined;
