@@ -367,10 +367,15 @@ function goChanTable (): Map<string, string> {
 
 const GO_MASK_RE = /"(?:[^"\\]|\\[\s\S]?)*(?:"|$)|'(?:[^'\\]|\\[\s\S]?)*(?:'|$)|`[^`]*(?:`|$)/g;
 const GO_MASK_RE_MC = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\]|\\[\s\S]?)*(?:"|$)|'(?:[^'\\]|\\[\s\S]?)*(?:'|$)|`[^`]*(?:`|$)/g;
+let GO_MASK_SPACES = ' '.repeat (256);
+function goMaskSpaces (n: number): string {
+    while (GO_MASK_SPACES.length < n) { GO_MASK_SPACES += GO_MASK_SPACES; }
+    return GO_MASK_SPACES.slice (0, n);
+}
 const goMaskCache: { key: string; mc: boolean; out: string }[] = [];
 function goMaskGoCode (content: string, maskComments = true): string {
     for (let k = 0; k < goMaskCache.length; k++) { if ((goMaskCache[k].key === content) && (goMaskCache[k].mc === maskComments)) { return goMaskCache[k].out; } }
-    const out = content.replace (maskComments ? GO_MASK_RE_MC : GO_MASK_RE, (m) => ((m.indexOf ('\n') < 0) ? ' '.repeat (m.length) : m.replace (/[^\n]/g, ' ')));
+    const out = content.replace (maskComments ? GO_MASK_RE_MC : GO_MASK_RE, (m) => ((m.indexOf ('\n') < 0) ? goMaskSpaces (m.length) : m.replace (/[^\n]/g, ' ')));
     goMaskCache.unshift ({ 'key': content, 'mc': maskComments, 'out': out });
     if (goMaskCache.length > 16) { goMaskCache.pop (); }
     return out;
@@ -420,11 +425,11 @@ function goChanSendType (expr: string, fnMasked: string, signature: string, ownC
         re = [ new RegExp ('[(,]\\s*' + name + ' ([^,)]+)'), new RegExp ('(?<![.\\w])var ' + name + ' [^\\n=]+(?= =|\\n)', 'g'), new RegExp ('(?<![.\\w])' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|,\\s*' + name + '\\s*(?:,\\s*\\w+\\s*)*:='), new RegExp ('\\bfunc\\s*\\([^)]*\\b' + name + ' '), new RegExp ('(?<![.\\w])var ' + name + ', _ = [^\\n]*\\.\\(((?:map\\[string\\]any|\\[\\]any))\\)\\n') ];
         GO_CHAN_SEND_RES.set (name, re);
     }
-    const param = re[0].exec (signature);
-    const decls = fnMasked.match (re[1]) || [];
-    const shortDecl = re[2].test (fnMasked);
-    const closureParam = re[3].test (fnMasked);
-    const commaOk = (decls.length === 0) ? re[4].exec (fnMasked) : null;
+    const param = signature.includes (name) ? re[0].exec (signature) : null;
+    const decls = fnMasked.includes ('var ' + name + ' ') ? (fnMasked.match (re[1]) || []) : [];
+    const shortDecl = fnMasked.includes (':=') ? re[2].test (fnMasked) : false;
+    const closureParam = (fnMasked.includes ('func(') || fnMasked.includes ('func (')) ? re[3].test (fnMasked) : false;
+    const commaOk = ((decls.length === 0) && fnMasked.includes (', _ =')) ? re[4].exec (fnMasked) : null;
     if ((commaOk !== null) && !param && !shortDecl && !closureParam) { return { 'type': commaOk[1] }; }
     const h145Tuple = h145g01SendTupleType (name, fnMasked);
     if ((h145Tuple !== undefined) && !param && !closureParam) { return { 'type': h145Tuple }; }
@@ -1347,24 +1352,29 @@ function goChan3EndpointSendSelfTest (ok: (c: boolean, m: string) => void, run: 
     goChan3SetReceiverStubsForTest (undefined);
 }
 
+const GO_CHAN3_HAND_DEF_RE = /^func \(this \*(\w+)\) (\w+)Async\([^\n]*\) <-chan (?:ccxt\.)?AsyncResult\[any\] \{\n(?!\tch := make\(chan (?:ccxt\.)?AsyncResult\[any\], 1\)\n\tgo this\.\w+Body\(ch)/gm;
+const GO_CHAN3_TRAMP_RE = /^func \(this \*(\w+)\) (\w+)Async\(([^\n]*)\) <-chan (?:ccxt\.)?AsyncResult\[any\] \{\n\tch := make\(chan (?:ccxt\.)?AsyncResult\[any\], 1\)\n\tgo this\.(\w+)\(ch(?:, [^\n]*)?\)\n\treturn ch\n\}\n/gm;
+const GO_CHAN3_ANY_LIT_RE = /^(?:ccxt\.)?AsyncResult\[any\]\{/;
+
 function goChan3Cores (content: string, masked: string, table: Map<string, string>, audit?: Report): GoChan3Core[] {
     const cores: GoChan3Core[] = [];
     const q = goChanQual (content);
     const returns = new Map<string, string | undefined> ();
-    const any = '(?:ccxt\\.)?AsyncResult\\[any\\]';
-    const handDef = new RegExp ('^func \\(this \\*(\\w+)\\) (\\w+)Async\\([^\\n]*\\) <-chan ' + any + ' \\{\\n(?!\\tch := make\\(chan ' + any + ', 1\\)\\n\\tgo this\\.\\w+Body\\(ch)', 'gm');
-    for (let m = handDef.exec (masked); m !== null; m = handDef.exec (masked)) {
+    const fullTable = goChan3Table ();
+    const structTypes = goChan3StructTypes ();
+    GO_CHAN3_HAND_DEF_RE.lastIndex = 0;
+    for (let m = GO_CHAN3_HAND_DEF_RE.exec (masked); m !== null; m = GO_CHAN3_HAND_DEF_RE.exec (masked)) {
         if (audit !== undefined) { audit (m[2], m[1], 'hand-shape', []); } else if (goChan3Lookup (table, m[1], m[2]) !== undefined) { throw new Error ('GOCHAN3: ' + m[1] + '.' + m[2] + 'Async is not a generated trampoline'); }
     }
-    const tramp = new RegExp ('^func \\(this \\*(\\w+)\\) (\\w+)Async\\(([^\\n]*)\\) <-chan ' + any + ' \\{\\n\\tch := make\\(chan ' + any + ', 1\\)\\n\\tgo this\\.(\\w+)\\(ch(?:, [^\\n]*)?\\)\\n\\treturn ch\\n\\}\\n', 'gm');
-    for (let m = tramp.exec (masked); m !== null; m = tramp.exec (masked)) {
+    GO_CHAN3_TRAMP_RE.lastIndex = 0;
+    for (let m = GO_CHAN3_TRAMP_RE.exec (masked); m !== null; m = GO_CHAN3_TRAMP_RE.exec (masked)) {
         const [ whole, receiver, method, , bodyName ] = m;
         const rawWant = goChan3LookupRaw (table, receiver, method);
         const want = (rawWant === undefined) ? undefined : goChan3BaseType (rawWant);
         if ((want === undefined) && (audit === undefined)) { continue; }
-        const realType = goChan3Lookup (goChan3Table (), receiver, method);
+        const realType = goChan3Lookup (fullTable, receiver, method);
         const methodReturn = (name: string) => { const k = receiver + '.' + name; if (!returns.has (k)) { returns.set (k, goChanMethodReturn (masked, receiver, name)); } return returns.get (k); };
-        const structCarrier = (realType !== undefined) && goChan3StructTypes ().has (goChan3BaseType (realType));
+        const structCarrier = (realType !== undefined) && structTypes.has (goChan3BaseType (realType));
         const types = new Set<string> ();
         const reasons: string[] = [];
         const fail = (reason: string) => { reasons.push (reason); };
@@ -1406,7 +1416,7 @@ function goChan3Cores (content: string, masked: string, table: Map<string, strin
                     if ((ft === undefined) || ((want !== undefined) && (ft !== want))) { fail ('forward-untabled:' + (/^<-\s*[\w.()]*?\.?(\w+)\(/.exec (fnMasked.substring (at, at + 200)) || [ '', '?' ])[1]); } else { types.add (ft); }
                     continue;
                 }
-                const lit = new RegExp ('^' + any + '\\{').exec (fnMasked.substring (at, at + 40));
+                const lit = GO_CHAN3_ANY_LIT_RE.exec (fnMasked.substring (at, at + 40));
                 if (lit === null) { fail ('send-shape'); continue; }
                 const open = at + lit[0].length - 1;
                 const close = goChanClose (fnMasked, open);
@@ -2173,22 +2183,33 @@ function goChan3PromiseAllRetype (masked: string, shadow: string, predictionFile
     return promiseArgs;
 }
 
+const GO_CHAN3_STRUCT_PASS_CACHE = new WeakMap<Map<string, string>, Map<boolean, { regStructs: Map<string, string>; predStructs: Map<string, string>; names: string[]; alt: string; iface: RegExp; tramp: RegExp }>> ();
 function goChan3StructPass (content: string, table: Map<string, string>): string {
     const predictionFile = /^package ccxtprediction\s*$/m.test (content);
-    const regStructs = goChan3StructEntries (table, false);
-    const predStructs = goChan3StructEntries (table, true);
-    const names = [ ...new Set ((predictionFile ? [ ...predStructs.keys () ] : [ ...regStructs.keys (), ...predStructs.keys () ]).map ((k) => k.replace (/^\w+\./, ''))) ];
+    let byPred = GO_CHAN3_STRUCT_PASS_CACHE.get (table);
+    if (byPred === undefined) { byPred = new Map (); GO_CHAN3_STRUCT_PASS_CACHE.set (table, byPred); }
+    let meta = byPred.get (predictionFile);
+    if (meta === undefined) {
+        const regStructs = goChan3StructEntries (table, false);
+        const predStructs = goChan3StructEntries (table, true);
+        const names = [ ...new Set ((predictionFile ? [ ...predStructs.keys () ] : [ ...regStructs.keys (), ...predStructs.keys () ]).map ((k) => k.replace (/^\w+\./, ''))) ];
+        const alt = names.join ('|');
+        const iface = new RegExp ('^(\\t(' + alt + ')Async\\([^\\n]*\\)) <-chan ((?:ccxt\\.)?)AsyncResult\\[map\\[string\\]any\\]$', 'gm');
+        const tramp = new RegExp ('^func \\(this \\*(\\w+)\\) (' + alt + ')Async\\([^\\n]*\\) <-chan (?:ccxt\\.)?AsyncResult\\[map\\[string\\]any\\] \\{\\n\\tch := make\\(chan (?:ccxt\\.)?AsyncResult\\[map\\[string\\]any\\], 1\\)\\n\\tgo this\\.(\\w+)\\(ch(?:, [^\\n]*)?\\)\\n\\treturn ch\\n\\}\\n', 'gm');
+        meta = { regStructs, predStructs, names, alt, iface, tramp };
+        byPred.set (predictionFile, meta);
+    }
+    const { regStructs, predStructs, names, alt, iface, tramp } = meta;
     if (!names.length || !names.some ((n) => content.includes (n + 'Async('))) { return content; }
     const q = goChanQual (content);
-    const alt = names.join ('|');
     const masked = goMaskGoCode (content);
     const edits: Edit[] = [];
     const fresh = goChan3FreshFactory (content, masked);
-    const iface = new RegExp ('^(\\t(' + alt + ')Async\\([^\\n]*\\)) <-chan ((?:ccxt\\.)?)AsyncResult\\[map\\[string\\]any\\]$', 'gm');
+    iface.lastIndex = 0;
     goChan3IfaceEdits (masked, iface, regStructs, predStructs, edits, (st, q0) => goChan3StructQual (st, q0));
     const coreBodies: [ number, number, string ][] = [];
     const sameTBlocks: [ number, number ][] = [];
-    const tramp = new RegExp ('^func \\(this \\*(\\w+)\\) (' + alt + ')Async\\([^\\n]*\\) <-chan (?:ccxt\\.)?AsyncResult\\[map\\[string\\]any\\] \\{\\n\\tch := make\\(chan (?:ccxt\\.)?AsyncResult\\[map\\[string\\]any\\], 1\\)\\n\\tgo this\\.(\\w+)\\(ch(?:, [^\\n]*)?\\)\\n\\treturn ch\\n\\}\\n', 'gm');
+    tramp.lastIndex = 0;
     for (let m = tramp.exec (masked); m !== null; m = tramp.exec (masked)) {
         const [ whole, receiver, method, bodyName ] = m;
         const coreStructs = (predictionFile || (receiver === 'PredictionExchange')) ? predStructs : regStructs;
@@ -2422,24 +2443,35 @@ function goChan3StructListEntries (table: Map<string, string>, predScope = false
     return goChan3FamilyEntries (table, predScope, goChan3ListElem, (e) => e, (e) => (e === 'map[string]any') || (e === 'string'));
 }
 
+const GO_CHAN3_STRUCT_LIST_PASS_CACHE = new WeakMap<Map<string, string>, Map<boolean, { regLists: Map<string, string>; predLists: Map<string, string>; names: string[]; alt: string; iface: RegExp; tramp: RegExp }>> ();
 function goChan3StructListPass (content: string, table: Map<string, string>): string {
     const predictionFile = /^package ccxtprediction\s*$/m.test (content);
-    const regLists = goChan3StructListEntries (table, false);
-    const predLists = goChan3StructListEntries (table, true);
-    const names = [ ...new Set ((predictionFile ? [ ...predLists.keys () ] : [ ...regLists.keys (), ...predLists.keys () ]).map ((k) => k.replace (/^\w+\./, ''))) ];
+    let byPred = GO_CHAN3_STRUCT_LIST_PASS_CACHE.get (table);
+    if (byPred === undefined) { byPred = new Map (); GO_CHAN3_STRUCT_LIST_PASS_CACHE.set (table, byPred); }
+    let meta = byPred.get (predictionFile);
+    if (meta === undefined) {
+        const regLists = goChan3StructListEntries (table, false);
+        const predLists = goChan3StructListEntries (table, true);
+        const names = [ ...new Set ((predictionFile ? [ ...predLists.keys () ] : [ ...regLists.keys (), ...predLists.keys () ]).map ((k) => k.replace (/^\w+\./, ''))) ];
+        const alt = names.join ('|');
+        const iface = new RegExp ('^(\\t(' + alt + ')Async\\([^\\n]*\\)) <-chan ((?:ccxt\\.)?)AsyncResult\\[\\[\\]any\\]$', 'gm');
+        const tramp = new RegExp ('^func \\(this \\*(\\w+)\\) (' + alt + ')Async\\([^\\n]*\\) <-chan (?:ccxt\\.)?AsyncResult\\[\\[\\]any\\] \\{\\n\\tch := make\\(chan (?:ccxt\\.)?AsyncResult\\[\\[\\]any\\], 1\\)\\n\\tgo this\\.(\\w+)\\(ch(?:, [^\\n]*)?\\)\\n\\treturn ch\\n\\}\\n', 'gm');
+        meta = { regLists, predLists, names, alt, iface, tramp };
+        byPred.set (predictionFile, meta);
+    }
+    const { regLists, predLists, names, alt, iface, tramp } = meta;
     if (!names.length || !names.some ((n) => content.includes (n + 'Async'))) { return content; }
     const q = goChanQual (content);
-    const alt = names.join ('|');
     const masked = goMaskGoCode (content);
     const edits: Edit[] = [];
     const fresh = goChan3FreshFactory (content, masked);
     const qt = (T: string) => ((T === 'map[string]any') || (T === 'string')) ? ('[]' + T) : ('[]' + q + T);
     const helper = (T: string) => GO_CHAN3_STRUCT_LISTS[T];
     const bindOf = (at: number, name: string) => goChan3BindMethod (masked, at, name);
-    const iface = new RegExp ('^(\\t(' + alt + ')Async\\([^\\n]*\\)) <-chan ((?:ccxt\\.)?)AsyncResult\\[\\[\\]any\\]$', 'gm');
+    iface.lastIndex = 0;
     goChan3IfaceEdits (masked, iface, regLists, predLists, edits, (lt, q0) => '[]' + (((lt === 'map[string]any') || (lt === 'string')) ? lt : (q0 + lt)));
     const coreBodies: [ number, number, string ][] = [];
-    const tramp = new RegExp ('^func \\(this \\*(\\w+)\\) (' + alt + ')Async\\([^\\n]*\\) <-chan (?:ccxt\\.)?AsyncResult\\[\\[\\]any\\] \\{\\n\\tch := make\\(chan (?:ccxt\\.)?AsyncResult\\[\\[\\]any\\], 1\\)\\n\\tgo this\\.(\\w+)\\(ch(?:, [^\\n]*)?\\)\\n\\treturn ch\\n\\}\\n', 'gm');
+    tramp.lastIndex = 0;
     for (let m = tramp.exec (masked); m !== null; m = tramp.exec (masked)) {
         const [ whole, receiver, method, bodyName ] = m;
         const coreLists = (predictionFile || (receiver === 'PredictionExchange')) ? predLists : regLists;
@@ -3304,7 +3336,7 @@ function goCountFrameArgs (rest: string, open: number): number {
     return (seen || entries > 0) ? entries + 1 : 0;
 }
 
-function goLayoutLineContexts (lines: string[]): { 'inBody': boolean[], 'depths': number[] } {
+function goLayoutLineContexts (lines: string[], joinedContent?: string): { 'inBody': boolean[], 'depths': number[] } {
     const result: boolean[] = [];
     const depths: number[] = [];
     const stack: string[] = [];
@@ -3313,66 +3345,88 @@ function goLayoutLineContexts (lines: string[]): { 'inBody': boolean[], 'depths'
     let lastSignificant = '';
     let lastWord = '';
     let continued = false;
-    const joined = lines.join ('\n');
-    const lineStart: number[] = [];
+    const joined = joinedContent ?? lines.join ('\n');
+    const lineStart: number[] = new Array (lines.length);
     let at = 0;
-    for (const line of lines) {
-        lineStart.push (at);
-        at += line.length + 1;
+    for (let ln = 0; ln < lines.length; ln++) {
+        lineStart[ln] = at;
+        at += lines[ln].length + 1;
     }
     for (let ln = 0; ln < lines.length; ln++) {
         const line = lines[ln];
+        const lineLen = line.length;
         const top = stack[stack.length - 1];
         result.push (!inRaw && !inBlockComment && !continued && top === '{');
         let open = 0;
         let top2 = stack.length - 1;
-        if ((top2 >= 0) && (stack[top2] === '{') && line.trimStart ().startsWith ('}')) { top2 -= 1; }
+        if ((top2 >= 0) && (stack[top2] === '{')) {
+            let ws = 0;
+            while ((ws < lineLen) && ((line.charCodeAt (ws) === 32) || (line.charCodeAt (ws) === 9))) { ws++; }
+            if ((ws < lineLen) && (line.charCodeAt (ws) === 125)) { top2 -= 1; }
+        }
         for (let s = top2; s >= 0; s--) {
             if (stack[s] === '{' || stack[s] === 'T') { break; }
             if (stack[s] !== 'g') { open += 1; }
         }
         depths.push (open);
         const startedInside = inRaw || inBlockComment;
-        for (let i = 0; i < line.length; i++) {
-            const c = line[i];
+        for (let i = 0; i < lineLen; i++) {
+            const cc = line.charCodeAt (i);
             if (inRaw) {
-                if (c === '`') { inRaw = false; }
+                if (cc === 96) { inRaw = false; }
                 continue;
             }
             if (inBlockComment) {
-                if (c === '*' && line[i + 1] === '/') { inBlockComment = false; i += 1; }
+                if (cc === 42 && line.charCodeAt (i + 1) === 47) { inBlockComment = false; i += 1; }
                 continue;
             }
-            if (c === '/' && line[i + 1] === '/') { break; }
-            if (c === '/' && line[i + 1] === '*') {
-                inBlockComment = true;
-                i += 1;
-                continue;
+            if (cc === 47) {
+                const ncc = line.charCodeAt (i + 1);
+                if (ncc === 47) { break; }
+                if (ncc === 42) {
+                    inBlockComment = true;
+                    i += 1;
+                    continue;
+                }
             }
-            if (c === '`') { inRaw = true; continue; }
-            if (c === '"' || c === '\'') {
+            if (cc === 96) { inRaw = true; continue; }
+            if (cc === 34 || cc === 39) {
                 let j = i + 1;
-                while (j < line.length && line[j] !== c) { j += (line[j] === '\\') ? 2 : 1; }
+                while (j < lineLen && line.charCodeAt (j) !== cc) { j += (line.charCodeAt (j) === 92) ? 2 : 1; }
                 i = j;
-                lastSignificant = c;
+                lastSignificant = (cc === 34) ? '"' : '\'';
                 continue;
             }
-            if (c === '(' || c === '[') {
-                let adds = (c === '[');
-                if (c === '(') {
-                    const isCall = (i > 0) && /[A-Za-z0-9_)\]}"'`]/.test (line.slice (0, i).replace (/[ \t]+$/, '').slice (-1));
+            if (cc === 40 || cc === 91) {
+                let adds = (cc === 91);
+                if (cc === 40) {
+                    let k = i - 1;
+                    while ((k >= 0) && ((line.charCodeAt (k) === 32) || (line.charCodeAt (k) === 9))) { k--; }
+                    const pk = (k >= 0) ? line.charCodeAt (k) : 0;
+                    const isCall = (k >= 0) && ((pk >= 65 && pk <= 90) || (pk >= 97 && pk <= 122) || (pk >= 48 && pk <= 57) || pk === 95 || pk === 41 || pk === 93 || pk === 125 || pk === 34 || pk === 39 || pk === 96);
                     adds = isCall && (goCountFrameArgs (joined, lineStart[ln] + i) > 1);
                 }
-                stack.push (adds ? c : 'g');
-            } else if (c === '{') { stack.push ((lastWord === 'struct' || lastWord === 'interface') ? 'T' : '{'); } else if (c === ')' || c === ']' || c === '}') { stack.pop (); }
-            if (c !== ' ' && c !== '\t') {
-                lastSignificant = c;
-                const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec (line.slice (i));
-                if (word !== null && (i === 0 || !/[A-Za-z0-9_]/.test (line[i - 1]))) {
-                    lastWord = word[0];
-                    i += word[0].length - 1;
-                    lastSignificant = 'a';
-                } else if (c !== '{') { lastWord = ''; }
+                stack.push (adds ? ((cc === 40) ? '(' : '[') : 'g');
+            } else if (cc === 123) { stack.push ((lastWord === 'struct' || lastWord === 'interface') ? 'T' : '{'); } else if (cc === 41 || cc === 93 || cc === 125) { stack.pop (); }
+            if (cc !== 32 && cc !== 9) {
+                if ((cc >= 65 && cc <= 90) || (cc >= 97 && cc <= 122) || cc === 95) {
+                    const prev = (i > 0) ? line.charCodeAt (i - 1) : 0;
+                    const prevWord = (prev >= 65 && prev <= 90) || (prev >= 97 && prev <= 122) || (prev >= 48 && prev <= 57) || prev === 95;
+                    if (!prevWord) {
+                        let j = i + 1;
+                        while (j < lineLen) {
+                            const jc = line.charCodeAt (j);
+                            if (!((jc >= 65 && jc <= 90) || (jc >= 97 && jc <= 122) || (jc >= 48 && jc <= 57) || jc === 95)) { break; }
+                            j++;
+                        }
+                        lastWord = line.slice (i, j);
+                        i = j - 1;
+                        lastSignificant = 'a';
+                        continue;
+                    }
+                }
+                lastSignificant = line[i];
+                if (cc !== 123) { lastWord = ''; }
             }
         }
         const elementComma = (lastSignificant === ',') && (stack[stack.length - 1] === '{');
@@ -3383,7 +3437,7 @@ function goLayoutLineContexts (lines: string[]): { 'inBody': boolean[], 'depths'
 
 function goGofmtBinarySpacing (content: string): string {
     const lines = content.split ('\n');
-    const ctx = goLayoutLineContexts (lines);
+    const ctx = goLayoutLineContexts (lines, content);
     for (let l = 0; l < lines.length; l++) {
         const line = lines[l];
         const maybeLitCall = !ctx.inBody[l] && line.trimStart ().startsWith ('}(');
@@ -6749,13 +6803,18 @@ function resolveGofmt (): string | null {
 }
 
 function goTextBlocks (maskedLines: string[]): any {
-    const depth: number[] = [];
+    const n = maskedLines.length;
+    const depth: number[] = new Array (n + 1);
     let current = 0;
-    for (const line of maskedLines) {
-        depth.push (current);
-        current += (line.split ('{').length - 1) - (line.split ('}').length - 1);
+    for (let k = 0; k < n; k++) {
+        depth[k] = current;
+        const line = maskedLines[k];
+        for (let i = 0; i < line.length; i++) {
+            const cc = line.charCodeAt (i);
+            if (cc === 123) { current++; } else if (cc === 125) { current--; }
+        }
     }
-    depth.push (current);
+    depth[n] = current;
     const blocks: any[] = [];
     const stack: any[] = [];
     for (let k = 0; k < maskedLines.length; k++) {
@@ -6881,13 +6940,30 @@ function goAccessInsideNilGuard (masked: string[], k: number, name: string): boo
     return false;
 }
 
+const goRewriteEachFuncCache: { content: string; lines: string[]; masked: string[]; funcs: Array<[number, number]> }[] = [];
 function goRewriteEachFunc (content: string, applies: boolean, rewrite: (lines: string[], masked: string[], start: number, end: number) => void): string {
     if (!applies) { return content; }
-    const lines = content.split ('\n');
-    const snapshot = lines.slice ();
-    const masked = goMaskGoCode (content).split ('\n');
-    let start = -1;
-    for (let k = 0; k < lines.length; k++) { if (lines[k].startsWith ('func ')) { start = k; } else if ((start >= 0) && (lines[k] === '}')) { rewrite (lines, masked, start, k); start = -1; } }
+    let entry: { content: string; lines: string[]; masked: string[]; funcs: Array<[number, number]> } | undefined = undefined;
+    for (let c = 0; c < goRewriteEachFuncCache.length; c++) {
+        if (goRewriteEachFuncCache[c].content === content) { entry = goRewriteEachFuncCache[c]; break; }
+    }
+    if (entry === undefined) {
+        const baseLines = content.split ('\n');
+        const baseMasked = goMaskGoCode (content).split ('\n');
+        const funcs: Array<[number, number]> = [];
+        let start = -1;
+        for (let k = 0; k < baseLines.length; k++) {
+            if (baseLines[k].startsWith ('func ')) { start = k; } else if ((start >= 0) && (baseLines[k] === '}')) { funcs.push ([ start, k ]); start = -1; }
+        }
+        entry = { content, 'lines': baseLines, 'masked': baseMasked, funcs };
+        goRewriteEachFuncCache.unshift (entry);
+        if (goRewriteEachFuncCache.length > 4) { goRewriteEachFuncCache.pop (); }
+    }
+    const snapshot = entry.lines;
+    const lines = snapshot.slice ();
+    const masked = entry.masked.slice ();
+    const funcs = entry.funcs;
+    for (let f = 0; f < funcs.length; f++) { rewrite (lines, masked, funcs[f][0], funcs[f][1]); }
     for (let k = 0; k < lines.length; k++) { if (lines[k] !== snapshot[k]) { return lines.join ('\n'); } }
     return content;
 }
@@ -8241,8 +8317,11 @@ function goGofmtSplicedText (content: string): string {
 
 function goGofmtLevelOneSums (content: string): string {
     const lines = content.split ('\n');
+    let changed = false;
     for (let l = 0; l < lines.length; l++) {
-        const statement = /^(\t*[A-Za-z_][A-Za-z0-9_.]* (?:[-+|^]?=|:=) )(.+)$/.exec (lines[l]);
+        const line = lines[l];
+        if (line.indexOf ('=') < 0) { continue; }
+        const statement = /^(\t*[A-Za-z_][A-Za-z0-9_.]* (?:[-+|^]?=|:=) )(.+)$/.exec (line);
         if (statement === null) { continue; }
         let rhs = statement[2];
         let head = statement[1];
@@ -8255,9 +8334,9 @@ function goGofmtLevelOneSums (content: string): string {
             rhs = rhs.slice (open + 1, rhs.length - 1);
         }
         const widened = goWidenLevelFourChainText (rhs);
-        if (widened !== null) { lines[l] = head + widened + tail; }
+        if (widened !== null) { lines[l] = head + widened + tail; changed = true; }
     }
-    return lines.join ('\n');
+    return changed ? lines.join ('\n') : content;
 }
 
 function goMatchingCloseText (text: string, open: number, brackets = '([{)]}'): number {
@@ -8427,35 +8506,40 @@ function goControlClauseClose (content: string, open: number): number {
 }
 
 function goGofmtSliceColons (content: string): string {
+    if ((content.indexOf (':') < 0) || (content.indexOf ('[') < 0)) { return content; }
     const fixes: { 'start': number, 'end': number, 'text': string }[] = [];
-    const stack: { 'open': number, 'level': number }[] = [];
+    const openStack: number[] = [];
+    const levelStack: number[] = [];
     let level = 1;
     let i = 0;
-    while (i < content.length) {
-        const char = content[i];
-        if (char === '"' || char === '\'' || char === '`') { i = goSkipLiteralText (content, i) + 1; continue; }
-        if (char === '/' && (content[i + 1] === '/' || content[i + 1] === '*')) { i = goSkipCommentText (content, i) + 1; continue; }
-        if (char === '(' || char === '[' || char === '{') {
-            stack.push ({ 'open': i + 1, 'level': level });
-            if (char === '{') { level = 1; } else if (char === '[') { level += 1; } else if (goIsCallParenText (content, i)) { if (goCountFrameArgsText (content, i) > 1) { level += 1; } } else if (level > 1) { level -= 1; }
+    const len = content.length;
+    while (i < len) {
+        const cc = content.charCodeAt (i);
+        if (cc === 34 || cc === 39 || cc === 96) { i = goSkipLiteralText (content, i) + 1; continue; }
+        if (cc === 47 && (content.charCodeAt (i + 1) === 47 || content.charCodeAt (i + 1) === 42)) { i = goSkipCommentText (content, i) + 1; continue; }
+        if (cc === 40 || cc === 91 || cc === 123) {
+            openStack.push (i + 1);
+            levelStack.push (level);
+            if (cc === 123) { level = 1; } else if (cc === 91) { level += 1; } else if (goIsCallParenText (content, i)) { if (goCountFrameArgsText (content, i) > 1) { level += 1; } } else if (level > 1) { level -= 1; }
             i += 1;
             continue;
         }
-        if (char === ')' || char === ']' || char === '}') {
-            const frame = stack.pop ();
-            if (frame !== undefined) {
-                if (char === ']') {
-                    const fix = goSliceColonFix (content, frame.open, i, frame.level);
+        if (cc === 41 || cc === 93 || cc === 125) {
+            if (openStack.length > 0) {
+                const openPos = openStack.pop ()!;
+                const prevLevel = levelStack.pop ()!;
+                if (cc === 93) {
+                    const fix = goSliceColonFix (content, openPos, i, prevLevel);
                     if (fix !== null) { fixes.push (fix); }
                 }
-                level = frame.level;
+                level = prevLevel;
             }
             i += 1;
             continue;
         }
         i += 1;
     }
-    return goApplyTextFixes (content, fixes);
+    return fixes.length > 0 ? goApplyTextFixes (content, fixes) : content;
 }
 
 function goApplyTextFixes (content: string, fixes: { 'start': number, 'end': number, 'text': string }[]): string {
@@ -12699,10 +12783,21 @@ function goUntilReceiverNeverNil (masked: string[], start: number, k: number, ma
 
 // ==== native ObjectKeys / Remove on proven map[string]any locals ====
 function goNativeKeysAndRemove (content: string): string {
-    return goRewriteEachFunc (content, /\b(?:ObjectKeys|Remove)\(/.test (content), (lines, masked, start, end) => {
+    if (content.indexOf ('ObjectKeys(') < 0) { return content; }
+    return goRewriteEachFunc (content, true, (lines, masked, start, end) => {
+        let hasKeys = false;
+        for (let k = start + 1; k < end; k++) {
+            if (masked[k].indexOf ('ObjectKeys(') >= 0) { hasKeys = true; break; }
+        }
+        if (!hasKeys) { return; }
         goKeysReceiverMapJoin (lines, masked, start, end);
         const { maskedFunc, typeAt } = goFuncTypeAt (lines, masked, start, end);
-        for (let k = start + 1; k < end; k++) { lines[k] = goNativeKeysRewriteLine (lines[k], masked[k], k, maskedFunc, typeAt).join ('\n'); }
+        for (let k = start + 1; k < end; k++) {
+            if (masked[k].indexOf ('ObjectKeys(') >= 0) {
+                const rewritten = goNativeKeysRewriteLine (lines[k], masked[k], k, maskedFunc, typeAt);
+                if ((rewritten.length !== 1) || (rewritten[0] !== lines[k])) { lines[k] = rewritten.join ('\n'); }
+            }
+        }
     });
 }
 

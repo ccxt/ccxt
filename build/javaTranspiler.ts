@@ -14,14 +14,13 @@ import Piscina from 'piscina';
 import os from 'os';
 import { execFileSync } from 'child_process';
 import { isMainEntry, filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
-import { ts } from './csharp-local-types.js';
 import {
+    ts, isTsIndexSource, readTsIndexSource,
     installJavaLocalTypeStages, elementAccessHasStringElements, JAVA_STRING_RETURN_METHODS, javaVenueAsyncReturnTable, javaIsTypedMapDto, nativeJavaLongLimitLocals, javaBooleanLocalWrite, resetJavaVenueIndexes,
     javaVenueTupleCoreProven, javaVenueFileAsyncReturns, javaVenueDtoListInfo, nativeJavaEqualTruthy, nativeJavaParamCompare, nativeJavaTypedArithmetic, nativeJavaPrimitiveArithmetic, nativeJavaNumericLocalsRetype,
     nativeJavaSumLongLocals, nativeJavaIntegralMultiplySubtract, nativeJavaNumberDivModNeg, nativeJavaInlineDivModNeg, nativeJavaLongBoxLocals, nativeJavaH143J05SumNumberLocals, javaCoreBaseTierSpellings, javaBaseMapCallReturnTable,
-    javaTsSrcTree, javaCachedSourceFile, javaRepoAstBundle, javaVenueAsyncReturnSnapshot,
+    javaTsSrcTree, javaCachedSourceFile, javaRepoAstBundle, javaVenueAsyncReturnSnapshot, javaFastScanClassMethods,
 } from './java-local-types.js';
-import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
 import { ZERO_REQUIRED_TYPED_WHITELIST } from "./generateJavaWrappers.js";
 import { typeCoreReturns, typedReturnTable, JAVA_ASYNC_SUPPLIER, JAVA_ASYNC_SUPPLIER_IMPORT, isAsyncLambdaClose, javaTypedCoreDirectReturnSelfTest } from "./javaTypedCore.js";
 import { applyJavaImports, shortenJavaReferences, ensureJavaImports } from "./javaUtilImports.js";
@@ -714,7 +713,7 @@ function javaPrintedExpressionType (printer: any, emittedStringLocals: WeakSet<a
 let javaRepoMethodIndex: any;
 function javaRepoMethodUsesIndex (): any {
     if (javaRepoMethodIndex !== undefined) { return javaRepoMethodIndex; }
-    const { declared, mentioned, asyncVoid, calls, declaredIn, key } = javaRepoAstBundle ().repo;
+    const { declared, mentioned, asyncVoid, calls, thisCallFiles, propCallsByName, declaredIn, key } = javaRepoAstBundle ().repo;
     let handWritten: string | undefined;
     let handWrittenCalls: Set<string> | undefined;
     try {
@@ -727,7 +726,7 @@ function javaRepoMethodUsesIndex (): any {
         handWritten = undefined; // no Java tree to consult: the proof stays withheld
         handWrittenCalls = undefined;
     }
-    javaRepoMethodIndex = { declared, mentioned, asyncVoid, calls, handWritten, handWrittenCalls, key, declaredIn };
+    javaRepoMethodIndex = { declared, mentioned, asyncVoid, calls, thisCallFiles, propCallsByName, handWritten, handWrittenCalls, key, declaredIn };
     return javaRepoMethodIndex;
 }
 let javaDeclarationIndex: Map<string, string[][] | undefined> | undefined;
@@ -749,10 +748,31 @@ function javaDeclarationsIndex (): Map<string, string[][] | undefined> {
             const full = path.join (dir, entry.name);
             if (entry.isDirectory ()) { visit (full); continue; }
             if (!entry.name.endsWith ('.java') || /[\\/]io[\\/]github[\\/]ccxt[\\/]exchanges[\\/]/.test (full)) { continue; }
-            for (const line of fs.readFileSync (full, 'utf8').split ('// METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT')[0].split ('\n')) {
-                if (line.length > 400 || !line.includes ('(')) { continue; }
-                // interface members may carry no modifier: a typed head ending the line counts too
-                const m = head.exec (line) ?? bare.exec (line);
+            const headSrc = fs.readFileSync (full, 'utf8');
+            const delimIdx = headSrc.indexOf ('// METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT');
+            const headPart = delimIdx >= 0 ? headSrc.slice (0, delimIdx) : headSrc;
+            for (const line of headPart.split ('\n')) {
+                const len = line.length;
+                if (len > 400 || len === 0) { continue; }
+                const parenIdx = line.indexOf ('(');
+                if (parenIdx < 0) { continue; }
+                let s = 0;
+                while (s < len && (line.charCodeAt (s) === 32 || line.charCodeAt (s) === 9)) { s++; }
+                if (s >= len) { continue; }
+                const c0 = line.charCodeAt (s);
+                if (c0 === 47 || c0 === 42 || c0 === 125 || c0 === 123 || c0 === 64 || c0 === 34 || c0 === 39) { continue; }
+                let m: RegExpExecArray | null = null;
+                if (c0 === 112 || c0 === 115 || c0 === 102 || c0 === 97 || c0 === 100) { m = head.exec (line); }
+                if (m === null) {
+                    let e = len - 1;
+                    while (e >= s && (line.charCodeAt (e) === 32 || line.charCodeAt (e) === 9 || line.charCodeAt (e) === 13)) { e--; }
+                    const last = line.charCodeAt (e);
+                    if ((last === 123 || last === 59) && line.indexOf (')', parenIdx + 1) >= 0) {
+                        let hasSpaceBeforeParen = false;
+                        for (let k = s; k < parenIdx; k++) { const cc = line.charCodeAt (k); if (cc === 32 || cc === 9) { hasSpaceBeforeParen = true; break; } }
+                        if (hasSpaceBeforeParen) { m = bare.exec (line); }
+                    }
+                }
                 if (m === null || /\s=\s/.test (line.slice (0, m.index + m[0].indexOf ('(')))) { continue; }
                 const name = m[2];
                 if (index.has (name) && index.get (name) === undefined) { continue; }
@@ -783,8 +803,29 @@ function javaAddPrintedDeclarations (index: Map<string, string[][] | undefined>)
     for (const item of javaTsSrcTree ().entries) {
         if (item.noOverloads) { continue; }
         const full = item.full;
-        const source: any = javaCachedSourceFile (full, item.text);
         const inBase = /[\\/]ts[\\/]src[\\/]base[\\/]/.test (full);
+        const fast = javaFastScanClassMethods (item.text);
+        if (fast !== null) {
+            for (let i = 0; i < fast.length; i++) {
+                const { name, isOverride, hasRest, rawTypes } = fast[i];
+                if (inBase && handWritten.has (name) && (index.get (name)?.some ((t) => t.length === rawTypes.length) ?? true)) {
+                    // a base method Java declares by hand is not printed
+                } else if (isOverride) {
+                    // an override keeps its ancestor's printed Java parameter types
+                } else if (index.has (name) && index.get (name) === undefined) {
+                    // unknown stays unknown
+                } else if (hasRest) {
+                    index.set (name, undefined);
+                } else {
+                    const types = rawTypes.map (javaPrintedTypeOfTs);
+                    const list = index.get (name) ?? [];
+                    if (!list.some ((t) => t.join (',') === types.join (','))) { list.push (types); }
+                    index.set (name, list);
+                }
+            }
+            continue;
+        }
+        const source: any = javaCachedSourceFile (full, item.text);
         // top-level class members only: walking every method body materializes the whole ts/src AST
         const visit = (n: any) => {
             if (ts.isMethodDeclaration (n) && n.body !== undefined && n.name !== undefined && ts.isIdentifier (n.name)) {
@@ -822,23 +863,74 @@ export function installJavaRepoMethodUses (transpiler: any): void {
     if (!printer || printer._javaRepoMethodUsesInstalled) { return; }
     printer._javaRepoMethodUsesInstalled = true;
     printer.javaDeclarationsOf = (name: string) => javaDeclarationsIndex ().get (name);
+    const callsByNameOwn = new Map<string, any[]> ();
+    const foreignByName = new Map<string, number> ();
     printer.javaRepoMethodUses = (name: string, ownFile: string) => {
         const index = javaRepoMethodUsesIndex ();
         if (index.handWritten === undefined) { return undefined; }
         const own = index.key (ownFile);
-        const allCalls = index.calls.get (name);
         const declFiles = index.declaredIn.get (name);
-        const calls: any[] = [];
-        let foreignCalls = 0;
-        if (allCalls !== undefined) { for (let i = 0; i < allCalls.length; i++) { const call = allCalls[i]; if (call.file !== own) { calls.push (call.args); } if (!(declFiles?.has (call.file))) { foreignCalls++; } } }
+        const callKey = name + '\0' + own;
+        const ensureCalls = () => {
+            let computedCalls = callsByNameOwn.get (callKey);
+            if (computedCalls !== undefined) { return computedCalls; }
+            computedCalls = [];
+            const candFiles = index.thisCallFiles?.get (name);
+            if (candFiles !== undefined) {
+                for (const item of candFiles) {
+                    const resolvedKey = index.key (item.full);
+                    if (resolvedKey === own) { continue; }
+                    const sf = javaCachedSourceFile (item.full, item.text);
+                    for (const call of index.propCallsByName (sf, name)) {
+                        if (call.expression.expression.kind === ts.SyntaxKind.ThisKeyword) {
+                            computedCalls.push ([ ...call.arguments ]);
+                        }
+                    }
+                }
+            } else {
+                const allCalls = index.calls.get (name);
+                if (allCalls !== undefined) {
+                    for (let i = 0; i < allCalls.length; i++) {
+                        if (allCalls[i].file !== own) { computedCalls.push (allCalls[i].args); }
+                    }
+                }
+            }
+            callsByNameOwn.set (callKey, computedCalls);
+            return computedCalls;
+        };
+        const ensureForeign = () => {
+            let computedForeign = foreignByName.get (name);
+            if (computedForeign !== undefined) { return computedForeign; }
+            computedForeign = 0;
+            const candFiles = index.thisCallFiles?.get (name);
+            if (candFiles !== undefined) {
+                for (const item of candFiles) {
+                    const resolvedKey = index.key (item.full);
+                    if (declFiles?.has (resolvedKey)) { continue; }
+                    const sf = javaCachedSourceFile (item.full, item.text);
+                    for (const call of index.propCallsByName (sf, name)) {
+                        if (call.expression.expression.kind === ts.SyntaxKind.ThisKeyword) { computedForeign++; }
+                    }
+                }
+            } else {
+                const allCalls = index.calls.get (name);
+                if (allCalls !== undefined) {
+                    for (let i = 0; i < allCalls.length; i++) {
+                        if (!(declFiles?.has (allCalls[i].file))) { computedForeign++; }
+                    }
+                }
+            }
+            foreignByName.set (name, computedForeign);
+            return computedForeign;
+        };
         return {
             declared: index.declared.get (name) ?? 0,
             mentions: index.mentioned.has (name) ? 1 : 0,
             handWritten: index.handWrittenCalls ? index.handWrittenCalls.has (name) : new RegExp (`\\b${name}\\s*\\(`).test (index.handWritten),
             asyncVoid: index.asyncVoid.get (name) === true,
-            calls,
+            get calls () { return ensureCalls (); },
             // calls from files that do not declare the name themselves (a venue-private method's foreign callers)
-            foreignCalls,
+            get foreignCalls () { return ensureForeign (); },
         };
     };
 }
