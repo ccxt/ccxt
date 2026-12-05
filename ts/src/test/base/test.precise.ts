@@ -166,6 +166,10 @@ function testPrecise () {
     assert (Precise.stringDiv ('-10', '4') === '-2.5');
     assert (Precise.stringDiv ('1', '3', 5) === '0.33333');
     assert (Precise.stringDiv ('-1', '3', 5) === '-0.33333');
+    assert (Precise.stringDiv ('-1.5', '1', 0) === '-1');
+    assert (Precise.stringDiv ('-0.129', '1', 2) === '-0.12');
+    assert (Precise.stringDiv ('-0.129', '-1', 2) === '0.12');
+    assert (Precise.stringDiv ('-1.0000000000000000001', '1', 18) === '-1');
     assert (Precise.stringDiv ('1', '7', 25) === '0.1428571428571428571428571');
     // negative distance (more decimals than precision) truncates to zero
     assert (Precise.stringDiv ('0.00000000000000000000000000001', '1') === '0');

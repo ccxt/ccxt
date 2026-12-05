@@ -122,7 +122,7 @@ export default class xt extends xtRest {
                     //        "mc": "SUCCESS",
                     //        "ma": [],
                     //        "result": {
-                    //            "token": "eyJhbqGciOiJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoiYXV0aCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.h3zJlJBQrK2x1HvUxsKivnn6PlSrSDXXXJ7WqHAYSrN2CG5XPTKc4zKnTVoYFbg6fTS0u1fT8wH7wXqcLWXX71vm0YuP8PCvdPAkUIq4-HyzltbPr5uDYd0UByx0FPQtq1exvsQGe7evXQuDXx3SEJXxEqUbq_DNlXPTq_JyScI",
+                    //            "accessToken": "eyJhbqGciOiJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoiYXV0aCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.h3zJlJBQrK2x1HvUxsKivnn6PlSrSDXXXJ7WqHAYSrN2CG5XPTKc4zKnTVoYFbg6fTS0u1fT8wH7wXqcLWXX71vm0YuP8PCvdPAkUIq4-HyzltbPr5uDYd0UByx0FPQtq1exvsQGe7evXQuDXx3SEJXxEqUbq_DNlXPTq_JyScI",
                     //            "refreshToken": "eyJhbGciOiqJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoicmVmcmVzaCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.Fs3YVm5YrEOzzYOSQYETSmt9iwxUHBovh2u73liv1hLUec683WGfktA_s28gMk4NCpZKFeQWFii623FvdfNoteXR0v1yZ2519uNvNndtuZICDdv3BQ4wzW1wIHZa1skxFfqvsDnGdXpjqu9UFSbtHwxprxeYfnxChNk4ssei430"
                     //        }
                     //    }
@@ -878,14 +878,14 @@ export default class xt extends xtRest {
         //        "topic": "ticker",
         //        "event": "ticker@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",  // trading pair
+        //            "s": "btc_usdt",   // trading pair
         //            "o": "49000",      // opening price
         //            "c": "50000",      // closing price
         //            "h": "0.1",        // highest price
         //            "l": "0.1",        // lowest price
         //            "a": "0.1",        // volume
         //            "v": "0.1",        // turnover
-        //            "ch": "0.21",      // quote change
+        //            "r": "-0.0136",    // price change rate
         //            "t": 123124124     // timestamp
         //       }
         //    }
@@ -896,14 +896,14 @@ export default class xt extends xtRest {
         //        "topic": "agg_ticker",
         //        "event": "agg_ticker@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",          // trading pair
+        //            "s": "btc_usdt",           // trading pair
         //            "o": "49000",              // opening price
         //            "c": "50000",              // closing price
         //            "h": "0.1",                // highest price
         //            "l": "0.1",                // lowest price
         //            "a": "0.1",                // volume
         //            "v": "0.1",                // turnover
-        //            "ch": "0.21",              // quote change
+        //            "r": "-0.0136",            // price change rate
         //            "i": "0.21" ,              // index price
         //            "m": "0.21",               // mark price
         //            "bp": "0.21",              // bid price
@@ -966,14 +966,14 @@ export default class xt extends xtRest {
         //        "event": "tickers",
         //        "data": [
         //            {
-        //                "s": "btc_index",  // trading pair
+        //                "s": "btc_usdt",   // trading pair
         //                "o": "49000",      // opening price
         //                "c": "50000",      // closing price
         //                "h": "0.1",        // highest price
         //                "l": "0.1",        // lowest price
         //                "a": "0.1",        // volume
         //                "v": "0.1",        // turnover
-        //                "ch": "0.21",      // quote change
+        //                "r": "-0.0136",    // price change rate
         //                "t": 123124124     // timestamp
         //            }
         //        ]
@@ -986,14 +986,14 @@ export default class xt extends xtRest {
         //        "event": "agg_tickers",
         //        "data": [
         //            {
-        //                "s": "btc_index",          // trading pair
+        //                "s": "btc_usdt",           // trading pair
         //                "o": "49000",              // opening price
         //                "c": "50000",              // closing price
         //                "h": "0.1",                // highest price
         //                "l": "0.1",                // lowest price
         //                "a": "0.1",                // volume
         //                "v": "0.1",                // turnover
-        //                "ch": "0.21",              // quote change
+        //                "r": "-0.0136",            // price change rate
         //                "i": "0.21" ,              // index price
         //                "m": "0.21",               // mark price
         //                "bp": "0.21",              // bid price
@@ -1064,14 +1064,14 @@ export default class xt extends xtRest {
         //        "topic": "kline",
         //        "event": "kline@btc_usdt,5m",
         //        "data": {
-        //            "s": "btc_index",      // trading pair
+        //            "s": "btc_usdt",       // trading pair
         //            "o": "49000",          // opening price
         //            "c": "50000",          // closing price
         //            "h": "0.1",            // highest price
         //            "l": "0.1",            // lowest price
         //            "a": "0.1",            // volume
         //            "v": "0.1",            // turnover
-        //            "ch": "0.21",          // quote change
+        //            "i": "5m",             // interval
         //            "t": 123124124         // timestamp
         //        }
         //    }
@@ -1127,7 +1127,7 @@ export default class xt extends xtRest {
         //        "topic": "trade",
         //        "event": "trade@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",  // trading pair
+        //            "s": "btc_usdt",   // trading pair
         //            "p": "50000",      // price
         //            "a": "0.1"         // Quantity
         //            "m": "BID"         // Deal side  BID:Buy ASK:Sell
