@@ -1,6 +1,6 @@
 ---
 name: ccxt-rust
-description: CCXT cryptocurrency exchange library for Rust developers. Covers both REST API (standard) and WebSocket API (real-time). Helps install CCXT, connect to exchanges, fetch market data, place orders, stream live tickers/orderbooks, handle authentication, and manage errors in Rust projects. Use when working with crypto exchanges in Rust applications, trading bots, or low-latency services. Async (tokio), typed unified methods returning Result<T, ExchangeError>.
+description: CCXT cryptocurrency exchange library for Rust developers. Covers both REST API (standard) and WebSocket API (real-time). Helps install CCXT, connect to exchanges, fetch market data, place orders, stream live tickers/orderbooks, handle authentication, and manage errors in Rust projects. Use when working with crypto exchanges in Rust applications, trading bots, or low-latency services. Async (tokio), typed unified methods that return a Result with an ExchangeError on failure.
 ---
 
 # CCXT for Rust
@@ -734,8 +734,8 @@ use ccxt::{Binance, Config};
 
 let mut exchange = Binance::with_config(
     Config::new()
-        .api_key(&std::env::var("BINANCE_APIKEY").unwrap())
-        .secret(&std::env::var("BINANCE_SECRET").unwrap()),
+        .api_key("YOUR_API_KEY")
+        .secret("YOUR_SECRET"),
 );
 ```
 
@@ -1027,7 +1027,7 @@ deployment that fronts the service with its own authentication keeps working. Wi
 header is omitted entirely rather than sent empty.
 
 **The full contract is published as OpenAPI 3.1 at `https://docs.ccxt.com/router/openapi.yaml`.**
-`curl -O https://docs.ccxt.com/router/openapi.yaml` and point codegen at it, import it into
+Download it and point codegen at it, import it into
 Postman/Insomnia, or diff it between deploys. It is the authority on every field this client
 reads; where the two disagree, the spec is right. Rendered prose version:
 [/router/docs](https://docs.ccxt.com/router/docs) and

@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCXT table</title>
+<style>
+/* @include shared.css */
+.board.scroll { max-height: 520px; }
+th, td { padding: 6px 10px; }
+thead th { padding: 5px 10px; }
+thead button { border: 0; border-radius: 4px; padding: 2px 4px; margin: -2px -4px; color: inherit; font-weight: inherit; white-space: nowrap; }
+thead th[aria-sort="ascending"] button, thead th[aria-sort="descending"] button { color: var(--text); font-weight: 600; }
+thead .dir { display: inline-block; width: 1em; text-align: center; }
+/* translucent, so the mark behind the rows stays visible under the pointer */
+tbody tr:hover, tbody tr.active { background: color-mix(in srgb, var(--text) 6%, transparent); }
+tbody tr:focus-visible { outline-offset: -2px; }
+tbody th { font-weight: 600; text-align: left; border-bottom: 1px solid var(--border); padding: 6px 10px; }
+tbody tr:last-child th { border-bottom: 0; }
+th.l, td.l { text-align: left; }
+.name { display: block; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.time { color: var(--text-2); }
+.missing { color: var(--text-3); font-weight: 400; }
+.side { font-weight: 600; }
+.side.up { color: var(--up); }
+.side.down { color: var(--down); }
+.search {
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 3px 9px;
+    width: 14em;
+    max-width: 100%;
+}
+.search::placeholder { color: var(--text-3); opacity: 1; }
+.search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* the CCXT mark sits behind the rows, centred in the board whatever is scrolled */
+.frame { position: relative; isolation: isolate; }
+.mark { position: absolute; z-index: -1; top: calc(50% + 14px); left: 50%; width: clamp(88px, 28%, 168px); max-height: calc(100% - 44px); transform: translate(-50%, -50%); pointer-events: none; }
+.frame.plain .mark { display: none; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* narrower hosts tighten the cells; a table wider than the host scrolls sideways inside the board */
+@media (max-width: 559px) {
+    th, td, thead th, tbody th { padding-left: 5px; padding-right: 5px; }
+    .name { max-width: 9em; }
+    .search { width: 10em; }
+}
+@media (max-width: 399px) {
+    body { font-size: 12px; }
+    th, td, thead th, tbody th { padding-left: 4px; padding-right: 4px; }
+}
+</style>
+</head>
+<body>
+<div class="head">
+    <div>
+        <div class="title"><h1 id="heading">Table</h1><span class="venue" id="venue"></span></div>
+    </div>
+    <div class="controls" id="controls">
+        <input type="search" class="search" id="search" placeholder="Search rows" aria-label="Search rows" autocomplete="off" hidden>
+        <button type="button" id="refresh" title="Fetch the latest rows" hidden>Refresh</button>
+    </div>
+</div>
+<div class="frame plain" id="frame">
+    <svg class="mark" id="mark" aria-hidden="true" focusable="false" viewBox="32 32 36 36"></svg>
+    <div class="board" id="board"></div>
+</div>
+<div class="pager" id="pager" hidden>
+    <button type="button" id="previous">Previous</button>
+    <button type="button" id="next">Next</button>
+    <span id="range" role="status"></span>
+</div>
+<div class="status" id="status" role="status">Waiting for data…</div>
+<script>
+/* @include bridge.js */
+/* @include table.js */
+</script>
+<script>
+(function () {
+    'use strict';
+    var app = window.ccxtApp;
+    var table = window.ccxtTable;
+    var PAGE_SIZE = 25;
+    var KINDS = { time: true, text: true, side: true, price: true, number: true, rate: true };
+    var TIME_FORMAT = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' };
+    var columns = [];
+    var rows = []; // every row of the payload
+    var matching = []; // the rows the search keeps
+    var page = 0;
+    var layout = ''; // the columns the grid was built for: another set of columns is another grid
+    var source;
+    var board = null;
+    var nodes = {};
+    [ 'heading', 'venue', 'search', 'refresh', 'frame', 'mark', 'board', 'pager', 'previous', 'next', 'range', 'status', 'controls' ].forEach (function (id) {
+        nodes[id] = document.getElementById (id);
+    });
+    // drawn once into a 100 x 100 box; the svg's viewBox is the mark itself (see bridge.watermark)
+    app.watermark (nodes.mark, 0, 0, 100, 100);
+
+    // funding rates are decimal fractions a few ten-thousandths in size: four decimals of a percent
+    function rate (value) {
+        if (!app.isNumber (value * 100)) {
+            return '–';
+        }
+        var sign = (value > 0) ? '+' : ((value < 0) ? '−' : '');
+        return sign + app.number (Math.abs (value) * 100, { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + '%';
+    }
+
+    // what a cell shows, by the kind of its column — also what the search reads
+    var TEXT = {
+        time: function (value) {
+            // outside the range a Date can hold, bridge.dateTime would throw
+            return (Math.abs (value) > 8.64e15) ? '–' : app.dateTime (value, TIME_FORMAT);
+        },
+        text: function (value) { return value; },
+        side: function (value) { return value.charAt (0).toUpperCase () + value.slice (1); },
+        price: function (value) { return (Math.abs (value) >= 1e9) ? app.compact (value) : app.price (value); },
+        number: function (value) { return (Math.abs (value) >= 1e6) ? app.compact (value) : app.number (value, { maximumFractionDigits: 8 }); },
+        rate: rate
+    };
+
+    function direction (value, up, down) {
+        return (value === up) ? ' up' : ((value === down) ? ' down' : '');
+    }
+
+    function fillCell (cell, column, value) {
+        var text = TEXT[column.kind] (value);
+        if (column.kind === 'text') {
+            var name = app.element ('span', 'name', text);
+            name.title = text;
+            cell.appendChild (name);
+        } else if (column.kind === 'side') {
+            cell.appendChild (app.element ('span', 'side' + direction (value, 'buy', 'sell'), text));
+        } else if (column.kind === 'rate') {
+            cell.appendChild (app.element ('span', 'delta' + direction (Math.sign (value), 1, -1), text));
+        } else {
+            cell.textContent = text;
+            if (column.kind === 'time') {
+                cell.classList.add ('time');
+            }
+        }
+    }
+
+    function isText (column) {
+        return column.kind === 'text' || column.kind === 'side';
+    }
+
+    function gridColumn (column, position) {
+        return {
+            key: column.key,
+            label: column.label,
+            hint: 'Sort by ' + column.label.toLowerCase (),
+            text: isText (column),
+            left: column.kind === 'time',
+            header: position === 0 && column.kind === 'text',
+            fill: function (cell, row) {
+                var value = row[column.key];
+                if (value === undefined) {
+                    cell.textContent = '–';
+                    cell.classList.add ('missing');
+                    return;
+                }
+                fillCell (cell, column, value);
+            }
+        };
+    }
+
+    function usableColumn (column) {
+        return !!column && typeof column === 'object' && typeof column.key === 'string' && typeof column.label === 'string' && KINDS[column.kind] === true;
+    }
+
+    // a cell is kept only as the type its column draws; anything else is a missing value
+    function normalize (line, index) {
+        var row = { index: index, key: String (index) };
+        columns.forEach (function (column, position) {
+            var value = Array.isArray (line) ? line[position] : undefined;
+            var valid = isText (column) ? (typeof value === 'string' && value.length > 0) : app.isNumber (value);
+            row[column.key] = valid ? value : undefined;
+        });
+        return row;
+    }
+
+    // a row matches when every word of the query is in what its cells show (or hold)
+    function search () {
+        var words = nodes.search.value.toLowerCase ().split (/\s+/).filter (function (word) { return word; });
+        matching = !words.length ? rows : rows.filter (function (row) {
+            var shown = columns.map (function (column) {
+                var value = row[column.key];
+                return (value === undefined) ? '' : TEXT[column.kind] (value) + ' ' + String (value);
+            }).join (' ').toLowerCase ();
+            return words.every (function (word) { return shown.indexOf (word) !== -1; });
+        });
+    }
+
+    function pageCount () {
+        return Math.max (1, Math.ceil (matching.length / PAGE_SIZE));
+    }
+
+    function showCounts () {
+        var data = source.data || {};
+        var symbols = Array.isArray (data.symbols) ? data.symbols.filter (function (symbol) { return typeof symbol === 'string'; }) : [];
+        var total = rows.length + ((rows.length === 1) ? ' row' : ' rows');
+        var parts = [ data.exchangeName || data.exchange || '' ];
+        if (symbols.length === 1) {
+            parts.push (symbols[0]);
+        }
+        if (typeof data.timeframe === 'string' && data.timeframe) {
+            parts.push (data.timeframe);
+        }
+        parts.push ((matching.length === rows.length) ? total : matching.length + ' of ' + total);
+        nodes.venue.textContent = parts.filter (function (part) { return part; }).join (' · ');
+        page = Math.min (page, pageCount () - 1);
+        var first = page * PAGE_SIZE;
+        nodes.pager.hidden = !rows.length || (matching.length <= PAGE_SIZE && matching.length > 0);
+        nodes.previous.hidden = nodes.next.hidden = matching.length <= PAGE_SIZE;
+        nodes.previous.disabled = page === 0;
+        nodes.next.disabled = page >= pageCount () - 1;
+        nodes.range.textContent = matching.length ? (first + 1) + '–' + Math.min (first + PAGE_SIZE, matching.length) + ' of ' + matching.length : 'No rows match the search.';
+    }
+
+    // the rows or the page changed: the same table, drawn again
+    function redraw () {
+        showCounts ();
+        if (board) {
+            nodes.board.scrollTop = 0;
+            board.refresh ();
+        }
+    }
+
+    function render () {
+        var data = source.data;
+        if (!data) {
+            return;
+        }
+        var kept = board ? board.place () : null;
+        search ();
+        nodes.heading.textContent = (typeof data.title === 'string' && data.title) ? data.title : 'Table';
+        nodes.refresh.hidden = !app.canCallTools ();
+        nodes.refresh.disabled = source.busy;
+        nodes.search.hidden = !rows.length || !board;
+        nodes.board.textContent = '';
+        if (board) {
+            board.clear ();
+        }
+        showCounts ();
+        if (!rows.length || !board) {
+            nodes.frame.className = 'frame plain';
+            nodes.board.className = 'board';
+            nodes.board.appendChild (app.element ('div', 'empty', 'No rows were returned for this request.'));
+            return;
+        }
+        nodes.frame.className = 'frame';
+        board.build ();
+        if (kept) {
+            board.restore (kept);
+        }
+    }
+
+    function newGrid () {
+        return table.grid ({
+            board: nodes.board,
+            columns: columns.map (gridColumn),
+            rows: function () { return matching; },
+            visible: function (ordered) { return ordered.slice (page * PAGE_SIZE, (page + 1) * PAGE_SIZE); },
+            onSort: function () {
+                page = 0;
+                showCounts ();
+            },
+            caption: function () {
+                var data = source.data || {};
+                return ((typeof data.title === 'string' && data.title) ? data.title : 'Rows') + ' on ' + (data.exchangeName || data.exchange || 'the exchange') + '.';
+            }
+        });
+    }
+
+    source = table.loader ({
+        name: 'table',
+        tool: 'show_table',
+        noun: 'rows',
+        nodes: nodes,
+        usable: function (payload) {
+            return !!payload && payload.view === 'table' && Array.isArray (payload.rows) && Array.isArray (payload.columns);
+        },
+        apply: function (payload) {
+            columns = payload.columns.filter (usableColumn);
+            rows = payload.rows.map (normalize);
+            page = 0;
+            var next = JSON.stringify (columns.map (function (column) { return [ column.key, column.kind ]; }));
+            if (next !== layout) {
+                layout = next;
+                nodes.board.textContent = '';
+                nodes.search.value = '';
+                board = columns.length ? newGrid () : null;
+            }
+            var absent = Array.isArray (payload.missing) ? payload.missing.filter (function (symbol) { return typeof symbol === 'string'; }) : [];
+            source.setStatus (absent.length ? 'No data for ' + absent.slice (0, 5).join (', ') + ((absent.length > 5) ? ' and ' + (absent.length - 5) + ' more' : '') + '.' : '');
+        },
+        render: render,
+        fallbackArgs: function () {
+            var data = source.data;
+            return { exchange: data.exchange, data: data.data, symbols: data.symbols, timeframe: data.timeframe, limit: data.limit };
+        }
+    });
+
+    nodes.search.addEventListener ('input', function () {
+        page = 0;
+        search ();
+        redraw ();
+    });
+    nodes.previous.addEventListener ('click', function () {
+        page = Math.max (0, page - 1);
+        redraw ();
+    });
+    nodes.next.addEventListener ('click', function () {
+        page = Math.min (pageCount () - 1, page + 1);
+        redraw ();
+    });
+
+    source.start ();
+}) ();
+</script>
+</body>
+</html>

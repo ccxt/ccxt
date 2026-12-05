@@ -469,13 +469,13 @@ List<Trade> trades = exchange.fetchTrades("BTC/USDT");
 ### Setting API Keys
 ```java
 Map<String, Object> config = new HashMap<>();
-config.put("apiKey", System.getenv("BINANCE_API_KEY"));
-config.put("secret", System.getenv("BINANCE_SECRET"));
+config.put("apiKey", "YOUR_API_KEY");
+config.put("secret", "YOUR_SECRET");
 Binance exchange = new Binance(config);
 
 // Or set after creation
-exchange.apiKey = System.getenv("BINANCE_API_KEY");
-exchange.secret = System.getenv("BINANCE_SECRET");
+exchange.apiKey = "YOUR_API_KEY";
+exchange.secret = "YOUR_SECRET";
 ```
 
 ### Testing Authentication
