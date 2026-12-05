@@ -661,7 +661,7 @@ fetch data on a currency withdrawal via the withdrawal id
 | id | <code>string</code> | Yes | withdrawal id |
 | code | <code>string</code> | No | unified currency code |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.clientId | <code>string</code> | No | look up by the client-supplied id instead, with id set to undefined |
+| params.clientId | <code>string</code> | No | look up by the client-supplied id instead, with id set to undefined or '' |
 
 
 ```javascript
