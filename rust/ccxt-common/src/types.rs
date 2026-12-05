@@ -80,7 +80,7 @@ pub struct Market {
     pub future:   bool,
     pub option:   bool,
     pub cfd:      bool,
-    pub tokenized:bool,
+    pub tokenized:Option<bool>,
     pub active:   Option<bool>,
     pub contract: bool,
     pub linear:   Option<bool>,

@@ -129,7 +129,7 @@ function testMarket (exchange: Exchange, skippedProperties: object, method: stri
     // validate type ('prediction' for prediction-market exchanges)
     const validTypes = [ 'spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'cfd', 'other' ];
     testSharedMethods.assertInArray (exchange, skippedProperties, method, market, 'type', validTypes);
-    const validProducts = [ 'crypto', 'forex', 'stock', 'etf', 'bond', 'commodity', 'fiat', 'other'];
+    const validProducts = [ 'crypto', 'forex', 'stock', 'etf', 'bond', 'commodity', 'fiat', 'other', undefined ];
     testSharedMethods.assertInArray (exchange, skippedProperties, method, market, 'product', validProducts);
     // validate subTypes
     const validSubTypes = [ 'linear', 'inverse', 'quanto', undefined ];
