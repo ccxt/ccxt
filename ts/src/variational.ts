@@ -197,7 +197,6 @@ export default class variational extends Exchange {
                     'insufficient_scope': PermissionDenied,
                     'replayed_request': InvalidNonce,
                     'rate_limited': RateLimitExceeded,
-                    'banned': RateLimitExceeded,
                     'overloaded': ExchangeNotAvailable,
                     'account_not_found': AccountNotEnabled,
                     'account_pending': AccountNotEnabled,
@@ -213,6 +212,7 @@ export default class variational extends Exchange {
                     'invalid_trigger_price': InvalidOrder,
                     'conflicting_order': InvalidOrder,
                     'too_many_orders': InvalidOrder,
+                    'too_many_resting_orders': InvalidOrder,
                     'below_min_notional': InvalidOrder,
                     'above_max_notional': InvalidOrder,
                     'invalid_size_increment': InvalidOrder,
@@ -797,6 +797,7 @@ export default class variational extends Exchange {
         const takeProfit = this.safeDict (params, 'takeProfit');
         const stopLoss = this.safeDict (params, 'stopLoss');
         const reduceOnly = this.safeBool2 (params, 'reduceOnly', 'reduce_only');
+        const maxSlippageOrNull = (maxSlippage !== undefined) ? maxSlippage : null;
         const paramsOmitted = this.omit (params, [ 'clientOrderId', 'client_order_id', 'triggerBy', 'trigger_by', 'maxSlippage', 'max_slippage', 'triggerPrice', 'trigger_price', 'takeProfitPrice', 'stopLossPrice', 'takeProfit', 'stopLoss', 'reduceOnly', 'reduce_only' ]);
         if (triggerPrice !== undefined) {
             throw new InvalidOrder (this.id + ' createOrder() does not support a generic triggerPrice, use params["takeProfitPrice"] or params["stopLossPrice"] instead');
@@ -806,11 +807,7 @@ export default class variational extends Exchange {
         if (isTakeProfitTrigger || isStopLossTrigger) {
             // standalone trigger orders are always reduce-only and do not accept the reduce_only field
             request['trigger_by'] = triggerBy;
-            if (maxSlippage !== undefined) {
-                request['max_slippage'] = maxSlippage;
-            } else {
-                request['max_slippage'] = null;
-            }
+            request['max_slippage'] = maxSlippageOrNull;
             if (isTakeProfitTrigger) {
                 request['type'] = 'take_profit';
                 request['trigger_price'] = this.priceToPrecision (symbol, takeProfitPrice);
@@ -825,11 +822,7 @@ export default class variational extends Exchange {
             request['type'] = 'limit';
             request['price'] = this.priceToPrecision (symbol, price);
             request['trigger_by'] = triggerBy;
-            if (maxSlippage !== undefined) {
-                request['max_slippage'] = maxSlippage;
-            } else {
-                request['max_slippage'] = null;
-            }
+            request['max_slippage'] = maxSlippageOrNull;
             if (reduceOnly !== undefined) {
                 request['reduce_only'] = reduceOnly;
             }
@@ -920,15 +913,12 @@ export default class variational extends Exchange {
         }
         const childTriggerBy = this.safeString2 (child, 'triggerBy', 'trigger_by', defaultTriggerBy);
         const childSlippage = this.safeString2 (child, 'maxSlippage', 'max_slippage');
+        const childSlippageOrNull = (childSlippage !== undefined) ? childSlippage : null;
         const result: Dict = {
             'trigger_price': this.priceToPrecision (symbol, childTriggerPrice),
             'trigger_by': childTriggerBy,
+            'max_slippage': childSlippageOrNull,
         };
-        if (childSlippage !== undefined) {
-            result['max_slippage'] = childSlippage;
-        } else {
-            result['max_slippage'] = null;
-        }
         return result;
     }
 
@@ -1372,7 +1362,16 @@ export default class variational extends Exchange {
         //     }
         //
         const listings = this.safeList (response, 'listings', []);
-        return this.parseFundingRates (listings, symbolsResolved);
+        const rows = [];
+        for (let i = 0; i < listings.length; i++) {
+            const listing = this.safeDict (listings, i, {});
+            const listingMarketId = this.safeString (listing, 'ticker');
+            // the stats endpoint also reports index/swap listings that are not tradeable markets
+            if ((listingMarketId !== undefined) && (this.markets_by_id !== undefined) && (listingMarketId in this.markets_by_id)) {
+                rows.push (listing);
+            }
+        }
+        return this.parseFundingRates (rows, symbolsResolved);
     }
 
     override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
@@ -1450,7 +1449,16 @@ export default class variational extends Exchange {
         //     }
         //
         const listings = this.safeList (response, 'listings', []);
-        return this.parseOpenInterests (listings, symbolsResolved) as OpenInterests;
+        const rows = [];
+        for (let i = 0; i < listings.length; i++) {
+            const listing = this.safeDict (listings, i, {});
+            const listingMarketId = this.safeString (listing, 'ticker');
+            // the stats endpoint also reports index/swap listings that are not tradeable markets
+            if ((listingMarketId !== undefined) && (this.markets_by_id !== undefined) && (listingMarketId in this.markets_by_id)) {
+                rows.push (listing);
+            }
+        }
+        return this.parseOpenInterests (rows, symbolsResolved) as OpenInterests;
     }
 
     override parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
@@ -1508,13 +1516,13 @@ export default class variational extends Exchange {
             return this.decimalToPrecision (price, ROUND, maxDecimalOnlyFigures, SIGNIFICANT_DIGITS, this.paddingMode);
         }
         const significant = this.decimalToPrecision (price, ROUND, maxSignificantFigures, SIGNIFICANT_DIGITS, this.paddingMode);
-        const decimal = this.decimalToPrecision (price, ROUND, minDecimalFigures, DECIMAL_PLACES, this.paddingMode);
+        const decimalPlaces = this.decimalToPrecision (price, ROUND, minDecimalFigures, DECIMAL_PLACES, this.paddingMode);
         const diffSignificant = Precise.stringAbs (Precise.stringSub (priceString, significant));
-        const diffDecimal = Precise.stringAbs (Precise.stringSub (priceString, decimal));
+        const diffDecimal = Precise.stringAbs (Precise.stringSub (priceString, decimalPlaces));
         if (Precise.stringLe (diffSignificant, diffDecimal)) {
             return significant;
         }
-        return decimal;
+        return decimalPlaces;
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
@@ -1545,7 +1553,7 @@ export default class variational extends Exchange {
             bodyPayload = body;
         }
         const bodyHash = this.hash (this.encode (bodyPayload), sha256, 'hex');
-        let environment = 'prod';
+        let environment = 'mainnet';
         if (baseUrl.indexOf ('testnet') >= 0) {
             environment = 'testnet';
         }
