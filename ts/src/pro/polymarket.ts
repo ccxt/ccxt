@@ -406,11 +406,9 @@ export default class polymarket extends polymarketRest {
         const request = this.sendSubscription ('sub', [ 'trades::' + this.safeString (market, 'id', '') ], [ messageHash ], [ messageHash ], {}, params, [ messageHash ]);
         const url = this.safeString (this.urls['api'], 'ws');
         const trades: ArrayCache = await this.watch (url, messageHash, request, messageHash);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolResolved, limitResolved);
-        }
-        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
+        const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -553,11 +551,9 @@ export default class polymarket extends polymarketRest {
         const request = this.sendSubscription ('sub', [ channel ], [ messageHash ], [ messageHash ], {}, params, [ messageHash ]);
         const url = this.safeString (this.urls['api'], 'ws');
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = ohlcv.getLimit (symbolResolved, limitResolved);
-        }
-        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
+        const cacheRead = this.getCacheRead (ohlcv, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     /**
@@ -700,11 +696,9 @@ export default class polymarket extends polymarketRest {
         const request = this.sendSubscription ('sub', [ 'orders' ], [ messageHash ], subscribeHashes, {}, params, subscribeHashes);
         const url = this.safeString (this.urls['api'], 'ws');
         const orders: ArrayCache = await this.watch (url, messageHash, request, 'orders');
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit (symbolResolved, limitResolved);
-        }
-        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleOrder (client: Client, message: Dict) {
@@ -788,11 +782,9 @@ export default class polymarket extends polymarketRest {
         const request = this.sendSubscription ('sub', [ 'fills' ], [ messageHash ], subscribeHashes, {}, params, subscribeHashes);
         const url = this.safeString (this.urls['api'], 'ws');
         const trades: ArrayCache = await this.watch (url, messageHash, request, 'fills');
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolResolved, limitResolved);
-        }
-        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleMyTrades (client: Client, message: Dict) {

@@ -187,22 +187,18 @@ export default class extended extends extendedRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const symbolResolved: Str = (symbol !== undefined) ? this.safeString (this.market (symbol), 'symbol', '') : symbol;
         let messageHash = 'orders';
-        let symbolResolved: Str = undefined;
-        if (symbol !== undefined) {
-            const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol', '');
-            messageHash = 'orders:' + this.safeString (market, 'symbol', '');
+        if (symbolResolved !== undefined) {
+            messageHash = 'orders:' + symbolResolved;
         }
         const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, {
             'symbol': symbolResolved,
             'limit': limit,
         });
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     /**
@@ -301,22 +297,18 @@ export default class extended extends extendedRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const symbolResolved: Str = (symbol !== undefined) ? this.safeString (this.market (symbol), 'symbol', '') : symbol;
         let messageHash = 'myTrades';
-        let symbolResolved: Str = undefined;
-        if (symbol !== undefined) {
-            const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol', '');
-            messageHash = 'myTrades:' + this.safeString (market, 'symbol', '');
+        if (symbolResolved !== undefined) {
+            messageHash = 'myTrades:' + symbolResolved;
         }
         const trades: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, {
             'symbol': symbolResolved,
             'limit': limit,
         });
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleMyTrades (client: Client, message: Dict) {
@@ -695,11 +687,9 @@ export default class extended extends extendedRest {
             'symbol': symbolValue,
             'limit': limit,
         });
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
+        const cacheRead = this.getCacheRead (trades, symbolValue, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -798,11 +788,9 @@ export default class extended extends extendedRest {
             'limit': limit,
             'messageHash': messageHash,
         });
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = ohlcv.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
+        const cacheRead = this.getCacheRead (ohlcv, symbolValue, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     handleOHLCV (client: Client, message: Dict) {

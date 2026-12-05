@@ -1389,6 +1389,9 @@ class NewTranspiler {
             let baseMethods = parts[1];
             baseMethods = baseMethods.replace(/\n\s*(?:public\s+)?class\s+Exchange\s+extends\s+BaseExchange\s*\{[\s\S]*$/, '\n');
             for (const name of JAVA_HAND_WRITTEN_PAIR_METHODS) { baseMethods = this.removeJavaMethod(baseMethods, name); }
+            // Base cache readers use the same typed dispatch as WS methods.
+            baseMethods = this.replaceDynamicMethodCall(baseMethods, 'getLimit',
+                (varName, args) => `io.github.ccxt.ws.ArrayCache.getLimitOf(${varName}, ${args})`);
             baseMethods = typeCoreReturns(baseMethods, typedReturnTable('rest'));
             log.magenta('→', (javaExchangeBase as any).yellow)
             this.spliceTranspiledJavaBody(javaExchangeBase, javaDelimiter, restOfFile, baseMethods.trim() + '\n', false);

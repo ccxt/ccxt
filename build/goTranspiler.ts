@@ -3,7 +3,7 @@ import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
 import { createFolderRecursively, overwriteFile, checkCreateFolder } from './fsLocal.js';
-import { installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06, installH145G04, installH145G05, installH145G06 } from './go-worker.js';
+import { installGoCacheReadTypes, installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06, installH145G04, installH145G05, installH145G06 } from './go-worker.js';
 import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
 // import { writeFile } from 'fs/promises';
 import { platform } from 'process';
@@ -8817,6 +8817,7 @@ export function formatGoSource (filePath: string, content: string): string {
     content = goOhlcvSymbolsRowReads (content);  // the candle list of a typed watchOHLCVForSymbols receive
     content = goTypedMapDerefArgReads (content);  // GetValue(m, k) of a typed map under a deref-at-entry consumer
     content = goAsyncTupleSlotReads (content, filePath);  // again: async []any producers are received as rN.Value only after GOCHAN3
+    content = goCacheReadTuple (content);
     content = goAsyncMapPairHolders (content);
     content = goPromiseAllSlotReads (content);  // promiseAll destructure slots, once the receive prints ListTyped(r.Value)
     content = goPromiseAllLoopReads (content);  // loop-built task lists read back under the same len() bound
@@ -10833,6 +10834,7 @@ class NewTranspiler {
         installFmGo5GP08 (this.transpiler.goTranspiler);
         installFmGo5OG02 (this.transpiler.goTranspiler);
         installCcxtGoMarketBoolReads (this.transpiler.goTranspiler);
+        installGoCacheReadTypes (this.transpiler.goTranspiler);
         installH144G02 (this.transpiler.goTranspiler);
         installH144G05 (this.transpiler.goTranspiler);
         installH144G06 (this.transpiler.goTranspiler);
@@ -11463,6 +11465,8 @@ ${constStatements.join('\n')}
             this._baseMethodsTranspileCache[baseExchangeFile] = baseFile;
         }
         let baseClass = baseFile.content as any; // remove this later
+        // Base cache readers need the same interface dispatch as WS methods.
+        baseClass = baseClass.replace (/([a-zA-Z]\w*)\.GetLimit\(/g, 'ToGetsLimit($1).GetLimit(');
 
         // capture the 62 symbol-based method names from the TS `Exchange extends BaseExchange` tier,
         // so the wrappers keep them on Exchange (regular venues) and off prediction venues.
@@ -17161,6 +17165,25 @@ function goTupleProducerInfo (ctx: any, method: string, depth: number = 0): any 
     const chain = goTupleRestChain (ctx);
     for (const c of (chain ?? [])) { if (defines (c)) { return goTupleLocalProducer (c, method, depth); } }
     return undefined;
+}
+
+// WebSocket OHLCV delivers [symbol, timeframe, cache]. A cache read consumes the
+// third slot and the corresponding symbol, just like getLimit on the original tuple.
+function goCacheReadTuple (content: string): string {
+    if (!content.includes ('GetCacheRead(')) { return content; }
+    const lines = content.split ('\n');
+    for (let i = 0; i + 4 < lines.length; i++) {
+        const binding = /^(\s*)(\w+) := (\w+(?:\.Value)?)$/.exec (lines[i]);
+        if (!binding) { continue; }
+        const [ , indent, holder, source ] = binding;
+        const slots = [ 0, 1, 2 ].map (slot => new RegExp ('^' + indent + '(\\w+) := (?:ccxt\\.)?GetValue\\(' + holder + ', ' + slot + '\\)$').exec (lines[i + slot + 1])?.[1]);
+        if (!slots.every (s => s !== undefined)) { continue; }
+        const read = new RegExp ('^' + indent + 'var \\w+ (?:any|map\\[string\\]any) = this\\.GetCacheRead\\(' + slots[2] + ', ' + slots[0] + ', ');
+        if (!read.test (lines[i + 4])) { continue; }
+        lines[i] = indent + holder + ', _ := any(' + source + ').([]any)';
+        slots.forEach ((slot, j) => { lines[i + j + 1] = indent + slot + ' := ' + holder + '[' + j + ']'; });
+    }
+    return lines.join ('\n');
 }
 
 function goAsyncTupleSlotReads (content: string, path: string = '', reader: any = undefined): string {

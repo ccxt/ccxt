@@ -567,11 +567,9 @@ export default class bitget extends bitgetRest {
             messageHash = 'candles:' + timeframe + ':' + symbolValue;
         }
         const ohlcv: ArrayCacheByTimestamp = await this.watchPublic (isStockOrUta, messageHash, args, paramsRequest);
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = ohlcv.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
+        const cacheRead = this.getCacheRead (ohlcv, symbolValue, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     /**
@@ -1177,11 +1175,9 @@ export default class bitget extends bitgetRest {
         const trades: ArrayCache = await this.watchPublicMultiple (uta, messageHashes, topics, paramsRequest);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (tradeSymbol, limit);
-        }
-        const result = this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
+        const cacheRead = this.getCacheRead (trades, tradeSymbol, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        const result = this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
         const [ ignoreDuplicates ] = this.handleOptionBoolAndParams ({}, 'watchTrades', 'ignoreDuplicates', true);
         if (ignoreDuplicates) {
             let filtered = this.removeRepeatedTradesFromArray (result);
@@ -1799,11 +1795,9 @@ export default class bitget extends bitgetRest {
             args['instId'] = instId;
         }
         const orders: ArrayCacheBySymbolById = await this.watchPrivate (uta, messageHash, subscriptionHashInst, args, paramsRequest);
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleOrder (client: Client, message: Dict) {
@@ -2300,11 +2294,9 @@ export default class bitget extends bitgetRest {
             args['instId'] = 'default';
         }
         const trades: ArrayCache = await this.watchPrivate (uta, messageHash, subscriptionHash, args, paramsRequest);
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleMyTrades (client: Client, message: Dict) {

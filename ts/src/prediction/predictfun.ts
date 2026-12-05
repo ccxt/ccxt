@@ -3148,11 +3148,9 @@ export default class predictfun extends Exchange {
             await this.loadOutcomes ();
         }
         const orders: ArrayCacheByOutcomeById = await this.watchWalletEvents (messageHash, params);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit (outcomeResolved, limitResolved);
-        }
-        return this.filterByOutcomeSinceLimit (orders, outcomeResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (orders, outcomeResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterByOutcomeSinceLimit (this.getCacheReadRows (cacheRead), outcomeResolved, since, limitResolved, true);
     }
 
     /**
@@ -3182,11 +3180,9 @@ export default class predictfun extends Exchange {
             await this.loadOutcomes ();
         }
         const trades: ArrayCacheByOutcomeById = await this.watchWalletEvents (messageHash, params);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (outcomeResolved, limitResolved);
-        }
-        return this.filterByOutcomeSinceLimit (trades, outcomeResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (trades, outcomeResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterByOutcomeSinceLimit (this.getCacheReadRows (cacheRead), outcomeResolved, since, limitResolved, true);
     }
 
     /**
