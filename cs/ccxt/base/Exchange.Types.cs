@@ -238,6 +238,8 @@ public struct Market
     public Int64? created;
 
     public bool? index;
+    public bool? cfd;
+    public bool? tokenized;
     public bool? stock;
     public string? baseName;
     public string? id2;
@@ -288,6 +290,8 @@ public struct Market
         created = Exchange.SafeInteger(market, "created");
         marginModes = market.ContainsKey("marginModes") ? new MarketMarginModes(market["marginModes"]) : null;
         index = market.ContainsKey("index") && market["index"] != null ? (bool)market["index"] : null;
+        tokenized = market.ContainsKey("tokenized") && market["tokenized"] != null ? (bool)market["tokenized"] : null;
+        cfd = market.ContainsKey("cfd") && market["cfd"] != null ? (bool)market["cfd"] : null;
         stock = market.ContainsKey("stock") && market["stock"] != null ? (bool)market["stock"] : null;
         baseName = Exchange.SafeString(market, "baseName");
         id2 = Exchange.SafeString(market, "id2");
@@ -1972,6 +1976,8 @@ public struct MarketInterface
     public double? numericId;
     public string? subType;
     public bool? index;
+    public bool? cfd;
+    public bool? tokenized;
     public bool? stock;
     public bool? prediction;
     public bool? percentage;
@@ -2029,6 +2035,8 @@ public struct MarketInterface
         numericId = Exchange.SafeFloat(market, "numericId");
         subType = Exchange.SafeString(market, "subType");
         index = Exchange.SafeValue(market, "index") != null ? (bool)Exchange.SafeValue(market, "index") : null;
+        cfd = Exchange.SafeValue(market, "cfd") != null ? (bool)Exchange.SafeValue(market, "cfd") : null;
+        tokenized = Exchange.SafeValue(market, "tokenized") != null ? (bool)Exchange.SafeValue(market, "tokenized") : null;
         stock = Exchange.SafeValue(market, "stock") != null ? (bool)Exchange.SafeValue(market, "stock") : null;
         prediction = Exchange.SafeValue(market, "prediction") != null ? (bool)Exchange.SafeValue(market, "prediction") : null;
         percentage = Exchange.SafeValue(market, "percentage") != null ? (bool)Exchange.SafeValue(market, "percentage") : null;
