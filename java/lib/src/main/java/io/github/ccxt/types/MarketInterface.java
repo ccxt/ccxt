@@ -27,8 +27,6 @@ public final class MarketInterface extends TypedMap {
     public boolean future;
     public boolean option;
     public Boolean index;
-    public Boolean cfd;
-    public Boolean tokenized;
     public Boolean stock;
     public Boolean prediction;
     public boolean contract;
@@ -87,8 +85,6 @@ public final class MarketInterface extends TypedMap {
         this.future = Boolean.TRUE.equals(this.raw.get("future"));
         this.option = Boolean.TRUE.equals(this.raw.get("option"));
         this.index = this.raw.get("index") instanceof Boolean b ? b : null;
-        this.cfd = this.raw.get("cfd") instanceof Boolean b ? b : null;
-        this.tokenized = this.raw.get("tokenized") instanceof Boolean b ? b : null;
         this.stock = this.raw.get("stock") instanceof Boolean b ? b : null;
         this.prediction = this.raw.get("prediction") instanceof Boolean b ? b : null;
         this.contract = Boolean.TRUE.equals(this.raw.get("contract"));
