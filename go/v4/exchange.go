@@ -219,7 +219,7 @@ type BaseExchange struct {
 	Clients     map[string]*WSClient
 	wsClientsMu sync.Mutex
 	newUpdates  bool
-	streaming  map[string]any
+	streaming   map[string]any
 
 	// urls views: `urls` holds a Dict per section in the TS base (`urls: { api: Dict }`) and is
 	// written only at config time, so these name the dictionaries it holds (RefreshUrlsViews
