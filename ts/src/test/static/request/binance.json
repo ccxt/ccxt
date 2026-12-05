@@ -2028,19 +2028,19 @@
                 ],
                 "output": null
             },
-          {
-            "description": "Portfolio margin linear conditional fetchOrder",
-            "method": "fetchOrder",
-            "url": "https://binance.com/papi/v1/um/algo/algoOrder?timestamp=1796461592566&symbol=BTCUSDT&algoId=999888777&recvWindow=10000&signature=b68f27427f3f3b50469f67fc105a8ec78119d091696b0c838d717505918095c1",
-            "input": [
-              "999888777",
-              "BTC/USDT:USDT",
-              {
-                "portfolioMargin": true,
-                "stop": true
-              }
-            ]
-          }
+            {
+                "description": "Portfolio margin linear conditional fetchOrder",
+                "method": "fetchOrder",
+                "url": "https://binance.com/papi/v1/um/algo/algoOrder?timestamp=1796461592566&symbol=BTCUSDT&algoId=999888777&recvWindow=10000&signature=b68f27427f3f3b50469f67fc105a8ec78119d091696b0c838d717505918095c1",
+                "input": [
+                    "999888777",
+                    "BTC/USDT:USDT",
+                    {
+                        "portfolioMargin": true,
+                        "stop": true
+                    }
+                ]
+            }
         ],
         "fetchOpenOrders": [
             {
