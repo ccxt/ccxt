@@ -861,7 +861,7 @@ public class BaseExchange implements SharedExchangeSurface {
                     List<String> completePaths = new ArrayList<>();
                     for (String part : pathParts) {
                         if (part.isEmpty()) continue;
-                        String normalized = part.substring(0, 1).toUpperCase() +
+                        String normalized = part.substring(0, 1).toUpperCase(Locale.ROOT) +
                                             (part.length() > 1 ? part.substring(1) : "");
                         completePaths.add(normalized);
                     }
@@ -872,12 +872,12 @@ public class BaseExchange implements SharedExchangeSurface {
                     }
                     String path = sb.toString();
                     // lowercase first letter
-                    path = path.substring(0, 1).toLowerCase() + path.substring(1);
+                    path = path.substring(0, 1).toLowerCase(Locale.ROOT) + path.substring(1);
 
                     List<String> apiObj = new ArrayList<>(paths);
 
                     Map<String, Object> entry = new HashMap<>();
-                    entry.put("method", key.toUpperCase());
+                    entry.put("method", key.toUpperCase(Locale.ROOT));
                     entry.put("path", endpoint);
                     entry.put("api", apiObj);
                     entry.put("cost", cost);
@@ -3262,7 +3262,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
 
         for (String key : headerKeys) {
-            if (!key.toLowerCase().equals("content-type")) {
+            if (!key.toLowerCase(Locale.ROOT).equals("content-type")) {
                 Object v = headers.get(key);
                 if (v != null) {
                     requestBuilder.header(key, v.toString());
@@ -3325,7 +3325,7 @@ public class BaseExchange implements SharedExchangeSurface {
         List<String> encHeader = response.headers().allValues("Content-Encoding");
         boolean gzip = false;
         for (String encVal : encHeader) {
-            if (encVal.toLowerCase().contains("gzip")) {
+            if (encVal.toLowerCase(Locale.ROOT).contains("gzip")) {
                 gzip = true;
                 break;
             }
@@ -4765,7 +4765,7 @@ public class BaseExchange implements SharedExchangeSurface {
 
         String name = className.trim();
 
-        name = name.substring(0, 1).toUpperCase() + name.substring(1);
+        name = name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
 
         String fqcn = (isWs ? EXCHANGES_PKG_PRO : EXCHANGES_PKG) + name;
 
