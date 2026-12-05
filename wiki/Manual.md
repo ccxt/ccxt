@@ -1166,6 +1166,9 @@ Each market is an associative array (aka dictionary) with the following keys:
 - `optionType`. The type of the option, `call` option represents an option with the right to buy and `put` an option with the right to sell.
 - `strike`. Price at which an option can be bought or sold when it is exercised.
 - `stock`. A boolean indicating whether the market represents a stock instrument.
+- `tokenized`. A boolean indicating whether the market represents a tokenized instrument.
+- `cfd`. A boolean indicating whether the market represents a cfd contract.
+- `product`. A string indicating which kind of asset class is the market.
 
 ### Bitget Stock Market Routing
 

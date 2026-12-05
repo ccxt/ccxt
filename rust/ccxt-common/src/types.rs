@@ -122,8 +122,8 @@ impl Market {
         m.spot    = v.at("spot").as_bool().unwrap_or(false);
         m.margin  = v.at("margin").as_bool();
         m.swap    = v.at("swap").as_bool().unwrap_or(false);
-        m.cfd     = v.at("cfd").as_bool().unwrap_or(false);
-        m.tokenized = v.at("tokenized").as_bool().unwrap_or(false);
+        m.cfd     = v.at("cfd").as_bool();
+        m.tokenized = v.at("tokenized").as_bool();
         m.future  = v.at("future").as_bool().unwrap_or(false);
         m.option  = v.at("option").as_bool().unwrap_or(false);
         m.contract = v.at("contract").as_bool().unwrap_or(false);
