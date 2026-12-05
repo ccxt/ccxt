@@ -1,6 +1,5 @@
-// Import collapsing for generated Java (javaTranspiler.ts, generateJavaWrappers.ts, generateImplicitAPI.ts):
-// rewrites a closed allow-list of unambiguous qualified names (no java/ type shares a simple name;
-// wildcards never emitted) to simple names plus single-type imports, outside literals/comments/imports.
+// ==== Allow-Listed Java Type Tables ====
+// Shortens allow-listed qualified Java names to simple names with single-type imports.
 export const JAVA_UTIL_IMPORTS: Record<string, string> = {
     'ArrayList': 'java.util.ArrayList',
     'Arrays': 'java.util.Arrays',
@@ -142,52 +141,32 @@ const JAVA_SIMPLE_NAME_RE = new RegExp (
     'gm'
 );
 
-// Imports needed by a source that already spells the allow-listed types by simple name.
-export function javaImportsForSimpleNames (source: string): string[] {
-    const needed = new Set<string> ();
-    let m: RegExpExecArray | null;
-    JAVA_SIMPLE_NAME_RE.lastIndex = 0;
-    while ((m = JAVA_SIMPLE_NAME_RE.exec (source)) !== null) {
-        if (m[2] !== undefined) {
-            needed.add (JAVA_IMPORTS[m[2]]);
-        }
-    }
-    return Array.from (needed).sort ();
-}
-
-// Whole-compilation-unit form: shorten every allow-listed reference and make sure the file
-// imports what it now uses. With `importSimpleNames`, allow-listed types the emitter already
-// spelled by simple name get their single-type import too (TypedSurface writers). Idempotent.
-export function applyJavaImports (source: string, importSimpleNames = false): string {
-    const shortened = shortenJavaReferences (source);
-    const imports = new Set (shortened.imports);
-    if (importSimpleNames) {
-        for (const fqn of javaImportsForSimpleNames (shortened.source)) {
-            imports.add (fqn);
-        }
-    }
-    for (const fqn of javaBareSimpleImports (shortened.source)) {
-        imports.add (fqn);
-    }
-    return ensureJavaImports (shortened.source, Array.from (imports).sort ());
-}
-
-// Group 1: a skipped region. Group 2: a JAVA_BARE_SIMPLE_IMPORTS name used as a type.
 const JAVA_BARE_SIMPLE_NAME_RE = new RegExp (
     '(' + SKIPPED_REGION_PATTERN + ')'
     + '|(?<![\\w.])(' + Object.keys (JAVA_BARE_SIMPLE_IMPORTS).join ('|') + ')\\b',
     'gm'
 );
 
-// Imports for the JDK types the printer emits by simple name only (see JAVA_BARE_SIMPLE_IMPORTS).
-function javaBareSimpleImports (source: string): string[] {
-    const needed = new Set<string> ();
+function addSimpleNameImports (source: string, re: RegExp, table: Record<string, string>, into: Set<string>): void {
     let m: RegExpExecArray | null;
-    JAVA_BARE_SIMPLE_NAME_RE.lastIndex = 0;
-    while ((m = JAVA_BARE_SIMPLE_NAME_RE.exec (source)) !== null) {
-        if (m[2] !== undefined) {
-            needed.add (JAVA_BARE_SIMPLE_IMPORTS[m[2]]);
-        }
+    re.lastIndex = 0;
+    while ((m = re.exec (source)) !== null) {
+        if (m[2] !== undefined) { into.add (table[m[2]]); }
     }
+}
+
+// Imports needed by a source that already spells the allow-listed types by simple name.
+export function javaImportsForSimpleNames (source: string): string[] {
+    const needed = new Set<string> ();
+    addSimpleNameImports (source, JAVA_SIMPLE_NAME_RE, JAVA_IMPORTS, needed);
     return Array.from (needed).sort ();
+}
+
+// Shorten allow-listed references and ensure single-type imports (optionally scanning bare simple names).
+export function applyJavaImports (source: string, importSimpleNames = false): string {
+    const shortened = shortenJavaReferences (source);
+    const imports = new Set (shortened.imports);
+    if (importSimpleNames) addSimpleNameImports (shortened.source, JAVA_SIMPLE_NAME_RE, JAVA_IMPORTS, imports);
+    addSimpleNameImports (shortened.source, JAVA_BARE_SIMPLE_NAME_RE, JAVA_BARE_SIMPLE_IMPORTS, imports);
+    return ensureJavaImports (shortened.source, Array.from (imports));
 }

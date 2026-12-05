@@ -1,12 +1,10 @@
-// Struct return types for the C# row builders (parseTicker / safeTicker / ...). Post-print text pass over every generated C# file (run from csharpTupleReturns, the funnel every C#...
+// ==== Struct Return Types & Schema Cache ====
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-// struct -> { names, kind }. kind 'one': the method returns one row (T); kind 'map': it returns symbol -> row (Dictionary<string, T>), `row` names the row struct; kind 'list': it ...
 export const CSHARP_STRUCT_RETURN_TYPES = {
     'Ticker': { 'kind': 'one', 'names': [ 'parseTicker', 'parseWSTicker', 'parseWsTicker', 'safeTicker' ] },
     'Tickers': { 'kind': 'map', 'row': 'Ticker', 'names': [ 'parseTickers' ] },
-    // REST books only; ws books (ccxt.pro.OrderBook classes in this.orderbooks) are boxed at the boundary
     'OrderBook': { 'kind': 'one', 'names': [ 'parseOrderBook' ] },
     'OrderBookL3': { 'kind': 'one', 'names': [ 'parseOrderBookL3' ] },
     'Trade': { 'kind': 'one', 'names': [ 'parseTrade', 'parseWsTrade', 'safeTrade' ] },
@@ -17,42 +15,42 @@ export const CSHARP_STRUCT_RETURN_TYPES = {
     'OptionChain': { 'kind': 'one', 'names': [ 'parseOptionChain' ] },
 };
 const TYPES_FILE = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'cs', 'ccxt', 'base', 'Exchange.Types.cs');
+const STRUCT_DEF_RE = /\npublic struct (\w+)\s*\n\{\n([\s\S]*?)\n\}(?=\n)/g;
+const STRUCT_FIELD_RE = /^    public ([\w<>?,. ]+?) (@?\w+);$/;
+const BRACKET_PAIRS = { '(': ')', '[': ']', '{': '}' };
+const WS_CHAR_RE = /\s/;
 let structFieldsCache;
-// field name -> C# type, read from the struct declaration the compiler sees
 function structFields (name) {
     if (structFieldsCache === undefined) {
         structFieldsCache = {};
         let text = '';
         try { text = fs.readFileSync (TYPES_FILE, 'utf8'); } catch (e) { text = ''; }
-        const re = /\npublic struct (\w+)\s*\n\{\n([\s\S]*?)\n\}(?=\n)/g;
+        STRUCT_DEF_RE.lastIndex = 0;
         let m;
-        while ((m = re.exec (text)) !== null) {
+        while ((m = STRUCT_DEF_RE.exec (text)) !== null) {
             const fields = {};
-            for (const line of m[2].split ('\n')) { const f = /^    public ([\w<>?,. ]+?) (@?\w+);$/.exec (line); if (f !== null && !f[1].startsWith ('static')) { fields[f[2]] = f[1]; } }
+            for (const line of m[2].split ('\n')) { const f = STRUCT_FIELD_RE.exec (line); if (f !== null && !f[1].startsWith ('static')) { fields[f[2]] = f[1]; } }
             structFieldsCache[m[1]] = fields;
         }
     }
     return structFieldsCache[name] || {};
 }
-// scalar field write conversion (same Safe* the struct constructor applies to the key)
 const FIELD_CONVERTERS = { 'string?': 'StructString', 'Int64?': 'StructInt64', 'double?': 'StructDouble', };
 const NAME_TO_STRUCT = new Map ();
 for (const [ struct, spec ] of Object.entries (CSHARP_STRUCT_RETURN_TYPES)) { for (const name of spec.names) { NAME_TO_STRUCT.set (name, struct); } }
 const NAMES_RE = new RegExp ('\\b(?:' + [ ...NAME_TO_STRUCT.keys () ].sort ((a, b) => b.length - a.length).join ('|') + ')\\(');
-function structTypeName (struct) {
-    const spec = CSHARP_STRUCT_RETURN_TYPES[struct];
-    if (spec.kind === 'list') return 'List<ccxt.' + spec.row + '>';
-    return (spec.kind === 'map') ? 'Dictionary<string, ccxt.' + spec.row + '>' : 'ccxt.' + struct;
-}
-function boxFunction (struct) {
-    const spec = CSHARP_STRUCT_RETURN_TYPES[struct];
-    if (spec.kind === 'list') return 'ccxt.BaseExchange.From' + spec.row + 'List';
-    return 'ccxt.BaseExchange.' + ((spec.kind === 'map') ? 'From' + spec.row + 'Map' : 'From' + struct);
-}
-// the untyped declaration the pass rewrites, and the typed-core funnel it drops at call sites
-function untypedDeclType (struct) { return (CSHARP_STRUCT_RETURN_TYPES[struct].kind === 'list') ? 'IList<object>' : 'Dictionary<string, object>'; }
-function funnelFunction (struct) { const spec = CSHARP_STRUCT_RETURN_TYPES[struct]; return 'ccxt.BaseExchange.To' + ((spec.kind === 'list') ? spec.row + 'List' : struct) + '('; }
-// code mask: true for chars outside string/char literals and comments
+const STRUCT_KIND_SPECS = {
+    'one':  { type: (s) => 'ccxt.' + s, box: (s) => 'ccxt.BaseExchange.From' + s, untyped: 'Dictionary<string, object>', funnel: (s) => 'ccxt.BaseExchange.To' + s + '(', wrap: (s) => [ 'new ccxt.' + s + '(', ')' ] },
+    'map':  { type: (s, r) => 'Dictionary<string, ccxt.' + r + '>', box: (s, r) => 'ccxt.BaseExchange.From' + r + 'Map', untyped: 'Dictionary<string, object>', funnel: (s) => 'ccxt.BaseExchange.To' + s + '(', wrap: (s) => [ 'new ccxt.' + s + '(', ').' + mapFieldOf (s) ] },
+    'list': { type: (s, r) => 'List<ccxt.' + r + '>', box: (s, r) => 'ccxt.BaseExchange.From' + r + 'List', untyped: 'IList<object>', funnel: (s, r) => 'ccxt.BaseExchange.To' + r + 'List(', wrap: (s, r) => [ 'ccxt.BaseExchange.To' + r + 'List(', ')' ] },
+};
+const SAFE_SCALAR_FIELD_TYPES = { 'safeString': 'string?', 'safeInteger': 'Int64?', 'safeNumber': 'double?' };
+const kindSpec = (struct) => { const spec = CSHARP_STRUCT_RETURN_TYPES[struct]; return [ STRUCT_KIND_SPECS[spec.kind], spec.row ]; };
+const structTypeName = (struct) => { const [ k, r ] = kindSpec (struct); return k.type (struct, r); };
+const boxFunction = (struct) => { const [ k, r ] = kindSpec (struct); return k.box (struct, r); };
+const untypedDeclType = (struct) => kindSpec (struct)[0].untyped;
+const funnelFunction = (struct) => { const [ k, r ] = kindSpec (struct); return k.funnel (struct, r); };
+// ==== Lexer Mask & Method Scanner ====
 function codeMask (s) {
     const mask = new Uint8Array (s.length);
     let i = 0;
@@ -68,8 +66,7 @@ function codeMask (s) {
     return mask;
 }
 function matchClose (s, mask, open) {
-    const pairs = { '(': ')', '[': ']', '{': '}' };
-    const want = pairs[s[open]];
+    const want = BRACKET_PAIRS[s[open]];
     let depth = 0;
     for (let i = open; i < s.length; i++) {
         if (!mask[i]) continue;
@@ -78,7 +75,6 @@ function matchClose (s, mask, open) {
     }
     return -1;
 }
-// end (index of `;`) of the statement containing pos, at bracket depth 0 relative to pos
 function statementEnd (s, mask, pos) {
     let depth = 0;
     for (let i = pos; i < s.length; i++) {
@@ -89,7 +85,6 @@ function statementEnd (s, mask, pos) {
     return -1;
 }
 class StructFail extends Error {}
-// methods: [{ header start, name, returnType, bodyOpen, bodyClose }]
 const METHOD_RE = /^([ \t]*)((?:(?:public|private|protected|internal|static|virtual|override|async|new|sealed)\s+)+)([\w<>?,. ()]+?) (\w+)\(/gm;
 function findMethods (s, mask) {
     const methods = [];
@@ -101,7 +96,7 @@ function findMethods (s, mask) {
         const parenClose = matchClose (s, mask, parenOpen);
         if (parenClose < 0) continue;
         let j = parenClose + 1;
-        while (j < s.length && /\s/.test (s[j])) j++;
+        while (j < s.length && WS_CHAR_RE.test (s[j])) j++;
         if (s[j] !== '{') continue; // abstract / expression-bodied / delegate
         const bodyClose = matchClose (s, mask, j);
         if (bodyClose < 0) continue;
@@ -113,12 +108,12 @@ function findMethods (s, mask) {
 const CALL_RE = /(?<![\w.])(this|base|exchange)\.(\w+)\(/g;
 const IDENT = (name) => new RegExp ('(?<![\\w.@])' + name + '(?!\\w)', 'g');
 function stripCastWrap (s, a, b) {
-    // `((T)((object)(E)))` -> E span (identity boundary casts the collection-returns hook adds)
     const text = s.slice (a, b);
     const m = /^\(\((?:I?Dictionary<string, object>)\)\(\(object\)\(/.exec (text);
     if (m !== null && text.endsWith (')))')) { return [ a + m[0].length, b - 3 ]; }
     return [ a, b ];
 }
+// ==== Method & Local Struct Rewriter ====
 function processMethod (s, mask, method, edits) {
     const ownStruct = NAME_TO_STRUCT.get (method.name);
     const body0 = method.bodyOpen + 1;
@@ -138,9 +133,7 @@ function processMethod (s, mask, method, edits) {
         const spec = CSHARP_STRUCT_RETURN_TYPES[call.struct];
         const before = s.slice (Math.max (body0, call.a - 200), call.a);
         const after = s.slice (call.b, call.b + 3);
-        // already rewritten (a second pass over the same text): leave it
         if (before.endsWith (boxFunction (call.struct) + '(') || new RegExp ('(^|\\n)[ \\t]*' + structTypeName (call.struct).replace (/[.<>]/g, '\\$&') + ' \\w+ = $').test (before)) { continue; }
-        // funnel `ccxt.BaseExchange.ToT(call)` or `new ccxt.T(call)` -> call
         const funnel = funnelFunction (call.struct);
         if (before.endsWith (funnel) && after.startsWith (')')) {
             if (spec.kind !== 'map') { edits.push ([ call.a - funnel.length, call.a, '' ], [ call.b, call.b + 1, '' ]); } // map: the typed ToTickers(Dictionary<string, Ticker>) overload binds
@@ -151,13 +144,10 @@ function processMethod (s, mask, method, edits) {
             edits.push ([ call.a - ctorFunnel.length, call.a, '' ], [ call.b, call.b + 1, '' ]);
             continue;
         }
-        // `return call;` in a same-struct method: identity
         if (/\breturn\s+$/.test (before) && after.startsWith (';') && ownStruct === call.struct) { continue; }
-        // `Dictionary<string, object> X = call;` candidate struct local (row kind only)
         const decl = /(^|\n)([ \t]*)(I?Dictionary<string, object>) (\w+) = $/.exec (before);
         if (decl !== null && after.startsWith (';') && spec.kind === 'one') {
             const typeStart = call.a - decl[0].length + decl[1].length + decl[2].length;
-            // scope: the enclosing block of the declaration
             let depth = 0; let scopeEnd = body1;
             for (let i = call.b; i < body1; i++) { if (!mask[i]) continue; if (s[i] === '{') depth++; else if (s[i] === '}') { if (depth === 0) { scopeEnd = i; break; } depth--; } }
             if (!locals.has (decl[4])) {
@@ -167,7 +157,6 @@ function processMethod (s, mask, method, edits) {
         }
         call.pending = true;
     }
-    // reassignments `X = call;` of a candidate
     for (const call of calls) {
         if (!call.pending) continue;
         const before = s.slice (Math.max (body0, call.a - 120), call.a);
@@ -182,14 +171,12 @@ function processMethod (s, mask, method, edits) {
     for (const [ name, local ] of locals) {
         const plan = planLocal (s, mask, name, local, ownStruct);
         if (plan === undefined) {
-            // fail closed: the local stays a map, its initialiser (and reassignments) boxed
             for (const call of [ local.call, ...local.reassigns.map ((r) => r.call) ]) { edits.push ([ call.a, call.a, boxFunction (local.struct) + '(' ], [ call.b, call.b, ')' ]); }
             continue;
         }
         edits.push ([ local.typeSpan[0], local.typeSpan[1], structTypeName (local.struct) ]);
         for (const e of plan) edits.push (e);
     }
-    // returns of this method (own struct): identity or constructor
     if (ownStruct !== undefined) {
         const typed = new Set ([ ...locals.entries () ].filter (([ , l ]) => l.typed).map (([ n ]) => n));
         const RET = /(?<![\w.])return\b\s*/g;
@@ -208,42 +195,31 @@ function processMethod (s, mask, method, edits) {
             if (/^\w+$/.test (expr) && typed.has (expr) && locals.get (expr).struct === ownStruct) { continue; }
             if (expr === 'null') { throw new StructFail ('return null in ' + method.name); }
             const [ ea, eb ] = stripCastWrap (s, a, end);
-            const spec = CSHARP_STRUCT_RETURN_TYPES[ownStruct];
+            const [ k, row ] = kindSpec (ownStruct);
+            const [ openWrap, closeWrap ] = k.wrap (ownStruct, row);
             if (ea !== a) edits.push ([ a, ea, '' ], [ eb, end, '' ]);
-            if (spec.kind === 'list') {
-                edits.push ([ a, a, 'ccxt.BaseExchange.To' + spec.row + 'List(' ], [ end, end, ')' ]);
-            } else if (spec.kind === 'map') {
-                edits.push ([ a, a, 'new ccxt.' + ownStruct + '(' ], [ end, end, ').' + mapFieldOf (ownStruct) ]);
-            } else {
-                edits.push ([ a, a, 'new ccxt.' + ownStruct + '(' ], [ end, end, ')' ]);
-            }
+            edits.push ([ a, a, openWrap ], [ end, end, closeWrap ]);
         }
     }
-    // every other call position: box at the call
     for (const call of calls) { if (!call.pending) continue; edits.push ([ call.a, call.a, boxFunction (call.struct) + '(' ], [ call.b, call.b, ')' ]); }
 }
 function mapFieldOf (struct) {
-    // wrapper struct: the Dictionary<string, Row> field
     const fields = structFields (struct);
     for (const [ f, t ] of Object.entries (fields)) { if (t.startsWith ('Dictionary<string, ') && t !== 'Dictionary<string, object>') return f; }
     throw new StructFail ('no row map on ' + struct);
 }
 function insideNestedFunction (s, mask, body0, pos) {
-    // a `=>` lambda or delegate between the method body start and pos at a shallower brace
     const text = s.slice (body0, pos);
     return /=>\s*\{[^}]*$/.test (text) || /delegate\s*\(/.test (text.slice (-400)) || insideOpenLambdaBlock (s, mask, body0, pos);
 }
-// brace-aware twin — a `=> {` block still open at pos (its body may hold nested `{ }`)
 function insideOpenLambdaBlock (s, mask, body0, pos) {
     const stack = [];
     for (let i = body0; i < pos; i++) { if (!mask[i]) continue; if (s[i] === '{') stack.push (/=>\s*$/.test (s.slice (Math.max (body0, i - 8), i))); else if (s[i] === '}') stack.pop (); }
     return stack.includes (true);
 }
-// untyped read of a field: nested structs go back through their From* funnel (map rows)
 const NESTED_FIELD_FUNNELS = { 'Fee?': 'FromFee' };
 const UNFUNNELED_NESTED_FIELDS = new Set ([ 'List<Fee>?' ]);
 function fieldRead (name, field, type) { const f = NESTED_FIELD_FUNNELS[type]; return (f === undefined) ? '((object)' + name + '.' + field + ')' : 'ccxt.BaseExchange.' + f + '((object)' + name + '.' + field + ')'; }
-// every occurrence of the local in its scope -> list of edits, or undefined (fail closed)
 function planLocal (s, mask, name, local, ownStruct) {
     const struct = local.struct;
     const fields = structFields (struct);
@@ -266,11 +242,9 @@ function planLocal (s, mask, name, local, ownStruct) {
         const tail = s.slice (p, p + 200);
         const head = s.slice (Math.max (a0, p - 200), p);
         let t;
-        // ternary field read `(X != null && X.ContainsKey("k") ? X["k"] : null)` / without the null check
         if ((t = new RegExp ('^' + name + ' != null && ' + name + '\\.ContainsKey\\("(\\w+)"\\) \\? ' + name + '\\["\\1"\\] : null').exec (tail)) !== null
             || (t = new RegExp ('^' + name + '\\.ContainsKey\\("(\\w+)"\\) \\? ' + name + '\\["\\1"\\] : null').exec (tail)) !== null) {
             if (!(t[1] in fields) || UNFUNNELED_NESTED_FIELDS.has (fields[t[1]])) return undefined;
-            // `((string)(TERN))` on a string field is the field itself
             if (head.endsWith ('((string)(') && s.slice (p + t[0].length, p + t[0].length + 2) === '))' && /^string\??$/.test (fields[t[1]])) {
                 edits.push ([ p - 10, p + t[0].length + 2, name + '.' + t[1] ]);
                 consumed.push ([ p, p + t[0].length + 2 ]);
@@ -294,7 +268,6 @@ function planLocal (s, mask, name, local, ownStruct) {
             consumed.push ([ p, p + t[0].length ]);
             continue;
         }
-        // literal field write `X["k"] = v;`
         if ((t = new RegExp ('^' + name + '\\["(\\w+)"\\] = ').exec (tail)) !== null && /(^|\n)[ \t]*$/.test (head)) {
             const conv = FIELD_CONVERTERS[fields[t[1]]];
             if (conv === undefined) return undefined; // undeclared key (-> info), or a non-scalar field
@@ -306,22 +279,16 @@ function planLocal (s, mask, name, local, ownStruct) {
             lastWrite = p;
             continue;
         }
-        // funnel identity `ccxt.BaseExchange.ToT(X)` or `new ccxt.T(X)`
         const funnel = 'ccxt.BaseExchange.To' + struct + '(';
         if (head.endsWith (funnel) && s[p + name.length] === ')') { edits.push ([ p - funnel.length, p, '' ], [ p + name.length, p + name.length + 1, '' ]); continue; }
         const ctorFunnel = 'new ccxt.' + struct + '(';
         if (head.endsWith (ctorFunnel) && s[p + name.length] === ')') { edits.push ([ p - ctorFunnel.length, p, '' ], [ p + name.length, p + name.length + 1, '' ]); continue; }
-        // `return X;` in a same-struct method: identity
         if (/\breturn\s+$/.test (head) && s[p + name.length] === ';' && ownStruct === struct) { continue; }
-        // any other write / by-ref use: fail closed
         if (/^\w+\s*(=[^=]|\+=|-=|\[)/.test (tail) || /\b(ref|out)\s+$/.test (head)) { return undefined; }
-        // `this.safeString|safeInteger|safeNumber(X, "k")` on a field of that exact type: the field
         if ((t = new RegExp ('^' + name + ', "(\\w+)"\\)').exec (tail)) !== null) {
             const h = /this\.(safeString|safeInteger|safeNumber)\($/.exec (head);
-            const want = { 'safeString': 'string?', 'safeInteger': 'Int64?', 'safeNumber': 'double?' };
-            if (h !== null && fields[t[1]] === want[h[1]]) { edits.push ([ p - h[0].length, p + t[0].length, name + '.' + t[1] ]); consumed.push ([ p, p + t[0].length ]); continue; }
+            if (h !== null && fields[t[1]] === SAFE_SCALAR_FIELD_TYPES[h[1]]) { edits.push ([ p - h[0].length, p + t[0].length, name + '.' + t[1] ]); consumed.push ([ p, p + t[0].length ]); continue; }
         }
-        // literal key reads through a helper: the key must be a struct field (else it moved to info)
         if ((t = new RegExp ('^' + name + ', "(\\w+)"').exec (tail)) !== null && !(t[1] in fields)) { return undefined; }
         if (new RegExp ('^' + name + '\\.').test (tail) && !new RegExp ('^' + name + '\\.ContainsKey\\(').test (tail)) {
             return undefined; // member use of the map
@@ -329,7 +296,6 @@ function planLocal (s, mask, name, local, ownStruct) {
         edits.push ([ p, p, box + '(' ], [ p + name.length, p + name.length, ')' ]);
         firstBox = Math.min (firstBox, p);
     }
-    // a write after a boxed use (or inside a loop around both) would miss the snapshot
     if (hasWrite && firstBox !== Infinity) {
         if (lastWrite > firstBox) return undefined;
         const span = s.slice (local.call.a, a1);
@@ -345,11 +311,11 @@ function applyEdits (s, edits) {
     for (const [ a, b, text ] of edits) { if (a < pos) throw new StructFail ('overlapping edits at ' + a); out += s.slice (pos, a) + text; pos = b; }
     return out + s.slice (pos);
 }
+// ==== Entry Point ====
 export function csharpStructReturns (content, file = '') {
     if (typeof content !== 'string' || !NAMES_RE.test (content)) { return content; }
     const mask = codeMask (content);
     const methods = findMethods (content, mask);
-    // idempotent: a file already rewritten (a second write of the same content) is left alone
     if (methods.some ((mth) => NAME_TO_STRUCT.has (mth.name) && mth.returnType === structTypeName (NAME_TO_STRUCT.get (mth.name)))) { return content; }
     const edits = [];
     try {
