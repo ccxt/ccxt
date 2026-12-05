@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testMarginModification(BaseExchange exchange, object skippedProperties, object method, object entry)
+    public static void testMarginModification(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },
@@ -20,7 +20,7 @@ public partial class testMainClass : BaseTest
         };
         List<object> emptyAllowedFor = new List<object>() {"status", "symbol", "code", "total", "amount"};
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "code"));
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("code") ? entry["code"] : null));
         //
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "total", "0");

@@ -33,7 +33,7 @@ public partial class BaseExchange
 
     public virtual void setLastRequest(Dictionary<string, object> request)
     {
-        this.last_request_headers = (request != null && request.ContainsKey("headers") ? request["headers"] : null);
+        this.last_request_headers = this.safeDict(request, "headers");
         this.last_request_body = (request != null && request.ContainsKey("body") ? request["body"] : null);
         this.last_request_url = (request != null && request.ContainsKey("url") ? request["url"] : null);
     }
@@ -165,10 +165,9 @@ public partial class BaseExchange
         {
             return null;
         }
-        object startdatetime = null;
+        Int64 startdatetime = Convert.ToInt64(ts);
         var date = "";
-        startdatetime = Convert.ToInt64(ts);
-        var tmp = (new DateTime(1970, 1, 1)).AddMilliseconds((Int64)startdatetime);
+        var tmp = (new DateTime(1970, 1, 1)).AddMilliseconds(startdatetime);
         date = tmp.ToString("yy" + infix.ToString () + "MM" + infix.ToString () + "dd");
         return date;
     }

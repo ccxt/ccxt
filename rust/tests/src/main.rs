@@ -8,7 +8,6 @@
 
 use std::process::ExitCode;
 use ccxt::Value;
-use ccxt::runtime::is_true;
 use futures::FutureExt;
 
 mod generated_cores;      // GENERATED: every dispatchable Core + the for_each_* macros
@@ -62,13 +61,13 @@ async fn main() -> ExitCode {
     // `--prediction` makes the `hyperliquid` id resolve to its prediction-market
     // Core (it also exists as a regular exchange). Prediction-only venues
     // (kalshi/…) resolve unambiguously and need no flag.
-    live_dispatch::set_prediction_mode(is_true(&getCliArgValue(Value::Str("--prediction".into()))));
-    let run_base_tests = is_true(&getCliArgValue(Value::Str("--baseTests".into())));
+    live_dispatch::set_prediction_mode(getCliArgValue(Value::Str("--prediction".into())).as_bool() == Some(true));
+    let run_base_tests = getCliArgValue(Value::Str("--baseTests".into())).as_bool() == Some(true);
     // The OrderRouter suite runs on its own flag rather than inside --baseTests,
     // so `npm run test-order-router-rust` can drive just it — the same split the
     // C# runner uses for the same reason.
     let run_order_router_tests =
-        is_true(&getCliArgValue(Value::Str("--orderRouterTests".into())));
+        getCliArgValue(Value::Str("--orderRouterTests".into())).as_bool() == Some(true);
     if run_order_router_tests {
         match ccxt::order_router_selftest::run() {
             Ok(passed) => {
@@ -82,9 +81,9 @@ async fn main() -> ExitCode {
             }
         }
     }
-    let ws_tests       = is_true(&getCliArgValue(Value::Str("--ws".into())));
-    let verbose        = is_true(&getCliArgValue(Value::Str("--verbose".into())))
-                      || is_true(&getCliArgValue(Value::Str("-v".into())));
+    let ws_tests       = getCliArgValue(Value::Str("--ws".into())).as_bool() == Some(true);
+    let verbose        = getCliArgValue(Value::Str("--verbose".into())).as_bool() == Some(true)
+                      || getCliArgValue(Value::Str("-v".into())).as_bool() == Some(true);
 
     // ── base tests ──────────────────────────────────────────────────
     // Mirrors `go/tests/main.go`: run the transpiled `baseTestsInit()`
@@ -216,9 +215,57 @@ mod cargo_test_gate {
         let ex = &Value::Null;
         for k in ["s", "n", "b", "missing"] {
             for d in [vec![], vec![Value::Str("D".into())], vec![Value::Int(1)]] {
-                assert_eq!(ex.safe_string_opt(&entry, Value::Str(k.into()), &d), ex.safe_string(&entry, Value::Str(k.into()), &d).as_str().map(str::to_owned));
+                assert_eq!(ex.safe_string_opt(&entry, Value::Str(k.into()), &d.iter().map(|v| v as &dyn ccxt::value::ScalarArg).collect::<Vec<_>>()), ex.safe_string(&entry, Value::Str(k.into()), &d).as_str().map(str::to_owned));
                 assert_eq!(ex.safe_string_n_opt(&entry, Value::Array(vec![Value::Str(k.into()), Value::Str("s".into())]), &d), ex.safe_string_n(&entry, Value::Array(vec![Value::Str(k.into()), Value::Str("s".into())]), &d).as_str().map(str::to_owned));
             }
         }
+    }
+
+    #[test]
+    fn exchange_ops_extend_merges_maps_via_base_exchange() {
+        use crate::test_helpers::ExchangeOps;
+        use ccxt::Value;
+        let ex = Value::Null;
+        let mut m1 = indexmap::IndexMap::new();
+        m1.insert("a".to_string(), Value::Int(1));
+        m1.insert("b".to_string(), Value::Int(2));
+        let mut m2 = indexmap::IndexMap::new();
+        m2.insert("b".to_string(), Value::Int(20));
+        m2.insert("c".to_string(), Value::Int(3));
+        let merged = ex.extend(Value::Map(m1), &[Value::Map(m2)]);
+        let map = merged.as_map().expect("extend returns map");
+        assert_eq!(map.get("a"), Some(&Value::Int(1)));
+        assert_eq!(map.get("b"), Some(&Value::Int(20)));
+        assert_eq!(map.get("c"), Some(&Value::Int(3)));
+        let from_null = ex.extend(Value::Null, &[Value::Map(indexmap::IndexMap::new())]);
+        assert!(from_null.as_map().is_some_and(|m| m.is_empty()));
+    }
+
+    #[test]
+    fn exchange_ops_deep_extend_merges_nested_maps_via_base_exchange() {
+        use crate::test_helpers::ExchangeOps;
+        use ccxt::Value;
+        let ex = Value::Null;
+        let mut a = indexmap::IndexMap::new();
+        a.insert("x".to_string(), Value::Int(1));
+        let mut a_sub = indexmap::IndexMap::new();
+        a_sub.insert("keep".to_string(), Value::Int(10));
+        a_sub.insert("over".to_string(), Value::Int(20));
+        a.insert("sub".to_string(), Value::Map(a_sub));
+        let mut b = indexmap::IndexMap::new();
+        b.insert("x".to_string(), Value::Int(2));
+        let mut b_sub = indexmap::IndexMap::new();
+        b_sub.insert("over".to_string(), Value::Int(200));
+        b_sub.insert("add".to_string(), Value::Int(30));
+        b.insert("sub".to_string(), Value::Map(b_sub));
+        let merged = ex.deep_extend(Value::Map(a), &[Value::Map(b)]);
+        let map = merged.as_map().expect("deep_extend returns map");
+        assert_eq!(map.get("x"), Some(&Value::Int(2)));
+        let sub = map.get("sub").and_then(Value::as_map).expect("nested map");
+        assert_eq!(sub.get("keep"), Some(&Value::Int(10)));
+        assert_eq!(sub.get("over"), Some(&Value::Int(200)));
+        assert_eq!(sub.get("add"), Some(&Value::Int(30)));
+        let from_null = ex.deep_extend(Value::Null, &[Value::Int(7)]);
+        assert_eq!(from_null, Value::Int(7));
     }
 }

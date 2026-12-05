@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testAccount(BaseExchange exchange, object skippedProperties, object method, object entry)
+    public static void testAccount(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },
@@ -17,7 +17,7 @@ public partial class testMainClass : BaseTest
         };
         List<object> emptyAllowedFor = new List<object>() {"code", "id"};
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "code"));
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("code") ? entry["code"] : null));
     }
 
 }

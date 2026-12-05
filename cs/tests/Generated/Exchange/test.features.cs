@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFeatures(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testFeatures(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         List<object> marketTypes = new List<object>() {"spot", "swap", "future", "option"};
         List<object> subTypes = new List<object>() {"linear", "inverse"};
@@ -16,8 +16,8 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < keys.Count; i++)
         {
             testSharedMethods.assertInArray(exchange, skippedProperties, "features", keys, i, marketTypes);
-            object marketType = (keys != null && i < keys.Count ? keys[i] : null);
-            object value = getValue(features, marketType);
+            object marketType = (keys != null && i >= 0 && i < keys.Count ? keys[i] : null);
+            IDictionary<string, object> value = exchange.safeDict(features, marketType);
             // assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
             if ((value == null))
             {
@@ -31,9 +31,9 @@ public partial class testMainClass : BaseTest
                 List<object> subKeys = new List<object>(((IDictionary<string,object>)value).Keys);
                 for (int j = 0; j < subKeys.Count; j++)
                 {
-                    object subKey = (subKeys != null && j < subKeys.Count ? subKeys[j] : null);
+                    object subKey = (subKeys != null && j >= 0 && j < subKeys.Count ? subKeys[j] : null);
                     testSharedMethods.assertInArray(exchange, skippedProperties, "features", subKeys, j, subTypes);
-                    object subValue = getValue(value, subKey);
+                    IDictionary<string, object> subValue = exchange.safeDict(value, subKey);
                     // sometimes it might not be available for exchange, eg. future>inverse)
                     if ((subValue != null))
                     {
@@ -44,7 +44,7 @@ public partial class testMainClass : BaseTest
         }
         return true;
     }
-    public static void testFeaturesInner(BaseExchange exchange, object skippedProperties, object featureObj)
+    public static void testFeaturesInner(BaseExchange exchange, IDictionary<string, object> skippedProperties, object featureObj)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "sandbox", false },

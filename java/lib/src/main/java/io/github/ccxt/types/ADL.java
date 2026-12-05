@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class ADL extends TypedMap {
@@ -17,13 +18,17 @@ public final class ADL extends TypedMap {
     @SuppressWarnings("unchecked")
     public ADL(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.rank = TypeHelper.safeInteger(data, "rank");
-        this.rating = TypeHelper.safeString(data, "rating");
-        this.percentage = TypeHelper.safeFloat(data, "percentage");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.rank = TypeHelper.safeInteger(this.raw, "rank");
+        this.rating = this.raw.get("rating") instanceof String s && !s.isEmpty() ? s : null;
+        this.percentage = TypeHelper.safeFloat(this.raw, "percentage");
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

@@ -1,13 +1,14 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -16,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchLiquidations extends BaseTest {
-    public CompletableFuture<Object> testWatchLiquidations(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchLiquidations(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -25,26 +26,26 @@ public class TestWatchLiquidations extends BaseTest {
         String method = "watchLiquidations";
         // we have to skip some exchanges here due to the frequency of trading
         List<String> skippedExchanges = new ArrayList<String>(Arrays.asList());
-        if (Helpers.isTrue(exchange.inArray(exchange.id, skippedExchanges)))
+        if (exchange.inArray(exchange.id, skippedExchanges))
         {
             String m1 = ((((exchange.id + " ") + method) + "() test skipped"));
             System.out.println(m1);
             return false;
         }
-        if (java.util.Objects.equals(Helpers.GetValue(exchange.has, method), null) || java.util.Objects.equals(Helpers.GetValue(exchange.has, method), false))
+        if (java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), null) || java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), false))
         {
             String m2 = ((((exchange.id + " does not support ") + method) + "() method"));
             System.out.println(m2);
             return false;
         }
         Object response = new ArrayList<Object>(Arrays.asList());
-        Object now = System.currentTimeMillis();
-        Object ends = Helpers.add(now, 10000);
-        while (Helpers.isLessThan(now, ends))
+        Long now = System.currentTimeMillis();
+        Long ends = (now + 10000L);
+        while ((ends != null && (now == null || now < ends)))
         {
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, method, new Object[] { symbol })).join();
+                response = (exchange.watchLiquidations(symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
                 now = System.currentTimeMillis();
                 Boolean isArray = (response instanceof List);
                 Assert(isArray, "response must be an array");
@@ -53,11 +54,12 @@ public class TestWatchLiquidations extends BaseTest {
                 // log.noLocate (asTable (response))
                 for (var i = 0; i < ((List<?>)response).size(); i++)
                 {
-                    TestLiquidation.testLiquidation(exchange, skippedProperties, method, (response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i)), (String) (symbol));
+                    TestLiquidation.testLiquidation(exchange, skippedProperties, method, (response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i)), symbol);
                 }
             } catch(Exception e)
             {
-                if (!(Helpers.isInstance(e, NetworkError.class)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!((eCause instanceof NetworkError)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }

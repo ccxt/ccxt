@@ -111,7 +111,8 @@ class lbank extends \ccxt\async\lbank {
         // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         $this->clean_cache($subscription);
-        $this->clean_unsubscription($client, $subHash, 'unsubscribe:' . $subHash);
+        $unsubHash = 'unsubscribe:' . $subHash;
+        $this->clean_unsubscription($client, $subHash, $unsubHash);
         return true;
     }
 
@@ -238,7 +239,8 @@ class lbank extends \ccxt\async\lbank {
             'topic' => 'ohlcv',
             'symbolsAndTimeframes' => array( array( $market['symbol'], $timeframe ) ),
         );
-        return Async\await($this->un_subscribe('ohlcv:' . $market['symbol'] . ':' . $timeframeId, $request, $subscription, $params));
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        return Async\await($this->un_subscribe('ohlcv:' . $symbolValue . ':' . $timeframeId, $request, $subscription, $params));
     }
 
     public function handle_ohlcv(Client $client, array $message) {
@@ -587,7 +589,8 @@ class lbank extends \ccxt\async\lbank {
             'topic' => 'trades',
             'symbols' => array( $market['symbol'] ),
         );
-        return Async\await($this->un_subscribe('trades:' . $market['symbol'], $request, $subscription, $params));
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        return Async\await($this->un_subscribe('trades:' . $symbolValue, $request, $subscription, $params));
     }
 
     public function handle_trades(Client $client, array $message) {
@@ -1070,7 +1073,7 @@ class lbank extends \ccxt\async\lbank {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_error_message(Client $client, array $message) {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        SERVER: 'V2',
@@ -1082,6 +1085,7 @@ class lbank extends \ccxt\async\lbank {
         $errMsg = $this->safe_string($message, 'message', '');
         $error = new ExchangeError($this->id . ' ' . $errMsg);
         $client->reject($error);
+        return false;
     }
 
     public function handle_ping(Client $client, array $message) {
@@ -1182,7 +1186,10 @@ class lbank extends \ccxt\async\lbank {
                     if ($result !== 'true') {
                         throw new ExchangeError($this->id . ' failed to refresh the SubscribeKey');
                     }
-                    $client->subscriptions['authenticated']['expires'] = $this->sum($now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    $client->subscriptions['authenticated'] = array(
+                        'key' => $this->safe_string($authenticated, 'key'),
+                        'expires' => $this->sum($now, 3300000), // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    );
                 }
             }
             // settle the flight through the client so that every write to the

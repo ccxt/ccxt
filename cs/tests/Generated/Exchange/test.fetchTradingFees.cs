@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchTradingFees(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testFetchTradingFees(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "fetchTradingFees";
         object fees = await invokeExchangeDynamically(exchange, "fetchTradingFees");
@@ -16,7 +16,7 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < symbols.Count; i++)
         {
             object symbol = symbols[i];
-            testTradingFee(exchange, skippedProperties, method, symbol, getValue(fees, symbol));
+            testTradingFee(exchange, skippedProperties, method, symbol, exchange.safeValue(fees, symbol));
         }
         return true;
     }

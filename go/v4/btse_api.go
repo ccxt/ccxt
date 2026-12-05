@@ -612,9 +612,9 @@ func (this *Btse) PrivateDeleteSpotApiV33Order(args ...any) <-chan AsyncResult[a
 	return this.RequestAsync("spot/api/v3.3/order", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
 }
 
-// PrivateDeleteFuturesApiV23Order returns a channel that yields a JSON object or a JSON array.
-func (this *Btse) PrivateDeleteFuturesApiV23Order(args ...any) <-chan AsyncResult[any] {
-	return this.RequestAsync("futures/api/v2.3/order", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+// PrivateDeleteFuturesApiV23Order returns a channel that yields a JSON array.
+func (this *Btse) PrivateDeleteFuturesApiV23Order(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/api/v2.3/order", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivateDeleteSpotApiV33UserWalletAddress returns a channel that yields a JSON object or a JSON array.

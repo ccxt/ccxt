@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class LeverageTier extends TypedMap {
@@ -18,14 +19,18 @@ public final class LeverageTier extends TypedMap {
     @SuppressWarnings("unchecked")
     public LeverageTier(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.tier = TypeHelper.safeFloat(data, "tier");
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.currency = TypeHelper.safeString(data, "currency");
-        this.minNotional = TypeHelper.safeFloat(data, "minNotional");
-        this.maxNotional = TypeHelper.safeFloat(data, "maxNotional");
-        this.maintenanceMarginRate = TypeHelper.safeFloat(data, "maintenanceMarginRate");
-        this.maxLeverage = TypeHelper.safeFloat(data, "maxLeverage");
-        this.info = TypeHelper.getInfo(data);
+        this.tier = TypeHelper.safeFloat(this.raw, "tier");
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.currency = this.raw.get("currency") instanceof String s && !s.isEmpty() ? s : null;
+        this.minNotional = TypeHelper.safeFloat(this.raw, "minNotional");
+        this.maxNotional = TypeHelper.safeFloat(this.raw, "maxNotional");
+        this.maintenanceMarginRate = TypeHelper.safeFloat(this.raw, "maintenanceMarginRate");
+        this.maxLeverage = TypeHelper.safeFloat(this.raw, "maxLeverage");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

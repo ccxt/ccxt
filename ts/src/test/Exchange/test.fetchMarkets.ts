@@ -11,7 +11,8 @@ async function testFetchMarkets (exchange: Exchange, skippedProperties: object) 
     const marketValues = Object.values (markets);
     testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, marketValues);
     for (let i = 0; i < marketValues.length; i++) {
-        testMarket (exchange, skippedProperties, method, marketValues[i]);
+        const marketItem: any = exchange.safeDict (marketValues, i, {});
+        testMarket (exchange, skippedProperties, method, marketItem);
     }
     detectMarketConflicts (exchange, markets);
     return true;
@@ -21,7 +22,7 @@ function detectMarketConflicts (exchange: Exchange, marketValues: any[]) {
     // detect if there are markets with different ids for the same symbol
     const ids: Dict = {};
     for (let i = 0; i < marketValues.length; i++) {
-        const market = marketValues[i];
+        const market = exchange.safeDict (marketValues, i, {});
         const symbol = market['symbol'];
         if (!(symbol in ids)) {
             ids[symbol] = market['id'];
