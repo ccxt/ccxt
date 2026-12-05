@@ -2058,7 +2058,7 @@
                         "liquidationPrice": 64.2010892308,
                         "marginMode": "isolated",
                         "marginRatio": 0.402,
-                        "percentage": 0.5561172609664069
+                        "percentage": -0.5561172609664069
                     }
                 ]
             },
@@ -2412,7 +2412,7 @@
                         "liquidationPrice": 50.2724802381,
                         "marginMode": "isolated",
                         "marginRatio": 0.5415,
-                        "percentage": 3.270234664519764
+                        "percentage": -3.270234664519764
                     }
                 ]
             }
