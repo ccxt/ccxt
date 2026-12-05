@@ -12772,17 +12772,6 @@ func (this *${className}) Init(userConfig map[string]any) {
             [ /any\sfunc\sEquals.+\n.*\n.+\n.+/gm, '' ],
         ]);
 
-        // Unwrap typed scalar pointers (*string, *float64, *int64) from Go exchange maps in shared test assertions.
-        if (files.name === 'test.sharedMethods') {
-            contentIndentend = this.regexAll (contentIndentend, [
-                [/(func StringValue\(value any\) string \{\n)/, '$1    value = DerefScalar(value)\n'],
-                [/(func AssertCurrencyCode\([^\n]+\) \{\n)/, '$1    actualCode = DerefScalar(actualCode)\n    expectedCode = DerefScalar(expectedCode)\n'],
-                [/(func AssertValidCurrencyIdAndCode\([^\n]+\) \{\n)/, '$1    currencyId = DerefScalar(currencyId)\n'],
-                [/Assert\(\(currencyByCode\["id"\] == currencyId\),/, 'Assert(IsEqual(currencyByCode["id"], currencyId),'],
-                [/(var entryKeyVal any = exchange\.SafeValue\(entry, key\)\n    var formatKeyVal any = exchange\.SafeValue\(format, key\)\n)/, '$1    entryKeyVal = DerefScalar(entryKeyVal)\n    formatKeyVal = DerefScalar(formatKeyVal)\n'],
-            ]);
-        }
-
         const file = [
             'package base',
             // gofmt always separates the package clause from the import clause by one blank line
@@ -12866,6 +12855,15 @@ func (this *${className}) Init(userConfig map[string]any) {
             ];
 
             contentIndentend = this.regexAll (contentIndentend, regexes);
+            if (tests[idx].name === 'test.sharedMethods') {
+                contentIndentend = this.regexAll (contentIndentend, [
+                    [/(func StringValue\(value any\) string \{\n)/, '$1\tvalue = DerefScalar(value)\n'],
+                    [/(func AssertCurrencyCode\([^\n]+\) \{\n)/, '$1\tactualCode = DerefScalar(actualCode)\n\texpectedCode = DerefScalar(expectedCode)\n'],
+                    [/(func AssertValidCurrencyIdAndCode\([^\n]+\) \{\n)/, '$1\tcurrencyId = DerefScalar(currencyId)\n'],
+                    [/Assert\(\(currencyByCode\["id"\] == currencyId\),/, 'Assert(IsEqual(currencyByCode["id"], currencyId),'],
+                    [/(var entryKeyVal any = exchange\.SafeValue\(entry, key\)\n\tvar formatKeyVal any = exchange\.SafeValue\(format, key\)\n)/, '$1\tentryKeyVal = DerefScalar(entryKeyVal)\n\tformatKeyVal = DerefScalar(formatKeyVal)\n'],
+                ]);
+            }
             const namespace = 'package base';
             let imports = 'import "github.com/ccxt/ccxt/go/v4"';
             const fmtImport = (contentIndentend.indexOf('fmt.Println') > -1 && !/^import "fmt"$/m.test (contentIndentend)) ? 'import "fmt"' : '';

@@ -35,6 +35,7 @@ func IsTemporaryFailure(e *ccxt.Error) bool {
 	return (e != nil && ccxt.OperationFailedFamily[e.Type]) && (!(e != nil && ccxt.OnMaintenanceFamily[e.Type]))
 }
 func StringValue(value any) string {
+	value = DerefScalar(value)
 	var stringVal string = ""
 	if strVal, ok := value.(string); ok {
 		stringVal = strVal
@@ -56,6 +57,8 @@ func AssertType(exchange ccxt.ICoreExchange, skippedProperties map[string]any, e
 	// because "typeof" string is not transpilable without === 'name', we list them manually at this moment
 	var entryKeyVal any = exchange.SafeValue(entry, key)
 	var formatKeyVal any = exchange.SafeValue(format, key)
+	entryKeyVal = DerefScalar(entryKeyVal)
+	formatKeyVal = DerefScalar(formatKeyVal)
 	_, isStr := entryKeyVal.(string)
 	_, isStr2 := formatKeyVal.(string)
 	var same_string bool = (isStr) && (isStr2)
@@ -238,6 +241,8 @@ func AssertTimestampAndDatetime(exchange ccxt.ICoreExchange, skippedProperties m
 	}
 }
 func AssertCurrencyCode(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, actualCode any, expectedCode any, allowNull bool) {
+	actualCode = DerefScalar(actualCode)
+	expectedCode = DerefScalar(expectedCode)
 	_, has7 := skippedProperties["currency"]
 	_, has8 := skippedProperties["currencyIdAndCode"]
 	if has7 || has8 {
@@ -259,6 +264,7 @@ func AssertCurrencyCode(exchange ccxt.ICoreExchange, skippedProperties map[strin
 	}
 }
 func AssertValidCurrencyIdAndCode(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, currencyId any, currencyCode *string, allowNull bool) {
+	currencyId = DerefScalar(currencyId)
 	// this is exclusive exceptional key name to be used in `skip-tests.json`, to skip check for currency id and code
 	_, has10 := skippedProperties["currency"]
 	_, has11 := skippedProperties["currencyIdAndCode"]
@@ -273,7 +279,7 @@ func AssertValidCurrencyIdAndCode(exchange ccxt.ICoreExchange, skippedProperties
 	if definedValues {
 		// check by code
 		var currencyByCode map[string]any = exchange.Currency(currencyCode)
-		Assert((currencyByCode["id"] == currencyId), "currencyId \""+StringValue(currencyId)+"\" does not match currency id from instance: \""+StringValue(currencyByCode["id"])+"\""+logText)
+		Assert(IsEqual(currencyByCode["id"], currencyId), "currencyId \""+StringValue(currencyId)+"\" does not match currency id from instance: \""+StringValue(currencyByCode["id"])+"\""+logText)
 		// check by id
 		var currencyById map[string]any = exchange.SafeCurrency(currencyId)
 		Assert((currencyById["code"] == *currencyCode), "currencyCode "+StringValue(currencyCode)+" does not match currency of id: "+StringValue(currencyId)+logText)
