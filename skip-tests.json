@@ -1653,13 +1653,10 @@
         "predictionNote": "testnet 10 USD min notional (500*0.02); World Cup market valid through ~2026-07; update the outcome if it resolves"
     },
     "hollaex": {
-        "skipWs": "temp",
         "skipMethods": {
+            "watchTrades": "the trade topic pushes a 50-trade snapshot first, then the test waits for a new trade that the thin market often does not make within the 120s ws timeout (3 of 4 runs timed out, measured 2026-11-29)",
             "orderBook": {
                 "timestamp": "temporary issue at 31.03.2026, should revisit fixed obs in few weeks https://forum.hollaex.com/t/bug-in-orderbooks-api/2156"
-            },
-            "watchOrderBook": {
-                "nonce": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4957"
             },
             "fetchCurrencies": {
                 "type": "todo"
