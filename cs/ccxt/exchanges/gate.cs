@@ -3270,6 +3270,7 @@ public partial class gate : Exchange
     {
         Dictionary<string, object> intervals = new Dictionary<string, object>() {
             { "3600000", "1h" },
+            { "7200000", "2h" },
             { "14400000", "4h" },
             { "28800000", "8h" },
             { "57600000", "16h" },
@@ -3375,7 +3376,7 @@ public partial class gate : Exchange
         IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         ccxt.DepositAddresses chainsIndexedByIdRaw = await this.FetchDepositAddressesByNetwork(code, paramsNetworkCode);
         string? selectedNetworkIdOrCode = this.selectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw.depositAddresses, true);
-        return ((selectedNetworkIdOrCode) is string _dk3300 && chainsIndexedByIdRaw.depositAddresses != null && chainsIndexedByIdRaw.depositAddresses.TryGetValue(_dk3300, out var _dv3300) ? _dv3300 : default(ccxt.DepositAddress));
+        return ((selectedNetworkIdOrCode) is string _dk3301 && chainsIndexedByIdRaw.depositAddresses != null && chainsIndexedByIdRaw.depositAddresses.TryGetValue(_dk3301, out var _dv3301) ? _dv3301 : default(ccxt.DepositAddress));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -8382,13 +8383,13 @@ public partial class gate : Exchange
         //         }
         //     ]
         //
-        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen339404))
+        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen339433))
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
         double? minNotional = 0;
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
-        for (int i = 0; i < hxLen339404.Count; i++)
+        for (int i = 0; i < hxLen339433.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");
