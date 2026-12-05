@@ -1,0 +1,1042 @@
+{
+	"exchange": "variational",
+	"skipKeys": [],
+	"outputType": "both",
+	"options": {},
+	"methods": {
+		"fetchStatus": [
+			{
+				"description": "sandbox API status",
+				"method": "fetchStatus",
+				"input": [],
+				"httpResponse": {
+					"status": "ok"
+				},
+				"parsedResponse": {
+					"status": "ok",
+					"updated": null,
+					"eta": null,
+					"url": null,
+					"info": {
+						"status": "ok"
+					}
+				}
+			}
+		],
+		"fetchMarkets": [
+			{
+				"description": "sandbox BTC perpetual market",
+				"method": "fetchMarkets",
+				"input": [],
+				"httpResponse": {
+					"results": [
+						{
+							"symbol": "BTC-PERP",
+							"underlying": "BTC",
+							"settlement_asset": "USDC",
+							"contract_multiplier": 1,
+							"price_precision": {
+								"min_decimal_figures": 2,
+								"max_decimal_only_figures": 4,
+								"max_significant_figures": 6
+							},
+							"size_step": "0.000001",
+							"min_notional": "0.1",
+							"status": "open",
+							"next_open_at": null,
+							"next_close_at": null,
+							"close_only": false,
+							"scheduled_delist_at": null,
+							"margin_modes": [
+								"cross",
+								"isolated"
+							]
+						}
+					]
+				},
+				"parsedResponse": [
+					{
+						"id": "BTC-PERP",
+						"lowercaseId": null,
+						"symbol": "BTC/USDC:USDC",
+						"base": "BTC",
+						"quote": "USDC",
+						"settle": "USDC",
+						"baseId": "BTC",
+						"quoteId": "USDC",
+						"settleId": "USDC",
+						"type": "swap",
+						"spot": false,
+						"margin": false,
+						"swap": true,
+						"future": false,
+						"option": false,
+						"index": null,
+						"active": true,
+						"contract": true,
+						"linear": true,
+						"inverse": false,
+						"subType": null,
+						"taker": null,
+						"maker": null,
+						"contractSize": 1,
+						"expiry": null,
+						"expiryDatetime": null,
+						"strike": null,
+						"optionType": null,
+						"precision": {
+							"amount": 0.000001,
+							"price": 0.01
+						},
+						"limits": {
+							"leverage": {
+								"min": null,
+								"max": null
+							},
+							"amount": {
+								"min": 0.000001,
+								"max": null
+							},
+							"price": {
+								"min": null,
+								"max": null
+							},
+							"cost": {
+								"min": 0.1,
+								"max": null
+							}
+						},
+						"marginModes": {
+							"cross": true,
+							"isolated": true
+						},
+						"created": null,
+						"info": {
+							"symbol": "BTC-PERP",
+							"underlying": "BTC",
+							"settlement_asset": "USDC",
+							"contract_multiplier": 1,
+							"price_precision": {
+								"min_decimal_figures": 2,
+								"max_decimal_only_figures": 4,
+								"max_significant_figures": 6
+							},
+							"size_step": "0.000001",
+							"min_notional": "0.1",
+							"status": "open",
+							"next_open_at": null,
+							"next_close_at": null,
+							"close_only": false,
+							"scheduled_delist_at": null,
+							"margin_modes": [
+								"cross",
+								"isolated"
+							]
+						}
+					}
+				]
+			}
+		],
+		"fetchTickers": [
+			{
+				"description": "sandbox BTC ticker from the aggregate endpoint",
+				"method": "fetchTickers",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"httpResponse": {
+					"results": [
+						{
+							"symbol": "BTC-PERP",
+							"mark_price": "44616.72",
+							"index_price": "44653.15",
+							"updated_at": 1796452524390
+						}
+					]
+				},
+				"parsedResponse": {
+					"BTC/USDC:USDC": {
+						"symbol": "BTC/USDC:USDC",
+						"timestamp": 1796452524390,
+						"datetime": "2026-12-05T06:35:24.390Z",
+						"high": null,
+						"low": null,
+						"bid": null,
+						"bidVolume": null,
+						"ask": null,
+						"askVolume": null,
+						"vwap": null,
+						"open": null,
+						"close": null,
+						"last": null,
+						"previousClose": null,
+						"change": null,
+						"percentage": null,
+						"average": null,
+						"baseVolume": null,
+						"quoteVolume": null,
+						"markPrice": 44616.72,
+						"indexPrice": 44653.15,
+						"info": {
+							"symbol": "BTC-PERP",
+							"mark_price": "44616.72",
+							"index_price": "44653.15",
+							"updated_at": 1796452524390
+						}
+					}
+				}
+			}
+		],
+		"fetchBalance": [
+			{
+				"description": "sandbox account balance",
+				"method": "fetchBalance",
+				"input": [],
+				"httpResponse": {
+					"equity": "7999.9",
+					"unrealized_pnl": "0",
+					"initial_margin": "0",
+					"maintenance_margin": "0",
+					"cross": {
+						"balance": "7999.9",
+						"initial_margin": "0",
+						"maintenance_margin": "0",
+						"available": "7999.9"
+					},
+					"isolated": []
+				},
+				"parsedResponse": {
+					"info": {
+						"equity": "7999.9",
+						"unrealized_pnl": "0",
+						"initial_margin": "0",
+						"maintenance_margin": "0",
+						"cross": {
+							"balance": "7999.9",
+							"initial_margin": "0",
+							"maintenance_margin": "0",
+							"available": "7999.9"
+						},
+						"isolated": []
+					},
+					"USDC": {
+						"free": 7999.9,
+						"used": 0,
+						"total": 7999.9
+					},
+					"free": {
+						"USDC": 7999.9
+					},
+					"used": {
+						"USDC": 0
+					},
+					"total": {
+						"USDC": 7999.9
+					}
+				}
+			}
+		],
+		"fetchTicker": [
+			{
+				"description": "sandbox BTC ticker",
+				"method": "fetchTicker",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"symbol": "BTC-PERP",
+					"mark_price": "44861.97",
+					"index_price": "44899.6",
+					"updated_at": 1796451922800
+				},
+				"parsedResponse": {
+					"symbol": "BTC/USDC:USDC",
+					"timestamp": 1796451922800,
+					"datetime": "2026-12-05T06:25:22.800Z",
+					"high": null,
+					"low": null,
+					"bid": null,
+					"bidVolume": null,
+					"ask": null,
+					"askVolume": null,
+					"vwap": null,
+					"open": null,
+					"close": null,
+					"last": null,
+					"previousClose": null,
+					"change": null,
+					"percentage": null,
+					"average": null,
+					"baseVolume": null,
+					"quoteVolume": null,
+					"markPrice": 44861.97,
+					"indexPrice": 44899.6,
+					"info": {
+						"symbol": "BTC-PERP",
+						"mark_price": "44861.97",
+						"index_price": "44899.6",
+						"updated_at": 1796451922800
+					}
+				}
+			}
+		],
+		"fetchPositions": [
+			{
+				"description": "empty sandbox BTC positions",
+				"method": "fetchPositions",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"httpResponse": {
+					"results": []
+				},
+				"parsedResponse": []
+			}
+		],
+		"fetchPosition": [
+			{
+				"description": "live BTC sandbox position for parsePosition coverage",
+				"method": "fetchPosition",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"symbol": "BTC-PERP",
+					"size": "0.000003",
+					"entry_price": "44992.72",
+					"mark_price": "44945.78",
+					"unrealized_pnl": "-0.00014082",
+					"realized_pnl": "0",
+					"cum_funding": "0",
+					"initial_margin": "0.002697",
+					"maintenance_margin": "0.001348",
+					"liquidation_price": null,
+					"margin_mode": "cross",
+					"isolated_margin": null,
+					"leverage": "50",
+					"opened_at": 1796453728626,
+					"updated_at": 1796453728626
+				},
+				"parsedResponse": {
+					"info": {
+						"symbol": "BTC-PERP",
+						"size": "0.000003",
+						"entry_price": "44992.72",
+						"mark_price": "44945.78",
+						"unrealized_pnl": "-0.00014082",
+						"realized_pnl": "0",
+						"cum_funding": "0",
+						"initial_margin": "0.002697",
+						"maintenance_margin": "0.001348",
+						"liquidation_price": null,
+						"margin_mode": "cross",
+						"isolated_margin": null,
+						"leverage": "50",
+						"opened_at": 1796453728626,
+						"updated_at": 1796453728626
+					},
+					"id": null,
+					"symbol": "BTC/USDC:USDC",
+					"timestamp": 1796453728626,
+					"datetime": "2026-12-05T06:55:28.626Z",
+					"lastUpdateTimestamp": 1796453728626,
+					"isolated": false,
+					"hedged": false,
+					"side": "long",
+					"contracts": 0.000003,
+					"contractSize": 1,
+					"entryPrice": 44992.72,
+					"markPrice": 44945.78,
+					"notional": 0.13483734,
+					"leverage": 50,
+					"collateral": null,
+					"initialMargin": 0.002697,
+					"maintenanceMargin": 0.001348,
+					"initialMarginPercentage": 0.02000187781811774,
+					"maintenanceMarginPercentage": 0.00999723073742036,
+					"unrealizedPnl": -0.00014082,
+					"realizedPnl": 0,
+					"liquidationPrice": null,
+					"marginMode": "cross",
+					"marginRatio": null,
+					"percentage": -5.22,
+					"positionMargin": null
+				}
+			}
+		],
+		"fetchOpenOrders": [
+			{
+				"description": "empty sandbox BTC open orders",
+				"method": "fetchOpenOrders",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"results": []
+				},
+				"parsedResponse": []
+			}
+		],
+		"fetchOrders": [
+			{
+				"description": "empty sandbox BTC order history",
+				"method": "fetchOrders",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"results": []
+				},
+				"parsedResponse": []
+			}
+		],
+		"fetchClosedOrders": [
+			{
+				"description": "empty sandbox BTC closed orders",
+				"method": "fetchClosedOrders",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"results": []
+				},
+				"parsedResponse": []
+			}
+		],
+		"fetchCanceledOrders": [
+			{
+				"description": "empty sandbox BTC canceled orders",
+				"method": "fetchCanceledOrders",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"results": []
+				},
+				"parsedResponse": []
+			}
+		],
+		"fetchMyTrades": [
+			{
+				"description": "empty sandbox BTC fills",
+				"method": "fetchMyTrades",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"results": []
+				},
+				"parsedResponse": []
+			}
+		],
+		"cancelAllOrders": [
+			{
+				"description": "no sandbox BTC orders to cancel",
+				"method": "cancelAllOrders",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"canceled": []
+				},
+				"parsedResponse": []
+			}
+		],
+		"createOrder": [
+			{
+				"description": "sandbox BTC limit order response",
+				"method": "createOrder",
+				"input": [
+					"BTC/USDC:USDC",
+					"limit",
+					"sell",
+					0.000003,
+					100000
+				],
+				"httpResponse": {
+					"placed": [
+						{
+							"order_id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+							"client_order_id": null,
+							"parent_order_id": null,
+							"symbol": "BTC-PERP",
+							"side": "sell",
+							"type": "limit",
+							"price": "100000",
+							"trigger_by": "mark",
+							"size": "0.000003",
+							"reduce_only": false,
+							"max_slippage": null,
+							"status": "open",
+							"created_at": 1796452425183
+						}
+					]
+				},
+				"parsedResponse": {
+					"id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+					"clientOrderId": null,
+					"info": {
+						"order_id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+						"client_order_id": null,
+						"parent_order_id": null,
+						"symbol": "BTC-PERP",
+						"side": "sell",
+						"type": "limit",
+						"price": "100000",
+						"trigger_by": "mark",
+						"size": "0.000003",
+						"reduce_only": false,
+						"max_slippage": null,
+						"status": "open",
+						"created_at": 1796452425183
+					},
+					"timestamp": 1796452425183,
+					"datetime": "2026-12-05T06:33:45.183Z",
+					"lastTradeTimestamp": null,
+					"lastUpdateTimestamp": null,
+					"symbol": "BTC/USDC:USDC",
+					"type": "limit",
+					"timeInForce": null,
+					"postOnly": null,
+					"side": "sell",
+					"price": 100000,
+					"triggerPrice": null,
+					"takeProfitPrice": null,
+					"stopLossPrice": null,
+					"amount": 0.000003,
+					"cost": null,
+					"average": null,
+					"filled": null,
+					"remaining": null,
+					"status": "open",
+					"reduceOnly": false,
+					"fee": null,
+					"trades": [],
+					"fees": [],
+					"stopPrice": null
+				}
+			},
+			{
+				"description": "reduce-only sandbox market close response",
+				"method": "createOrder",
+				"input": [
+					"BTC/USDC:USDC",
+					"market",
+					"sell",
+					0.000003,
+					null,
+					{
+						"reduceOnly": true
+					}
+				],
+				"httpResponse": {
+					"placed": [
+						{
+							"order_id": "65d3ee55-6182-4d8d-8568-a85b96cb6427",
+							"client_order_id": null,
+							"parent_order_id": null,
+							"symbol": "BTC-PERP",
+							"side": "sell",
+							"type": "market",
+							"size": "0.000003",
+							"reduce_only": true,
+							"max_slippage": "0.01",
+							"status": "queued",
+							"created_at": 1796453787630
+						}
+					]
+				},
+				"parsedResponse": {
+					"id": "65d3ee55-6182-4d8d-8568-a85b96cb6427",
+					"clientOrderId": null,
+					"info": {
+						"order_id": "65d3ee55-6182-4d8d-8568-a85b96cb6427",
+						"client_order_id": null,
+						"parent_order_id": null,
+						"symbol": "BTC-PERP",
+						"side": "sell",
+						"type": "market",
+						"size": "0.000003",
+						"reduce_only": true,
+						"max_slippage": "0.01",
+						"status": "queued",
+						"created_at": 1796453787630
+					},
+					"timestamp": 1796453787630,
+					"datetime": "2026-12-05T06:56:27.630Z",
+					"lastTradeTimestamp": null,
+					"lastUpdateTimestamp": null,
+					"symbol": "BTC/USDC:USDC",
+					"type": "market",
+					"timeInForce": "IOC",
+					"postOnly": null,
+					"side": "sell",
+					"price": null,
+					"triggerPrice": null,
+					"takeProfitPrice": null,
+					"stopLossPrice": null,
+					"amount": 0.000003,
+					"cost": null,
+					"average": null,
+					"filled": null,
+					"remaining": null,
+					"status": "open",
+					"reduceOnly": true,
+					"fee": null,
+					"trades": [],
+					"fees": [],
+					"stopPrice": null
+				}
+			}
+		],
+		"cancelOrder": [
+			{
+				"description": "cancel the captured sandbox BTC order",
+				"method": "cancelOrder",
+				"input": [
+					"58cef667-339f-4ffb-9015-060fec4cbe44"
+				],
+				"httpResponse": {
+					"order_id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+					"client_order_id": null,
+					"parent_order_id": null,
+					"symbol": "BTC-PERP",
+					"side": "sell",
+					"type": "limit",
+					"price": "100000",
+					"trigger_by": "mark",
+					"size": "0.000003",
+					"reduce_only": false,
+					"max_slippage": null,
+					"status": "canceled",
+					"reason": "user_canceled",
+					"created_at": 1796452425183
+				},
+				"parsedResponse": {
+					"id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+					"clientOrderId": null,
+					"info": {
+						"order_id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+						"client_order_id": null,
+						"parent_order_id": null,
+						"symbol": "BTC-PERP",
+						"side": "sell",
+						"type": "limit",
+						"price": "100000",
+						"trigger_by": "mark",
+						"size": "0.000003",
+						"reduce_only": false,
+						"max_slippage": null,
+						"status": "canceled",
+						"reason": "user_canceled",
+						"created_at": 1796452425183
+					},
+					"timestamp": 1796452425183,
+					"datetime": "2026-12-05T06:33:45.183Z",
+					"lastTradeTimestamp": null,
+					"lastUpdateTimestamp": null,
+					"symbol": "BTC/USDC:USDC",
+					"type": "limit",
+					"timeInForce": null,
+					"postOnly": null,
+					"side": "sell",
+					"price": 100000,
+					"triggerPrice": null,
+					"takeProfitPrice": null,
+					"stopLossPrice": null,
+					"amount": 0.000003,
+					"cost": null,
+					"average": null,
+					"filled": null,
+					"remaining": null,
+					"status": "canceled",
+					"reduceOnly": false,
+					"fee": null,
+					"trades": [],
+					"fees": [],
+					"stopPrice": null
+				}
+			}
+		],
+		"fetchOrder": [
+			{
+				"description": "fetch the canceled sandbox BTC order",
+				"method": "fetchOrder",
+				"input": [
+					"58cef667-339f-4ffb-9015-060fec4cbe44",
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"order_id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+					"client_order_id": null,
+					"parent_order_id": null,
+					"symbol": "BTC-PERP",
+					"side": "sell",
+					"type": "limit",
+					"price": "100000",
+					"trigger_by": "mark",
+					"size": "0.000003",
+					"reduce_only": false,
+					"max_slippage": null,
+					"status": "canceled",
+					"reason": "user_canceled",
+					"created_at": 1796452425183
+				},
+				"parsedResponse": {
+					"id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+					"clientOrderId": null,
+					"info": {
+						"order_id": "58cef667-339f-4ffb-9015-060fec4cbe44",
+						"client_order_id": null,
+						"parent_order_id": null,
+						"symbol": "BTC-PERP",
+						"side": "sell",
+						"type": "limit",
+						"price": "100000",
+						"trigger_by": "mark",
+						"size": "0.000003",
+						"reduce_only": false,
+						"max_slippage": null,
+						"status": "canceled",
+						"reason": "user_canceled",
+						"created_at": 1796452425183
+					},
+					"timestamp": 1796452425183,
+					"datetime": "2026-12-05T06:33:45.183Z",
+					"lastTradeTimestamp": null,
+					"lastUpdateTimestamp": null,
+					"symbol": "BTC/USDC:USDC",
+					"type": "limit",
+					"timeInForce": null,
+					"postOnly": null,
+					"side": "sell",
+					"price": 100000,
+					"triggerPrice": null,
+					"takeProfitPrice": null,
+					"stopLossPrice": null,
+					"amount": 0.000003,
+					"cost": null,
+					"average": null,
+					"filled": null,
+					"remaining": null,
+					"status": "canceled",
+					"reduceOnly": false,
+					"fee": null,
+					"trades": [],
+					"fees": [],
+					"stopPrice": null
+				}
+			},
+			{
+				"description": "fetch the filled reduce-only sandbox BTC close",
+				"method": "fetchOrder",
+				"input": [
+					"65d3ee55-6182-4d8d-8568-a85b96cb6427",
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"order_id": "65d3ee55-6182-4d8d-8568-a85b96cb6427",
+					"client_order_id": null,
+					"parent_order_id": null,
+					"symbol": "BTC-PERP",
+					"side": "sell",
+					"type": "market",
+					"size": "0.000003",
+					"reduce_only": true,
+					"max_slippage": "0.01",
+					"status": "filled",
+					"fill_price": "44915.26",
+					"created_at": 1796453787630
+				},
+				"parsedResponse": {
+					"id": "65d3ee55-6182-4d8d-8568-a85b96cb6427",
+					"clientOrderId": null,
+					"info": {
+						"order_id": "65d3ee55-6182-4d8d-8568-a85b96cb6427",
+						"client_order_id": null,
+						"parent_order_id": null,
+						"symbol": "BTC-PERP",
+						"side": "sell",
+						"type": "market",
+						"size": "0.000003",
+						"reduce_only": true,
+						"max_slippage": "0.01",
+						"status": "filled",
+						"fill_price": "44915.26",
+						"created_at": 1796453787630
+					},
+					"timestamp": 1796453787630,
+					"datetime": "2026-12-05T06:56:27.630Z",
+					"lastTradeTimestamp": null,
+					"lastUpdateTimestamp": null,
+					"symbol": "BTC/USDC:USDC",
+					"type": "market",
+					"timeInForce": "IOC",
+					"postOnly": null,
+					"side": "sell",
+					"price": 44915.26,
+					"triggerPrice": null,
+					"takeProfitPrice": null,
+					"stopLossPrice": null,
+					"amount": 0.000003,
+					"cost": 0.13474578,
+					"average": 44915.26,
+					"filled": 0.000003,
+					"remaining": 0,
+					"status": "closed",
+					"reduceOnly": true,
+					"fee": null,
+					"trades": [],
+					"fees": [],
+					"stopPrice": null
+				}
+			}
+		],
+		"fetchFundingRate": [
+			{
+				"description": "emulated BTC funding rate",
+				"method": "fetchFundingRate",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"listings": [
+						{
+							"ticker": "BTC-PERP",
+							"mark_price": "44603.98140612439",
+							"funding": {
+								"last": {
+									"interval_rate": "0.00002103"
+								},
+								"next": {
+									"interval_rate": "0.00002103"
+								},
+								"interval_seconds": 28800,
+								"next_timestamp": 1796457600
+							}
+						}
+					]
+				},
+				"parsedResponse": {
+					"info": {
+						"ticker": "BTC-PERP",
+						"mark_price": "44603.98140612439",
+						"funding": {
+							"last": {
+								"interval_rate": "0.00002103"
+							},
+							"next": {
+								"interval_rate": "0.00002103"
+							},
+							"interval_seconds": 28800,
+							"next_timestamp": 1796457600
+						}
+					},
+					"symbol": "BTC/USDC:USDC",
+					"markPrice": 44603.98140612439,
+					"indexPrice": null,
+					"interestRate": null,
+					"estimatedSettlePrice": null,
+					"timestamp": null,
+					"datetime": null,
+					"fundingRate": 0.00002103,
+					"fundingTimestamp": 1796457600000,
+					"fundingDatetime": "2026-12-05T08:00:00.000Z",
+					"nextFundingRate": 0.00002103,
+					"nextFundingTimestamp": null,
+					"nextFundingDatetime": null,
+					"previousFundingRate": null,
+					"previousFundingTimestamp": null,
+					"previousFundingDatetime": null,
+					"interval": "8h"
+				}
+			}
+		],
+		"fetchOpenInterest": [
+			{
+				"description": "emulated BTC open interest",
+				"method": "fetchOpenInterest",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"httpResponse": {
+					"listings": [
+						{
+							"ticker": "BTC-PERP",
+							"mark_price": "44574.14304400355",
+							"open_interest": {
+								"long_open_interest": "46722144.118112787206236317000",
+								"short_open_interest": "23849753.211039269434620357000"
+							},
+							"quotes": {
+								"updated_at": "2026-12-05T06:46:08.135402962Z"
+							}
+						}
+					]
+				},
+				"parsedResponse": {
+					"info": {
+						"ticker": "BTC-PERP",
+						"mark_price": "44574.14304400355",
+						"open_interest": {
+							"long_open_interest": "46722144.118112787206236317000",
+							"short_open_interest": "23849753.211039269434620357000"
+						},
+						"quotes": {
+							"updated_at": "2026-12-05T06:46:08.135402962Z"
+						}
+					},
+					"symbol": "BTC/USDC:USDC",
+					"openInterestAmount": null,
+					"openInterestValue": 70571897.32915206,
+					"timestamp": 1796453168135,
+					"datetime": "2026-12-05T06:46:08.135Z",
+					"baseVolume": null,
+					"quoteVolume": null
+				}
+			}
+		],
+		"fetchOpenInterests": [
+			{
+				"description": "BTC open interest from the legacy public feed",
+				"method": "fetchOpenInterests",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"httpResponse": {
+					"listings": [
+						{
+							"ticker": "BTC-PERP",
+							"mark_price": "44574.14304400355",
+							"open_interest": {
+								"long_open_interest": "46722144.118112787206236317000",
+								"short_open_interest": "23849753.211039269434620357000"
+							},
+							"quotes": {
+								"updated_at": "2026-12-05T06:46:08.135402962Z"
+							}
+						}
+					]
+				},
+				"parsedResponse": {
+					"BTC/USDC:USDC": {
+						"info": {
+							"ticker": "BTC-PERP",
+							"mark_price": "44574.14304400355",
+							"open_interest": {
+								"long_open_interest": "46722144.118112787206236317000",
+								"short_open_interest": "23849753.211039269434620357000"
+							},
+							"quotes": {
+								"updated_at": "2026-12-05T06:46:08.135402962Z"
+							}
+						},
+						"symbol": "BTC/USDC:USDC",
+						"openInterestAmount": null,
+						"openInterestValue": 70571897.32915206,
+						"timestamp": 1796453168135,
+						"datetime": "2026-12-05T06:46:08.135Z",
+						"baseVolume": null,
+						"quoteVolume": null
+					}
+				}
+			}
+		],
+		"fetchFundingRates": [
+			{
+				"description": "BTC funding rate from the legacy public feed",
+				"method": "fetchFundingRates",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"httpResponse": {
+					"listings": [
+						{
+							"ticker": "BTC-PERP",
+							"contract_type": "perpetual",
+							"name": "Bitcoin",
+							"mark_price": "44736.64764358433",
+							"volume_24h": "846651342.048179",
+							"open_interest": {
+								"long_open_interest": "47898352.405134980192147132000",
+								"short_open_interest": "22642858.886639539559107492000"
+							},
+							"funding": {
+								"last": {
+									"annualized_rate": "0.02716",
+									"interval_rate": "0.00002480"
+								},
+								"next": {
+									"annualized_rate": "0.02716",
+									"interval_rate": "0.00002480"
+								},
+								"interval_seconds": 28800,
+								"next_timestamp": 1796457600
+							},
+							"base_spread_bps": "1.0841223595115619106575490000",
+							"quotes": {
+								"updated_at": "2026-12-05T06:35:13.036341546Z"
+							}
+						}
+					]
+				},
+				"parsedResponse": {
+					"BTC/USDC:USDC": {
+						"info": {
+							"ticker": "BTC-PERP",
+							"contract_type": "perpetual",
+							"name": "Bitcoin",
+							"mark_price": "44736.64764358433",
+							"volume_24h": "846651342.048179",
+							"open_interest": {
+								"long_open_interest": "47898352.405134980192147132000",
+								"short_open_interest": "22642858.886639539559107492000"
+							},
+							"funding": {
+								"last": {
+									"annualized_rate": "0.02716",
+									"interval_rate": "0.00002480"
+								},
+								"next": {
+									"annualized_rate": "0.02716",
+									"interval_rate": "0.00002480"
+								},
+								"interval_seconds": 28800,
+								"next_timestamp": 1796457600
+							},
+							"base_spread_bps": "1.0841223595115619106575490000",
+							"quotes": {
+								"updated_at": "2026-12-05T06:35:13.036341546Z"
+							}
+						},
+						"symbol": "BTC/USDC:USDC",
+						"markPrice": 44736.64764358433,
+						"indexPrice": null,
+						"interestRate": null,
+						"estimatedSettlePrice": null,
+						"timestamp": null,
+						"datetime": null,
+						"fundingRate": 0.0000248,
+						"fundingTimestamp": 1796457600000,
+						"fundingDatetime": "2026-12-05T08:00:00.000Z",
+						"nextFundingRate": 0.0000248,
+						"nextFundingTimestamp": null,
+						"nextFundingDatetime": null,
+						"previousFundingRate": null,
+						"previousFundingTimestamp": null,
+						"previousFundingDatetime": null,
+						"interval": "8h"
+					}
+				}
+			}
+		]
+	}
+}
