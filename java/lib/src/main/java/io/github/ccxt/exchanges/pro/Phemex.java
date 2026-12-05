@@ -1984,7 +1984,7 @@ public class Phemex extends io.github.ccxt.exchanges.Phemex
         if (java.util.Objects.equals(future, null))
         {
             Long expiryDelta = this.safeInteger(this.options, "expires", 120);
-            Long expiration = (Long) (this.seconds() + expiryDelta);
+            Long expiration = this.sum(this.seconds(), expiryDelta);
             String payload = (this.apiKey + String.valueOf(expiration));
             String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256());
             String method = "user.auth";

@@ -6298,7 +6298,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         this.setPositionsCache(client, type, symbolsNormalized, isPortfolioMargin);
         boolean fetchPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
         boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
+        io.github.ccxt.ws.ArrayCache cache = this.safeValue(this.positionsByType, type);
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(cache, null)))
         {
             List<Object> snapshot = client.future((type + ":fetchPositionsSnapshot")).<List<Object>>join();

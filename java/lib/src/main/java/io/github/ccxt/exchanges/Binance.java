@@ -5079,6 +5079,11 @@ public class Binance extends BinanceApi
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         Boolean demoMode = this.safeBool(this.options, "enableDemoTrading", false);
         Boolean isDemoEnv = Boolean.TRUE.equals(demoMode) || Boolean.TRUE.equals(sandboxMode);
+        Boolean canFetchStockMarkets = (!Boolean.TRUE.equals(isDemoEnv)) && (!java.util.Objects.equals(this.apiKey, null) && !java.util.Objects.equals(this.apiKey, ""));
+        if (Boolean.TRUE.equals(canFetchStockMarkets) && this.inArray("spot", rawFetchMarkets) && this.inArray("stock", rawFetchMarkets))
+        {
+            throw new ExchangeError((this.id + " fetchMarkets() cannot load spot and stock markets together because they share the same symbol namespace")) ;
+        }
         List<Object> fetchMarkets = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < ((List<?>)rawFetchMarkets).size(); i++)
         {
@@ -5116,7 +5121,7 @@ public class Binance extends BinanceApi
                 promisesRaw.add(this.eapiPublicGetExchangeInfo(parameters));
             } else if (java.util.Objects.equals(marketType, "stock"))
             {
-                if ((!Boolean.TRUE.equals(isDemoEnv)) && (!java.util.Objects.equals(this.apiKey, null) && !java.util.Objects.equals(this.apiKey, "")))
+                if (Boolean.TRUE.equals(canFetchStockMarkets))
                 {
                     promisesRaw.add(this.sapiGetEquityMarketExchangeInfo(parameters));
                 }
